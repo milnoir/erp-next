@@ -60,7 +60,7 @@ MIME types, caching, compression and security headers.
 Serve the folder from your application and render `index.html` as a template, so the page is
 behind your login and receives the real user:
 
-- **Express**: `app.use('/app', requireLogin, express.static('crm-next-template'))` and replace the
+- **Express**: `app.use('/app', requireLogin, express.static('erp-next'))` and replace the
   `app.config.js` script tag by an inline `window.CrmConfig = {...}` produced per request.
 - **Laravel / Symfony**: copy the files to `public/app/`, turn `index.html` into a Blade/Twig view and
   print `CrmConfig` with `json_encode`.

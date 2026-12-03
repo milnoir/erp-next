@@ -14,7 +14,7 @@
     (function () {
       try {
         var config = window.CrmConfig || {};
-        var saved = JSON.parse(localStorage.getItem((config.storageNamespace || 'crm-template') + ':theme') || 'null');
+        var saved = JSON.parse(localStorage.getItem((config.storageNamespace || 'erp-next') + ':theme') || 'null');
         var theme = saved || config.theme || 'light';
         if (theme === 'system') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';

@@ -1,5 +1,5 @@
 {
-  "name": "crm-next-template",
+  "name": "erp-next",
   "version": "1.0.0",
   "private": true,
   "description": "Ready-to-use CRM/ERP back-office template: shell, design system and collection/record workspace. No build step, no runtime dependencies.",

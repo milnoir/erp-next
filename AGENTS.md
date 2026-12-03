@@ -1,6 +1,6 @@
 # Instructions for coding agents
 
-This repository is a dependency-free CRM/ERP front-end template (HTML, CSS, JavaScript; no build).
+This repository is ERP Next, a dependency-free CRM/ERP front-end template (HTML, CSS, JavaScript; no build).
 Read `README.md`, then the relevant file in `docs/` before changing anything.
 
 - Entity work goes in `modules/` and `app.config.js`. Do not fork the shell, table, tabs, editor,

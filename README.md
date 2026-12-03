@@ -1,6 +1,6 @@
-# CRM Next template
+# ERP Next
 
-A ready-to-use back-office front end for CRM and ERP projects. It packages the design system and
+ERP Next is a ready-to-use back-office front end for CRM and ERP projects. It packages the design system and
 workspace foundation of the Triplan CRM v2 ("CRM Next") without any Triplan business logic:
 
 - **Shell**: sidebar with nested groups, 48 px icon rail, phone drawer and bottom dock, page header
@@ -28,7 +28,7 @@ backend can serve (Node, PHP/WordPress/Laravel, Python/Django/Odoo, .NET, Java, 
 Requirements: a modern browser and **Node.js 18+** (only for the local server and checks).
 
 ```powershell
-git clone <your-repository-url> my-erp
+git clone <erp-next-repository-url> my-erp
 cd my-erp
 npm start
 ```

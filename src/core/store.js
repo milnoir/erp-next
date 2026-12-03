@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const Crm = (window.Crm = window.Crm || {});
-  const namespace = () => (window.CrmConfig?.storageNamespace || 'crm-template');
+  const namespace = () => (window.CrmConfig?.storageNamespace || 'erp-next');
 
   function make(storage) {
     return {
