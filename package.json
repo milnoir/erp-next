@@ -1,0 +1,13 @@
+{
+  "name": "crm-next-template",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ready-to-use CRM/ERP back-office template: shell, design system and collection/record workspace. No build step, no runtime dependencies.",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

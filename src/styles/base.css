@@ -1,0 +1,84 @@
+/* Reset, typography, focus and the native controls every page shares. */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+::selection { background: var(--selection); color: var(--text); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select { cursor: pointer; }
+button { border: 0; background: none; padding: 0; }
+button:disabled { opacity: .4; cursor: default; }
+button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+input, textarea { caret-color: var(--accent-ink); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+a { color: var(--accent-ink); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 21px; letter-spacing: -.5px; }
+h2 { font-size: 21px; letter-spacing: -.45px; }
+h3 { font-size: 14px; font-weight: 900; }
+.tabular, .record-id, .amount { font-variant-numeric: tabular-nums; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.skip-link { position: fixed; z-index: 100; left: 12px; top: -80px; padding: 12px; background: var(--surface); border-radius: 8px; }
+.skip-link:focus { top: 12px; }
+.fa-solid, .fa-regular, .fa-brands { line-height: 1; }
+
+/* One native checkbox treatment for tables, settings, pickers and forms. Switches use .crm-toggle. */
+input[type="checkbox"]:not([role="switch"]) {
+  appearance: none; display: inline-grid; place-content: center; position: relative; flex: 0 0 var(--checkbox-size);
+  width: var(--checkbox-size); height: var(--checkbox-size); min-width: var(--checkbox-size); min-height: var(--checkbox-size);
+  margin: 0; padding: 0; border: 1px solid var(--control-border); border-radius: 4px; background: var(--surface);
+  color: #fff; vertical-align: middle; cursor: pointer;
+}
+input[type="checkbox"]:not([role="switch"])::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 7px; border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; opacity: 0; transform: translate(-50%, -60%) rotate(45deg) scale(.4);
+}
+input[type="checkbox"]:not([role="switch"]):is(:checked, :indeterminate) { border-color: var(--accent-ink); background: var(--accent-ink); color: var(--surface); }
+input[type="checkbox"]:not([role="switch"]):checked::after { opacity: 1; transform: translate(-50%, -60%) rotate(45deg) scale(1); }
+input[type="checkbox"]:not([role="switch"]):indeterminate::after { width: 8px; height: 2px; border: 0; border-radius: 1px; background: currentColor; opacity: 1; transform: translate(-50%, -50%); }
+input[type="checkbox"]:not([role="switch"]):not(:disabled):hover { border-color: var(--accent-ink); }
+input[type="checkbox"]:not([role="switch"]):not(:checked):not(:indeterminate):not(:disabled):hover { background: var(--accent-soft); }
+input[type="checkbox"]:not([role="switch"]):disabled { opacity: .45; cursor: not-allowed; }
+label:has(input[type="checkbox"]:not(:disabled)) { cursor: pointer; }
+@media (forced-colors: active) {
+  input[type="checkbox"]:not([role="switch"]) { appearance: auto; }
+  input[type="checkbox"]:not([role="switch"])::after { display: none; }
+}
+
+/* Labelled native switch: <input type="checkbox" class="crm-toggle" role="switch">. */
+.crm-toggle {
+  --toggle-x: 0px; appearance: none; position: relative; flex-shrink: 0; width: 36px; height: 20px; min-width: 36px; min-height: 20px;
+  margin: 0; padding: 0; border: 0; border-radius: 12px; background: var(--control-border); cursor: pointer;
+}
+.crm-toggle::after {
+  content: ''; position: absolute; left: 2px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px #10283f29; transform: translateX(var(--toggle-x));
+}
+.crm-toggle:checked { --toggle-x: 16px; background: var(--accent-strong); }
+.crm-toggle:disabled { opacity: .45; cursor: default; }
+.switch-field {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 7px 10px;
+  background: var(--field); border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-size: var(--type-ui);
+}
+.switch-field:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
+.switch-field input:focus-visible { outline: none; }
+.switch-state { margin-left: auto; color: var(--muted); font-size: var(--type-meta); }
+
+/* Content accordions. Navigation groups keep their own menu interaction. */
+details.accordion > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 6px; border-radius: var(--control-radius);
+  color: var(--text); cursor: pointer; list-style: none;
+}
+details.accordion > summary::-webkit-details-marker { display: none; }
+details.accordion > summary::after {
+  content: ''; flex: 0 0 24px; width: 24px; height: 24px; margin-left: auto; background: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+}
+details.accordion[open] > summary::after { transform: rotate(180deg); }
+details.accordion > summary:hover { background: var(--field); }
+details.accordion > summary:active { background: var(--accent-soft); }
+details.accordion > summary:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+
+@media (max-width: 767px), (pointer: coarse) {
+  details.accordion > summary { min-height: 44px; }
+}

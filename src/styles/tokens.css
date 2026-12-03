@@ -1,0 +1,140 @@
+/* Design tokens. Every component reads these semantic variables; rebrand here, not in components.
+   Values are the approved CRM Next (v2) palette. Dark values follow the same semantics. */
+:root {
+  /* Brand and navigation */
+  --nav: #10283f;
+  --nav-hover: #1c3a50;
+  --accent: #36b4c2;
+  --accent-hover: #28a5b4;
+  --accent-soft: #e3f5f6;
+  --accent-soft-hover: #cfecef;
+  --accent-ink: #12616a;
+  --accent-strong: #278895;
+  --on-accent: #0b303b;
+  --brand-gradient: linear-gradient(135deg, #058094, #1bb9c9);
+
+  /* Surfaces */
+  --canvas: #eef1f5;
+  --surface: #fff;
+  --surface-muted: #f4f6f8;
+  --field: #f0f4f7;
+  --hover: #edf2f5;
+  --border: #dce5eb;
+  --line: #e5ebef;
+  --control-border: #7c8d9a;
+  --table-head: #f2f6f8;
+  --row-hover: #eaf3f6;
+  --row-open: #f4fafb;
+  --row-current: #dff2f4;
+  --skeleton: #e2e9ee;
+
+  /* Text */
+  --text: #182f42;
+  --muted: #586a78;
+  --nav-text: #435565;
+  --nav-icon: #72818c;
+  --focus: #147782;
+  --selection: #bde7eb;
+
+  /* Status */
+  --success: #24735f;
+  --success-surface: #e3f3ec;
+  --warning: #875824;
+  --warning-surface: #fff1d6;
+  --warning-border: #e5c992;
+  --danger: #9b342e;
+  --danger-surface: #fce9e8;
+  --danger-border: #e2b4b0;
+  --info: #2a5f8f;
+  --info-surface: #e6f0fa;
+
+  /* Elevation */
+  --shadow-menu: 0 8px 24px #17394c1f;
+  --shadow-lg: 0 10px 30px #172e421a;
+  --shadow-dialog: 0 20px 80px #10283f2b;
+  --backdrop: #10283f59;
+
+  /* Geometry */
+  --radius: 16px;
+  --control-radius: 8px;
+  --sidebar-width: 244px;
+  --rail-width: 48px;
+  --list-width: 326px;
+  --shell-gap: 12px;
+  --workspace-gap: 12px;
+  --workspace-control-height: 32px;
+  --header-control-height: 36px;
+  --checkbox-size: 16px;
+
+  /* Type scale */
+  --font: Inter, Arial, sans-serif;
+  --type-meta: 11px;
+  --type-ui: 12px;
+  --type-field: 13px;
+  --type-body: 14px;
+
+  /* Motion: every UI transition stays inside 150-220 ms */
+  --ease: cubic-bezier(.23, 1, .32, 1);
+  --motion-fast: 160ms;
+  --motion-panel: 200ms;
+  --motion-enter: 180ms;
+
+  color-scheme: light;
+  font-family: var(--font);
+  font-size: var(--type-body);
+  color: var(--text);
+  background: var(--canvas);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --nav: #284858;
+  --nav-hover: #35566b;
+  --accent: #55c5cf;
+  --accent-hover: #6bcfd8;
+  --accent-soft: #173d43;
+  --accent-soft-hover: #1d4a51;
+  --accent-ink: #8bdbe1;
+  --accent-strong: #278895;
+  --on-accent: #08262c;
+  --canvas: #111d27;
+  --surface: #1b2a36;
+  --surface-muted: #243442;
+  --field: #243442;
+  --hover: #243442;
+  --border: #344653;
+  --line: #2b3c48;
+  --control-border: #718796;
+  --table-head: #213140;
+  --row-hover: #22323f;
+  --row-open: #243442;
+  --row-current: #173d43;
+  --skeleton: #344653;
+  --text: #e3edf4;
+  --muted: #a5b7c5;
+  --nav-text: #a5b7c5;
+  --nav-icon: #a5b7c5;
+  --focus: #55c5cf;
+  --selection: #1d4a51;
+  --success: #8dd7b5;
+  --success-surface: #1f3a31;
+  --warning: #e2bd7b;
+  --warning-surface: #3e321f;
+  --warning-border: #806739;
+  --danger: #f5b2ac;
+  --danger-surface: #482c30;
+  --danger-border: #8a555c;
+  --info: #9cc7ef;
+  --info-surface: #1f3347;
+  --shadow-menu: 0 8px 24px #0006;
+  --shadow-lg: 0 10px 30px #0005;
+  --shadow-dialog: 0 20px 80px #0007;
+  --backdrop: #050c1299;
+}
+
+@media (max-width: 767px) {
+  :root { --shell-gap: 8px; --workspace-control-height: 44px; --header-control-height: 44px; }
+}
+@media (pointer: coarse) {
+  :root { --workspace-control-height: 44px; --header-control-height: 44px; }
+}

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>CRM</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+
+  <!-- 1. Configuration (brand, navigation, user). A backend may print this object instead of the file. -->
+  <script src="app.config.js"></script>
+  <!-- 2. Apply the saved theme before the first paint. -->
+  <script>
+    (function () {
+      try {
+        var config = window.CrmConfig || {};
+        var saved = JSON.parse(localStorage.getItem((config.storageNamespace || 'crm-template') + ':theme') || 'null');
+        var theme = saved || config.theme || 'light';
+        if (theme === 'system') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+      } catch (error) { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+
+  <!-- 3. Design system -->
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="assets/icons/fontawesome.min.css">
+  <link rel="stylesheet" href="assets/icons/solid.min.css">
+  <link rel="stylesheet" href="assets/icons/regular.min.css">
+  <link rel="stylesheet" href="src/styles/tokens.css">
+  <link rel="stylesheet" href="src/styles/base.css">
+  <link rel="stylesheet" href="src/styles/shell.css">
+  <link rel="stylesheet" href="src/styles/workspace.css">
+  <link rel="stylesheet" href="src/styles/components.css">
+  <link rel="stylesheet" href="src/styles/motion.css">
+  <style>#app[data-layout-pending] .split-layout { visibility: hidden; }</style>
+
+  <!-- 4. Framework (order matters) -->
+  <script defer src="src/core/dom.js"></script>
+  <script defer src="src/core/i18n.js"></script>
+  <script defer src="src/core/motion.js"></script>
+  <script defer src="src/core/store.js"></script>
+  <script defer src="src/components/feedback.js"></script>
+  <script defer src="src/components/menu.js"></script>
+  <script defer src="src/components/segments.js"></script>
+  <script defer src="src/components/layout.js"></script>
+  <script defer src="src/components/tabs.js"></script>
+  <script defer src="src/components/collection.js"></script>
+  <script defer src="src/components/record.js"></script>
+  <script defer src="src/components/shell.js"></script>
+  <script defer src="src/data/providers.js"></script>
+  <script defer src="src/app.js"></script>
+
+  <!-- 5. Your modules. Replace the demo modules with your own entities. -->
+  <script defer src="modules/demo-data.js"></script>
+  <script defer src="modules/customers.js"></script>
+  <script defer src="modules/orders.js"></script>
+  <script defer src="modules/invoices.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#list-pane" data-i18n="skip.content">Skip to the list</a>
+  <div class="app" id="app" data-layout-pending>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-row">
+        <a href="#/" class="brand"><span class="brand-symbol" aria-hidden="true"></span><span class="brand-name"></span></a>
+        <button type="button" class="icon-button nav-collapse-toggle" data-action="toggle-nav" aria-controls="sidebar"><span class="sidebar-toggle-icon" aria-hidden="true"></span></button>
+      </div>
+      <div class="workspace-switch"><span class="workspace-logo" aria-hidden="true"></span><span class="workspace-copy"></span></div>
+      <nav class="expanded-nav"></nav>
+      <nav class="rail-nav" hidden></nav>
+      <div class="sidebar-bottom">
+        <span class="environment-mark"><span aria-hidden="true"></span><span class="environment-label"></span></span>
+        <button type="button" class="profile" data-action="account" aria-haspopup="menu"><span class="avatar small user-initials" aria-hidden="true"></span><span class="profile-copy"></span></button>
+      </div>
+    </aside>
+    <button type="button" class="nav-backdrop" data-action="toggle-nav" tabindex="-1" aria-hidden="true" hidden></button>
+
+    <div class="main-shell">
+      <header class="crm-header">
+        <button type="button" class="icon-button mobile-nav-toggle" data-action="toggle-nav" aria-controls="sidebar"><span class="sidebar-toggle-icon" aria-hidden="true"></span></button>
+        <h1 class="page-title"></h1>
+        <label class="global-search">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input id="global-search" type="search" autocomplete="off" spellcheck="false" aria-expanded="false" aria-controls="global-results">
+          <kbd class="search-key" aria-hidden="true">Ctrl K</kbd>
+        </label>
+        <div class="header-actions">
+          <button type="button" class="button primary global-create" data-action="create" aria-haspopup="dialog"><i class="fa-solid fa-plus" aria-hidden="true"></i><span class="label"></span></button>
+          <button type="button" class="header-profile" data-action="account" aria-haspopup="menu"><span class="avatar user-initials" aria-hidden="true"></span></button>
+        </div>
+      </header>
+
+      <main class="split-layout" id="split-layout">
+        <section class="list-pane" id="list-pane" tabindex="-1">
+          <div class="list-controls"></div>
+          <div class="selection-bar" hidden></div>
+          <div class="data-block"></div>
+          <div class="collection-footer"></div>
+        </section>
+
+        <div class="pane-divider">
+          <div class="pane-resizer" id="pane-resizer" role="separator" aria-orientation="vertical" tabindex="0" aria-controls="list-pane" data-i18n-label="pane.resize"></div>
+          <button type="button" class="swap-panes" data-action="swap-panes" data-i18n-label="pane.swap"><i class="fa-solid fa-right-left" aria-hidden="true"></i></button>
+        </div>
+
+        <section class="workspace">
+          <div class="workspace-bar">
+            <button type="button" class="icon-button back-to-list" data-action="back-to-list" data-i18n-label="tabs.back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+            <div class="record-tabs" role="group" data-i18n-label="tabs.label"></div>
+            <div class="record-navigation">
+              <span class="tab-position" aria-live="polite"></span>
+              <button type="button" class="icon-button" data-action="all-tabs" aria-haspopup="menu" data-i18n-label="tabs.all" hidden><i class="fa-solid fa-layer-group" aria-hidden="true"></i></button>
+              <button type="button" class="icon-button" data-action="prev-tab" data-i18n-label="tabs.previous"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+              <button type="button" class="icon-button" data-action="next-tab" data-i18n-label="tabs.next"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+              <button type="button" class="button compact soft close-all" data-action="close-all" data-i18n="tabs.closeAll" hidden>Close all</button>
+              <button type="button" class="icon-button" data-action="maximize-record" aria-pressed="false" data-i18n-label="pane.maximizeRecord"><i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          <div class="record-scroll"><div class="record-content" id="record-content"></div></div>
+        </section>
+      </main>
+    </div>
+
+    <nav class="mobile-dock" data-i18n-label="nav.shortcuts" hidden></nav>
+  </div>
+
+  <div id="rail-menu" class="floating-panel rail-menu" popover></div>
+  <div id="global-results" class="floating-panel global-results" popover></div>
+  <div id="account-menu" class="floating-panel account-menu" popover></div>
+</body>
+</html>

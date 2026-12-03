@@ -1,0 +1,49 @@
+/* Shared motion vocabulary. Pointer input only; keyboard and reduced-motion paths are immediate.
+   Every transition stays within 150-220 ms and animates opacity/transform where possible. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"]:not(.reduce-motion) .app { transition: grid-template-columns var(--motion-panel) var(--ease); }
+  html[data-input="pointer"]:not(.reduce-motion) :is(.button, .icon-button, .rail-button, .nav-item, .nav-group > summary, .chip, .record-tab) {
+    transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, transform var(--motion-fast) var(--ease);
+  }
+  html[data-input="pointer"]:not(.reduce-motion) :is(.button, .icon-button, .rail-button):active:not(:disabled) { transform: scale(.97); }
+  html[data-input="pointer"]:not(.reduce-motion) .nav-chevron,
+  html[data-input="pointer"]:not(.reduce-motion) details.accordion > summary::after { transition: transform var(--motion-fast) var(--ease); }
+  html[data-input="pointer"]:not(.reduce-motion) .crm-toggle::after { transition: transform 150ms var(--ease); }
+  html[data-input="pointer"]:not(.reduce-motion) .crm-toggle:not(:disabled):active::after { transform: translateX(var(--toggle-x)) scale(1.2, .85); }
+  html[data-input="pointer"]:not(.reduce-motion) input[type="checkbox"]:not([role="switch"])::after { transition: opacity 150ms var(--ease), transform 150ms var(--ease); }
+  html[data-input="pointer"]:not(.reduce-motion) .crm-segment-indicator { transition: transform 200ms var(--ease), width 200ms var(--ease); }
+  html[data-input="pointer"]:not(.reduce-motion) .crm-segments > button { transition: color 160ms var(--ease); }
+  html[data-input="pointer"]:not(.reduce-motion) .toast { transition: opacity 180ms var(--ease), transform 180ms var(--ease); }
+
+  /* Floating surfaces emerge from their trigger. */
+  html[data-input="pointer"]:not(.reduce-motion) :is(.floating-panel, .action-menu, dialog.crm-dialog) {
+    transition: opacity var(--motion-fast) var(--ease), scale var(--motion-fast) var(--ease), translate var(--motion-fast) var(--ease),
+      display var(--motion-fast) allow-discrete, overlay var(--motion-fast) allow-discrete;
+    opacity: 0; translate: 0 -3px; scale: .97; transform-origin: top left;
+  }
+  html[data-input="pointer"]:not(.reduce-motion) .action-menu { transform-origin: top right; }
+  html[data-input="pointer"]:not(.reduce-motion) :is(.floating-panel, .action-menu):popover-open,
+  html[data-input="pointer"]:not(.reduce-motion) dialog.crm-dialog[open] { opacity: 1; translate: 0 0; scale: 1; }
+  @starting-style {
+    html[data-input="pointer"]:not(.reduce-motion) :is(.floating-panel, .action-menu):popover-open,
+    html[data-input="pointer"]:not(.reduce-motion) dialog.crm-dialog[open] { opacity: 0; translate: 0 -3px; scale: .97; }
+  }
+  html[data-input="pointer"]:not(.reduce-motion) dialog.crm-dialog::backdrop { transition: opacity var(--motion-fast) var(--ease), display var(--motion-fast) allow-discrete, overlay var(--motion-fast) allow-discrete; opacity: 0; }
+  html[data-input="pointer"]:not(.reduce-motion) dialog.crm-dialog[open]::backdrop { opacity: 1; }
+  @starting-style { html[data-input="pointer"]:not(.reduce-motion) dialog.crm-dialog[open]::backdrop { opacity: 0; } }
+
+  /* Navigation groups open coherently where the browser can interpolate height. */
+  @supports (interpolate-size: allow-keywords) {
+    html[data-input="pointer"]:not(.reduce-motion) .nav-group { interpolate-size: allow-keywords; }
+    html[data-input="pointer"]:not(.reduce-motion) .nav-group::details-content {
+      height: 0; overflow: clip; opacity: 0; transform: translateX(-4px) scale(.98); transform-origin: top left;
+      transition: height 180ms var(--ease), opacity 180ms var(--ease), transform 180ms var(--ease), content-visibility 180ms allow-discrete;
+    }
+    html[data-input="pointer"]:not(.reduce-motion) .nav-group[open]::details-content { height: auto; opacity: 1; transform: none; }
+  }
+  @media (max-width: 1000px) {
+    html[data-input="pointer"]:not(.reduce-motion) .sidebar { transition: transform var(--motion-panel) var(--ease), visibility var(--motion-panel) allow-discrete; }
+  }
+}
+.reduce-motion .toast { transition: none !important; }
+.layout-resizing :is(.app, .sidebar) { transition: none !important; }
