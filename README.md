@@ -19,6 +19,10 @@ workspace foundation of the Triplan CRM v2 ("CRM Next") without any Triplan busi
 No framework, no build step and no runtime dependency: plain HTML, CSS and JavaScript that any
 backend can serve (Node, PHP/WordPress/Laravel, Python/Django/Odoo, .NET, Java, a CDN…).
 
+> **Adding it to an existing project?** Give your coding agent the prompt at the top of
+> [ADOPTING.md](ADOPTING.md). The guide takes it from inventory to verified integration, with two
+> checkpoints where it waits for your confirmation.
+
 | Desktop | Dark mode | Phone |
 |---|---|---|
 | ![Customers page with two open records](docs/screenshot-desktop.jpg) | ![Orders page in dark mode with an open order](docs/screenshot-dark.jpg) | ![Customer list on a phone with the bottom dock](docs/screenshot-phone.jpg) |
@@ -73,7 +77,7 @@ The application is a folder of static files. Deploy the repository root except `
 | Apache / shared hosting | [`deploy/.htaccess`](deploy/.htaccess). |
 | Docker | `docker build -f deploy/Dockerfile -t my-erp .` then `docker run -p 8080:80 my-erp`. |
 | Netlify, Vercel, Cloudflare Pages, GitHub Pages | Publish the repository root as a static site; no build command. |
-| Inside an existing backend | Serve the files under a path and print `window.CrmConfig` with the signed-in user. |
+| Inside an existing backend | Serve the files under a path and print `window.CrmConfig` with the signed-in user. Step by step: [ADOPTING.md](ADOPTING.md). |
 
 Production checklist, authentication, CSRF, versioned assets and backend embedding recipes are in
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
@@ -96,6 +100,9 @@ docs/                  Design system, modules, backend contract, deployment
 ```
 
 ## Documentation
+
+- [ADOPTING.md](ADOPTING.md): bringing ERP Next into an existing project, step by step, for agents
+  and developers.
 
 - [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md): tokens, components, layout, motion and the UI rules
   inherited from CRM v2.

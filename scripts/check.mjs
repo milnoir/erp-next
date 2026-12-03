@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* Static checks with no dependencies. Run before committing: npm run check
+   To check a copy inside another project: node scripts/check.mjs <path-to-the-copied-folder>
    1. Every local file referenced by index.html and the CSS exists.
    2. Every locale defines the same keys as English, and every t('key') used in the code exists.
    3. No runtime file loads code or fonts from a third-party host.
@@ -10,7 +11,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const root = resolve(process.argv[2] || fileURLToPath(new URL('..', import.meta.url)));
 const errors = [];
 const read = (file) => readFile(join(root, file), 'utf8');
 

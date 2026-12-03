@@ -83,14 +83,17 @@ The template has no login screen: authentication belongs to the backend that ser
 1. Protect the page and the API with your existing session (cookie) or SSO.
 2. Print the configuration with the real user instead of shipping `app.config.js` as-is:
 
-```html
+```php
+<?php $crm = ['user' => ['name' => $user->name, 'role' => 'Sales', 'logoutUrl' => '/logout'], 'csrfToken' => csrf_token()]; ?>
 <script>
-  window.CrmConfig = Object.assign({}, window.CrmConfig, {
-    user: { name: "<?= htmlspecialchars($user->name) ?>", role: "Sales", logoutUrl: "/logout" },
-    csrfToken: "<?= csrf_token() ?>"
-  });
+  window.CrmConfig = Object.assign({}, window.CrmConfig,
+    <?= json_encode($crm, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
 </script>
 ```
+
+   Always JSON-encode server values into the script (`json_encode` with `JSON_HEX_TAG`, Django's
+   `json_script`, or `JSON.stringify(config).replace(/</g, '\u003c')` in Node); never paste them
+   between quotes, where a name containing `"` or `</script>` would break the page.
 
 3. Send the CSRF token on writes through `headers`. Keep permissions on the server; use
    `readonly`, `capabilities` and `actions[].visible/enabled` only to reflect them in the UI.
@@ -100,11 +103,13 @@ The template has no login screen: authentication belongs to the backend that ser
 **Express (Node)**
 
 ```js
+const SORTABLE = ['name', 'created'];                           // never sort or filter on raw input
 app.get('/api/customers', async (req, res) => {
-  const { start = 0, length = 25, search = '', sort, dir = 'asc' } = req.query;
-  const where = buildWhere(search, req.query.filter);           // your query builder
+  const { start = 0, length = 25, search = '', sort, dir } = req.query;
+  const where = buildWhere(search, req.query.filter);           // your query builder, allow-listed fields only
+  const order = SORTABLE.includes(sort) ? { [sort]: dir === 'desc' ? 'desc' : 'asc' } : {};
   const [rows, total, filtered] = await Promise.all([
-    db.customers.find(where).sort(sort ? { [sort]: dir } : {}).skip(+start).limit(+length),
+    db.customers.find(where).sort(order).skip(+start).limit(Math.min(+length || 25, 100)),
     db.customers.count({}), db.customers.count(where),
   ]);
   res.json({ rows, total, filtered });
@@ -120,11 +125,13 @@ app.patch('/api/customers/:id', async (req, res) => {
 
 ```php
 Route::get('/api/customers', function (Request $r) {
+    $filterable = ['status', 'country'];                         // allow-lists: never use request keys as columns
+    $sortable = ['name', 'created_at'];
     $q = Customer::query()->when($r->search, fn ($q, $s) => $q->where('name', 'like', "%$s%"));
-    foreach ((array) $r->input('filter', []) as $k => $v) $q->where($k, $v);
+    foreach (array_intersect_key((array) $r->input('filter', []), array_flip($filterable)) as $k => $v) $q->where($k, $v);
     $filtered = (clone $q)->count();
-    if ($r->sort) $q->orderBy($r->sort, $r->dir === 'desc' ? 'desc' : 'asc');
-    return ['rows' => $q->skip($r->start)->take($r->length)->get(), 'total' => Customer::count(), 'filtered' => $filtered];
+    if (in_array($r->sort, $sortable, true)) $q->orderBy($r->sort, $r->dir === 'desc' ? 'desc' : 'asc');
+    return ['rows' => $q->skip((int) $r->start)->take(min((int) $r->length ?: 25, 100))->get(), 'total' => Customer::count(), 'filtered' => $filtered];
 });
 ```
 

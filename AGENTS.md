@@ -3,6 +3,9 @@
 This repository is ERP Next, a dependency-free CRM/ERP front-end template (HTML, CSS, JavaScript; no build).
 Read `README.md`, then the relevant file in `docs/` before changing anything.
 
+Working in another repository and asked to apply ERP Next there? Follow `ADOPTING.md`. The rules
+below still apply to the files you copy into that project.
+
 - Entity work goes in `modules/` and `app.config.js`. Do not fork the shell, table, tabs, editor,
   menus, dialogs or motion for one page; improve the shared component in `src/` instead.
 - Colours, sizes and timings come from tokens in `src/styles/tokens.css`. Never hard-code a colour in
