@@ -1,19 +1,51 @@
 # Instructions for coding agents
 
-This repository is ERP Next, a dependency-free CRM/ERP front-end template (HTML, CSS, JavaScript; no build).
-Read `README.md`, then the relevant file in `docs/` before changing anything.
+This repository is ERP Next: the starting point for new ERP projects built the Triplan way (same
+stack, same way of working, same CRM v2 components). Read `README.md` and `ROADMAP.md` first.
 
-Working in another repository and asked to apply ERP Next there? Follow `ADOPTING.md`. The rules
-below still apply to the files you copy into that project.
+Starting a new project? Follow the `erp-next-kickoff` skill (`.agents/skills/erp-next-kickoff/`).
 
-- Entity work goes in `modules/` and `app.config.js`. Do not fork the shell, table, tabs, editor,
-  menus, dialogs or motion for one page; improve the shared component in `src/` instead.
-- Colours, sizes and timings come from tokens in `src/styles/tokens.css`. Never hard-code a colour in
-  a component; keep the light and dark blocks in step.
-- Data access only through providers (`docs/BACKEND.md`). The server computes money, counts and
-  permissions; show success only after the provider resolved; keep drafts on failure.
-- Interface text goes through `Crm.i18n` (English and French must stay complete).
-- Accessibility and motion rules are in `docs/DESIGN-SYSTEM.md` (focus, 44 px touch targets,
-  150–220 ms motion, reduced motion, keyboard paths).
-- Before committing: `npm run check`, then check the page at 375, 768, 1024 and 1440 px in light and
-  dark mode.
+## Source of truth
+
+Triplan CRM (`milnoir/triplan-crm`) is the main project. Its way of working, and from ROADMAP
+phase 5 its shared CRM core, are taken from there by `npm run sync`.
+
+- Improve shared behavior in Triplan first, under Triplan's own rules; then sync.
+- Never edit `upstream/triplan/`: it is a verbatim mirror written by the sync.
+- Never edit kit files produced by `copy` entries in `sync/triplan.json`: they are regenerated.
+  - To change one, change Triplan or the entry's placeholder rules.
+- Kit files listed under `derived` are adapted by hand:
+  - keep them generic;
+  - use only the placeholders listed in `sync/triplan.json`;
+  - after carrying over a Triplan change, run
+    `node scripts/sync-from-triplan.mjs --reconciled <kit file>`.
+- Update `modules.json`, the README status table and `ROADMAP.md` whenever a phase or a module
+  changes status.
+
+## Checks before committing
+
+- `npm run check` (interim front end and file references).
+- `npm run sync:check`.
+  - It fails when Triplan moved on; then run `npm run sync`, review, and commit the sync on its
+    own.
+- For kit changes: `node scripts/apply-kit.mjs --target <empty temp folder> --values <test values>`
+  must succeed with no leftover placeholder.
+
+## Git
+
+- One branch, `main`.
+- Commit completed work with its documentation.
+- Push only after the owner's OK in the session.
+
+## Interim front end
+
+`index.html`, `src/`, `modules/`, `app.config.js`, `deploy/`, `ADOPTING.md` and the docs other
+than the roadmap and sync documents belong to the interim re-implementation that phase 5 replaces.
+
+- Fix bugs in it if asked, but do not extend it.
+- Its rules:
+  - entity work goes in `modules/`;
+  - colours come from tokens;
+  - data goes through providers;
+  - text goes through `Crm.i18n`;
+  - check pages at 375, 768, 1024 and 1440 px in light and dark mode.

@@ -1,0 +1,51 @@
+name: Demander une évolution
+description: Une amélioration, une nouvelle fonctionnalité ou un changement de contenu.
+title: "[Demande] "
+labels: ["À clarifier"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Décrivez le besoin plutôt que la solution : l'équipe technique proposera la meilleure façon de le réaliser.
+        La priorité est fixée ensemble lors du tri des demandes.
+  - type: dropdown
+    id: type
+    attributes:
+      label: De quoi s'agit-il ?
+      options:
+        - Améliorer quelque chose qui existe
+        - Nouvelle fonctionnalité
+        - Texte, image ou contenu du site
+    validations:
+      required: true
+  - type: dropdown
+    id: zone
+    attributes:
+      label: Quelle partie est concernée ?
+      options:
+        - Site public (triplan.ma / business.triplan.ma)
+        - CRM (interface de l'équipe)
+        - Réservation et paiement
+        - Emails, WhatsApp ou rappels
+        - Tracking, publicité ou SEO
+        - Boutique
+        - Plusieurs / je ne sais pas
+    validations:
+      required: true
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Quel est le besoin ?
+      description: Qui en profite, et quel problème cela résout.
+    validations:
+      required: true
+  - type: textarea
+    id: resultat
+    attributes:
+      label: À quoi reconnaîtra-t-on que c'est terminé ?
+      placeholder: "Ex. Le commercial voit la date de départ directement dans la liste des leads."
+  - type: input
+    id: echeance
+    attributes:
+      label: Échéance éventuelle
+      placeholder: "Ex. avant le lancement de la saison d'été, le 15 décembre"

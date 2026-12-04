@@ -1,0 +1,58 @@
+# ============================================================
+# {{PROJECT_NAME}} — .gitignore
+# ============================================================
+
+# ── Secrets — NEVER commit these ────────────────────────────
+config/secrets.php
+config/secrets.staging.php
+CREDENTIALS.local
+
+# ── Private operations files (customer data, review lists) ──
+private-ops/
+
+# ── Local agent files ────────────────────────────────────────
+SESSION_PREFIX.local.md
+.codex/
+# Claude Code: track the project skill entry points only; personal skills stay local.
+.claude/skills/*
+!.claude/skills/{{PROJECT_SLUG}}-*/
+.claude/settings.local.json
+.mcp.json
+*.inc
+*.env
+.env*
+
+# ── Logs ────────────────────────────────────────────────────
+log/
+*.log
+
+# ── WordPress & vendor ──────────────────────────────────────
+vendor/
+node_modules/
+
+# ── OS & editor junk ────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
+*.swo
+
+# ── Build artifacts ─────────────────────────────────────────
+*.min.css.map
+*.min.js.map
+
+# ── PHP temp files ──────────────────────────────────────────
+*.tmp
+*.cache
+
+# Test artifacts
+tests/coverage/
+.phpunit.result.cache
+
+# Repository skills are tracked; generated Python environments/caches are not.
+__pycache__/
+*.py[cod]
+.venv-skills/
+
+# Local Graphify index and extraction cache
+graphify-out/

@@ -1,0 +1,161 @@
+name: Tests
+
+# Since 2026-12-04 routine runs happen over SSH on the Hostinger host
+# (bash scripts/server-test.sh, same steps, posts the « server-tests » commit status)
+# because the Actions minutes ran out. This workflow remains a weekly safety net on
+# main and can be run by hand. server-test.sh reads LEGACY_ALLOWED_FAILURES and the
+# Node version from this file: keep them here.
+on:
+  schedule:
+    - cron: "0 4 * * 1"   # Weekly, Monday 04:00 UTC
+  workflow_dispatch:
+
+# A newer commit on the same PR or branch cancels the run it supersedes.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One job instead of three: each job is billed rounded up to a whole minute
+  # and repeats checkout/setup. The suites keep their previous semantics:
+  # lint, field PHPUnit and Jest fail the build; legacy PHPUnit only flags regressions.
+  # PHP 8.3 is the server version since 2026-11-30 (docs/PHP-RUNTIME.md).
+  tests:
+    name: Tests (PHP 8.3 lint, PHPUnit field + legacy, Jest)
+    runs-on: ubuntu-latest
+    env:
+      # Known pre-existing legacy failures (PHPUnit 11 incompat, missing WP
+      # stubs). The legacy step goes red only if the count EXCEEDS this number.
+      LEGACY_ALLOWED_FAILURES: "44"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          coverage: none
+
+      - name: Setup Node 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+          cache: "npm"
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      # Parse errors and compile-time deprecations in tracked PHP files.
+      - name: Lint PHP files
+        id: lint
+        run: |
+          git ls-files -z -- '*.php' \
+            | xargs -0 -n 1 -P 4 php -d error_reporting=-1 -d display_errors=1 -l 2>&1 \
+            | grep -v '^No syntax errors detected' | grep -v '^$' > php-lint.txt || true
+          if [ -s php-lint.txt ]; then cat php-lint.txt; echo "::error::PHP 8.3 lint found problems"; exit 1; fi
+
+      # Strict: covers Services/Field, Services/Notifications, Field/Rest and all
+      # new code. pipefail un-masks the exit code so a failure FAILS the build.
+      - name: Run PHPUnit (field suite, strict)
+        id: field
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          mkdir -p tests/coverage
+          vendor/bin/phpunit --testsuite field --log-junit tests/coverage/junit-field.xml 2>&1 | tee phpunit-field.txt
+
+      # Non-blocking: continue-on-error keeps the build green, but the step is
+      # marked failed and annotated when NEW legacy failures appear.
+      - name: Run PHPUnit (legacy suite, allow-listed, non-blocking)
+        id: legacy
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          set +e
+          vendor/bin/phpunit --testsuite legacy 2>&1 | tee phpunit-legacy.txt
+          set -e
+          errors=$(grep -oE 'Errors: [0-9]+' phpunit-legacy.txt | tail -1 | grep -oE '[0-9]+' || echo 0)
+          failures=$(grep -oE 'Failures: [0-9]+' phpunit-legacy.txt | tail -1 | grep -oE '[0-9]+' || echo 0)
+          total=$(( ${errors:-0} + ${failures:-0} ))
+          echo "Legacy failing (errors+failures) = $total (allow-listed: $LEGACY_ALLOWED_FAILURES)"
+          {
+            echo "## PHPUnit — legacy (non-blocking)"
+            echo "Failing (errors+failures): **$total** / allow-list **$LEGACY_ALLOWED_FAILURES**"
+          } >> $GITHUB_STEP_SUMMARY
+          if [ "$total" -gt "$LEGACY_ALLOWED_FAILURES" ]; then
+            echo "::error::Legacy failing ($total) exceeds allow-list ($LEGACY_ALLOWED_FAILURES) — a NEW legacy regression was introduced."
+            exit 1
+          fi
+
+      - name: Run Jest
+        id: jest
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          mkdir -p tests/coverage
+          npm test -- --json --outputFile=tests/coverage/jest-results.json 2>&1 | tee jest-output.txt
+
+      - name: Write summaries
+        if: always()
+        run: |
+          {
+            echo "## PHPUnit — field (strict)"
+            echo '```'
+            tail -20 phpunit-field.txt 2>/dev/null || true
+            echo '```'
+            echo "## Jest Results"
+            echo '```'
+            tail -20 jest-output.txt 2>/dev/null || true
+            echo '```'
+          } >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload field report on failure
+        if: ${{ always() && steps.field.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: phpunit-field-report
+          path: tests/coverage/junit-field.xml
+          retention-days: 7
+
+      - name: Upload Jest report on failure
+        if: ${{ always() && steps.jest.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: jest-report
+          path: tests/coverage/jest-results.json
+          retention-days: 7
+
+  # Forward check for the planned 2027 move to PHP 8.4 (rounding changes, see
+  # docs/PHP-RUNTIME.md). Weekly only, to keep the minutes down.
+  php-84:
+    name: PHP 8.4 compatibility (lint + field suite)
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Lint PHP files
+        run: |
+          git ls-files -z -- '*.php' \
+            | xargs -0 -n 1 -P 4 php -d error_reporting=-1 -d display_errors=1 -l 2>&1 \
+            | grep -v '^No syntax errors detected' | grep -v '^$' > php-lint.txt || true
+          if [ -s php-lint.txt ]; then cat php-lint.txt; echo "::error::PHP 8.4 lint found problems"; exit 1; fi
+
+      - name: Run PHPUnit (field suite)
+        run: vendor/bin/phpunit --testsuite field

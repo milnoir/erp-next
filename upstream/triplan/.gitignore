@@ -1,0 +1,56 @@
+# ============================================================
+# Triplan CRM — .gitignore
+# ============================================================
+
+# ── Secrets — NEVER commit these ────────────────────────────
+config/secrets.php
+config/secrets.staging.php
+config/fcm-service-account.json
+CREDENTIALS.local
+
+# ── Local agent files ────────────────────────────────────────
+SESSION_PREFIX.local.md
+.codex/
+# Claude Code: track the project skill entry points only; personal skills stay local.
+.claude/skills/*
+!.claude/skills/triplan-*/
+*.inc
+*.env
+.env*
+
+# ── Logs ────────────────────────────────────────────────────
+log/
+*.log
+
+# ── WordPress & vendor ──────────────────────────────────────
+vendor/
+node_modules/
+
+# ── OS & editor junk ────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
+*.swo
+
+# ── Build artifacts ─────────────────────────────────────────
+*.min.css.map
+*.min.js.map
+
+# ── PHP temp files ──────────────────────────────────────────
+*.tmp
+*.cache
+
+# Test artifacts
+tests/coverage/
+.phpunit.result.cache
+.claude/settings.local.json
+.mcp.json
+
+# Repository skills are tracked; generated Python environments/caches are not.
+__pycache__/
+*.py[cod]
+.venv-skills/
+
+# Local Graphify index and extraction cache
+graphify-out/

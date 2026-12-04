@@ -1,0 +1,30 @@
+# Sourced by scripts/deploy.sh and scripts/server-test.sh: SSH access to the Hostinger host.
+# Values come from the environment, else from CREDENTIALS.local in this checkout or in the
+# repository's primary checkout. Login is by SSH key only; no password is read or sent.
+# See docs/NEW-MACHINE.md for the key setup.
+
+server_checkout=$(git rev-parse --show-toplevel)
+server_primary=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
+
+cred() {
+  local key=$1 value=${!1:-} file
+  if [ -z "$value" ]; then
+    for file in "$server_checkout/CREDENTIALS.local" "$server_primary/CREDENTIALS.local"; do
+      [ -f "$file" ] || continue
+      value=$(grep -m1 "^$key=" "$file" | cut -d= -f2- | tr -d '\r') || true
+      [ -n "$value" ] && break
+    done
+  fi
+  [ -n "$value" ] || { echo "Missing $key (environment or CREDENTIALS.local)." >&2; exit 2; }
+  printf '%s' "$value"
+}
+
+SERVER_HOST=$(cred SSH_HOST)
+SERVER_USER=$(cred SSH_USER)
+SERVER_PORT=$(cred SSH_PORT)
+
+server_ssh() {
+  ssh -o BatchMode=yes -o RemoteCommand=none -o RequestTTY=no -o ConnectTimeout=20 \
+    -o ServerAliveInterval=30 -o StrictHostKeyChecking=accept-new \
+    -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" "$@"
+}

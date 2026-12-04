@@ -1,0 +1,6 @@
+interface:
+  display_name: "Triplan Skill Maintenance"
+  short_description: "Add and maintain portable repository skills"
+  default_prompt: "Use $triplan-skill-maintenance to add or update this skill in the Triplan repository."
+policy:
+  allow_implicit_invocation: true

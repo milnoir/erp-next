@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/JuliusBrussee/caveman",
+  "revision": "3dc497a7f858c774d6e15b25e8c6120ef3a0eda8",
+  "imported_on": "2026-11-12",
+  "files": [
+    {
+      "path": "upstream/guide.md",
+      "upstream_path": "skills/caveman/SKILL.md",
+      "git_blob_sha": "9a94044529e5ee1576361c891b4a271504518e6f",
+      "sha256": "415d43518f2b1a9498c15a445d4657117b129ee5e81b19454ce348439cc6672b"
+    }
+  ],
+  "adaptations": "The project SKILL.md defines Triplan scope and overrides. Upstream guides and references retain their original bytes; upstream host metadata is not used. Only these instruction resources are bundled, not upstream runtime binaries, plugins, or the rest of the skill collection."
+}

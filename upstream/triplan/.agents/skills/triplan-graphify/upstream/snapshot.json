@@ -1,0 +1,62 @@
+{
+  "repository": "https://github.com/Graphify-Labs/graphify",
+  "revision": "06aa51be050170675912781ad8a2be2b20439d39",
+  "imported_on": "2026-11-12",
+  "files": [
+    {
+      "path": "upstream/guide.md",
+      "upstream_path": "graphify/skill-codex.md",
+      "git_blob_sha": "ce734b5c3bc06321ee7644d9db88ae078db834d8",
+      "sha256": "2d1b7bb0e8f2f60f7691ec75eebaa75f9032cabcf8b2373c38f0b73825e402b3"
+    },
+    {
+      "path": "upstream/references/add-watch.md",
+      "upstream_path": "graphify/skills/codex/references/add-watch.md",
+      "git_blob_sha": "349f8b409a30a2b53eacacdd390608b96a4d88a3",
+      "sha256": "1e77351815547334c7e030f018dba513b303d397bf73d11fac47df03ace3b3f4"
+    },
+    {
+      "path": "upstream/references/exports.md",
+      "upstream_path": "graphify/skills/codex/references/exports.md",
+      "git_blob_sha": "96e400fb48b2003bb8b3d370a64b3ade6bcb43a0",
+      "sha256": "c39a2f8062be9a5ac319220d6e66ca586ed0b0798292b1321206834be74c1b33"
+    },
+    {
+      "path": "upstream/references/extraction-spec.md",
+      "upstream_path": "graphify/skills/codex/references/extraction-spec.md",
+      "git_blob_sha": "394d09bfc3edb8271923347cbfa6cdfa5ecc2bb9",
+      "sha256": "9525ca4e865711dc73406aa978600acda81e3a0f4ad164d707b87b5cdef2ba7b"
+    },
+    {
+      "path": "upstream/references/github-and-merge.md",
+      "upstream_path": "graphify/skills/codex/references/github-and-merge.md",
+      "git_blob_sha": "a41ea06e17c1676483356a2a06504a1bfb0870e4",
+      "sha256": "e5ebd90c7686f50363ff7a535556bc2f596d4c47ec1e6c8b95e11e36a0dfea2b"
+    },
+    {
+      "path": "upstream/references/hooks.md",
+      "upstream_path": "graphify/skills/codex/references/hooks.md",
+      "git_blob_sha": "fec29d3510841962f5ed41005a274358c0359d7d",
+      "sha256": "c3141e7124be8d1f0e96ff3895220a1b6318a644c4c6a60120e4aa6b1cd92d4a"
+    },
+    {
+      "path": "upstream/references/query.md",
+      "upstream_path": "graphify/skills/codex/references/query.md",
+      "git_blob_sha": "42521d28a63d6761f1614d9b9811c27e7a559f60",
+      "sha256": "314e98daa21478e697643ec5b7cef5a35d04c4eb410037b37e22ac457610a147"
+    },
+    {
+      "path": "upstream/references/transcribe.md",
+      "upstream_path": "graphify/skills/codex/references/transcribe.md",
+      "git_blob_sha": "b967f8379998b890945706b3c95fef23b2ec402f",
+      "sha256": "676a1e39aa6d43cdfcc416ec56616e36f7bad74066a82bd33a9485515b9a865c"
+    },
+    {
+      "path": "upstream/references/update.md",
+      "upstream_path": "graphify/skills/codex/references/update.md",
+      "git_blob_sha": "3e7782f2c72d535311e3df5b56ecfba355c3724d",
+      "sha256": "66a13120e96344c0c5c39c54d899b94244c1f50dad6b093af3d633f0a44a3654"
+    }
+  ],
+  "adaptations": "The project SKILL.md defines Triplan scope and overrides. Upstream guides and references retain their original bytes; upstream host metadata is not used. Only these instruction resources are bundled, not upstream runtime binaries, plugins, or the rest of the skill collection."
+}

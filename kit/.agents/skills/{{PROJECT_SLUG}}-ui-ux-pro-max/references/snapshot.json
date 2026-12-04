@@ -1,0 +1,178 @@
+{
+  "snapshot_date": "2026-09-28",
+  "source": "Installed ui-ux-pro-max snapshot; exact upstream revision unknown",
+  "upstream": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
+  "normalization": "CRLF to LF only",
+  "files": [
+    {
+      "source": "data/app-interface.csv",
+      "path": "data/app-interface.csv",
+      "sha256_lf": "2a17ef810dab715ce1f339861817a8fbe3ccc38142b70517301e874803e838ac"
+    },
+    {
+      "source": "data/charts.csv",
+      "path": "data/charts.csv",
+      "sha256_lf": "a70ef7460b0eaaea8614f86a0d09a4bc38b467804179762464b5ca45b491baac"
+    },
+    {
+      "source": "data/colors.csv",
+      "path": "data/colors.csv",
+      "sha256_lf": "5a6cb6c5d6f19b5f5e51865ae1e643e4baa05d04304d0bab976f064632149a6a"
+    },
+    {
+      "source": "data/design.csv",
+      "path": "data/design.csv",
+      "sha256_lf": "6f0ae42f16b3cbfa3f07050268387557859ff666e2651b1b82763f099d724b3f"
+    },
+    {
+      "source": "data/draft.csv",
+      "path": "data/draft.csv",
+      "sha256_lf": "e190c796b707858a5436dc4c27f9ee9bb6618014ca73f533e423abe5ce9e4d06"
+    },
+    {
+      "source": "data/google-fonts.csv",
+      "path": "data/google-fonts.csv",
+      "sha256_lf": "3fd2898fb0fdd31ba758bf05cfcd2b58cd0f038a20cf08e417d09e5a8a4a509e"
+    },
+    {
+      "source": "data/icons.csv",
+      "path": "data/icons.csv",
+      "sha256_lf": "f376c29fb4df37b4bdb366a5aa70cb211ba3dd8b435390aaa03152a64b07d2e8"
+    },
+    {
+      "source": "data/landing.csv",
+      "path": "data/landing.csv",
+      "sha256_lf": "121a2cac7cf21050234b5f80e7b4e182f10123536032e0f9ad862ad3aec9677d"
+    },
+    {
+      "source": "data/products.csv",
+      "path": "data/products.csv",
+      "sha256_lf": "9fd9e776ba847cf44c1ea78f95fe5e33b2c56bb7e186e3cfff9c49bc7fcb691b"
+    },
+    {
+      "source": "data/react-performance.csv",
+      "path": "data/react-performance.csv",
+      "sha256_lf": "904c8afcda229629545912dde0e8ac37503757131f0169f80b016f1f58c4fd3f"
+    },
+    {
+      "source": "data/styles.csv",
+      "path": "data/styles.csv",
+      "sha256_lf": "f37eb20e7403a715d440efd45ce6952ea6a445d6143fd130c52e219a4bec9911"
+    },
+    {
+      "source": "data/typography.csv",
+      "path": "data/typography.csv",
+      "sha256_lf": "dbea262a54e3bfa2e6c3b15989a365d5ef4c43349316aff46635e82ca825adce"
+    },
+    {
+      "source": "data/ui-reasoning.csv",
+      "path": "data/ui-reasoning.csv",
+      "sha256_lf": "06e4369445388ba9b7a57347510b125b7a2145bbf8546a327ba50292503b204a"
+    },
+    {
+      "source": "data/ux-guidelines.csv",
+      "path": "data/ux-guidelines.csv",
+      "sha256_lf": "e01943c433b2cad3040f19389b3b0455673758a569b7a927b5bedf65c989cb96"
+    },
+    {
+      "source": "data/stacks/angular.csv",
+      "path": "data/stacks/angular.csv",
+      "sha256_lf": "dd7cc2a2b34cd8f0508bd05b067545e7a44f7724440c432d491d92a61a8fb6c1"
+    },
+    {
+      "source": "data/stacks/astro.csv",
+      "path": "data/stacks/astro.csv",
+      "sha256_lf": "ad18dae3ab6d148d37d144592df80dc1825b6c9e86d9d2d68fdda77434206a37"
+    },
+    {
+      "source": "data/stacks/flutter.csv",
+      "path": "data/stacks/flutter.csv",
+      "sha256_lf": "fe36d404c799781e8ba6e9a8179b45799ed5126a545528550cd2eb0f2346e8c5"
+    },
+    {
+      "source": "data/stacks/html-tailwind.csv",
+      "path": "data/stacks/html-tailwind.csv",
+      "sha256_lf": "7aef38e75c53559470afcfa91580a9917ca8b7dbf8b92110389e23e93703ac52"
+    },
+    {
+      "source": "data/stacks/jetpack-compose.csv",
+      "path": "data/stacks/jetpack-compose.csv",
+      "sha256_lf": "6c8fd4b0391c342c12b0af15610cd5becbeccaef0bbe8dcfc01d928c3195d93e"
+    },
+    {
+      "source": "data/stacks/laravel.csv",
+      "path": "data/stacks/laravel.csv",
+      "sha256_lf": "50e11e60a64b30f329af25ae71f4b8bbdb43bafc1865451b74f9f540a88964d5"
+    },
+    {
+      "source": "data/stacks/nextjs.csv",
+      "path": "data/stacks/nextjs.csv",
+      "sha256_lf": "e828ccc04843742f52f545a068e8a9ab0d2b97c0e771f7e93bf0cef74da05554"
+    },
+    {
+      "source": "data/stacks/nuxt-ui.csv",
+      "path": "data/stacks/nuxt-ui.csv",
+      "sha256_lf": "05d6e74501b2b6a636faed32450622759f49a5bcafad971f5f4e7eba0eb7be71"
+    },
+    {
+      "source": "data/stacks/nuxtjs.csv",
+      "path": "data/stacks/nuxtjs.csv",
+      "sha256_lf": "f7a3f2d9542856d00199f85c6c023b7c284cc698e2e6e12d61afce2edacb24d6"
+    },
+    {
+      "source": "data/stacks/react-native.csv",
+      "path": "data/stacks/react-native.csv",
+      "sha256_lf": "077aefc81d194895ecf7936b3ed298b978e36961f183e3a275f8acda19b5f621"
+    },
+    {
+      "source": "data/stacks/react.csv",
+      "path": "data/stacks/react.csv",
+      "sha256_lf": "e5624ab41d33427d88e41d07581ce4eca59b37b36ab72a6ad43a9c8e2d0a1c72"
+    },
+    {
+      "source": "data/stacks/shadcn.csv",
+      "path": "data/stacks/shadcn.csv",
+      "sha256_lf": "395c2e415ef6f48a474acccdc8eb2c7258a6ed751a5037ba171a2d8823e02ded"
+    },
+    {
+      "source": "data/stacks/svelte.csv",
+      "path": "data/stacks/svelte.csv",
+      "sha256_lf": "71af52d64f266c88070b91dbbaa900c2f8074b6baae9f35eaea6ba9cec6fd803"
+    },
+    {
+      "source": "data/stacks/swiftui.csv",
+      "path": "data/stacks/swiftui.csv",
+      "sha256_lf": "c9c2d2510f8e66281a2514e8dd0125a6b653b9ef53a71281b5e7dfe003d5b569"
+    },
+    {
+      "source": "data/stacks/threejs.csv",
+      "path": "data/stacks/threejs.csv",
+      "sha256_lf": "f1c05f8f269fc4784170c837f4ff43b50042f00bbd6ba7dbef2896081a052544"
+    },
+    {
+      "source": "data/stacks/vue.csv",
+      "path": "data/stacks/vue.csv",
+      "sha256_lf": "c2724915d3c11cd67263f25896cff721f787a0fdd8326002d31e9f5806dfd8f8"
+    },
+    {
+      "source": "scripts/core.py",
+      "path": "scripts/core.py",
+      "sha256_lf": "772b4d567c7a948c5d4a10343473b4123fec04238d250c9ffce31d0733f752c0"
+    },
+    {
+      "source": "scripts/search.py",
+      "path": "scripts/search.py",
+      "sha256_lf": "211546b262fb14d397228dbf982e32254c938d364b6386da69b62e7c3805b319"
+    },
+    {
+      "source": "scripts/design_system.py",
+      "path": "scripts/design_system.py",
+      "sha256_lf": "f7a21e83739c5ac6ca3738846220f6a9eb7f3c1ae7a44989c5aaa2061ca60310"
+    },
+    {
+      "source": "SKILL.md",
+      "path": "references/upstream-guide.md",
+      "sha256_lf": "58fe081898866a04a578e7947faae083c1a18ffad502c3486f633c25aa69c7a3"
+    }
+  ]
+}

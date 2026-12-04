@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/ayghri/i-have-adhd",
+  "revision": "1ecea1993b7fce257ffbd686c070948b5e07eda6",
+  "imported_on": "2026-11-12",
+  "files": [
+    {
+      "path": "upstream/guide.md",
+      "upstream_path": "skills/i-have-adhd/SKILL.md",
+      "git_blob_sha": "6c42757ffae37e442adfb52fbba2a8609f1cff00",
+      "sha256": "88955c019bbb1419ff4b49dbb1f80a867467de6233d7865af2e06a7d7b76c7d3"
+    }
+  ],
+  "adaptations": "The project SKILL.md defines Triplan scope and overrides. Upstream guides and references retain their original bytes; upstream host metadata is not used. Only these instruction resources are bundled, not upstream runtime binaries, plugins, or the rest of the skill collection."
+}

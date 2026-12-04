@@ -1,0 +1,6 @@
+interface:
+  display_name: "Triplan CRM UI"
+  short_description: "Minimal CRM layouts, responsive UX and polished motion"
+  default_prompt: "Use $triplan-crm-ui to improve this CRM interface while preserving its workflows and applying the shared UI rules."
+policy:
+  allow_implicit_invocation: true

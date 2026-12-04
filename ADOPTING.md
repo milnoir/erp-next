@@ -1,5 +1,10 @@
 # Adopting ERP Next in an existing project
 
+> **Interim.** This guide applies the interim front end (see
+> [docs/INTERIM-FRONTEND.md](docs/INTERIM-FRONTEND.md)), which only imitates Triplan CRM v2.
+> To start a new project the Triplan way, use the `erp-next-kickoff` skill described in the
+> [README](README.md). ROADMAP phase 5 rewrites this guide for the real CRM Next core.
+
 This guide is for a coding agent, or a developer, working in **another repository** who was given
 the ERP Next link and asked to "apply ERP Next" or "use its UX". Follow the steps in order.
 Steps 1 and 2 end with a checkpoint: show the user what you found and wait for their confirmation

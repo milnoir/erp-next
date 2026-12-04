@@ -1,0 +1,50 @@
+name: Demander une évolution
+description: Une amélioration, une nouvelle fonctionnalité ou un changement de contenu.
+title: "[Demande] "
+labels: ["À clarifier"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Décrivez le besoin plutôt que la solution : l'équipe technique proposera la meilleure façon de le réaliser.
+        La priorité est fixée ensemble lors du tri des demandes.
+  - type: dropdown
+    id: type
+    attributes:
+      label: De quoi s'agit-il ?
+      options:
+        - Améliorer quelque chose qui existe
+        - Nouvelle fonctionnalité
+        - Texte, image ou contenu
+    validations:
+      required: true
+  - type: dropdown
+    id: zone
+    attributes:
+      label: Quelle partie est concernée ?
+      options:
+        - Site public ({{PRODUCTION_HOST}})
+        - CRM (interface de l'équipe)
+        - API et intégrations
+        - Paiements
+        - Emails, messages ou notifications
+        - Plusieurs / je ne sais pas
+    validations:
+      required: true
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Quel est le besoin ?
+      description: Qui en profite, et quel problème cela résout.
+    validations:
+      required: true
+  - type: textarea
+    id: resultat
+    attributes:
+      label: À quoi reconnaîtra-t-on que c'est terminé ?
+      placeholder: "Ex. Le commercial voit la date de livraison directement dans la liste."
+  - type: input
+    id: echeance
+    attributes:
+      label: Échéance éventuelle
+      placeholder: "Ex. avant la fin du mois, le 15 décembre"

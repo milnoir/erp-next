@@ -1,132 +1,120 @@
 # ERP Next
 
-ERP Next is a ready-to-use back-office front end for CRM and ERP projects. It packages the design system and
-workspace foundation of the Triplan CRM v2 ("CRM Next") without any Triplan business logic:
+ERP Next is the starting point for every new ERP project built the Triplan way. A new project
+gets:
 
-- **Shell**: sidebar with nested groups, 48 px icon rail, phone drawer and bottom dock, page header
-  with global search (`Ctrl/⌘ K`), create button and account menu (dark mode, language, sign out).
-- **Collection/workspace layout**: an adjustable, swappable list pane next to a record workspace.
-  Each page can go full width (table) or full record.
-- **Collections**: compact card list or table, filters, search, server paging/sorting, selection
-  with CSV export, loading skeletons, empty, no-match, error and "not connected" states.
-- **Records**: open records as tabs (reorder by drag or `Alt+Arrow`, overflow menu, previous/next),
-  identity card, schema-driven sections, per-tab drafts, validation, a single save boundary,
-  read-only records and revision-conflict recovery.
-- **Design system**: semantic tokens with light and dark themes, Inter, Font Awesome 6 Free,
-  restrained 150–220 ms motion that respects reduced motion and keyboard use.
-- **English and French** interface strings, easy to extend.
+- the same stack as Triplan CRM: a WordPress plugin in PHP and JavaScript, Hostinger, deployment
+  and tests over SSH;
+- the same way of working:
+  - agent rules and skills;
+  - branches, staging and production;
+  - issues and board;
+  - how the owner and Claude work together;
+- the same components and behaviors as Triplan CRM v2 ("CRM Next"), including its reusable
+  modules: tasks, comments, media library, users and more. This part is being extracted from
+  Triplan; see [Status](#status).
 
-No framework, no build step and no runtime dependency: plain HTML, CSS and JavaScript that any
-backend can serve (Node, PHP/WordPress/Laravel, Python/Django/Odoo, .NET, Java, a CDN…).
+Triplan CRM stays the main project. When its stack or workflow improves, ERP Next picks it up with
+one command, and every later project starts from the improved version.
 
-> **Adding it to an existing project?** Give your coding agent the prompt at the top of
-> [ADOPTING.md](ADOPTING.md). The guide takes it from inventory to verified integration, with two
-> checkpoints where it waits for your confirmation.
+## Start a new project
 
-| Desktop | Dark mode | Phone |
+1. **Once per computer**, install the kickoff as a personal skill, so it works from any folder:
+
+   ```powershell
+   npm run kickoff:install
+   ```
+
+2. Open Claude Code in your workspace and type `/erp-next-kickoff`. Give it two things:
+   - **the project context**: business, users and roles, main records and workflows, what the
+     first release must do;
+   - **the technical specifications**: domains, hosting, integrations, data to import, money
+     rules, languages.
+
+   Paste them or point to the files.
+3. The agent:
+   1. syncs ERP Next with Triplan;
+   2. reads this README and the [module catalog](modules.json);
+   3. **asks which modules you want**;
+   4. shows you one summary to approve;
+   5. creates the private repository, the board, the milestones, the documents and the first
+      issues, then starts the first one with you.
+
+The steps are in the [kickoff skill](.agents/skills/erp-next-kickoff/SKILL.md).
+
+## Modules
+
+| Module | What it does | Status |
 |---|---|---|
-| ![Customers page with two open records](docs/screenshot-desktop.jpg) | ![Orders page in dark mode with an open order](docs/screenshot-dark.jpg) | ![Customer list on a phone with the bottom dock](docs/screenshot-phone.jpg) |
+| CRM core (always) | Shell, tabs, tables, record editor with drafts and conflict recovery, history, record locking, preferences | Being extracted |
+| Tasks | Tasks, assignments, task center | Being extracted |
+| Comments | Threads on any record | Being extracted |
+| Rich editor | Rich text, images, mentions | Being extracted |
+| Media library | Folders, upload, crop, Google Drive | Being extracted |
+| Users and roles | Users, roles, avatars, invitations | Being extracted |
+| Menus | Navigation editor per role | Being extracted |
+| Personal pages | My profile, my calendar | Being extracted |
+| Dashboards | Dashboard canvas and charts | Being extracted |
+| Contacts | Contacts and channels | To generalize |
+| Calendar | Shared calendar of events and tasks | New, to build |
 
-## Quick start
+The detailed catalog, with the Triplan files and services behind each module, is
+[modules.json](modules.json).
 
-Requirements: a modern browser and **Node.js 18+** (only for the local server and checks).
+## Keep it in sync with Triplan
 
 ```powershell
-git clone <erp-next-repository-url> my-erp
-cd my-erp
-npm start
+npm run sync
 ```
 
-Open <http://127.0.0.1:5180>. The demo runs on synthetic data held in the browser
-(`modules/demo-data.js`); reloading the page resets it.
+The command:
 
-No Node? Any static server works, for example `python -m http.server 5180`.
-Opening `index.html` directly from disk (`file://`) is not supported.
+- fetches Triplan's `develop`;
+- refreshes the mirror in `upstream/triplan/` and the generated kit files;
+- lists the hand-adapted kit files whose Triplan source changed.
 
-```powershell
-npm run check
-```
+`npm run sync:check` only reports. Details are in [sync/README.md](sync/README.md). The kickoff
+runs the check every time; run the sync yourself after an important change in Triplan.
 
-`check` verifies file references, translation keys, syntax and that nothing is loaded from a
-third-party host. Run it before every commit.
+## Status
 
-## Make it yours in five steps
+| Phase | What | Where | Status |
+|---|---|---|---|
+| 1 | Project kit, Triplan sync, kickoff, module catalog | ERP Next | Done, except the board automation, which is untested |
+| 2 | Split CRM Next's shared core from Triplan-specific code | Triplan `develop` | Proposed |
+| 3 | French and English in CRM Next | Triplan `develop` | After 2 |
+| 4 | Split the PHP services behind the core and modules | Triplan `develop` | After 2 |
+| 5 | WordPress plugin starter assembled from the synced core | ERP Next | After 2–4 |
+| 6 | New modules, starting with the calendar | Triplan, then ERP Next | After 2 |
 
-1. **Brand and navigation**: edit [`app.config.js`](app.config.js): product name, logo, default
-   language, currency, user, sidebar tree and phone dock.
-2. **Colors**: change the tokens at the top of [`src/styles/tokens.css`](src/styles/tokens.css)
-   (`--accent`, `--nav`, `--brand-gradient`…). Keep the dark block in step. Components only read
-   tokens, so nothing else needs editing.
-3. **Logo**: replace [`assets/logo.svg`](assets/logo.svg) with a single-colour SVG; it is used as
-   a mask and tinted by `--brand-gradient`.
-4. **Entities**: copy [`modules/customers.js`](modules/customers.js), rename it, describe your
-   columns, filters, sections and actions, and add a `<script defer>` line for it in
-   [`index.html`](index.html). See [docs/MODULES.md](docs/MODULES.md).
-5. **Backend**: replace `Crm.data.memory(...)` with `Crm.data.rest({ baseUrl: '/api/…' })` or
-   your own provider, then delete `modules/demo-data.js`. See [docs/BACKEND.md](docs/BACKEND.md).
+Until phase 5, a kickoff sets up the way of working, the documents and the board, and records the
+chosen modules as issues waiting for ERP Next. Decisions, risks and details are in
+[ROADMAP.md](ROADMAP.md).
 
-## Deploy
-
-The application is a folder of static files. Deploy the repository root except `scripts/`,
-`deploy/`, `docs/` and the dot-files.
-
-| Target | How |
-|---|---|
-| Any web server | Copy the files; serve `index.html`. No rewrite rules are needed (routing uses `#/…`). |
-| nginx | [`deploy/nginx.conf`](deploy/nginx.conf) (caching, security headers, gzip). |
-| Apache / shared hosting | [`deploy/.htaccess`](deploy/.htaccess). |
-| Docker | `docker build -f deploy/Dockerfile -t my-erp .` then `docker run -p 8080:80 my-erp`. |
-| Netlify, Vercel, Cloudflare Pages, GitHub Pages | Publish the repository root as a static site; no build command. |
-| Inside an existing backend | Serve the files under a path and print `window.CrmConfig` with the signed-in user. Step by step: [ADOPTING.md](ADOPTING.md). |
-
-Production checklist, authentication, CSRF, versioned assets and backend embedding recipes are in
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-
-## Project layout
+## Repository layout
 
 ```text
-index.html             Shell markup and the ordered list of scripts and styles
-app.config.js          Brand, user, navigation, dock, locale, currency
-modules/               Your entities (demo: customers, orders, invoices) and demo data
-src/styles/            tokens · base · shell · workspace · components · motion
-src/core/              dom helpers · i18n · motion · preference storage
-src/components/        shell · layout · tabs · collection · record · menu · segments · feedback
-src/data/providers.js  Data provider contract, memory, REST and "unavailable" providers
-src/app.js             Module registry, routing, tabs, save boundary, creation, global search
-assets/                Inter and Font Awesome (vendored, licences included), logo
-scripts/               serve.mjs (dev server) · check.mjs (static checks)
-deploy/                Dockerfile · nginx.conf · .htaccess
-docs/                  Design system, modules, backend contract, deployment
+kit/                     Files copied into each new project (rules, skills, workflow docs, scripts, issue forms)
+upstream/triplan/        Verbatim mirror of the Triplan files the kit comes from (written by the sync)
+sync/                    What is synced from Triplan and how (triplan.json), last sync (triplan.lock.json)
+modules.json             Module catalog
+.agents/skills/          The erp-next-kickoff skill (.claude/skills/ holds its entry point)
+scripts/                 sync-from-triplan.mjs · apply-kit.mjs · install-kickoff.mjs · check.mjs · serve.mjs
+ROADMAP.md               Decisions, phases, risks
+index.html, src/, …      Interim front end, replaced in phase 5 (docs/INTERIM-FRONTEND.md)
 ```
 
-## Documentation
+## Interim front end
 
-- [ADOPTING.md](ADOPTING.md): bringing ERP Next into an existing project, step by step, for agents
-  and developers.
-
-- [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md): tokens, components, layout, motion and the UI rules
-  inherited from CRM v2.
-- [docs/MODULES.md](docs/MODULES.md): the module definition reference, with field types and actions.
-- [docs/BACKEND.md](docs/BACKEND.md): the provider contract, REST format, authentication, conflicts.
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): hosting, embedding and the production checklist.
-
-## Ground rules kept from CRM v2
-
-- One shell, one table, one tab strip, one set of controls. Pages change content, not the system.
-- The server is the source of truth: totals, permissions and counts come from the provider. The UI
-  never reports success before the server confirmed it and never shows invented data in production.
-- A page without a backend shows an explicit "not connected" state rather than a fake screen.
-- Every state is designed: loading, empty, no match, error with retry, read-only, conflict.
-- Keyboard, screen readers, 44 px touch targets, reduced motion and dark mode are part of "done".
-
-## Browser support
-
-Current Chrome, Edge, Firefox and Safari (2024+). The template uses the Popover API, `<dialog>`,
-container queries and `:has()`. Motion niceties (`@starting-style`, `interpolate-size`) degrade
-gracefully where unsupported.
+`index.html`, `src/`, `modules/`, `app.config.js`, `deploy/`, [ADOPTING.md](ADOPTING.md) and
+most of `docs/` belong to a first version of ERP Next. That version re-implemented the CRM Next
+look in plain JavaScript; it imitates CRM Next and does not behave identically. It still runs
+(`npm start`, then <http://127.0.0.1:5180>) and is documented in
+[docs/INTERIM-FRONTEND.md](docs/INTERIM-FRONTEND.md). Do not start new projects on it; phase 5
+replaces it with the real CRM Next core.
 
 ## Licences
 
-Template code: choose your licence before publishing (none is granted by default).
-Bundled third-party assets keep their own licences: see
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The kit's imported skills keep their upstream licences (in each skill folder). Bundled
+third-party assets of the interim front end: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The libraries CRM Next brings in phase 5 are listed in the [roadmap](ROADMAP.md#risks-and-open-points).

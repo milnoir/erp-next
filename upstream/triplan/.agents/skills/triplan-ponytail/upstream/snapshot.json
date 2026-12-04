@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/dietrichgebert/ponytail",
+  "revision": "96608e078b2d5ea607c5c3b8b5a54d1c1fba6846",
+  "imported_on": "2026-11-12",
+  "files": [
+    {
+      "path": "upstream/guide.md",
+      "upstream_path": "skills/ponytail/SKILL.md",
+      "git_blob_sha": "d64edd32265ba21cbf5270158f04e97d96925f27",
+      "sha256": "9badd22a32e19cb884e46dfa8d3aae82bb81dfa5484105b8b4f0262df823a509"
+    }
+  ],
+  "adaptations": "The project SKILL.md defines Triplan scope and overrides. Upstream guides and references retain their original bytes; upstream host metadata is not used. Only these instruction resources are bundled, not upstream runtime binaries, plugins, or the rest of the skill collection."
+}

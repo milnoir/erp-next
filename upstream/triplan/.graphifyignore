@@ -1,0 +1,11 @@
+# Keep each local code index focused on project source.
+graphify-out/
+.agents/
+.codex/
+.claude/
+vendor/
+node_modules/
+reports/
+docs/audits/
+*.min.js
+*.min.css

@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/emilkowalski/skills",
+  "revision": "4061b67b8d976a186aca118594f54b638c5f718a",
+  "imported_on": "2026-11-12",
+  "files": [
+    {
+      "path": "upstream/guide.md",
+      "upstream_path": "skills/emil-design-eng/SKILL.md",
+      "git_blob_sha": "dc063c2a861922c1c9f2412b824b0862746304f5",
+      "sha256": "965cc3108047a1f68e504977ae7816c66115b202a32e7509c0b8305314839c54"
+    }
+  ],
+  "adaptations": "The project SKILL.md defines Triplan scope and overrides. Upstream guides and references retain their original bytes; upstream host metadata is not used. Only these instruction resources are bundled, not upstream runtime binaries, plugins, or the rest of the skill collection."
+}

@@ -1,0 +1,980 @@
+# Cookie notice fades away on a click elsewhere — 2026-12-04
+
+- Owner request in chat, after the notice-only banner (#1008). Branch `hotfix/cookie-notice-click-outside-20261204`
+  from `main`; PR to `main`, then port to `develop`.
+- `cookie-consent.js`: a click anywhere on the page outside the notice acts like « J’ai compris »: the notice fades
+  away (existing 180 ms exit, none with reduced motion) and `tp_consent=granted` is stored. Clicks in the notice, in
+  its popup or on a « Voir les cookies » trigger do not count. The page's own click still happens normally.
+
+# Booking consent « J’accepte Tous » no longer opens the cookie popup — 2026-12-04
+
+- Found while checking the notice-only cookie banner on staging. Branch `hotfix/booking-consent-accept-all-click-20261204` from `main`; PR to `main`, then port to `develop`.
+- With the booking form's consent box open, its « J’accepte Tous » label carried `data-tp-consent-open`, the
+  attribute of the cookie popup trigger, so a click on it opened the cookie popup and the box stayed open. The
+  box's labels now use `data-tp-booking-consent-closed` / `data-tp-booking-consent-open` (`booking-consent.js`,
+  `booking-consent.css`, `ActivityPage.php`). Consent inputs, validation and posted fields are unchanged.
+
+# Cookie banner: notice only — 2026-12-04
+
+- Owner decision in chat (tracking accuracy follow-up, sub-task of #688): send every visitor's data to GA4,
+  Clarity, Meta and TikTok; the banner only informs. Production PR #1008 (`hotfix/cookie-notice-only-20261204`);
+  this is its port to `develop`. The owner was told the legal exposure (EU visitors under GDPR, Google's
+  EEA consent policy, Moroccan law 09-08) and chose this version over an opt-out banner.
+- `cookie-consent.js`: Google consent is declared granted on every page before gtag/GTM; `TriplanConsent.onGrant()`
+  runs its callback at once, so GA4, GTM/Clarity, the Meta pixel, `_fbc` and `ttclid` start on the first page.
+  The banner and its popup offer only « J’ai compris » (remembered 180 days in `tp_consent=granted`); an old
+  `denied` shows the notice again. `BrowserEventRelay` no longer checks `tp_consent`. The GA4 server purchase
+  skip reason is now `no_ga_client_id`. Privacy policy section 7 and the « Voir les cookies » button say the same.
+- Develop only (#706): « Fiches consultées » (`triplan_viewed`, `LeadJourney`) are kept for every visitor except staff.
+- GA4, pixel and Clarity figures of 26 November – 3 December cover only visitors who accepted. The dashboard's
+  joined visitor series (#711) stays on until the owner reviews the new GA4 figures.
+
+# Field app: calls before the trip « Appels avant le départ » — #836 — 2026-12-04
+
+- Issue #836 (`v2 — 2027`, epic #829), after #835; closes the open point of #511. Branch
+  `feature/836-field-preparation-20261204` from `develop`; PR to `develop` only.
+- « Terrain »: an « Appels avant le départ » card (first before the departure date) opens `?vue=appels`: the
+  providers (one row per provider and role, contact, line prices, map and call) and the clients (call,
+  WhatsApp), each ticked « appelé » without network. Clients stay `check_call` on the lead; a provider is the new
+  `check_appel` event, kept per provider and role in the edition repeater `prestataires_appels` (`FieldCalls`).
+- #511, by the user's choice: transport lines show « Reste à payer au chauffeur : X MAD » or « Déjà réglé »
+  from the server. The driver-sharing message is unchanged.
+- Office: a read-only « Appels avant le départ » block on the CRM Next edition (`operation=field_calls`).
+  Packet `prestataires` add `prestataire_id`, `deja_paye`, `reste_a_payer`; shared-context `03` updated
+  (mobile to acknowledge). Details in [field-module.md](field-module.md) and the
+  [release note](releases/2026-12-04-field-calls.md).
+- Checked before merge: PHPUnit on the host (new `FieldCallsTest`; Creation, Field and transport tests), all
+  Jest suites, Python build tests and `build-crm-next.py --check`. Staging check done after PR #1004 (release
+  note). It found that a phone's office-change baseline saved before #836 hid the new amount left to pay;
+  PR #1006 moves the baseline when a download has nothing to report; checked on staging.
+
+# Task form « Texte long » and rich editor start (production hotfix port) — 2026-12-04
+
+- Port of the production hotfix PR #1002 (`hotfix/task-form-rich-editor-20261204` from `main`). `fields.js` was
+  already fixed here by #655 part 2. This port brings the classic `TriplanRichEditor.getContent()` fix: it reads the
+  editing surface until TinyMCE has initialised, as CRM Next's runtime-owned `vendor/rich-editor.js` already does.
+  [Release note](releases/2026-12-04-task-form-rich-editor-hotfix.md).
+
+# False « Cette fiche a changé » after a save in CRM Next — #1000 — 2026-12-04
+
+- Issue #1000 (`v2 — 2027`). Branch `feature/1000-stale-poll-revision-20261204` from `develop`; PR to `develop` only.
+- Seen on staging (edition 99658, transport block): after a successful save, the next save from the same open
+  record was sometimes refused until a reload or « Prendre la main ». A presence poll sent just before a save
+  and answered after it put back the older revision in `record-editor.js` `accept()`; `checkOwnership()` then
+  marked the record `stale`. The server stayed consistent.
+- Fix: a lease keeps the highest revision it has seen (server revisions only grow). A change by another user
+  raises the revision and is still detected.
+- Second cause, from the staging history table: transport and Objectif saves send one guarded write each, but a
+  transport save sets `_triplan_driver_sharing_pending` and the driver-sharing job clears it 2–50 s later, which
+  raised the edition revision again. The heartbeat refresh heals that only when the page is visible and no
+  editor is open. That internal marker no longer publishes a change (`RecordPresence`). Contract in
+  [RECORD-PRESENCE.md](RECORD-PRESENCE.md) and [DESIGN-CRM.md](DESIGN-CRM.md).
+- Reproduced on staging before the fix: a heartbeat poll held until after an Objectif save (revision 95 → 96)
+  left the record on « Cette fiche a changé ».
+- Checked: Jest (359 suites, 3 423 tests) with two new tests (late poll after a save; another user's change
+  after it), a PHPUnit test for the internal markers (run by CI), `build-crm-next.py` and `--check`.
+- Staging after the merge (PR #1001, QA account, edition 99658). The same held-poll test (answer 96 released
+  after a save to 97) left the record editable. Three Objectif saves in a row went through. A second tab that
+  took over and saved was detected: the first tab refused its save and kept the draft with « Reprendre ». Two
+  transport saves in a row went through, and the job's marker clear 63 s after the first no longer raised the
+  revision (101 → 102, then unchanged). Objectif and the transport note are back to their starting values
+  (19, empty).
+
+# Editing tasks in the new CRM (v2), part 2 — #655 — 2026-12-04
+
+- Issue #655 (`v2 — 2027`, Parité v2). Branch `feature/655-crm-next-task-editing-20261204` from
+  `develop`; PR to `develop` only.
+- CRM Next task record: the owner or requester edits Mission, Description, the type form's answers and
+  linked objects, section by section, through the unchanged classic `save` and `lookup` operations.
+  The type form reuses the classic `fields.js`, copied by the build to `vendor/task-fields.js`. See
+  [CRM-TASKS.md](CRM-TASKS.md#new-crm-interface-v2-staging--655) and the
+  [release note](releases/2026-12-04-crm-next-task-editing.md).
+- Two fixes: the shared task form stopped at any « Texte long » field (production still has this bug
+  on the classic page), and the CRM Next description editor saved '' when used before TinyMCE had
+  started (the classic booking-terms editor has the same race in production).
+- Next parts of #655: the capacity actions, creation and the capacity-creator setting.
+
+# Transport: already paid and left to pay — #511 — 2026-12-04
+
+- Issue #511 (`v2 — 2027`). Branch `feature/511-transport-paid-20261204` from `develop`; PR to `develop` only.
+- A transport line takes « Déjà payé » (`edition_transport_paid`). The server computes what is left to pay
+  (`TransportBalance`: flat cost − paid; nothing for a per-person or empty cost). Shown in the shared transport
+  link editor (classic table and the CRM Next record's own copy) and on the link chip once something is paid.
+  Duplication does not copy the amount. Shared context `02` updated. Details in
+  [PRESTATAIRES.md](PRESTATAIRES.md#transport-already-paid-and-left-to-pay--511--2026-12-04) and the
+  [release note](releases/2026-12-04-transport-paid.md).
+- On staging since PR #997, checked with the QA account on edition 99658: what is left, the settled case and
+  clearing the amount, at 375–1440 px (see the release note).
+- Decided by the user: the accompagnateur learns the amount from the field app's provider list (#836). The
+  driver-sharing message is unchanged.
+- Seen during the check, not caused by #511: the CRM Next record sometimes refused a later save with
+  « Cette fiche a changé » until a reload. Fixed by #1000 (PR #1001).
+
+# Field app expenses with receipts « Dépenses » — #835 — 2026-12-03
+
+- Issue #835 (`v2 — 2027`, epic #829), after #834. Branch `feature/835-field-expenses-20261203` from `develop`;
+  PR to `develop` only. The accompagnateur notes an expense (category, label, amount, optional provider, receipt
+  photo, note), sees the amount spent per category against the budget, and cancels one with a reason. Receipts
+  are reduced on the phone, held in the page and sent once the expense is accepted (private attachments).
+  Server checks in `FieldExpenses`; `total_charges` unchanged. Office « Dépenses terrain » block with receipts
+  and the budget edited in place (`operation=field_expenses` / `field_budget_save`). Packet adds `charges` and
+  `edition.total_charges`; shared-context `02`/`03` updated (mobile to acknowledge: `charge` now needs
+  `categorie`). Details in [field-module.md](field-module.md) and the
+  [release note](releases/2026-12-03-field-expenses.md).
+- Checked before merge: CRM Next Jest (78 suites, 1 055 tests), Python build tests, `build-crm-next.py --check`,
+  field PHPUnit on the host (79 tests); staging data read-only: no expense, budget or `charge` event exists yet
+  (928 editions), so existing money is unchanged.
+- Staging after the merge (PR #955, QA account, edition 77205): the budget was set in the office. Expenses were
+  noted with receipts, online and offline, and one was cancelled with a reason. Receipts are private and reduced
+  (1600 px). `total_charges`, the office and the packet are equal (450 MAD). The office block shows the receipts.
+  No overflow at 375, 768, 1024 or 1440 px. Details in the release note.
+
+# Tasks in the new CRM (v2), part 1 — #655 — 2026-12-03
+
+- Issue #655 (`v2 — 2027`, Parité v2). Branch `feature/655-crm-next-tasks-20261203` from `develop`;
+  PR to `develop` only.
+- `/CRM/tasks` in CRM Next: the classic list (view, status counts, type, priority, overdue, search,
+  sort, pages, export) and the task record in tabs (mission, description, type answers, linked
+  objects, capacity requests, status change with reason, history, comments). Uses the unchanged
+  `triplan_assignments` and `triplan_task_comments` endpoints. See
+  [CRM-TASKS.md](CRM-TASKS.md#new-crm-interface-v2-staging--655) and the
+  [release note](releases/2026-12-03-crm-next-tasks.md).
+- Staging check found two display issues, fixed in a follow-up PR: edition titles shown with their HTML
+  codes (`&#8211;`), and a blank wide table when « Mes tâches » is empty. The status form also stacks
+  when its block is narrow.
+- Next parts of #655: editing, the capacity actions, creation and the capacity-creator setting.
+
+# Meta pixel: automatic events turned off — 2026-12-03
+
+- Found in the 26 November – 2 December accuracy check (CRM vs Meta vs GA4, sub-task of #688). Branch
+  `hotfix/meta-pixel-no-auto-events-20261203` from `main`; PR to `main`, then port to `develop`.
+- The pixel had Meta's automatic (« inferred ») events on: it guessed `InitiateCheckout` and `CompleteRegistration`
+  from button clicks, without our event id. Meta's browser `InitiateCheckout` was about twice GA4's `begin_checkout`
+  on 1–2 December, and only 38 % carried our id. `meta-pixel.js` now calls `fbq('set','autoConfig',false,pixelId)`
+  before `init`; our own events are unchanged. Meta's automatic `SubscribedButtonClick` reports stop too.
+- Same check: leads 115 = Meta Lead 115, payments 83 = Meta Purchase 83, Meta spend 758.30 USD equal in the CRM,
+  GA4 `generate_lead` and `purchase` equal the CRM leads and payments that carry a GA4 id.
+
+# WP-CLI scripts refuse web requests — 2026-12-03
+
+- Defense in depth behind the plugin root `.htaccess` below. Branch `hotfix/wp-cli-scripts-cli-guard-20261203`
+  from `main`; PR to `main`, then port to `develop`.
+- `acf-migration-report.php`, `audit-lead-contact-identity.php`, `backfill-contact-fields.php`,
+  `backfill-legacy-lead-payments.php` and `rebuild-lead-analytics.php` now answer 403 and stop before loading
+  WordPress unless `PHP_SAPI` is `cli`. `recover-group-trip-end-20261019.php` already stopped without `WP_CLI`.
+  `wp eval-file` and `php` use and their arguments are unchanged. Rule in
+  [TECHNICAL.md](TECHNICAL.md#web-access-to-the-plugin-folder).
+- `develop` only: the v2 include `crm-next-booking-form-checks.php` gets the same guard; the other `crm-next-*`
+  audits already stop first thing without `WP_CLI` and refuse to run inside the web root.
+- Checked on the host (PHP 8.3): `php -l` clean; each script run as a CGI request answers `Status: 403` with an
+  empty body; `wp eval-file backfill-contact-fields.php dry-run` on staging still runs (16,228 contacts, read-only).
+
+# Flaky « Tarifs transport » Jest test fixed — 2026-12-03
+
+- Branch `fix/jest-prestataires-flake-20261203` from `develop`; PR to `develop` only. Test-only change.
+- `crm-next-prestataires.test.js` « search and the cell menu (#870) » failed in the full local CRM Next run
+  (`npx jest tests/jest/crm-next`) but passed alone and in CI. The test's filter change starts the debounced
+  (400 ms) layout save `triplan_next_table_preferences`/`save`; on a loaded run that request landed after the
+  applicability request, so `calls.at(-1)` was the preference save. Not a code race: the two requests are
+  independent and both are intended.
+- The test now checks the last `triplan_transport_price_grid` request (same operation and input assertions).
+  Full CRM Next run passed three times in a row; the file passes alone.
+
+# Plugin internal files no longer served over the web — 2026-12-03
+
+- Follow-up of the customer-data fix below. Branch `hotfix/deny-plugin-internal-files-20261203` from `main`; PR to
+  `main`, then port to `develop`.
+- The whole plugin folder was web-served: docs, `AGENTS.md`, Composer files and `vendor/` metadata, tests, scripts,
+  the FTP sync state (full file list) and server leftovers answered 200. The WP-CLI scripts under `scripts/wp-cli/`
+  load WordPress without a CLI guard, so a web request could have run a payment backfill or an analytics rebuild.
+- A root `.htaccess` now allows only static web files under `assets/` and the five PHP entry points reached by URL
+  (Payzone launch and callback, menu logout, two token-guarded cron adapters); everything else answers 403. Rules
+  and how to add an entry point in [TECHNICAL.md](TECHNICAL.md#web-access-to-the-plugin-folder).
+- Census: code search of every plugin URL and direct PHP entry point, plugin URLs stored in the production database
+  (only the logout menu link), 19 public pages fetched logged out on production and staging (104–107 plugin URLs
+  including CSS `url()` targets) and the CRM login pages on production, staging and `team.triplan.ma`. Staging, rule written over SSH first: 44 internal paths answer 403
+  via `staging.triplan.ma` and `triplan.ma/staging/`; the public pages, the 188 CRM Next bundle files, 9 CRM pages
+  and the editions calendar signed in as the QA account load with no 403. Payment entry points still reach PHP.
+- `deploy-staging.yml` now also uploads the root `.htaccess` to staging (exact diff approved by the user in chat).
+
+# Team evaluation form in the new CRM (v2) — #647 — 2026-12-03
+
+- Issue #647 (`v2 — 2027`, Parité v2). Branch `feature/647-team-evaluation-form-20261203` from `develop`;
+  PR to `develop` only, never `main`.
+- CRM Next form at `/CRM/team-evaluation` for the assigned member of a published, ended edition: the
+  classic questions, providers, drivers, blacklist request and messages, read through the staging-only
+  bridge `triplan_next_team_evaluation`, sent through the unchanged classic submit. The recipient's own
+  personal link in their CRM session opens it; other link visits keep the classic form. Contract in
+  [TEAM-EVALUATIONS.md](TEAM-EVALUATIONS.md#crm-next-form-v2-staging--647), notes in the
+  [release note](releases/2026-12-03-crm-next-team-evaluation.md).
+- The full CRM Next Jest run has one failure that predates this branch (same result on `develop`):
+  `crm-next-prestataires.test.js` « search and the cell menu (#870) », which passes alone.
+
+# Field app activities « Activités » — #834 — 2026-12-03
+
+- Issue #834 (`v2 — 2027`, epic #829), after #833. Branch `feature/834-field-activities-20261203` from
+  `develop`; PR to `develop` only. The accompagnateur notes one activity (name, price per client, optional
+  provider) for several clients at once and cancels it with a reason, for all of them or one client; the
+  client sheet lists that client's activities. Server checks in `FieldActivities`; office read-only
+  « Activités terrain » block (`operation=field_activities`). The price changes no total and no reste dû.
+  Packet adds `participants[].activites` and `edition.activites_proposees`; shared-context `02`/`03` updated
+  (mobile to acknowledge). Details in [field-module.md](field-module.md) and the
+  [release note](releases/2026-12-03-field-activities.md).
+- Checked before merge: CRM Next Jest (76 suites, 1 033 tests), Python build tests, `build-crm-next.py
+  --check`, field PHPUnit on the host (72 tests).
+- Merged as PR #943, then checked on staging (edition 77205, QA account): entries for several clients, offline
+  entry and cancellations, one client's cancellation, office block, stored rows, money unchanged, four widths.
+  Follow-up: the office blocks (activities and #833 payments) sorted client names case-sensitively; fixed in
+  PR #947. Second follow-up, asked by the owner: each new field screen moves keyboard focus to its title
+  (`fix/834-field-view-focus-20261203`).
+
+# Customer data files no longer served over the web — 2026-12-03
+
+- Found during #706: `includes/Classes/payloads/leads.json` and `leadsActivities.json` (old Google Sheet exports of
+  trip and activity requests, with customer contact and payment details) were downloadable from the public plugin
+  URL on production and staging. Branch `hotfix/block-payload-json-20261203` from `main`; PR to `main`, then port
+  to `develop`.
+- `includes/Classes/payloads/.htaccess` refuses every web request to the folder (403); PHP still reads the files.
+  `leads.json` is removed: only commented-out code referred to it. `leadsActivities.json` stays for the
+  administrator data-recovery import `handle_activity_leads`.
+- Both files remain in the Git history of this private repository.
+
+# Lost record session in Activités (v2) — #643 follow-up — 2026-12-03
+
+- Branch `fix/643-crm-next-activity-session-20261203` from `develop`; PR to `develop` only. An open
+  Activités section now keeps its draft, locks and shows the session's reason with « Relire » when the
+  record session is lost (lease taken or expired, connection or read failure), as Prestataires does
+  since PR #935. Before, its save did nothing and showed nothing. Contract in
+  [CRM-NEXT-ACTIVITIES.md](CRM-NEXT-ACTIVITIES.md#editing).
+- Checked: CRM Next Jest (1024 tests), and the local preview: lease taken from a second tab, message
+  shown with the draft kept, « Relire » after the lease expired, then the save went through.
+
+# Lead record: origin of the request and pages viewed — #706 — 2026-12-03
+
+- Issue #706 (v2 — 2027, sub-task of #688), scope set 3 December 2026 under decision D3. Branch
+  `feature/706-lead-journey-20261203` from `develop`; staging only.
+- The new CRM lead record gains « Origine de la demande »: readable channel, campaign, landing page, referring
+  site, device and time since the first visit (already recorded without cookies), for every lead reader.
+- « Fiches consultées »: destinations and activities viewed before the request, kept in the `triplan_viewed`
+  cookie only after cookie consent, stored on the lead as `lead_viewed_pages` only while consent is granted.
+  The consent banner and privacy page mention it. No mobile contract change. Contract in
+  [CRM-NEXT-LEAD-RECORD-EXTRAS.md](CRM-NEXT-LEAD-RECORD-EXTRAS.md#origin-of-the-request-706).
+
+# Field app cash « Encaissements » — #833 — 2026-12-03
+
+- Issue #833 (`v2 — 2027`, epic #829), after #832. Branch `feature/833-field-payments-20261203` from
+  `develop`; PR to `develop` only. Owner decision in chat (2026-12-03): the reste dû counts trip payments
+  only; `activite` and `extra` stay in the entrées. Field app « Reste à encaisser » list and client sheet
+  (paid, reste dû, « Nouvel encaissement », cancellation with a reason) through the outbox; server checks in
+  `FieldPayments`; office read-only « Encaissements terrain » block in the edition record
+  (`operation=field_payments`). Field cash is not written into the lead's office payment. Shared-context
+  `01`–`04` updated (mobile to acknowledge the packet `encaissements` and the new refusal codes). Details in
+  [field-module.md](field-module.md) and the [release note](releases/2026-12-03-field-payments.md).
+- Checked before merge: CRM Next Jest (72 suites), PHPUnit on the host, and a read-only run of the new money
+  code on all 924 staging editions (0 differences in paid, reste dû and entrées).
+- Checked on staging (PR #928, test edition 77205): activity paid without lowering the reste dû, trip payment
+  to 0, both cancelled (one offline), office block and stored rows, 375/768/1024/1440 px. Follow-up fixes
+  #934 (field app scroll when opened directly) and #936 (phone bar, cancel form in view). Next in the epic:
+  #834.
+
+# Visit counter counts each visit under its arrival source — #700 — 2026-12-03
+
+- Issue #700 (v1, sub-task of #688), decision D5 of 3 December 2026: keep the first-party visit beacon and fix its
+  source. Branch `hotfix/700-visit-source-20261203` from `main`; PR to `main`, then port to `develop`.
+- `visit-beacon.js` reports the visit's source instead of the page address: the campaign link's `utm_source`
+  (or `utm_src`), else the other site the visit came from (read from `attribution.js`), else « direct ». Pages
+  inside the visit, payment returns and direct returns keep it through the `tpv_src` cookie (30 minutes after the
+  last view). The server stores sources in lower case. Totals are unchanged; before the fix 49–67 % of production
+  views (25–45 % of visitors) were « direct » because only the landing page carried the campaign link.
+- Server cost measured: about 0.6–0.8 s per beacon on production, the same for a REST route, so the time is
+  WordPress loading itself; the endpoint is unchanged.
+
+# Customer favourites in the new CRM (v2) — #923 — 2026-12-03
+
+- Issue #923 (`v2 — 2027`, sub-issue of #621), v2 parity of #913. Branch
+  `feature/923-crm-next-wishlists-20261203` from `develop`; PR to `develop` only, never `main`.
+- CRM Next « Favoris clients » at `/CRM/wishlists`: the classic rows, columns and buttons, an « Étape »
+  dropdown with counts and a « Destination » dropdown, served by the staging-only bridge
+  `triplan_next_wishlists` over `CustomerWishlists` (buttons through the shared `change()`). Contract in
+  [CUSTOMER-WISHLISTS.md](CUSTOMER-WISHLISTS.md#crm-next-view-v2-staging--923), notes in the
+  [release note](releases/2026-12-03-crm-next-wishlists.md).
+
+# Date under the destination budget in the transport grid — #916 — 2026-12-03
+
+- Issue #916 (v1), asked by the owner in chat after #900. Branch `hotfix/916-transport-grid-budget-date-20261203`
+  from `main`; PR to `main`, then port to `develop` with the CRM Next copy of the grid rebuilt.
+- « Tarifs transport »: each budget of the « Budget destination » line shows the date it was set, like the rates
+  (#877), from the destination's object history. Contract in
+  [PRESTATAIRES.md](PRESTATAIRES.md#transport-price-grid--865--2026-12-02).
+
+# Customer favourites in the CRM — #913 — 2026-12-03
+
+- Issue #913 (v1), asked by the owner in chat. Branch `hotfix/913-wishlist-removal-requests-20261203`
+  from `main`; PR to `main`, then port to `develop`.
+- CRM page « Favoris clients » (`/CRM/wishlists`, group-trip leads access): destination favourites of
+  customer accounts in two groups, « Jamais voyagé » and « A voyagé ou va voyager » (confirmed, current
+  or past trip lead). « Demander le retrait » never removes anything: the customer answers « Retirer » or
+  « Garder » in « Mes favoris ». A lead becoming `current_trip` asks automatically, once per lead. No
+  message is sent. Contract in [CUSTOMER-WISHLISTS.md](CUSTOMER-WISHLISTS.md).
+- Checked: PHPUnit on the host (PHP 8.3), related Jest suites, and a read-only run on production data
+  (189 published favourites, 12 already travelled or confirmed, 195 ms).
+- On `develop` CRM Next shows the page through its own view since #923 (below).
+
+# Field app programme and consignes — #832 — 2026-12-03
+
+- Issue #832 (`v2 — 2027`, epic #829), after #831. Branch `feature/832-field-programme-20261203` from
+  `develop`; PR to `develop` only. Office « Programme terrain » block in the edition record (steps by day,
+  consignes, what the field ticked, inline editor through the edition lease); field app « Étape en cours »
+  with its consignes, Maps and the next step; `consigne` events through the outbox. Steps and consignes
+  keep server ids; ticks live in `consignes_suivi`, apart from the programme. Shared-context `02`/`03`
+  updated (mobile to acknowledge the packet `programme` fields and the `consigne` event). Details in
+  [field-module.md](field-module.md) and the [release note](releases/2026-12-03-field-programme.md).
+- Checked on staging (test edition 77205, then cleaned): office entry, step under way, offline tick seen
+  by the office, office save after a field tick, focus after save, 375/768/1024/1440 px. Follow-up fixes
+  #914, #915, #917, #922. Next in the epic: #833 (encaissements par client).
+
+# Provider applicability and pricing in the new CRM (v2) — #645 part 2b — 2026-12-03
+
+- PR #933 (`88f7863`): Applicabilité and Tarifs et facturation editors. They mount the classic dossier's
+  own editors (copied to the bundle unchanged) and save through `PrestataireWorkspace::save()` with the
+  classic validation. No new field. Capacities now read and edit under Tarifs. Contract in
+  [CRM-NEXT-PROVIDERS.md](CRM-NEXT-PROVIDERS.md#editing--part-2b).
+- PR #935 (`755f26a`): an open section says why it cannot save when the record session is lost, with
+  « Relire ». After Applicabilité is saved, Tarifs follows the saved rules. Both were found by the
+  staging check. Then the read view shows cents (« 350,50 MAD »).
+- Checked on staging: all 51 real providers read-only, and a write round trip on the test provider
+  #208206 (trashed). [Release note](releases/2026-12-03-crm-next-provider-pricing.md).
+- #645 part 2 is complete. The same silent save in Activités is fixed by the #643 follow-up above.
+
+# Provider editing in the new CRM (v2) — #645 part 2a — 2026-12-03
+
+- Branch `feature/645-crm-next-provider-editor-20261203` from `develop`; PR to `develop` only. Record
+  editors for Informations générales, Convention (rich text and attachments) and Contacts liés, the team
+  comments thread on the classic endpoint, and « Créer un prestataire » (directory « + » and the global
+  menu). Every write goes through the classic `PrestataireWorkspace::save()` under the record lease and
+  the dossier fingerprint; no new field and no change to money. Contract in
+  [CRM-NEXT-PROVIDERS.md](CRM-NEXT-PROVIDERS.md#editing--part-2a).
+- PR #925 (`8b2cbda`), then PR #927 (`ea4402a`): a refused save (422) keeps the draft and the record
+  editable, also for Destinations and Activités.
+- Checked: CRM Next Jest, Python 78, PHPUnit on the host (387 tests), the local preview at
+  375/768/1024/1440 px, and staging on the test provider #208202 (created, edited, commented, trashed).
+  [Release note](releases/2026-12-03-crm-next-provider-editing.md).
+- Next: part 2b, above.
+
+# Provider directory in the new CRM (v2) — #645 part 1 — 2026-12-03
+
+- Branch `feature/645-crm-next-providers-20261203` from `develop`; PR to `develop` only. `/CRM/prestataires`
+  « Prestataires » view: the directory (classic columns, type filter, compact list on phones) and a
+  read-only record of every saved provider field, the `provider_id` deep link and trash through the
+  existing `delete_prestataire` with lease claims (new `provider.trash` policy, allowed by default; it
+  also governs the classic delete on staging). Contract in [CRM-NEXT-PROVIDERS.md](CRM-NEXT-PROVIDERS.md).
+- Checked: Python and CRM Next Jest suites, PHPUnit on the host, the local preview at 375/768/1024/1440 px,
+  and a read-only staging check of all 51 providers. PRs #910 and #912 (a transporteur's activity
+  prices, narrow price tables); see the [release note](releases/2026-12-03-crm-next-providers.md).
+- Next: part 2a above.
+
+# Probable lead source in the dashboards — #902 — 2026-12-03
+
+- Issue #902 (v1, sub-task of #688), filed and started at the user's request after the « direct » investigation.
+  Branch `hotfix/902-probable-source-20261203` from `main`; PR to `main`, then port to `develop`.
+- The « Source UTM » charts of the leads and marketing dashboards become « Source probable »: campaign link, else arrival
+  channel, else « Client existant », else the declared source. Same leads and total; `lead_utm_source` unchanged.
+  Rule and figures in [DASHBOARD-METRICS.md](DASHBOARD-METRICS.md#probable-source--902).
+- On `develop`, CRM Next's « Source probable » dashboard cards use the same rule.
+
+# Destination budget line in the transport grid — #900 — 2026-12-03
+
+- Issue #900 (v1), asked by the owner in chat after #890. Branch `hotfix/900-transport-grid-budget-row-20261203`
+  from `main`; PR to `main`, then port to `develop`.
+- « Tarifs transport »: a pinned « Budget destination » line leads the transporteur axis and shows each
+  destination's budget per capacity. Administrators edit it inline (server compare-and-swap, destination lease
+  and lock, `operation=budget`); other roles read it. Contract in
+  [PRESTATAIRES.md](PRESTATAIRES.md#transport-price-grid--865--2026-12-02).
+
+# Destination transport budget in the new CRM (v2) — #899 — 2026-12-03
+
+- Issue #899 (`v2 — 2027`, sub-issue of #621), v2 parity of #890 next to #871. Branch
+  `feature/899-crm-next-destination-transport-budget-20261203` from `develop`; PR to `develop` only, never `main`.
+- The CRM Next destination record › Prestataires shows the « Budget transport par véhicule » and its pen
+  « Modifier le budget transport » edits one amount per capacity (empty = no budget), saved through the
+  `providers` section with the usual claim, version, readback and rollback. Backend unchanged
+  (`DestinationTransportBudget`). Contract in
+  [CRM-DESTINATION-AUTHORING.md](CRM-DESTINATION-AUTHORING.md#workspace-and-edit-boundaries).
+
+# Activity editor in the new CRM (v2) — #643 part 2 — 2026-12-02
+
+- Branch `feature/643-crm-next-activity-editor-20261202` from `develop`; PR to `develop` only. Every
+  activity section on `/CRM/activities` is now editable: identity (choices with « Autre… », images),
+  pricing mode and default price, options, content lists, programme, FAQ, SEO (administrators) and
+  provider applicability (immediate per-provider writes through the existing endpoint). Saves follow
+  the destination contract: lease claims, version, verified writes and rollback; amounts are read back.
+  Contract in [CRM-NEXT-ACTIVITIES.md](CRM-NEXT-ACTIVITIES.md#editing).
+- Checked: Python and CRM Next Jest suites, the local preview at 375/768/1024/1440 px; PHPUnit in CI;
+  money saves on staging with real ACF data (test copy, then trashed). PR #896; see the
+  [release note](releases/2026-12-02-crm-next-activity-editor.md).
+
+# Transport price colours and destination budget — #890 — 2026-12-02
+
+- Issue #890 (v1), asked by the owner in chat after #877. Branch `hotfix/890-transport-grid-budget-20261202`
+  from `main`; PR to `main`, then port to `develop`.
+- « Tarifs transport »: per destination and capacity, the lowest of several rates is green and a rate above the
+  destination budget is red. The budget is set per capacity in the destination editor › Prestataires and stored in
+  the `destination_transport_budget` post meta (display only). Contract in
+  [PRESTATAIRES.md](PRESTATAIRES.md#transport-price-grid--865--2026-12-02).
+- Checked: PHPUnit on the host (PHP 8.3, grid and related suites), full Jest, and the local harness at
+  375/768/1024/1440 px (grid and destination budget block).
+
+# Team evaluation by link — #889 — 2026-12-02
+
+- Issue #889 (v1), asked by the user in chat. Branch `hotfix/889-team-evaluation-link-20261202` from `main`;
+  PR to `main`, then port to `develop`.
+- The team evaluation no longer requires a CRM login: each WhatsApp link carries a signed personal key
+  (`evaluation_id=ID-KEY`), and without a session the form renders alone. The approved Meta template is
+  unchanged. Contract in [TEAM-EVALUATIONS.md](TEAM-EVALUATIONS.md#forms-access-and-review).
+
+# Field app departure check-in — #831 — 2026-12-02
+
+- Issue #831 (`v2 — 2027`, epic #829), after #830. Branch `feature/831-field-checkins-20261202` from
+  `develop`; PR to `develop` only. « Présences au départ » in « Terrain »: one-tap `check_depart` through
+  the outbox, grouped by departure point, team apart, undo, search, call and WhatsApp; the office sees
+  arrivals in the edition's « Voyageurs » block. The event engine now refuses traveller events outside
+  the trip (`voyageur_hors_voyage`). Details in [field-module.md](field-module.md) and the
+  [release note](releases/2026-12-02-field-checkins.md). Next in the epic: #832.
+
+# Activities catalogue in the new CRM (v2) — #643 — 2026-12-02
+
+- Branch `feature/643-crm-next-activities-20261202` from `develop`; part 1 of 2. `/CRM/activities` on staging
+  gets the classic catalogue columns, a record showing every saved activity field (read-only), creation,
+  « Dupliquer » through the existing `ObjectDuplication` and trash through `crm_trash_catalogue` with lease
+  claims (new action key `activity.trash`). Part 2 adds the section editors (pricing, options, applicability).
+  Contract in [CRM-NEXT-ACTIVITIES.md](CRM-NEXT-ACTIVITIES.md).
+- Checked: Python and CRM Next Jest suites, the local preview at 375/768/1024/1440 px; PHPUnit in CI.
+- On staging since 2 Dec (PR #881, `a7b51d5`); verified read-only, see the
+  [release note](releases/2026-12-02-crm-next-activities-catalogue.md). Part 2 (editors) still to do.
+
+# Public 404 page — #880 — 2026-12-02
+
+- Issue #880 (v1), asked by the user in chat. Branch `hotfix/880-public-404-page-20261202` from `main`;
+  PR to `main`, ported to `develop` for the staging check.
+- Every public not-found response (WordPress 404, missing destination/activity/product/article, unknown
+  website page or account section) renders the V5 `not-found.php` page with a 404 status, through
+  `triplan_render_website_not_found()`. Rules in
+  [pages/not-found.md](../design-system/triplan-public-website/pages/not-found.md).
+
+# Meta customer lists — #707 — 2026-12-02
+
+- Issue #707 (v1, sub-issue of #688). Branch `hotfix/707-meta-audiences-20261202` from `main`; PR to `main`,
+  then port to `develop`.
+- `MetaCustomerAudiences` replaces daily two customer-list audiences in the primary Meta ad account,
+  « Triplan CRM — Anciens voyageurs » (lookalike source) and « Triplan CRM — Clients inscrits » (exclusion),
+  consenting contacts only, hashed. Off by default: Clés API → Meta → Marketing API → « Audiences clients ».
+  Contract in [META-MARKETING.md](META-MARKETING.md#crm-customer-lists-in-meta-707).
+- Checked: PHPUnit on the host (PHP 8.3) and a read-only run on production data (1,168 and 107 people).
+
+# Transport price grid in CRM Next — #871 — 2026-12-02
+
+- Issue #871 (`v2 — 2027`, sub-issue of #621), v2 parity of #865. Branch
+  `feature/871-crm-next-transport-price-grid-20261202` from `develop`; PR to `develop` only, never `main`.
+- CRM Next `/CRM/prestataires` gets two views: « Prestataires » (placeholder until #645) and
+  « Tarifs transport », the #865 grid on the same engine (bundled as `vendor/transport-prices.js`) and the
+  same AJAX contract, including the #870 search and cell menu, the #877 rate dates, the #890 colours
+  and the #900 Budget line (CRM Next tints and legend; budgets also editable in the CRM Next destination record, #899).
+  Layout saved as `nextTransportPriceGrid` in the CRM Next table preferences.
+  Contract in [PRESTATAIRES.md](PRESTATAIRES.md#transport-price-grid-in-crm-next--871--2026-12-02).
+
+# Transport price dates — #877 — 2026-12-02
+
+- Issue #877 (v1), asked by the owner in chat after #870. Branch `hotfix/877-transport-grid-price-dates-20261202`
+  from `main`; PR to `main`, then port to `develop`.
+- Each « Tarifs transport » rate shows, small under the amount, the date it got its current value, read from the
+  object history of `prestataire_pricing` (no new field). Contract in
+  [PRESTATAIRES.md](PRESTATAIRES.md#transport-price-grid--865--2026-12-02).
+- Checked: PHPUnit on the host (PHP 8.3), full Jest, a read-only run on production data (45 of 45 rates dated,
+  15 Oct to 2 Dec), and the local harness at 375/768/1024/1440 px.
+
+# Transport price grid search and applicability — #870 — 2026-12-02
+
+- Issue #870 (v1), asked by the owner in chat after #865. Branch
+  `hotfix/870-transport-grid-search-applicability-20261202` from `main`; PR to `main`, then port to `develop`.
+- « Tarifs transport » gets a search (magnifier; each word filters the rows or columns it matches) and a cell
+  menu (right click, Menu key, long press, or a click on a hatched cell) that makes the transporteur applicable
+  or not to the destination, with the dossier rule. New `operation=applicability` on
+  `triplan_transport_price_grid`. Contract in [PRESTATAIRES.md](PRESTATAIRES.md#transport-price-grid--865--2026-12-02).
+- Checked: PHPUnit on the host (PHP 8.3), full Jest, an applicability write on real staging data (restored),
+  and the local harness at 375/768/1024/1440 px.
+- In production since 2 Dec (PR #874, `1b1b5bc`); ported to `develop` by a separate PR.
+
+# Interest signals — #705 — 2026-12-02
+
+- Issue #705 (v1, sub-issue of #688). Branch `hotfix/705-interest-signals-20261202` from `main`; PR to
+  `main`, then port to `develop`.
+- `interest-signals.js` sends GA4 `search` / `search_no_results` (trip finder, FAQ), `list_filter`,
+  `select_content` (sections, programme days, FAQ answers, gallery), `share`, `add_to_wishlist` and
+  `app_install`, after cookie consent and never for staff; nothing personal in search terms.
+  Pilotage → Comportement des visiteurs lists searches without a result and the most opened content.
+  Contract in [GA4-MARKETING.md](GA4-MARKETING.md#interest-signals-2026-12-02-705).
+
+# Transport price grid — #865 — 2026-12-02
+
+- Issue #865 (v1), asked by the owner in chat. Branch `hotfix/865-transport-price-pivot-20261202` from
+  `main`; PR to `main`, then port to `develop`.
+- Prestataires gets a « Tarifs transport » tab: a transporteur × destination × capacité grid (two
+  dimensions in the table, the third in a list, chosen in a configuration menu) over the existing
+  `capacityPrices`, with edition-style cell editing. Contract in
+  [PRESTATAIRES.md](PRESTATAIRES.md#transport-price-grid--865--2026-12-02).
+- Checked: PHPUnit on the host (PHP 8.3), full Jest, read path on real staging data, and a local harness
+  with that data at 375/768/1024/1440 px (staging shows CRM Next, not this classic page).
+- In production since 2 Dec (PR #868, `3c11096`); ported to `develop` by PR #869.
+
+# Create a driver from an edition in the new CRM (v2) — #641 — 2026-12-02
+
+- Branch `feature/641-crm-next-edition-driver-create-20261202` from `develop`. In a CRM Next transport link, the
+  + next to « Chauffeur » opens the new contact wizard as « Créer un chauffeur » (Prestataire fixed, phone
+  required). The existing `CreationService` creates the contact and links it as Chauffeur in one transaction;
+  the driver is selected in the unsaved link. No PHP change. Contract in [PRESTATAIRES.md](PRESTATAIRES.md).
+- On staging since 2 Dec (PR #866, `e616011`); verified read-only, see the
+  [release note](releases/2026-12-02-crm-next-edition-driver-create.md).
+
+# CRM Next selection bar touch targets (v2) — 2026-12-02
+
+- Follow-up of #640, asked by the owner in chat. Branch `fix/crm-next-selection-clear-target-20261202` (staging only).
+- On phones and touch screens the selection bars' icon-only « Effacer la sélection » was 18 px wide and the report's
+  close button 26 px high. `presentation.css` now gives every bar button and report button at least 44 × 44 px
+  (editions, leads, contacts, destinations, evaluations, users). Desktop with a mouse keeps its density.
+
+# Edition bulk actions in the new CRM (v2) — #640 — 2026-12-02
+
+- Branch `feature/640-crm-next-edition-bulk-actions-20261202` from `develop`. The Editions selection bar gets the
+  classic tools: publish or draft the team schedule, on/off sale and the team evaluation by WhatsApp, through the
+  existing `triplan_editions_bulk` preview and signed writes (200 editions max), plus trash/restore. A lost answer
+  can be resumed from the same preview. Guide: [CRM-NEXT-EDITION-BULK-ACTIONS.md](CRM-NEXT-EDITION-BULK-ACTIONS.md).
+- On staging since 2 Dec (PR #860, `ab1e87b`); verified read-only, see the
+  [release note](releases/2026-12-02-crm-next-edition-bulk-actions.md).
+
+# Edition WhatsApp group in the new CRM (v2) — #639 — 2026-12-02
+
+- Branch `feature/639-crm-next-edition-whatsapp-group-20261202` from `develop`. The CRM Next edition record gets the
+  classic panel's « Groupe WhatsApp » section through the same endpoints: link (dialog, with the replace/remove
+  confirmation), organiser, sales owner, customer invitations, follow-up, per-traveler invite/confirm/absent/copy and
+  the call journal. Team invitations stay manual in WhatsApp, as in production.
+  Guide: [CRM-NEXT-EDITION-WHATSAPP.md](CRM-NEXT-EDITION-WHATSAPP.md).
+- On staging since 2 Dec (PR #853, `b514c88`); verified read-only, see the
+  [release note](releases/2026-12-02-crm-next-edition-whatsapp-group.md).
+
+# Waiting-list follow-ups — #844, #845, #846 — 2026-12-02
+
+- Issues #844, #845, #846 (v1), filed after #704. One branch `hotfix/844-846-waitlist-followups-20261202`
+  from `main`, one commit per issue; PR to `main`, then port to `develop`.
+- #844: CRM « Listes d’attente » rows can be marked « contacté » or removed (hidden, kept, undo offered).
+- #845: a destination with no open date offers « Me prévenir quand une date ouvre » (edition 0), listed in
+  the CRM as « Prochaine date ».
+- #846: a stored sign-up sends GA4 `waitlist_signup` and Meta `WaitlistSignup` (+ server copy), after
+  cookie consent only, nothing personal; not a GA4 key event, not a Meta Lead.
+
+# CRM Next table layouts saved to the account — 2026-12-02
+
+- Follow-up of #636, asked by the owner in chat. Branch `fix/crm-next-table-prefs-20261202` (v2, staging only).
+- Before: CRM Next replaced the table preference transport with the tab's sessionStorage, so column choices,
+  widths, sort, filters, pins, page size and zoom were lost with the tab. Posting them to `set_user_prefs` was not
+  an option: it replaces the whole legacy `_admin_prefs` and would erase the classic CRM's layouts.
+- Now: `CrmNextTablePreferences` stores them in `_crm_next_table_prefs_v1` through validated patches
+  (`triplan_next_table_preferences`), and `TriplanNextConfig.prefs` loads them. Contract in
+  [DESIGN-CRM.md](DESIGN-CRM.md).
+- On staging since 2 Dec (PR #847, `a95774a`). Checked as `claude-staging-qa`: a page size saved in one tab
+  opens in a fresh tab and beats an older tab's copy; only `_crm_next_table_prefs_v1` is written, `_admin_prefs`
+  stays untouched.
+
+# Field app « Terrain » foundation — #830 — 2026-12-02
+
+- Epic #829 « Application terrain » (v2 — 2027, staging only) with sub-tasks #830–#837. Owner decisions
+  (2 December 2026): web first inside the new CRM, offline mobile app later on the same API; check-in at
+  departure only for now; expense categories Hébergement, Restauration, Transport, Pourboires, Activités,
+  Autre; the web keeps unsent entries when the network drops.
+- #830 branch `feature/830-field-app-foundation-20261202` from `develop`: `/CRM/terrain` page,
+  `field-sync.js` outbox over the existing `triplan/v1` field API, « Terrain » menu link for
+  accompagnateurs and administrators. Details in [field-module.md](field-module.md) and the
+  [release note](releases/2026-12-02-field-app-foundation.md). Next: #831 check-ins.
+
+# B2B and provider contacts in the new CRM — #636 — 2026-12-02
+
+- Branch `feature/636-crm-next-contacts-list` (v2, staging only). `contacts-page.js` now serves the three
+  segments (`crm-contacts?segment=…`): B2C keeps the computed client status (#518); B2B and providers keep the
+  manual pipeline, as in production.
+- Added for parity with the classic pages: Ville, Société, Réservations buckets and Dernière réservation
+  filters, Email vérifié / Consentement marketing dropdown with counts, « Créer » with the segment preselected,
+  per-segment navigation and titles. `CrmNext::contactSegment()` resolves record links without a segment.
+- Fix shared with the classic pages on staging: the « Nouveau » filter now lists contacts without a status term,
+  like its count. Guide: [CRM-NEXT-CONTACTS.md](CRM-NEXT-CONTACTS.md).
+- Table layouts were then kept only for the browser tab (all CRM Next collections); fixed the same day, see
+  « CRM Next table layouts saved to the account » above.
+- On staging since 2 Dec (PR #840, `a06f24f`); verified, see the
+  [release note](releases/2026-12-02-crm-next-contacts-segments.md). Staging has no B2B contacts.
+
+# Waiting list on full dates — #704 — 2026-12-02
+
+- Issue #704 (v1). Branch `hotfix/704-waitlist-20261202` from `main`; PR to `main`, then port to `develop`
+  (where the classic CRM page shows the new-CRM placeholder).
+- « Me prévenir si une place se libère » under each sold-out date of a destination page: first name, WhatsApp
+  phone, optional e-mail, people, explicit consent; stored by `EditionWaitlist` (one row per date and phone),
+  no seat held, no lead, no automatic message. CRM: Gestion des leads → « Listes d’attente » (per destination
+  and per date), access of the group-trip leads pipeline. Details in
+  [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md#waiting-list-on-full-dates--2026-12-02-704).
+
+# Campaign link builder — #698 — 2026-12-02
+
+- Issue #698, moved from `v2 — 2027` to v1 by the owner (2 December 2026) so the team can use it in
+  production now. Branch `hotfix/698-campaign-links-20261202` from `main`; PR to `main`, then port to
+  `develop` (where the classic page shows the new-CRM placeholder).
+- Pilotage → « Liens de campagne » (`/CRM/campaign-links`, marketing-dashboard access): page, source and
+  medium from lists, free campaign, copy. `LeadChannel` keeps the new `social-media` medium unpaid even with a
+  campaign. Conventions in [META-MARKETING.md](META-MARKETING.md#hand-made-campaign-links-698).
+
+# Campaign funnel and returns — #699 — 2026-12-02
+
+- Issue #699 (v1, sub-issue of #688). Branch `hotfix/699-campaign-returns-20261202` from production `main`;
+  PR to `main`, then port to `develop`.
+- Owner decisions (1 December 2026): current CRM now; a seat counts as paid when its advance is paid; the
+  main indicator is the advertising cost per paid traveller.
+- « Rentabilité des campagnes » block on Coûts & publicités: per campaign and channel, requests, paid
+  travellers, ledger net received, cost per paid traveller, ROAS, request → paid rate, median delay to the
+  first payment, plus GA4 visitors → consultations → « Réservez » clicks. `CampaignReturns`,
+  `Ga4CampaignFunnel`; the cost per lead now shares `AdSpendStore::campaignsForLead()`. Definitions in
+  [DASHBOARD-METRICS.md](DASHBOARD-METRICS.md#campaign-returns--699).
+
+# WhatsApp group, loyalty coupon and shop order on the lead record (v2) — #632 — 2026-12-02
+
+- Branch `feature/632-lead-whatsapp-coupon-order` from `develop`. The CRM Next lead record gets the classic
+  panel's « Groupe WhatsApp » section, the « Fidélité » coupon section and the « Voir la commande » link, through
+  the same endpoints. `LoyaltyAdmin::leadData` adds a structured `loyalty` key to `get_single_lead`; the
+  classic HTML is rendered from it. Guide: [CRM-NEXT-LEAD-RECORD-EXTRAS.md](CRM-NEXT-LEAD-RECORD-EXTRAS.md).
+- On staging since 2 Dec (PR #823); verified read-only on real data, see the
+  [release note](releases/2026-12-02-crm-next-lead-record-extras.md).
+
+# Writing to a client in the new CRM (v2) — #631 — 2026-12-02
+
+- Branch `feature/631-lead-message-compose-20261202` from `develop`. WhatsApp (list cards and records) opens the
+  `wa.me` conversation; the email button and « Nouveau message » open the mail app or send a prepared message
+  through the existing record actions. Guide: [CRM-NEXT-WRITE-TO-CLIENT.md](CRM-NEXT-WRITE-TO-CLIENT.md).
+- On staging since 2 Dec (PR #818); verified without sending, see the
+  [release note](releases/2026-12-02-crm-next-write-to-client.md).
+
+# Private YouVIP and Business trips, calendar type switches — #512 — 2026-12-01
+
+- Issue #512, now v1 (owner wants it in production too). Staging branch `feature/512-business-trips-20261201`
+  from `develop`; production branch `hotfix/512-private-trips-20261201` from `main` (classic interface),
+  then port to `develop`.
+- `PrivateTrips` replaces `YouVipTrips`: `edition_kind` `youvip`/`business`, `edition_business_lead`.
+  Éditions: colour switch per type in the calendar options, type icon before the name in the calendar,
+  « YouVIP - lieu » / « Business - lieu » and the « Tous / Voyages en groupe / YouVIP / Business » pipeline
+  in the table. Business requests get « Voyage Business ». Guide: [PRIVATE-TRIPS.md](PRIVATE-TRIPS.md).
+- Production (classic CRM): PR #816 from `main`, ported here. « Configuration du calendrier » colour switches,
+  type icons, « Type de voyage » pipeline, private-trip card in the panel, « Voyage YouVIP » / « Voyage Business ».
+
+# Unfinished booking forms kept in the CRM — #810 — 2026-12-01
+
+- Issue #810 (v1, sub-issue of #688). Branch `hotfix/810-unfinished-forms-20261201` from production `main`;
+  PR to `main`, then port to `develop`.
+- Owner decisions: save once a valid e-mail or phone is typed; small notice; separate table kept for future
+  targeting (no automatic deletion); no follow-up yet. CIN/passport never stored.
+- `UnfinishedForms` + `unfinished-form-capture.js`; CRM page « Formulaires non terminés ». Contract in
+  [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md).
+
+# Actions on the selected leads in the new CRM (v2) — #630 — 2026-12-01
+
+- Branch `feature/630-lead-bulk-actions-20261201` from `develop`. The Leads selection bar now offers the classic
+  bar's status (with cancellation reason), payment, email, WhatsApp evaluation, trash/restore background job and
+  Google Sheets recovery, through the same endpoints. Guide: [CRM-NEXT-BULK-ACTIONS.md](CRM-NEXT-BULK-ACTIONS.md).
+- Staging checks stay read-only: these actions reach real customers (messages, payment email), Google Sheets and
+  stock; writes are tested on the local preview fixtures.
+- On staging since 1 Dec (PR #811); verified without confirming any action, see the
+  [release note](releases/2026-12-01-crm-next-bulk-actions.md).
+
+# Qualified leads to Meta (#701) and booking form analytics (#703) — 2026-12-01
+
+- Issues #701 and #703 (v1). Branch `hotfix/701-703-qualified-lead-booking-steps-20261201` from production `main`;
+  PR to `main`, then port to `develop`.
+- #701: « confirmé » → one Meta `QualifiedLead` per lead (`QualifiedLeadDispatcher`, background, 90-day limit).
+  The owner creates a custom conversion on it in Events Manager to optimise campaigns.
+- #703: GA4 `booking_step`, `form_error`, `promo_code`, `add_payment_info`, `payment_failed`; « Formulaire de
+  réservation » block on Comportement des visiteurs. Detail by field/result/reason waits for 6 GA4 custom
+  dimensions (`flow`, `step`, `field`, `error_type`, `promo_result`, `failure_reason`).
+
+# Meta server copy of the browser events — #799 — 2026-12-01
+
+- Issue #799 (v1, sub-issue of #688). Branch `hotfix/799-meta-capi-browser-events-20261201` from production
+  `main`; PR to `main`, then port to `develop`.
+- `BrowserEventRelay` + `relayToServer()` in `meta-pixel.js`: ViewContent, AddToCart, InitiateCheckout and
+  Contact also go through the Conversions API with the pixel's event id. Consent, staff, bot, rate and URL
+  guards server-side. Contract: [META-MARKETING.md](META-MARKETING.md#server-copy-of-the-browser-events-799).
+- Baseline 1 Dec 2026 (Meta Ads connector): 0 % server coverage for these four events; goal 75 %.
+
+# « Taux de remplissage » on the three dashboards — #792 — 2026-12-01
+
+- Issue #792 (v1). Branch `hotfix/792-departure-fill-rate-20261201` from production `main` (PR #793,
+  human merge); ported to `develop` by `port/792-departure-fill-rate-develop-20261201`.
+- New card after « Clients au départ » in Ventes, Marketing and Tableau de bord (legacy and CRM Next):
+  confirmed and paid clients ÷ places of the editions departing in the period
+  (`EditionPaidOccupancy`; YouVIP trips excluded on develop), tooltip « X clients confirmés payés /
+  Y places ». Definition: [DASHBOARD-METRICS.md](DASHBOARD-METRICS.md#unified-performance-blocks--2026-11-18).
+
+# Meta country from the phone (#692) and Google Consent Mode basic (#696) — 2026-12-01
+
+- Issues #692 and #696 (v1). Branch `hotfix/692-696-meta-country-consent-mode-20261201` from production
+  `main`; PR to `main`, then port to `develop`.
+- #692: Meta Lead/Purchase `country` follows the phone dialling code (`MetaUserData::countryFromPhone()`);
+  no phone or local number → `ma`, +1 or unlisted code → none. Moroccan region only for Moroccan customers.
+- #696 (owner decision: basic): `cookie-consent.js` declares Google consent « granted » before gtag/GTM load
+  and « denied » on a later refusal; privacy policy section 7 says so. Contract in
+  [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md).
+
+# Business requests in the new CRM (v2) — #629 — 2026-12-01
+
+- The list and the exchanges (same thread, inline images,
+  earlier files) already worked; the record now has the « Demande » card, read-only earlier notes and
+  « Commentaires internes ». Guide: « New CRM interface » in [BUSINESS-LEAD-COMMENTS.md](BUSINESS-LEAD-COMMENTS.md).
+- On staging since 1 Dec (PR #806); verified without saving, see the
+  [release note](releases/2026-12-01-crm-next-business-leads.md).
+
+# YouVIP requests in the new CRM (v2) — #628 — 2026-12-01
+
+- The list already worked; the record shows « Détails du
+  séjour » (destination, dates, pour, personnes editable as lead data; type and subject read only).
+  Guide: « YouVIP request record » in [PRIVATE-TRIPS.md](PRIVATE-TRIPS.md).
+- On staging since 1 Dec (PR #804); verified without saving, see the
+  [release note](releases/2026-12-01-crm-next-youvip-leads.md).
+
+# Shop orders in the new CRM (v2) — #627 — 2026-12-01
+
+- The list already worked; the record now shows the
+  order lines and total (server-computed, `ProductOrderLines`), delivery place, « Voir le voyage » and
+  the product statuses including « Livrés ». Guide: [CRM-NEXT-PRODUCT-LEADS.md](CRM-NEXT-PRODUCT-LEADS.md).
+- On staging since 1 Dec (PR #800); lines and totals checked against the classic table on real
+  orders, see the [release note](releases/2026-12-01-crm-next-product-leads.md).
+
+# Activity leads in the new CRM (v2) — #626 — 2026-12-01
+
+- The list already worked; the record's Réservation now
+  edits the activity, date and option like the classic panel, saved through `save_lead` with server
+  validation (`ActivityLeadBooking`). Guide: [CRM-NEXT-ACTIVITY-LEADS.md](CRM-NEXT-ACTIVITY-LEADS.md).
+- On staging since 1 Dec (PR #796); verified without saving, see the
+  [release note](releases/2026-12-01-crm-next-activity-leads.md).
+
+# « Mes tâches » and the task bell in the new CRM (v2) — #624 — 2026-12-01
+
+- CRM Next header: the task centre (administrators and
+  commercials) and the task-notification bell over the existing endpoints, at production parity.
+  Guide: « New CRM interface » in [CRM-TASK-CENTER.md](CRM-TASK-CENTER.md).
+- On staging since 1 Dec (PR #786); verified read only, see the
+  [release note](releases/2026-12-01-crm-next-task-center.md).
+
+# « Comportement des visiteurs » dashboard — #782 — 2026-12-01
+
+- Issue #782 (v1, sub-issue of #688). Branch `hotfix/782-visitor-behavior-dashboard-20261201` from
+  production `main`; PR to `main`, then port to `develop` (CRM Next shows its placeholder there).
+- New page Pilotage → Comportement des visiteurs: GA4 funnel, reading depth, exits by page type,
+  contact clicks and top pages (Data API, read-only), Clarity's nightly 24-hour snapshot (Data
+  Export API, 4 of 10 daily calls) and new-tab links to Clarity, GA4 and GTM. Definitions:
+  [DASHBOARD-METRICS.md](DASHBOARD-METRICS.md#visitor-behaviour--782).
+- Clarity token « Triplan-CRM » created on 1 December and saved by the owner in Clés API; first read
+  18:56 (332 sessions). Fields and units checked against Clarity's dashboard (times = average seconds
+  per session); the browser/referrer/country lists were stored but not shown until the follow-up fix.
+
+# Menu builder feedback (v2) — #660 — 2026-12-01
+
+- Owner feedback in chat: canvas not scrollable, sub-menu chevron did nothing, settings should be
+  inline under the header builder, targets should use the CRM select, icon search had a double
+  focus frame, mobile should be edited in the phone preview. Branch
+  `fix/660-menu-builder-feedback-20261201`; guide updated in [CRM-NEXT-MENUS.md](CRM-NEXT-MENUS.md).
+
+# Navigation follows saved menus (v2) — #623 — 2026-12-01
+
+- v2, staging only. The header, the mobile dock and
+  menu actions (Créer, Créer : type, Menu, Déconnexion) follow each role's saved menus with
+  production's slot rules; sub-menus use the shared anchored menu. Guide:
+  [CRM-NEXT-MENUS.md](CRM-NEXT-MENUS.md#navigation-follows-the-saved-menus-623).
+- On staging since 1 Dec (PRs #778, #779); verified with the administrator menu, see the
+  [release note](releases/2026-12-01-crm-next-navigation.md).
+
+# Live menu editor (v2) — #660 — 2026-12-01
+
+- User decisions in chat: Menus page with a live canvas;
+  wizard to add, dialog to edit; same three behaviours (production format); confirm access changes on
+  save. Requested before #623. Guide: [CRM-NEXT-MENUS.md](CRM-NEXT-MENUS.md).
+- On staging since 1 Dec (PRs #771, #773); verified on a throwaway menu with no role, see the
+  [release note](releases/2026-12-01-crm-next-menus.md). Next: #623 (navigation follows saved menus).
+
+# YouVIP trips as private editions — #512 — 2026-12-01
+
+- Branch `feature/512-youvip-trips-20261201` (v2, staging only), draft PR #760. Owner choices in chat:
+  create from a YouVIP request or alone; free place with own start/end dates; managed in Éditions
+  with a « YouVIP » label. Guide: [PRIVATE-TRIPS.md](PRIVATE-TRIPS.md).
+- Server: `YouVipTrips` (edition_kind/place/end_date/youvip_lead), never on sale, refused by group-trip
+  bookings, hidden from REST/search/singular, excluded from group-trip stats and the field app API.
+- On staging since 1 Dec (PRs #760, #763, #766); verified, see the
+  [release note](releases/2026-12-01-youvip-trips.md). Shared-context PR milnoir/triplan-shared-context#19
+  records the fields and asks the mobile app to acknowledge editions without a destination.
+
+# « Installer Triplan » only in the account area, once — #751 — 2026-12-01
+
+- Issue #751 (v1). Branch `hotfix/751-install-prompt-account-20261201` from production `main`;
+  PR to `main` for the human merge, then port to `develop`.
+- `InstallableApp::promptAllowed()` now allows the prompt only on signed-in account pages
+  (`$GLOBALS['triplan_website_account_section']`, never cached); `install-prompt.js` drops the
+  #737 page count and shows once per browser (`{ shown: true }` in localStorage). Contract in the
+  « Installable site » section of [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md).
+
+# B2C contacts in the new CRM — #518 — 2026-12-01
+
+- Branch `feature/518-contacts-b2c-20261201` (v2, staging only). Owner decisions in chat: loyal client
+  = 2+ trips, revenue = booked value (`lead_CA`) of trips, computed status replaces the manual
+  pipeline for B2C contacts in the new CRM.
+- `ContactClientStats` computes bookings/trips/revenue/status on read; `get_contacts` and
+  `get_contacts_pipeline_counts` take optional `client_stats=1`; `get_single_contact` adds `client_stats`.
+  New page module `assets/crm-next/contacts-page.js`. Guide: [CRM-NEXT-CONTACTS.md](CRM-NEXT-CONTACTS.md).
+- Staging data check (read-only): 6,404 prospects, 8,839 clients, 982 loyal clients; counts query ≈0.5 s.
+- On staging since 1 Dec (PR #752, `7c4b63a`); verified, see the
+  [release note](releases/2026-12-01-crm-next-contacts-b2c.md). Open points: stats sort/filter
+  ≈1.7 s per page; 7 bookings with `lead_CA` above 50,000 MAD look like entry errors.
+
+# Google Tag Manager behavior tracking — #719 — 2026-11-30
+
+- In production since 2026-11-30 (PR #724; staging #720–#722). Container GTM-K3VLQBBN (« Triplan Travels »)
+  saved in Clés API on production and staging; loads only after cookie consent, never for staff or CRM pages.
+- GTM version 4 published: the 2 old tags (a GA4 Google tag that would double page views, an old click event)
+  deleted; GA4 scroll_depth and page_leave plus Microsoft Clarity added, all blocked on staging.
+- GA4 set up the same day: custom dimensions `page_type`, `exit_link`, metrics `seconds_visible`, `max_scroll`;
+  enhanced « Scrolls » off. `percent_scrolled` is GA4's built-in « Pourcentage de défilement ».
+- Clarity live the same day (#702): project « Triplan » `zlwwk5fkwk` in GTM version 5, masking
+  « Balanced » plus the secret URL parameters. First heatmaps confirmed and #702 closed on 1 December.
+  The Google tag G-E0BCCXR0Z4 also sends to Google Ads AW-16610059277.
+  Guide: [GTM-BEHAVIOR-TRACKING.md](GTM-BEHAVIOR-TRACKING.md).
+- Real-browser test on triplan.ma the same evening: consent gate, page view, scroll_depth, page_leave
+  and Clarity confirmed. Bug found and fixed (PR #731 staging, #732 production): page_leave reported
+  `max_scroll` 100 because the page was measured while loading.
+- GA4 exploration « Triplan — Où les visiteurs quittent » saved 1 December (tabs « Sorties par page »:
+  `page_leave` by page type and exit link; « Temps et défilement »: totals of the two custom metrics,
+  divide by the event count for averages).
+
+# Dashboard visitors: joined GA4 + CRM counter series — #711 — 2026-11-30
+
+- Owner decision: GA4 stays the visitor source of truth. Since the cookie banner GA4 sees about
+  one visitor in five, so the dashboard reads a joined series: stored GA4 daily visitors before
+  2026-11-26, then the CRM counter × 0.905 (views × 0.915), summed daily for every period.
+- PR #715 (hotfix to `main`) and port #716 (`develop`); the join is switched on in production by
+  `Ga4Config::setNativeJoin()` after deploy. Staging keeps the GA4 dashboard switch off.
+  Contract and rollback: [GA4-MARKETING.md](GA4-MARKETING.md#joined-visitor-series-after-the-cookie-banner-2026-11-30-711).
+
+# Tracking audit and plan — #688 — 2026-11-30
+
+- Parent issue #688 with sub-issues #689–#708 (board category Tracking, Pilotage, Leads or
+  Catalogue & réservation). Plan, findings and issue map:
+  [TRACKING-AUDIT-2026-11-30.md](TRACKING-AUDIT-2026-11-30.md). Docs only, no runtime change.
+- Decided 30 November: no TikTok ads run, so all TikTok work is deferred to #708 (P3).
+- Open decisions are tagged « À clarifier » on #696, #700, #701, #702, #706. Priorities set
+  30 November (P1: #689, #690, #693, #694, #695).
+- #689 baseline measured 30 November (audit doc section 8): about 20% of visitors accept
+  cookies, so GA4-based dashboard visitors are understated about 5× since 27 November
+  (bug #711, P1).
+  Left: Meta Event Match Quality (owner's Facebook sign-in) and confirming Google Ads is unused.
+
+# Leads importés incohérents et « Exclu des statistiques » — #545 — 2026-11-30
+
+- Issue #545 (v1). Branch `hotfix/545-imported-lead-consistency-20261130` from production `main`;
+  PR to `main` for the human merge, then port to `develop`.
+- New page DRY / Recovery → Leads importés lists imported leads (`lead_old_website`) with missing or
+  inconsistent dates/status; the office corrects the lead or excludes it from statistics with a reason
+  (`LeadStatsExclusion`, reversible, traced by object history). Excluded leads leave dashboards and
+  KPI reports, not lists, edition fill or the public counter. Contract:
+  [IMPORTED-LEAD-CONSISTENCY.md](IMPORTED-LEAD-CONSISTENCY.md).
+- Staging serves CRM Next without the DRY tools: the staging trial runs the service from WP-CLI.
+# Claude Code cloud sessions setup — #594 — 2026-11-30
+
+- PR #508 (branch `feature/cloud-sessions-setup-20261125`, first written 25 November), rebased
+  on `develop` for #594. A SessionStart hook (`.claude/hooks/cloud-session-start.sh`, wired in
+  `.claude/settings.json`) installs npm and Composer dependencies in cloud sessions only and
+  reports where the shared context was found; local sessions skip it.
+  [NEW-MACHINE.md](NEW-MACHINE.md) covers the one-time cloud setup and its limits.
+- Not yet done by the user: linking GitHub as milnoir for cloud sessions and creating the
+  cloud environment at claude.ai/code. The hook has not run in a real cloud session yet.
+- Shared project files: the same change goes to `main` by its own PR. No runtime, deployment
+  or workflow change.
+
+# Historique des fiches no longer crashes — #669 — 2026-11-30
+
+- Issue #669 (v1). Branch `hotfix/669-object-history-crash-20261130` from production `main`;
+  PR to `main` for the human merge, then port to `develop`.
+- `admin/pages/object-history.php` used `$current_page` before setting it. The router includes
+  pages from a closure, so `CrmAccess::pagePermission()` received null and threw a TypeError for
+  every visitor. The page now sets it first, like the 27 other pages; `CrmAccessTest` guards them all.
+
+# Staging debug.log growth — 2026-11-30
+
+- Found during #672. Staging `wp-config.php` had `WP_DEBUG`, `WP_DEBUG_LOG` and
+  `WP_DEBUG_DISPLAY` on; ACF Pro 6.3.10 wrote 7 notices per request. With the user's approval,
+  staging now matches production (all `false`; backup in `~/domains/private-backups/`), and both
+  `wp-content/debug.log` files (13 GB staging, 26 GB production) were removed.
+- No plugin code change: this repository triggers none of the messages. Details and the new log
+  location: [TECHNICAL.md](TECHNICAL.md#server-debug-logging-2026-11-30). ACF Pro update is a follow-up.
+
+# PHP 8.2 → 8.3 before end of security support — #672 — 2026-11-30
+
+- Issue #672 (v1). Branch `fix/672-php-83-upgrade-20261130` from `develop`: `php-compat` CI job
+  (PHP 8.3/8.4 lint + field suite), explicit CSV escape in `ContactsEmailStatusRun`, and
+  [PHP-RUNTIME.md](PHP-RUNTIME.md) (audit, support dates, switch checklist).
+- Production code on `main` was audited as compatible; no production deploy is required.
+- Done 30 November: staging tested on 8.3 through a temporary `.htaccess` handler, then the
+  whole Hostinger plan switched to PHP 8.3.37 with chat approval; the PHP options the switch
+  reset were restored. Results and checklist: [PHP-RUNTIME.md](PHP-RUNTIME.md).
+- The temporary staging `.htaccess` block was removed (file back to its original content) and
+  CLI/WP-CLI report 8.3.37. Left: check the PHP error logs on 1 December, then close #672.
+
+# « Prochains départs » : Complet seulement sans autre date — #602 — 2026-11-27
+
+- Issue #602 (v1). Branch `fix/602-soldout-fallback-prod-20261127` from production `main`;
+  PR to `main`, then port to `develop` (which has the sold-out cards since #593).
+- `WeekendTrips::soonest_active_date()` prefers the soonest edition with remaining places and
+  falls back to the soonest sold-out one; `cards()` re-sorts by displayed date when sold-out
+  editions are included. Capacity, booking and payment rules unchanged.
+
+# Production → staging catch-up — #574 — 2026-11-27
+
+- Parent issue #574 (v1). A staging/production comparison on 2026-11-27 found five changes live only in
+  production; each is ported to `develop` by its own `fix/<n>-port-…-develop-20261127` branch and PR:
+  #589 « Confirmés et non payés » (PR #595), #592 evaluation question KPIs (PR #596, supersedes #485),
+  #588 unified dashboards (PR #597), #590 late WhatsApp invitations (PR #599), #593 public content.
+- #593: sold-out « COMPLET » cards, « Bon à savoir », hiking difficulty copy and the full-size About hero.
+  « Bon à savoir » now uses the production `good_to_know` field everywhere; the staging-only
+  `bon_a_savoir` field (no saved values) is retired. Card files match production after #601 (red « Complet » places pill, ported with #602).
+- Each issue is closed once its port is verified on staging (the code is already in production).
+
+# Shop « Bientôt disponible » — #559 — 2026-11-26
+
+- Issue #559 (v1). Branch `hotfix/559-shop-coming-soon-20261126` from production `405f676`; ported to `develop` by
+  `fix/port-559-shop-coming-soon-develop-20261126` (staging). PR #560 targets `main` for the human merge.
+- New option `tp_commerce_shop_coming_soon` (default ON, seeded once so the page cache purges)
+  pauses the public shop for everyone but shop managers: teaser on `/shop/`, 302 from product,
+  category and checkout routes, 409 on buying endpoints. Trip upsells and lead promos untouched.
+- Switch in CRM → Boutique → Paramètres. Contract in [native-commerce.md](native-commerce.md).
+
+# Public cookie consent and install prompt — 26 November 2026
+
+Issues: [#549](https://github.com/milnoir/triplan-crm/issues/549) cookie consent banner,
+then [#550](https://github.com/milnoir/triplan-crm/issues/550) « installer comme application ».
+Both shipped staging-first from `develop`, then to production on 2026-11-26 through the
+cherry-picked hotfix PR #555 (merge 49b4f68); both issues are closed.
+Staging deployment remains authorized. Production merges follow the per-session permission rule in AGENTS.md.
+
+#549 (branch `feature/549-cookie-consent-20261126`): a bottom banner (« Refuser » /
+« Accepter ») gates Google Analytics, the Meta pixel and the `_fbc` / `ttclid` cookies.
+Triplan's first-party attribution, the visit beacon and server-side Lead/Purchase events
+are deliberately unchanged. Details: the « Cookie consent gate » section of
+[the booking workflow map](DESTINATION-BOOKING-WORKFLOW.md).
+
+#549 is merged (PR #551) and verified on staging. Follow-up branch
+`fix/549-cookie-details-popup-20261126`: « En savoir plus » and « Gérer mes cookies » open a
+details popup in place instead of the privacy page / the bottom banner.
+
+#550 (branch `feature/550-install-app-20261126`): web app manifest, a navigation-only
+service worker and the « Installer Triplan » prompt, which waits for the cookie banner's
+answer so the two never stack. Details: the « Installable site and service worker »
+section of [the booking workflow map](DESTINATION-BOOKING-WORKFLOW.md).

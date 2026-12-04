@@ -1,0 +1,496 @@
+# Triplan CRM — technical guide
+
+Current code map reconciled on 2026-09-28 against `0782bb8`.
+Start with [CONTEXT.md](CONTEXT.md) and [AGENTS.md](../AGENTS.md).
+Previous feature-by-feature notes are in the [archive](archive/context-2026-09-28/README.md)
+and [dated release reports](releases/).
+
+## Runtime and code map
+
+Group-trip evaluations use permanent question IDs, configurable KPI inclusion and
+optional non-applicable ratings. `Support/EvaluationForms` owns definitions and
+validation; `Support/EvaluationKpi` reports columns by ID while preserving the
+legacy score mapping. See [the reporting contract](EVALUATION-KPI.md) and
+[2026-11-18 verification](releases/2026-11-18-evaluation-question-kpis.md).
+
+Group-trip duration counts inclusive calendar days. End is edition-date midnight
+plus duration; the departure clock affects start only. The normal reconciler
+replaces old active end actions. See the [correction and scoped recovery](releases/2026-10-19-group-trip-end-boundary.md).
+
+Payzone refund operations live in `includes/Paiment/PayzoneRefundService.php` and
+`PayzoneApiClient.php`. The payment panel controller is `lead-panel-refund.js`.
+The existing API Keys registry resolves refund credentials at request time. See
+[refund operations](releases/2026-10-15-payzone-refunds.md) for configuration,
+durable option keys, reconciliation, staging verification and recovery limits.
+
+API Keys > Payzone > Remboursements includes **Tester la connexion**. The saved
+configuration is checked by `PayzoneApiClient::testConnection()` through one signed
+GET to `/api/v3/healthcheck`, without invoking refund/reconciliation services or
+saving options. `ApiKeysAdmin::handleTestPayzone()` requires `manage_options`, API
+Keys module access and its dedicated nonce. The controller is
+`assets/js/admin/payzone-connection.js`; unsaved Payzone changes must be saved first.
+See [connection-test verification](releases/2026-10-16-payzone-connection-test.md).
+
+This is a WordPress plugin, loaded by `triplan-crm.php`; it is not a standalone
+PHP application. Composer maps `TriplanCRM\` to `includes/` and `Models\` to
+`includes/Models/`. CI uses PHP 8.2 and Node 18, plus a PHP 8.3/8.4 compatibility
+job; deployment also uses PHP 8.2. Server runtime version and upgrade checklist:
+[PHP-RUNTIME.md](PHP-RUNTIME.md).
+Check the workflow and lockfiles when changing dependency requirements.
+
+| Path | Purpose |
+|---|---|
+| `triplan-crm.php` | Plugin bootstrap and module wiring |
+| `includes/Models/`, `includes/Schema/` | Business objects and schema/ACF bridges |
+| `includes/config/acf-fields/` | Code-defined ACF groups |
+| `includes/Services/` | Business logic, including field money/events and notifications |
+| `includes/Field/`, `includes/Field/Rest/` | Flag, settings, CPTs, scoped field REST API and packet builder |
+| `includes/Commerce/` | Native catalog, pricing, stock, cart and checkout |
+| `admin/` | Internal CRM presentation and entry points |
+| `public/website-pages/` | Public page wrappers |
+| `includes/Shortcodes/Website/Containers/`, `includes/Website/Containers/` | Public components |
+| `assets/css/`, `assets/js/` | Shared and page assets |
+| `tests/phpunit/`, `tests/jest/` | PHP and JavaScript checks; see test configuration for discovery |
+| `scripts/` | Maintenance and legacy Git/deployment helpers; inspect before running |
+
+See [architecture.md](architecture.md) for module and storage boundaries.
+ACF/postmeta remains central, alongside existing operational SQL tables for analytics,
+logs, catalogs and history. Use [data-model.md](data-model.md) and [database.md](database.md)
+rather than assuming a fixed table count or an application-wide no-SQL rule.
+
+## Main behavior references
+
+- Shared WYSIWYG fields, native TinyMCE adapters, scoped images and team mentions: [CRM-RICH-EDITOR.md](CRM-RICH-EDITOR.md).
+- Users, role permission tree, profile verification and own calendar: [CRM-ACCESS.md](CRM-ACCESS.md).
+- Staff password changes/recovery: `includes/Services/CrmPassword.php`,
+  `admin/pages/password.php`, `assets/js/admin/users/password.js`; native WordPress
+  keys/session revocation with editable `team_password_reset` email content.
+
+- CRM dashboard cohorts and KPI formulas: [DASHBOARD-METRICS.md](DASHBOARD-METRICS.md).
+- Booking, lead families, capacity, payments and callbacks:
+  [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md).
+- Native commerce: [native-commerce.md](native-commerce.md). Public catalog/cart need
+  the root flag, their respective rollout flags and completed migration readiness.
+  Missing WooCommerce can activate registration fallback, not bypass those public gates.
+- Field capture: [field-module.md](field-module.md). Events are append-only and idempotent;
+  corrections use annulment/void. Money is server-computed and edition access is scoped.
+- APIs: [api.md](api.md). Preserve separate field REST, office REST and existing AJAX contracts.
+- Newsletter/cold leads: `includes/Newsletter/` owns the private newsletter store and
+  CRM list/export. Footer and Elementor share it; existing booking leads remain separate.
+  See [the newsletter release report](releases/2026-09-28-newsletter-cold-leads.md).
+- Recurring work and communications: [SCHEDULED-JOBS.md](SCHEDULED-JOBS.md).
+  Action Scheduler is bundled through Composer. WhatsApp already has log, lifecycle,
+  reminder and webhook wiring; it is not merely a future integration.
+
+## UI source of truth
+
+Public hiking difficulty uses destination `niveau` terms in `AvailableDestinationRepository`,
+`GroupTripsFilter` and `GroupTripsList`, with state/animation in `group-trips-filter.js/css`.
+Selecting a level advances to dates; the optional step has no Continue button. The desktop difficulty
+cell uses size containment to avoid hidden text increasing the search bar height.
+The destination card is reused below highlights at <=1100px for `hike`-tagged destinations.
+See [discovery contract](DESTINATION-BOOKING-WORKFLOW.md#hiking-difficulty-discovery-2026-11-02).
+
+Moroccan holidays in the Editions/personal calendar: [EDITION-HOLIDAYS.md](EDITION-HOLIDAYS.md).
+The day-cell overlay and calendar configuration use `editions/morocco-holidays.js`;
+`set_user_prefs` accepts the dedicated `editionsWorkspaceShowHolidays` boolean.
+
+The shared header creation menu and reusable popup wizard are documented in
+[CRM-CREATION.md](CRM-CREATION.md). Object adapters reuse the current contact, lead,
+edition and promotion models; catalog scaffolds start as drafts.
+
+On the Editions page, `editions/workspace.js` owns FullCalendar data, filters and the
+shared edition controller. `editions/toolbar.js` supplies icon-only controls, a
+calendar/table segmented radiogroup and filter popover. The same toolbar DOM moves
+into `[data-editions-calendar-header]` for desktop calendar view and returns to its
+original header for table view or the mobile floating popover. Moving only when the
+host changes preserves control state; filters close before moving. Mobile options
+are a 56px vertical-ellipsis button at bottom left, opposite creation. Its disclosures reuse `createAdminDatatableColumnFilterControl` with static
+multi-select options. `statusFilters`, `destinationFilter` and `accompagnateurFilter`
+are arrays; legacy scalar preferences migrate during hydration. Values combine with
+OR inside groups and AND across groups; `none` matches editions without an
+accompagnateur or repérage guide. Empty statuses include all non-trash statuses;
+Corbeille must be explicitly selected. The view radiogroup uses arrows/Home/End for immediate selection with focus retained
+on the selected button; filter popovers reposition and close on breakpoint transitions.
+The guide list now loads at page startup and refresh, independently of the editor.
+Filters/view persist across breakpoints; retired payment-only/include-past preferences
+are ignored. With no status filter all non-trash statuses are eligible. A table-only
+departure interval uses the existing date-range endpoint/cache and inclusive date
+bounds; past results open through the same record lookup. With no interval the table
+defaults to upcoming/current editions; Terminées and Corbeille load historical records
+through the existing past loader. Edition column metadata is non-filterable, and
+`columnFilters: false` opts its local datatable out of restoring retired column
+preferences. Other local tables retain their existing filtering behavior. Clearing
+all filters also clears any old table column state.
+`table-range-filters.js` and `date-range-presets.js` provide the existing CRM date picker.
+Destination cards and drag editing stay desktop-only. `editions-mobile.css` loads in
+the head after workspace CSS and provides shared controls plus phone adaptations.
+The shared workspace returns focus to the selected edition, or the selected month
+chip when it is no longer visible. Phone edition panels retain one scrolling surface.
+The phone calendar uses FullCalendar `height: 100%` and expanded rows within the
+remaining flex height; desktop restores `height: auto`. The phone stylesheet removes
+the bottom gutter and inherited calendar minimum height. FullCalendar's internal
+scroller keeps crowded months reachable on short screens. Phones retain FullCalendar's
+overflow rules and schedule a layout refresh after event batches paint; asynchronous
+events can introduce a scrollbar without triggering the outer pane's ResizeObserver.
+Mobile event titles use the edition's destination `shortTitle`, falling back to the
+destination catalog name (never the guide-prefixed edition title). The signature includes
+the displayed title and refreshes after destination loading. `dayMaxEvents: 3` delegates
+overlap and exclusive-end handling to FullCalendar; desktop uses `false`. `moreLinkClick`
+passes the selected day's `allSegs` to the mobile controller's native day dialog, which
+deduplicates edition IDs and opens records through the shared workspace callback.
+Voir moins, Escape, month changes and the desktop breakpoint close that dialog. Its list
+scrolls independently while the close control remains visible. Phone chips are 20px high
+and stay on one line; desktop event titles and density remain separate.
+`editions/mobile-calendar.js` adds the expanding month strip with year separators,
+guarded phone touch swipes and the shared date/destination creation dialog. Fixed arrows
+flank the scrolling strip and reuse the swipe transition; only the central strip
+scrolls. Month pills are 30px high within 44px touch targets. Swipe transitions use
+the Web Animations API for 200ms and remove their inert outgoing snapshot on completion,
+interruption or desktop resize; reduced motion skips animation. FullCalendar `dateClick`
+opens the permitted creation flow on either viewport with its ISO date. The plus starts blank.
+The dialog uses the CRM's daterangepicker in single-date mode, with French labels and
+keyboard day selection. Its container stays inside the modal and in normal flow to fit
+narrow screens; only an explicit selection or day prefill enables destinations. The
+page loads the existing Moment/daterangepicker dependencies after its jQuery include.
+The module receives workspace callbacks;
+the existing `create_edition` endpoint persists Hors vente with a zero initial capacity
+and inherited pricing, then the shared panel opens the real record. Both viewports use
+the same visible-range-first/upcoming-catalog loader and cache, without forced phone
+refetches on each month change. Explicit refresh/mutation paths retain their refresh
+behavior. `getMobileMonthCount` counts deduplicated non-trash records by departure
+month and checks cached range/catalog coverage before reporting a number. The shared
+strip refreshes badges after cache rebuilds; incomplete historical coverage yields an
+ellipsis rather than a false zero. No new API or model contract is introduced.
+See [shared editions toolbar](releases/2026-10-05-editions-toolbar.md).
+See [mobile edition calendar](releases/2026-10-02-mobile-edition-calendar.md).
+See [mobile navigation and creation](releases/2026-10-02-mobile-edition-controls.md).
+See [mobile interaction polish](releases/2026-10-02-mobile-edition-polish.md).
+See [compact month arrows](releases/2026-10-02-mobile-month-arrows.md).
+See [full-height calendar and counts](releases/2026-10-02-mobile-calendar-fill-counts.md).
+
+The Leads page mounts `assets/js/admin/leads/mobile-list.js` through the shared
+DataTables chrome. Below 768px it renders the current paginated dataset as a list
+and moves lead-panel scrolling to the whole record. Query and mutation contracts
+remain shared with desktop; see [ADMIN-DATATABLES.md](ADMIN-DATATABLES.md).
+The Leads head loads workspace/mobile CSS before body scripts; the PHP shell
+already has the responsive class, compact toolbar placeholder and list skeleton.
+On phones the chrome mounts pagination only and skips desktop column/menu setup.
+Crossing 768px rebuilds the controls around the same dataset and preferences.
+Touch swipes lock their initial direction; active drags defer polling redraws.
+See [first-paint and swipe verification](releases/2026-09-28-mobile-lead-first-paint.md).
+
+Public design uses the [V5 master](../design-system/triplan-public-website/MASTER.md)
+and applicable page overrides. Runtime tokens live in
+`assets/css/public/triplan-design-system.css`; component CSS is under
+`assets/css/public/website/containers/`. Shared final refinements in
+`assets/css/public/website/triplan-public-refined.css` load after public style isolation.
+Preserve approved DOM/shortcode contracts unless behavior requires a markup change.
+
+Internal CRM follows [DESIGN-CRM.md](DESIGN-CRM.md): `crm-theme.css`,
+`crm-isolation.css` and `crm-refined.css`. The `crm-ui.css` design study is historical,
+not the loaded runtime theme. Do not apply public typography indiscriminately to the CRM.
+
+## SEO sharing images
+
+Configuration → SEO → Pages & produits uses the native WordPress media library
+for the shared page/object editor's image. The page opts into the CRM WordPress
+head/footer hooks and calls `wp_enqueue_media()` before rendering the header.
+Selection previews the full attachment URL; replacement/removal applies only when
+Enregistrer succeeds. Cancel retains saved settings, and removal restores the
+existing page/object fallback. Existing URL values remain valid without migration.
+The SEO AJAX contract and Open Graph/X metadata renderer are unchanged.
+
+`assets/css/admin/crm-media-library.css` contains the existing native media/Premio
+Folders isolation shared by DestinationEditorPage and SEO. It loads after the CRM
+head in both editors; the destination picker behavior is unchanged.
+See [picker validation and rollout](releases/2026-10-07-seo-media-library.md).
+
+## Evaluation response-rate performance
+
+`LeadAnalyticsStore::salesEvaluationRateCounts` batches published edition dates,
+eligible evaluation/lead relations and group-trip past-trip traveler quantities.
+Both the range KPI and twelve-month chart use it. No per-edition SQL remains in this
+path. Date maps and distinct IDs preserve existing cohort and duplicate handling;
+see [metric contract](DASHBOARD-METRICS.md). The chart script has explicit loading,
+empty, error, retry and timeout states; Chart.js still boots after DOMContentLoaded.
+
+## Validation
+
+Overview, Marketing and Sales render `admin/views/partials/dashboard-performance.php`.
+`marketing-cpl-block.js` owns the shared picker and current-period request coordination.
+Overview/Marketing combine acquisition, paid-lead performance and spend in three rows;
+Sales shows received/paid/departure counts plus departure-based procedure CSAT.
+`dashboard_performance` uses `LeadAnalyticsStore::getPerformanceTotals`, the existing
+lead date resolver and effective-payment predicate. `dashboard_cpl` retains traffic,
+spend and unit-cost contracts; `dashboard_sales_nps` retains the procedure CSAT contract.
+No stored fields or mobile REST payloads change. See [metric scope](DASHBOARD-METRICS.md).
+
+`sales-kpis-block.js` still serves Overview's independent evaluation response-rate KPI
+and legacy single-card consumers. Existing IDs preserve saved date ranges;
+`dashboard-canvas.js` migrates retired block IDs without resetting unrelated preferences.
+Container queries in `dashboard-canvas.css` handle viewport and manual card widths.
+
+Install from lockfiles when dependencies are absent: `composer install` and `npm ci`.
+Run checks appropriate to the affected behavior:
+
+```sh
+vendor/bin/phpunit --testsuite field
+vendor/bin/phpunit --testsuite legacy
+npm test -- --runInBand
+git diff --check
+```
+
+On Windows use the available PHP executable with `vendor/bin/phpunit` if needed.
+The PHP unit harness uses WordPress/ACF stubs (`tests/phpunit/bootstrap.php`), not a
+live WordPress database. Report missing tools or failed checks rather than claiming a pass.
+`scripts/server-test.sh` (the routine run since 2026-12-04, on the Hostinger host) and the
+weekly GitHub Actions workflow run a PHP 8.3 lint and all three suites (the weekly run adds
+PHP 8.4 compatibility). The lint, field suite and Jest are strict; the legacy
+step is non-blocking (`continue-on-error`) with an allowance currently set to 44
+failures, and is marked failed and annotated when that allowance is exceeded.
+Triggers are listed in [DEVELOPMENT-WORKFLOW.md](DEVELOPMENT-WORKFLOW.md). A green overall run does not establish zero legacy failures.
+Jest's shell block enables `pipefail` so the logging pipeline cannot mask a failing
+test command, and creates `tests/coverage` before writing JSON. See the
+[2026-10-09 failure-reporting correction](releases/2026-10-09-jest-failure-reporting.md).
+Deployments (`scripts/deploy.sh`) do not run the tests; run `scripts/server-test.sh` on a
+PR's head commit before merging it.
+
+The [2026-10-09 baseline repair](releases/2026-10-09-regression-baseline.md) aligns
+older static assertions with managed About content, the shared logo marquee,
+fourteen Business columns and receipt-based Purchase dispatch. Hold-expiry email
+fixtures must describe an expired unpaid hold with the correct cycle; do not
+disable the delivery guard to test recipient resolution.
+
+Timezone fixtures must not depend on the runtime's tzdata release. Morocco returned
+to permanent UTC+0 on 2026-09-20 (IANA tzdata 2026c); Node/ICU builds with older
+tzdata still apply UTC+1 after that date. A test that needs a non-zero
+`Africa/Casablanca` offset uses an instant every release agrees on, such as June 2026.
+
+Money changes additionally require staging verification using real ACF edition/lead
+data before merge. Field/API work needs relevant REST or WP-CLI smoke evidence,
+including access scoping. UI changes need the viewport and interaction checks in AGENTS.
+Documentation-only work needs accurate links, consistency and whitespace checks;
+it does not require unrelated runtime tests or deployment.
+
+## Local and remote operations
+
+Read [DEVELOPMENT-WORKFLOW.md](DEVELOPMENT-WORKFLOW.md) before Git/deployment work.
+Use available platform tools; old PuTTY/Windows command examples are not universal
+requirements. Do not pull `develop` into a feature checkout merely to run or upload files.
+Keep credentials and local tool configuration out of tracked documentation.
+Project skills under `.agents/skills/` travel with their Git revision; see
+[SKILLS.md](SKILLS.md) for the catalog and validation commands. Personal skills, local
+`.codex` configuration and secrets do not automatically travel with a clone.
+Remote environment provisioning is a separate future task.
+
+### Server debug logging (2026-11-30)
+
+- Staging and production `wp-config.php` both set `WP_DEBUG`, `WP_DEBUG_LOG` and
+  `WP_DEBUG_DISPLAY` to `false` (production since 2026-07-27, staging since 2026-11-30).
+  These files are on the server, not in this repository.
+- PHP errors and the plugin's `error_log()` calls go to Hostinger's per-site logs, which
+  Hostinger rotates: `~/.logs/error_log_triplan_ma` and `~/.logs/error_log_staging_triplan_ma`.
+- Reason: the installed ACF Pro 6.3.10 (`advanced-custom-fields-pro-main`, WordPress updates
+  blocked by `Update URI: false`) writes 7 lines per request: 6 dynamic-property deprecations
+  and an early `acf` textdomain notice from `ACF::initialize()`. `wp-content/debug.log` reached
+  13 GB on staging and 26 GB on production. Both files were removed on 2026-11-30. A 50 MB tail of
+  the production log (27 Jul 2026) is kept in `~/domains/private-backups/`. ACF fixed these
+  messages in 6.4.0 (translations) and 6.5.0 (dynamic properties).
+- To debug temporarily, set `WP_DEBUG_LOG` to a file path outside `public_html`, then set it
+  back to `false`. Do not leave `wp-content/debug.log` growing.
+
+## Web access to the plugin folder
+
+Production and staging serve the plugin from `wp-content/plugins/Triplan-CRM/` inside the
+web root, and the production FTP deploy uploads the whole repository there. Since
+2026-12-03 the plugin's root [`.htaccess`](../.htaccess) lets the web reach only:
+
+- static files under `assets/` with a web extension: CSS, JS, `.map`, images (`png`,
+  `jpg`/`jpeg`, `gif`, `svg`, `webp`, `avif`, `ico`), fonts (`woff`, `woff2`, `ttf`, `otf`,
+  `eot`) and `mp4`/`webm`. The CRM Next bundle lives there too;
+- five PHP entry points: `includes/Paiment/launch_paywall.php` (booking payment form),
+  `includes/Paiment/callback.php` (Payzone server callback), `includes/public/logout.php`
+  (logout link of the site's Elementor menus) and `includes/Functions/leads-loop.php` /
+  `editions-loop.php` (old cron adapters, CLI or `X-Triplan-Cron-Token` only).
+
+Every other URL answers 403: docs, tests, scripts (including the WP-CLI scripts, which
+would otherwise run when requested), `vendor/`, config, notes, data and metadata files
+(`.json`, `.md`, `.txt`, `.html`, `.scss` even under `assets/`), the FTP sync state file,
+leftover files on the servers and every other PHP file. WordPress, WP-CLI and Hostinger cron
+read files from disk and are not affected. The CDN does not cache these answers
+(`x-hcdn-cache-status: DYNAMIC`), so a rule change applies at once.
+
+- A file a browser, a provider or a menu must reach goes under `assets/` with a listed
+  extension. A new PHP entry point needs its exact path in the `.htaccess` rule; prefer a
+  REST route or `admin-ajax.php`. Moving or renaming an entry point breaks it unless the
+  rule changes in the same commit.
+- The scripts under `scripts/wp-cli/` also refuse the web themselves: their first statement answers
+  403 unless `PHP_SAPI` is `cli` (`wp eval-file` or `php`), or stops unless `WP_CLI` is defined.
+  A new script there starts with the same guard.
+- `scripts/deploy.sh` ships a fixed list of paths to both environments, the root `.htaccess`
+  included. It deletes only files Git deleted since the deployed revision, so check the server
+  after removing a rule.
+- Check: `curl -s -o /dev/null -w '%{http_code}' https://triplan.ma/wp-content/plugins/Triplan-CRM/AGENTS.md`
+  prints `403`, while the homepage, a destination page and the CRM load without a 403
+  in the browser's network panel.
+
+## Mobile lead filters and floating feedback (2026-09-28)
+
+`leads/mobile-list.js` renders applied column/legacy/search filters with the desktop
+filter-row component. Individual removal applies immediately; both the toolbar ×
+and “Tout effacer” clear column filters, legacy criteria, search and pipeline,
+persist preferences and reset pagination. “Tout effacer” also closes the dialog.
+The shared datatable loading hook creates six mobile row skeletons even before
+the list mounts; quiet presence/background reloads retain the current rows.
+
+Mobile cancellation prompts for the pipeline's configured reason. The list bridge
+adds `require_cancelation_reason=1` and `cancelation_reason` to the existing
+`change_lead_status` office AJAX action. `Support/Pipelines/LeadListStatusService`
+rejects empty/unconfigured reasons and verifies reason storage before changing
+status, with current-user history. Existing legacy callers retain their contract.
+Canceled rows display escaped `cancelation_reason` below the status.
+
+`TriplanAlerts.notify(scope, options)`, `getViewport(scope)` and `getTaskHost()`
+reuse the existing lifecycle in `alerts.js`. Shared notices, communication progress,
+trash/restore jobs and Sheets recovery reports float in `.crm-toast-viewport`
+with a 92% opaque surface. Native-dialog notices move into that dialog's top
+layer and return to the body on close. Dismissal remains presentation-only;
+durable task elements remain connected for polling. Existing five-second timers,
+hover/focus pause, focus restoration and reduced-motion behavior remain in use.
+
+### Marketing KPI totals (2026-10-07)
+
+Acquisition and CPL share `LeadAnalyticsStore::getReceivedLeadCounts()` for live,
+published group-trip records, with inclusive local creation dates and no pipeline
+status restriction. The departure KPI calls the lead table’s existing filter through
+`Lead::count_group_trip_departures_in_range()`; it counts IDs without hydrating rows.
+Marketing and overview preserve block IDs/preferences and apply the same KPI order.
+See [the metric contract](DASHBOARD-METRICS.md) and the focused
+`MarketingCplLeadCountTest`, `LeadRangeFiltersTest`, and `marketing-kpi-requests.test.js`.
+
+### Mobile lead date picker (2026-10-07)
+
+`leads/mobile-list.js` uses `table-range-filters.js` for reservation/departure dates,
+passing the DataTable context for departure highlights. Date selection edits only
+the dialog draft. `Lead::parse_column_filter_payload()` accepts legacy bounds-only
+ranges; reservation queries preserve explicit open bounds. Existing AJAX request
+keys, saved preference keys, date sources and pagination behavior are retained.
+See [the table UI contract](ADMIN-DATATABLES.md) and `LeadRangeFiltersTest`,
+`leads-mobile-list.test.js`, `table-range-filters.test.js` for regression coverage.
+
+
+### Marketing clients and USD acquisition cost (updated 2026-10-26)
+
+`AdSpendExchangeRate` owns dated actual MAD-per-USD settings. `AdSpendStore` converts
+at reporting time by advertising day; the earliest saved rate is also the baseline
+for all earlier spending. Same-day initial edits retain `initial_rate` for earlier
+dates. The merged Marketing card uses one saved Acquisition range for all nine KPIs.
+Raw imports are immutable with respect to
+FX. Mixed-currency totals are nullable and include separate `spend_by_currency`.
+Clients use `getReceivedLeadCounts(..., false, true)` with the leads-table effective
+paid helper. Office AJAX `dashboard_ad_rate_get/save` exposes role/nonce-protected
+settings and optimistic conflict handling. N-1 money charts reuse converted daily
+rows. See [metric contract](DASHBOARD-METRICS.md), `MarketingCplLeadCountTest` and
+`marketing-costs.test.js`; real staging money evidence is in the release note.
+
+### Campaign returns (#699)
+
+`CampaignReturns` (AJAX `dashboard_marketing_returns`) reports, per spend campaign and per
+channel, requests, paid travellers, ledger net received, cost per paid traveller, ROAS,
+request → paid rate and median delay to first payment (hours under 48 h, then days). `Ga4CampaignFunnel` adds the website
+steps from GA4. Campaign grouping and lead matching are shared with `getCpl()` through
+`AdSpendStore::campaignSpend()` and `campaignsForLead()`. The block lives on
+`admin/pages/dashboard-marketing-costs.php` (`campaign-returns-block.js`). Definitions:
+[metric contract](DASHBOARD-METRICS.md#campaign-returns--699); tests `CampaignReturnsTest`,
+`campaign-returns-block.test.js`.
+
+### Campaign link builder (#698)
+
+`/CRM/campaign-links` (« Liens de campagne », Pilotage) builds a tracked link to a public page:
+`admin/pages/campaign-links.php` renders the lists from `Analytics/CampaignLinks.php` (sources,
+mediums, `SeoRepository::staticPages()` without noindex pages, published destinations and
+activities); `campaign-links.js` builds and copies the link in the browser. Nothing is saved.
+Access is the marketing dashboard's (`CrmAccess::pagePermission` alias), and `CrmMenus` adds the
+item after the marketing dashboards in saved menus. Conventions:
+[META-MARKETING](META-MARKETING.md#hand-made-campaign-links-698); tests `CampaignLinksTest`,
+`LeadChannelTest`, `CrmMenusTest`, `campaign-links.test.js`.
+
+### Waiting list on full dates (#704)
+
+`Website/Booking/EditionWaitlist.php` owns the « Me prévenir » registrations: table
+`wp_triplan_edition_waitlist` (one row per edition and phone), public AJAX
+`triplan_edition_waitlist` (booking nonce, honeypot, bot check, 10 per IP per 10 minutes) and the
+CRM overview. `DestinationPage::render_booking_dates()` adds the button under each sold-out date and
+`render_waitlist_dialog()` the single dialog (V5 parts, shared `PhoneField` country picker posting
+`country_code`), driven by
+`assets/js/public/website/containers/edition-waitlist.js`. CRM page `/CRM/waitlist`
+(`admin/pages/waitlist.php`, « Listes d’attente »): access aliased to the group-trip leads pipeline,
+added after it in saved menus by `CrmMenus`. Row follow-up (#844, schema 1.1.0): admin-post
+`triplan_waitlist_update` (contacted, uncontacted, remove, restore; per-row nonce) through
+`EditionWaitlist::update()`; `rows()` leaves removed registrations out. No open date (#845, schema
+1.2.0): edition 0 per published destination, unique key `registration` (destination, edition, phone);
+`render_booking_card()` swaps the CTA for the dialog opener. Tracking (#846): `edition-waitlist.js`
+sends GA4 `waitlist_signup` and Meta `WaitlistSignup` (relayed by `BrowserEventRelay`) only when the
+AJAX answer says `stored`. Behavior:
+[DESTINATION-BOOKING-WORKFLOW](DESTINATION-BOOKING-WORKFLOW.md#waiting-list-on-full-dates--2026-12-02-704);
+tests `EditionWaitlistTest`, `CrmMenusTest`, `edition-waitlist.test.js`.
+
+### Customer favourites in the CRM (#913)
+
+`Website/Account/CustomerWishlists.php` reads the destination favourites (`triplan_wishlist`) of
+every account with its contact and trip leads (`overview()`, three SQL reads), and owns the removal
+requests (user meta `triplan_wishlist_requests`): `ask()`, `cancel()`, `answer()`, the CRM admin-post
+`triplan_wishlist_request`, the `current_trip` automation on `set_object_terms` and the
+`updated_user_meta` hook that closes a request when the favourite is removed. CRM page
+`/CRM/wishlists` (`admin/pages/wishlists.php`, « Favoris clients », styles `waitlist.css` +
+`wishlists.css`): access aliased to the group-trip leads pipeline, added after « Listes d’attente »
+by `CrmMenus`. Customer side: `AccountPage::renderWishlistRequests()` and admin-post
+`triplan_answer_wishlist_request`. Contract: [CUSTOMER-WISHLISTS](CUSTOMER-WISHLISTS.md); tests
+`CustomerWishlistsTest`, `CrmMenusTest`.
+
+### Meta historical campaign import (2026-10-26)
+
+`MetaAdsCredentials` owns named keys and primary selection. `MetaCampaignLoader`
+provides protected AJAX and a resumable Action Scheduler worker. `MetaAdsClient`
+validates Graph responses; `MetaSpendWriter` shares account/campaign/day identity
+and transactions with normal sync. Schema 1.2.0 adds nullable unique identity
+metadata, preserving old rows. See [Meta contract](META-MARKETING.md).
+
+### Messaging configuration (2026-10-12)
+
+`WhatsAppTemplateCatalog` owns CRM registration, variable mapping and OTP selection;
+`WhatsAppEvaluationSettings` keeps workflow selection and activation. Evaluation
+settings now live with evaluation forms. Email editor groups accept an optional
+client/team audience filter while keeping their existing group/category order.
+See [messaging configuration](MESSAGING-CONFIGURATION.md) for storage, migration,
+AJAX and validation boundaries.
+
+### Desktop edition cell edits — 2026-10-14
+
+`Services/EditionTableEditor.php` owns narrow, versioned office writes;
+`editions/table-editor.js` renders the desktop controls and upcoming pipeline.
+See [fields, permissions and persistence](EDITION-TABLE-EDITING.md).
+
+### Shared destination gallery — 2026-10-22
+
+`DestinationPage::render_featured_gallery()` reuses the destination photo source and
+renderer for the programme phare with lazy loading. Gallery/lightbox CSS and the
+controller live in `destination-gallery.css` / `destination-gallery.js`; the detail,
+activity, home and group-trip wrappers plus shortcode enqueues load them. Gallery
+scopes use `data-tp-photo-gallery` or the existing `data-tp-destination-page`. The
+featured card has equal desktop columns and a content-only surface link.
+See [verification](releases/2026-10-22-programme-phare-gallery.md).
+
+### Edition assignment role configuration
+
+`Services/EditionTeamRoles` owns role visibility/colors, eligible member lookup,
+assignment field mapping and additive full-editor validation. Settings use the
+`triplan_edition_team_roles` option. Core assignment field names remain unchanged;
+other manageable roles use code-registered ACF multiple-user fields
+`edition_team_<role_slug>`. CRM edition JSON adds `teamAssignments`; field packets
+and authorization scopes are unchanged. The nonce/access-checked admin action
+`get_edition_team_members` supplies the matching Team/Freelance members.
+
+Public account content navigation, component lifecycle and optimistic wishlist:
+[PUBLIC-ACCOUNT-NAVIGATION.md](PUBLIC-ACCOUNT-NAVIGATION.md).

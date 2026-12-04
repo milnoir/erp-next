@@ -1,0 +1,2 @@
+# Authoring/validation only; the bundled UI/UX engine has no external dependency.
+PyYAML==6.0.3

@@ -1,0 +1,14 @@
+# Keep executable skill sources portable; binary assets remain binary.
+.agents/** text=auto eol=lf
+scripts/validate-project-skills.py text eol=lf
+# SSH deployment and test scripts also run under Linux shells.
+scripts/deploy.sh text eol=lf
+scripts/server-test.sh text eol=lf
+scripts/check-shared-files.sh text eol=lf
+scripts/lib/*.sh text eol=lf
+.claude/hooks/*.sh text eol=lf
+
+# Preserve imported snapshot text, including whitespace significant to CSV fields.
+.agents/skills/{{PROJECT_SLUG}}-ui-ux-pro-max/data/** -whitespace
+.agents/skills/{{PROJECT_SLUG}}-ui-ux-pro-max/scripts/** -whitespace
+.agents/skills/{{PROJECT_SLUG}}-ui-ux-pro-max/references/upstream-guide.md -whitespace
