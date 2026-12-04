@@ -239,6 +239,14 @@ dialog.crm-confirm button.is-danger { background:var(--danger); border-color:var
 /* Calls before the trip (#836): each provider called or still to call. */
 .edition-calls .edition-calls-done { display:inline-flex; align-items:center; gap:4px; color:var(--success); font-weight:600; white-space:nowrap; }
 .edition-calls .edition-calls-todo { color:var(--warning); font-weight:600; white-space:nowrap; }
+/* Field bilan (#837): where it stands, its alerts, then the organisation's decision. */
+.edition-bilan h3[tabindex="-1"]:focus { outline:none; }
+.edition-bilan .edition-bilan-state { display:flex; align-items:center; gap:6px; margin:0 0 10px; color:var(--muted); font-size:13px; font-weight:600; }
+.edition-bilan .edition-bilan-state.is-done { color:var(--success); }
+.edition-bilan .edition-bilan-alerts { display:grid; gap:4px; margin:0 0 10px; padding:0; list-style:none; }
+.edition-bilan .edition-bilan-alerts li { display:flex; align-items:flex-start; gap:6px; color:var(--warning); font-size:13px; }
+.edition-bilan .edition-bilan-alerts li i { margin-top:3px; }
+.edition-bilan .edition-bilan-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
 .edition-expenses .edition-cash-facts .text-button { min-height:0; margin:0 0 0 6px; font-size:12px; }
 .edition-expenses .edition-expense-budget-edit { grid-column:1 / -1; }
 .edition-expenses .edition-expense-budget-form { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }

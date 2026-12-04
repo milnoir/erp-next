@@ -17,7 +17,7 @@
       ['segment','[data-contact-block="segment"],.contact-grid > .detail-column:last-child > .card:nth-child(2)'],
       ['history','[data-contact-block="history"],.contact-grid + .card'], ['comments','[data-next-comments]']
     ],
-    edition: ['details','private','pricing','team','transport','hebergement','guide','communication','form','notes','appels','programme','encaissements','activites','depenses','travelers','comments']
+    edition: ['details','private','pricing','team','transport','hebergement','guide','communication','form','notes','appels','programme','encaissements','activites','depenses','bilan','travelers','comments']
       .map(name=>[name,`.edition-details > [data-edition-block="${name}"]`]),
     user: ['identity','access','security'].map(name=>[name,`.user-details > [data-user-block="${name}"]`]),
     role: ['identity','team','access','menu','actions'].map(name=>[name,`.user-details > [data-user-block="${name}"]`]),

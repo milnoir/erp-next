@@ -1,6 +1,7 @@
 /* Task types (#656): the classic /CRM/task-types catalogue, read from TaskTypes::all() through the unchanged
-   triplan_assignments `config` (administrators only, as the classic page). Part 1 shows each type as a record:
-   identity, its form, linked objects, automatic title and automation, with a read-only preview of the form. */
+   triplan_assignments `config` (administrators only, as the classic page). Each type is a record: identity, its form,
+   linked objects, automatic title and automation, with a preview of the form. Part 2 edits them section by section
+   (task-type-editor.js) and saves the whole type with the unchanged `type_save`. */
 (() => {
   'use strict';
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -27,6 +28,18 @@
     return {config,types:Object.values(config.type_definitions||{}).map(type=>record(type,config))};
   }
   async function get(id,options={}){const {types}=await context(options),found=types.find(type=>type.id===String(id));if(!found)throw Error('Type de tâche introuvable.');return found;}
+  // The definition TaskTypes::save() reads: the saved type with its expected version, without the record's own keys.
+  function definition(type){
+    const clone=value=>JSON.parse(JSON.stringify(value));
+    return {id:type.id,version:Number(type.version)||0,title:String(type.title??''),icon:type.icon,color:type.color,active:type.active!==false,allow_objects:type.allow_objects!==false,
+      object_types:[...(type.object_types||[])],fields:clone(fields(type)),title_rule:clone(type.title_rule||{enabled:false,template:''}),automation:clone(type.automation||{kind:'standard'})};
+  }
+  // `type_save` with a request key: replaying the same key and payload returns the saved type without a second change.
+  async function save(payload,key){
+    const {data:config}=await window.TriplanNextTasks.call('type_save',payload,{request_key:key},{write:true}),saved=config?.type_definitions?.[payload.id];
+    if(!saved)throw Object.assign(Error('Type enregistré, mais introuvable. Actualisez la page.'),{confirmed:true});
+    return {config,record:record(saved,config),types:Object.values(config.type_definitions).map(type=>record(type,config))};
+  }
   // List summaries, shared by the table and the cards.
   function objects(type){
     if(!type.allow_objects)return 'Aucun';
@@ -39,7 +52,7 @@
   /* ---------- Record ---------- */
   function render(record){
     return '<div class="task-workspace task-type-workspace"><section class="card task-identity task-type-identity"><div class="identity-top"><span class="task-glyph task-type-glyph" data-type-glyph aria-hidden="true"></span><div class="identity-title"><p class="task-kicker">'+icon('sliders')+' Type de tâche</p><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2><p class="task-summary" data-type-summary></p></div><div class="identity-actions"><span class="record-id"><span data-type-id>'+esc(record.id)+'</span><button type="button" class="copy-id" data-type-copy aria-label="Copier l’identifiant du type">'+icon('copy')+'</button></span><button type="button" class="icon-button" data-type-refresh aria-label="Actualiser la fiche" title="Actualiser la fiche">'+icon('rotate-right')+'</button></div></div></section>'+
-      '<div class="task-type-details">'+Object.entries(titles).map(([key,label])=>'<section class="card" data-task-type-block="'+key+'"><div class="card-heading"><h3>'+label+'</h3></div><div data-type-body></div></section>').join('')+'</div></div>';
+      '<div class="task-type-details">'+Object.entries(titles).map(([key,label])=>'<section class="card" data-task-type-block="'+key+'"><div class="card-heading"><h3>'+label+'</h3>'+(key==='preview'?'':'<button type="button" class="icon-button" data-type-edit="'+key+'" aria-label="Modifier '+esc(label.toLowerCase())+'" title="Modifier">'+icon('pen')+'</button>')+'</div><div data-type-body></div></section>').join('')+'</div></div>';
   }
   // One field of the form, as the classic builder describes it: format, rule, choices, limits, object and condition.
   function field(definition,siblings,catalogue){
@@ -97,43 +110,124 @@
   }
 
   function mount(host,initial,options={}){
-    let record=initial,preview=null,busy=false;const events=new AbortController(),q=selector=>host.querySelector(selector);
-    const notify=message=>options.notify?.(message);
-    function closePreview(){preview?.destroy?.();preview=null;}
-    function paint(){
-      closePreview();
+    let record=initial,preview=null,busy=false,pending=null,disposed=false;
+    const events=new AbortController(),q=selector=>host.querySelector(selector),edits=new Map(),E=()=>window.PrototypeTaskTypeEditor,data=()=>options.data||window.TriplanNextTaskTypes;
+    const notify=message=>options.notify?.(message),emit=()=>options.onChange?.();
+    const block=key=>q('[data-task-type-block="'+key+'"]'),formId=key=>'task-type-'+record.id+'-'+key;
+    function header(){
       const glyphNode=q('[data-type-glyph]');glyphNode.innerHTML=glyph(record);glyphNode.style.setProperty('--task-type-color',safeColor(record.color));
       q('#record-name').textContent=record.name;q('[data-type-id]').textContent=record.id;
       q('[data-type-summary]').innerHTML=state(record)+'<span>Version '+esc(record.version)+'</span><span>'+esc(count(record))+'</span>';
-      for(const key of Object.keys(titles)){const node=q('[data-task-type-block="'+key+'"] [data-type-body]');if(node)node.innerHTML=body(key,record);}
-      window.PrototypeControls?.enhance(host);
+    }
+    // A section being edited keeps its draft; the preview shows the saved type, or the fields being edited.
+    function view(key){
+      if(edits.has(key))return;if(key==='preview')closePreview();
+      const node=block(key)?.querySelector('[data-type-body]');if(!node)return;window.PrototypeControls?.release(node);node.innerHTML=body(key,record);window.PrototypeControls?.enhance(node);
+    }
+    function sync(next){
+      if(next)record=next;header();
+      for(const [key,draft] of edits)if(!draft.conflict&&E().part(key,record)!==draft.source){draft.conflict=true;error(key,'Cette section a changé. Votre brouillon est conservé ; annulez pour consulter la nouvelle version.');}
+      Object.keys(titles).forEach(view);lock();
+    }
+    const hold=inert=>node=>{if(inert){if(!node.disabled){node.disabled=true;node.dataset.typeLocked='';}}else if('typeLocked' in node.dataset){node.disabled=false;delete node.dataset.typeLocked;}};
+    function lock(){
+      q('[data-type-refresh]')?.toggleAttribute('disabled',busy);
+      for(const key of E()?.editable||[]){
+        const surface=block(key);if(!surface)continue;const draft=edits.get(key),pen=surface.querySelector('[data-type-edit]');
+        if(pen){pen.hidden=Boolean(draft);pen.disabled=busy||Boolean(pending);}
+        if(!draft)continue;
+        // An unconfirmed save is replayed as it was sent: the section stays frozen until it is confirmed or cancelled.
+        const frozen=pending?.block===key,form=surface.querySelector('[data-type-form]'),save=surface.querySelector('[data-type-save]');
+        if(save){save.disabled=busy||draft.conflict||Boolean(pending&&!frozen);save.setAttribute('aria-busy',String(busy&&frozen));save.title=frozen&&!busy?'Réessayer sans doublon':'Enregistrer';}
+        surface.querySelector('[data-type-cancel]')?.toggleAttribute('disabled',busy);
+        if(!form)continue;form.setAttribute('aria-busy',String(busy));
+        form.querySelectorAll('input,select,textarea,button:not([data-type-reload])').forEach(hold(busy||frozen));window.PrototypeControls?.enhance(form);
+      }
+    }
+    function error(key,message='',reload=false){
+      const node=block(key)?.querySelector('[data-type-edit-error]');if(!node){if(message)notify(message);return;}
+      node.hidden=!message;node.querySelector('span').textContent=message;node.querySelector('[data-type-reload]').hidden=!reload;
+    }
+    function actions(key){
+      const head=block(key)?.querySelector('.card-heading');if(!head)return;head.querySelector('[data-type-edit-actions]')?.remove();if(!edits.has(key))return;
+      const label=esc(titles[key].toLowerCase());
+      head.insertAdjacentHTML('beforeend','<span class="workspace-edit-actions" data-type-edit-actions><button type="submit" form="'+formId(key)+'" class="icon-button" data-type-save aria-label="Enregistrer '+label+'" title="Enregistrer">'+icon('check')+'</button><button type="button" class="icon-button" data-type-cancel="'+key+'" aria-label="Annuler '+label+'" title="Annuler">'+icon('xmark')+'</button></span>');
+    }
+    function edit(key){
+      if(busy||pending||edits.has(key)||!E()?.editable.includes(key))return;
+      const draft={source:E().part(key,record),conflict:false,...E().start(key,record)};edits.set(key,draft);
+      const node=block(key).querySelector('[data-type-body]');window.PrototypeControls?.release(node);
+      node.innerHTML='<form id="'+formId(key)+'" class="task-edit-form task-type-form" data-type-form="'+key+'"><div class="record-edit-state is-error task-edit-wide" data-type-edit-error role="alert" hidden><span></span><button type="button" class="button compact" data-type-reload hidden>'+icon('rotate-right')+' Actualiser la fiche</button></div>'+E().form(key,record,draft)+'</form>';
+      const form=node.querySelector('form');E().bind(key,form,draft,record,{changed:()=>{if(key==='fields'&&preview)openPreview();emit();}});
+      actions(key);window.PrototypeControls?.enhance(node);lock();
+      // The first visible control: folded fields show only their summaries.
+      [...node.querySelectorAll('input:not([type="hidden"]):not(:disabled),textarea:not(:disabled),button.dropdown-toggle:not(:disabled),summary,button:not(:disabled)')].find(control=>control.getClientRects().length)?.focus({preventScroll:true});emit();
+    }
+    function close(key){
+      if(!edits.has(key))return;const focused=block(key).contains(document.activeElement);
+      edits.delete(key);actions(key);view(key);lock();if(key==='fields'&&preview)openPreview();
+      if(focused)block(key).querySelector('[data-type-edit]')?.focus({preventScroll:true});
+    }
+    // Native checks first (unfolding a field that needs an answer), then the section's own rules.
+    function valid(form){
+      form.querySelectorAll(':invalid').forEach(node=>{let details=node.closest('details');while(details){details.open=true;details=details.parentElement?.closest('details');}});
+      return form.reportValidity();
+    }
+    async function save(key){
+      const draft=edits.get(key);if(!draft||busy)return;
+      if(pending&&pending.block!==key){error(key,'Réessayez d’abord l’enregistrement en attente.');return;}
+      if(!pending){
+        const form=block(key).querySelector('[data-type-form]');if(draft.conflict||!valid(form))return;
+        try{pending={block:key,payload:{...definition(record),...E().capture(key,form,draft)},key:crypto.randomUUID()};}catch(problem){error(key,problem.message);return;}
+      }
+      error(key);busy=true;lock();emit();
+      try{
+        const {record:fresh}=await data().save(pending.payload,pending.key);if(disposed)return;
+        pending=null;edits.delete(key);actions(key);busy=false;sync(fresh);if(key==='fields'&&preview)openPreview();
+        block(key).querySelector('[data-type-edit]')?.focus({preventScroll:true});notify('Type enregistré.');await options.onSaved?.(fresh);
+      }catch(problem){if(disposed)return;if(problem.confirmed)pending=null;busy=false;error(key,problem.message,problem.status===409);}
+      finally{busy=false;if(!disposed){lock();emit();}}
+    }
+    // Cancelling an unconfirmed save drops it and reads the type again, which shows whether it was recorded.
+    function cancel(key){if(busy||!edits.has(key))return;const uncertain=pending?.block===key;if(uncertain)pending=null;close(key);emit();if(uncertain)void refresh({quiet:true});}
+    function closePreview(){preview?.destroy?.();preview=null;}
+    function openPreview(){
+      const area=q('[data-type-preview-area]'),fieldsDraft=edits.get('fields');if(!area)return;closePreview();window.PrototypeControls?.release(area);area.replaceChildren();area.hidden=false;
+      const shown=fieldsDraft?{...record,fields:fieldsDraft.fields}:record;
+      if(fieldsDraft)area.insertAdjacentHTML('afterbegin','<p class="task-hint">Aperçu avec les champs en cours de modification.</p>');
+      const surface=document.createElement('div');area.append(surface);
+      // As the classic builder: repeated groups start with one empty row; lookups return nothing.
+      preview=window.TriplanTaskFields.mount(surface,{definition:shown,values:Object.fromEntries(fields(shown).filter(row=>row.kind==='repeater').map(row=>[row.id,[{}]])),relations:[],readonly:true,relationTypes:record.catalogue.relation_types,lookup:async()=>({items:[],more:false})});
+      window.PrototypeControls?.enhance(area);
     }
     function togglePreview(button){
-      const area=q('[data-type-preview-area]');if(preview){closePreview();area.replaceChildren();area.hidden=true;button.setAttribute('aria-expanded','false');button.innerHTML=icon('eye')+' Afficher l’aperçu';return;}
-      area.hidden=false;
-      try{
-        // As the classic builder: repeated groups start with one empty row; lookups return nothing.
-        preview=window.TriplanTaskFields.mount(area,{definition:record,values:Object.fromEntries(fields(record).filter(row=>row.kind==='repeater').map(row=>[row.id,[{}]])),relations:[],readonly:true,relationTypes:record.catalogue.relation_types,lookup:async()=>({items:[],more:false})});
-        button.setAttribute('aria-expanded','true');button.innerHTML=icon('eye-slash')+' Masquer l’aperçu';window.PrototypeControls?.enhance(area);
-      }catch(error){area.hidden=true;notify(error.message||'Aperçu indisponible.');}
+      const area=q('[data-type-preview-area]');if(preview){closePreview();window.PrototypeControls?.release(area);area.replaceChildren();area.hidden=true;button.setAttribute('aria-expanded','false');button.innerHTML=icon('eye')+' Afficher l’aperçu';return;}
+      try{openPreview();button.setAttribute('aria-expanded','true');button.innerHTML=icon('eye-slash')+' Masquer l’aperçu';}
+      catch(error){closePreview();area.hidden=true;notify(error.message||'Aperçu indisponible.');}
     }
-    async function refresh(button){
-      if(busy)return;busy=true;button.disabled=true;
-      try{record=await (options.data||window.TriplanNextTaskTypes).get(record.id);paint();options.onReconciled?.(record);notify('Fiche actualisée.');}
-      catch(error){notify(error.message);}
-      finally{busy=false;button.disabled=false;}
+    // « Actualiser la fiche »: open sections keep their drafts; a section changed elsewhere is put in conflict.
+    async function refresh({quiet=false}={}){
+      if(busy)return;if(pending){if(!quiet)error(pending.block,'Réessayez d’abord l’enregistrement en attente.');return;}
+      busy=true;lock();emit();
+      try{const fresh=await data().get(record.id);if(disposed)return;busy=false;sync(fresh);for(const [key,draft] of edits)if(!draft.conflict)error(key);options.onReconciled?.(fresh);if(!quiet)notify('Fiche actualisée.');}
+      catch(problem){if(!disposed&&!quiet)notify(problem.message);}
+      finally{busy=false;if(!disposed){lock();emit();}}
     }
+    host.addEventListener('submit',event=>{const form=event.target.closest('[data-type-form]');if(!form)return;event.preventDefault();void save(form.dataset.typeForm);},{signal:events.signal});
     host.addEventListener('click',event=>{
-      const button=event.target.closest('button');if(!button||!host.contains(button))return;
+      const button=event.target.closest('button');if(!button||!host.contains(button)||button.disabled)return;
       if(button.hasAttribute('data-type-copy'))void window.PrototypeCopy?.write(button,record.id).then(()=>notify('Copié')).catch(()=>notify('Copie impossible. Réessayez.'));
-      if(button.hasAttribute('data-type-refresh'))void refresh(button);
+      if(button.hasAttribute('data-type-refresh')||button.hasAttribute('data-type-reload'))void refresh();
       if(button.hasAttribute('data-type-preview'))togglePreview(button);
+      if(button.dataset.typeEdit)edit(button.dataset.typeEdit);
+      if(button.dataset.typeCancel)cancel(button.dataset.typeCancel);
     },{signal:events.signal});
-    paint();
-    // Read-only in part 1: no draft; a newer version read by the list repaints the record.
-    return {sync(next){if(next&&next.version!==record.version){record=next;paint();}},hasDraft:()=>false,busy:()=>busy,destroy(){events.abort();closePreview();}};
+    sync(record);
+    // A newer version read by the list repaints the record; open sections keep their drafts.
+    return {sync(next){if(next&&next.version!==record.version)sync(next);},refresh,hasDraft:()=>Boolean(pending||edits.size),busy:()=>busy,
+      destroy(){if(busy)return false;disposed=true;events.abort();closePreview();window.PrototypeControls?.release(host);return true;}};
   }
 
-  window.TriplanNextTaskTypes={context,get,record,objects,automation,count,glyph,state};
+  window.TriplanNextTaskTypes={context,get,record,definition,save,objects,automation,count,glyph,state};
   window.PrototypeTaskTypes={render,mount,titles};
 })();

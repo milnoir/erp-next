@@ -1,0 +1,106 @@
+/* Shared core host (#1017): registries the application fills in, and the services every page uses.
+   Record kinds: a record of kind K opens in a tab keyed `K:<id>`; the default kind uses its bare
+   numeric id. A kind spec may carry: default, prefix, textId (string ids), icon, label, shape
+   (loading skeleton), scoped (record-scoped editing rights), access (users and roles).
+   Pages: page(name, {match, mount}) in priority order; start(fallback) mounts the first page whose
+   match() holds, or calls fallback. Registering a name again replaces it and keeps its place.
+   Services: the shell's toast (notify), modal and confirmations, same-origin links, and
+   stylesheet/script loading through assets.js. */
+(() => {
+  'use strict';
+  const kinds = new Map(), pages = new Map();
+  let fallback = null, toastTimer, returnFocus;
+  const $ = selector => document.querySelector(selector);
+  const assetUrl = name => window.TriplanNextAssets?.url(name) || name;
+  const host = {
+    kind(name, spec = {}) {
+      kinds.set(name, {prefix: name + ':', ...spec, name});
+      if (spec.default) fallback = name;
+      return host;
+    },
+    spec: name => kinds.get(name),
+    kindOf(key) {
+      const text = String(key);
+      for (const spec of kinds.values()) if (!spec.default && text.startsWith(spec.prefix)) return spec.name;
+      return fallback;
+    },
+    idOf(key) {
+      const spec = kinds.get(host.kindOf(key)), text = String(key);
+      const raw = spec && !spec.default ? text.slice(spec.prefix.length) : text;
+      return spec?.textId ? raw : Number(raw);
+    },
+    recordId: (id, kind) => kinds.get(kind)?.textId ? String(id) : Number(id),
+    keyOf(id, kind) {
+      const spec = kinds.get(kind);
+      return spec?.default ? Number(id) : (spec?.prefix ?? kind + ':') + host.recordId(id, kind);
+    },
+    page(name, spec) {
+      pages.set(name, {...spec, name});
+      return host;
+    },
+    start(otherwise) {
+      for (const page of pages.values()) if (page.match()) { page.mount(); return page.name; }
+      otherwise?.();
+      return null;
+    },
+    notify(message) {
+      clearTimeout(toastTimer);
+      $('#toast').textContent = message;
+      $('#toast').classList.add('visible');
+      toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 3500);
+    },
+    modal(title, content) {
+      returnFocus = document.activeElement;
+      $('#modal-title').textContent = title;
+      const body = $('#modal-body');
+      body.replaceChildren();
+      if (typeof content === 'string') body.innerHTML = content; else body.append(content);
+      $('#modal').showModal();
+      window.PrototypeControls.enhance(body);
+    },
+    // Once per page, after the shell markup exists: release the modal's controls and give focus back on close.
+    bindModal() {
+      $('#modal').addEventListener('close', () => {
+        window.PrototypeControls.release($('#modal-body'));
+        if (returnFocus?.isConnected) returnFocus.focus();
+      });
+    },
+    async confirmDiscard(callback) {
+      if (await window.CrmConfirm.open({title: 'Modifications non enregistrées', message: 'Fermer sans enregistrer les modifications ?', cancelLabel: 'Continuer la modification', confirmLabel: 'Fermer sans enregistrer', danger: true})) callback();
+    },
+    confirm: (title, message) => window.CrmConfirm.open(title, message),
+    safeHref(value, base) {
+      try {
+        const url = new URL(value, base);
+        return url.origin === location.origin ? url.href : '';
+      } catch {
+        return '';
+      }
+    },
+    // A loader with its own cache: each script loads once; a failed load can be retried.
+    scriptLoader({error = 'Module indisponible. Réessayez.'} = {}) {
+      const scripts = new Map();
+      return name => {
+        if (scripts.has(name)) return scripts.get(name);
+        const task = new Promise((resolve, reject) => {
+          const node = document.createElement('script');
+          node.src = assetUrl(name);
+          node.onload = resolve;
+          node.onerror = () => { scripts.delete(name); node.remove(); reject(Error(error)); };
+          document.head.append(node);
+        });
+        scripts.set(name, task);
+        return task;
+      };
+    },
+    loadStyle(name) {
+      if ($('link[data-next-style="' + name + '"]')) return;
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = assetUrl(name);
+      link.dataset.nextStyle = name;
+      document.head.append(link);
+    },
+  };
+  window.CrmNextHost = host;
+})();

@@ -5,7 +5,7 @@
   const root=document.querySelector('#task-types-page'),pane=document.querySelector('.list-pane');if(!root||!pane)return;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>',q=selector=>root.querySelector(selector);
   const T=()=>window.TriplanNextTaskTypes,key='triplan-next-task-types:'+String(window.TriplanNextConfig?.user?.id||'');
-  let api,table,types=[],active=false,wide=false,disposed=false,fetching=false,generation=0,request,releaseSkeleton,removeResize,selected=null,opened=[],zoom=100,signature='';
+  let api,table,types=[],catalogue=null,active=false,wide=false,disposed=false,fetching=false,generation=0,request,releaseSkeleton,removeResize,selected=null,opened=[],zoom=100,signature='';
   try{const saved=JSON.parse(sessionStorage.getItem(key)||'{}');zoom=Math.max(50,Math.min(150,Math.round((Number(saved.zoom)||100)/5)*5));}catch{}
   const persist=()=>{try{sessionStorage.setItem(key,JSON.stringify({zoom}));}catch{api?.notice('Préférences conservées en mémoire seulement.');}};
   const events=new AbortController();
@@ -23,8 +23,8 @@
       column('version','Version',row=>esc(row.version),row=>row.version,{filterConfig:{type:'number'}})
     ];
   }
-  root.innerHTML='<header class="list-header task-list-header task-type-list-header"><div class="task-type-collection-tools"><button type="button" class="pane-expand" data-action="view" aria-label="Agrandir la liste" title="Agrandir la liste">'+icon('expand')+'<span>Agrandir</span></button><div class="table-tools" id="task-type-table-tools"></div><a class="icon-button" data-types-tasks-link href="'+esc((window.TriplanNextConfig?.baseUrl||'/CRM/')+'tasks')+'" aria-label="Tâches" title="Retour aux tâches">'+icon('list-check')+'</a></div></header><div class="data-block task-data-block task-type-data-block"><div class="task-load-error task-type-load-error" role="alert" hidden></div><div class="table-region" id="task-type-table-region"><div id="task-type-datatable"></div></div><div class="task-list" id="task-type-list" tabindex="-1" hidden></div></div><footer id="task-type-table-pagination"></footer>';
-  function toolbar(){window.PrototypeCollectionTable.arrangeToolbar(q('.task-type-collection-tools'),{expand:'.pane-expand',tools:'#task-type-table-tools',extras:'[data-types-tasks-link]'});}
+  root.innerHTML='<header class="list-header task-list-header task-type-list-header"><div class="task-type-collection-tools"><button type="button" class="pane-expand" data-action="view" aria-label="Agrandir la liste" title="Agrandir la liste">'+icon('expand')+'<span>Agrandir</span></button><div class="table-tools" id="task-type-table-tools"></div><a class="icon-button" data-types-tasks-link href="'+esc((window.TriplanNextConfig?.baseUrl||'/CRM/')+'tasks')+'" aria-label="Tâches" title="Retour aux tâches">'+icon('list-check')+'</a><button type="button" class="icon-button" data-type-create aria-label="Nouveau type" title="Nouveau type">'+icon('plus')+'</button></div></header><div class="data-block task-data-block task-type-data-block"><div class="task-load-error task-type-load-error" role="alert" hidden></div><div class="table-region" id="task-type-table-region"><div id="task-type-datatable"></div></div><div class="task-list" id="task-type-list" tabindex="-1" hidden></div></div><footer id="task-type-table-pagination"></footer>';
+  function toolbar(){window.PrototypeCollectionTable.arrangeToolbar(q('.task-type-collection-tools'),{expand:'.pane-expand',tools:'#task-type-table-tools',extras:'[data-types-tasks-link],[data-type-create]'});}
   function highlight(){
     const ids=new Set(opened);
     root.querySelectorAll('tbody tr').forEach(node=>{const row=table?.getDatatable().row(node).data();if(!row)return;const current='task-type:'+row.id;node.classList.toggle('is-open',ids.has(current));node.classList.toggle('is-selected',current===selected);node.setAttribute('aria-current',String(current===selected));node.tabIndex=0;});
@@ -64,17 +64,44 @@
     try{
       const next=await T().context({signal:request.signal});if(ticket!==generation||!active||disposed)return false;
       const changed=JSON.stringify(next.types)!==signature;types=next.types;
+      catalogue={field_kinds:next.config.field_kinds||{},relation_types:next.config.relation_types||{},type_icons:next.config.type_icons||{}};
       if(changed||!quiet||!table){signature=JSON.stringify(types);if(!table)await init(ticket);else refresh();}else highlight();
       if(ticket!==generation||!active||disposed)return false;api?.onTypes?.(types);return true;
     }catch(error){if(ticket===generation&&error.name!=='AbortError')errorView(error);return false;}
     finally{if(ticket===generation){releaseSkeleton?.();releaseSkeleton=null;fetching=false;root.removeAttribute('aria-busy');resize();}}
   }
   function open(id){Promise.resolve(api.open(String(id))).catch(error=>api.notice(error.message));}
+  // « Nouveau type » (#656, part 2): the classic builder's blank type, named here, then completed in its tab.
+  // The whole definition goes to `type_save` with version 0 and a request key; an unconfirmed answer is replayed as sent.
+  async function create(){
+    if(!api||(!catalogue&&!(await reload())))return;
+    const E=window.PrototypeTaskTypeEditor,draft=E.blank(catalogue),form=document.createElement('form');form.className='task-edit-form task-type-create';
+    form.innerHTML='<div class="record-edit-state is-error task-edit-wide" data-type-create-error role="alert" hidden><span></span></div>'+E.form('identity',draft,{},{create:true})
+      +'<p class="task-hint task-edit-wide">Ajoutez ensuite ses champs, objets liés, titre automatique et automatisation dans sa fiche.</p>'
+      +'<div class="dialog-actions task-edit-wide"><button type="button" class="button" data-type-create-cancel>Annuler</button><button class="button primary" data-type-create-submit>Créer le type</button></div>';
+    api.modal('Nouveau type',form);E.bind('identity',form,{},draft);form.querySelector('[name="title"]')?.focus();
+    const dialog=form.closest('dialog'),feedback=form.querySelector('[data-type-create-error]'),submit=form.querySelector('[data-type-create-submit]'),cancel=form.querySelector('[data-type-create-cancel]');
+    let pending=null,busy=false;
+    const lock=()=>{form.querySelectorAll('input,select').forEach(node=>{node.disabled=busy||Boolean(pending);});submit.disabled=busy;cancel.disabled=busy;submit.setAttribute('aria-busy',String(busy));
+      submit.textContent=busy?'Création…':pending?'Réessayer sans doublon':'Créer le type';window.PrototypeControls?.enhance(form);};
+    const show=(message='')=>{feedback.hidden=!message;feedback.querySelector('span').textContent=message;};
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();if(busy)return;
+      if(!pending){if(!form.reportValidity())return;pending={key:crypto.randomUUID(),payload:{...T().definition(draft),...E.capture('identity',form),active:true}};}
+      busy=true;show();lock();
+      try{const {record}=await T().save(pending.payload,pending.key);pending=null;busy=false;dialog?.close();api.notice('Type créé.');await reload();open(record.id);}
+      catch(error){if(error.confirmed)pending=null;busy=false;show(error.message);lock();}
+    });
+    cancel.addEventListener('click',()=>dialog?.close());
+    // Closed after an unconfirmed answer: the list is read again, which shows whether the type was created.
+    dialog?.addEventListener('close',()=>{if(pending){pending=null;void reload();}},{once:true});
+  }
   function filters(){if(table)return window.PrototypeCollectionTable.filters(content=>api.modal('Filtres',content),table.getDatatable());}
   root.addEventListener('click',event=>{
     const button=event.target.closest('button');if(!button)return;
     if(button.hasAttribute('data-type-open')){event.stopPropagation();open(button.dataset.typeOpen);}
     if(button.hasAttribute('data-types-retry'))void reload();
+    if(button.hasAttribute('data-type-create'))void create();
     if(button.hasAttribute('data-type-zoom')){zoom=button.dataset.typeZoom==='reset'?100:Math.max(50,Math.min(150,zoom+Number(button.dataset.typeZoom)));persist();window.PrototypeCollectionTable.zoom(table.getDatatable(),zoom);footer(table.getDatatable()._triplanChrome);}
   },{signal:events.signal});
   root.addEventListener('crm-table-settings',()=>queueMicrotask(()=>table&&footer(table.getDatatable()._triplanChrome)),{signal:events.signal});

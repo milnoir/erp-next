@@ -549,35 +549,36 @@ def save(task, payload, capacities=CAPACITIES):
 
 def assignment_store(stores):
     return stores.setdefault('ASSIGNMENT_STORE', {'tasks': assignments(), 'events': [], 'receipts': set(), 'capacities': dict(CAPACITIES),
-                                                  'creates': {}, 'capacity_creators': ['organisateur']})
+                                                  'creates': {}, 'capacity_creators': ['organisateur'], 'types': deepcopy(TYPES), 'type_receipts': {}})
 
 
-def initial_statuses(kind):
+def initial_statuses(kind, types=TYPES):
     """TaskPolicy::initialStatuses(): a capacity request cannot start completed or submitted for review."""
-    if TYPES[kind]['automation']['kind'] == 'capacity_increase':
+    if types[kind]['automation']['kind'] == 'capacity_increase':
         return {key: value for key, value in STATUSES.items() if key in {'new', 'in_progress', 'blocked', 'canceled'}}
     return dict(STATUSES)
 
 
 def configuration(store):
     """TaskModule::config() for the preview account, an administrator: every active type can be created."""
-    return {'statuses': STATUSES, 'types': {key: value['title'] for key, value in TYPES.items()}, 'type_definitions': deepcopy(TYPES),
+    types = store['types']
+    return {'statuses': STATUSES, 'types': {key: value['title'] for key, value in types.items()}, 'type_definitions': deepcopy(types),
             'field_kinds': dict(FIELD_KINDS), 'type_icons': dict(TYPE_ICONS), 'priorities': PRIORITIES, 'members': deepcopy(MEMBERS),
-            'initial_statuses': {key: initial_statuses(key) for key in TYPES}, 'relation_types': RELATION_TYPES,
-            'create_types': [key for key, value in TYPES.items() if value['active']], 'pages': PAGES, 'admin': True, 'roles': dict(ROLES),
+            'initial_statuses': {key: initial_statuses(key, types) for key in types}, 'relation_types': RELATION_TYPES,
+            'create_types': [key for key, value in types.items() if value['active']], 'pages': PAGES, 'admin': True, 'roles': dict(ROLES),
             'capacity_creators': list(store['capacity_creators'])}
 
 
 def create(payload, store):
     """TaskService::create(): the type's form snapshot, the whole-task fields, then the initial state."""
-    kind = str(payload.get('type') or 'general')
-    if kind not in TYPES or not TYPES[kind]['active']:
+    kind, types = str(payload.get('type') or 'general'), store['types']
+    if kind not in types or not types[kind]['active']:
         raise Refused('Vous ne pouvez pas créer ce type de tâche.', 403)
-    definition = TYPES[kind]
+    definition = types[kind]
     if int(payload.get('type_version') or 0) != definition['version']:
         raise Refused('Ce type de tâche a changé. Fermez puis rouvrez la création pour charger ses nouveaux champs.', 409)
     status, reason = str(payload.get('status') or 'new'), str(payload.get('status_reason') or '').strip()
-    if status not in initial_statuses(kind):
+    if status not in initial_statuses(kind, types):
         raise Refused('Statut initial indisponible pour ce type de tâche.')
     if status in REASONED and not reason:
         raise Refused('Précisez la raison ou le résultat.')
@@ -588,6 +589,170 @@ def create(payload, store):
         raise Refused('Choisissez un relecteur.')
     task.update(status=status, status_reason=reason if status in REASONED else '', created_at=int(time.time()))
     return task
+
+
+def text(value, limit):
+    """TaskService::text(): a trimmed scalar within its limit."""
+    if isinstance(value, (dict, list)) or value is None:
+        raise Refused('Texte invalide.')
+    value = str(value).strip()
+    if len(value) > limit:
+        raise Refused('Le texte est trop long.')
+    return value
+
+
+def field_id(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[a-z][a-z0-9_]{0,39}', value) or value in ('constructor', 'prototype', '__proto__'):
+        raise Refused('Identifiant de champ invalide.')
+    return value
+
+
+def number(value):
+    if isinstance(value, bool):
+        raise Refused('Limite numérique invalide.')
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        raise Refused('Limite numérique invalide.')
+    if parsed != parsed or abs(parsed) > 1e12:
+        raise Refused('Limite numérique invalide.')
+    return value if isinstance(value, (int, float)) else (int(parsed) if parsed.is_integer() else parsed)
+
+
+def schema(rows, depth=0, count=None):
+    """TaskFields::schema(): bounded, declarative forms with stable identifiers."""
+    count = [0] if count is None else count
+    if not isinstance(rows, list) or len(rows) > 30:
+        raise Refused('Ajoutez au maximum 30 champs.')
+    out, seen = [], {}
+    for row in rows:
+        count[0] += 1
+        if not isinstance(row, dict) or count[0] > 60:
+            raise Refused('Le formulaire contient trop de champs.')
+        identifier, kind, label = field_id(row.get('id')), row.get('kind', ''), text(row.get('label', ''), 120)
+        if identifier in seen or kind not in FIELD_KINDS or not label or (depth and kind == 'repeater'):
+            raise Refused('Vérifiez le nom, le type et les doublons des champs.')
+        field = {'id': identifier, 'kind': kind, 'label': label, 'required': row.get('required') is True, 'help': text(row.get('help', ''), 500)}
+        condition = row.get('visible_when')
+        if condition:
+            source = seen.get(condition.get('field', '')) if isinstance(condition, dict) else None
+            if not source or source['kind'] != 'select' or condition.get('value') not in [choice['value'] for choice in source['options']]:
+                raise Refused('La condition doit utiliser un choix unique situé avant ce champ.')
+            field['visible_when'] = {'field': source['id'], 'value': condition['value']}
+        if kind in ('select', 'multiselect'):
+            choices, options = row.get('options') or [], {}
+            if not isinstance(choices, list) or not choices or len(choices) > 100:
+                raise Refused('Ajoutez entre 1 et 100 choix.')
+            for choice in choices:
+                choice = choice if isinstance(choice, dict) else {}
+                value, caption = field_id(choice.get('value')), text(choice.get('label', ''), 120)
+                if not caption or value in options:
+                    raise Refused('Chaque choix doit avoir un nom et une valeur unique.')
+                options[value] = {'value': value, 'label': caption}
+            field['options'] = list(options.values())
+        if kind == 'number':
+            for bound in ('min', 'max'):
+                if row.get(bound) not in (None, ''):
+                    field[bound] = number(row[bound])
+            if 'min' in field and 'max' in field and field['min'] > field['max']:
+                raise Refused('Le minimum doit précéder le maximum.')
+            field['integer'] = row.get('integer') is True
+        if kind == 'object':
+            if row.get('object_type') not in RELATION_TYPES:
+                raise Refused('Choisissez le type d’objet du champ.')
+            field.update(object_type=row['object_type'], multiple=row.get('multiple') is True, upcoming=row.get('upcoming') is True)
+        if kind == 'repeater':
+            field['fields'] = schema(row.get('fields') or [], depth + 1, count)
+        out.append(field)
+        seen[identifier] = field
+    return out
+
+
+def title_variables(definition):
+    """TaskTitles::variables(): the tokens a title rule may use."""
+    out, kinds = {'type': 'Type de tâche'}, object_types(definition)
+    if definition.get('allow_objects'):
+        out['objects'] = 'Tous les objets liés'
+        out.update({'objects:' + kind: RELATION_TYPES[kind] for kind in kinds})
+
+    def walk(fields, prefix='', label=''):
+        for field in fields:
+            path, caption = prefix + field['id'], label + field['label']
+            if field['kind'] == 'repeater':
+                walk(field['fields'], path + '.', caption + ' · ')
+            elif field['kind'] != 'object' or field['object_type'] in kinds:
+                out['field:' + path] = caption
+    walk(definition['fields'])
+    return out
+
+
+def title_rule(value, definition):
+    """TaskTitles::rule(): plain-text templates whose tokens all exist."""
+    if not isinstance(value, dict):
+        raise Refused('Règle de titre invalide.')
+    rule = {'enabled': value.get('enabled') is True, 'template': text(value.get('template', ''), 500)}
+    if not rule['enabled']:
+        return rule
+    if not rule['template']:
+        raise Refused('Définissez la structure du titre automatique.')
+    variables, pattern = title_variables(definition), r'\{\{\s*([^{}]+?)\s*\}\}'
+    if any(token.strip() not in variables for token in re.findall(pattern, rule['template'])):
+        raise Refused('Une variable du titre n’existe plus. Modifiez la structure ou désactivez le titre automatique.')
+    remaining = re.sub(pattern, '', rule['template'])
+    if '{{' in remaining or '}}' in remaining:
+        raise Refused('Vérifiez les variables du titre automatique.')
+    return rule
+
+
+def save_type(payload, key, raw, store):
+    """TaskTypes::save(): expected version, a last-request receipt per type, then every rule of the classic builder.
+
+    `quality_check` is a preview-only type: the identifier check also accepts the types already in the catalogue.
+    """
+    if not re.fullmatch(r'[a-zA-Z0-9-]{16,80}', key):
+        raise Refused('Identifiant de requête invalide.')
+    identifier, types = str(payload.get('id') or ''), store['types']
+    if identifier not in types and not re.fullmatch(r'(general|capacity_increase|development|custom_[a-f0-9]{12})', identifier):
+        raise Refused('Identifiant de type invalide.')
+    old, receipt = types.get(identifier), store['type_receipts'].get(identifier)
+    if receipt and receipt['key'] == key:
+        if receipt['payload'] != raw:
+            raise Refused('Cette requête a déjà un autre contenu.', 409)
+        return deepcopy(old)
+    if int(payload.get('version') or 0) != int((old or {}).get('version') or 0):
+        raise Refused('Ce type a changé. Rechargez sa configuration avant de réessayer.', 409)
+    if not old and len(types) >= 100:
+        raise Refused('Le catalogue contient déjà 100 types.')
+    title = text(payload.get('title', ''), 100)
+    if not title:
+        raise Refused('Nommez ce type de tâche.')
+    icon, color = str(payload.get('icon') or ''), str(payload.get('color') or '')
+    if icon not in TYPE_ICONS or not re.fullmatch(r'#[a-fA-F0-9]{6}', color):
+        raise Refused('Choisissez une icône et une couleur valides.')
+    objects = payload.get('object_types', [])
+    if not isinstance(objects, list) or any(not isinstance(value, str) for value in objects) or set(objects) - set(RELATION_TYPES):
+        raise Refused('Type d’objet inconnu.')
+    definition = {'id': identifier, 'version': int((old or {}).get('version') or 0) + 1, 'title': title, 'icon': icon, 'color': color.lower(),
+                  'active': payload.get('active', True) is True, 'allow_objects': payload.get('allow_objects', True) is True,
+                  'object_types': list(dict.fromkeys(objects))}
+    definition['fields'] = schema(payload.get('fields', []))
+    definition['title_rule'] = title_rule(payload.get('title_rule', {'enabled': False, 'template': ''}), definition)
+    automation = payload.get('automation', {'kind': 'standard'})
+    if not isinstance(automation, dict) or automation.get('kind') not in ('standard', 'capacity_increase'):
+        raise Refused('Automatisation inconnue.')
+    definition['automation'] = {'kind': automation['kind']}
+    if automation['kind'] == 'capacity_increase':
+        repeater = {field['id']: field for field in definition['fields']}.get(automation.get('repeater', ''), {})
+        children = {field['id']: field for field in repeater.get('fields', [])}
+        edition, capacity = children.get(automation.get('edition', ''), {}), children.get(automation.get('capacity', ''), {})
+        if (repeater.get('kind') != 'repeater' or edition.get('kind') != 'object' or edition.get('object_type') != 'edition' or edition.get('multiple')
+                or capacity.get('kind') != 'number' or 'edition' not in object_types(definition)
+                or any('visible_when' in field for field in (repeater, edition, capacity))):
+            raise Refused('Associez un groupe répétable, son édition et sa capacité, ou choisissez « Aucune automatisation ».')
+        definition['automation'].update(repeater=repeater['id'], edition=edition['id'], capacity=capacity['id'])
+    types[identifier] = definition
+    store['type_receipts'][identifier] = {'key': key, 'payload': raw}
+    return deepcopy(definition)
 
 
 def handle_assignments(params, stores):
@@ -609,6 +774,12 @@ def handle_assignments(params, stores):
         if not isinstance(roles, list) or any(not isinstance(role, str) for role in roles) or set(roles) - set(ROLES):
             raise error('Rôle inconnu.', 422)
         store['capacity_creators'] = list(dict.fromkeys(roles))
+        return configuration(store)
+    if operation == 'type_save':
+        try:
+            save_type(payload, params.get('request_key') or '', params.get('payload') or '{}', store)
+        except Refused as refused:
+            raise error(str(refused), refused.status)
         return configuration(store)
     if operation == 'create':
         # TaskService::create() is idempotent per request key: the same key and content return the saved task.

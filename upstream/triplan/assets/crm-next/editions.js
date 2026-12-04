@@ -2,8 +2,8 @@
    Managers get the live WhatsApp group block (edition-whatsapp-group.js, #639); the field
    programme block (edition-field-programme.js, #832), the field cash block (edition-field-payments.js,
    #833), the field activities block (edition-field-activities.js, #834), the field expenses block
-   (edition-field-expenses.js, #835) and the calls before the trip (edition-field-calls.js, #836) show
-   when the field module is on. */
+   (edition-field-expenses.js, #835), the calls before the trip (edition-field-calls.js, #836) and the trip's
+   bilan with its validation and closing (edition-field-bilan.js, #837) show when the field module is on. */
 (() => {
   'use strict';
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -69,6 +69,8 @@
       (window.TriplanNextConfig?.fieldProgramme===true&&!record.trashed&&!privateTrip?'<section class="card" data-edition-block="activites" data-next-edition-activities></section>':'')+
       // What the accompagnateur spent, against the budget the office sets here (#835), filled by edition-field-expenses.js.
       (window.TriplanNextConfig?.fieldProgramme===true&&!record.trashed&&!privateTrip?'<section class="card" data-edition-block="depenses" data-next-edition-expenses></section>':'')+
+      // The trip's bilan, validated then closed by the organisation (#837), filled by edition-field-bilan.js.
+      (window.TriplanNextConfig?.fieldProgramme===true&&!record.trashed&&!privateTrip?'<section class="card" data-edition-block="bilan" data-next-edition-bilan></section>':'')+
       (privateTrip?'':'<section class="card contact-history" data-edition-block="travelers">'+heading('Voyageurs <span class="count">'+value(travelerTotal)+'</span>')+'<div class="edition-travelers" data-edition-travelers>'+travelers(options.travelers,{loading:options.travelersLoading,error:options.travelersError,total:travelerTotal})+'</div></section>')+
       (record.canManage===true?'<section data-edition-block="comments" data-next-comments></section>':'')+'</div></div>';
   }

@@ -49,6 +49,7 @@ TRANSPORT_GRID_FIXTURE = fixture_module('crm_next_transport_grid_fixtures')
 ACTIVITY_FIXTURE = fixture_module('crm_next_activity_fixtures')
 PROVIDER_FIXTURE = fixture_module('crm_next_provider_fixtures')
 WISHLIST_FIXTURE = fixture_module('crm_next_wishlist_fixtures')
+NEWSLETTER_FIXTURE = fixture_module('crm_next_newsletter_fixtures')
 TEAM_EVALUATION_FIXTURE = fixture_module('crm_next_team_evaluation_fixtures')
 NONCE = 'LOCAL-SYNTHETIC-TEST-ONLY'
 STATUSES = ['new', 'pending', 'no_answer', 'confirmed', 'current_trip', 'past_trip', 'canceled']
@@ -1280,7 +1281,8 @@ def navigation():
             link('Marketing', 'dashboard-marketing', 'bullhorn'), link('Évaluations','evaluations','star')]},
         {'type': 'submenu', 'title': 'Relation client', 'icon': 'fa-solid fa-users', 'children': [
             {'type': 'submenu', 'title': 'Leads', 'icon': 'fa-solid fa-address-book', 'children': [
-                link('Voyages de groupe', 'leads', 'plane', 'groupTrip'), link('Activités', 'leads', 'mountain', 'activity')]},
+                link('Voyages de groupe', 'leads', 'plane', 'groupTrip'), link('Activités', 'leads', 'mountain', 'activity'),
+                link('Newsletter', 'leads', 'envelope', 'cold')]},
             link('Favoris clients', 'wishlists', 'heart'),
             # Contact collections per segment (#636).
             {'type': 'submenu', 'title': 'Contacts', 'icon': 'fa-solid fa-id-card', 'children': [
@@ -1297,7 +1299,8 @@ def navigation():
     'header': [action('Créer', 'create', 'plus'), action('Menu', 'toggle-nav', 'bars', False)],
     'mobile': [dict(link('Calendrier', 'editions', 'calendar-days'), show_title=False), action('Menu', 'toggle-nav', 'bars', False),
                {'type': 'submenu', 'title': 'Créer', 'icon': 'fa-solid fa-plus', 'show_title': False, 'children': [action('Lead', 'create:lead', 'address-book'), action('Contact', 'create:contact', 'id-card')]},
-               {'type': 'submenu', 'title': 'Leads', 'icon': 'fa-solid fa-address-book', 'show_title': False, 'children': [link('Voyages de groupe', 'leads', 'plane', 'groupTrip'), link('Activités', 'leads', 'mountain', 'activity')]},
+               {'type': 'submenu', 'title': 'Leads', 'icon': 'fa-solid fa-address-book', 'show_title': False, 'children': [link('Voyages de groupe', 'leads', 'plane', 'groupTrip'), link('Activités', 'leads', 'mountain', 'activity'),
+                link('Newsletter', 'leads', 'envelope', 'cold')]},
                {'type': 'submenu', 'title': 'Tableaux de bord', 'icon': 'fa-solid fa-chart-column', 'show_title': False, 'children': [link('Vue d’ensemble', 'dashboard', 'chart-line')]},
                dict(link('Évaluations', 'evaluations', 'star'), show_title=False)],
     }
@@ -1406,9 +1409,7 @@ class Handler(SimpleHTTPRequestHandler):
     def document(self, parsed):
         query = {key: values[-1] for key, values in parse_qs(parsed.query).items()}
         page = parsed.path.removeprefix('/CRM/').strip('/') or 'leads'
-        if page == 'home':
-            page = 'leads'
-        titles = {'leads': 'Leads · Test local', 'editions': 'Éditions · Test local', 'activities': 'Activités · Test local', 'contacts': 'Contacts · Test local',
+        titles = {'home': 'Accueil', 'leads': 'Leads · Test local', 'editions': 'Éditions · Test local', 'activities': 'Activités · Test local', 'contacts': 'Contacts · Test local',
                   'wishlists': 'Favoris clients · Test local', 'tasks': 'Tâches · Test local', 'task-types': 'Types de tâches · Test local', 'team-evaluation': 'Évaluation équipe', 'crm-contacts': {'entreprise': 'Contacts B2B', 'prestataire': 'Contacts prestataires'}.get(query.get('segment'), 'Contacts B2C')}
         config = {'ajaxUrl': '/wp-admin/admin-ajax.php', 'nonce': NONCE, 'presenceNonce': NONCE, 'richNonce': NONCE, 'historyNonce': NONCE, 'canViewRevisions': True, 'canManageRecords': True, 'finance': {'methods': [{'slug': 'cash', 'label': 'Espèces', 'enabled': True}, {'slug': 'transfer', 'label': 'Virement', 'enabled': True}], 'targets': [{'slug': 'triplan', 'label': 'Triplan', 'enabled': True}]}, 'baseUrl': f'http://127.0.0.1:{self.server.server_port}/CRM/',
                   'logoutUrl': '/CRM/leads', 'route': {'page': page, 'pipeline': query.get('tab', 'groupTrip'), 'query': query,
@@ -1420,7 +1421,7 @@ class Handler(SimpleHTTPRequestHandler):
                   'taskCenter': True, 'leadStatuses': {'product': {
                       'editor': [{'slug': slug, 'label': label, 'order': order} for order, (slug, label) in enumerate([('new', 'Non traités'), ('pending', 'En cours'), ('delivered', 'Livrés'), ('no_answer', 'Pas de réponse'), ('confirmed', 'Confirmés non payés'), ('canceled', 'Annulé')])],
                       'filters': [{'slug': slug, 'label': label, 'order': order} for order, (slug, label) in enumerate([('new', 'Non traités'), ('pending', 'En cours'), ('delivered', 'Livrés'), ('no_answer', 'Pas de réponse'), ('confirmed', 'Confirmés non payés'), ('canceled', 'Annulé'), ('current_trip', 'Voyage en cours'), ('past_trip', 'Voyage terminé')])]}},
-                  'allowedPages': ['menu-builder','tasks','task-types','prestataires','wishlists','users','roles','profile','calendar','leads','editions','destination','activities','destination-form','dashboard','dashboard-lead','dashboard-sales','dashboard-marketing','evaluations'], 'environment': 'TEST LOCAL · Données fictives', 'navigation': navigation(), 'workspaceSections': deepcopy(WORKSPACE_SECTIONS),
+                  'allowedPages': ['home','menu-builder','tasks','task-types','prestataires','wishlists','users','roles','profile','calendar','leads','editions','destination','activities','destination-form','dashboard','dashboard-lead','dashboard-sales','dashboard-marketing','evaluations'], 'environment': 'TEST LOCAL · Données fictives', 'navigation': navigation(), 'workspaceSections': deepcopy(WORKSPACE_SECTIONS),
                   'canEditEditions': True, 'canDeleteEditions': True, 'canCreateEditions': True,
                   'creationTypes': CREATION_FIXTURE.creation_types(),
                   'phoneCountries': [{'code': '+212', 'country': 'Maroc', 'label': 'Maroc (+212)'}, {'code': '+33', 'country': 'France', 'label': 'France (+33)'}]}
@@ -1476,6 +1477,8 @@ class Handler(SimpleHTTPRequestHandler):
         if PROVIDER_FIXTURE.handle(self, params, globals()):
             return
         if WISHLIST_FIXTURE.handle(self, params, globals()):
+            return
+        if NEWSLETTER_FIXTURE.handle(self, params, globals()):
             return
         if TEAM_EVALUATION_FIXTURE.handle(self, params, globals()):
             return

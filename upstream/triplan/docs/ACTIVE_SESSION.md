@@ -1,12 +1,43 @@
-# Task types in the new CRM (v2), part 1 — #656 — 2026-12-04
+# Newsletter in the new CRM (v2) — #633 — 2026-12-04
 
-- Issue #656 (`v2 — 2027`, Parité v2). Branch `feature/656-crm-next-task-types-20261204` from `develop`;
+- Issue #633 (`v2 — 2027`, Parité v2). Branch `feature/633-crm-next-newsletter-20261204` from `develop`;
   PR to `develop` only.
-- CRM Next: `/CRM/task-types` lists the task types (archived included) and opens each one read-only in a
-  tab, from the unchanged `triplan_assignments` `config`. Part 2 adds the editing builder, « Nouveau type »
-  and archiving over the unchanged `type_save`. See
-  [CRM-TASKS.md](CRM-TASKS.md#task-types-in-the-new-crm-v2-staging--656) and the
-  [release note](releases/2026-12-04-crm-next-task-types.md).
+- CRM Next `/CRM/leads?tab=cold` lists the newsletter sign-ups with the classic filters (statut, source,
+  e-mail, dates), « Exporter les abonnés » (the classic CSV) and « Désinscrire », through the staging-only
+  `triplan_next_newsletter` bridge over `ColdLeadAdmin` and `ColdLeadStore`. See the
+  [release note](releases/2026-12-04-crm-next-newsletter.md).
+
+# CRM home page in the new CRM (v2) — #625 — 2026-12-04
+
+- Issue #625 (`v2 — 2027`, Parité v2). Branch `feature/625-crm-next-home-20261204` from `develop`;
+  PR to `develop` only.
+- CRM Next `/CRM/home` shows the classic welcome with Mon profil and Mon calendrier, and the classic
+  « Vous n’avez pas accès à ce module. » after a refused page (`access_denied`). See
+  [CRM-NEXT-PERSONAL.md](CRM-NEXT-PERSONAL.md#home-page-625) and the
+  [release note](releases/2026-12-04-crm-next-home.md).
+
+# Field app: bilan and submission to the office — #837 — 2026-12-04
+
+- Issue #837 (`v2 — 2027`, epic #829, last sub-task). Branch `feature/837-field-bilan-20261204` from
+  `develop`; PR to `develop` only. Touches money: totals stay server-computed (`FieldBilan`, the same formulas
+  as `recomputeEditionTotals`); checked on staging with real data on 4 December (edition 93309, PR #1030).
+- « Terrain » shows « Bilan du voyage » (entrées, dépenses by category, difference, reste à encaisser, alerts)
+  and submits it once every entry is sent; the CRM Next edition record adds « Bilan terrain », where
+  administrators and organisateurs validate, then close the trip. See
+  [field-module.md](field-module.md#bilan-and-submission-to-the-office--bilan-du-voyage--837-2026-12-04-staging-only)
+  and the [release note](releases/2026-12-04-field-bilan.md).
+- The web CRM bell lists task notifications only: `edition_soumise` reaches the office through the mobile app.
+
+# Task types in the new CRM (v2), parts 1 and 2 — #656 — 2026-12-04
+
+- Issue #656 (`v2 — 2027`, Parité v2). Part 2 branch `feature/656-crm-next-task-type-editor-20261204` from
+  `develop`; PR to `develop` only.
+- CRM Next: `/CRM/task-types` lists the task types (archived included) and opens each one in a tab, from the
+  unchanged `triplan_assignments` `config`. Part 2 edits each section (identity and archiving, fields,
+  linked objects, automatic title, automation) and adds « Nouveau type », saving the whole type through the
+  unchanged `type_save`. See [CRM-TASKS.md](CRM-TASKS.md#task-types-in-the-new-crm-v2-staging--656) and the
+  release notes for [part 1](releases/2026-12-04-crm-next-task-types.md) and
+  [part 2](releases/2026-12-04-crm-next-task-type-editor.md).
 - The Tasks toolbar links to the types page for administrators (the staging menu does not list it), and the
   types page links back.
 - On staging, do not save real task types: a custom type cannot be deleted, only archived.

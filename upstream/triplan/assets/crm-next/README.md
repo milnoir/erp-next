@@ -19,7 +19,7 @@ The build copies markup, styles, presentation modules, fonts, icons, and locked 
 ## Shared core and hooks
 
 CRM Next is being split into a shared core, which ERP Next copies unchanged, and Triplan files (#1017).
-Core files never name a Triplan global; they reach Triplan behaviour through two shared files loaded
+Core files never name a Triplan global; they reach Triplan behaviour through shared files loaded
 before every other script:
 
 - `hooks.js` (`window.CrmNextHooks`): `provide(name, value)` and `get(name)`. A core file reads a hook
@@ -27,6 +27,17 @@ before every other script:
 - `transport.js` (`window.CrmNextTransport`): `read()` (the admin-ajax envelope: nonce, same-origin
   check, `{success, data}`, revision header, uncertain writes), `presence()` (record leases) and
   `unavailable()`. `live-data.js` builds the lead and contact requests on it.
+- `host.js` (`window.CrmNextHost`): the registries the application fills in. Record kinds:
+  `kind(name, spec)` registers a kind (`default`, `prefix`, `textId`, `icon`, `label`, `shape`,
+  `scoped`, `access`); `kindOf(key)`, `idOf(key)`, `keyOf(id, kind)`, `recordId(id, kind)` and
+  `spec(kind)` read them. A record of kind K opens in a tab keyed `K:<id>`; the default kind (Triplan:
+  `lead`) uses its bare numeric id. `app.js` registers Triplan's eleven kinds at the top.
+  Pages: `page(name, {match, mount})` in priority order and `start(fallback)`, which mounts the first
+  page whose `match()` holds (`app.js` registers Triplan's seventeen pages, then starts with the
+  pending-page fallback). Services: `notify` (the shell toast), `modal` + `bindModal`, `confirm`,
+  `confirmDiscard`, `safeHref(value, base)`, `scriptLoader({error})` (one cache per loader) and
+  `loadStyle`. `app.js` keeps its local names (`notify`, `modal`, `assetStyle`, `editionScript`…) as
+  thin wrappers.
 
 | Hook | Read by (core or module) | Provided by (Triplan) |
 |---|---|---|
@@ -37,7 +48,7 @@ before every other script:
 | `holidays` | `personal-pages.js` (`{path, api}` of the holiday calendar) | `app.js` |
 | `dashboardData` | `dashboards.js` (dashboard data source) | `dashboard-live-data.js` |
 
-Jest suites get `hooks.js` from `tests/jest/setup.js`, as the page loads it first. The parity oracle
+Jest suites get `hooks.js` and `host.js` from `tests/jest/setup.js`, as the page loads them first. The parity oracle
 for the split is [the golden reference](../../tests/browser/crm-next-golden/README.md).
 
 ## Real data boundary

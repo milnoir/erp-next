@@ -32,7 +32,8 @@
     if(!before||!after)return [];
     const changes=[],was=before.edition||{},now=after.edition||{};
     if(was.date_depart!==now.date_depart||was.date_retour!==now.date_retour)changes.push('Dates du voyage modifiées');
-    if(was.statut!==now.statut)changes.push('Statut du voyage modifié');
+    // Submitting the bilan is the accompagnateur's own act; the office's decisions are reported (#837).
+    if(was.statut!==now.statut&&now.statut!=='soumis')changes.push(now.statut==='valide'?'Bilan validé par le bureau':now.statut==='cloture'?'Voyage clôturé par le bureau : plus aucune saisie':'Statut du voyage modifié');
     if(Number(was.prix)!==Number(now.prix))changes.push('Prix du voyage : '+money(was.prix)+' → '+money(now.prix));
     if(Number(was.budget_charges)!==Number(now.budget_charges))changes.push('Budget des dépenses : '+money(was.budget_charges)+' → '+money(now.budget_charges));
     if((was.notes_orga||'')!==(now.notes_orga||''))changes.push('Notes de l’organisateur mises à jour');
@@ -262,13 +263,23 @@
       })();
       return flushing;
     }
+    /**
+     * Submits the trip's bilan to the office (#837). Online only, once every entry and receipt of the trip has
+     * left this device: the office then reads the totals the accompagnateur saw. Returns the server's alerts.
+     */
+    async function submit(editionId){
+      editionId=Number(editionId);
+      if(outbox().some(row=>row.editionId===editionId&&row.state==='pending')||[...photos.values()].some(row=>row.editionId===editionId&&row.state==='waiting'))throw Object.assign(Error('Des saisies de ce voyage attendent encore l’envoi.'),{code:'saisies_en_attente'});
+      const result=await api('field/editions/'+editionId+'/soumettre',{method:'POST',body:{}});
+      markSynced();return result;
+    }
     function subscribe(listener){listeners.add(listener);listener(snapshot());return ()=>listeners.delete(listener);}
     const online=()=>{state.online=true;attempt=0;clearTimeout(timer);timer=0;void flush();},offline=()=>{state.online=false;emit();},visible=()=>{if(!document.hidden)void flush();};
     const storageEvent=event=>{if(event.key===prefix+'outbox')emit();};
     window.addEventListener('online',online);window.addEventListener('offline',offline);window.addEventListener('storage',storageEvent);document.addEventListener('visibilitychange',visible);
     const heartbeat=setInterval(()=>{if(snapshot().pending&&!flushing&&!timer)void flush();},30000);
     function destroy(){destroyed=true;clearTimeout(timer);clearInterval(heartbeat);listeners.clear();window.removeEventListener('online',online);window.removeEventListener('offline',offline);window.removeEventListener('storage',storageEvent);document.removeEventListener('visibilitychange',visible);}
-    return {state:snapshot,subscribe,trips,cachedTrips,packet,cached,acknowledge,record,recordAll,newId:()=>uuid(),pending,dismiss,attachReceipt,receipts,dropReceipt,flush,destroy};
+    return {state:snapshot,subscribe,trips,cachedTrips,packet,cached,acknowledge,record,recordAll,newId:()=>uuid(),pending,dismiss,attachReceipt,receipts,dropReceipt,flush,submit,destroy};
   }
   window.TriplanFieldSync={create,diff,localIso};
 })();

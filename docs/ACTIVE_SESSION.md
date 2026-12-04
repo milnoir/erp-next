@@ -18,13 +18,22 @@ session; history belongs in Git and ROADMAP.md, not here.
   and dark mode. It now hides Triplan's hard-coded menu and « Leads » heading while the page
   loads. It works at `localhost` too; if port 5190 is taken (for example by an older demo
   server), the browser pane starts it on 5191.
-- The mirror is at Triplan `69a3e72`. Triplan's `develop` has moved on (`21dd57f`: #1028, phase 2
-  step 3, and #1029, the task-type editor). A sync was started and stopped at the owner's request
-  on 2026-12-04, and rolled back. Sync only when the owner asks ("sync ERP Next"), then open the
-  demo and read the server output for `demo: …` warnings.
+- The owner explicitly approved the sync, commit and push for the DEC’ART kickoff on
+  2026-12-04. The mirror is now at Triplan `3b4c5d7`, including the host registry, task-type
+  editor, field bilan, CRM home and newsletter pages. Triplan remains read-only from this session.
+- Reviewed the changed Triplan handoff and technical guide: the additions describe Triplan
+  deliveries and its newsletter bridge, so the generic `kit/docs/ACTIVE_SESSION.md` and
+  `kit/docs/TECHNICAL.md` need no content changes; both reconciliations are recorded at
+  `3b4c5d7`. `npm run check` passes. The refreshed synthetic demo renders its task types
+  without browser console warnings/errors or server `demo: …` warnings. No demo styling
+  was changed and the full responsive/theme matrix was not repeated.
+- Triplan advanced during the kickoff. The live `npm run sync:check` identified `3b4c5d7`,
+  which was then synced. The final check, `npm run sync:check -- --offline --ref 3b4c5d7`,
+  passes against this exact snapshot without chasing concurrent work. This does not assert that
+  Triplan's remote branch has stopped advancing.
 - The mirror is stored byte for byte, and Git control files carry a `.mirror` suffix
-  ([sync/README.md](../sync/README.md)). A fresh clone was checked against Triplan: all 349
-  mirrored files match.
+  ([sync/README.md](../sync/README.md)). The earlier clean-clone check covered 349 files before
+  this sync; use the lock and sync check for the current snapshot.
 
 ### In progress elsewhere
 
@@ -39,11 +48,17 @@ session; history belongs in Git and ROADMAP.md, not here.
 
 ### Related projects
 
+- DEC’ART kickoff is being prepared in `C:\Users\ikissane\Documents\ChatGPT\DEC’ART`, using
+  `DECART-Cahier-des-charges-ERP-v0.7.md`. The owner selected core, comments, rich-editor,
+  media, users, personal, dashboards, contacts and calendar. Hosting/GitHub/bootstrap work
+  awaits the owner's single setup-summary approval. No plugin starter is available yet;
+  integration issues must wait for the selected modules (calendar is phase 6).
 - Aventura (`my_workspace\Aventura`, `milnoir/aventura-erp`) copied the interim front end
   from ERP Next commit `ef38967` (its `ERP-NEXT.md`). Moving it to the real CRM Next core is
   phase 5 work. Do not change Aventura from an ERP Next session without the owner.
 
 ### Next
 
-- Wait for the owner's request. Likely candidates: a sync once more phase 2 steps land;
-  the phase 3 translation layer, after phase 2; or a first real kickoff.
+- Complete the DEC’ART kickoff in its own folder after setup approval. Further Triplan
+  extraction work remains in its separate session. Do not turn this mirror into a hand-built
+  starter or extend the interim front end to bypass roadmap phase 5.

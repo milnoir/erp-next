@@ -77,7 +77,9 @@ rather than assuming a fixed table count or an application-wide no-SQL rule.
 - APIs: [api.md](api.md). Preserve separate field REST, office REST and existing AJAX contracts.
 - Newsletter/cold leads: `includes/Newsletter/` owns the private newsletter store and
   CRM list/export. Footer and Elementor share it; existing booking leads remain separate.
-  See [the newsletter release report](releases/2026-09-28-newsletter-cold-leads.md).
+  See [the newsletter release report](releases/2026-09-28-newsletter-cold-leads.md). On staging, CRM Next
+  shows the list through `CrmNextNewsletter` (`triplan_next_newsletter`); see
+  [its release note](releases/2026-12-04-crm-next-newsletter.md).
 - Recurring work and communications: [SCHEDULED-JOBS.md](SCHEDULED-JOBS.md).
   Action Scheduler is bundled through Composer. WhatsApp already has log, lifecycle,
   reminder and webhook wiring; it is not merely a future integration.

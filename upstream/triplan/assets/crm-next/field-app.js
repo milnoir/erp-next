@@ -1,7 +1,8 @@
 /* « Terrain » (#830): the accompagnateur's trips on a phone, from the field API through
    field-sync.js. Money stays server-computed. Departure check-ins (#831), programme consignes
    (#832), cash collected from clients (#833), the activities they do (#834), the trip's expenses
-   with their receipts (#835) and the calls before the trip (#836) go through the outbox. */
+   with their receipts (#835) and the calls before the trip (#836) go through the outbox. The trip's
+   bilan is the server's; it is submitted to the office online, once every entry is sent (#837). */
 (() => {
   'use strict';
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -87,7 +88,8 @@
     let activityQuery='',picked=new Set(),activityFrom=0,activityPause=0;
     let expenseCategory='',expensePause=0,receiptFile=null,receiptUrl='',receiptFor='';const preparing=new Set();
     let callFilter='todo';
-    const tripView=()=>['trip','checkin','payments','client','activities','expenses','preparation'].includes(view);
+    let bilanConfirm=false,bilanBusy=false,bilanError='';
+    const tripView=()=>['trip','checkin','payments','client','activities','expenses','preparation','bilan'].includes(view);
     host.classList.add('personal-page','field-page');host.setAttribute('aria-label','Terrain');
     if(!settings.enabled&&!provided){
       host.innerHTML=empty('person-hiking','Module terrain désactivé','Le module terrain n’est pas activé sur ce site.');
@@ -398,6 +400,96 @@
       try{sync.record(editionId,'check_appel',{prestataire_id:firm.id,role:firm.role,value:!firm.done});}catch(error){notice(error.message);return;}
       updatePreparation();q('[data-field-appel="'+key+'"]')?.focus({preventScroll:true});
     }
+    // ── Bilan and submission to the office (#837) ─────────────────────────
+    const SENT={soumis:'Soumis au bureau',valide:'Validé par le bureau',cloture:'Voyage clôturé'};
+    const decided=edition=>['valide','cloture'].includes(edition?.statut);
+    const signed=value=>{const amount=Number(value||0);return (amount>0?'+':amount<0?'−':'')+money(Math.abs(amount));};
+    /** Where the bilan stands: submitted, validated or closed by the office, with when. */
+    function bilanState(edition,bilan){
+      const statut=edition?.statut,at=stamp(statut==='soumis'?bilan?.soumis_at:bilan?.decide_at);
+      if(SENT[statut])return '<p class="field-presence-left is-done">'+icon(statut==='cloture'?'lock':statut==='valide'?'circle-check':'paper-plane')+' '+esc(SENT[statut]+(at?' le '+at:''))+'</p>';
+      return '<p class="field-presence-left">'+icon('paper-plane')+' Pas encore soumis au bureau.</p>';
+    }
+    function bilanCard(packet){
+      const bilan=packet.bilan;if(!bilan)return '';
+      return card('bilan','Bilan du voyage',null,'<p class="field-presence field-cash-count"><strong>'+esc(money(bilan.entrees))+'</strong> encaissés · <strong>'+esc(money(bilan.depenses))+'</strong> dépensés</p>'+bilanState(packet.edition,bilan)
+        +'<button type="button" class="button primary full" data-field-bilan-open>'+icon('file-invoice-dollar')+' '+(decided(packet.edition)?'Voir le bilan':'Voir et soumettre le bilan')+'</button>');
+    }
+    function renderBilan(entry,failed){
+      const edition=entry.packet?.edition||{};
+      header('Bilan du voyage',(edition.destination||'Voyage')+' · '+range(edition.date_depart,edition.date_retour),true);
+      if(!q('[data-field-bilan]')){
+        const section=(key,title,extra='')=>'<section class="card field-card" aria-labelledby="field-bilan-'+key+'" data-field-bilan-part="'+key+'"><h3 id="field-bilan-'+key+'"'+(key==='send'?' tabindex="-1"':'')+'>'+title+extra+'</h3><div data-field-bilan-'+key+'></div></section>';
+        body.innerHTML='<div data-field-fresh></div><div data-field-outbox></div><div class="field-client" data-field-bilan>'
+          +section('totals','Totaux')+section('kinds','Dépenses par catégorie')+section('owing','Reste à encaisser',' <span data-field-bilan-count></span>')+section('send','Soumission au bureau')
+          +'<p class="field-cash-error" data-field-bilan-error role="alert" hidden></p><p class="field-presence-left is-done" data-field-bilan-status role="status" aria-live="polite"></p></div>';
+      }
+      q('[data-field-fresh]').innerHTML=freshness(entry,failed);
+      updateBilan();
+    }
+    /** Updates the bilan in place: a sync keeps the focused button and the confirmation open. */
+    function updateBilan(){
+      const send=q('[data-field-bilan-send]');if(!send)return;
+      const packet=packetNow(),edition=packet.edition||{},bilan=packet.bilan,rows=sync.pending(editionId),online=sync.state().online;
+      const waiting=rows.filter(row=>row.state==='pending').length,refused=rows.filter(row=>row.state==='rejected').length,receipts=sync.receipts(editionId).filter(row=>row.state==='waiting').length;
+      q('[data-field-outbox]').innerHTML=outboxBlock(editionId);
+      for(const part of host.querySelectorAll('[data-field-bilan-part="kinds"],[data-field-bilan-part="owing"]'))part.hidden=!bilan;
+      if(!bilan){q('[data-field-bilan-totals]').innerHTML='<p class="field-none">Bilan pas encore chargé : actualisez ce voyage avec du réseau.</p>';send.innerHTML='';return;}
+      q('[data-field-bilan-totals]').innerHTML='<dl class="workspace-facts field-cash-facts"><div><dt>Entrées</dt><dd>'+esc(money(bilan.entrees))+'</dd></div><div><dt>Dépenses</dt><dd>'+esc(money(bilan.depenses))+'</dd></div>'
+        +'<div><dt>Différence</dt><dd'+(Number(bilan.difference)<0?' class="is-due"':'')+'>'+esc(signed(bilan.difference))+'</dd></div><div><dt>Reste à encaisser</dt><dd'+(Number(bilan.reste_a_encaisser)>0?' class="is-due"':'')+'>'+esc(money(bilan.reste_a_encaisser))+'</dd></div></dl>'
+        +(waiting?'<p class="field-cash-wait">'+icon('clock')+' '+esc(waiting>1?waiting+' saisies ne sont pas encore comptées : elles attendent l’envoi.':'1 saisie n’est pas encore comptée : elle attend l’envoi.')+'</p>':'');
+      const kinds=bilan.categories||[],owing=bilan.clients||[];
+      q('[data-field-bilan-kinds]').innerHTML=kinds.length?'<ul class="field-rows">'+kinds.map(row=>'<li><span class="field-row-main"><strong>'+esc(row.libelle||EXPENSE_CATEGORIES[row.categorie]||'Autre')+'</strong><span>'+esc(plural(Number(row.nombre||0),'dépense','dépenses'))+'</span></span><span class="field-bilan-amount">'+esc(money(row.montant))+'</span></li>').join('')+'</ul>':'<p class="field-none">Aucune dépense notée.</p>';
+      q('[data-field-bilan-count]').textContent=owing.length?String(owing.length):'';
+      const active=host.contains(document.activeElement)?document.activeElement:null,client=active?.dataset.fieldClient||'',control=['fieldBilanSubmit','fieldBilanConfirm','fieldBilanCancel'].find(key=>active&&key in active.dataset)||'';
+      q('[data-field-bilan-owing]').innerHTML=owing.length?'<ul class="field-rows">'+owing.map(row=>'<li><button type="button" class="field-row-open" data-field-client="'+Number(row.lead_id)+'"><span class="field-row-main"><strong>'+esc(row.nom)+'</strong><span class="field-money"><b class="is-due">Reste '+esc(money(row.reste_du))+'</b></span></span>'+icon('chevron-right')+'</button></li>').join('')+'</ul>':'<p class="field-presence-left is-done">'+icon('circle-check')+' Tous les clients ont payé le voyage.</p>';
+      // Submitting needs the network and every entry of the trip on the server; the office's decision ends it.
+      const blocked=decided(edition)?'decided':!online?'offline':waiting||receipts?'waiting':'',alerts=[];
+      if(!decided(edition)){
+        if(waiting)alerts.push(plural(waiting,'saisie attend','saisies attendent')+' l’envoi.');
+        if(receipts)alerts.push(plural(receipts,'reçu attend','reçus attendent')+' l’envoi.');
+        if(refused)alerts.push(plural(refused,'saisie refusée','saisies refusées')+' : voyez le voyage.');
+        if((bilan.alertes||[]).includes('charges_vides'))alerts.push('Aucune dépense notée.');
+        if(Number(bilan.clients_a_encaisser)>0)alerts.push(plural(Number(bilan.clients_a_encaisser),'client doit','clients doivent')+' encore '+money(bilan.reste_a_encaisser)+'.');
+      }
+      const why={decided:edition.statut==='cloture'?'Voyage clôturé : le bilan ne change plus.':'Le bureau a validé ce bilan.',offline:'Hors ligne : la soumission demande le réseau.',waiting:'Attendez l’envoi des saisies pour soumettre.'}[blocked]||'';
+      if(blocked)bilanConfirm=false;
+      const action=blocked==='decided'?''
+        :bilanConfirm?'<div class="field-bilan-confirm" role="group" aria-labelledby="field-bilan-ask"><p id="field-bilan-ask"><strong>Soumettre ce bilan au bureau ?</strong> L’organisation est prévenue et vérifie les totaux.</p>'
+          +'<button type="button" class="button primary full" data-field-bilan-confirm'+(bilanBusy?' disabled':'')+'>'+icon('paper-plane')+' '+(bilanBusy?'Envoi…':'Confirmer la soumission')+'</button><button type="button" class="button full" data-field-bilan-cancel'+(bilanBusy?' disabled':'')+'>Annuler</button></div>'
+        :'<button type="button" class="button primary full" data-field-bilan-submit'+(blocked?' disabled aria-describedby="field-bilan-why"':'')+'>'+icon('paper-plane')+' '+(edition.statut==='soumis'?'Soumettre à nouveau':'Soumettre le bilan au bureau')+'</button>';
+      send.innerHTML=bilanState(edition,bilan)
+        +(alerts.length?'<ul class="field-bilan-alerts" aria-label="À vérifier avant de soumettre">'+alerts.map(text=>'<li>'+icon('triangle-exclamation')+'<span>'+esc(text)+'</span></li>').join('')+'</ul>':'')
+        +(why?'<p class="field-locked" id="field-bilan-why">'+icon(blocked==='offline'?'wifi':blocked==='waiting'?'clock':'lock')+' '+esc(why)+'</p>':'')+action;
+      if(client)q('[data-field-client="'+client+'"]')?.focus({preventScroll:true});
+      else if(control){const key={fieldBilanSubmit:'data-field-bilan-submit',fieldBilanConfirm:'data-field-bilan-confirm',fieldBilanCancel:'data-field-bilan-cancel'}[control];(q('['+key+']:not([disabled])')||q('[data-field-bilan-confirm]:not([disabled])')||q('#field-bilan-send'))?.focus({preventScroll:true});}
+    }
+    function bilanSay(error,done=''){
+      const alert=q('[data-field-bilan-error]'),status=q('[data-field-bilan-status]');
+      if(alert){alert.textContent=error;alert.hidden=!error;}
+      if(status)status.innerHTML=done?icon('circle-check')+' '+esc(done):'';
+    }
+    async function submitBilan(){
+      if(bilanBusy||view!=='bilan')return;
+      const id=editionId;bilanBusy=true;bilanError='';bilanSay('');updateBilan();
+      try{
+        await sync.flush();
+        const result=await sync.submit(id);
+        bilanConfirm=false;
+        if(view==='bilan'&&editionId===id)await loadTrip(true);
+        const left=(result?.warnings||[]).filter(code=>String(code).startsWith('reliquat_non_encaisse')).length;
+        bilanSay('','Bilan soumis au bureau.'+(left?' '+plural(left,'client doit','clients doivent')+' encore de l’argent.':''));
+      }catch(error){bilanError=error.message||'Soumission impossible. Réessayez.';bilanSay(bilanError);}
+      finally{
+        bilanBusy=false;
+        if(!destroyed&&view==='bilan'&&editionId===id){
+          updateBilan();
+          // A refusal leaves the focus on the button to try again; a success on the section that says so.
+          const target=bilanError?q('[data-field-bilan-confirm]:not([disabled])')||q('[data-field-bilan-submit]:not([disabled])'):q('#field-bilan-send');
+          target?.focus({preventScroll:true});
+        }
+      }
+    }
     function rooms(rows,people){
       if(!rows.length)return '<p class="field-none">Chambres non renseignées.</p>';
       return '<ul class="field-rows">'+rows.map(room=>{const guests=people.filter(person=>person.chambre&&person.chambre===room.nom).map(person=>person.nom_complet);return '<li><span class="field-row-main"><strong>'+esc(room.nom)+'</strong><span>'+esc([ROOMS[room.type]||room.type,room.capacite?plural(Number(room.capacite),'place','places'):''].filter(Boolean).join(' · '))+'</span>'+(guests.length?'<span>'+esc(guests.join(', '))+'</span>':'')+'</span></li>';}).join('')+'</ul>';
@@ -407,16 +499,20 @@
       const now=stepNow(packet.programme||[],edition,new Date());
       shownFailed=failed;shownStep=now?now.index+now.state:'';
       // Before the departure the calls come first; during and after the trip, after the day's work.
-      const before=phase(edition,localDay(new Date()))==='upcoming';
+      // After the trip the bilan comes first; during it, after the expenses (#837).
+      const when=phase(edition,localDay(new Date())),before=when==='upcoming',ended=when==='past';
+      const bilan=before&&!SENT[edition.statut]?'':bilanCard(packet);
       header(edition.destination||'Voyage',range(edition.date_depart,edition.date_retour)+' · '+(STATUS[edition.statut]||'Préparation'),true);
       body.innerHTML=freshness(entry,failed)+changesBlock(entry.changes)+'<div data-field-outbox>'+outboxBlock(editionId)+'</div>'
         +'<dl class="workspace-facts field-facts"><div><dt>Voyageurs</dt><dd>'+esc(plural(clients,'client','clients'))+(people.length>clients?' · '+esc(people.length-clients)+' équipe':'')+'</dd></div><div><dt>Prix</dt><dd>'+esc(money(edition.prix))+'</dd></div><div><dt>Budget dépenses</dt><dd>'+(Number(edition.budget_charges)>0?esc(money(edition.budget_charges)):'—')+'</dd></div></dl>'
         +(before?prepCard(packet):'')
+        +(ended?bilan:'')
         +nowCard(packet,now)
         +presenceCard(packet)
         +cashCard(packet)
         +activitiesCard(packet)
         +expensesCard(packet)
+        +(ended?'':bilan)
         +(before?'':prepCard(packet))
         +(edition.notes_orga?card('notes','Notes de l’organisateur',null,'<p class="field-notes">'+esc(edition.notes_orga)+'</p>'):'')
         +card('programme','Programme',null,programme(packet,now))
@@ -424,10 +520,10 @@
         +card('prestataires','Prestataires',(packet.prestataires||[]).length,providers(packet.prestataires||[]))
         +card('chambres','Chambres',(packet.chambres||[]).length,rooms(packet.chambres||[],people));
     }
-    const paint=(entry,failed)=>{shownEntry=entry;return ({checkin:renderCheckin,payments:renderPayments,client:renderClient,activities:renderActivities,expenses:renderExpenses,preparation:renderPreparation}[view]||renderTrip)(entry,failed);};
+    const paint=(entry,failed)=>{shownEntry=entry;return ({checkin:renderCheckin,payments:renderPayments,client:renderClient,activities:renderActivities,expenses:renderExpenses,preparation:renderPreparation,bilan:renderBilan}[view]||renderTrip)(entry,failed);};
     async function loadTrip(quiet=false){
       read?.abort();read=new AbortController();const signal=read.signal,id=editionId,cached=sync.cached(id);
-      if(!quiet){signature='';header({checkin:'Présences au départ',payments:'Encaissements',client:'Client',activities:'Activités',expenses:'Dépenses',preparation:'Appels avant le départ'}[view]||'Voyage','',true);if(cached){signature=JSON.stringify(cached.packet);paint(cached,false);}else body.innerHTML='<div class="field-loading" role="status" aria-label="Chargement du voyage">'+'<span class="skeleton-bar"></span>'.repeat(5)+'</div>';}
+      if(!quiet){signature='';header({checkin:'Présences au départ',payments:'Encaissements',client:'Client',activities:'Activités',expenses:'Dépenses',preparation:'Appels avant le départ',bilan:'Bilan du voyage'}[view]||'Voyage','',true);if(cached){signature=JSON.stringify(cached.packet);paint(cached,false);}else body.innerHTML='<div class="field-loading" role="status" aria-label="Chargement du voyage">'+'<span class="skeleton-bar"></span>'.repeat(5)+'</div>';}
       try{
         const entry=await sync.packet(id,signal);if(destroyed||signal.aborted||!tripView()||id!==editionId)return;
         const next=JSON.stringify(entry.packet)+JSON.stringify(entry.changes);if(next===signature&&quiet)return;signature=next;
@@ -864,13 +960,13 @@
     }
 
     // ── Navigation ─────────────────────────────────────────────────────────
-    /** `?edition_id=` opens a trip; `&vue=presences` its departure check-in, `&vue=encaissements` the clients' cash, `&vue=activites` their activities, `&vue=depenses` the expenses, `&vue=appels` the calls before the trip, `&voyageur=` a client's sheet. */
+    /** `?edition_id=` opens a trip; `&vue=presences` its departure check-in, `&vue=encaissements` the clients' cash, `&vue=activites` their activities, `&vue=depenses` the expenses, `&vue=appels` the calls before the trip, `&vue=bilan` the bilan to submit (#837), `&voyageur=` a client's sheet. */
     function show(id,{push=true,quiet=false,vue='',client=0,focus=true}={}){
       id=Number(id)||0;client=Number(client)||0;
-      view=!id?'list':client?'client':vue==='presences'?'checkin':vue==='encaissements'?'payments':vue==='activites'?'activities':vue==='depenses'?'expenses':vue==='appels'?'preparation':'trip';
-      editionId=id;clientId=view==='client'?client:0;cancelling=null;clearTimeout(undoTimer);clearTimeout(cashTimer);clearReceipt();
+      view=!id?'list':client?'client':vue==='presences'?'checkin':vue==='encaissements'?'payments':vue==='activites'?'activities':vue==='depenses'?'expenses':vue==='appels'?'preparation':vue==='bilan'?'bilan':'trip';
+      editionId=id;clientId=view==='client'?client:0;cancelling=null;bilanConfirm=false;bilanError='';clearTimeout(undoTimer);clearTimeout(cashTimer);clearReceipt();
       if(push){
-        const url=new URL(location.href),vues={checkin:'presences',payments:'encaissements',activities:'activites',expenses:'depenses',preparation:'appels'};
+        const url=new URL(location.href),vues={checkin:'presences',payments:'encaissements',activities:'activites',expenses:'depenses',preparation:'appels',bilan:'bilan'};
         if(id)url.searchParams.set('edition_id',String(id));else url.searchParams.delete('edition_id');
         if(vues[view])url.searchParams.set('vue',vues[view]);else url.searchParams.delete('vue');
         if(view==='client')url.searchParams.set('voyageur',String(client));else url.searchParams.delete('voyageur');
@@ -886,7 +982,7 @@
     host.addEventListener('click',event=>{
       const target=event.target.closest('button');if(!target||!host.contains(target))return;
       if(target.dataset.fieldOpen){void show(target.dataset.fieldOpen);}
-      else if(target.hasAttribute('data-field-back')){if(view==='client'&&clientFrom==='payments')void show(editionId,{vue:'encaissements'});else if(view==='activities'&&activityFrom)void show(editionId,{client:activityFrom});else void show(['checkin','payments','client','activities','expenses','preparation'].includes(view)?editionId:0);}
+      else if(target.hasAttribute('data-field-back')){if(view==='client'&&clientFrom==='payments')void show(editionId,{vue:'encaissements'});else if(view==='client'&&clientFrom==='bilan')void show(editionId,{vue:'bilan'});else if(view==='activities'&&activityFrom)void show(editionId,{client:activityFrom});else void show(['checkin','payments','client','activities','expenses','preparation','bilan'].includes(view)?editionId:0);}
       else if(target.hasAttribute('data-field-activities-open')){activityFrom=view==='client'?Number(target.dataset.fieldFor)||0:0;picked=new Set(activityFrom?[activityFrom]:[]);activityQuery='';void show(editionId,{vue:'activites'});}
       else if(target.hasAttribute('data-field-pick-all')){const boxes=[...host.querySelectorAll('[data-field-pick]')],all=boxes.every(box=>box.checked);for(const box of boxes){box.checked=!all;if(all)picked.delete(Number(box.value));else picked.add(Number(box.value));}pickCounts();}
       else if(target.dataset.fieldSuggest!=null){
@@ -901,13 +997,17 @@
       else if(target.dataset.fieldReceiptAdd){if(!safeId(target.dataset.fieldReceiptAdd))return;receiptFor=target.dataset.fieldReceiptAdd;q('[data-field-receipt-later]')?.click();}
       else if(target.hasAttribute('data-field-receipt-clear')){clearReceipt();q('[data-field-receipt]')?.focus();}
       else if(target.hasAttribute('data-field-cash-open')){cashFilter='owing';cashQuery='';void show(editionId,{vue:'encaissements'});}
-      else if(target.dataset.fieldClient){clientFrom=view==='payments'?'payments':'trip';void show(editionId,{client:target.dataset.fieldClient});}
+      else if(target.dataset.fieldClient){clientFrom=view==='payments'||view==='bilan'?view:'trip';void show(editionId,{client:target.dataset.fieldClient});}
       else if(target.dataset.fieldCashFilter){cashFilter=target.dataset.fieldCashFilter;updatePayments();}
       else if(target.hasAttribute('data-field-fill')){const input=q('[data-field-cash] [name="montant"]');if(input){input.value=String(target.dataset.amount||'').replace('.',',');input.focus();}}
       else if(target.dataset.fieldCancel){if(!safeId(target.dataset.fieldCancel))return;cancelling={id:target.dataset.fieldCancel,kind:target.dataset.fieldCancelKind||'cash',reason:''};refreshView();q('[data-field-cancel-form]')?.scrollIntoView?.({block:'nearest'});q('[data-field-cancel-form] [name="raison"]')?.focus({preventScroll:true});}
       else if(target.dataset.fieldReason){const input=q('[data-field-cancel-form] [name="raison"]');if(input&&cancelling){input.value=target.dataset.fieldReason;cancelling.reason=input.value;input.focus();}}
       else if(target.hasAttribute('data-field-cancel-close')){const id=cancelling?.id;cancelling=null;refreshView();if(id)q('[data-field-cancel="'+id+'"]')?.focus();}
       else if(target.hasAttribute('data-field-checkin-open')){checkFilter='waiting';checkQuery='';void show(editionId,{vue:'presences'});}
+      else if(target.hasAttribute('data-field-bilan-open')){void show(editionId,{vue:'bilan'});}
+      else if(target.hasAttribute('data-field-bilan-submit')){bilanConfirm=true;bilanSay('');updateBilan();q('[data-field-bilan-confirm]')?.focus({preventScroll:true});}
+      else if(target.hasAttribute('data-field-bilan-cancel')){bilanConfirm=false;updateBilan();q('[data-field-bilan-submit]')?.focus({preventScroll:true});}
+      else if(target.hasAttribute('data-field-bilan-confirm')){void submitBilan();}
       else if(target.hasAttribute('data-field-prep-open')){callFilter='todo';void show(editionId,{vue:'appels'});}
       else if(target.dataset.fieldCall){toggleCall(Number(target.dataset.fieldCall));}
       else if(target.dataset.fieldAppel){toggleFirm(target.dataset.fieldAppel);}
@@ -967,6 +1067,7 @@
       else if(view==='activities')updateActivities();
       else if(view==='expenses')updateExpenses();
       else if(view==='preparation')updatePreparation();
+      else if(view==='bilan')updateBilan();
       if(state.synced?.includes(editionId))void loadTrip(true);
       else if(view==='trip'){const node=q('[data-field-outbox]');if(node)node.innerHTML=outboxBlock(editionId);}
       // A tick that left the outbox (sent or refused) no longer waits: repaint from this device's copy.

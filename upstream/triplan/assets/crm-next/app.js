@@ -26,25 +26,39 @@
   const payments=Object.entries(data.payments).map(([slug,label])=>[label,slug]);
   const singleStatuses=[{value:'not_requested',label:'Non demandée'},{value:'requested',label:'Demandée'},{value:'confirmed',label:'Confirmée'},{value:'cancelled',label:'Annulée'},{value:'unavailable',label:'Indisponible'}];
   let pipeline=pipelineKeys[config.route.pipeline]||config.route.pipeline||'group',page=config.route.page;
+  const newsletterPage=(page==='leads'||page==='lead')&&pipeline==='newsletter';
   const personalEdition=page==='edition'&&config.route.query?.personal==='1';
   const editionPage=!personalEdition&&(page==='editions'||page==='edition'),destinationPage=page==='destination'||page==='destination-edit',activityPage=page==='activities',evaluationPage=page==='evaluations'||page==='evaluation',usersPage=['users','roles'].includes(page),tasksPage=page==='tasks',taskTypesPage=page==='task-types';
   // Every contact segment has its collection (#636); the server resolves a missing segment.
   const contactsPage=['crm-contacts','contacts'].includes(page),contactSegment=['entreprise','prestataire'].includes(config.route.query?.segment)?config.route.query.segment:'particulier';
-  const accessKind=kind=>kind==='user'||kind==='role';
-  const kindOf=key=>String(key).startsWith('user:')?'user':String(key).startsWith('role:')?'role':String(key).startsWith('contact:')?'contact':String(key).startsWith('edition:')?'edition':String(key).startsWith('destination:')?'destination':String(key).startsWith('activity:')?'activity':String(key).startsWith('evaluation:')?'evaluation':String(key).startsWith('provider:')?'provider':String(key).startsWith('task:')?'task':String(key).startsWith('task-type:')?'task-type':'lead';
-  const idOf=key=>kindOf(key)==='role'?String(key).slice(5):kindOf(key)==='task-type'?String(key).slice(10):Number(String(key).replace(/^(contact|edition|destination|activity|evaluation|provider|user|task):/,''));
-  const scopedKind=kind=>['edition','destination','activity','evaluation','provider'].includes(kind);
-  const workspaceShape=kind=>({task:'contactWorkspace','task-type':'contactWorkspace',user:'contactWorkspace',role:'contactWorkspace',contact:'contactWorkspace',edition:'editionWorkspace',destination:'destinationWorkspace',activity:'activityWorkspace',provider:'providerWorkspace',evaluation:'evaluationWorkspace'})[kind]||'workspace';
+  // Triplan record kinds on the shared host (host.js): tab key prefix, tab icon, workspace label and loading skeleton.
+  const crmHost=window.CrmNextHost
+    .kind('lead',{default:true,icon:'plane',label:'lead',shape:'workspace'})
+    .kind('user',{icon:'user',label:'utilisateur',shape:'contactWorkspace',access:true})
+    .kind('role',{textId:true,icon:'user-shield',label:'rôle',shape:'contactWorkspace',access:true})
+    .kind('contact',{icon:'address-card',label:'contact',shape:'contactWorkspace'})
+    .kind('edition',{icon:'calendar-days',label:'édition',shape:'editionWorkspace',scoped:true})
+    .kind('destination',{icon:'map-location-dot',label:'destination',shape:'destinationWorkspace',scoped:true})
+    .kind('activity',{icon:'person-hiking',label:'activité',shape:'activityWorkspace',scoped:true})
+    .kind('evaluation',{icon:'star',label:'évaluation',shape:'evaluationWorkspace',scoped:true})
+    .kind('provider',{icon:'handshake',label:'prestataire',shape:'providerWorkspace',scoped:true})
+    .kind('task',{icon:'list-check',label:'tâche',shape:'contactWorkspace'})
+    .kind('task-type',{textId:true,icon:'sliders',label:'type de tâche',shape:'contactWorkspace'});
+  const accessKind=kind=>!!crmHost.spec(kind)?.access;
+  const kindOf=key=>crmHost.kindOf(key);
+  const idOf=key=>crmHost.idOf(key);
+  const scopedKind=kind=>!!crmHost.spec(kind)?.scoped;
+  const workspaceShape=kind=>crmHost.spec(kind)?.shape||'workspace';
   const openKey=key=>openRecord(idOf(key),kindOf(key));
   let selected=null,opened=[],rows=[],fullList=false,fullRecord=false,channel='',messageSearch='',status='',payment='',trash=false;
-  let requestSequence=0,toastTimer,returnFocus,renderedKey=null,pipelineCounts=null,clearRecordLoading=()=>{};
+  let requestSequence=0,renderedKey=null,pipelineCounts=null,clearRecordLoading=()=>{};
   const records=new Map(),scrollStates=new Map(),editors=new Map(),editingIdentity=new Set(),editingAdditional=new Set(),editingStay=new Set(),recordModules=new Map(),controlSnapshots=new Map(),pendingRecordRemovals=new Set(),historySearches=new Map(),recordRequests=new Map();
   let pendingModuleRender=false;
   const heartbeatAt=new Map();
   const editionRows=new Map(),travelerStates=new Map();
   const editionHeaderPending=new Set();
   let usersTask,usersContext,personalController,fieldController,teamEvaluation;
-  let currentNavKey='',menuEditor=null,prestatairesPage=null,prestatairesHeartbeat=0,prestatairesView=null,providerTask,providerPageTask,editionTask,destinationTask,destinationPageTask,activityTask,activityPageTask,bookingFormsTask,evaluationTask,contactsTask,wishlistsTask,tasksTask,taskTypesTask,tasksReady=false,taskConfig={},dashboardTask,editionCollectionHeartbeat=0;
+  let currentNavKey='',menuEditor=null,prestatairesPage=null,prestatairesHeartbeat=0,prestatairesView=null,providerTask,providerPageTask,editionTask,destinationTask,destinationPageTask,activityTask,activityPageTask,bookingFormsTask,evaluationTask,contactsTask,wishlistsTask,newsletterTask,tasksTask,taskTypesTask,tasksReady=false,taskConfig={},dashboardTask,editionCollectionHeartbeat=0;
   const interacting=()=>window.PrototypeEditionEditor?.isEditing?.()||!!document.querySelector('dialog[open],.dropdown-menu.show,.daterangepicker.show-calendar[style*="display: block"]')||!!document.activeElement?.closest('#record-content input,#record-content textarea,#record-content select,#record-content [contenteditable="true"]');
   const currentEditor=()=>editors.get(selected);
   const currentRecord=()=>currentEditor()?.draft||records.get(selected);
@@ -52,7 +66,7 @@
   const inputField=(label,name,value,type='text',extra='')=>'<label class="field">'+esc(label)+'<input data-record-edit name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
   const noteField=(label,name,value)=>'<label class="field">'+esc(label)+'<textarea data-record-edit name="'+name+'" rows="3">'+esc(value)+'</textarea></label>';
   const toggle=(label,name,checked)=>'<label class="field">'+esc(label)+'<span class="switch-field"><span data-toggle-label>'+(checked?'Oui':'Non')+'</span><input class="crm-toggle" type="checkbox" role="switch" data-record-edit name="'+name+'" aria-label="'+esc(label)+'" '+(checked?'checked':'')+'></span></label>';
-  function notify(message){clearTimeout(toastTimer);$('#toast').textContent=message;$('#toast').classList.add('visible');toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),3500);}
+  function notify(message){crmHost.notify(message);}
   window.CrmCreate?.configure({confirm:spec=>window.CrmConfirm.open(spec),notify});
   function createMenu(button){
     const choices=Object.entries(config.creationTypes||{}).map(([kind,value])=>({action:kind,label:value.label,icon:String(value.icon||'fa-plus').replace(/^fa-/, '')}));
@@ -96,12 +110,9 @@
   const contactNav=key=>['contacts','crm-contacts'].includes(key),navSegment=item=>['entreprise','prestataire'].includes(item.query?.segment)?item.query.segment:'particulier';
   const navKey=item=>item.page?(contactNav(item.page)?'contacts:'+navSegment(item):item.page+(item.page==='leads'?':'+(pipelineKeys[item.query?.tab]||'group'):'')):'';
   function unavailable(){notify('Action en cours de raccordement. Aucune modification enregistrée.');}
-  function modal(title,content){
-    returnFocus=document.activeElement;$('#modal-title').textContent=title;const body=$('#modal-body');body.replaceChildren();
-    if(typeof content==='string')body.innerHTML=content;else body.append(content);$('#modal').showModal();window.PrototypeControls.enhance(body);
-  }
-  $('#modal').addEventListener('close',()=>{window.PrototypeControls.release($('#modal-body'));if(returnFocus?.isConnected)returnFocus.focus();});
-  function safeHref(value){try{const url=new URL(value,config.baseUrl);return url.origin===location.origin?url.href:'';}catch{return '';}}
+  function modal(title,content){crmHost.modal(title,content);}
+  crmHost.bindModal();
+  function safeHref(value){return crmHost.safeHref(value,config.baseUrl);}
   function navItem(item){
     const symbol='<i class="'+esc(item.icon||'fa-solid fa-circle')+'" aria-hidden="true"></i>';
     if(item.type==='submenu')return '<details class="nav-group"><summary>'+symbol+'<span class="nav-label">'+esc(item.title)+'</span><i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children">'+(item.children||[]).map(navItem).join('')+'</div></details>';
@@ -237,10 +248,8 @@
     catch(error){editor.draft.historyError=error.message;}
     if(selected===key&&(!quiet||previous!==signature())){if(quiet&&interacting())pendingModuleRender=true;else renderRecord();}
   }
-  async function confirmDiscard(callback){
-    if(await window.CrmConfirm.open({title:'Modifications non enregistrées',message:'Fermer sans enregistrer les modifications ?',cancelLabel:'Continuer la modification',confirmLabel:'Fermer sans enregistrer',danger:true}))callback();
-  }
-  function confirmAction(title,message){return window.CrmConfirm.open(title,message);}
+  function confirmDiscard(callback){return crmHost.confirmDiscard(callback);}
+  function confirmAction(title,message){return crmHost.confirm(title,message);}
   const moduleDirty=key=>(key===selected&&kindOf(key)==='edition'&&window.PrototypeEditionEditor?.hasDraft?.())||Object.values(recordModules.get(key)?.controllers||{}).some(controller=>controller?.hasDraft?.());
   const moduleBusy=key=>window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()||(kindOf(key)==='edition'&&(editionHeaderPending.has(idOf(key))||window.PrototypeEditionEditor?.hasPending?.()))||Object.values(recordModules.get(key)?.controllers||{}).some(controller=>controller?.busy?.());
   // Moving a module host blurs its focused control; the record re-render puts the same node back.
@@ -297,7 +306,7 @@
     if(kind==='task-type'){
       const placeholder=$('#record-content').querySelector('.task-type-workspace');
       if(modules.hosts.taskType){reattachModule(placeholder,modules.hosts.taskType);modules.controllers.taskType.sync?.(record);}
-      else{modules.hosts.taskType=placeholder;modules.controllers.taskType=window.PrototypeTaskTypes.mount(placeholder,record,{notify,onReconciled:fresh=>{records.set(key,{...fresh,detailsLoaded:true});chrome();}});}
+      else{modules.hosts.taskType=placeholder;modules.controllers.taskType=window.PrototypeTaskTypes.mount(placeholder,record,{notify,onReconciled:fresh=>{records.set(key,{...fresh,detailsLoaded:true});chrome();},onSaved:fresh=>{records.set(key,{...fresh,detailsLoaded:true});chrome();void window.PrototypeTaskTypesPage?.reload({quiet:true});},onChange:()=>syncSaveState()});}
       return;
     }
     if(accessKind(kind)){
@@ -307,7 +316,7 @@
       return;
     }
     const options={kind,notify,modal,openContact:id=>openRecord(id,'contact'),getSession:()=>editors.get(key),onContactSaved:async fresh=>{const contactKey='contact:'+fresh.id;for(const [otherKey,session] of editors)if(otherKey===contactKey||Number(session.draft.contactId)===fresh.id){await session.refresh();records.set(otherKey,{...session.draft,detailsLoaded:true});}pendingModuleRender=true;window.PrototypeWorkspace.reload({reset:false});},confirm:confirmAction,canEdit:()=>{const editor=editors.get(key);return !!editor&&!editor.readOnly&&!editor.dirty()&&(!scopedKind(kind)||editor.record.canEdit===true);},canEditContact:()=>{const editor=editors.get(key);return !!editor&&!editor.readOnly&&!editor.busy;},canRemove:()=>!moduleDirty(key),guardedAction:(callback,settings)=>guardedAction(key,callback,settings),leadAction:(id,callback)=>editors.has(Number(id))?guardedAction(Number(id),callback,{refresh:true}):callback(null),refresh:()=>editors.get(key)?.load(),onRemoved:()=>{pendingRecordRemovals.add(key);},onChange:()=>{if(pendingRecordRemovals.has(key)&&!moduleBusy(key)){pendingRecordRemovals.delete(key);closeRecord(key,true);window.PrototypeWorkspace.reload({reset:false});return;}if(pendingModuleRender&&selected===key&&!moduleBusy(key)&&!moduleDirty(key)&&!interacting()){queueMicrotask(()=>{if(pendingModuleRender&&selected===key&&!moduleBusy(key)&&!moduleDirty(key)&&!interacting()){pendingModuleRender=false;renderRecord();}});}}};
-    for(const [name,selector,component] of [['channels','[data-contact-channels],[data-next-linked-contact]',window.TriplanContactChannels],['payments','[data-next-payments]',window.TriplanNextPayments],['comments','[data-next-comments]',window.TriplanNextComments],['actions','[data-next-actions]',window.TriplanNextActions],['coupon','[data-next-coupon]',window.TriplanNextLeadCoupon],['whatsappGroup','[data-next-wa-group]',window.TriplanNextWhatsAppGroup],['editionWhatsApp','[data-next-edition-wa]',window.TriplanNextEditionWhatsApp],['editionCalls','[data-next-edition-calls]',window.TriplanNextEditionCalls],['editionProgramme','[data-next-edition-programme]',window.TriplanNextEditionProgramme],['editionCash','[data-next-edition-cash]',window.TriplanNextEditionPayments],['editionActivities','[data-next-edition-activities]',window.TriplanNextEditionActivities],['editionExpenses','[data-next-edition-expenses]',window.TriplanNextEditionExpenses],['destination','.destination-workspace',window.PrototypeDestinations],['activity','.activity-workspace',window.PrototypeActivities],['provider','.provider-workspace',window.PrototypeProviders],['evaluation','.evaluation-workspace',window.PrototypeEvaluations]]){
+    for(const [name,selector,component] of [['channels','[data-contact-channels],[data-next-linked-contact]',window.TriplanContactChannels],['payments','[data-next-payments]',window.TriplanNextPayments],['comments','[data-next-comments]',window.TriplanNextComments],['actions','[data-next-actions]',window.TriplanNextActions],['coupon','[data-next-coupon]',window.TriplanNextLeadCoupon],['whatsappGroup','[data-next-wa-group]',window.TriplanNextWhatsAppGroup],['editionWhatsApp','[data-next-edition-wa]',window.TriplanNextEditionWhatsApp],['editionCalls','[data-next-edition-calls]',window.TriplanNextEditionCalls],['editionProgramme','[data-next-edition-programme]',window.TriplanNextEditionProgramme],['editionCash','[data-next-edition-cash]',window.TriplanNextEditionPayments],['editionActivities','[data-next-edition-activities]',window.TriplanNextEditionActivities],['editionExpenses','[data-next-edition-expenses]',window.TriplanNextEditionExpenses],['editionBilan','[data-next-edition-bilan]',window.TriplanNextEditionBilan],['destination','.destination-workspace',window.PrototypeDestinations],['activity','.activity-workspace',window.PrototypeActivities],['provider','.provider-workspace',window.PrototypeProviders],['evaluation','.evaluation-workspace',window.PrototypeEvaluations]]){
       const placeholder=$('#record-content').querySelector(selector);if(!placeholder||!component)continue;
       if(modules.hosts[name]){reattachModule(placeholder,modules.hosts[name]);modules.controllers[name]?.sync?.({...record,readOnly:!options.canEdit()});modules.controllers[name]?.resume?.();}
       else{modules.hosts[name]=placeholder;modules.controllers[name]=component.mount(placeholder,{...record,readOnly:!options.canEdit()},name==='payments'?{...options,confirm:spec=>window.CrmConfirm.open(spec)}:['destination','activity','evaluation','provider'].includes(name)?{...options,data:name==='evaluation'?window.TriplanNextEvaluations:name==='activity'?window.TriplanNextActivities:name==='provider'?window.TriplanNextProviders:window.TriplanNextDestinations,openLead:id=>openRecord(id),openEdition:id=>openRecord(id,'edition'),openDestination:id=>openRecord(id,'destination'),guardedAction:(_id,callback,settings)=>guardedAction(key,callback,settings),reconcile:async()=>{const editor=editors.get(key);await editor.load();if(editor.readOnly)throw Error(editor.error||'Reprenez la main avant de modifier.');},onSaved:fresh=>{records.set(key,{...fresh,detailsLoaded:true});pendingModuleRender=true;}}:options);}
@@ -346,7 +355,7 @@
       let tab=existing.get(String(key));
       if(!tab){tab=document.createElement('div');tab.className='record-tab';tab.dataset.tabId=String(key);tab.innerHTML='<button data-open-key="'+key+'"></button><button class="icon-button" data-close="'+key+'">'+icon('xmark')+'</button>';}
       tab.classList.toggle('current',selected===key);tab.classList.toggle('is-trash',!!trashed);
-      const primary=tab.firstElementChild,label=icon(({contact:'address-card',edition:'calendar-days',destination:'map-location-dot',activity:'person-hiking',provider:'handshake',evaluation:'star',user:'user',role:'user-shield',task:'list-check','task-type':'sliders'})[kindOf(key)]||'plane')+' '+esc(name);
+      const primary=tab.firstElementChild,label=icon(crmHost.spec(kindOf(key))?.icon||'plane')+' '+esc(name);
       if(primary.innerHTML!==label)primary.innerHTML=label;
       primary.setAttribute('aria-current',String(selected===key));primary.title=name+(trashed?' · Corbeille':'')+' · Glisser pour réordonner';
       tab.lastElementChild.setAttribute('aria-label','Fermer '+name);return tab;
@@ -355,7 +364,7 @@
     const index=opened.indexOf(selected);$('#position').textContent=opened.length?(index+1)+' / '+opened.length:'';$('[data-action="previous"]').disabled=index<=0;$('[data-action="next"]').disabled=index<0||index>=opened.length-1;
     window.PrototypeTabs.sync?.({selected,newKey,onSelect:openKey});
     document.querySelectorAll('[data-action="view"]').forEach(button=>{button.setAttribute('aria-pressed',String(fullList));button.disabled=!selected;});$('[data-action="record-view"]').setAttribute('aria-pressed',String(fullRecord));
-    syncSaveState();$('#workspace').setAttribute('aria-label','Fiche '+({lead:'lead',contact:'contact',edition:'édition',destination:'destination',activity:'activité',provider:'prestataire',evaluation:'évaluation',user:'utilisateur',role:'rôle',task:'tâche','task-type':'type de tâche'}[kindOf(selected)]||''));
+    syncSaveState();$('#workspace').setAttribute('aria-label','Fiche '+(crmHost.spec(kindOf(selected))?.label||''));
     $('.mobile-workspace-head').innerHTML='<button class="icon-button" data-action="mobile-back" aria-label="Retour à la liste">'+icon('chevron-left')+'</button><strong>'+esc(records.get(selected)?.name||'Fiche')+'</strong><button class="icon-button" data-close="'+selected+'" aria-label="Fermer la fiche">'+icon('xmark')+'</button>';
     $('#lead-list').querySelectorAll('.lead-row').forEach(row=>{row.classList.toggle('is-open',opened.includes(Number(row.dataset.lead)));row.setAttribute('aria-current',String(selected===Number(row.dataset.lead)));});
     window.PrototypeWorkspace.selected(selected,opened);window.PrototypeEditionPage?.selected(selected,opened);window.PrototypeDestinationPage?.selected(selected,opened);window.PrototypeActivityPage?.selected(selected,opened);window.PrototypeEvaluationPage?.selected(selected,opened);window.PrototypeContactsPage?.selected(selected,opened);window.PrototypeWishlistPage?.selected(selected,opened);window.PrototypeUsersPage?.selected(selected,opened);window.PrototypeTaskPage?.selected(selected,opened);window.PrototypeTaskTypesPage?.selected(selected,opened);activeNav();
@@ -520,12 +529,12 @@
     if(moduleBusy(selected)){notify('Attendez la fin de l’action en cours.');return;}
     if(window.PrototypeEditionEditor?.hasDraft?.()&&!await confirmAction('Fermer la modification ?','Les modifications non enregistrées de cette section seront perdues.'))return;
     if(window.PrototypeEditionEditor?.isEditing?.()&&!window.PrototypeEditionEditor.close())return;
-    const key=kind==='lead'?Number(id):kind+':'+(kind==='role'||kind==='task-type'?String(id):Number(id)),token=++requestSequence;rememberScroll();
+    const key=crmHost.keyOf(id,kind),token=++requestSequence;rememberScroll();
     const previous=selected,previousIndex=opened.indexOf(previous),isNew=!opened.includes(key);
     const direction=isNew||opened.indexOf(key)>=previousIndex?1:-1;
     const reveal=()=>{if(previous!=null&&previous!==key)window.PrototypeMotion.animate($('#record-content'),[{opacity:.78,transform:'translateX('+direction*24+'px)'},{opacity:1,transform:'none'}],{duration:180});};
     if(records.get(key)?.detailsLoaded&&!isNew){const show=()=>{selected=key;fullList=false;renderRecord();};if(fullList)changeView(show);else show();reveal();return;}
-    if(!records.has(key))records.set(key,{id:kind==='role'||kind==='task-type'?String(id):Number(id),name:'Chargement…'});
+    if(!records.has(key))records.set(key,{id:crmHost.recordId(id,kind),name:'Chargement…'});
     let clear;const show=()=>{
       selected=key;if(isNew)opened.splice(previousIndex<0?opened.length:previousIndex+1,0,key);fullList=false;chrome({newKey:isNew?key:null});detachModules();window.PrototypeControls.release($('#record-content'));window.TriplanResponsiveWorkspace?.detach();$('#record-content').replaceChildren();renderedKey=null;$('#record-scroll').scrollTop=0;
     clearRecordLoading();clear=window.PrototypeSkeleton.show($('#record-content'),workspaceShape(kind));clearRecordLoading=clear;recordRequests.set(key,token);
@@ -606,7 +615,7 @@
       case 'takeover':currentEditor()?.takeover().catch(error=>notify(error.message));return;
       case 'retry-editor':currentEditor()?.load().catch(error=>notify(error.message));return;
       case 'retry-history':loadHistory(selected);return;
-      case 'list-filters':Promise.resolve((editionPage?window.PrototypeEditionPage:destinationPage?window.PrototypeDestinationPage:activityPage?window.PrototypeActivityPage:page==='prestataires'?window.PrototypeProviderPage:evaluationPage?window.PrototypeEvaluationPage:contactsPage?window.PrototypeContactsPage:window.PrototypeWorkspace)?.filters(body=>modal('Filtres',body))).catch(error=>notify(error.message));return;
+      case 'list-filters':Promise.resolve((editionPage?window.PrototypeEditionPage:destinationPage?window.PrototypeDestinationPage:activityPage?window.PrototypeActivityPage:page==='prestataires'?window.PrototypeProviderPage:evaluationPage?window.PrototypeEvaluationPage:contactsPage?window.PrototypeContactsPage:newsletterPage?window.PrototypeNewsletterPage:window.PrototypeWorkspace)?.filters(body=>modal('Filtres',body))).catch(error=>notify(error.message));return;
       case 'clear-list-filters':clearFilters();return;
       case 'trash':trash=!trash;button.setAttribute('aria-pressed',String(trash));window.PrototypeWorkspace.reload({reset:true});return;
       case 'copy-id':if(record)copy(record.id,button);return;
@@ -636,12 +645,7 @@
       default:unavailable();
     }
   }
-  const editionScripts=new Map();
-  function editionScript(name){
-    if(editionScripts.has(name))return editionScripts.get(name);
-    const task=new Promise((resolve,reject)=>{const node=document.createElement('script');node.src=window.TriplanNextAssets?.url(name)||name;node.onload=resolve;node.onerror=()=>{editionScripts.delete(name);node.remove();reject(Error('Module des éditions indisponible. Réessayez.'));};document.head.append(node);});
-    editionScripts.set(name,task);return task;
-  }
+  const editionScript=crmHost.scriptLoader({error:'Module des éditions indisponible. Réessayez.'});
   function mergeEditions(next){
     for(const row of next||[]){editionRows.set(Number(row.id),row);const key='edition:'+row.id;if(!editors.has(key))records.set(key,row);}
   }
@@ -682,10 +686,7 @@
       if(lead.editionId)await openRecord(lead.editionId,'edition');else notify('Aucune édition liée à cette réservation.');
     }catch(error){notify(error.message);}
   }
-  function assetStyle(name){
-    if(document.querySelector('link[data-next-style="'+name+'"]'))return;
-    const link=document.createElement('link');link.rel='stylesheet';link.href=window.TriplanNextAssets?.url(name)||name;link.dataset.nextStyle=name;document.head.append(link);
-  }
+  function assetStyle(name){crmHost.loadStyle(name);}
   function ensureDestinations(){
     return destinationTask ||= (async()=>{assetStyle('destinations-workspace.css');assetStyle('destination-preview.css');assetStyle('destination-photos.css');assetStyle('media-crop.css');for(const name of ['destination-data.js','device-preview.js','destination-preview.js','media-crop.js','destination-photos.js','destination-editor.js','destination-catalogues.js','destinations.js'])await editionScript(name);})().catch(error=>{destinationTask=null;throw error;});
   }
@@ -722,6 +723,10 @@
   function ensureWishlists(){
     return wishlistsTask ||= (async()=>{assetStyle('wishlists.css');await editionScript('wishlist-page.js');window.PrototypeWishlistPage.mount({openContact:id=>openRecord(id,'contact'),openLead:id=>openRecord(id),modal,notice:notify});})().catch(error=>{wishlistsTask=null;throw error;});
   }
+  // « Newsletter » (#633): the classic cold-lead list; no record opens from it.
+  function ensureNewsletter(){
+    return newsletterTask ||= (async()=>{assetStyle('newsletter.css');await editionScript('newsletter-page.js');window.PrototypeNewsletterPage.mount({modal,notice:notify});})().catch(error=>{newsletterTask=null;throw error;});
+  }
   function ensureContacts(){
     return contactsTask ||= (async()=>{assetStyle('contacts.css');await editionScript('contacts-page.js');window.PrototypeContactsPage.mount({open:id=>openRecord(id,'contact'),modal,notice:notify});})().catch(error=>{contactsTask=null;throw error;});
   }
@@ -731,9 +736,9 @@
   }
   // « Types de tâches » (#656): the catalogue from the same endpoint; the type form renders the preview.
   function ensureTaskTypes(){
-    return taskTypesTask ||= (async()=>{assetStyle('tasks.css');for(const name of ['task-data.js','vendor/task-fields.js','vendor/task-titles.js','tasks.js','task-types.js','task-types-page.js'])await editionScript(name);window.PrototypeTaskTypesPage.mount({open:id=>openRecord(id,'task-type'),modal,notice:notify,onTypes:syncTaskTypes});})().catch(error=>{taskTypesTask=null;throw error;});
+    return taskTypesTask ||= (async()=>{assetStyle('tasks.css');for(const name of ['task-data.js','vendor/task-fields.js','vendor/task-titles.js','tasks.js','task-types.js','task-type-editor.js','task-types-page.js'])await editionScript(name);window.PrototypeTaskTypesPage.mount({open:id=>openRecord(id,'task-type'),modal,notice:notify,onTypes:syncTaskTypes});})().catch(error=>{taskTypesTask=null;throw error;});
   }
-  // A type changed elsewhere repaints its open record; part 1 has no draft to protect.
+  // A type changed elsewhere repaints its open record; open sections keep their drafts (task-types.js).
   function syncTaskTypes(types){
     for(const key of opened){if(kindOf(key)!=='task-type')continue;const fresh=types.find(type=>type.id===idOf(key)),current=records.get(key);if(!fresh||!current?.detailsLoaded||fresh.version===current.version)continue;records.set(key,{...fresh,detailsLoaded:true});recordModules.get(key)?.controllers.taskType?.sync?.(fresh);}
     chrome();
@@ -756,7 +761,7 @@
   function ensureEditions(){
     return editionTask ||= (async()=>{
       for(const name of ['editions-workspace.css','edition-calendar.css'])assetStyle(name);
-      for(const name of ['edition-data.js','editions.js','edition-editor.js','edition-bulk-actions.js','edition-page.js','edition-settings.js','edition-whatsapp-group.js','edition-field-programme.js','edition-field-payments.js','edition-field-activities.js','edition-field-expenses.js','edition-field-calls.js'])await editionScript(name);
+      for(const name of ['edition-data.js','editions.js','edition-editor.js','edition-bulk-actions.js','edition-page.js','edition-settings.js','edition-whatsapp-group.js','edition-field-programme.js','edition-field-payments.js','edition-field-activities.js','edition-field-expenses.js','edition-field-calls.js','edition-field-bilan.js'])await editionScript(name);
       const api=window.TriplanNextEditions;
       window.PrototypeEditionPage.mount({
         records:()=>[...editionRows.values()],get:id=>editionRows.get(Number(id)),list:options=>api.list(options),merge:mergeEditions,
@@ -791,11 +796,23 @@
     }catch(error){notify(error.message);}finally{if(button.isConnected)button.disabled=false;}
   }
   const editionSettings=id=>editionDialog(id,'settings'),editionWhatsApp=id=>editionDialog(id,'whatsapp');
+  const ACCESS_DENIED='Vous n’avez pas accès à ce module.',accessDenied=Object.hasOwn(config.route.query||{},'access_denied');
   function pendingPage(){
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label',config.route.title);const dashboard=page.startsWith('dashboard');
     const segments=dashboard?window.PrototypeSegments.html('Tableaux de bord',[['dashboard-lead','Leads'],['dashboard-sales','Sales'],['dashboard-marketing','Marketing']].filter(([key])=>config.allowedPages.includes(key)),page==='dashboard'?'dashboard-lead':page,{attribute:'data-next-dashboard',controlled:true}):'';
     host.innerHTML='<header class="dashboard-toolbar">'+segments+'</header><div class="dashboard-scroll"><section class="card">'+empty({title:config.route.title,detail:'Ce module sera raccordé à ses données et actions dans cette nouvelle interface.',glyph:dashboard?'chart-column':'layer-group'})+'</section></div>';
     window.PrototypeSegments.mount(host);$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller au contenu';$('#global-search').disabled=true;activeNav();
+  }
+  // « Accueil » (#625): the classic home page (welcome, Mon profil, Mon calendrier), also where CrmAccess::deniedUrl()
+  // sends a refused page with `access_denied`, shown here as the classic header did.
+  function homePage(){
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Accueil');$('#global-search').disabled=true;
+    $('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller au contenu';
+    host.innerHTML='<div class="dashboard-scroll"><section class="card home-card" aria-labelledby="home-title">'
+      +(accessDenied?'<p class="home-denied" role="alert">'+icon('triangle-exclamation')+'<span>'+ACCESS_DENIED+'</span></p>':'')
+      +'<div class="empty-state"><span class="empty-symbol">'+icon('house')+'</span><h2 id="home-title">Bienvenue dans votre espace CRM</h2><p>Retrouvez vos modules dans le menu.</p>'
+      +'<div class="home-actions"><a class="button primary" href="'+esc(config.baseUrl+'profile')+'">'+icon('user')+'Mon profil</a><a class="button soft" href="'+esc(config.baseUrl+'calendar')+'">'+icon('calendar-days')+'Mon calendrier</a></div></div></section></div>';
+    activeNav();
   }
   document.addEventListener('click',event=>{
     const target=event.target.closest('button,a');if(!target)return;
@@ -856,14 +873,15 @@
   document.addEventListener('prototype:notice',event=>notify(event.detail));
   document.addEventListener('prototype:tabs-reorder',event=>{opened=event.detail;chrome();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]'))window.PrototypeRecords.closeMenu();});
-  window.addEventListener('beforeunload',event=>{if(personalController?.dirty?.()||teamEvaluation?.hasDraft?.()||teamEvaluation?.hasPending?.()||window.PrototypeUsersPage?.hasPending?.()||window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()||window.PrototypeWishlistPage?.hasPending?.()||opened.some(key=>moduleDirty(key)||moduleBusy(key))){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('beforeunload',event=>{if(personalController?.dirty?.()||teamEvaluation?.hasDraft?.()||teamEvaluation?.hasPending?.()||window.PrototypeUsersPage?.hasPending?.()||window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()||window.PrototypeWishlistPage?.hasPending?.()||window.PrototypeNewsletterPage?.hasPending?.()||opened.some(key=>moduleDirty(key)||moduleBusy(key))){event.preventDefault();event.returnValue='';}});
   window.addEventListener('pagehide',rememberScroll);
   document.querySelectorAll('[data-action="create"]').forEach(button=>{button.hidden=!Object.keys(config.creationTypes||{}).length;});
   navigation();pipelineMarkup();syncPipeline();$('.page-title').textContent=config.route.title;$('.skip-link').href=location.href.split('#')[0]+'#lead-list';
   syncSaveState();
   const initialWorkspace=tasksPage?(Number(config.route.query?.task_id)>0?'task':null):taskTypesPage?(/^[a-z0-9_]+$/.test(config.route.query?.type_id||'')?'task-type':null):usersPage?(config.route.query?.role_id?'role':config.route.query?.user_id?'user':null):editionPage&&(config.route.query?.edition_id||config.route.query?.id)?'edition':destinationPage&&(config.route.query?.destination_id||config.route.query?.id)?'destination':activityPage&&(config.route.query?.activity_id||config.route.query?.id)?'activity':evaluationPage&&(config.route.query?.evaluation_id||config.route.query?.id)?'evaluation':page==='prestataires'&&config.route.query?.tab!=='tarifs-transport'&&(config.route.query?.provider_id||config.route.query?.id)?'provider':null;
   if(initialWorkspace)clearRecordLoading=window.PrototypeSkeleton.show($('#record-content'),workspaceShape(initialWorkspace));
-  if((page==='leads'||page==='lead')&&pipeline!=='newsletter'){
+  // Triplan pages on the shared host (host.js): the first page whose match() holds mounts; otherwise the pending page.
+  crmHost.page('leads',{match:()=>(page==='leads'||page==='lead')&&!newsletterPage,mount:()=>{
     window.PrototypeLayout.prepare('leads',{hasTabs:!!(config.route.query?.lead_id||config.route.query?.contact_id||config.route.query?.edition_id||config.route.query?.destination_id||config.route.query?.evaluation_id||config.route.query?.id)});
     window.PrototypeWorkspace.setProvider({load:request=>data.list({...request,pipeline,status:statusValue(status),payment,trash}),onRows:next=>renderCards(next),onError:error=>notify(error.message)}).catch(error=>notify(error.message));
     window.PrototypeWorkspace.update([],selected,id=>openRecord(id),opened);
@@ -873,49 +891,55 @@
     $('#global-search').placeholder='Rechercher un lead…';$('#global-search').setAttribute('aria-label','Rechercher dans les leads');
     data.counts({pipeline}).then(value=>{pipelineCounts=value;syncPipeline();}).catch(()=>{});
     const initialContact=config.route.query?.contact_id,initialId=Number(initialContact||config.route.query?.lead_id||config.route.query?.id);if(Number.isSafeInteger(initialId)&&initialId>0)openRecord(initialId,initialContact?'contact':'lead');chrome();
-  }else if(editionPage){
+  }}).page('editions',{match:()=>editionPage,mount:()=>{
     window.PrototypeLayout.prepare('editions',{hasTabs:!!(config.route.query?.lead_id||config.route.query?.contact_id||config.route.query?.edition_id||config.route.query?.destination_id||config.route.query?.evaluation_id||config.route.query?.id)});$('.skip-link').href='#editions-page';$('.skip-link').textContent='Aller aux éditions';
     $('#global-search').placeholder='Rechercher une édition…';$('#global-search').setAttribute('aria-label','Rechercher dans les éditions');
     const ready=async()=>{try{await ensureEditions();await window.PrototypeEditionPage.activate();const initial=config.route.query?.edition_id||config.route.query?.id;if(initial&&!opened.length)await openRecord(Number(initial),'edition');chrome();}catch(error){clearRecordLoading();$('#editions-page').innerHTML=empty({title:'Éditions indisponibles',detail:error.message,action:'retry-editions-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-editions-page"]'))void ready();});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureEditions();return window.PrototypeEditionPage.search?.(query)||[];},id=>openRecord(id,'edition'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return refreshEditions({quiet:true});});
-  }else if(destinationPage){
+  }}).page('destinations',{match:()=>destinationPage,mount:()=>{
     window.PrototypeLayout.prepare('destinations',{hasTabs:!!(config.route.query?.lead_id||config.route.query?.contact_id||config.route.query?.edition_id||config.route.query?.destination_id||config.route.query?.evaluation_id||config.route.query?.id)});$('.skip-link').href='#destinations-page';$('.skip-link').textContent='Aller aux destinations';
     $('#global-search').placeholder='Rechercher une destination…';$('#global-search').setAttribute('aria-label','Rechercher dans les destinations');
     const ready=async()=>{try{await ensureDestinationPage();await window.PrototypeDestinationPage.activate();const initial=config.route.query?.destination_id||config.route.query?.id;if(initial&&!opened.length)await openRecord(Number(initial),'destination');chrome();}catch(error){clearRecordLoading();$('#destinations-page').innerHTML=empty({title:'Destinations indisponibles',detail:error.message,action:'retry-destinations-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-destinations-page"]'))void ready();});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureDestinationPage();return window.PrototypeDestinationPage.search(query);},id=>openRecord(id,'destination'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeDestinationPage?.reload({quiet:true});});
-  }else if(activityPage){
+  }}).page('activities',{match:()=>activityPage,mount:()=>{
     window.PrototypeLayout.prepare('activities',{hasTabs:!!(config.route.query?.activity_id||config.route.query?.id)});$('.skip-link').href='#activities-page';$('.skip-link').textContent='Aller aux activités';
     $('#global-search').placeholder='Rechercher une activité…';$('#global-search').setAttribute('aria-label','Rechercher dans les activités');
     const ready=async()=>{try{await ensureActivityPage();await window.PrototypeActivityPage.activate();const initial=config.route.query?.activity_id||config.route.query?.id;if(initial&&!opened.length)await openRecord(Number(initial),'activity');chrome();}catch(error){clearRecordLoading();$('#activities-page').innerHTML=empty({title:'Activités indisponibles',detail:error.message,action:'retry-activities-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-activities-page"]'))void ready();});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureActivityPage();return window.PrototypeActivityPage.search(query);},id=>openRecord(id,'activity'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeActivityPage?.reload({quiet:true});});
-  }else if(evaluationPage){
+  }}).page('evaluations',{match:()=>evaluationPage,mount:()=>{
     window.PrototypeLayout.prepare('evaluations',{hasTabs:!!(config.route.query?.lead_id||config.route.query?.contact_id||config.route.query?.edition_id||config.route.query?.destination_id||config.route.query?.evaluation_id||config.route.query?.id)});$('.skip-link').href=location.href.split('#')[0]+'#evaluations-page';$('.skip-link').textContent='Aller aux évaluations';
     $('#global-search').placeholder='Rechercher une évaluation…';$('#global-search').setAttribute('aria-label','Rechercher dans les évaluations');
     const ready=async()=>{try{await ensureEvaluations();await window.PrototypeEvaluationPage.activate();const initial=config.route.query?.evaluation_id||config.route.query?.id;if(initial&&!opened.length)await openRecord(Number(initial),'evaluation');chrome();}catch(error){clearRecordLoading();$('#evaluations-page').innerHTML=empty({title:'Évaluations indisponibles',detail:error.message,action:'retry-evaluations-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-evaluations-page"]'))void ready();});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureEvaluations();return window.PrototypeEvaluationPage.search(query);},id=>openRecord(id,'evaluation'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeEvaluationPage?.reload({quiet:true});});
-  }else if(contactsPage){
+  }}).page('contacts',{match:()=>contactsPage,mount:()=>{
     window.PrototypeLayout.prepare('contacts',{hasTabs:!!(config.route.query?.contact_id||config.route.query?.lead_id||config.route.query?.id)});$('.skip-link').href=location.href.split('#')[0]+'#contacts-page';$('.skip-link').textContent='Aller aux contacts';
     $('#global-search').placeholder='Rechercher un contact…';$('#global-search').setAttribute('aria-label','Rechercher dans les contacts');
     const ready=async()=>{try{await ensureContacts();await window.PrototypeContactsPage.activate();const lead=Number(config.route.query?.lead_id),initial=Number(config.route.query?.contact_id||config.route.query?.id);if(!opened.length){if(Number.isSafeInteger(initial)&&initial>0)await openRecord(initial,'contact');else if(Number.isSafeInteger(lead)&&lead>0)await openRecord(lead);}chrome();}catch(error){clearRecordLoading();$('#contacts-page').innerHTML=empty({title:'Contacts indisponibles',detail:error.message,action:'retry-contacts-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-contacts-page"]'))void ready();});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureContacts();return window.PrototypeContactsPage.search(query);},id=>openRecord(id,'contact'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeContactsPage?.reload({quiet:true});});
-  }else if(page==='wishlists'){
+  }}).page('wishlists',{match:()=>page==='wishlists',mount:()=>{
     window.PrototypeLayout.prepare('wishlists',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#wishlists-page';$('.skip-link').textContent='Aller aux favoris clients';
     $('#global-search').placeholder='Rechercher un favori…';$('#global-search').setAttribute('aria-label','Rechercher dans les favoris clients');
     const ready=async()=>{try{await ensureWishlists();await window.PrototypeWishlistPage.activate();chrome();}catch(error){$('#wishlists-page').innerHTML=empty({title:'Favoris clients indisponibles',detail:error.message,action:'retry-wishlists-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-wishlists-page"]')){wishlistsTask=null;void ready();}});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureWishlists();return window.PrototypeWishlistPage.search(query);},id=>openRecord(id,'contact'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeWishlistPage?.reload({quiet:true});});
-  }else if(tasksPage){
+  }}).page('newsletter',{match:()=>newsletterPage,mount:()=>{
+    window.PrototypeLayout.prepare('newsletter',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#newsletter-page';$('.skip-link').textContent='Aller à la newsletter';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureNewsletter();await window.PrototypeNewsletterPage.activate();chrome();}catch(error){$('#newsletter-page').innerHTML=empty({title:'Newsletter indisponible',detail:error.message,action:'retry-newsletter-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-newsletter-page"]')){newsletterTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeNewsletterPage?.reload({quiet:true});});
+  }}).page('tasks',{match:()=>tasksPage,mount:()=>{
     // « Tâches » (#655): tasks open in this page's tabs; a bell notification links here with task_id.
     window.PrototypeLayout.prepare('tasks',{hasTabs:Number(config.route.query?.task_id)>0});$('.skip-link').href=location.href.split('#')[0]+'#tasks-page';$('.skip-link').textContent='Aller aux tâches';
     $('#global-search').placeholder='Rechercher une tâche…';$('#global-search').setAttribute('aria-label','Rechercher dans les tâches');
@@ -923,7 +947,7 @@
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-tasks-page"]')){tasksTask=null;void ready();}});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureTasks();return window.PrototypeTaskPage.search(query);},id=>openRecord(id,'task'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();for(const entry of recordModules.values())void entry.controllers.task?.heartbeat?.().catch(()=>{});return window.PrototypeTaskPage?.reload({quiet:true});});
-  }else if(taskTypesPage){
+  }}).page('task-types',{match:()=>taskTypesPage,mount:()=>{
     // « Types de tâches » (#656): administrators read each type in this page's tabs; type_id opens one.
     const initial=/^[a-z0-9_]+$/.test(config.route.query?.type_id||'')?config.route.query.type_id:'';
     window.PrototypeLayout.prepare('task-types',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#task-types-page';$('.skip-link').textContent='Aller aux types de tâches';
@@ -932,36 +956,36 @@
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-task-types-page"]')){taskTypesTask=null;void ready();}});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureTaskTypes();return window.PrototypeTaskTypesPage.search(query);},id=>openRecord(id,'task-type'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeTaskTypesPage?.reload({quiet:true});});
-  }else if(usersPage){
+  }}).page('users',{match:()=>usersPage,mount:()=>{
     window.PrototypeLayout.prepare('users',{hasTabs:!!(config.route.query?.user_id||config.route.query?.role_id)});$('.skip-link').href='#users-page';$('.skip-link').textContent='Aller aux utilisateurs';
     const ready=async()=>{try{await ensureUsers();await window.PrototypeUsersPage.activate(page==='roles'||config.route.query?.tab==='roles'?'role':'user');const kind=config.route.query?.role_id?'role':'user',id=config.route.query?.role_id||config.route.query?.user_id;if(id)await openRecord(id,kind);chrome();}catch(error){clearRecordLoading();$('#users-page').innerHTML=empty({title:'Utilisateurs indisponibles',detail:error.message,action:'retry-users-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-users-page"]'))void ready();});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values())void entry.controllers.user?.heartbeat?.().catch(()=>{});return window.PrototypeUsersPage?.heartbeat?.();});
-  }else if(['profile','calendar'].includes(page)||personalEdition){
+  }}).page('personal',{match:()=>['profile','calendar'].includes(page)||personalEdition,mount:()=>{
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label',page==='profile'?'Mon profil':'Mon calendrier');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent=page==='profile'?'Aller à mon profil':'Aller à mon calendrier';
     const ready=async()=>{try{assetStyle('personal-pages.css');assetStyle('user-phone.css');if(page==='calendar'||personalEdition)assetStyle('edition-calendar.css');for(const name of page==='profile'?['user-phone.js','profile-avatar.js','personal-pages.js']:['user-phone.js','personal-pages.js'])await editionScript(name);personalController?.destroy();personalController=window.TriplanNextPersonalPage.mount(host,{page:personalEdition?'calendar':page,initialEditionId:personalEdition?Number(config.route.query.edition_id):undefined,notice:notify});await personalController.ready;}catch(error){host.innerHTML=empty({title:'Espace personnel indisponible',detail:error.message,action:'retry-personal-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-personal-page"]'))void ready();});void ready();window.TriplanNextEditor.watchHeartbeat?.(()=>personalController?.heartbeat?.());
-  }else if(page==='terrain'){
+  }}).page('terrain',{match:()=>page==='terrain',mount:()=>{
     // Field app (#830): the accompagnateur's trips through the field API, phone first, full width.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Terrain');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à mes voyages';
     const ready=async()=>{try{assetStyle('personal-pages.css');assetStyle('field-app.css');for(const name of ['field-sync.js','field-app.js'])await editionScript(name);fieldController?.destroy();fieldController=window.TriplanNextFieldApp.mount(host,{notice:notify});await fieldController.ready;}catch(error){host.innerHTML=empty({title:'Terrain indisponible',detail:error.message,action:'retry-field-app',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-field-app"]'))void ready();});void ready();window.TriplanNextEditor.watchHeartbeat?.(()=>fieldController?.heartbeat?.());
-  }else if(page==='team-evaluation'){
+  }}).page('team-evaluation',{match:()=>page==='team-evaluation',mount:()=>{
     // Team evaluation form (#647): the signed-in member's own evaluation, full width; the server decides who may answer.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Évaluation équipe');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à l’évaluation';
     const ready=async()=>{try{assetStyle('team-evaluation.css');await editionScript('team-evaluation.js');teamEvaluation?.destroy();teamEvaluation=window.TriplanNextTeamEvaluation.mount(host,{id:config.route.query?.evaluation_id||'',preview:config.route.query?.preview==='1'});await teamEvaluation.ready;}catch(error){host.innerHTML=empty({title:'Évaluation indisponible',detail:error.message,action:'retry-team-evaluation-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-team-evaluation-page"]'))void ready();});void ready();
-  }else if(['dashboard','dashboard-lead','dashboard-sales','dashboard-marketing'].includes(page)){
+  }}).page('dashboards',{match:()=>['dashboard','dashboard-lead','dashboard-sales','dashboard-marketing'].includes(page),mount:()=>{
     $('#split-layout').hidden=true;$('#dashboards-page').hidden=false;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller au tableau de bord';$('#global-search').disabled=true;
     const ready=async()=>{try{await ensureDashboards();await window.PrototypeDashboards.activate(({dashboard:'overview','dashboard-lead':'lead','dashboard-sales':'sales','dashboard-marketing':'marketing'})[page]);}catch(error){$('#dashboards-page').innerHTML=empty({title:'Tableau de bord indisponible',detail:error.message,action:'retry-dashboards',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-dashboards"]'))void ready();});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>window.PrototypeDashboards?.heartbeat());
-  }else if(page==='menu-builder'){
+  }}).page('menu-builder',{match:()=>page==='menu-builder',mount:()=>{
     // Live menu editor (#660): full width, like the booking-form editor, to show the real navigation.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Menus');$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à l’éditeur de menus';$('#global-search').disabled=true;
     const ready=async()=>{try{assetStyle('menu-editor.css');for(const name of ['menu-data.js','menu-editor.js'])await editionScript(name);menuEditor?.destroy();menuEditor=window.TriplanNextMenuEditor.mount(host,{notice:notify});await menuEditor.ready;}catch(error){host.innerHTML=empty({title:'Menus indisponibles',detail:error.message,action:'retry-menu-editor',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-menu-editor"]'))void ready();});void ready();
-  }else if(page==='prestataires'){
+  }}).page('prestataires',{match:()=>page==='prestataires',mount:()=>{
     // Prestataires (#645): the directory and its records in the split layout; « Tarifs transport » (#871) stays a full-width working table.
     const grid=$('#dashboards-page');let view=config.route.query?.tab==='tarifs-transport'?'tarifs-transport':'prestataires',deepLink=Number(config.route.query?.provider_id||config.route.query?.id),switching=Promise.resolve();
     const setTab=()=>{const url=new URL(location.href);if(view==='tarifs-transport')url.searchParams.set('tab',view);else url.searchParams.delete('tab');history.replaceState(history.state,'',url);};
@@ -987,11 +1011,14 @@
     void prestatairesView(view);
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureProviderPage();return window.PrototypeProviderPage.search(query);},id=>openRecord(id,'provider'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-prestatairesHeartbeat<30000)return;prestatairesHeartbeat=Date.now();return prestatairesView.current==='tarifs-transport'?prestatairesPage?.heartbeat():window.PrototypeProviderPage?.reload({quiet:true});});
-  }else if(page==='destination-form'){
+  }}).page('destination-form',{match:()=>page==='destination-form',mount:()=>{
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Formulaires de réservation');$('.skip-link').href='#dashboards-page';$('.skip-link').textContent='Aller aux formulaires';$('#global-search').disabled=true;
     const ready=async()=>{try{await ensureBookingForms();window.CrmBookingFormsPage.mount(host);}catch(error){host.innerHTML=empty({title:'Formulaires indisponibles',detail:error.message,action:'retry-booking-forms',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-booking-forms"]'))void ready();});void ready();
-  }else pendingPage();
+  }}).page('home',{match:()=>page==='home',mount:homePage});
+  crmHost.start(pendingPage);
+  // A refused page also lands on the dashboard (CrmAccess::deniedUrl()); home shows the notice in its card.
+  if(accessDenied&&page!=='home')notify(ACCESS_DENIED);
   async function contextRecord(ref,options={}){
     if(ref.kind==='task'){await ensureTasks();return window.TriplanNextTasks.get(ref.id,options);}
     if(accessKind(ref.kind)){await ensureUsers();return window.TriplanNextUsers.get(ref.kind,ref.id,options);}
@@ -1031,7 +1058,7 @@
       if(action==='preview'){const url=new URL(ref.previewUrl||'',location.href);if(!ref.previewUrl||!['http:','https:'].includes(url.protocol))throw Error('Aperçu indisponible.');window.open(url.href,'_blank','noopener,noreferrer');return;}
       if(action==='open'){await openRecord(ref.id,ref.kind);return;}
       await openRecord(ref.id,ref.kind);
-      const key=ref.kind==='lead'?Number(ref.id):ref.kind+':'+ref.id;
+      const key=crmHost.keyOf(ref.id,ref.kind);
       if(selected!==key||!records.get(key)?.detailsLoaded)return;
       if(accessKind(ref.kind)){await recordModules.get(key)?.controllers.user?.run(action);return;}
       const editor=editors.get(key);if(editor)await editor.load();
@@ -1054,5 +1081,5 @@
   }
   window.TriplanRowContextMenu?.configure({items:contextItems,run:runContext,notice:notify});
   $('#app').removeAttribute('data-layout-pending');
-  window.TriplanNextApp={readOnly:false,openRecord,refresh:()=>editionPage?refreshEditions({quiet:false}):destinationPage?window.PrototypeDestinationPage?.reload({quiet:false}):activityPage?window.PrototypeActivityPage?.reload({quiet:false}):page==='prestataires'?(prestatairesView?.current==='tarifs-transport'?prestatairesPage?.heartbeat():window.PrototypeProviderPage?.reload({quiet:false})):evaluationPage?window.PrototypeEvaluationPage?.reload({quiet:false}):contactsPage?window.PrototypeContactsPage?.reload({quiet:false}):page==='wishlists'?window.PrototypeWishlistPage?.reload({quiet:false}):tasksPage?window.PrototypeTaskPage?.reload({quiet:false}):taskTypesPage?window.PrototypeTaskTypesPage?.reload({quiet:false}):page.startsWith('dashboard')?window.PrototypeDashboards?.heartbeat():window.PrototypeWorkspace.reload({reset:false})};
+  window.TriplanNextApp={readOnly:false,openRecord,refresh:()=>editionPage?refreshEditions({quiet:false}):destinationPage?window.PrototypeDestinationPage?.reload({quiet:false}):activityPage?window.PrototypeActivityPage?.reload({quiet:false}):page==='prestataires'?(prestatairesView?.current==='tarifs-transport'?prestatairesPage?.heartbeat():window.PrototypeProviderPage?.reload({quiet:false})):evaluationPage?window.PrototypeEvaluationPage?.reload({quiet:false}):contactsPage?window.PrototypeContactsPage?.reload({quiet:false}):page==='wishlists'?window.PrototypeWishlistPage?.reload({quiet:false}):newsletterPage?window.PrototypeNewsletterPage?.reload({quiet:false}):tasksPage?window.PrototypeTaskPage?.reload({quiet:false}):taskTypesPage?window.PrototypeTaskTypesPage?.reload({quiet:false}):page.startsWith('dashboard')?window.PrototypeDashboards?.heartbeat():window.PrototypeWorkspace.reload({reset:false})};
 })();

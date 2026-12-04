@@ -134,6 +134,15 @@
   const fieldCalls=(editionId,options={})=>transport('triplan_next_edition',{operation:'field_calls',id:id(editionId)},options);
   /** The trip's expenses with their receipts, per category, against the budget (#835); only the budget is written. */
   const fieldExpenses=(editionId,options={})=>transport('triplan_next_edition',{operation:'field_expenses',id:id(editionId)},options);
+  /** The trip's bilan: entrées, expenses by category, difference, reste à encaisser, alerts and statut (#837). */
+  const fieldBilan=(editionId,options={})=>transport('triplan_next_edition',{operation:'field_bilan',id:id(editionId)},options);
+  /** The organisation validates the submitted bilan (`valide`), then closes the trip (`cloture`); the version is the bilan read. */
+  async function saveFieldStatut(editionId,statut,{version,claims,signal}={}) {
+    if(typeof version!=='string'||!version)throw failure('Relisez le bilan avant de décider.');
+    const result=await transport('triplan_next_edition',{operation:'field_statut_save',id:id(editionId),input:{statut,version},_crm_presence:claimsFor([editionId],claims)},{signal,write:true});
+    if(!result.context?.statut)throw failure('Décision enregistrée, mais le bilan doit être relu.',{saved:true,uncertain:true});
+    return {...result,editions:array(result.editions).map(row=>model(row,result.revisions||result.__revisions))};
+  }
   async function saveFieldBudget(editionId,budget,{version,claims,signal}={}) {
     if(typeof version!=='string'||!version)throw failure('Relisez les dépenses pour charger le budget actuel.');
     const result=await transport('triplan_next_edition',{operation:'field_budget_save',id:id(editionId),input:{budget,version},_crm_presence:claimsFor([editionId],claims)},{signal,write:true});
@@ -164,7 +173,7 @@
     const color=category==='canceled'?'#cf5148':category==='ended'?'#2c9564':/^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(row.color)?row.color:'#1b98a2';
     return {backgroundColor:color,borderColor:color,textColor:'#fff'};
   }
-  window.TriplanNextEditions=window.PrototypeEditionData={install(){},model,mapEdition:model,list,edition,read:edition,presence,context,preload,save,request,publish,createLookup,create,settingsContext,saveSettings,privateContext,privateDefaults,savePrivate,tripKinds,kindOf,trashContext,trash,programmeContext,saveProgramme,fieldPayments,fieldActivities,fieldExpenses,fieldCalls,saveFieldBudget,whatsappContext,saveWhatsApp,drivers,travelers,localDay,calendarPalette,newRequestId:uuid};
+  window.TriplanNextEditions=window.PrototypeEditionData={install(){},model,mapEdition:model,list,edition,read:edition,presence,context,preload,save,request,publish,createLookup,create,settingsContext,saveSettings,privateContext,privateDefaults,savePrivate,tripKinds,kindOf,trashContext,trash,programmeContext,saveProgramme,fieldPayments,fieldActivities,fieldExpenses,fieldCalls,saveFieldBudget,fieldBilan,saveFieldStatut,whatsappContext,saveWhatsApp,drivers,travelers,localDay,calendarPalette,newRequestId:uuid};
   // Edition colours for the shared personal calendar.
   window.CrmNextHooks.provide('calendarPalette',calendarPalette);
 })();
