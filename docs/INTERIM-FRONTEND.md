@@ -38,7 +38,7 @@ Requirements: a modern browser and **Node.js 18+** (only for the local server an
 ```powershell
 git clone <erp-next-repository-url> my-erp
 cd my-erp
-npm start
+npm run interim
 ```
 
 Open <http://127.0.0.1:5180>. The demo runs on synthetic data held in the browser

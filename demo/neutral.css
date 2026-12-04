@@ -1,0 +1,61 @@
+/* ERP Next demo: a neutral, unbranded palette over the real CRM Next styles.
+   Loaded by demo/serve.py after the bundle's stylesheets. "html:root" outranks the bundle's ":root"
+   and "html[data-theme=dark]" rules, including stylesheets loaded later on demand.
+   Only colours and the logo change; layout, components and behavior are CRM Next's own. */
+
+html:root {
+  --nav: #25282c;
+  --nav-hover: #32363b;
+  --accent: #4b5058;
+  --accent-hover: #3b3f45;
+  --accent-soft: #eceef0;
+  --accent-ink: #2b2f34;
+  --canvas: #f1f2f4;
+  --surface: #fff;
+  --field: #f3f4f6;
+  --border: #e1e3e6;
+  --control-border: #858a91;
+  --text: #1f2226;
+  --muted: #5c6269;
+  --crm-primary: #4b5058;
+  --crm-primary-dark: #3b3f45;
+  --crm-primary-ring: #4b505840;
+  --crm-300: #b3b7bd;
+  --crm-400: #92979e;
+  --crm-500: #737980;
+  --crm-700: #43484e;
+  --on-accent: #fff;
+}
+
+/* Triplan's light-mode accent is a mid-tone teal carrying dark text; the neutral accent is dark,
+   so text on it turns white. Dark mode keeps a light accent with dark text, as Triplan does. */
+html .primary { color: var(--on-accent); }
+
+html[data-theme="dark"]:root {
+  --canvas: #151719;
+  --surface: #1f2124;
+  --field: #282b2f;
+  --border: #373b40;
+  --control-border: #7d838a;
+  --text: #e6e8ea;
+  --muted: #a7acb2;
+  --accent: #b9bec4;
+  --accent-hover: #cdd1d5;
+  --accent-ink: #dfe2e5;
+  --accent-soft: #2e3237;
+  --nav: #2c3034;
+  --nav-hover: #383c41;
+  --on-accent: #1f2226;
+}
+
+/* Neutral mark instead of the Triplan mountain: a plain rounded square. */
+html .brand-symbol {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #6b7078, #3d4147);
+  -webkit-mask: none;
+  mask: none;
+}
+html .nav-collapsed .brand-symbol { width: 28px; height: 28px; }
+html[data-theme="dark"] .brand-symbol { background: linear-gradient(135deg, #9aa0a7, #6b7078); }

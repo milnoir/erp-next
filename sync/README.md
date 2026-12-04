@@ -37,6 +37,8 @@ The script only reads Triplan: it fetches, but never changes a Triplan checkout 
 1. **Mirror**: a verbatim copy of each listed Triplan file under `upstream/triplan/`. It is
    committed here, so `git diff -- upstream/triplan` after a sync shows exactly what changed in
    Triplan. Never edit it by hand.
+   - It also holds the CRM Next bundle, its preview server and fixtures, which the
+     [demo](../demo/README.md) runs unchanged; check the demo after a sync that changes them.
 2. **Copies**: kit files produced from Triplan files by placeholder rules, for example
    `triplan-` → `{{PROJECT_SLUG}}-`. They are regenerated on every sync, so never edit them in
    `kit/`.

@@ -17,6 +17,17 @@ gets:
 Triplan CRM stays the main project. When its stack or workflow improves, ERP Next picks it up with
 one command, and every later project starts from the improved version.
 
+## See the demo
+
+```powershell
+npm start
+```
+
+Then open <http://127.0.0.1:5190/>. It is the real CRM Next interface from Triplan CRM v2, with
+synthetic data and a neutral look (no Triplan colours, logo or name): tasks, dashboard, contacts,
+users, menus, profile and calendar, in light and dark mode, on desktop and mobile. It needs
+Python 3. Details and limits: [demo/README.md](demo/README.md).
+
 ## Start a new project
 
 1. **Once per computer**, install the kickoff as a personal skill, so it works from any folder:
@@ -81,7 +92,7 @@ runs the check every time; run the sync yourself after an important change in Tr
 | Phase | What | Where | Status |
 |---|---|---|---|
 | 1 | Project kit, Triplan sync, kickoff, module catalog | ERP Next | Done, except the board automation, which is untested |
-| 2 | Split CRM Next's shared core from Triplan-specific code | Triplan `develop` | Proposed |
+| 2 | Split CRM Next's shared core from Triplan-specific code | Triplan `develop` | In progress (#1017) |
 | 3 | French and English in CRM Next | Triplan `develop` | After 2 |
 | 4 | Split the PHP services behind the core and modules | Triplan `develop` | After 2 |
 | 5 | WordPress plugin starter assembled from the synced core | ERP Next | After 2–4 |
@@ -95,11 +106,12 @@ chosen modules as issues waiting for ERP Next. Decisions, risks and details are 
 
 ```text
 kit/                     Files copied into each new project (rules, skills, workflow docs, scripts, issue forms)
-upstream/triplan/        Verbatim mirror of the Triplan files the kit comes from (written by the sync)
+upstream/triplan/        Verbatim mirror of the Triplan files the kit and the demo come from (written by the sync)
+demo/                    Unbranded demo of the real CRM Next (npm start)
 sync/                    What is synced from Triplan and how (triplan.json), last sync (triplan.lock.json)
 modules.json             Module catalog
 .agents/skills/          The erp-next-kickoff skill (.claude/skills/ holds its entry point)
-scripts/                 sync-from-triplan.mjs · apply-kit.mjs · install-kickoff.mjs · check.mjs · serve.mjs
+scripts/                 sync-from-triplan.mjs · apply-kit.mjs · install-kickoff.mjs · check.mjs · demo.mjs · serve.mjs
 ROADMAP.md               Decisions, phases, risks
 index.html, src/, …      Interim front end, replaced in phase 5 (docs/INTERIM-FRONTEND.md)
 ```
@@ -109,7 +121,7 @@ index.html, src/, …      Interim front end, replaced in phase 5 (docs/INTERIM-
 `index.html`, `src/`, `modules/`, `app.config.js`, `deploy/`, [ADOPTING.md](ADOPTING.md) and
 most of `docs/` belong to a first version of ERP Next. That version re-implemented the CRM Next
 look in plain JavaScript; it imitates CRM Next and does not behave identically. It still runs
-(`npm start`, then <http://127.0.0.1:5180>) and is documented in
+(`npm run interim`, then <http://127.0.0.1:5180>) and is documented in
 [docs/INTERIM-FRONTEND.md](docs/INTERIM-FRONTEND.md). Do not start new projects on it; phase 5
 replaces it with the real CRM Next core.
 

@@ -35,15 +35,24 @@ change.
   - the module catalog.
   The board automation in the kickoff (status options through the GraphQL API) has not been run
   yet; check it on the first real kickoff.
-- Phase 2 is proposed as its own session in the Triplan repository (golden reference first, then
-  the split, with the owner's OK on the design).
+- Phase 2 runs in Triplan (#1017), one small PR to `develop` per step: the golden reference
+  (#1022) and the hooks and transport files (#1026) are merged.
+- Since 2026-12-04, `demo/` shows the real CRM Next with synthetic data and a neutral look
+  (`npm start`). It runs Triplan's preview server from the mirror unchanged and only restyles and
+  relabels on the way out. Building it showed three points for phase 2:
+  - `menu-editor.js` hard-codes the « triplan. » brand in its preview: take it from configuration
+    with the other brand text;
+  - the preview server builds `baseUrl` from `127.0.0.1`, so a page opened at `localhost` drops
+    every menu link (CRM Next only follows same-origin links);
+  - in light mode, text on the accent colour is hard-coded dark (`.primary`, date picker); a
+    project with a dark accent needs an `--on-accent` token.
 
 ## Phases
 
 | # | Phase | Repository | Depends on | Status |
 |---|---|---|---|---|
 | 1 | Project kit, Triplan sync, kickoff skill, module catalog | erp-next | — | Done 2026-12-04 |
-| 2 | Split CRM Next's shared core (front end) | triplan-crm `develop` | — | Proposed |
+| 2 | Split CRM Next's shared core (front end) | triplan-crm `develop` | — | In progress |
 | 3 | French/English translation layer for the core and generic modules | triplan-crm `develop` | 2 | Not started |
 | 4 | Split the PHP services behind the core and generic modules | triplan-crm `develop` | 2 (boundary) | Not started |
 | 5 | Assemble the ERP Next plugin starter from the synced core | erp-next | 2, 3, 4 | Not started |

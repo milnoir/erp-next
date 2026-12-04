@@ -32,7 +32,7 @@ If the project was created with GitHub's "Use this template", replace the link w
    A "not found" or 404 error means the account in use has no access to the private repository.
    Stop and tell the user. Never rebuild the template from screenshots, memory or another project.
 2. Note the commit you start from: `git -C <temp-folder> rev-parse HEAD`. Step 9 records it.
-3. Run it once to see the reference behavior: `npm start` in the clone, then open
+3. Run it once to see the reference behavior: `npm run interim` in the clone, then open
    <http://127.0.0.1:5180>. Try the list, opening several records as tabs, editing and saving,
    the "Simulate an edit elsewhere" action on an order followed by an edit and save (the conflict
    flow), dark mode and a phone-width window.

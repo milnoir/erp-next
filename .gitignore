@@ -7,3 +7,4 @@ Thumbs.db
 !.env.example
 dist/
 .sync-cache/
+__pycache__/

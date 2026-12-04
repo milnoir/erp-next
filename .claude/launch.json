@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "erp-next-demo",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/demo.mjs", "--port", "5190"],
+      "port": 5190
+    }
+  ]
+}
