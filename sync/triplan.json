@@ -4,7 +4,7 @@
     "repository": "milnoir/triplan-crm",
     "url": "https://github.com/milnoir/triplan-crm.git",
     "branch": "develop",
-    "localCandidates": ["../Triplan-CRM/Triplan-CRM"]
+    "localCandidates": ["../../Triplan_workspace/Triplan-CRM/Triplan-CRM", "../Triplan-CRM/Triplan-CRM"]
   },
   "mirror": [
     "AGENTS.md",

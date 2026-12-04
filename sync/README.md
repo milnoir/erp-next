@@ -23,7 +23,8 @@ Run from the repository root (Node 18+ and Git):
 Options:
 
 - `--repo <path>` (or `TRIPLAN_REPO`) points to a Triplan clone. By default the script uses
-  `../Triplan-CRM/Triplan-CRM` when it is a clone of `milnoir/triplan-crm`, and otherwise keeps a
+  the first clone of `milnoir/triplan-crm` among `localCandidates` in `triplan.json` (the owner's
+  `Triplan_workspace/Triplan-CRM/Triplan-CRM` from `my_workspace/erp-next`), and otherwise keeps a
   small cached clone in `.sync-cache/` (Git-ignored).
 - `--ref <ref>` syncs from another ref than `origin/develop`.
 - `--offline` skips the fetch.
