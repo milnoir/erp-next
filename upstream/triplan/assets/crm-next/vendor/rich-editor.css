@@ -1,0 +1,75 @@
+/* CRM controls; TinyMCE owns document editing, not toolbar layout. */
+.crm-rich-field{min-width:0;position:relative}
+.crm-rich-toolbar{box-sizing:border-box;width:100%;max-width:100%;border:1px solid var(--crm-border,#dbe4ef);border-radius:var(--crm-radius-sm,8px) var(--crm-radius-sm,8px) 0 0;background:var(--crm-surface-muted,#f7f9fc);color:var(--crm-text,#29405f);font:13px/1.4 Inter,system-ui,sans-serif;padding:6px}
+.crm-rich-basic{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.crm-rich-group{display:flex;align-items:center;gap:2px;min-width:0}
+.crm-rich-basic>.crm-rich-group{border-inline-end:1px solid var(--crm-border,#dbe4ef);padding-inline-end:5px}
+:is(.crm-rich-toolbar,.crm-rich-footer) .crm-rich-button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;width:32px;height:32px;min-height:32px;border:1px solid transparent;border-radius:5px;padding:0;margin:0;background:transparent;color:var(--crm-text,#29405f);font:600 13px Inter,system-ui,sans-serif;box-shadow:none;text-transform:none;cursor:pointer;transition:background .15s,color .15s}
+:is(.crm-rich-toolbar,.crm-rich-footer) .crm-rich-button i{width:16px;font-size:14px;line-height:1;text-align:center}
+:is(.crm-rich-toolbar,.crm-rich-footer) .crm-rich-button--label{width:auto;padding:0 9px}
+.crm-rich-toolbar .crm-rich-more{margin-inline-start:auto}
+.crm-rich-toolbar [hidden]{display:none!important}
+.crm-rich-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;box-sizing:border-box;width:100%;padding:4px 6px;border:1px solid var(--crm-border,#dbe4ef);border-radius:0 0 var(--crm-radius-sm,8px) var(--crm-radius-sm,8px);background:var(--crm-surface-muted,#f7f9fc)}
+.crm-rich-footer .crm-rich-help{flex:1;min-width:0;margin:0}
+.crm-rich-field[data-email-mode]>.crm-rich-surface{border-bottom:0!important;border-radius:0!important}
+.crm-rich-field[data-email-mode=code] .crm-email-source{box-sizing:border-box;width:100%;max-width:100%;margin:0;border:1px solid var(--crm-border,#dbe4ef);border-bottom:0;border-radius:var(--crm-radius-sm,8px) var(--crm-radius-sm,8px) 0 0;resize:vertical}
+:is(.crm-rich-toolbar,.crm-rich-footer) .crm-rich-button:hover{background:var(--crm-100,#eef3f8);border-color:var(--crm-border,#dbe4ef)}
+:is(.crm-rich-toolbar,.crm-rich-footer) .crm-rich-button[aria-pressed=true],:is(.crm-rich-toolbar,.crm-rich-footer) .crm-rich-button[aria-expanded=true]{background:var(--crm-primary-light,#edf3ff);color:var(--crm-primary,#2f5fd0);border-color:var(--crm-primary-ring,#b8cbef)}
+:is(.crm-rich-toolbar,.crm-rich-footer) .crm-rich-button:disabled,.crm-rich-toolbar input:disabled,.crm-rich-toolbar select:disabled{opacity:.45;cursor:default}
+:is(.crm-rich-toolbar,.crm-rich-footer) .crm-rich-button:focus-visible,.crm-rich-toolbar select:focus-visible,.crm-rich-toolbar input:focus-visible,.crm-rich-mentions button:focus-visible{outline:2px solid var(--crm-primary,#2f5fd0);outline-offset:2px}
+.crm-rich-advanced{display:flex;align-items:center;flex-wrap:wrap;gap:5px;border-top:1px solid var(--crm-border,#dbe4ef);padding-top:5px;margin-top:5px}
+.crm-rich-advanced>.crm-rich-group{gap:2px;padding-inline-end:5px;border-inline-end:1px solid var(--crm-border,#dbe4ef);min-height:32px}
+.crm-rich-advanced>.crm-rich-group:last-child{border:0;padding:0}
+.crm-rich-select{display:block;margin:0;min-width:0}
+.crm-rich-select>span,.crm-rich-color>span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.crm-rich-toolbar .crm-rich-select select{width:86px;height:32px;min-height:32px;padding:3px 24px 3px 6px;margin:0;border:1px solid var(--crm-border,#dbe4ef);border-radius:5px;background-color:var(--crm-surface,#fff);color:var(--crm-text,#29405f);font:13px Inter,sans-serif;box-shadow:none}
+.crm-rich-toolbar .crm-rich-select:first-child select{width:128px}
+.crm-rich-color{display:flex;align-items:center;margin:0}
+.crm-rich-toolbar .crm-rich-color input{appearance:none;box-sizing:border-box;width:32px;height:32px;min-height:32px;padding:4px;border:1px solid var(--crm-border,#dbe4ef);border-radius:5px;background:var(--crm-surface,#fff);cursor:pointer}
+.crm-rich-surface{min-height:140px!important;max-width:100%;overflow-wrap:anywhere;border:1px solid var(--crm-border,#dbe4ef)!important;border-top:0!important;border-radius:0 0 var(--crm-radius-sm,8px) var(--crm-radius-sm,8px)!important;padding:12px!important;background:var(--crm-surface,#fff);color:var(--crm-text,#29405f);font:14px/1.6 Inter,system-ui,sans-serif;box-sizing:border-box;outline:none!important}
+.crm-rich-field:focus-within>.crm-rich-toolbar,.crm-rich-field:focus-within>.crm-rich-surface,.crm-rich-field:focus-within>.crm-rich-footer{border-color:var(--crm-primary,#2f5fd0)!important}
+.crm-rich-help{display:block;font:11px/1.5 Inter,sans-serif;color:var(--crm-text-soft,#64748b);padding:5px 1px}
+.crm-rich-status{display:block;font:12px/1.5 Inter,sans-serif;color:var(--crm-text,#29405f);white-space:normal;margin:3px 0}
+.crm-rich-status:empty{display:none}
+.crm-rich-field [data-wys-input]{display:none}
+.crm-rich-field [contenteditable=false]{background:var(--crm-surface-muted,#f7f9fc)}
+.crm-rich-native.mce-tinymce{box-sizing:border-box;border-color:var(--crm-border,#dbe4ef);border-top:0;border-radius:0 0 8px 8px;box-shadow:none;overflow:hidden;width:100%!important}
+.crm-rich-toolbar[hidden],.crm-rich-advanced[hidden],.crm-rich-help[hidden],[data-rich-ui][hidden]{display:none!important}
+.crm-rich-mentions{position:fixed;z-index:200000;box-sizing:border-box;width:280px;max-width:calc(100vw - 16px);max-height:230px;overflow:auto;padding:5px;background:var(--crm-surface,#fff);color:var(--crm-text,#29405f);border:1px solid var(--crm-border,#dbe4ef);border-radius:8px;box-shadow:var(--crm-shadow-md,0 10px 26px #0f172a17);font:14px/1.4 Inter,sans-serif}
+.crm-rich-mentions button{display:block;text-align:left;width:100%;border:0;border-radius:5px;background:transparent;color:inherit;padding:8px;min-height:44px;cursor:pointer;white-space:normal}
+.crm-rich-mentions button[aria-selected=true]{background:var(--crm-primary-light,#edf3ff);color:var(--crm-primary,#2f5fd0)}
+.crm-rich-mentions strong,.crm-rich-mentions small{display:block}
+.crm-rich-mentions small{font-size:12px;color:var(--crm-text-soft,#64748b)}
+body .mce-window{max-width:calc(100vw - 16px);border:1px solid var(--crm-border,#dbe4ef);border-radius:8px;box-shadow:var(--crm-shadow-lg,0 18px 42px #0f172a1f)}
+body .mce-window,body .mce-window *,body .crm-rich-media{font-family:Inter,system-ui,sans-serif}
+body .mce-window .mce-window-head{border-color:var(--crm-border,#dbe4ef);padding:14px}
+body .mce-window .mce-title{font-size:15px;font-weight:700;color:var(--crm-text-strong,#1f3350)}
+body .mce-window .mce-primary{background:var(--crm-primary,#2f5fd0);border-color:var(--crm-primary,#2f5fd0);border-radius:5px}
+body .mce-window input{border-color:var(--crm-border,#dbe4ef);border-radius:5px}
+body .media-modal:has(.crm-rich-media){border-radius:10px;overflow:hidden}
+body .crm-rich-media .media-frame-title h1{font:700 18px Inter,sans-serif;color:var(--crm-text-strong,#1f3350)}
+body .crm-rich-media .button-primary{background:var(--crm-primary,#2f5fd0);border-color:var(--crm-primary,#2f5fd0);border-radius:5px;box-shadow:none}
+body .crm-rich-media .media-router .media-menu-item.active{color:var(--crm-primary,#2f5fd0);font-weight:700}
+@media(max-width:767px){:is(.crm-rich-toolbar,.crm-rich-footer) .crm-rich-button{width:44px;height:44px;min-height:44px}:is(.crm-rich-toolbar,.crm-rich-footer) .crm-rich-button--label{width:auto}.crm-rich-basic{gap:4px}.crm-rich-toolbar .crm-rich-select select{width:94px}.crm-rich-toolbar .crm-rich-select:first-child select{width:144px}.crm-rich-toolbar .crm-rich-color input{width:44px}.crm-rich-toolbar .crm-rich-select select,.crm-rich-toolbar .crm-rich-color input{min-height:44px;height:44px;font-size:16px}.crm-rich-surface{font-size:16px}.crm-rich-help{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.crm-rich-field *{transition:none!important;animation:none!important}}
+@media(max-width:767px){
+  body .mce-window{left:8px!important;right:8px!important;top:8vh!important;width:calc(100vw - 16px)!important;max-height:84vh;overflow-y:auto;box-sizing:border-box}
+  body .mce-window>.mce-container-body,body .mce-window .mce-form,body .mce-window .mce-form>.mce-container-body{position:static!important;width:100%!important;height:auto!important}
+  body .mce-window .mce-formitem{position:static!important;display:block;width:auto!important;height:auto!important;padding:7px 12px}
+  body .mce-window .mce-formitem>.mce-container-body{width:100%!important;height:auto!important}
+  body .mce-window .mce-formitem .mce-abs-layout-item{position:static!important;display:block;width:100%!important;height:auto!important;box-sizing:border-box}
+  body .mce-window .mce-formitem label{margin-bottom:5px;white-space:normal}
+  body .mce-window .mce-formitem input{width:100%!important;box-sizing:border-box;min-height:44px;font-size:16px}
+  body .mce-window .mce-formitem .mce-checkbox{min-height:32px;padding:8px 0}
+  body .mce-window .mce-foot{position:static!important;width:100%!important;height:auto!important;padding:8px 12px;box-sizing:border-box}
+  body .mce-window .mce-foot>.mce-container-body{display:flex!important;justify-content:flex-end;gap:8px;position:static!important;width:100%!important;height:auto!important}
+  body .mce-window .mce-foot .mce-btn{position:static!important;width:auto!important;height:auto!important}
+  body .mce-window .mce-foot button,body .mce-window .mce-formitem button{min-height:44px}
+}
+@media(max-width:767px){
+  body .mce-window{height:auto!important;overflow-x:hidden}
+  body .mce-window .mce-container-body{position:static!important;width:auto!important;height:auto!important;max-width:100%;box-sizing:border-box}
+  body .mce-window .mce-abs-layout-item{position:static!important;max-width:100%!important;box-sizing:border-box}
+  body .mce-window .mce-abs-end{display:none!important}
+  body .mce-window .mce-formitem .mce-combobox{width:100%!important}
+}

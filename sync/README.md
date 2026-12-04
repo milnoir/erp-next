@@ -38,6 +38,10 @@ The script only reads Triplan: it fetches, but never changes a Triplan checkout 
 1. **Mirror**: a verbatim copy of each listed Triplan file under `upstream/triplan/`. It is
    committed here, so `git diff -- upstream/triplan` after a sync shows exactly what changed in
    Triplan. Never edit it by hand.
+   - It is stored byte for byte (`upstream/triplan/** -text` in `.gitattributes`). Git control
+     files keep a `.mirror` suffix (`.gitignore.mirror`, `.gitattributes.mirror`): under their own
+     name, Git here would apply Triplan's rules to the mirror; Triplan's `.gitignore` ignores
+     `vendor/`, which once left CRM Next's vendor files out of ERP Next's commits.
    - It also holds the CRM Next bundle, its preview server and fixtures, which the
      [demo](../demo/README.md) runs unchanged; check the demo after a sync that changes them.
 2. **Copies**: kit files produced from Triplan files by placeholder rules, for example

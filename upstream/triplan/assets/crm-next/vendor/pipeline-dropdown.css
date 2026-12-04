@@ -1,0 +1,36 @@
+.crm-pipe-bar {display:flex; align-items:center; gap:5px; min-width:0; flex:1 1 auto; flex-wrap:wrap;}
+.crm-pipe-field {min-width:0; max-width:100%;}
+.crm-pipe-field[hidden] {display:none !important;}
+.crm-pipe-trigger, .crm-pipe-trash {display:inline-flex; align-items:center; justify-content:space-between; gap:8px; max-width:100%; min-height:32px; border:1px solid var(--crm-border,#d5dfeb); border-radius:var(--crm-radius-sm,7px); padding:4px 9px; color:var(--crm-text-strong,#263c52); background:var(--crm-surface,#fff); font:700 13px/1.3 Inter,system-ui,sans-serif; cursor:pointer;}
+.crm-pipe-trigger i {font-size:10px;}
+.crm-pipe-trigger [data-pipe-caption] {overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.crm-pipe-trigger:hover,.crm-pipe-trigger[aria-expanded="true"],.crm-pipe-trigger[data-selection]:not([data-selection=""]),.crm-pipe-trash:hover,.crm-pipe-trash[aria-pressed="true"] {background:var(--crm-primary-light,#edf3fe);border-color:var(--crm-primary);color:var(--crm-primary-dark);}
+.crm-pipe-trash[aria-pressed="true"] {background:#fff0ef;border-color:#d89a93;color:#8c342d;}
+.crm-pipe-menu {position:fixed;inset:auto;margin:0;width:max-content;min-width:min(220px,calc(100vw - 12px));max-width:calc(100vw - 12px);max-height:68vh;overflow-y:auto;overscroll-behavior:contain;padding:5px;border:1px solid var(--crm-border);border-radius:10px;background:var(--crm-surface,#fff);color:var(--crm-text-strong);box-shadow:0 8px 26px rgba(22,44,69,.18);}
+.crm-pipe-menu [role="menuitemradio"] {display:grid;grid-template-columns:8px 1fr auto;align-items:center;gap:10px;width:100%;min-height:32px;padding:5px 9px;border:0;border-radius:6px;background:transparent;color:inherit;text-align:left;font:600 13px/1.35 Inter,system-ui,sans-serif;cursor:pointer;}
+.crm-pipe-menu [role="menuitemradio"]:is(:hover,:focus-visible,[aria-checked="true"]) {background:var(--crm-primary-light,#edf3fe);color:var(--crm-primary-dark);}
+.crm-pipe-menu [role="menuitemradio"]:focus-visible,.crm-pipe-trigger:focus-visible,.crm-pipe-trash:focus-visible {outline:2px solid var(--crm-primary);outline-offset:-2px;}
+.crm-pipe-count {padding:1px 6px;border-radius:8px;background:var(--crm-surface-muted,#eef2f7);color:var(--crm-text-soft,#42566c);font-size:11px;font-variant-numeric:tabular-nums;}
+.crm-pipe-dot {width:8px;height:8px;border-radius:50%;background:var(--pipe-tone,#8292a5);}
+[data-pipe-value="pending"],[data-pipe-value="current"],[data-pipe-value="upcoming"] {--pipe-tone:var(--crm-primary,#375cba);}
+[data-pipe-value="confirmed"],[data-pipe-value="delivered"],[data-pipe-value="available"],[data-pipe-value="paid"] {--pipe-tone:var(--crm-success,#19855b);}
+[data-pipe-value="canceled"],[data-pipe-value="unavailable"],[data-pipe-value="no_answer"] {--pipe-tone:var(--crm-danger,#be4b4b);}
+[data-pipe-value="pending_validation"],[data-pipe-value="unpaid"] {--pipe-tone:#b67b13;}
+[data-pipe-value="refunded"] {--pipe-tone:#8662a5;}
+@media(prefers-reduced-motion:no-preference){.crm-pipe-trigger,.crm-pipe-trash,.crm-pipe-menu button{transition:background-color 160ms,color 160ms,border-color 160ms;}}
+@media(max-width:767px),(pointer:coarse){.crm-pipe-trigger,.crm-pipe-trash,.crm-pipe-menu [role="menuitemradio"]{min-height:44px;}}
+@media(max-width:767px){
+  .crm-pipe-bar {order:2;flex:1 0 100%;width:100%;gap:4px;padding:2px 0;}
+  .crm-pipe-field {flex:1 1 0;}
+  .crm-pipe-trigger {width:100%;gap:4px;padding-inline:7px;}
+  .crm-mobile-leads-toolbar .crm-mobile-leads-filter-wrap {margin-inline-start:auto;}
+}
+
+
+[data-lead-pipeline] .crm-pipe-menu button {grid-template-columns:1fr auto;}
+[data-lead-pipeline] .crm-pipe-dot {display:none;}
+[data-lead-pipeline] .crm-pipe-menu [data-pipe-label], [data-lead-pipeline] .crm-pipe-trigger .status-cell {padding:2px 7px;text-align:left;}
+[data-lead-pipeline] [data-pipe-field="status"] [data-pipe-caption] {white-space:normal;overflow-wrap:anywhere;}
+/* Override the legacy status badge's important colors and size for this longer filter label. */
+[data-lead-pipeline] .status-cell.confirmed {background:var(--crm-success-soft) !important;color:var(--crm-text-strong) !important;font-size:inherit !important;}
+.crm-pipe-trigger:disabled {opacity:.55;cursor:default;}

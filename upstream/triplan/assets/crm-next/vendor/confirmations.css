@@ -1,0 +1,28 @@
+dialog.crm-confirm.crm-confirm {
+  position: fixed; inset: 0 0 auto; margin: 0 auto; box-sizing: border-box;
+  width: min(900px, 100%); max-width: 100%; max-height: 90dvh; overflow: auto;
+  padding: 26px 30px 24px; border: 0; border-radius: 0 0 18px 18px;
+  background: #fff; color: #26343b; box-shadow: 0 12px 24px #18273538;
+  font-family: Inter, sans-serif; text-align: left;
+}
+dialog.crm-confirm::backdrop { background: rgb(30 41 52 / 38%); }
+dialog.crm-confirm[open] { animation: crm-confirm-enter 180ms ease-out; }
+dialog.crm-confirm :is(h2,h3,h4,h5) { margin: 0 0 16px; font: 600 20px/1.4 Poppins, sans-serif; overflow-wrap: anywhere; }
+dialog.crm-confirm p { white-space: pre-line; overflow-wrap: anywhere; }
+dialog.crm-confirm .crm-confirm__note { display: block; width: fit-content; max-width: 100%; padding: 7px 12px; border: 1px solid #f1ebcb; border-radius: 6px; background: #fffdec; color: #5c5d51; font-size: 14px; line-height: 1.5; margin: 0 0 18px; }
+dialog.crm-confirm .crm-confirm__content { margin-block: 14px; }
+dialog.crm-confirm :is(.crm-confirm__actions,.crm-eval-links,.crm-whatsapp-template-delete__actions) { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 28px; }
+dialog.crm-confirm button { min-height: 38px; padding: 7px 16px; border: 1px solid #d4dce6; border-radius: 7px; background: #f8f9fc; color: #344454; font: 700 14px/1.4 Inter, sans-serif; cursor: pointer; box-shadow: none; margin-bottom: 0; }
+dialog.crm-confirm button.crm-confirm__accept { background: var(--crm-dark, #29525d); border-color: var(--crm-dark, #29525d); color: #fff; }
+dialog.crm-confirm :is(button.is-danger,button.btn-danger) { background: #df2444; border-color: #df2444; color: #fff; }
+dialog.crm-confirm button:hover { filter: brightness(.97); }
+dialog.crm-confirm button:disabled { opacity: .5; cursor: not-allowed; }
+dialog.crm-confirm :focus-visible { outline: 3px solid #40a1b7; outline-offset: 3px; }
+@keyframes crm-confirm-enter { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 575px) { dialog.crm-confirm.crm-confirm { padding: 20px 18px; } dialog.crm-confirm :is(h2,h3,h4,h5) { font-size: 17px; } }
+@media (pointer: coarse) { dialog.crm-confirm button { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { dialog.crm-confirm[open] { animation: none; } }
+@media (max-width: 575px) {
+  dialog.crm-confirm .crm-confirm__actions--choices { flex-direction: column; }
+  dialog.crm-confirm .crm-confirm__actions--choices button { width: 100%; min-height: 44px; white-space: normal; }
+}

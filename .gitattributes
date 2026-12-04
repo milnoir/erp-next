@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.woff2 binary
 *.svg text
+
+# The Triplan mirror is stored byte for byte: no line-ending normalisation.
+upstream/triplan/** -text

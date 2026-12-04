@@ -167,7 +167,7 @@
   "repository": "milnoir/triplan-crm",
   "branch": "develop",
   "commit": "69a3e72ead9c7c995d13a1ce97ab157f3300294c",
-  "syncedAt": "2026-12-04T15:20:36.021Z",
+  "syncedAt": "2026-12-04T15:32:29.581Z",
   "mirror": {
     ".agents/skills/triplan-caveman/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     ".agents/skills/triplan-caveman/LICENSE-MIT": "5eb826cd03151bcc7cce3f80d40e87733237fedfc6c36d6908aca5fd650a0bdb",

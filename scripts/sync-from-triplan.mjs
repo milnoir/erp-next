@@ -108,14 +108,23 @@ const walk = (dir) => existsSync(dir)
   : [];
 
 // 2. Mirror: a verbatim copy of every Triplan file the kit depends on.
+// Git control files keep a ".mirror" suffix: under their own name, Git here would apply Triplan's
+// rules to the mirror (Triplan's ".gitignore" ignores "vendor/", which dropped CRM Next's vendor files).
+const CONTROL_FILES = new Set(['.gitignore', '.gitattributes', '.gitmodules']);
+const MIRROR_SUFFIX = '.mirror';
+const baseName = (path) => path.split('/').pop();
+const mirrorName = (path) => CONTROL_FILES.has(baseName(path)) ? path + MIRROR_SUFFIX : path;
+const sourceName = (path) => path.endsWith(MIRROR_SUFFIX) && CONTROL_FILES.has(baseName(path.slice(0, -MIRROR_SUFFIX.length)))
+  ? path.slice(0, -MIRROR_SUFFIX.length) : path;
 const mirrorHashes = {};
 for (const path of mirrored) {
   mirrorHashes[path] = sha(blob(path));
-  writeIfChanged(posix(join('upstream', 'triplan', path)), blob(path), changes.mirror);
+  writeIfChanged(posix(join('upstream', 'triplan', mirrorName(path))), blob(path), changes.mirror);
 }
 for (const file of walk(mirrorRoot)) {
-  const path = posix(relative(mirrorRoot, file));
-  if (mirrorHashes[path]) continue;
+  const actual = posix(relative(mirrorRoot, file));
+  const path = sourceName(actual);
+  if (mirrorHashes[path] && mirrorName(path) === actual) continue;
   changes.removed.push(`upstream/triplan/${path}`);
   if (!check) rmSync(file);
 }
@@ -180,7 +189,8 @@ if (stale.length) {
     const why = item.missing ? 'missing' : `Triplan changed ${item.changed.join(', ')}`;
     console.log(`  - ${item.kit}: ${why}`);
   }
-  console.log('  See what changed with: git diff -- upstream/triplan/<source>, adapt the kit file,');
+  console.log('  See what changed with: git diff -- upstream/triplan/<source> (.gitignore and other Git control');
+  console.log(`  files carry a "${MIRROR_SUFFIX}" suffix there), adapt the kit file,`);
   console.log('  then run: node scripts/sync-from-triplan.mjs --reconciled <kit file>');
 }
 const upToDate = !changes.mirror.length && !changes.kit.length && !changes.removed.length;
