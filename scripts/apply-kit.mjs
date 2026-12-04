@@ -29,8 +29,10 @@ const missing = Object.keys(placeholders).filter((key) => typeof values[key] !==
 if (missing.length) fail(`Missing values: ${missing.join(', ')}`);
 if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(values.PROJECT_SLUG)) fail('PROJECT_SLUG must be lower-case words joined by hyphens.');
 
-// Our placeholders are {{UPPER_SNAKE}} with no spaces; GitHub Actions expressions (${{ … }}) are left alone.
-const placeholder = /(?<!\$)\{\{([A-Z][A-Z0-9_]*)\}\}/g;
+// Our placeholders are {{UPPER_SNAKE}} with no spaces, so GitHub Actions expressions (${{ github.x }},
+// ${{ !cancelled() }}) never match. A "$" before one is filled too: Codex skill mentions read
+// "$triplan-crm-ui" in Triplan, hence "${{PROJECT_SLUG}}-crm-ui" in the kit.
+const placeholder = /\{\{([A-Z][A-Z0-9_]*)\}\}/g;
 const fill = (text) => text.replace(placeholder, (match, key) => (key in values ? values[key] : match));
 const walk = (dir) => readdirSync(dir, { withFileTypes: true })
   .flatMap((entry) => entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
