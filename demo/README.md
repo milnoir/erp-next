@@ -26,7 +26,10 @@ The demo does not copy or re-implement CRM Next. [`serve.py`](serve.py) runs Tri
 server from the mirror (`upstream/triplan/assets/crm-next/`, `upstream/triplan/scripts/`), and only
 changes presentation on the way out:
 
-- [`neutral.css`](neutral.css), loaded last, replaces the colour tokens and the logo;
+- [`neutral.css`](neutral.css), loaded last, replaces the colour tokens and the logo, and hides
+  the sidebar menu until CRM Next has drawn the demo menu (the bundle's markup holds Triplan's
+  own menu until its last script runs);
+- the page heading gets the demo title in the markup, so it never shows « Leads » while loading;
 - hard-coded teal and navy in the bundle's stylesheets and scripts become greys of the same
   lightness;
 - the page configuration gets the demo navigation, user, titles and create menu;

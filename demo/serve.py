@@ -14,6 +14,7 @@ Local only (127.0.0.1); every change lives in memory and is lost when the server
 import argparse
 import colorsys
 from copy import deepcopy
+from html import escape
 import io
 import importlib.util
 import json
@@ -94,6 +95,7 @@ MARKUP = [
 ]
 LOCAL_HOST = re.compile(r'(localhost|127\.0\.0\.1)(:\d{1,5})?')
 CONFIG = re.compile(r'(window\.TriplanNextConfig=)(\{.*?\})(;try\{)', re.S)
+PAGE_TITLE = re.compile(r'(<h1 class="page-title">)[^<]*(</h1>)')
 warned = set()
 
 
@@ -131,6 +133,11 @@ def demo_document(html, origin=None):
         html = html[:match.start(2)] + payload + html[match.end(2):]
         if old_title:  # the page heading rendered into the markup
             html = html.replace('>' + old_title + '<', '>' + config['route']['title'] + '<')
+        title = config.get('route', {}).get('title')
+        if isinstance(title, str):  # the bundle's heading says « Leads » until app.js writes the title
+            html, count = PAGE_TITLE.subn(lambda match: match.group(1) + escape(title) + match.group(2), html, count=1)
+            if not count:
+                warn(f'markup pattern no longer matches: {PAGE_TITLE.pattern}')
     else:
         warn('the page configuration was not found; navigation and wording stay as in Triplan')
     for pattern, replacement in MARKUP:

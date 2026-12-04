@@ -15,10 +15,13 @@ session; history belongs in Git and ROADMAP.md, not here.
   kickoff.
 - `npm start` runs the unbranded demo of the real CRM Next on <http://127.0.0.1:5190/>
   ([demo/README.md](../demo/README.md)). It was checked at 375, 768, 1024 and 1440 px in light
-  and dark mode.
-- The mirror is at Triplan `69a3e72`. Triplan's `develop` has moved on (`afc3e56`, phase 2
-  step 3, #1028). Sync only when the owner asks ("sync ERP Next"), then open the demo and read
-  the server output for `demo: …` warnings.
+  and dark mode. It now hides Triplan's hard-coded menu and « Leads » heading while the page
+  loads. It works at `localhost` too; if port 5190 is taken (for example by an older demo
+  server), the browser pane starts it on 5191.
+- The mirror is at Triplan `69a3e72`. Triplan's `develop` has moved on (`21dd57f`: #1028, phase 2
+  step 3, and #1029, the task-type editor). A sync was started and stopped at the owner's request
+  on 2026-12-04, and rolled back. Sync only when the owner asks ("sync ERP Next"), then open the
+  demo and read the server output for `demo: …` warnings.
 - The mirror is stored byte for byte, and Git control files carry a `.mirror` suffix
   ([sync/README.md](../sync/README.md)). A fresh clone was checked against Triplan: all 349
   mirrored files match.
@@ -31,6 +34,8 @@ session; history belongs in Git and ROADMAP.md, not here.
 - Three findings from the demo were sent to that session: the menu editor's hard-coded brand,
   the preview's `127.0.0.1` base URL, and an `--on-accent` token. They are also listed in
   ROADMAP.md, "Current state". Check whether they landed before relying on them.
+- A fourth finding, listed there too, has not been sent: `index.html` hard-codes Triplan's menu
+  and « Leads » heading until `app.js` draws them.
 
 ### Related projects
 

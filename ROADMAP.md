@@ -39,13 +39,16 @@ change.
   (#1022) and the hooks and transport files (#1026) are merged.
 - Since 2026-12-04, `demo/` shows the real CRM Next with synthetic data and a neutral look
   (`npm start`). It runs Triplan's preview server from the mirror unchanged and only restyles and
-  relabels on the way out. Building it showed three points for phase 2:
+  relabels on the way out. Building it showed four points for phase 2:
   - `menu-editor.js` hard-codes the « triplan. » brand in its preview: take it from configuration
     with the other brand text;
   - the preview server builds `baseUrl` from `127.0.0.1`, so a page opened at `localhost` drops
     every menu link (CRM Next only follows same-origin links);
   - in light mode, text on the accent colour is hard-coded dark (`.primary`, date picker); a
-    project with a dark accent needs an `--on-accent` token.
+    project with a dark accent needs an `--on-accent` token;
+  - `index.html` hard-codes Triplan's menu (leads, editions, destinations…) and a « Leads »
+    heading, shown until `app.js`, the last script, draws them from configuration: the core's
+    markup should start with an empty menu and a neutral heading.
 
 ## Phases
 
