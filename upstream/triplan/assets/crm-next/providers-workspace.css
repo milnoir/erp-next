@@ -1,0 +1,66 @@
+/* Provider record (#645). Reads reuse the destination record classes from destinations-workspace.css. */
+.provider-workspace { min-width:0; }
+.provider-workspace .destination-identity { margin-bottom:var(--space-3,12px); }
+.provider-workspace :is([data-provider-block="pricing"],[data-provider-block="contacts"]) { --block-span:all; }
+#record-pane[data-workspace-mode="wide"] .provider-details > :is([data-provider-section="pricing"],[data-provider-section="contacts"]) { grid-column:1/-1; }
+.provider-subtitle { margin:16px 0 8px; font-size:13px; }
+.provider-product-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px 20px; margin-top:12px; }
+.provider-product-groups h4 { display:flex; align-items:center; gap:6px; margin:0 0 6px; font-size:13px; }
+.provider-product-groups .count { color:var(--muted); font-weight:500; font-size:12px; }
+.provider-subtitle + .provider-product-groups { margin-top:0; }
+.provider-workspace .destination-table-scroll { margin-top:12px; }
+.provider-workspace td.provider-condition { min-width:220px; white-space:normal; overflow-wrap:anywhere; }
+/* Long destination, product and contact names wrap, so capacity and price stay in view in a narrow pane. */
+.provider-workspace .destination-table-scroll table { min-width:0; }
+.provider-workspace .destination-table-scroll td:first-child { min-width:160px; white-space:normal; overflow-wrap:anywhere; }
+.provider-multiline { white-space:pre-line; }
+.provider-files { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.provider-files li { display:flex; align-items:center; gap:8px; min-width:0; font-size:13px; }
+.provider-files li > i { flex:none; color:var(--muted); }
+.provider-files a { min-width:0; overflow-wrap:anywhere; }
+.provider-files span { flex:none; margin-inline-start:auto; color:var(--muted); font-size:12px; }
+.provider-comment-count { margin:0; color:var(--muted); font-size:13px; }
+/* Section editors (#645, part 2): identity, convention with its files, linked contacts. */
+.provider-author .field-hint { margin:0; color:var(--muted); font-size:12px; }
+.provider-author .field-hint:empty { display:none; }
+.provider-file-editor { display:grid; gap:8px; min-width:0; }
+.provider-file-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.provider-file-head h4 { margin:0; font-size:13px; }
+.provider-file-head .count { color:var(--muted); font-size:12px; }
+.provider-file-list li > span { display:grid; flex:1; min-width:0; margin:0; color:inherit; font-size:13px; }
+.provider-file-list li strong { overflow-wrap:anywhere; font-weight:500; }
+.provider-file-list li small { color:var(--muted); font-size:12px; }
+.provider-file-list .icon-button { flex:none; }
+.provider-file-add { justify-self:start; cursor:pointer; }
+.provider-file-add:focus-within { outline:3px solid #147782; outline-offset:3px; }
+.provider-contact-list { display:grid; gap:8px; min-width:0; container:provider-contacts / inline-size; }
+.provider-contact-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,220px) auto; align-items:end; gap:8px 12px; min-width:0; padding:8px 0; border-bottom:1px solid var(--border); }
+.provider-contact-row:last-child { border-bottom:0; }
+.provider-contact-name { display:grid; align-self:center; min-width:0; font-size:13px; }
+.provider-contact-name strong,.provider-contact-result strong { overflow-wrap:anywhere; font-weight:600; }
+.provider-contact-name small,.provider-contact-result small { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.provider-contact-row .field { min-width:0; margin:0; }
+.provider-contact-add { display:flex; flex-wrap:wrap; align-items:end; gap:8px 12px; }
+.provider-contact-add .field { flex:1 1 220px; min-width:0; margin:0; }
+.provider-contact-results { display:grid; gap:4px; max-height:320px; margin:0; padding:0; overflow:auto; list-style:none; overscroll-behavior:contain; }
+.provider-contact-results:empty { display:none; }
+.provider-contact-result { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:44px; padding:6px 10px; border:1px solid var(--border); border-radius:8px; background:transparent; color:inherit; text-align:start; cursor:pointer; transition:background-color 160ms ease,border-color 160ms ease; }
+.provider-contact-result > span:first-child { display:grid; min-width:0; }
+.provider-contact-result:hover:not(:disabled) { background:var(--surface-muted,rgba(0,0,0,.03)); border-color:var(--accent-ink); }
+.provider-contact-result:disabled { cursor:default; opacity:.65; }
+.provider-contact-result-action { flex:none; color:var(--accent-ink); font-size:12px; font-weight:600; }
+.provider-comments { min-width:0; }
+/* A narrow record pane stacks the role under the contact name, whatever the window width. */
+@container provider-contacts (max-width:420px) { .provider-contact-row { grid-template-columns:minmax(0,1fr) auto; } .provider-contact-row .field { grid-column:1/-1; grid-row:2; } }
+.provider-legacy-notes .destination-rich-read { font-size:13px; }
+@media(prefers-reduced-motion:reduce){.provider-contact-result { transition:none; }}
+/* An active row has no badge: the list keeps the same rhythm as the other catalogues. */
+.provider-list-row .destination-list-actions:empty { display:none; }
+@media(max-width:767px){.provider-workspace .destination-live-sections { grid-template-columns:minmax(0,1fr); }.provider-workspace .destination-live-section { grid-column:auto; }.provider-files li { min-height:44px; }.provider-workspace td.provider-condition { min-width:150px; }}
+/* Applicability and pricing editors (#645 part 2b): the classic modules, with the CRM Next switch. */
+.provider-author .crm-pricing { margin:0; }
+.provider-author .crm-pricing-capacities { margin-bottom:0; }
+.provider-author :is(.crm-pricing,.crm-pricing-capacities,.crm-applicability) input.crm-toggle[role=switch] { width:36px; height:20px; min-width:36px; border:0; background:#7b8e9c; }
+.provider-author :is(.crm-pricing,.crm-pricing-capacities,.crm-applicability) input.crm-toggle[role=switch]:checked { background:#278895; }
+.provider-author :is(.crm-pricing,.crm-pricing-capacities,.crm-applicability) input.crm-toggle[role=switch]::after { width:16px; height:16px; top:50%; left:2px; margin-top:-8px; transform:translateX(var(--toggle-x)); }
+@media(prefers-reduced-motion:no-preference){.provider-author :is(.crm-pricing,.crm-pricing-capacities,.crm-applicability) input.crm-toggle[role=switch]::after { transition:transform 160ms ease-out; }}

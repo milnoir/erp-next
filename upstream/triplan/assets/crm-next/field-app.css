@@ -1,0 +1,225 @@
+/* « Terrain » (#830): phone-first single column on the shared cards, badges, facts and buttons. */
+.field-app { display:flex; flex-direction:column; gap:var(--workspace-gap); width:100%; max-width:860px; margin:0 auto; padding-bottom:24px; }
+.field-bar { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:8px; padding:8px 0; background:var(--canvas); }
+.field-bar-title { min-width:0; flex:1; }
+.field-bar-title h2 { margin:0; font-size:16px; line-height:1.3; overflow-wrap:anywhere; }
+.field-bar-title span { display:block; color:var(--muted); font-size:12px; line-height:1.4; }
+.field-bar-title span:empty { display:none; }
+.field-bar .icon-button { width:44px; height:44px; }
+.field-sync { display:inline-flex; align-items:center; gap:6px; max-width:48%; margin:0; padding:6px 9px; border-radius:20px; font-size:var(--type-meta); font-weight:600; line-height:1.3; background:var(--field); color:var(--muted); }
+.field-sync span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.field-sync[data-tone="pending"] { background:var(--warning-surface,#fbf1e4); color:var(--warning); }
+.field-sync[data-tone="offline"] { background:var(--field); color:var(--text); }
+.field-sync[data-tone="danger"] { background:var(--danger-surface,#fdecea); color:var(--danger); }
+.field-sync[data-tone="ok"] i { color:var(--success); }
+.field-body { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
+.field-freshness { display:flex; align-items:center; gap:8px; margin:0; padding:10px 12px; border-radius:var(--control-radius); background:var(--field); color:var(--muted); font-size:12px; line-height:1.4; }
+.field-loading { display:grid; gap:12px; padding:16px; border-radius:var(--radius); background:var(--surface); }
+.field-loading .skeleton-bar { height:44px; border-radius:var(--control-radius); }
+.field-section { min-width:0; }
+.field-section h3,.field-past summary h3 { display:flex; align-items:center; gap:6px; margin:4px 0 8px; font-size:13px; }
+.field-section h3 span,.field-card h3 span { color:var(--muted); font-weight:500; }
+.field-past summary { display:flex; align-items:center; min-height:44px; cursor:pointer; list-style:none; }
+.field-past summary::-webkit-details-marker { display:none; }
+.field-past summary::after { content:"\f078"; margin-left:8px; color:var(--muted); font:900 11px "Font Awesome 7 Free","Font Awesome 6 Free","Font Awesome 5 Free"; }
+.field-past[open] summary::after { content:"\f077"; }
+.field-trips,.field-rows,.field-day ol { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.field-trip { display:flex; align-items:center; gap:12px; width:100%; min-height:64px; border:1px solid transparent; color:var(--text); text-align:left; cursor:pointer; }
+.field-trip:hover { border-color:var(--border); }
+.field-trip:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.field-trip>i { color:var(--muted); }
+.field-trip-main { display:grid; gap:3px; min-width:0; flex:1; }
+.field-trip-main strong { font-size:14px; overflow-wrap:anywhere; }
+.field-trip-main span,.field-trip-meta>span:first-child { color:var(--muted); font-size:12px; }
+.field-trip-meta { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; max-width:55%; }
+.field-offline-ready { color:var(--success); font-size:12px; }
+.field-empty { background:var(--surface); border-radius:var(--radius); max-width:none; }
+.field-facts { padding:14px 16px; border-radius:var(--radius); background:var(--surface); }
+.field-changes { padding:12px 14px; border:1px solid var(--warning-border,#e3cfaa); border-radius:var(--radius); background:var(--warning-surface,#fffaf0); }
+.field-changes h3 { display:flex; align-items:center; gap:8px; margin:0 0 6px; font-size:13px; }
+.field-changes ul { margin:0 0 10px; padding-left:20px; font-size:13px; line-height:1.5; }
+.field-outbox:empty { display:none; }
+.field-outbox p { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0; padding:8px 12px; border-radius:var(--control-radius); background:var(--field); font-size:12px; line-height:1.4; }
+.field-outbox p+p { margin-top:6px; }
+.field-outbox .field-refused { background:var(--danger-surface,#fdecea); color:var(--danger); }
+.field-outbox .text-button { min-height:44px; padding:0 4px; margin:-8px 0 -8px auto; font-weight:700; text-decoration:underline; }
+.field-card h3 { display:flex; align-items:center; gap:6px; margin:0 0 10px; font-size:14px; }
+.field-none { margin:0; color:var(--muted); font-size:13px; }
+.field-notes { margin:0; font-size:13px; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
+.field-day+.field-day { margin-top:14px; }
+.field-day h4 { margin:0 0 6px; color:var(--muted); font-size:var(--type-ui); text-transform:uppercase; letter-spacing:.03em; }
+.field-day li,.field-rows li { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 0; border-bottom:1px solid var(--border); }
+.field-day li:last-child,.field-rows li:last-child { border-bottom:0; }
+.field-time { flex:0 0 52px; font-weight:700; font-size:13px; font-variant-numeric:tabular-nums; }
+.field-step,.field-row-main { display:grid; gap:2px; min-width:0; flex:1; font-size:13px; line-height:1.4; }
+.field-step span,.field-row-main>span { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.field-row-main strong { overflow-wrap:anywhere; }
+.field-row-main .badge { margin-left:4px; vertical-align:1px; }
+.field-row-main .field-money { color:var(--text); font-variant-numeric:tabular-nums; }
+.field-money b { font-weight:600; }
+.field-money b.is-due { color:var(--warning); }
+.field-money b.is-settled { display:inline-flex; align-items:center; gap:4px; color:var(--success); }
+.field-rows .icon-button,.field-day .icon-button { width:44px; height:44px; color:var(--accent-ink); }
+.field-call { background:var(--accent-soft); }
+/* Departure check-in (#831): one tap per traveller, grouped by departure point. */
+.field-presence { margin:0 0 2px; font-size:14px; }
+.field-presence strong { font-size:18px; font-variant-numeric:tabular-nums; }
+.field-presence-left { display:flex; align-items:center; gap:6px; margin:0 0 12px; color:var(--muted); font-size:13px; }
+.field-presence-left.is-done { color:var(--success); font-weight:600; }
+.field-arrived { color:var(--success); }
+.field-checkin,.field-check-list { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
+.field-checkin-tools { display:grid; gap:8px; }
+.field-search { display:flex; align-items:center; gap:8px; min-height:44px; padding:0 12px; border:1px solid var(--control-border); border-radius:var(--control-radius); background:var(--surface); color:var(--muted); }
+.field-search:focus-within { outline:2px solid var(--accent); outline-offset:1px; }
+.field-search input { flex:1; min-width:0; min-height:42px; border:0; background:transparent; color:var(--text); font-size:16px; outline:none; }
+.field-filters { display:flex; flex-wrap:wrap; gap:6px; }
+.field-filters .chip { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 14px; background:var(--surface); color:var(--text); cursor:pointer; }
+.field-filters .chip[aria-pressed="true"] { background:var(--nav); border-color:var(--nav); color:#fff; }
+.field-filters .chip:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.field-filters .chip span { font-variant-numeric:tabular-nums; opacity:.8; }
+.field-locked { margin:0; padding:10px 12px; border-radius:var(--control-radius); background:var(--field); color:var(--muted); font-size:13px; }
+.field-check-group { padding:12px 14px; border-radius:var(--radius); background:var(--surface); }
+.field-check-group h3 { display:flex; align-items:center; gap:6px; margin:0 0 4px; font-size:13px; overflow-wrap:anywhere; }
+.field-check-group h3 i,.field-check-group h3 span { color:var(--muted); font-weight:500; }
+.field-check { flex:0 0 48px; display:inline-grid; place-items:center; width:48px; height:48px; margin-left:-8px; border:0; border-radius:50%; background:transparent; color:var(--control-border); font-size:26px; cursor:pointer; transition:color 160ms ease-out,transform 160ms ease-out; }
+.field-check:active { transform:scale(.92); }
+.field-check[aria-pressed="true"] { color:var(--success); }
+/* The outline icon style is not loaded: an empty ring says « to check », unlike a filled dot. */
+.field-check-ring { display:block; width:24px; height:24px; border:2px solid var(--control-border); border-radius:50%; }
+.field-check:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.field-check:disabled { cursor:not-allowed; opacity:.55; }
+.field-row-main .field-check-wait { display:inline-flex; align-items:center; gap:4px; color:var(--warning); }
+/* Calls before the trip (#836): the client filters sit inside their group. */
+[data-field-prep] .field-filters { margin:8px 0 4px; }
+[data-field-prep] .field-check-group h3:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.field-rows .whatsapp-action { color:var(--success); }
+.field-undo { position:sticky; bottom:8px; z-index:3; display:flex; align-items:center; gap:8px; padding:2px 4px 2px 14px; border-radius:var(--control-radius); background:var(--nav); color:#fff; font-size:13px; box-shadow:0 4px 16px #182f4224; }
+.field-undo[hidden] { display:none; }
+.field-undo span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.field-undo .text-button { min-height:44px; padding:0 12px; color:#fff; font-weight:700; text-decoration:underline; }
+/* Programme and consignes (#832): the step under way first, each consigne ticked in one tap. */
+.field-now-when { margin:0; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.field-now-step { margin:2px 0 0; font-size:16px; font-weight:700; line-height:1.35; overflow-wrap:anywhere; }
+.field-now-note { margin:4px 0 0; color:var(--muted); font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
+.field-now-maps { margin-top:12px; color:inherit; text-decoration:none; }
+.field-now-next { margin:10px 0 0; padding-top:10px; border-top:1px solid var(--border); color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+.field-consignes { display:grid; gap:2px; margin:6px 0 0; padding:0; list-style:none; }
+.field-card[data-field-block="maintenant"] .field-consignes { margin-top:10px; }
+.field-day .field-consignes li { display:block; min-height:0; padding:0; border:0; }
+.field-day li:has(.field-consignes) { align-items:flex-start; }
+.field-consigne { display:flex; align-items:center; gap:10px; width:calc(100% + 6px); min-height:44px; margin-left:-6px; padding:4px 6px; border:0; border-radius:var(--control-radius); background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer; transition:background-color 160ms ease-out; }
+.field-consigne:hover { background:var(--field); }
+.field-consigne:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.field-consigne > i { flex:0 0 24px; color:var(--success); font-size:22px; text-align:center; }
+.field-consigne .field-check-ring { flex:0 0 22px; width:22px; height:22px; margin-inline:1px; }
+.field-consigne:disabled { cursor:default; opacity:.6; }
+.field-consigne-text,.field-step .field-consigne-text { display:grid; gap:2px; min-width:0; color:var(--text); font-size:13px; line-height:1.4; overflow-wrap:anywhere; }
+.field-consigne.is-done .field-consigne-text { color:var(--muted); }
+.field-consigne-text small { display:inline-flex; align-items:center; gap:4px; color:var(--warning); font-size:11px; }
+.field-day li.is-current { margin:2px -8px; padding:8px; border:1px solid var(--accent); border-radius:var(--control-radius); background:var(--accent-soft); }
+.field-step .field-now-badge { justify-self:start; padding:1px 8px; border-radius:20px; background:var(--accent); color:#fff; font-size:11px; font-weight:700; }
+/* Cash collected from clients (#833): a client sheet with the balance, one form and the payments. */
+.field-row-open { display:flex; align-items:center; gap:10px; flex:1; min-width:0; min-height:44px; margin:-6px 0; padding:6px 0; border:0; border-radius:var(--control-radius); background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.field-row-open>i { color:var(--muted); font-size:12px; }
+.field-row-open:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.field-cash-count { margin-bottom:12px; }
+.field-client { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
+.field-cash-facts dd { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; }
+.field-cash-facts dd.is-due { color:var(--warning); }
+.field-cash-wait { display:flex; align-items:center; gap:6px; margin:10px 0 0; color:var(--warning); font-size:12px; line-height:1.4; }
+.field-client-contact { display:flex; gap:8px; margin-top:10px; }
+.field-client-contact:empty { display:none; }
+.field-client-contact .icon-button { width:44px; height:44px; color:var(--accent-ink); }
+.field-client-contact .whatsapp-action { color:var(--success); }
+.field-cash-form,.field-cancel { display:grid; gap:12px; }
+.field-cash-form[hidden] { display:none; }
+.field-cash-form .field,.field-cancel .field { color:var(--text); font-size:13px; font-weight:600; }
+.field-cash-form .field input,.field-cancel .field input { min-height:44px; font-size:16px; font-weight:400; }
+.field-cash-form .field input[name="montant"] { font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; }
+.field-cash-form .field input[aria-invalid="true"],.field-cancel .field input[aria-invalid="true"] { border-color:var(--danger); }
+.field-fill { justify-self:start; min-height:44px; margin-top:-4px; border-color:transparent; background:var(--accent-soft); color:var(--accent-ink); font-weight:600; cursor:pointer; }
+.field-fill[hidden] { display:none; }
+.field-fill:focus-visible,.field-reasons .chip:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.field-choice { min-width:0; margin:0; padding:0; border:0; }
+.field-choice legend { margin-bottom:6px; padding:0; font-size:13px; font-weight:600; }
+.field-choice div { display:flex; flex-wrap:wrap; gap:6px; }
+.field-option { position:relative; display:inline-flex; }
+.field-option input { position:absolute; width:1px; height:1px; opacity:0; }
+.field-option span { display:inline-flex; align-items:center; min-height:44px; padding:0 14px; border:1px solid var(--border); border-radius:20px; background:var(--surface); font-size:13px; cursor:pointer; transition:background-color 160ms ease-out,border-color 160ms ease-out; }
+.field-option input:checked+span { border-color:var(--nav); background:var(--nav); color:#fff; font-weight:600; }
+.field-option input:focus-visible+span { outline:2px solid var(--accent); outline-offset:2px; }
+.field-cash-form .field-hint { margin:-6px 0 0; color:var(--muted); font-size:12px; }
+.field-cash-error { margin:0; color:var(--danger); font-size:13px; font-weight:600; }
+.field-cash-error[hidden] { display:none; }
+.field-card h3[tabindex="-1"]:focus,.field-bar-title h2[tabindex="-1"]:focus { outline:none; }
+.field-payments { display:grid; margin:0; padding:0; list-style:none; }
+.field-payment { padding:8px 0; border-bottom:1px solid var(--border); }
+.field-payment:last-child { border-bottom:0; }
+.field-payment-line { display:flex; align-items:center; gap:10px; }
+.field-payment strong { font-size:14px; font-variant-numeric:tabular-nums; }
+.field-payment.is-void strong { color:var(--muted); text-decoration:line-through; }
+.field-row-main .field-void-reason { display:inline-flex; align-items:center; gap:4px; color:var(--danger); }
+.field-cancel { margin-top:10px; padding:12px; border-radius:var(--control-radius); background:var(--field); }
+.field-reasons { display:flex; flex-wrap:wrap; gap:6px; }
+.field-reasons .chip { min-height:44px; background:var(--surface); color:var(--text); cursor:pointer; }
+.field-cancel-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+.field-cancel .button.is-danger { border-color:var(--danger-border); background:var(--danger-surface); color:var(--danger); }
+/* Activities (#834): one entry ticks several clients; names to tap; a provider's price per person. */
+.field-activity-form [hidden],.field-activity-add[hidden] { display:none; }
+.field-activity-form .field select { min-height:44px; font-size:16px; font-weight:400; }
+.field-pick { min-width:0; margin:0; padding:0; border:0; }
+.field-pick legend span { color:var(--muted); font-weight:500; }
+.field-pick .field-pick-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:4px; }
+.field-pick-tools .field-search { flex:1 1 200px; }
+.field-pick-tools .button { min-height:44px; }
+.field-pick-list li { padding:0; }
+.field-pick-list li.field-none { padding:10px 0; }
+.field-pick-row { display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:4px 0; cursor:pointer; }
+.field-pick-row input { flex:0 0 22px; width:22px; height:22px; margin:0; accent-color:var(--nav); cursor:pointer; }
+.field-pick-row input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.field-activity-total { margin:0 0 6px; font-size:13px; }
+.field-activity-total strong { font-variant-numeric:tabular-nums; }
+.field-activity-add { margin-top:10px; }
+/* Expenses (#835): amount spent against the budget, per category, and each receipt. */
+.field-budget { display:grid; gap:6px; margin:6px 0 12px; font-size:13px; }
+.field-budget p { margin:0; }
+.field-budget b { font-variant-numeric:tabular-nums; }
+.field-budget-bar { display:block; height:8px; overflow:hidden; border-radius:4px; background:var(--field); }
+.field-budget-bar span { display:block; height:100%; border-radius:4px; background:var(--success); }
+.field-budget[data-tone="near"] .field-budget-bar span { background:var(--warning); }
+.field-budget[data-tone="over"] .field-budget-bar span { background:var(--danger); }
+.field-budget[data-tone="over"] b { color:var(--danger); }
+.field-budget-none { margin:6px 0 12px; }
+.field-expense-spent { margin:0 0 4px; }
+.field-expense-spent strong { font-size:22px; font-variant-numeric:tabular-nums; }
+.field-expense-categories { display:grid; margin:10px 0 0; padding:0; list-style:none; }
+.field-expense-categories li { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-top:1px solid var(--border); font-size:13px; }
+.field-expense-categories b { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.field-expense-form [hidden] { display:none; }
+.field-expense-form .field select { min-height:44px; font-size:16px; font-weight:400; }
+.field-receipt-box { display:grid; gap:8px; }
+.field-receipt-pick { min-height:44px; cursor:pointer; }
+.field-receipt-pick:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+.field-receipt-preview { display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:13px; overflow-wrap:anywhere; }
+.field-receipt-preview img { width:56px; height:56px; border-radius:var(--control-radius); object-fit:cover; }
+.field-receipt-preview span { flex:1 1 120px; min-width:0; color:var(--muted); }
+.field-receipt-preview .button { min-height:44px; }
+.field-row-main .field-receipt { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin-top:4px; }
+.field-receipt:empty { display:none; }
+.field-receipt-link { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:var(--accent-ink); font-weight:600; }
+.field-receipt-link img { width:40px; height:40px; border-radius:6px; object-fit:cover; background:var(--field); }
+.field-receipt-link:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.field-receipt-none { color:var(--muted); }
+.field-receipt-add { min-height:44px; }
+@media (prefers-reduced-motion:reduce) { .field-check,.field-option span { transition:none; } .field-check:active { transform:none; } }
+@media (max-width:560px) {
+  .field-trip { flex-wrap:wrap; }
+  .field-trip-meta { max-width:none; justify-content:flex-start; order:3; width:100%; }
+  /* The sync state goes under the title so a client's or trip's name keeps the middle column (#833). */
+  .field-bar { display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"back title refresh" "back sync refresh"; column-gap:8px; row-gap:4px; }
+  .field-back { grid-area:back; }
+  .field-bar-title { grid-area:title; }
+  .field-sync { grid-area:sync; justify-self:start; max-width:100%; }
+  .field-bar [data-field-refresh] { grid-area:refresh; }
+  .field-back[hidden] ~ .field-bar-title,.field-back[hidden] ~ .field-sync { grid-column:1 / 3; }
+}

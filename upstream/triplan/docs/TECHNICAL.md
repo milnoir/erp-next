@@ -256,6 +256,14 @@ test command, and creates `tests/coverage` before writing JSON. See the
 Deployments (`scripts/deploy.sh`) do not run the tests; run `scripts/server-test.sh` on a
 PR's head commit before merging it.
 
+CRM Next changes that must not alter behavior or appearance (the shared-core split, #1017)
+are also checked locally against the golden reference:
+`python tests/browser/crm-next-golden/capture.py --baseline origin/develop` records every
+page and key record state from the synthetic preview on the base and on the change, and
+fails on any DOM, computed-style or pixel difference. It needs Python with Pillow and a
+local Chrome or Edge, and takes about ten minutes (two recordings); see
+[its README](../tests/browser/crm-next-golden/README.md).
+
 The [2026-10-09 baseline repair](releases/2026-10-09-regression-baseline.md) aligns
 older static assertions with managed About content, the shared logo marquee,
 fourteen Business columns and receipt-based Purchase dispatch. Hold-expiry email

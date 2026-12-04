@@ -1,0 +1,41 @@
+/* Search and scope controls remain stationary while only the choices scroll. */
+.crm-choice-menu { overflow:hidden; padding:6px; }
+.crm-choice-menu:is(.show,:popover-open) { display:flex; flex-direction:column; }
+.crm-choice-menu > .search-li { position:relative; top:auto; flex:none; min-width:0; padding:2px 2px 8px; }
+.crm-choice-viewport { display:grid; position:relative; min-height:0; flex:1 1 auto; }
+.crm-choice-options { grid-area:1 / 1; margin:0; padding:0 2px 2px; min-height:0; max-height:inherit; overflow:auto; overscroll-behavior:contain; list-style:none; scrollbar-width:thin; scrollbar-color:var(--control-border) transparent; }
+.crm-choice-options::-webkit-scrollbar { width:3px; height:3px; }
+.crm-choice-options::-webkit-scrollbar-thumb { background:var(--control-border); border-radius:3px; }
+.crm-choice-viewport[data-lookup-state="loading"] > .crm-choice-options { visibility:hidden; }
+.crm-choice-viewport[data-lookup-state="error"] > .crm-choice-options { visibility:hidden; }
+.lookup-state { min-width:0; }
+.lookup-state[hidden] { display:none!important; }
+.crm-choice-viewport > .lookup-state { grid-area:1 / 1; z-index:1; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:10px; min-height:164px; padding:12px 8px; background:var(--surface); color:var(--muted); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.lookup-skeleton { display:grid; align-content:start; gap:21px; width:100%; padding:7px 3px; }
+.lookup-skeleton .skeleton-bar { height:11px; width:76%; }
+.lookup-skeleton .skeleton-bar:nth-child(2n) { width:56%; }
+.lookup-native > .lookup-state { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 0; color:var(--muted); font-size:12px; }
+.lookup-native .lookup-skeleton { gap:10px; padding:0; }
+.lookup-native .lookup-skeleton > :nth-child(n+3) { display:none; }
+.departure-picker[data-lookup-state="loading"] tbody .calendar-day { color:transparent!important; background:var(--field)!important; }
+.departure-picker[data-lookup-state="loading"] tbody .calendar-capacity { visibility:hidden; }
+.departure-picker[data-lookup-state="error"] tbody { opacity:.35; }
+.departure-picker > .lookup-state { clear:both; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 8px 2px; max-width:320px; color:var(--muted); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.departure-picker > .lookup-state[data-state="loading"] { padding:0; height:0; min-height:0; }
+.crm-choice-options[inert],.departure-picker tbody[inert] { pointer-events:none; }
+
+/* Departure views share selection, capacity and availability with the native calendar. */
+.daterangepicker.departure-picker { width:min(320px,calc(100vw - 16px)); max-height:calc(100dvh - 16px); overflow:auto; transform-origin:top left; }
+.departure-picker > .departure-view-switch { display:flex; clear:both; margin:2px 0 8px; }
+.departure-view-switch > button { flex:1; }
+.departure-picker .drp-calendar[hidden],.departure-list[hidden] { display:none!important; }
+.departure-picker .drp-calendar { width:100%; max-width:none; }
+.departure-list { display:grid; align-content:start; gap:3px; clear:both; height:268px; overflow:auto; overscroll-behavior:contain; padding:3px; scrollbar-width:thin; scrollbar-color:var(--control-border) transparent; }
+.departure-option { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:38px; padding:7px 10px; border:0; border-radius:7px; background:transparent; color:var(--text); text-align:left; font:inherit; font-size:12px; cursor:pointer; }
+.departure-option:hover { background:var(--field); }
+.departure-option[aria-pressed="true"] { background:var(--accent-soft); color:var(--accent-ink); }
+.departure-option:focus-visible { outline:2px solid var(--accent); outline-offset:1px; position:relative; z-index:1; }
+.departure-option-capacity { display:grid; place-items:center; min-width:24px; min-height:21px; padding:0 5px; border-radius:6px; background:var(--field); color:var(--muted); font-variant-numeric:tabular-nums; }
+.departure-option-capacity.is-empty { color:var(--danger); }
+.departure-empty { margin:0; padding:18px 8px; color:var(--muted); font-size:12px; }
+@media (max-width:767px) { .departure-option { min-height:44px; } }

@@ -1,0 +1,59 @@
+/* Team evaluation form (#647): one centred column on the shared cards, fields, switch and checkboxes. */
+.team-evaluation-page { min-width:0; min-height:0; height:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.team-evaluation { display:flex; flex-direction:column; gap:var(--workspace-gap); width:100%; max-width:760px; margin:0 auto; padding-bottom:16px; }
+.team-evaluation-head { display:grid; gap:6px; padding:4px 2px 2px; }
+.team-evaluation-head h2 { margin:0; font-size:20px; line-height:1.3; overflow-wrap:anywhere; }
+.team-evaluation-head h2:focus { outline:none; }
+.team-evaluation-edition { display:flex; align-items:center; gap:6px; margin:0; font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+.team-evaluation-edition i { color:var(--muted); }
+.team-evaluation-intro,.team-evaluation-footer { margin:0; color:var(--muted); font-size:13px; line-height:1.5; }
+.team-evaluation-footer { padding:0 2px; font-size:12px; }
+.team-evaluation-preview { display:flex; align-items:center; gap:8px; margin:0; padding:10px 12px; border:1px solid var(--warning-border); border-radius:var(--control-radius); background:var(--warning-surface); color:var(--warning); font-size:var(--type-ui); font-weight:600; }
+.team-evaluation-form,.team-evaluation-fields { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; margin:0; padding:0; border:0; }
+.team-evaluation-card { display:grid; gap:18px; padding:18px; }
+.team-evaluation-card-head { display:flex; align-items:center; gap:10px; min-width:0; }
+.team-evaluation-card-head h3,.team-evaluation-blacklist h3 { margin:0; font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
+.team-evaluation-card-head div { min-width:0; }
+.team-evaluation-card-head div>span { display:block; color:var(--muted); font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
+.team-evaluation-glyph { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:50%; background:var(--accent-soft); color:var(--accent-ink); font-size:13px; }
+.team-evaluation-question { display:grid; gap:8px; min-width:0; margin:0; padding:0; border:0; }
+.team-evaluation-question legend,.team-evaluation-question>span,.team-evaluation-blacklist-details legend { margin-bottom:8px; padding:0; color:var(--text); font-size:13px; font-weight:600; line-height:1.4; }
+.team-evaluation-question>span,.team-evaluation-blacklist-details .field>span { margin-bottom:0; color:var(--text); font-size:13px; font-weight:600; line-height:1.4; }
+.team-evaluation-hint { margin:0; color:var(--muted); font-size:12px; line-height:1.45; }
+.team-evaluation-scale { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:6px; }
+.team-evaluation-scale label { position:relative; display:block; min-width:0; }
+.team-evaluation-scale input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.team-evaluation-scale span { display:grid; place-items:center; height:40px; border:1px solid var(--control-border); border-radius:var(--control-radius); background:var(--surface); color:var(--text); font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
+.team-evaluation-scale input:hover:not(:disabled)+span { border-color:var(--accent-ink); }
+.team-evaluation-scale input:checked+span { background:var(--accent-ink); border-color:var(--accent-ink); color:#fff; }
+.team-evaluation-scale input:focus-visible+span { outline:2px solid var(--accent); outline-offset:2px; }
+.team-evaluation-scale input:disabled { cursor:default; }
+.team-evaluation-scale input:disabled+span { opacity:.55; }
+.team-evaluation-scale-legend { display:flex; justify-content:space-between; gap:8px; margin:0; color:var(--muted); font-size:var(--type-meta); }
+.team-evaluation-question textarea { min-height:76px; }
+.team-evaluation-blacklist { gap:12px; }
+.team-evaluation-switch { display:flex; align-items:center; gap:10px; width:fit-content; min-height:36px; font-size:13px; font-weight:600; cursor:pointer; }
+.team-evaluation-blacklist-details { display:grid; gap:12px; min-width:0; margin:0; padding:4px 0 0; border:0; }
+.team-evaluation-blacklist-details[hidden] { display:none; }
+.team-evaluation-participants { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:2px 12px; max-height:280px; overflow:auto; }
+.team-evaluation-participant { display:flex; align-items:center; gap:10px; min-height:36px; font-size:13px; cursor:pointer; overflow-wrap:anywhere; }
+.team-evaluation-participant .crm-checkbox { flex:none; margin:0; }
+.team-evaluation-actions { position:sticky; bottom:0; display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px 12px; padding:10px 0 4px; background:var(--canvas); }
+.team-evaluation-feedback { display:flex; align-items:center; flex-wrap:wrap; gap:8px; flex:1; min-width:min(220px,100%); margin:0; color:var(--muted); font-size:var(--type-ui); line-height:1.45; }
+.team-evaluation-feedback[hidden] { display:none; }
+.team-evaluation-feedback.is-error { color:var(--danger); }
+.team-evaluation-actions .button.primary { min-height:40px; }
+.team-evaluation-done { display:flex; align-items:center; gap:12px; }
+.team-evaluation-done-glyph { flex:none; color:var(--success); font-size:22px; }
+.team-evaluation-done p { margin:0; font-size:14px; font-weight:600; line-height:1.5; }
+.team-evaluation-done p:focus { outline:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .team-evaluation-scale span { transition:background-color var(--motion-fast) var(--ease),border-color var(--motion-fast) var(--ease),color var(--motion-fast) var(--ease); }
+}
+/* Phones: two rows of five keep each note a comfortable touch target. */
+@media (max-width:560px) {
+  .team-evaluation-card { padding:14px; }
+  .team-evaluation-scale { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .team-evaluation-scale span { height:44px; }
+  .team-evaluation-actions .button.primary { width:100%; justify-content:center; }
+}

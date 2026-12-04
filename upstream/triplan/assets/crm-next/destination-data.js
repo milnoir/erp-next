@@ -1,0 +1,54 @@
+/* Live destination transport. Scoped patches never replace the booking configuration. */
+(() => {
+  'use strict';
+  const nativeFetch=window.fetch.bind(window);
+  const object=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+  const array=value=>Array.isArray(value)?value:[];
+  const id=value=>{const number=Number(value);if(!Number.isSafeInteger(number)||number<1)throw Error('Destination invalide.');return number;};
+  const numeric=value=>value==null||value===''||typeof value==='boolean'?null:Number.isFinite(Number(value))?Number(value):null;
+  const failure=(message,extra={})=>Object.assign(Error(message),extra);
+  async function request(action,input={},options={}){
+    const config=window.TriplanNextConfig||{},url=new URL(config.ajaxUrl||'',location.href);
+    if(!config.ajaxUrl||!config.nonce||url.origin!==location.origin)throw Error('Session de destination indisponible. Reconnectez-vous.');
+    const body=new URLSearchParams({action,nonce:options.nonce||config.nonce});
+    Object.entries(input).forEach(([key,value])=>{if(value!==undefined)body.set(key,typeof value==='object'?JSON.stringify(value):String(value));});
+    let response,result;
+    try{response=await nativeFetch(url.href,{method:'POST',credentials:'same-origin',cache:'no-store',body,signal:options.signal,...(options.keepalive?{keepalive:true}:{})});result=await response.json();}
+    catch(error){if(error.name==='AbortError'&&!options.write)throw error;throw failure(options.write?'Enregistrement non confirmé. Relisez la destination avant de réessayer.':'Destination indisponible. Réessayez.',{cause:error,...(options.write?{saved:true,uncertain:true}:{})});}
+    if(!response.ok||result?.success!==true)throw failure(result?.data?.message||'Accès refusé ou réponse indisponible.',{status:response.status,code:result?.data?.code,...(options.write&&(response.status>=500||result?.data?.uncertain||typeof result?.success!=='boolean')?{saved:true,uncertain:true}:{})});
+    if(!result.data||typeof result.data!=='object')throw failure('Réponse de destination incomplète.',options.write?{saved:true,uncertain:true}:{});
+    return result.data;
+  }
+  function model(raw){
+    if(!raw||typeof raw!=='object')throw Error('Destination incomplète.');
+    const record=JSON.parse(JSON.stringify(raw)),key=id(record.id),revision=record.revisions?.[key];
+    if(typeof record.version!=='string'||!record.version||revision==null||!Number.isSafeInteger(Number(revision)))throw Error('Version de la destination indisponible.');
+    return {...record,id:key,name:String(record.name||record.shortTitle||'Destination n° '+key),published:record.status==='publish',
+      canTrash:record.canTrash===true,canManage:record.canManage===true,canEdit:record.canEdit===true,canPublish:record.canPublish===true,editionCounts:Object.fromEntries(['future','onSale','all'].map(key=>[key,numeric(record.editionCounts?.[key])])),price:numeric(record.price),advance:numeric(record.advance),duration:numeric(record.duration),
+      days:array(record.days),qna:array(record.qna),customOptions:array(record.customOptions),classifications:array(record.classifications),providers:array(record.providers),transportBudget:object(record.transportBudget),transportCapacities:array(record.transportCapacities),editions:array(record.editions),
+      departures:array(record.departures),activities:array(record.activities),highlights:array(record.highlights),included:array(record.included),excluded:array(record.excluded),checklist:array(record.checklist),goodToKnow:array(record.goodToKnow),tagIds:array(record.tagIds),
+      form:object(record.form),payment:object(record.payment),paymentOverride:object(record.paymentOverride),revisions:{[key]:Number(revision)}};
+  }
+  async function destination(key,options={}){return model((await request('triplan_next_destination',{operation:'read',id:id(key)},options)).destination);}
+  async function presence(operation,values={},options={}){
+    const nonce=window.TriplanNextConfig?.presenceNonce;if(!nonce)throw Error('Session de modification indisponible. Reconnectez-vous.');
+    return request('triplan_record_presence',{operation,...values},{...options,nonce});
+  }
+  async function saveSection(key,section,patch,{version,claims,signal}={}){
+    key=id(key);const claim=claims?.[key];
+    if(!claim?.token||claim.revision==null||!Number.isSafeInteger(Number(claim.revision))||!version)throw failure('Reprenez la modification de cette destination.',{status:409});
+    const result=await request('triplan_next_destination',{operation:'save',id:key,section,patch,version,_crm_presence:{[key]:claim}},{signal,write:true});
+    try{return model(result.destination);}catch(error){throw failure('Enregistrement reçu, mais la destination doit être relue.',{saved:true,uncertain:true,cause:error});}
+  }
+  const preview=(key,options={})=>request('triplan_next_destination',{operation:'preview',id:id(key)},options);
+  const photosPreview=(key,options={})=>request('triplan_next_destination',{operation:'photos_preview',id:id(key)},options);
+  const catalogue=async(key,options={})=>(await request('triplan_next_destination',{operation:'catalogue',id:id(key)},options)).catalogue;
+  const catalogueUsage=(key,kind,value,options={})=>request('triplan_next_destination',{operation:'catalogue_usage',id:id(key),kind,key:value},options);
+  async function mutateCatalogue(key,input,{claims,signal}={}){
+    key=id(key);const claim=claims?.[key];if(!claim?.token||claim.revision==null||!Number.isSafeInteger(Number(claim.revision)))throw failure('Reprenez la modification de cette destination.',{status:409});
+    const saved=(await request('triplan_next_destination',{operation:'catalogue_mutate',id:key,input,_crm_presence:{[key]:claim}},{signal,write:true})).catalogue;
+    if(!saved||!['string','number'].includes(typeof saved.version)||!String(saved.version)||!Number.isSafeInteger(Number(saved.revisions?.[key]))||Number(saved.revisions[key])<=Number(claim.revision))throw failure('Modification reçue, mais la bibliothèque doit être relue.',{saved:true,uncertain:true});
+    return saved;
+  }
+  window.TriplanNextDestinations={destination,read:destination,presence,saveSection,model,preview,photosPreview,catalogue,catalogueUsage,mutateCatalogue};
+})();

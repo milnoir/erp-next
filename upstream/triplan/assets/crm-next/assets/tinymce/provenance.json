@@ -1,0 +1,78 @@
+{
+  "version": "4.9.11 (WordPress bundled, same engine as production)",
+  "retrieved": "2026-11-13",
+  "licenseSource": "https://raw.githubusercontent.com/WordPress/WordPress/6.8/wp-includes/js/tinymce/license.txt",
+  "files": [
+    {
+      "path": "tinymce.min.js",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/tinymce.min.js",
+      "sha256": "4a74739272c2951dc668dc3da0de287df3061623db5d04cfeead3214b3cfc206"
+    },
+    {
+      "path": "themes/modern/theme.min.js",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/themes/modern/theme.min.js",
+      "sha256": "cde16bbc126b91b95d00f6c87b736609fbc343f515bbee32d951b018e023c4e7"
+    },
+    {
+      "path": "skins/lightgray/skin.min.css",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/skins/lightgray/skin.min.css",
+      "sha256": "09aa34fa71f3d670ad40d8a7238a02411a7ee4e97614d166b1573300dcbd2709"
+    },
+    {
+      "path": "skins/lightgray/content.inline.min.css",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/skins/lightgray/content.inline.min.css",
+      "sha256": "2a76959e34ca54b5c4e6324a83791e12d41277aa2fb0041f9375bb4049dc388c"
+    },
+    {
+      "path": "skins/lightgray/content.min.css",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/skins/lightgray/content.min.css",
+      "sha256": "3da49497491a6c1ffbf956ca3e951075db847d42fdf315d19752035ddc0f6629"
+    },
+    {
+      "path": "skins/lightgray/fonts/tinymce.woff",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/skins/lightgray/fonts/tinymce.woff",
+      "sha256": "84d35201689d08969a92a8ccdc5a0002da01eac30651fef23e79e1993ace2ebf"
+    },
+    {
+      "path": "skins/lightgray/fonts/tinymce-small.woff",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/skins/lightgray/fonts/tinymce-small.woff",
+      "sha256": "d3efbb678ca6de5632902bd93772746ba2f8e4e2322b953936e12694a183aa31"
+    },
+    {
+      "path": "plugins/lists/plugin.min.js",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/plugins/lists/plugin.min.js",
+      "sha256": "b916e1ec06e7e50dea51b744991c5bd142a7e28fdeac451678bd6a8b56d2672f"
+    },
+    {
+      "path": "plugins/link/plugin.min.js",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/plugins/link/plugin.min.js",
+      "sha256": "b4e1a80902e2aa4cc79fd483a8b787687396419c12d7411e15b7135a69bb2b48"
+    },
+    {
+      "path": "plugins/image/plugin.min.js",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/plugins/image/plugin.min.js",
+      "sha256": "a4a31f63fd4ca7b642c74adf53687dc80af5d172009cc4ad81d75ea485af337c"
+    },
+    {
+      "path": "plugins/textcolor/plugin.min.js",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/plugins/textcolor/plugin.min.js",
+      "sha256": "22462f794e6941a18a19c6e92f1192a2a4768524c2755c3fec4478ac51afdd1c"
+    },
+    {
+      "path": "plugins/colorpicker/plugin.min.js",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/plugins/colorpicker/plugin.min.js",
+      "sha256": "44b45ab8b7d470cb166bd4a3fde9994dbb7305d9274b4b470c91f98e4b14c9d1"
+    },
+    {
+      "path": "plugins/paste/plugin.min.js",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/plugins/paste/plugin.min.js",
+      "sha256": "26d131b5a88e878ed52573b651cf8c4c78ff40952920952b4eff3cd8e8d22265"
+    },
+    {
+      "path": "skins/lightgray/img/loader.gif",
+      "url": "https://team.triplan.ma/wp-includes/js/tinymce/skins/lightgray/img/loader.gif",
+      "sha256": "eb7cfd3d959b2e09c170f532e29f8b825f9bc770b2279fde58e595617753e244"
+    }
+  ],
+  "licenseNote": "License text retained; trailing whitespace normalized."
+}

@@ -1,0 +1,144 @@
+/* Real analytics on the approved, configurable dashboard canvas. */
+(() => {
+  'use strict';
+  const root=document.querySelector('#dashboards-page'),D=window.CrmNextHooks.get('dashboardData'),L=window.PrototypeDashboardLayout,C=window.PrototypeDashboardCharts,S=window.PrototypeSegments,M=window.PrototypeDashboardMotion;
+  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const icon=name=>`<i class="fa-solid fa-${name}" aria-hidden="true"></i>`,clone=value=>JSON.parse(JSON.stringify(value));
+  const routes={overview:'dashboard',lead:'dashboard-lead',sales:'dashboard-sales',marketing:'dashboard-marketing'},labels={overview:'Vue d’ensemble',lead:'Leads',sales:'Ventes',marketing:'Marketing'};
+  const numeric=value=>value==null||value===''?'—':Number(value).toLocaleString('fr-FR',{maximumFractionDigits:1});
+  const display=item=>C.format(item.value,item);
+  const date=value=>window.TriplanNextFormat?.date(value)||value;
+  const pipelineRows=payload=>(payload.groups?.length?payload.groups:payload.rows||[]).map(group=>({...group,rows:group.rows||group.metrics||(payload.statuses||[]).map(status=>({status:status.key,label:status.label,value:group.counts?.[status.key]??0}))}));
+  let api,page,context,definitions=[],layout=[],layouts={},savedLayouts={},device='desktop',filters={},canvas,headerObserver,disposeSegments,disposeEntrance,layoutFrame,epoch=0,editing=false,saving=false,prefsError='',prefsTask=Promise.resolve(),lastHeartbeat=0,active=false;
+  const mobileViewport=matchMedia('(max-width: 767px)');
+  const requests=new Map(),payloads=new Map(),headerCleanup=new Map(),contentNodes=new Map();
+  const def=id=>definitions.find(row=>row.id===id),filter=id=>({...context.defaults.filters[id],...filters[id]}),controls=id=>def(id)?.controls||[];
+  const blank=(title,detail='')=>`<div class="dashboard-empty"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i><strong>${esc(title)}</strong>${detail?`<span>${esc(detail)}</span>`:''}</div>`;
+  const pageSkeleton=()=>`<div class="dashboard-page-skeleton" role="status" aria-label="Chargement du tableau de bord"><div class="dashboard-toolbar" aria-hidden="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div><div class="dashboard-scroll" aria-hidden="true"><div class="dashboard-grid">${Array.from({length:4},()=>'<div class="dashboard-block"><header><span class="skeleton-bar"></span></header><div class="dashboard-block-content"><div class="dashboard-content-skeleton"><div><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div><div><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></div></div></div>').join('')}</div></div></div>`;
+  const metric=item=>`<div class="dashboard-metric"><span>${esc(item.label)}</span><strong data-final-value="${esc(display(item))}" aria-label="${esc(display(item))}">${esc(display(item))}</strong>${item.detail?`<small>${esc(item.detail)}</small>`:''}</div>`;
+  function period(id){const f=filter(id),keys=controls(id);return keys.includes('range')?`${date(f.start)} — ${date(f.end)}`:keys.includes('year')?String(f.year):keys.includes('period')?`${context.today.slice(0,4)} / ${Number(context.today.slice(0,4))-1}`:'';}
+  function skeleton(id){const kind=def(id)?.kind;return `<div class="dashboard-content-skeleton" role="status" aria-label="Chargement de ${esc(def(id)?.title)}">${kind==='chart'?'<div class="dashboard-chart-loading">'+Array.from({length:5},()=>'<span></span>').join('')+'</div>':Array.from({length:kind==='metrics'?2:4},()=>'<div><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>').join('')}</div>`;}
+  function content(id,payload){
+    let html='';
+    if(payload.groups?.length&&payload.kind!=='pipeline')html=`<div class="dashboard-performance">${payload.groups.map(group=>`<section><h3>${esc(group.title)}</h3><div class="dashboard-metrics">${(group.metrics||[]).map(metric).join('')}</div></section>`).join('')}</div>`;
+    else if(payload.metrics?.length)html=`<div class="dashboard-metrics${payload.metrics.length>3?' dashboard-metrics-many':''}">${payload.metrics.map(metric).join('')}</div>`;
+    else if(payload.chart){const chart=payload.chart,values=chart.datasets?.flatMap(set=>set.data)||[],present=values.some(value=>value!=null)&&(!['pie','doughnut'].includes(chart.type)||values.some(value=>Number(value)>0));html=present?`<div class="dashboard-chart"><canvas role="img" aria-label="${esc(def(id).title)}" aria-describedby="dashboard-values-${id}"></canvas></div><div class="sr-only" id="dashboard-values-${id}"><table><caption>${esc(def(id).title)} · ${esc(period(id))}</caption><thead><tr><th scope="col">Période</th>${chart.datasets.map(set=>`<th scope="col">${esc(set.label)}</th>`).join('')}</tr></thead><tbody>${chart.labels.map((label,index)=>`<tr><th scope="row">${esc(label)}</th>${chart.datasets.map(set=>`<td>${esc(C.format(set.data[index],chart))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:blank('Aucune donnée sur cette période');}
+    else if(payload.kind==='pipeline')html=`<div class="dashboard-pipelines">${pipelineRows(payload).map(group=>`<section><h3>${esc(group.title||group.label)}</h3>${group.rows.map(row=>`<div><span class="status-cell ${esc(row.status||'')}">${esc(row.label)}</span><strong>${esc(numeric(row.value??row.count))}</strong></div>`).join('')}</section>`).join('')}</div>`;
+    else if(payload.kind==='upcoming')html=(payload.rows||[]).length?`<div class="dashboard-fill-list">${payload.rows.map(row=>{const rate=Number(row.rate??row.fill_rate??0),tone=rate>=100?'full':rate>=80?'normal':rate>=50?'fair':'low';return `<div class="dashboard-fill-row"><div><a href="${esc(window.TriplanNextConfig.baseUrl)}edition/?edition_id=${Number(row.id)}">${esc(row.title||row.trip)}</a><span>${esc(date(row.date))}</span></div><div class="dashboard-fill-progress"><span class="dashboard-track"><span class="fill-${tone}" style="width:${Math.min(100,Math.max(0,rate))}%"></span></span><span><strong>${esc(numeric(rate))} %</strong> · ${esc(row.occupied??row.filled??row.confirmed??0)} / ${esc(row.capacity??row.objective??0)}</span></div></div>`;}).join('')}</div>`:blank('Aucune édition à venir');
+    else html=blank('Aucune donnée sur cette période');
+    return html+(payload.notices||[]).map(note=>`<p class="dashboard-data-note" role="note">${esc(typeof note==='string'?note:note.message)}</p>`).join('');
+  }
+  function paint(id,payload,{quiet=false}={}){
+    const card=root.querySelector(`[data-dashboard-block="${id}"]`);if(!card)return;
+    card.removeAttribute('aria-busy');
+    if(quiet&&JSON.stringify(payloads.get(id))===JSON.stringify(payload))return;
+    payloads.set(id,payload);C.clear(card);card.querySelector('.dashboard-block-content').innerHTML=content(id,payload);
+    const host=card.querySelector('.dashboard-chart');if(host){const f=filter(id);C.render(host,{...payload.chart,type:['line','bar'].includes(f.type)?f.type:payload.chart.type||'bar',animate:!quiet});}
+    watchContent(card);if(!quiet)M.count(card);queueLayout();
+  }
+  async function loadBlock(id,{quiet=false}={}){
+    requests.get(id)?.abort();const controller=new AbortController(),ticket=epoch;requests.set(id,controller);
+    const card=root.querySelector(`[data-dashboard-block="${id}"]`);if(!card)return;
+    if(!quiet){C.clear(card);card.setAttribute('aria-busy','true');card.querySelector('.dashboard-block-content').innerHTML=skeleton(id);watchContent(card);queueLayout();}
+    try{const result=await D.block(page,id,filter(id),{signal:controller.signal});if(ticket!==epoch||requests.get(id)!==controller||!active)return;paint(id,result,{quiet});}
+    catch(error){if(error.name==='AbortError'||ticket!==epoch||requests.get(id)!==controller)return;card.removeAttribute('aria-busy');if(quiet&&payloads.has(id))return;card.querySelector('.dashboard-block-content').innerHTML=`<div class="dashboard-empty" role="alert"><strong>Données indisponibles</strong><span>${esc(error.message)}</span><button class="button" data-dashboard-retry="${id}">Réessayer</button></div>`;}
+    finally{if(requests.get(id)===controller)requests.delete(id);if(card.isConnected)watchContent(card);queueLayout();}
+  }
+  async function loadAll(quiet=false,ids=definitions.map(row=>row.id)){const ticket=epoch,pending=[...ids];await Promise.all(Array.from({length:3},async()=>{while(pending.length&&ticket===epoch&&active)await loadBlock(pending.shift(),{quiet});}));}
+  const choice=(label,name,items,value,multiple=false)=>`<label class="field">${esc(label)}<select name="${name}" aria-label="${esc(label)}" ${multiple?'multiple':''}>${items.map(item=>{const key=item.value??item[0],text=item.label??item[1];return `<option value="${esc(key)}" ${(multiple?(value||[]).map(String).includes(String(key)):String(key)===String(value))?'selected':''}>${esc(text)}</option>`;}).join('')}</select></label>`;
+  const fieldLabels={sex:'Sexe',destinations:'Destinations',granularity:'Axe X',year:'Année',period:'Période',axis:'Axe X',month:'Mois',quarter:'Trimestre',metric:'Donnée'};
+  function fields(id,inline=false,values=filter(id)){
+    const keys=controls(id),items=[];
+    if(keys.includes('range'))items.push(`<label class="${inline?'dashboard-header-date':'field dashboard-date-range'}">${inline?'':'Période'}<span><i class="fa-solid fa-calendar" aria-hidden="true"></i><input readonly name="range" aria-label="Période · ${esc(def(id).title)}" value="${esc(date(values.start)+' — '+date(values.end))}"></span></label>`);
+    for(const key of keys){
+      if(key==='range'||key==='type'||key==='month'&&values.period!=='month'||key==='quarter'&&values.period!=='quarter'||key==='axis'&&values.period!=='year')continue;
+      const options=key==='destinations'?context.destinations:key==='year'?context.years.map(year=>[year,year]):def(id).options?.[key]||[];
+      const entries=Array.isArray(options)?options:Object.entries(options);
+      if(key==='audience'||key==='date_basis'||key==='metric'&&!keys.includes('period'))items.push(S.html(key==='audience'?'Population':key==='metric'?'Calcul':'Date de référence',entries.map(item=>[String(item.value??item[0]),item.label??item[1]]),String(values[key]),{name:key}));
+      else if(entries.length)items.push(choice(fieldLabels[key]||key,key,entries,values[key],key==='destinations'));
+    }
+    return items.join('');
+  }
+  function mountFields(host,id,values,change){
+    const input=host.querySelector('[name="range"]'),dialog=host.closest('dialog');let picker,calendar;
+    if(input&&window.jQuery?.fn.daterangepicker){
+      if(dialog){calendar=document.createElement('div');calendar.className='filter-inline-calendar';calendar.id='dashboard-filter-calendar';input.closest('label').after(calendar);dialog.classList.add('dashboard-filter-dialog');}
+      window.jQuery(input).daterangepicker({startDate:values.start,endDate:values.end,autoApply:true,autoUpdateInput:false,showDropdowns:true,opens:'left',...(calendar?{parentEl:'#dashboard-filter-calendar'}:{}),locale:{format:'YYYY-MM-DD',firstDay:1,daysOfWeek:['Di','Lu','Ma','Me','Je','Ve','Sa'],monthNames:['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre']}},(start,end)=>change({start:start.format('YYYY-MM-DD'),end:end.format('YYYY-MM-DD')}));picker=window.jQuery(input).data('daterangepicker');
+      if(calendar){const hide=picker.hide;picker.hide=function(){if(dialog.open&&host.isConnected)return;return hide.call(this);};window.jQuery(input).on('apply.daterangepicker.dashboard',()=>{if(!picker.endDate)return;input.removeAttribute('aria-invalid');change({start:picker.startDate.format('YYYY-MM-DD'),end:picker.endDate.format('YYYY-MM-DD')});});picker.show();}
+    }
+    window.PrototypeControls.enhance(host);const dispose=S.mount(host);
+    const changed=event=>{const el=event.target;if(el.matches('select')&&controls(id).includes(el.name))change({[el.name]:el.multiple?[...el.selectedOptions].map(option=>Number(option.value)):['year','month','quarter'].includes(el.name)?Number(el.value):el.value});},segmented=event=>{if(event.detail.name)change({[event.detail.name]:event.detail.value});};
+    host.addEventListener('change',changed);host.addEventListener('segmentchange',segmented);
+    return()=>{if(picker)window.jQuery(input).off('.dashboard');picker?.remove();calendar?.remove();dialog?.classList.remove('dashboard-filter-dialog');dispose();window.PrototypeControls.release(host);host.removeEventListener('change',changed);host.removeEventListener('segmentchange',segmented);};
+  }
+  function inlineHeader(card,force=false){const id=card.dataset.dashboardBlock,host=card.querySelector('.dashboard-inline-filters'),wide=card.clientWidth>=620&&controls(id).some(key=>key!=='type'),button=card.querySelector('[data-dashboard-filter]');if(button){button.hidden=wide;button.disabled=editing||saving;}if(!force&&host.hidden===!wide)return;const active=host.contains(document.activeElement)?document.activeElement:null,choice=active?.closest('.choice-control')?.previousElementSibling,focused=choice?.matches('select')?choice.name:active?.name,state=window.PrototypeControls.capture?.(host)||[];headerCleanup.get(id)?.();headerCleanup.delete(id);host.innerHTML='';host.hidden=!wide;if(!wide)return;host.innerHTML=fields(id,true);headerCleanup.set(id,mountFields(host,id,filter(id),patch=>updateFilter(id,patch)));host.querySelectorAll('button,input,select').forEach(node=>node.disabled=editing||saving);if(focused){const field=[...host.querySelectorAll('[name]')].find(node=>node.name===focused);(choice?field?.nextElementSibling?.querySelector('.dropdown-toggle')||field:field)?.focus({preventScroll:true});}window.PrototypeControls.restore?.(host,state);}
+  function minimumRows(id){
+    const card=root.querySelector(`[data-dashboard-block="${id}"]`);if(!card)return 6;inlineHeader(card);
+    const header=card.querySelector('header'),body=card.querySelector('.dashboard-block-content'),style=getComputedStyle(body),chart=payloads.get(id)?.chart;
+    let needed=header.offsetHeight+parseFloat(style.paddingTop||0)+parseFloat(style.paddingBottom||0)+2;
+    for(const child of body.children){if(child.classList.contains('sr-only'))continue;const childStyle=getComputedStyle(child);let height=child.offsetHeight;
+      if(child.classList.contains('dashboard-chart')){const labels=['pie','doughnut'].includes(chart?.type)?chart.labels:chart?.datasets?.map(set=>set.label)||[],legendRows=Math.ceil(labels.length/Math.max(1,Math.floor((card.clientWidth-32)/130)));height=Math.max(220,chart?.horizontal?(chart.labels.length*26+72):190+legendRows*20);child.style.setProperty('--dashboard-chart-min-height',height+'px');}
+      needed+=height+parseFloat(childStyle.marginTop||0)+parseFloat(childStyle.marginBottom||0);
+    }return Math.max(6,Math.ceil((needed+12)/36));
+  }
+  function queueLayout(){cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(()=>{if(active)canvas?.apply();});}
+  function watchContent(card){if(!headerObserver)return;const id=card.dataset.dashboardBlock;for(const node of contentNodes.get(id)||[])headerObserver.unobserve?.(node);const nodes=[...card.querySelector('.dashboard-block-content').children].filter(node=>!node.matches('.dashboard-chart,.sr-only'));contentNodes.set(id,nodes);nodes.forEach(node=>headerObserver.observe(node));}
+  function readLayouts(preferences){return{desktop:L.normalize(preferences.layout,definitions),mobile:L.normalize(preferences.mobileLayout||context.defaults.mobileLayout,definitions.map(row=>({...row,cols:12})))};}
+  function applyDevice(next){canvas?.cancel();device=next;layout=layouts[device];root.dataset.dashboardDevice=device;root.dataset.dashboardEditing=String(editing);const switcher=root.querySelector('.dashboard-device-switch');if(switcher)S.sync(switcher,device);canvas?.apply();queueLayout();}
+  function noticePreferences(){const host=root.querySelector('[data-dashboard-preference-error]');if(!host)return;host.hidden=!prefsError;host.innerHTML=prefsError?`<span>${esc(prefsError)}</span><button class="button" data-dashboard-reconcile>Vérifier la configuration</button>`:'';}
+  function persist(patch){
+    const ticket=epoch,targetPage=page;
+    const task=prefsTask.catch(()=>{}).then(async()=>{if(ticket!==epoch)throw Error('La page a changé.');if(prefsError)throw Error(prefsError);try{const result=await D.save(targetPage,patch,context.version);if(ticket===epoch){context.version=result.version;context.preferences=result.preferences;}return result;}catch(error){if(ticket===epoch){prefsError=error.message;noticePreferences();}throw error;}});prefsTask=task;return task;
+  }
+  function updateFilter(id,patch){
+    if(editing||saving)return;filters[id]={...filter(id),...patch};
+    const card=root.querySelector(`[data-dashboard-block="${id}"]`);card.querySelector('[data-dashboard-period]').textContent=period(id);const type=card.querySelector('.dashboard-chart-switch');if(type)S.sync(type,filters[id].type);
+    inlineHeader(card,true);void persist({filters:{[id]:clone(filters[id])}}).catch(()=>{});void loadBlock(id);
+  }
+  function filterDialog(id){
+    api.modal('Filtres · '+def(id).title,'<form class="dashboard-filter-form"><div class="field-grid"></div><div class="dialog-actions"><button type="button" class="button" data-dashboard-reset-filters>Réinitialiser</button><button class="button primary">Appliquer</button></div></form>');
+    const form=document.querySelector('.dashboard-filter-form'),dialog=form.closest('dialog');let draft=filter(id),dispose;
+    const setup=()=>{dispose?.();form.querySelector('.field-grid').innerHTML=fields(id,false,draft);dispose=mountFields(form,id,draft,patch=>{draft={...draft,...patch};if(patch.start)form.querySelector('[name="range"]').value=`${date(patch.start)} — ${date(patch.end)}`;if(patch.period)setup();});};
+    setup();dialog.addEventListener('close',()=>dispose?.(),{once:true});
+    form.querySelector('[data-dashboard-reset-filters]').onclick=()=>{draft=clone(context.defaults.filters[id]);dialog.close();updateFilter(id,draft);};
+    form.onsubmit=event=>{event.preventDefault();const input=form.querySelector('[name="range"]'),picker=input&&window.jQuery?.(input).data('daterangepicker');if(picker){if(!picker.endDate){input.setAttribute('aria-invalid','true');input.focus({preventScroll:true});api.notice('Choisissez une date de fin.');return;}draft={...draft,start:picker.startDate.format('YYYY-MM-DD'),end:picker.endDate.format('YYYY-MM-DD')};}dialog.close();updateFilter(id,draft);};
+  }
+  function setEditing(value){editing=value;canvas.setEditing(value&&!saving);root.dataset.dashboardEditing=String(value);root.querySelector('.dashboard-mode-hint').hidden=!value;root.querySelector('.dashboard-device-switch').hidden=!value;root.querySelectorAll('.dashboard-device-switch button').forEach(button=>button.disabled=saving);root.querySelectorAll('[data-dashboard-config]').forEach(button=>{button.hidden=(button.dataset.dashboardConfig==='start')===value;button.disabled=saving||!!prefsError&&button.dataset.dashboardConfig==='save';});root.querySelectorAll('[data-dashboard-block]').forEach(card=>inlineHeader(card));root.querySelectorAll('[data-dashboard-route],.dashboard-inline-filters button,.dashboard-inline-filters input,.dashboard-inline-filters select,.dashboard-chart-switch button').forEach(button=>button.disabled=value||saving);if(!value)applyDevice(mobileViewport.matches?'mobile':'desktop');queueLayout();}
+  function cleanup(){++epoch;cancelAnimationFrame(layoutFrame);requests.forEach(controller=>controller.abort());requests.clear();payloads.clear();headerObserver?.disconnect();contentNodes.clear();disposeSegments?.();disposeEntrance?.();headerCleanup.forEach(dispose=>dispose());headerCleanup.clear();canvas?.destroy();C.clear(root);}
+  function build(){
+    const nav=Object.entries(routes).filter(([,route])=>window.TriplanNextConfig.allowedPages.includes(route)).map(([key])=>[key,labels[key]]);
+    root.innerHTML=`<div class="dashboard-toolbar">${S.html('Tableaux de bord',nav,page,{className:'dashboard-nav',attribute:'data-dashboard-route',controlled:true})}<div class="dashboard-config">${S.html('Disposition',[['desktop','Ordinateur','desktop'],['mobile','Mobile','mobile-screen-button']],device,{name:'device',className:'dashboard-device-switch',controlled:true})}<button class="button" data-dashboard-config="start">${icon('sliders')}<span>Configurer</span></button><button class="icon-button" data-dashboard-config="reset" hidden aria-label="Disposition par défaut" title="Disposition par défaut">${icon('rotate-left')}</button><button class="button" data-dashboard-config="cancel" hidden>Annuler</button><button class="button primary" data-dashboard-config="save" hidden>Enregistrer</button></div></div><div class="record-edit-state" data-dashboard-preference-error role="alert" hidden></div><div class="dashboard-mode-hint" hidden>Glissez les blocs et leurs bords.<span>Au clavier : flèches sur les poignées.</span></div><div class="dashboard-scroll"><div class="dashboard-grid"></div></div><span class="sr-only" role="status" aria-live="polite" id="dashboard-announcement"></span>`;
+    const grid=root.querySelector('.dashboard-grid');
+    grid.innerHTML=definitions.map(item=>`<article class="dashboard-block" data-dashboard-block="${item.id}" aria-labelledby="dashboard-title-${item.id}" aria-busy="true"><header><button class="icon-button dashboard-drag" data-drag-block hidden aria-label="Déplacer ${esc(item.title)}" title="Glisser · flèches pour déplacer">${icon('grip-vertical')}</button><div class="dashboard-block-heading"><h2 id="dashboard-title-${item.id}">${esc(item.title)}</h2><span data-dashboard-period>${esc(period(item.id))}</span></div><div class="dashboard-block-tools">${item.controls.includes('type')?S.html('Type de graphique',[['line','Courbe','chart-line'],['bar','Histogramme','chart-column']],filter(item.id).type,{name:'type',className:'dashboard-chart-switch'}):''}${item.controls.some(key=>key!=='type')?`<button class="list-filter-button" data-dashboard-filter="${item.id}" aria-label="Filtres · ${esc(item.title)}" title="Filtres">${icon('filter')}</button>`:''}</div><div class="dashboard-inline-filters" hidden></div></header><div class="dashboard-block-content">${skeleton(item.id)}</div>${['n','e','s','w','se'].map(edge=>`<button class="dashboard-resize edge-${edge}" data-resize="${edge}" hidden aria-label="Redimensionner ${esc(item.title)} · bord ${{n:'haut',e:'droit',s:'bas',w:'gauche',se:'inférieur droit'}[edge]}" title="Glisser · flèches au clavier"></button>`).join('')}</article>`).join('');
+    canvas=L.mount(grid,{independent:true,minimumRows,getLayout:()=>layout,onChange:value=>{layout=value;layouts[device]=value;},announce:text=>root.querySelector('#dashboard-announcement').textContent=text});canvas.apply();setEditing(false);disposeSegments=S.mount(root);disposeEntrance=M.enter(grid);
+    headerObserver=new ResizeObserver(entries=>{entries.forEach(({target})=>{if(target.matches('[data-dashboard-block]'))inlineHeader(target);});queueLayout();});grid.querySelectorAll('[data-dashboard-block]').forEach(card=>{headerObserver.observe(card);headerObserver.observe(card.querySelector('header'));watchContent(card);});
+  }
+  async function activate(next){cleanup();page=next;active=true;root.hidden=false;root.setAttribute('aria-label',labels[page]);root.innerHTML=pageSkeleton();const ticket=epoch;try{context=await D.context(page);if(ticket!==epoch)return;definitions=context.definitions;filters=clone(context.preferences.filters||context.defaults.filters);layouts=readLayouts(context.preferences);savedLayouts=clone(layouts);device=mobileViewport.matches?'mobile':'desktop';layout=layouts[device];prefsError='';prefsTask=Promise.resolve();build();void loadAll();}catch(error){if(ticket===epoch)root.innerHTML=`<div class="card dashboard-empty" role="alert"><strong>Tableau de bord indisponible</strong><span>${esc(error.message)}</span><button class="button" data-dashboard-retry-page>Réessayer</button></div>`;}}
+  root.addEventListener('segmentchange',event=>{if(event.target.matches('.dashboard-device-switch')){if(editing&&!saving)applyDevice(event.detail.value);return;}if(!event.target.matches('.dashboard-chart-switch'))return;const card=event.target.closest('[data-dashboard-block]');if(card)updateFilter(card.dataset.dashboardBlock,{type:event.detail.value});});
+  root.addEventListener('click',async event=>{const button=event.target.closest('button');if(!button)return;const action=button.dataset.dashboardConfig;
+    if(button.closest('.dashboard-device-switch')){if(editing&&!saving)applyDevice(button.dataset.segmentValue);return;}
+    if(button.dataset.dashboardRoute){if(!editing&&!saving)location.href=window.TriplanNextConfig.baseUrl+routes[button.dataset.dashboardRoute];return;}
+    if(button.hasAttribute('data-dashboard-retry-page')){void activate(page);return;}
+    if(button.dataset.dashboardRetry){void loadBlock(button.dataset.dashboardRetry);return;}
+    if(button.dataset.dashboardFilter){filterDialog(button.dataset.dashboardFilter);return;}
+    if(button.hasAttribute('data-dashboard-reconcile')){
+      button.disabled=true;const ticket=epoch,targetPage=page;
+      try{
+        await prefsTask.catch(()=>{});const fresh=await D.context(targetPage);if(ticket!==epoch||!active)return;
+        const previous=new Map(definitions.map(row=>[row.id,JSON.stringify(filter(row.id))]));
+        context=fresh;filters=clone(fresh.preferences.filters||fresh.defaults.filters);savedLayouts=readLayouts(fresh.preferences);
+        if(!editing){layouts=clone(savedLayouts);applyDevice(device);}
+        const changed=[];for(const row of definitions){const card=root.querySelector(`[data-dashboard-block="${row.id}"]`);card.querySelector('[data-dashboard-period]').textContent=period(row.id);const type=card.querySelector('.dashboard-chart-switch');if(type)S.sync(type,filter(row.id).type);inlineHeader(card,true);if(previous.get(row.id)!==JSON.stringify(filter(row.id)))changed.push(row.id);}
+        prefsError='';noticePreferences();setEditing(editing);api.notice(editing?'Filtres relus. Votre disposition en cours est conservée.':'Configuration relue.');void loadAll(false,changed);
+      }catch(error){if(ticket===epoch){prefsError=error.message;noticePreferences();}}
+      return;
+    }
+    if(action==='start'){setEditing(true);return;}
+    if(action==='cancel'){canvas.cancel();layouts=clone(savedLayouts);setEditing(false);root.querySelector('[data-dashboard-config=start]').focus();return;}
+    if(action==='reset'){canvas.cancel();layouts[device]=readLayouts(context.defaults)[device];applyDevice(device);return;}
+    if(action==='save'&&!saving){canvas.cancel();saving=true;setEditing(true);button.textContent='Enregistrement…';try{await persist({layout:clone(layouts.desktop),mobileLayout:clone(layouts.mobile)});savedLayouts=clone(layouts);saving=false;setEditing(false);api.notice('Disposition enregistrée');root.querySelector('[data-dashboard-config=start]').focus();}catch{saving=false;setEditing(true);}finally{button.textContent='Enregistrer';}}
+  });
+  mobileViewport.addEventListener?.('change',()=>{if(active&&!editing)applyDevice(mobileViewport.matches?'mobile':'desktop');});
+  window.addEventListener('beforeunload',event=>{if(active&&(editing||saving)){event.preventDefault();event.returnValue='';}});
+  window.PrototypeDashboards={mount:options=>{api=options;},activate,deactivate(){if(editing||saving)return false;active=false;cleanup();root.hidden=true;return true;},isEditing:()=>editing,heartbeat(){if(!active||editing||saving||document.hidden||requests.size||document.querySelector('dialog[open],.dropdown-menu.show')||Date.now()-lastHeartbeat<30000)return;lastHeartbeat=Date.now();return loadAll(true);}};
+})();

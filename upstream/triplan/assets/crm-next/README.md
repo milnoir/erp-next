@@ -1,0 +1,116 @@
+# Staging CRM frontend
+
+This directory is the standalone promotion of the approved `prototypes/crm-leads` interface. The prototype remains the visual reference and is not modified by deployment. The staging renderer inserts authenticated configuration and user identity into `index.html`; it must not append the previous CRM shell, styles, or controllers.
+
+## Rebuilding and checking
+
+Run from the checkout root:
+
+```powershell
+python scripts/build-crm-next.py
+python scripts/build-crm-next.py --check
+npx jest --runInBand tests/jest/crm-next-workspace.test.js
+```
+
+The build copies markup, styles, presentation modules, fonts, icons, and locked vendor dependencies. `bundle-manifest.json` records the source of each shared dependency. Some approved table and form primitives originate under the previous asset directory; the promoted frontend owns copies under `vendor/` and never loads the previous theme or page controllers. The dependency check rejects runtime paths back into the previous asset tree.
+
+`app.js`, `live-data.js`, `edition-data.js`, `workspace.js`, `collection-table.js`, `shell.js`, `controls.js`, `record-editor.js`, `styles.css`, `payments.js`, `comments.js`, `live-rich-editor.js`, `workspace-actions.js`, and `account-menu.js` are runtime adapters. Once present, the build preserves them. The full runtime-owned set, including Editions adapters and promoted wizard changes, is listed in `scripts/build-crm-next.py` and the manifest. Other files, including `index.html`, are regenerated from the workshop. Merge intentional workshop updates into these runtime-owned files; the build will not overwrite their live data, ownership, accessibility, or navigation adaptations. Build dependencies must be installed with the repository's locked package versions. The entry manifest loads the lead interface and shared components. Edition collection/workspace modules and their wizards load on demand; destination, dashboard and loyalty adapters remain dormant. The shared rich editor uses the real comment/media adapter; the fixture media bridge remains excluded.
+
+## Shared core and hooks
+
+CRM Next is being split into a shared core, which ERP Next copies unchanged, and Triplan files (#1017).
+Core files never name a Triplan global; they reach Triplan behaviour through two shared files loaded
+before every other script:
+
+- `hooks.js` (`window.CrmNextHooks`): `provide(name, value)` and `get(name)`. A core file reads a hook
+  when it needs it, with a neutral fallback; a Triplan file provides it when it loads.
+- `transport.js` (`window.CrmNextTransport`): `read()` (the admin-ajax envelope: nonce, same-origin
+  check, `{success, data}`, revision header, uncertain writes), `presence()` (record leases) and
+  `unavailable()`. `live-data.js` builds the lead and contact requests on it.
+
+| Hook | Read by (core or module) | Provided by (Triplan) |
+|---|---|---|
+| `tone` | `collection-table.js`, `controls.js` (status and payment label tones) | `lead-details.js` |
+| `rowRecord:<region id>` | `row-context-menu.js` (records behind a table row) | `users-page.js` (`rowRecord:users-page`) |
+| `mediaCropPreview` | `media-crop.js` (public card preview while cropping) | `destination-photos.js` |
+| `calendarPalette` | `personal-pages.js` (edition colours) | `edition-data.js` |
+| `holidays` | `personal-pages.js` (`{path, api}` of the holiday calendar) | `app.js` |
+| `dashboardData` | `dashboards.js` (dashboard data source) | `dashboard-live-data.js` |
+
+Jest suites get `hooks.js` from `tests/jest/setup.js`, as the page loads it first. The parity oracle
+for the split is [the golden reference](../../tests/browser/crm-next-golden/README.md).
+
+## Real data boundary
+
+`live-data.js` owns authenticated server requests, through the shared `transport.js`. `app.js` decides which pages and actions have a live implementation. Unconnected capabilities use the new interface's unavailable state. They must never route to old UI or claim a successful save.
+
+`record-editor.js` keeps independent drafts and uses the existing record-presence nonce,
+leases and revision headers. Group-trip reservation changes and contact edits call the
+existing full-form save endpoints through allowlisted normalized patches. The adapter
+preserves untouched server fields, including saved payment state and legacy phone/gender
+values. Closing a dirty tab requires an explicit discard; failed writes keep the draft;
+an accepted write followed by a failed refresh requires a read before another save.
+Manual seat blocking is a separate confirmed action. `payments.js` connects configured
+payment methods/destinations, manual entries, existing logs, bank proofs and original-charge
+Payzone refunds. Server calculations, family scope, immutable request IDs and uncertain
+outcome recovery remain authoritative. `comments.js` saves lead/contact threads independently
+of parent drafts using the existing rich editor and private media endpoints. `workspace-actions.js`
+projects the server's available message actions and existing trash/restore, Sheets and manual
+workflow contracts. These modules never load old page controllers or templates.
+
+Module hosts and drafts survive workspace rerenders and tab changes. In-flight uploads/writes
+block detachment, and tab close/unload guards cover independent drafts. Booking answers are
+allowlisted separately from contact identity. The account menu uses the existing profile,
+calendar and logout routes; its local `triplan-next-theme` preference applies before first paint.
+Non-group reservation editing remains pending.
+
+No synthetic dashboard source is loaded. `edition-data.js` provides authenticated scoped collection, read, creation and mutation transports; it never intercepts `fetch`. Other copied modules still contain workshop-only helpers: contact fixture construction in `records.js`, ledger migration in `lead-details.js`, and local media selection in `rich-editor.js`. Do not call those helpers as a source of real data or persisted mutations. Use only their presentation functions until a genuine adapter replaces each capability.
+
+`PrototypeWorkspace.setProvider({load, onRows, onError})` must run before table creation. `load` receives `{draw, start, length, search, filters, sort}` and returns `{rows, total, filtered}`. Both totals must be known finite numbers. The wrapper owns pagination and current-page row rendering; it does not filter a single fetched page as though it were the whole dataset. `onRows(rows, metadata)` updates the card list; `update(rows, selectedId, onOpen, openIds)` refreshes presentation without another request. `reload({reset: true})` returns to the first page. Newer requests supersede stale responses.
+
+Remote sorts are exposed only for server-supported columns. Unsupported total-value filtering and bulk export remain disabled. An unavailable total or failed request produces a retry state, rather than a fabricated zero-result count. UI preferences use a `triplan-next-` session-storage namespace so they do not alter workshop preferences or the previous CRM's preferences.
+
+`PrototypeShell.setSearchProvider(load, choose)` accepts an async query function returning rows or `{rows}` and a selection callback receiving the real lead ID. Requests are sequenced so late results cannot replace a newer search or reopen a dismissed popup. `syncActive(page, pipeline)` binds navigation highlighting to the current server route and survives sidebar collapse. The tab adapter accepts the runtime's `data-open-key` buttons as well as the reference's `data-lead` buttons; pointer reorder and keyboard focus use the same identity.
+
+The « Terrain » page (#830) loads `field-sync.js`, `field-app.js` and `field-app.css` on demand. Unlike
+the other adapters it calls the field REST API (`triplan/v1`) shared with the mobile app, with the
+session cookie and a renewable `wp_rest` nonce; trips, packets and an outbox of field events stay in
+`localStorage`. See [field-module.md](../../docs/field-module.md).
+
+The Prestataires page (#871) loads `vendor/transport-prices.js`, `prestataires-page.js` and
+`prestataires.css` on demand. The vendor file is the classic transport price grid engine, copied
+by the build; the page adapter presents its states with the new interface's components. See
+[PRESTATAIRES.md](../../docs/PRESTATAIRES.md#transport-price-grid-in-crm-next--871--2026-12-02).
+
+## Local editing preview
+
+Related records open in the current collection's typed tabs. The initial live
+destination workspace uses `destination-data.js`, `destinations.js` and
+`destinations-workspace.css`; `CrmNextDestinations` supplies staging-only reads
+and guarded section patches. Identity, editorial content, logistics text and
+simple lists are editable. Money, media, programme structure, taxonomy and booking
+form configuration are displayed from authoritative fields without full-form writes.
+The shared responsive engine retains card roots and draft DOM across tab switches.
+
+Edition pricing/payment configuration uses one section editor and an atomic
+guarded save through existing scalar services. Header sale/featured switches
+require confirmation and preserve canonical state on cancellation/error.
+`edition-calendar.css` gives the native overflow popup a bounded top-layer surface;
+allocation observation resizes FullCalendar without fetching/replacing its events.
+
+Editions uses `edition-page.js` for the real calendar/table/list scope and
+`editions.js` for record presentation. `edition-editor.js` connects the promoted
+scoped editors; `edition-settings.js` handles payment/custom-option inheritance
+and manual WhatsApp links. The shared record editor acquires all affected edition
+leases for team/featured changes. Edition sections save independently; no generic
+replacement-form Save footer is shown. The visible collection refreshes through
+the shared heartbeat, including when no record tab is open.
+
+The table's default scope is the complete future endpoint. Month/year and rolling
+periods fetch their complete explicit ranges; the calendar fetches its displayed
+grid. Counts, search and export describe that loaded scope, not all editions in
+the database or records cached for other open tabs. The staging-only
+`CrmNextEditions` bridge preserves existing service guards and is unavailable on
+production. See the [release contract](../../docs/releases/2026-11-17-crm-next-editions.md).
+
+`python scripts/preview-crm-next.py --port 5182` serves the shipped bundle with conspicuously synthetic data on `127.0.0.1` only. It does not contact WordPress. Presence ownership, revisions, lead/contact saves, booking answers, comment threads, synthetic manual payment entries, seat blocking, and reservation choices run against process-local fixtures; restarting the process discards all changes. Separate tabs have separate editing tokens, so takeover, lost ownership, draft recovery, and stale revision behavior can be exercised without editing staging records. Unsupported actions are rejected. Run `python tests/python/test_crm_next_preview.py` to check its contracts.

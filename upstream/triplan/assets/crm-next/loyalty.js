@@ -1,0 +1,29 @@
+/* Synthetic contact loyalty account. Production remains authoritative at integration. */
+(() => {
+  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const rewards=[{id:'escape',label:'Évasion · 100 MAD',cost:200,value:100},{id:'explore',label:'Exploration · 250 MAD',cost:500,value:250}];
+  function ensure(contact){contact.loyalty||={balance:600,coupons:[{id:'sample-'+contact.id,label:'Évasion · 100 MAD',cost:200,value:100,expires:'2027-05-13',state:'active',automatic:true},{id:'past-'+contact.id,label:'Découverte · 50 MAD',cost:100,value:50,expires:'2026-10-01',state:'used',automatic:false}],journal:[{id:'grant',label:'Points de bienvenue',points:900,date:'2026-11-07',expires:'2028-11-07',author:'Nora Saïdi'},{id:'used',label:'Récompense Découverte',points:-100,date:'2026-11-07',author:'Nora Saïdi'},{id:'unlock',label:'Récompense Évasion',points:-200,date:'2026-11-08',author:'Nora Saïdi'}]};return contact.loyalty;}
+  function render(contact){
+    const account=ensure(contact),active=account.coupons.filter(x=>x.state==='active'),archive=account.coupons.filter(x=>x.state!=='active');
+    const coupon=row=>`<article class="loyalty-coupon"><span class="coupon-symbol"><i class="fa-solid fa-ticket" aria-hidden="true"></i></span><div><strong>${esc(row.label)}</strong><small>${row.state==='active'?'Valable jusqu’au '+row.expires.split('-').reverse().join('/'):{used:'Utilisé',canceled:'Annulé',expired:'Expiré'}[row.state]}</small></div>${row.state==='active'?`<label class="coupon-activate">Activé<input class="crm-toggle" role="switch" type="checkbox" data-coupon-toggle="${esc(row.id)}" ${row.automatic?'checked':''} aria-label="Utilisation automatique de ${esc(row.label)}"></label><button class="icon-button" data-coupon-cancel="${esc(row.id)}" aria-label="Annuler le coupon ${esc(row.label)}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>`:''}</article>`;
+    return `<section class="card loyalty-card"><div class="card-heading"><h3>Fidélité</h3><button class="text-button" data-action="grant-points"><i class="fa-solid fa-plus" aria-hidden="true"></i> Attribuer</button></div><div class="loyalty-summary"><div><strong>${account.balance.toLocaleString('fr-FR')}</strong><span>points disponibles</span></div><button class="button soft" data-action="unlock-reward" ${account.balance<200?'disabled':''}><i class="fa-solid fa-gift" aria-hidden="true"></i> Débloquer une récompense</button></div><div class="loyalty-coupons">${active.map(coupon).join('')||'<p class="muted">Aucun coupon disponible.</p>'}</div>${archive.length?`<details class="loyalty-archive"><summary>Coupons archivés <span class="count">${archive.length}</span></summary>${archive.map(coupon).join('')}</details>`:''}<details class="loyalty-journal"><summary>Journal des points <span class="count">${account.journal.length}</span></summary><div>${[...account.journal].reverse().map(row=>`<article><span><strong>${esc(row.label)}</strong><small>${esc(row.date)} · ${esc(row.author)}${row.expires?' · Expire le '+esc(row.expires):''}</small></span><b class="${row.points<0?'debit':'credit'}">${row.points>0?'+':''}${row.points}</b></article>`).join('')}</div></details></section>`;
+  }
+  function form(contact,mode,couponId){
+    const account=ensure(contact),coupon=account.coupons.find(row=>row.id===couponId);
+    return `<form id="loyalty-form" data-mode="${mode}" data-coupon="${esc(couponId||'')}">${mode==='grant'?'<label class="field">Points à attribuer<input name="points" type="number" min="1" max="1000000000" step="1" required></label><label class="field">Motif<input name="reason" required maxlength="160"></label>':mode==='unlock'?`<label class="field">Récompense<select name="reward">${rewards.filter(row=>row.cost<=account.balance).map(row=>`<option value="${row.id}">${row.label} · ${row.cost} points</option>`).join('')}</select></label>`:`<p>${esc(coupon?.label)} · ${coupon?.cost||0} points seront restitués.</p><label class="field">Motif de l’annulation<input name="reason" required maxlength="160"></label>`}<p class="simulation-label">Compte fictif · aucune opération réelle.</p><p class="form-error" role="alert" hidden></p><div class="dialog-actions"><button class="button" type="button" data-action="close-modal">Annuler</button><button class="button primary">${mode==='grant'?'Attribuer':mode==='unlock'?'Débloquer':'Confirmer l’annulation'}</button></div></form>`;
+  }
+  function transact(contact,mode,values,couponId){
+    const account=structuredClone(ensure(contact)),date=new Date().toISOString().slice(0,10);let points,label,expires;
+    if(mode==='grant'){points=Number(values.points);if(!Number.isSafeInteger(points)||points<1||points>1e9||!values.reason?.trim())throw Error('Renseignez un nombre entier positif et un motif.');label=values.reason.trim();expires=(Number(date.slice(0,4))+2)+date.slice(4);}
+    else if(mode==='unlock'){
+      const reward=rewards.find(row=>row.id===values.reward);if(!reward||account.balance<reward.cost)throw Error('Solde insuffisant pour cette récompense.');
+      points=-reward.cost;label='Récompense '+reward.label;
+      account.coupons.push({...reward,id:crypto.randomUUID(),expires:'2027-11-13',state:'active',automatic:true});
+    }else{
+      const coupon=account.coupons.find(row=>row.id===couponId);if(!coupon||coupon.state!=='active'||!values.reason?.trim())throw Error('Seul un coupon disponible peut être annulé, avec un motif.');
+      coupon.state='canceled';coupon.automatic=false;points=coupon.cost;label='Restitution · '+values.reason.trim();expires='2028-11-07';
+    }
+    account.balance+=points;account.journal.push({id:crypto.randomUUID(),label,points,date,expires,author:'Nora Saïdi'});return account;
+  }
+  window.PrototypeLoyalty={ensure,render,form,transact};
+})();

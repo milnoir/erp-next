@@ -1,0 +1,72 @@
+"""Synthetic personal-page data: no accounts, messages or WordPress writes."""
+from copy import deepcopy
+from datetime import date, timedelta
+import time
+
+
+def seed_personal(stores):
+    stores.setdefault('PERSONAL_PROFILE', {
+        'id': 900001, 'firstName': 'Sara', 'lastName': 'Exemple', 'login': 'sara.demo',
+        'name': 'Sara Exemple', 'passwordNonce': 'preview-password-nonce', 'whatsappReady': True,
+        'phoneCountries': [{'code': '+212', 'country': 'Maroc'}, {'code': '+33', 'country': 'France'}, {'code': '+39', 'country': 'Italie'}],
+        'channels': {'email': {'value': 'sara@example.test', 'verified': True, 'pending': {}},
+                     'phone': {'value': '+212600000001', 'verified': True, 'pending': {}}},
+    })
+    if 'PERSONAL_EDITIONS' not in stores:
+        today = date.today().replace(day=1)
+        stores['PERSONAL_EDITIONS'] = {910001 + index: {
+            'id': 910001 + index, 'title': title, 'short_title': title,
+            'start': (today + timedelta(days=offset)).isoformat(), 'end': (today + timedelta(days=offset+3)).isoformat(),
+            'status': 'available', 'status_label': 'En vente', 'color': color,
+            'places': 24, 'reservations': 18, 'confirmed': 16, 'new': 2, 'not_paid': 3,
+            'available': 8, 'available_insite': 6, 'price': 1200, 'advance_override': 500,
+            'singleSupplement': 300, 'featured': index == 0, 'effective_payment_methods': ['online', 'bank_transfer'],
+            'customOptions': [{'label': 'Départ', 'values': ['Casablanca', 'Rabat']}], 'guids': 'Sara Exemple',
+            'notes': 'Données fictives du calendrier personnel.',
+            'readOnlyDetails': {'Accompagnateurs': 'Sara Exemple', 'Transports': 'Autocar exemple · Confirmé · 24 places', 'Hébergements': 'Refuge exemple · Confirmé', 'Guides': 'Guide local exemple'},
+            'canReadParticipants': True,
+        } for index, (offset, title, color) in enumerate([(4, 'Atlas — démonstration', '#147c8b'), (13, 'Côte Atlantique — démonstration', '#3960b0'), (23, 'Vallée — démonstration', '#8c5b36')])}
+
+
+def handle_personal(params, stores):
+    """Return a data payload; preview server wraps the WordPress success envelope."""
+    seed_personal(stores)
+    error = stores.get('PreviewError', ValueError)
+    if any(key in params for key in ('user_id', 'user', 'scope')):
+        raise error('Cette page est réservée à votre compte.', 422)
+    action, operation = params.get('action', 'triplan_next_personal'), params.get('operation', '')
+    profile = stores['PERSONAL_PROFILE']
+    if action == 'triplan_next_personal':
+        if operation == 'profile':
+            return deepcopy(profile)
+        if operation == 'calendar':
+            start, end = date.fromisoformat(params['start']), date.fromisoformat(params['end'])
+            if end < start:
+                raise error('Période invalide.', 422)
+            return {'rows': [deepcopy(row) for row in stores['PERSONAL_EDITIONS'].values() if start <= date.fromisoformat(row['start']) <= end]}
+        if operation in ('edition', 'participants'):
+            row = stores['PERSONAL_EDITIONS'].get(int(params.get('id', 0)))
+            if not row:
+                raise error('Édition indisponible ou affectation retirée.', 403)
+            if operation == 'edition':
+                return deepcopy(row)
+            return {'rows': [{'id': 920001, 'first_name': 'Amina', 'last_name': 'Exemple', 'phone': '+212600000002', 'email': 'amina@example.test', 'status': 'Confirmé', 'payment_status': 'Payé', 'departure': 'Rabat', 'dispatching_text': 'Autocar exemple', 'single_status': 'Non demandée', 'client_note': 'Voyageur fictif.', 'custom_options': []}]}
+        if operation == 'password':
+            raise error('Démonstration locale : aucun mot de passe réel n’est modifié.', 422)
+    if action in ('crm_profile_request', 'crm_profile_cancel', 'crm_profile_confirm_phone'):
+        channel = params.get('channel', 'phone')
+        if channel not in ('email', 'phone'):
+            raise error('Coordonnée invalide.', 422)
+        record = profile['channels'][channel]
+        if action == 'crm_profile_cancel':
+            record['pending'] = {}
+        elif action == 'crm_profile_request':
+            record['pending'] = {'value': params.get('value', ''), 'state': 'sent', 'expires': int(time.time())+600}
+            if channel == 'phone':
+                record['pending'].update(challenge='preview-phone-proof', resend_at=int(time.time())+60, attempts_remaining=5)
+        else:
+            if params.get('challenge') != 'preview-phone-proof' or params.get('code') != '123456':
+                raise error('Code de démonstration : 123456.', 422)
+            record.update(value=record['pending']['value'], verified=True, pending={})
+        return {'message': 'Démonstration locale enregistrée. Aucun message externe envoyé.'}
+    raise error('Action personnelle inconnue.', 422)

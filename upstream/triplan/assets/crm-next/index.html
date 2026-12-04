@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <!--TRIPLAN_NEXT_BOOTSTRAP-->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Triplan CRM · Staging</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="assets/fontawesome.min.css">
+  <link rel="stylesheet" href="assets/solid.min.css">
+  <link rel="stylesheet" href="assets/brands.min.css">
+  <link rel="stylesheet" href="vendor/daterangepicker.css">
+  <link rel="stylesheet" href="vendor/table-chrome.css">
+  <link rel="stylesheet" href="vendor/pipeline-dropdown.css">
+  <link rel="stylesheet" href="vendor/rich-editor.css">
+  <link rel="stylesheet" href="vendor/rich-content.css">
+  <link id="theme" rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="controls-extra.css">
+  <link rel="stylesheet" href="actions.css">
+  <link rel="stylesheet" href="responsive-workspace.css">
+  <link rel="stylesheet" href="comments.css">
+  <link rel="stylesheet" href="accordion.css">
+  <link rel="stylesheet" href="confirmation.css">
+  <link rel="stylesheet" href="create-wizards.css">
+  <link rel="stylesheet" href="media-library.css">
+  <link rel="stylesheet" href="contact-channels.css">
+  <link rel="stylesheet" href="payments-modal.css">
+  <link rel="stylesheet" href="tabs-extra.css">
+  <link rel="stylesheet" href="presentation.css">
+  <link rel="stylesheet" href="task-center.css">
+  <script defer src="hooks.js"></script>
+  <script defer src="transport.js"></script>
+  <script defer src="assets.js"></script>
+  <script defer src="vendor/jquery.js"></script>
+  <script defer src="vendor/moment.js"></script>
+  <script defer src="vendor/daterangepicker.js"></script>
+  <script>var currentUser = String(window.TriplanNextConfig.user.id); var currentUserPrefs = window.TriplanNextConfig.prefs || {}; try { currentUserPrefs = Object.assign(JSON.parse(sessionStorage.getItem("triplan-next-table-"+currentUser) || "null") || {}, currentUserPrefs); } catch {}</script>
+  <script defer src="vendor/reservation-dropdown.js"></script>
+  <script defer src="vendor/pipeline-dropdown.js"></script>
+  <script defer src="calendar.js"></script>
+  <script defer src="controls.js"></script>
+  <script defer src="vendor/motion.js"></script>
+  <script defer src="format.js"></script>
+  <script defer src="ui.js"></script>
+  <script defer src="vendor/segments.js"></script>
+  <script defer src="segments.js"></script>
+  <script defer src="vendor/rich-editor.js"></script>
+  <script defer src="vendor/contact-phone.js"></script>
+  <script defer src="records.js"></script>
+  <script defer src="lead-details.js"></script>
+  <script defer src="tabs.js"></script>
+  <script defer src="table-reorder.js"></script>
+  <script defer src="shell.js"></script>
+  <script defer src="layout.js"></script>
+  <script defer src="collection-table.js"></script>
+  <script defer src="workspace.js"></script>
+  <script defer src="record-actions.js"></script>
+  <script defer src="live-data.js"></script>
+  <script defer src="record-editor.js"></script>
+  <script defer src="contact-channels.js"></script>
+  <script defer src="vendor/mention-cards.js"></script>
+  <script defer src="live-rich-editor.js"></script>
+  <script defer src="comments.js"></script>
+  <script defer src="payments.js"></script>
+  <script defer src="workspace-actions.js"></script>
+  <script defer src="account-menu.js"></script>
+  <script defer src="workspace-preferences.js"></script>
+  <script defer src="responsive-workspace.js"></script>
+  <script defer src="vendor/confirmations.js"></script>
+  <script defer src="confirmation.js"></script>
+  <script defer src="create-wizards.js"></script>
+  <script defer src="media-library.js"></script>
+  <script defer src="row-context-menu.js"></script>
+  <script defer src="menu-nav.js"></script>
+  <script defer src="task-center.js"></script>
+  <script defer src="lead-coupon.js"></script>
+  <script defer src="lead-whatsapp-group.js"></script>
+  <script defer src="lead-bulk-actions.js"></script>
+  <script defer src="app.js"></script>
+<style>#app[data-layout-pending] #split-layout{visibility:hidden}</style></head>
+<body>
+  <a class="skip-link" href="#lead-list">Aller aux leads</a>
+  <div class="app" id="app" data-layout-pending>
+    <aside class="sidebar" id="sidebar" aria-label="Navigation principale">
+      <div class="brand-row"><a href="./" class="brand" aria-label="Triplan, accueil du CRM"><span class="brand-symbol" aria-hidden="true"></span><span class="brand-name">triplan.</span></a><button class="icon-button nav-toggle" data-action="toggle-nav" aria-controls="sidebar" aria-expanded="true" aria-label="Réduire le menu" title="Réduire le menu"><span class="sidebar-toggle-icon" aria-hidden="true"></span></button></div>
+      <button class="team-switch" data-action="about"><span class="team-logo">T</span><span>Triplan Team<small>Espace commercial</small></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+      <nav class="expanded-nav" aria-label="Menu CRM">
+        <div class="nav-section">Espace de travail</div>
+        <details class="nav-group dashboard-nav-group"><summary><i class="fa-solid fa-house" aria-hidden="true"></i>Tableaux de bord<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children"><button class="nav-item" data-dashboard="leads">Leads</button><button class="nav-item" data-dashboard="sales">Sales</button><button class="nav-item" data-dashboard="marketing">Marketing</button></div></details>
+        <button class="nav-item" data-preview-page="Mes tâches"><i class="fa-solid fa-list-check" aria-hidden="true"></i>Mes tâches<span class="nav-count">4</span></button>
+        <details class="nav-group" open><summary><i class="fa-solid fa-users" aria-hidden="true"></i>Relation client<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children">
+          <details class="nav-group" open><summary><i class="fa-solid fa-address-book" aria-hidden="true"></i>Leads<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div id="pipelines" class="nav-children"></div></details>
+          <button class="nav-item" data-preview-page="Contacts"><i class="fa-solid fa-id-card" aria-hidden="true"></i>Contacts</button>
+        </div></details>
+        <details class="nav-group"><summary><i class="fa-solid fa-calendar-days" aria-hidden="true"></i>Organisation<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children"><button class="nav-item" data-preview-page="Éditions">Éditions</button><button class="nav-item" data-preview-page="Planning équipe">Planning équipe</button><button class="nav-item" data-preview-page="Prestataires">Prestataires</button></div></details>
+        <details class="nav-group"><summary><i class="fa-solid fa-compass" aria-hidden="true"></i>Catalogue<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children"><button class="nav-item" data-preview-page="Destinations">Destinations</button><button class="nav-item" data-preview-page="Activités">Activités</button><button class="nav-item" data-preview-page="Produits">Produits</button></div></details>
+        <div class="nav-section">Gestion</div>
+        <details class="nav-group"><summary><i class="fa-solid fa-chart-line" aria-hidden="true"></i>Marketing<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children"><button class="nav-item" data-preview-page="Campagnes">Campagnes</button><button class="nav-item" data-preview-page="Communications">Communications</button></div></details>
+        <details class="nav-group"><summary><i class="fa-solid fa-sliders" aria-hidden="true"></i>Configuration<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children"><button class="nav-item" data-preview-page="Menus">Menus</button><button class="nav-item" data-preview-page="Utilisateurs et rôles">Utilisateurs et rôles</button></div></details>
+      </nav>
+      <nav class="rail-nav" aria-label="Raccourcis CRM" hidden>
+        <button class="rail-button" data-dashboard-rail aria-label="Tableaux de bord" title="Tableaux de bord" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-house" aria-hidden="true"></i></button>
+        <button class="rail-button" data-preview-page="Mes tâches" aria-label="Mes tâches" title="Mes tâches"><i class="fa-solid fa-list-check" aria-hidden="true"></i></button>
+        <span class="rail-divider"></span>
+        <button class="rail-button" data-rail="0" aria-label="Relation client" title="Relation client" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-address-book" aria-hidden="true"></i></button>
+        <button class="rail-button" data-rail="1" aria-label="Organisation" title="Organisation" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></button>
+        <button class="rail-button" data-rail="2" aria-label="Catalogue" title="Catalogue" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-compass" aria-hidden="true"></i></button>
+        <span class="rail-divider"></span>
+        <button class="rail-button" data-rail="3" aria-label="Marketing" title="Marketing" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></button>
+        <button class="rail-button" data-rail="4" aria-label="Configuration" title="Configuration" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="prototype-mark"><span></span> <!--TRIPLAN_NEXT_ENVIRONMENT--></span>
+        <button class="profile" type="button" data-action="about" aria-label="Compte <!--TRIPLAN_NEXT_USER_NAME-->"><span class="avatar small"><!--TRIPLAN_NEXT_USER_INITIALS--></span><span class="profile-copy"><!--TRIPLAN_NEXT_USER_NAME--><small>Espace commercial</small></span></button>
+      </div>
+    </aside>
+    <button class="nav-backdrop" data-action="toggle-nav" aria-label="Fermer la navigation" hidden></button>
+    <div class="main-shell">
+    <header class="crm-header">
+      <button class="icon-button mobile-nav-toggle" data-action="toggle-nav" aria-label="Ouvrir le menu" aria-controls="sidebar" aria-expanded="false"><span class="sidebar-toggle-icon" aria-hidden="true"></span></button>
+      <h1 class="page-title">Leads</h1>
+      <label class="global-search search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="global-search" type="search" autocomplete="off" aria-label="Rechercher dans le CRM" aria-controls="global-results" aria-expanded="false" placeholder="Rechercher dans le CRM…"><span class="search-key" aria-hidden="true">Ctrl K</span></label>
+      <div class="header-actions"><button class="icon-button header-task" data-preview-page="Mes tâches" aria-label="Mes tâches, 4 à suivre" title="Mes tâches"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span class="notification-dot" aria-hidden="true"></span></button><button class="button primary global-create" data-action="create"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Créer</span></button><button class="header-profile" data-action="about" aria-label="Compte <!--TRIPLAN_NEXT_USER_NAME-->"><span class="avatar small"><!--TRIPLAN_NEXT_USER_INITIALS--></span></button></div>
+    </header>
+    <main id="dashboards-page" class="dashboards-page" tabindex="-1" aria-label="Tableaux de bord" hidden></main>
+    <div class="split-layout" id="split-layout">
+    <section class="list-pane" aria-label="Liste des leads">
+      <div class="collection-page" data-collection-page="leads">
+      <header class="list-header">
+        <div class="list-controls">
+        <div class="filters">
+          <div id="pipeline-filters" class="crm-pipe-bar" data-lead-pipeline="sample"></div>
+        </div>
+        <button id="list-filter-button" class="list-filter-button" data-action="list-filters" aria-label="Filtres personnalisés"><i class="fa-solid fa-filter" aria-hidden="true"></i><span>Filtres</span><span class="filter-count" hidden></span></button>
+        <div id="table-tools" class="table-tools" hidden></div>
+        <div class="pane-actions"><button class="pane-expand" data-action="view" aria-label="Afficher la liste en grand" title="Agrandir la liste"><i class="fa-solid fa-expand" aria-hidden="true"></i><span>Agrandir</span></button></div>
+        </div>
+        <div hidden><input id="search" type="search" aria-label="Rechercher un lead"><select id="status-filter" data-skip-choice></select><select id="payment-filter" data-skip-choice></select><select id="trip-filter" data-skip-choice multiple></select></div>
+        <button class="text-button clear-filters" id="clear-filters" hidden>Effacer les filtres</button>
+      </header>
+      <div class="selection-bar" id="selection-bar" hidden><span role="status"></span><button id="open-selection" type="button">Ouvrir</button><button id="clear-selection" type="button">Effacer</button></div>
+      <div class="data-block">
+      <div id="lead-list" class="lead-list" tabindex="-1"></div>
+      <div id="table-region" class="table-region" hidden><div id="sample-datatable"></div></div>
+      </div>
+      <div id="table-pagination" hidden></div>
+      <footer id="list-pagination" class="list-pagination"><span id="result-count"></span><label><span class="sr-only">Lignes par page</span><select id="list-page-size" aria-label="Lignes par page"><option selected>20</option><option>50</option><option>100</option><option>200</option></select></label><div class="list-pager"><button class="icon-button" data-list-page="previous" aria-label="Page précédente"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button><span id="list-page-range" aria-live="polite"></span><button class="icon-button" data-list-page="next" aria-label="Page suivante"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></div></footer>
+      </div>
+      <div class="collection-page" data-collection-page="editions" id="editions-page" hidden></div><div class="collection-page" data-collection-page="destinations" id="destinations-page" hidden></div><div class="collection-page" data-collection-page="activities" id="activities-page" hidden></div><div class="collection-page" data-collection-page="prestataires" id="providers-page" hidden></div><div class="collection-page" data-collection-page="evaluations" id="evaluations-page" hidden></div><div class="collection-page" data-collection-page="contacts" id="contacts-page" hidden></div><div class="collection-page" data-collection-page="wishlists" id="wishlists-page" hidden></div><div class="collection-page" data-collection-page="users" id="users-page" hidden></div><div class="collection-page" data-collection-page="tasks" id="tasks-page" hidden></div><div class="collection-page" data-collection-page="task-types" id="task-types-page" hidden></div>
+    </section>
+    <div class="pane-divider"><button class="icon-button swap-panes" data-action="swap-panes" aria-label="Inverser la liste et la fiche" title="Inverser les panneaux"><i class="fa-solid fa-right-left" aria-hidden="true"></i></button><div id="pane-resizer" class="pane-resizer" role="separator" tabindex="0" aria-label="Largeur de la liste des leads" aria-orientation="vertical" aria-valuemin="300" aria-valuemax="900" aria-valuenow="326" title="Glisser pour redimensionner · flèches pour ajuster"></div></div>
+    <main class="workspace" id="workspace" aria-label="Fiche lead">
+      <div class="mobile-workspace-head"></div>
+      <div class="workspace-bar">
+        <button class="icon-button back-button" data-action="back" aria-label="Retour à la liste"><i class="fa" aria-hidden="true">&#xf060;</i></button>
+        <div class="record-tabs" id="record-tabs" aria-label="Fiches ouvertes"></div>
+        <div class="record-navigation"><span id="position"></span><button class="icon-button" data-action="previous" aria-label="Fiche ouverte précédente"><i class="fa" aria-hidden="true">&#xf053;</i></button><button class="icon-button" data-action="next" aria-label="Fiche ouverte suivante"><i class="fa" aria-hidden="true">&#xf054;</i></button><button class="text-button close-all" data-action="close-all">Tout fermer</button></div>
+        <div class="pane-actions"><button class="pane-expand" data-action="record-view" aria-label="Agrandir la fiche" title="Agrandir la fiche"><i class="fa-solid fa-expand" aria-hidden="true"></i><span>Agrandir</span></button></div>
+      </div>
+      <div class="record-scroll" id="record-scroll"><div id="record-content"></div></div>
+      <footer class="save-bar">
+        <span class="save-state" id="save-state" role="status"></span>
+        <div class="save-actions"><button class="button" data-action="cancel" id="cancel-edit" hidden>Annuler</button><button class="button" data-action="save">Enregistrer</button><button class="button primary" data-action="save-close">Enregistrer et fermer <i class="fa" aria-hidden="true">&#xf00c;</i></button></div>
+      </footer>
+    </main>
+    </div>
+    </div>
+  </div>
+  <nav class="mobile-dock" aria-label="Navigation mobile" hidden>
+    <button data-action="about" aria-label="Mon compte"><i class="fa-solid fa-circle-user" aria-hidden="true"></i></button>
+    <button data-mobile-page="editions" aria-label="Calendrier"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></button>
+    <button class="mobile-create" data-action="create" aria-label="Créer"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+    <button data-mobile-page="leads" aria-label="Leads"><i class="fa-solid fa-phone" aria-hidden="true"></i></button>
+    <button data-action="toggle-nav" aria-label="Plus"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>
+  </nav>
+  <div id="rail-menu" class="rail-menu" popover="auto" role="dialog" aria-label="Navigation"></div>
+  <div id="global-results" class="global-results" popover="manual" role="region" aria-label="Résultats de recherche"></div>
+  <dialog id="modal" aria-labelledby="modal-title"><div class="dialog-header"><h2 id="modal-title"></h2><button class="icon-button" data-action="close-modal" aria-label="Fermer la fenêtre"><i class="fa" aria-hidden="true">&#xf00d;</i></button></div><div id="modal-body"></div></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

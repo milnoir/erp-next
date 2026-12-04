@@ -1,3 +1,77 @@
+# Task types in the new CRM (v2), part 1 — #656 — 2026-12-04
+
+- Issue #656 (`v2 — 2027`, Parité v2). Branch `feature/656-crm-next-task-types-20261204` from `develop`;
+  PR to `develop` only.
+- CRM Next: `/CRM/task-types` lists the task types (archived included) and opens each one read-only in a
+  tab, from the unchanged `triplan_assignments` `config`. Part 2 adds the editing builder, « Nouveau type »
+  and archiving over the unchanged `type_save`. See
+  [CRM-TASKS.md](CRM-TASKS.md#task-types-in-the-new-crm-v2-staging--656) and the
+  [release note](releases/2026-12-04-crm-next-task-types.md).
+- The Tasks toolbar links to the types page for administrators (the staging menu does not list it), and the
+  types page links back.
+- On staging, do not save real task types: a custom type cannot be deleted, only archived.
+
+# Attribution cookies set again by the server — 2026-12-04
+
+- Owner request in chat, after the « Source probable » change (#1019). Branch
+  `hotfix/attribution-cookies-server-set-20261204` from `main`; PR to `main`, then port to `develop`.
+- Safari caps cookies written by `attribution.js` at 7 days (24 hours after an ad click). The visit beacon now
+  sends the names written on the page (`keep`, by keepalive `fetch` on those pages) and
+  `AttributionCookies` sets the same values again in the `triplan_track_visit` answer, with the same lifetimes
+  (30 days, 90 for the first touch). Lead creation, the stored lead fields and `_fbc` are unchanged.
+
+# CRM Next shared core split — #1017 — 2026-12-04
+
+- Issue #1017 (`v2 — 2027`, ERP Next phase 2): split CRM Next's shared front-end core from Triplan code
+  without any behavior or visual change, so ERP Next can copy the core byte for byte. One small PR to
+  `develop` per step (branches `feature/1017-crm-next-*-20261204`); owner approved the plan in chat.
+- Parity oracle (#1022): `tests/browser/crm-next-golden/`, 66 captures of every page and key record state;
+  `python tests/browser/crm-next-golden/capture.py --baseline origin/develop` must report no difference.
+- Step 2: `hooks.js` (`CrmNextHooks`) and `transport.js` (`CrmNextTransport`) load first; core files read
+  hooks instead of Triplan globals. Table in `assets/crm-next/README.md` « Shared core and hooks ».
+- Next: `host.js` registry for `app.js`, `styles.css`/`triplan.css`, brand and environment from the
+  renderer, then `core-manifest.json` with the isolation check in `build-crm-next.py --check`.
+
+# Task creation and capacity-creator setting in the new CRM (v2), part 4 — #655 — 2026-12-04
+
+- Issue #655 (`v2 — 2027`, Parité v2). Branch `feature/655-crm-next-task-create-20261204` from
+  `develop`; PR to `develop` only.
+- CRM Next: « Créer une tâche » in the task toolbar and « Tâche » in the header « Créer » menu, with the
+  classic composer's fields and checks, posted to the unchanged `triplan_assignments` `create`; and the
+  administrators' « Demandes de capacité » setting over the unchanged `settings` operation. The only PHP
+  change lists `task` in `CrmNextCreation::types()`. See
+  [CRM-TASKS.md](CRM-TASKS.md#new-crm-interface-v2-staging--655) and the
+  [release note](releases/2026-12-04-crm-next-task-create.md).
+- On staging, create only « Test — » tasks and trash them afterwards; restore the capacity-creator roles if
+  a check changes them.
+
+# « Source probable » uses only automatic data — 2026-12-04
+
+- Owner request in chat: the UTM source chart must not use the declared source; each lead's source must come from
+  what was recorded automatically. Branch `hotfix/probable-source-automatic-20261204` from `main`; PR to `main`,
+  then port to `develop`.
+- `LeadProbableSource`: the « X (déclarée) » step and the form's « premier voyage » answer are gone. « Client
+  existant » now means the lead's contact has a published lead received on an earlier day (`LeadAnalyticsStore`
+  reads it in one grouped query). Leads with nothing else become « Direct » (arrival recorded with no link or
+  referrer) or « Non identifié » (no arrival recorded). Dashboard notes and docs updated. Stored lead fields, the
+  Google Sheet and the « Source déclarée » chart are unchanged.
+- Capture itself was already automatic (`attribution.js` cookies read at lead creation). Most leads that lacked a
+  source were booked on 1 December before landing recording went live; the rest arrived with no link and no
+  referrer.
+
+# Capacity requests in the new CRM (v2), part 3 — #655 — 2026-12-04
+
+- Issue #655 (`v2 — 2027`, Parité v2). Branch `feature/655-crm-next-task-capacity-20261204` from
+  `develop`; PR to `develop` only.
+- CRM Next capacity tasks: « Consigner les appels », « Valider et appliquer » and « Indisponible » on each
+  open request for an assigned organiser or an administrator, and « Ajouter une édition » on older tasks
+  without a type form, through the unchanged classic `edition`, `confirm_item`, `apply_item`, `close_item`
+  and `save` operations. See [CRM-TASKS.md](CRM-TASKS.md#new-crm-interface-v2-staging--655) and the
+  [release note](releases/2026-12-04-crm-next-task-capacity.md).
+- « Valider et appliquer » changes a real edition's capacity and notifies the sales users: on staging,
+  check it only on a « Test — » edition, or not at all; never on a real one.
+- Next part of #655: task creation (composer) and the capacity-creator setting.
+
 # Cookie notice fades away on a click elsewhere — 2026-12-04
 
 - Owner request in chat, after the notice-only banner (#1008). Branch `hotfix/cookie-notice-click-outside-20261204`

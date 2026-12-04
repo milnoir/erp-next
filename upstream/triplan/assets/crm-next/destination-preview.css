@@ -1,0 +1,21 @@
+/* Device widths remain literal; a narrow workspace pans instead of shrinking text. */
+[data-destination-section="form"] .card-heading { flex-wrap:wrap; }
+.destination-preview-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; margin-left:auto; }
+[data-destination-preview-modes],[data-destination-preview-travelers] { min-width:0; }
+[data-destination-preview-modes] .crm-segments { max-width:100%; }
+[data-destination-preview] { min-width:0; max-width:100%; }
+.destination-preview-viewport {
+  max-width:100%; max-height:min(720px,70dvh); overflow:auto;
+  border:1px solid var(--border); border-radius:var(--control-radius);
+  background:var(--field); scrollbar-width:thin; scrollbar-color:var(--border) transparent;
+  overscroll-behavior:contain;
+}
+.destination-preview-viewport:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.destination-preview-viewport .destination-booking-preview {
+  display:block; max-width:none; min-width:0; height:560px; margin:0 auto;
+  border:0; border-radius:0; background:#fff;
+}
+.destination-preview-error { color:var(--danger); margin:0 0 8px; }
+@media (max-width:767px) {
+  .destination-preview-controls { order:1; flex:1 0 100%; justify-content:space-between; margin-left:0; }
+}

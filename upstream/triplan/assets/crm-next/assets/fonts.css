@@ -1,0 +1,24 @@
+/* Inter matches the public website body/UI font (design-system/triplan-public-website/MASTER.md).
+   Only 400/500/600 are vendored; heavier CRM weights use the 600 face instead of synthetic bold. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(inter-400.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(inter-500.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  src: url(inter-600.woff2) format('woff2');
+}
+@font-face { font-family: "Font Awesome"; font-weight: 900; font-style: normal; font-display: block; src: url("fa-solid-900.woff2") format("woff2"); }

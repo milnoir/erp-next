@@ -1,0 +1,38 @@
+/* Transaction entry shares the workspace controls without expanding the payment card. */
+.next-payment-entry { width:min(520px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); padding:0; overflow:visible; background:var(--surface); color:var(--text); }
+.next-payment-entry[open] { display:flex; flex-direction:column; }
+.next-payment-entry > .dialog-header { flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0; padding:16px 18px; border-bottom:1px solid var(--border); }
+.next-payment-entry h2 { font-size:17px; margin:0; }
+.next-payment-entry-body { min-height:0; padding:18px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--control-border) transparent; border-radius:0 0 16px 16px; }
+.next-payment-entry .next-payment-fields { margin-top:0; }
+.next-payment-entry .manual-finance { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.next-payment-entry .finance-note { margin-top:14px; }
+.next-payment-entry .finance-mail { margin-top:12px; min-height:32px; }
+.next-payment-entry .payment-buttons { padding-top:16px; margin-top:16px; border-top:1px solid var(--border); }
+.next-payment-entry .payment-buttons .button { flex:none; min-height:36px; padding:8px 12px; }
+.next-payment-entry .payment-buttons .primary { margin-left:auto; }
+.next-payment-entry [data-payment-error]:not([hidden]),.next-payment-entry [data-payment-message]:not([hidden]) { margin-bottom:14px; }
+.next-payzone-entry { width:min(600px,calc(100vw - 24px)); }
+.next-payzone-entry .refund-option { overflow-wrap:anywhere; }
+.next-payzone-entry .refund-option > p { font-variant-numeric:tabular-nums; }
+.next-payzone-entry .refund-traveler > label:first-child { min-width:0; cursor:pointer; }
+.next-payzone-entry .refund-traveler > label:first-child > span { min-width:0; overflow-wrap:anywhere; }
+.next-payzone-entry .refund-traveler .field { margin:0; }
+.next-payzone-entry .refund-traveler input[inputmode="decimal"] { text-align:right; font-variant-numeric:tabular-nums; }
+.next-payzone-entry .next-payment-pending { margin-bottom:16px; }
+.next-payzone-entry .refund-total { font-size:16px; font-variant-numeric:tabular-nums; }
+.next-payzone-entry .payment-buttons > [data-pay-action="verify-gateway"] { margin-left:auto; }
+.next-payzone-loading { display:grid; gap:12px; padding:12px 0; }
+.next-payzone-loading .skeleton-bar { background:var(--field); }
+@media (max-width:767px),(pointer:coarse) {
+  .next-payment-entry .button,.next-payment-entry .icon-button,.next-payment-entry .finance-mail { min-height:44px; }
+  .next-payment-entry .field :is(input,select,textarea),.next-payment-entry .dropdown-toggle { font-size:16px; min-height:44px; }
+  .next-payzone-entry .refund-traveler > label:first-child { min-height:44px; }
+}
+@media (max-width:430px) {
+  .next-payment-entry > .dialog-header { padding:12px; }
+  .next-payment-entry-body { padding:14px; }
+  .next-payment-entry .manual-finance { grid-template-columns:minmax(0,1fr); }
+  .next-payment-entry .payment-buttons .button { flex:1; white-space:normal; }
+  .next-payzone-entry .refund-traveler { grid-template-columns:minmax(0,1fr) 90px; gap:10px; }
+}

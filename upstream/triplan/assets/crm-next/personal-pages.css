@@ -1,0 +1,128 @@
+/* Personal pages share the approved fields, cards, facts, toggles and calendar. */
+.personal-page { min-width:0; min-height:0; height:100%; overflow:auto; scrollbar-width:thin; }
+.personal-profile-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--workspace-gap); align-content:start; max-width:1160px; }
+.personal-card { min-width:0; padding:18px; }
+.personal-card-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:32px; margin-bottom:14px; }
+.personal-card-heading h2,.personal-card h3 { margin:0; font-size:14px; line-height:1.4; }
+.personal-card-heading>div:first-child { min-width:0; }
+.personal-card-heading>div:first-child>span { display:block; color:var(--muted); font-size:12px; margin-top:4px; }
+.personal-card-actions { display:flex; gap:4px; flex-shrink:0; }
+.personal-facts { margin:0; }
+.personal-facts dd { overflow-wrap:anywhere; white-space:pre-line; }
+.personal-help { color:var(--muted); font-size:12px; line-height:1.5; margin:12px 0 0; }
+.personal-security { display:flex; align-items:center; gap:12px; }
+.personal-security>i { color:var(--accent-ink); font-size:22px; }
+.personal-security>div { min-width:0; flex:1; }
+.personal-security p { color:var(--muted); font-size:12px; line-height:1.5; margin:5px 0 0; }
+.personal-verified { display:inline-flex; align-items:center; gap:5px; color:var(--success); margin-top:8px; font-size:12px; }
+.personal-card .field { margin-top:14px; }
+.personal-card .field input,.personal-password-dialog input { min-width:0; width:100%; }
+.personal-pending { margin-top:16px; padding:14px; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--field); overflow-wrap:anywhere; }
+.personal-pending p,.personal-pending small { color:var(--muted); line-height:1.5; margin:7px 0; font-size:12px; }
+.personal-pending-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:10px; }
+.personal-pending [data-profile-otp] { display:flex; align-items:end; gap:10px; }
+.personal-pending [data-profile-otp] .field { flex:1; margin-top:6px; }
+.personal-error,.personal-page>[role="status"],.personal-calendar-main>[role="alert"] { color:var(--danger); font-size:13px; line-height:1.5; margin:10px 0 0; }
+.personal-password-dialog { width:min(460px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); padding:20px; border:0; border-radius:var(--radius); background:var(--surface); color:var(--text); box-shadow:0 16px 50px #0003; }
+.personal-password-dialog::backdrop { background:#10283f66; }
+.personal-password-dialog .field { margin:14px 0; }
+.personal-password-dialog [role="alert"] { color:var(--danger); line-height:1.5; }
+.personal-calendar-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--workspace-gap); min-width:0; height:100%; }
+.personal-calendar-layout.has-personal-edition { grid-template-columns:minmax(0,1.4fr) minmax(330px,1fr); }
+.personal-calendar-main { display:flex; flex-direction:column; min-width:0; min-height:0; }
+.personal-calendar-block { position:relative; flex:1; min-height:360px; overflow:hidden; border-radius:var(--radius); }
+.personal-calendar-block>.edition-calendar { height:100%; }
+.personal-calendar-empty { position:absolute; bottom:8px; right:8px; max-width:calc(100% - 16px); padding:6px 10px; margin:0; color:var(--muted); background:var(--surface); border-radius:var(--control-radius); font-size:12px; pointer-events:none; }
+.personal-calendar-main .edition-calendar-footer { flex-wrap:wrap; gap:6px; flex-shrink:0; }
+.personal-calendar-main .edition-month { gap:6px; flex-wrap:wrap; }
+.personal-calendar-main [data-personal-month-title] { min-width:126px; text-align:center; font-weight:700; font-size:13px; text-transform:capitalize; }
+.personal-edition-pane { min-width:0; min-height:0; display:flex; flex-direction:column; overflow:hidden; border-radius:var(--radius); background:var(--surface); }
+.personal-edition-pane[hidden] { display:none; }
+.personal-edition-pane>.personal-card-heading { padding:16px; margin:0; border-bottom:1px solid var(--border); }
+.personal-edition-content { min-height:0; overflow:auto; scrollbar-width:thin; padding:12px; display:grid; gap:12px; align-content:start; background:var(--canvas); }
+.personal-edition-content .personal-profile-grid { grid-template-columns:1fr; }
+.personal-edition-content .personal-card { padding:14px; }
+.personal-edition-content h3 { margin-bottom:12px; }
+.personal-edition-content .personal-card-heading h3 { margin:0; }
+.personal-edition-pane>p { padding:16px; }
+.personal-notes { white-space:pre-wrap; overflow-wrap:anywhere; margin:0; font-size:13px; line-height:1.6; }
+.personal-participants { max-width:100%; overflow:auto; scrollbar-width:thin; }
+.personal-participants table { width:100%; border-collapse:collapse; font-size:12px; }
+.personal-participants th,.personal-participants td { padding:9px 10px; text-align:left; border-bottom:1px solid var(--border); white-space:nowrap; }
+.personal-participants th { color:var(--muted); background:var(--field); font-weight:700; }
+.personal-participants tr:hover td { background:var(--field); }
+.personal-calendar-block .fc-popover { max-width:min(330px,calc(100vw - 32px)); max-height:70dvh; overflow:auto; scrollbar-width:thin; }
+@media(max-width:1023px) { .personal-calendar-layout.has-personal-edition { grid-template-columns:minmax(0,1fr) minmax(300px,1fr); } .personal-card { padding:16px; } }
+@media(max-width:767px) {
+  .personal-profile-grid { grid-template-columns:minmax(0,1fr); }
+  .personal-calendar-layout.has-personal-edition { display:block; }
+  .personal-calendar-layout.has-personal-edition .personal-calendar-main { display:none; }
+  .personal-edition-pane { height:100%; }
+  .personal-calendar-main { height:100%; }
+  .personal-card-actions .icon-button,.personal-card-heading>.icon-button,.personal-security>.icon-button { width:40px; height:40px; }
+}
+
+.personal-edition-pane { container-type:inline-size; container-name:record; }
+.personal-edition-content .card-heading { margin-bottom:12px; }
+.personal-edition-content .responsive-record-grid { width:100%; }
+.personal-calendar-layout.has-personal-edition .fc { font-size:12px; }
+
+.personal-calendar-block .fc-event-main :is(strong,span,small) { color:inherit; }
+
+.personal-edition-content .personal-facts { grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); }
+
+/* Profile: identity header first, then grouped settings in one readable column. */
+.profile-page { display:grid; gap:20px; align-content:start; width:100%; max-width:880px; margin:0 auto; padding-bottom:24px; }
+.profile-hero { position:relative; display:flex; align-items:center; gap:20px; padding:24px; overflow:hidden; }
+.profile-hero::before { content:''; position:absolute; inset:0 0 auto; height:64px; background:linear-gradient(120deg,var(--accent-soft),transparent 75%); pointer-events:none; }
+.profile-avatar-wrap { position:relative; flex:none; }
+.profile-avatar { width:96px; height:96px; font-size:32px; box-shadow:0 0 0 4px var(--surface); }
+.profile-avatar.skeleton-bar { display:block; border-radius:50%; }
+.profile-avatar-edit { position:absolute; right:-2px; bottom:-2px; display:grid; place-items:center; width:34px; height:34px; border:2px solid var(--surface); border-radius:50%; background:var(--accent-ink); color:#fff; cursor:pointer; transition:transform 160ms cubic-bezier(.2,0,0,1),background-color 160ms ease; }
+.profile-avatar-edit:hover { background:var(--accent); }
+.profile-avatar-edit:active { transform:scale(.94); }
+.profile-avatar-edit:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.profile-hero-copy { position:relative; min-width:0; display:grid; gap:6px; }
+.profile-name { margin:0; font-size:22px; line-height:1.25; letter-spacing:-.3px; overflow-wrap:anywhere; }
+.profile-subtitle { display:flex; flex-wrap:wrap; gap:4px 12px; margin:0; color:var(--muted); font-size:13px; }
+.profile-subtitle span+span::before { content:'·'; margin-right:12px; }
+.profile-meta { display:flex; flex-wrap:wrap; gap:6px 18px; margin:4px 0 0; padding:0; list-style:none; font-size:13px; }
+.profile-meta li { display:inline-flex; align-items:center; gap:7px; min-width:0; overflow-wrap:anywhere; }
+.profile-meta i { color:var(--accent-ink); }
+.profile-section { display:grid; gap:10px; min-width:0; }
+.profile-section-title { margin:0 2px; color:var(--muted); font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+.profile-contact-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--workspace-gap); }
+.profile-page .personal-card-heading h3 { margin:0; font-size:14px; line-height:1.4; }
+
+
+/* Picture editor */
+.avatar-editor { width:min(420px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); padding:20px; border:0; border-radius:var(--radius); background:var(--surface); color:var(--text); box-shadow:0 16px 50px #0003; overflow:auto; }
+.avatar-editor::backdrop { background:#10283f66; }
+.avatar-editor[open] { animation:avatar-editor-in 180ms cubic-bezier(.2,0,0,1); }
+@keyframes avatar-editor-in { from { opacity:0; transform:translateY(6px) scale(.98); } }
+.avatar-stage { position:relative; width:min(260px,100%); aspect-ratio:1; margin:4px auto 14px; overflow:hidden; border-radius:var(--radius); background:var(--field); touch-action:none; user-select:none; cursor:grab; }
+.avatar-stage.is-dragging { cursor:grabbing; }
+.avatar-stage.is-drop { outline:2px dashed var(--accent); outline-offset:-6px; }
+.avatar-stage:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.avatar-stage > img { position:absolute; top:0; left:0; max-width:none; transform-origin:0 0; pointer-events:none; }
+.avatar-stage-ring { position:absolute; inset:0; border-radius:50%; box-shadow:0 0 0 999px #0b223999; pointer-events:none; }
+.avatar-stage-placeholder { position:absolute; inset:0; width:auto; height:auto; font-size:56px; }
+.avatar-stage-placeholder:has(img) { background:none; }
+.avatar-stage-placeholder[hidden],.avatar-zoom[hidden],.avatar-stage > img[hidden] { display:none; }
+.avatar-zoom { display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+.avatar-zoom input { flex:1; min-width:0; accent-color:var(--accent-ink); }
+.avatar-pick { position:relative; display:flex; align-items:center; justify-content:center; gap:8px; width:100%; cursor:pointer; }
+.avatar-pick input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+.avatar-pick:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+.avatar-editor-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:16px; }
+.avatar-editor-actions > div { display:flex; gap:8px; margin-left:auto; }
+.avatar-remove { color:var(--danger); display:inline-flex; align-items:center; gap:6px; }
+@media(max-width:767px) {
+  .profile-page { gap:16px; }
+  .profile-hero { flex-direction:column; align-items:flex-start; padding:20px 16px; }
+  .profile-contact-grid { grid-template-columns:minmax(0,1fr); }
+  .profile-avatar-edit { width:40px; height:40px; }
+  .avatar-editor-actions > div { width:100%; }
+  .avatar-editor-actions > div .button { flex:1; min-height:44px; }
+}
+@media(prefers-reduced-motion:reduce) { .avatar-editor[open] { animation:none; } .profile-avatar-edit { transition:none; } }

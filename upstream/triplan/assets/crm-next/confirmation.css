@@ -1,0 +1,22 @@
+/* Native top layer keeps confirmations above their invoking wizard. */
+dialog.crm-confirm { position:fixed; inset:16px 0 auto; margin:0 auto; width:min(480px,calc(100vw - 24px)); max-width:none; max-height:calc(100dvh - 32px); overflow:auto; padding:20px; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:0 12px 40px #0003; scrollbar-width:thin; }
+dialog.crm-confirm::backdrop { background:#07182666; }
+.crm-confirm :is(h2,h3) { margin:0; font-size:17px; line-height:1.35; }
+.crm-confirm__note { margin:10px 0 0; color:var(--muted); font-size:13px; line-height:1.55; }
+.crm-confirm__content { margin-top:14px; }
+.crm-confirm__details { display:grid; gap:8px; margin:0; }
+.crm-confirm__details > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:12px; border-bottom:1px solid var(--border); padding-bottom:8px; font-size:12px; }
+.crm-confirm__details dt { color:var(--muted); }
+.crm-confirm__details dd { margin:0; text-align:right; overflow-wrap:anywhere; }
+.crm-confirm__actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:18px; }
+.crm-confirm__actions > button { min-height:34px; padding:7px 12px; border:1px solid var(--control-border); border-radius:var(--control-radius); background:var(--field); color:var(--text); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+.crm-confirm__actions > button:hover { background:var(--accent-soft); }
+.crm-confirm__actions > button:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.crm-confirm__actions > button:disabled { opacity:.5; cursor:default; }
+.crm-confirm__actions > .crm-confirm__accept { background:var(--accent); color:var(--on-accent,#09343a); border-color:transparent; }
+.crm-confirm__actions > .is-danger { background:var(--danger-surface); color:var(--danger); border-color:var(--danger-border); }
+html[data-input="pointer"]:not(.reduce-motion) dialog.crm-confirm { transition:opacity 180ms var(--ease),translate 180ms var(--ease),display 180ms allow-discrete,overlay 180ms allow-discrete; opacity:0; translate:0 -24px; }
+html[data-input="pointer"]:not(.reduce-motion) dialog.crm-confirm[open] { opacity:1; translate:0 0; }
+@starting-style { html[data-input="pointer"]:not(.reduce-motion) dialog.crm-confirm[open] { opacity:0; translate:0 -24px; } }
+@media(max-width:767px),(pointer:coarse) { .crm-confirm__actions > button { min-height:44px; } dialog.crm-confirm { top:max(8px,env(safe-area-inset-top)); padding:16px; } }
+@media(prefers-reduced-motion:reduce) { html[data-input="pointer"]:not(.reduce-motion) dialog.crm-confirm { transition:none; translate:none; } }

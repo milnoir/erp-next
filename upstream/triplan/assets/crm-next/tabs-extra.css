@@ -1,0 +1,17 @@
+/* Tab selection scrolls inside its strip; overflow choices reuse the record menu. */
+.record-tabs { position:relative; }
+.record-tab > [data-open-key] { touch-action:none; }
+.next-tabs-overflow[hidden] { display:none; }
+.record-navigation .next-tabs-overflow { color:var(--muted); border:1px solid transparent; }
+.record-navigation .next-tabs-overflow:hover,.record-navigation .next-tabs-overflow[aria-expanded="true"] { background:var(--field); color:var(--text); border-color:var(--border); }
+.next-tabs-menu { width:292px; max-height:min(440px,calc(100dvh - 16px)); scrollbar-width:thin; scrollbar-color:var(--control-border) transparent; }
+.next-tabs-menu > button { align-items:center; min-width:0; }
+.next-tabs-menu-label { flex:1; min-width:0; overflow-wrap:anywhere; }
+.next-tabs-menu-label small { display:block; margin-top:3px; color:var(--muted); font-size:11px; font-weight:400; }
+.next-tabs-menu > button.is-current { background:var(--accent-soft); color:var(--accent-ink); }
+.next-tabs-menu > button.is-trash { color:var(--danger); }
+.next-tabs-menu > button.is-trash:is(.is-current,:hover,:focus-visible) { background:var(--danger-surface); }
+.next-tabs-menu > button > i { flex:none; color:inherit; }
+.next-tabs-menu .next-tabs-menu-check[hidden] { display:none; }
+.next-tabs-menu :focus-visible { outline-offset:-3px; }
+@media(max-width:767px) { .next-tabs-overflow,.next-tabs-menu { display:none!important; } }

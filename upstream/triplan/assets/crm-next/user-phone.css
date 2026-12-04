@@ -1,0 +1,4 @@
+/* One country/name + national number field for staff identity editors. */
+.crm-user-phone-fields { display:grid; grid-template-columns:minmax(140px,1fr) minmax(150px,1.2fr); gap:10px; min-width:0; }
+.crm-user-phone-fields>.field { min-width:0; }
+@media(max-width:400px) { .crm-user-phone-fields { grid-template-columns:minmax(0,1fr); gap:0; } }

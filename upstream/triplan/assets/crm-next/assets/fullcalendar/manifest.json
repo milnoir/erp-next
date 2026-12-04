@@ -1,0 +1,15 @@
+{
+  "version": "6.1.8",
+  "files": [
+    {
+      "file": "index.global.min.js",
+      "source": "https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js",
+      "sha256": "f0471f209456caf9eefd4d0eb1f0a4d39c75246566782d9aeec2501eb6d66120"
+    },
+    {
+      "file": "LICENSE.md",
+      "source": "https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/LICENSE.md",
+      "sha256": "4c0b0dae26c99e3b11be70b990a703be4deb75e21884104582e0e217786d3209"
+    }
+  ]
+}

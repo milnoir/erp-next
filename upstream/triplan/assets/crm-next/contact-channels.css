@@ -1,0 +1,73 @@
+/* Compact canonical contact details, shared by Contact and Lead workspaces. */
+.contact-channels-card { min-width:0; container-type:inline-size; }
+.contact-channels-card .card-heading { gap:8px; }
+.contact-block-actions { display:flex; align-items:center; gap:3px; margin-left:auto; }
+.contact-editor-body { min-width:0; }
+/* Read mode follows the same labeled-cell rhythm as the other record blocks. */
+.contact-quick-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:10px 14px; margin:0 0 12px; }
+.contact-quick-summary > div,.contact-channel { min-width:0; padding:0 0 8px; border-bottom:1px solid var(--border); }
+.contact-quick-summary dt,.contact-channel dt { color:var(--muted); font-size:11px; margin:0 0 3px; }
+.contact-quick-summary dd { margin:0; font-size:13px; line-height:1.4; overflow-wrap:anywhere; }
+.contact-channels-read { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:10px 18px; margin:0; }
+.contact-channel dt { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:20px; }
+.contact-channel-label { display:flex; align-items:center; gap:6px; min-width:0; overflow-wrap:anywhere; }
+.contact-channel dd { display:flex; align-items:center; gap:6px; margin:0; min-height:28px; }
+.contact-channel-symbol { color:var(--muted); width:14px; text-align:center; flex:none; }
+.contact-channel-symbol .fa-whatsapp { color:var(--success); }
+.contact-channel-value { min-width:0; flex:1; overflow-wrap:anywhere; font-size:13px; font-weight:500; font-variant-numeric:tabular-nums; }
+.contact-channel-primary { flex:none; font-size:10px; font-weight:500; color:var(--accent-ink); }
+.contact-channel .icon-button { flex:none; width:28px; height:28px; color:var(--muted); }
+.contact-channel-editor { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+.contact-channel-group { min-width:0; padding:0; margin:0; border:0; }
+.contact-channel-group legend { padding:0; margin-bottom:7px; font-size:12px; font-weight:700; }
+.channel-selection-hint { display:inline-flex; align-items:center; gap:4px; margin-left:8px; color:var(--muted); font-size:11px; font-weight:400; }
+.contact-channel-rows { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:8px; }
+.contact-channel-edit { display:grid; grid-template-columns:minmax(0,1fr)28px 28px; align-items:center; gap:6px; padding:8px; min-width:0; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--surface); }
+.contact-channel-edit:focus-within { position:relative; z-index:2; }
+.contact-channel-inputs { display:contents; }
+.contact-channel-inputs .field { min-width:0; margin:0; gap:0; }
+.contact-channel-inputs .channel-label { grid-column:1; grid-row:1; }
+.contact-channel-inputs input,.contact-channel-inputs select { width:100%; min-width:0; height:32px; font-size:12px; }
+.contact-channel-inputs input:focus-visible { position:relative; z-index:2; }
+.contact-phone-pair { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-column:1/-1; grid-row:2; gap:6px; }
+.contact-channel-edit[data-channel-type="emails"] .contact-channel-inputs > .field:not(.channel-label) { grid-column:1/-1; grid-row:2; }
+.contact-channel-select { display:grid; place-items:center; grid-column:2; grid-row:1; min-width:28px; min-height:32px; cursor:pointer; }
+.contact-channel-select input { width:16px; height:16px; margin:0; accent-color:var(--accent-ink); cursor:pointer; }
+.contact-channel-select input:checked { animation:contact-selection 160ms var(--ease); }
+.contact-channel-select input:focus-visible:checked { animation:none; }
+.contact-channel-add { display:inline-flex; align-items:center; gap:6px; font-size:12px; margin-top:6px; padding:5px 0; }
+.contact-channel-edit .channel-remove { grid-column:3; grid-row:1; width:28px; height:28px; color:var(--danger); }
+.contact-quick-identity { margin-bottom:14px; }
+.contact-inline-status:not(:empty),.contact-inline-error { padding:8px 0 0; color:var(--danger); font-size:12px; }
+.contact-inline-conflicts { display:grid; gap:8px; margin-top:8px; }
+.contact-inline-conflicts > div { display:flex; flex-wrap:wrap; align-items:center; gap:5px; font-size:12px; }
+.contact-inline-conflicts button { border:1px solid var(--border); border-radius:var(--control-radius); padding:6px; }
+.contact-channels-skeleton { display:grid; gap:10px; padding:4px 0; }
+.contact-channels-skeleton span { display:block; width:100%; height:30px; border-radius:6px; background:var(--field); animation:contact-loading 180ms ease-out; }
+.contact-channels-skeleton span:last-child { width:75%; }
+.contact-link-picker { display:grid; gap:12px; }
+.contact-link-toolbar { display:flex; align-items:center; gap:8px; }
+.contact-link-toolbar .search { flex:1; min-width:0; }
+.contact-link-create { flex:none; }
+.contact-link-picker .search { position:sticky; top:0; background:var(--field); z-index:2; }
+.contact-link-results { max-height:min(380px,50dvh); overflow:auto; scrollbar-width:thin; display:grid; gap:4px; font-size:12px; }
+.contact-link-option { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px; border-radius:8px; text-align:left; transition:background 160ms ease-out; }
+.contact-link-option:hover { background:var(--field); }
+.contact-link-option > span { display:grid; min-width:0; gap:3px; }
+.contact-link-option small { color:var(--muted); overflow-wrap:anywhere; }
+@container (max-width:340px) {
+  .contact-quick-identity { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .contact-quick-identity .field:has([data-contact-identity="birthday"]) { grid-column:1 / -1; }
+}
+@keyframes contact-selection { from { transform:scale(.88); } to { transform:scale(1); } }
+@keyframes contact-loading { from { opacity:.5; } to { opacity:1; } }
+@media (max-width:767px),(pointer:coarse) {
+  .contact-channel-edit { grid-template-columns:minmax(0,1fr)44px 44px; gap:6px; }
+  .contact-channel-select,.contact-channel-edit .channel-remove { width:44px; min-height:44px; }
+  .contact-channel-inputs input,.contact-channel-inputs select { min-height:44px; font-size:16px; }
+  .contact-channel-add { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .contact-channel-select input:checked,.contact-channels-skeleton span { animation:none; }
+  .contact-link-option { transition:none; }
+}

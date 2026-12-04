@@ -1,0 +1,44 @@
+/* « Favoris clients » (#923, wishlist-page.js): the shared collection table, pipeline dropdowns and list rhythm. */
+#wishlists-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
+.wishlist-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.wishlist-pipeline { display:flex; align-items:center; min-width:0; }
+.wishlist-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:220px; }
+@media(min-width:768px) { .wishlist-pipeline .crm-pipe-field { flex:0 0 auto; } }
+/* Stage, destination and search come from the service: no column filters on this table. */
+#wishlists-page .crm-table-filter-group { display:none; }
+.wishlist-data-block { position:relative; min-height:0; }
+.wishlist-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
+.wishlist-load-error > span { flex:1; }
+.wishlist-open-marker { visibility:hidden; color:var(--accent-ink); font-size:11px; margin-left:6px; }
+:is(tr,.wishlist-list-row).is-open .wishlist-open-marker { visibility:visible; }
+.wishlist-muted { color:var(--muted); font-weight:400; }
+.wishlist-account { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wishlist-link { color:inherit; white-space:nowrap; }
+.wishlist-link:hover { color:var(--accent-ink); }
+.wishlist-link .fa-whatsapp { color:#1f8f4e; }
+button.wishlist-trip { border:0; cursor:pointer; font:inherit; font-size:12px; }
+button.wishlist-trip:hover { text-decoration:underline; text-underline-offset:3px; }
+button.wishlist-trip:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.wishlist-request { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; min-width:0; }
+.wishlist-request .button { white-space:nowrap; }
+.wishlist-state { font-weight:600; white-space:normal; }
+.wishlist-state.is-pending { color:var(--accent-ink); }
+.wishlist-state.is-kept { color:var(--muted); }
+.wishlist-state.is-removed { color:var(--success); }
+td.wishlist-request-cell { min-width:220px; white-space:normal; }
+/* Narrow panes: one card per favourite, the button stays in reach. */
+.wishlist-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
+.wishlist-list::-webkit-scrollbar { display:none; }
+.wishlist-list-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px; border-bottom:1px solid var(--border); }
+.wishlist-list-row:last-child { border-bottom:0; }
+.wishlist-list-row:hover { background:var(--field); }
+.wishlist-list-row.is-open { background:var(--accent-soft); }
+.wishlist-list-row.is-selected { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent-ink); }
+.wishlist-list-main { display:flex; flex-direction:column; gap:6px; min-width:0; font-size:12px; }
+.wishlist-list-main > strong { font-size:13px; overflow-wrap:anywhere; }
+.wishlist-list-place { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.wishlist-list-reach { color:var(--muted); overflow-wrap:anywhere; }
+.wishlist-list-reach .wishlist-link { white-space:normal; overflow-wrap:anywhere; }
+.wishlist-list-action:empty { display:none; }
+@media(max-width:767px) { .wishlist-list-header .pane-expand { display:none; } .wishlist-list-row { grid-template-columns:minmax(0,1fr); } .wishlist-list-action .button { width:100%; } button.wishlist-trip,.wishlist-link { min-height:44px; display:inline-flex; align-items:center; gap:4px; } }
+@container list-pane (max-width:619px) { .wishlist-list-header .pane-expand span { display:none; } .wishlist-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:140px; } }

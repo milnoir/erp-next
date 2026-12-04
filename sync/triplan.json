@@ -35,7 +35,11 @@
     "scripts/lib/**",
     "scripts/check-shared-files.sh",
     "scripts/validate-project-skills.py",
-    "scripts/requirements-skills.txt"
+    "scripts/requirements-skills.txt",
+    "assets/crm-next/**",
+    "scripts/preview-crm-next.py",
+    "scripts/crm_next_*_fixtures.py",
+    "assets/data/menu-icons.json"
   ],
   "rules": {
     "skill": [

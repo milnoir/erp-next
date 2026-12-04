@@ -1,0 +1,39 @@
+/* Shared content accordions. Navigation keeps its separate menu interaction. */
+details:not(.nav-group) > summary {
+  display:flex; align-items:center; gap:8px; min-height:32px; padding:4px 6px;
+  border-radius:var(--control-radius); color:var(--text); cursor:pointer; list-style:none;
+}
+details:not(.nav-group) > summary::-webkit-details-marker { display:none; }
+details:not(.nav-group) > summary::marker { content:''; }
+details:not(.nav-group) > summary::after {
+  content:''; flex:0 0 24px; width:24px; height:24px; margin-left:auto;
+  grid-column:-2 / -1; grid-row:1; background:var(--muted);
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+}
+details:not(.nav-group)[open] > summary::after { transform:rotate(180deg); }
+details:not(.nav-group) > summary > :is(.fa-chevron-down,.fa-chevron-right) { display:none!important; }
+details:not(.nav-group) > summary:not([role="group"]):hover,
+.workspace-block-toggle:not(:disabled):hover { background:var(--field); }
+details:not(.nav-group) > summary:not([role="group"]):active,
+.workspace-block-toggle:not(:disabled):active { background:var(--accent-soft); }
+details:not(.nav-group) > summary:focus-visible,
+.workspace-block-toggle:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.workspace-block-toggle { gap:8px; padding:4px 6px; min-height:32px; border-radius:var(--control-radius); }
+.workspace-block-toggle > i { flex:0 0 24px; width:24px; height:24px; margin-left:auto; align-items:center; justify-content:center; font-size:11px; }
+.can-collapse .workspace-block-toggle > i { display:inline-flex; }
+.workspace-block-surface > summary.workspace-block-heading { display:flex; gap:8px; padding:0; min-height:32px; cursor:default; }
+.workspace-block-surface > summary.workspace-block-heading::after { display:none; }
+.workspace-block-surface > summary.workspace-block-heading > h3 { flex:1; min-width:0; margin:0; }
+.workspace-block-heading .workspace-block-toggle { min-width:0; }
+.workspace-block-heading .workspace-block-toggle > .count { margin-left:2px; }
+.workspace-block-surface > summary.workspace-block-heading > :is(button,.count) { flex:none; }
+.workspace-block-surface > summary.workspace-block-heading:hover { background:transparent; }
+.workspace-block-toggle > i::before { content:none; }
+.workspace-block-toggle > i { background:var(--muted); mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat; }
+.can-collapse .workspace-block-toggle > i { display:block; transform:rotate(180deg); }
+.is-collapsed-block .workspace-block-toggle > i { transform:none; }
+.is-fullscreen-block.workspace-block-surface > summary::after,
+.is-fullscreen-block > .workspace-block-surface > summary::after { visibility:hidden; }
+@media (max-width:767px),(pointer:coarse) {
+  details:not(.nav-group) > summary,.workspace-block-toggle { min-height:44px; }
+}
