@@ -1,0 +1,235 @@
+{
+  "description": "CRM Next shared core (#1017). Core files and generic modules may be copied byte for byte into another CRM Next application (ERP Next). Every bundle file not listed here belongs to Triplan. Core files never reference a global defined by a module or a Triplan file, nor load one by file name; a module may use the core, its own files and the modules listed in its uses. Checked by scripts/build-crm-next.py --check and tests/jest/crm-next-core.test.js. See docs/crm-next-core.md.",
+  "core": [
+    "hooks.js",
+    "transport.js",
+    "host.js",
+    "assets.js",
+    "format.js",
+    "shell.js",
+    "layout.js",
+    "menu-nav.js",
+    "account-menu.js",
+    "tabs.js",
+    "table-reorder.js",
+    "responsive-workspace.js",
+    "workspace-preferences.js",
+    "ui.js",
+    "records.js",
+    "record-actions.js",
+    "controls.js",
+    "calendar.js",
+    "segments.js",
+    "confirmation.js",
+    "device-preview.js",
+    "row-context-menu.js",
+    "collection-table.js",
+    "record-editor.js",
+    "create-wizards.js",
+    "workspace-actions.js",
+    "styles.css",
+    "controls-extra.css",
+    "actions.css",
+    "responsive-workspace.css",
+    "accordion.css",
+    "confirmation.css",
+    "create-wizards.css",
+    "tabs-extra.css",
+    "presentation.css",
+    "vendor/jquery.js",
+    "vendor/moment.js",
+    "vendor/daterangepicker.js",
+    "vendor/daterangepicker.css",
+    "vendor/motion.js",
+    "vendor/segments.js",
+    "vendor/confirmations.js",
+    "vendor/confirmations.css",
+    "vendor/reservation-dropdown.js",
+    "vendor/pipeline-dropdown.js",
+    "vendor/pipeline-dropdown.css",
+    "vendor/contact-phone.js",
+    "vendor/datatables.js",
+    "vendor/table-core.js",
+    "vendor/table-chrome.js",
+    "vendor/table-chrome.css",
+    "vendor/table-framework.js",
+    "vendor/export.js",
+    "vendor/export-formats.js",
+    "vendor/export-worker.js",
+    "vendor/table-export/jszip-3.10.2.min.js",
+    "vendor/table-export/pdfmake-0.3.12.min.js",
+    "vendor/table-export/pdfmake-0.3.12-fonts.js",
+    "vendor/date-range-presets.js",
+    "vendor/table-range-filters.js",
+    "assets/fonts.css",
+    "assets/inter-400.woff2",
+    "assets/inter-500.woff2",
+    "assets/inter-600.woff2",
+    "assets/fontawesome.min.css",
+    "assets/brands.min.css",
+    "assets/regular.min.css",
+    "assets/solid.min.css",
+    "assets/fa-brands-400.woff2",
+    "assets/fa-regular-400.woff2",
+    "assets/fa-solid-900.woff2",
+    "assets/fontawesome-LICENSE.txt"
+  ],
+  "modules": {
+    "rich-editor": {
+      "files": [
+        "vendor/rich-editor.js",
+        "vendor/rich-editor.css",
+        "vendor/rich-content.css",
+        "vendor/mention-cards.js",
+        "rich-editor.js",
+        "live-rich-editor.js",
+        "assets/tinymce/"
+      ],
+      "uses": [
+        "media"
+      ]
+    },
+    "media": {
+      "files": [
+        "media-library.js",
+        "media-library.css",
+        "media-crop.js",
+        "media-crop.css"
+      ],
+      "uses": []
+    },
+    "comments": {
+      "files": [
+        "comments.js",
+        "comments.css"
+      ],
+      "uses": [
+        "rich-editor"
+      ]
+    },
+    "tasks": {
+      "files": [
+        "task-center.js",
+        "task-center.css",
+        "task-data.js",
+        "task-page.js",
+        "task-create.js",
+        "tasks.js",
+        "tasks.css",
+        "task-types.js",
+        "task-type-editor.js",
+        "task-types-page.js",
+        "vendor/task-fields.js",
+        "vendor/task-titles.js"
+      ],
+      "uses": [
+        "comments",
+        "rich-editor"
+      ]
+    },
+    "users": {
+      "files": [
+        "user-data.js",
+        "users.js",
+        "users-page.js",
+        "users.css",
+        "user-phone.js",
+        "user-phone.css",
+        "profile-avatar.js"
+      ],
+      "uses": []
+    },
+    "menus": {
+      "files": [
+        "menu-data.js",
+        "menu-editor.js",
+        "menu-editor.css"
+      ],
+      "uses": []
+    },
+    "personal-pages": {
+      "files": [
+        "personal-pages.js",
+        "personal-pages.css",
+        "assets/fullcalendar/"
+      ],
+      "uses": [
+        "users"
+      ]
+    },
+    "dashboards": {
+      "files": [
+        "dashboards.js",
+        "dashboards.css",
+        "dashboard-charts.js",
+        "dashboard-layout.js",
+        "dashboard-motion.js",
+        "vendor/dashboard-layout.js",
+        "vendor/dashboard-motion.js",
+        "vendor/chartjs.min.js"
+      ],
+      "uses": []
+    }
+  },
+  "ignoredGlobals": [
+    "onmessage"
+  ],
+  "vocabulary": {
+    "description": "Ratchet: Triplan words still inside each core file (third-party libraries excluded). A count may only go down; lower it here when it does.",
+    "pattern": "lead|edition|destination|activit|evaluation|provider|prestataire|payment|paiement|loyalty|coupon|wishlist|whatsapp|trip(?!lan)|voyage|seat|traveler|booking|terrain|youvip",
+    "counts": {
+      "hooks.js": 0,
+      "transport.js": 0,
+      "host.js": 0,
+      "assets.js": 0,
+      "format.js": 0,
+      "shell.js": 14,
+      "layout.js": 42,
+      "menu-nav.js": 1,
+      "account-menu.js": 0,
+      "tabs.js": 5,
+      "table-reorder.js": 1,
+      "responsive-workspace.js": 51,
+      "workspace-preferences.js": 0,
+      "ui.js": 30,
+      "records.js": 0,
+      "record-actions.js": 7,
+      "controls.js": 24,
+      "calendar.js": 0,
+      "segments.js": 0,
+      "confirmation.js": 0,
+      "device-preview.js": 0,
+      "row-context-menu.js": 42,
+      "collection-table.js": 17,
+      "record-editor.js": 98,
+      "create-wizards.js": 124,
+      "workspace-actions.js": 29,
+      "styles.css": 325,
+      "controls-extra.css": 0,
+      "actions.css": 0,
+      "responsive-workspace.css": 32,
+      "accordion.css": 0,
+      "confirmation.css": 0,
+      "create-wizards.css": 0,
+      "tabs-extra.css": 1,
+      "presentation.css": 4,
+      "vendor/motion.js": 0,
+      "vendor/segments.js": 0,
+      "vendor/confirmations.js": 0,
+      "vendor/confirmations.css": 1,
+      "vendor/reservation-dropdown.js": 44,
+      "vendor/pipeline-dropdown.js": 0,
+      "vendor/pipeline-dropdown.css": 8,
+      "vendor/contact-phone.js": 0,
+      "vendor/table-core.js": 311,
+      "vendor/table-chrome.js": 14,
+      "vendor/table-chrome.css": 57,
+      "vendor/table-framework.js": 25,
+      "vendor/export.js": 2,
+      "vendor/export-formats.js": 1,
+      "vendor/export-worker.js": 0,
+      "vendor/date-range-presets.js": 0,
+      "vendor/table-range-filters.js": 9
+    }
+  }
+}

@@ -112,8 +112,9 @@
           +addButton('mobile','Ajouter dans la barre')+'</div>'
           +'<div class="menu-canvas-main"><p class="menu-hint">« Créer » reste au centre de la barre ; au-delà de cinq emplacements, les éléments passent dans « Plus ».</p>'+panelHtml()+'</div></div>';
       }
-      const header=draft.surfaces.header,visible=M.compact(header,4);
-      return '<div class="menu-canvas menu-canvas-desktop"><aside class="menu-canvas-sidebar" aria-label="Menu latéral"><span class="menu-canvas-brand">triplan.</span>'+tree('desktop','vertical')+'</aside>'
+      // The preview shows the sidebar's own wordmark, which the renderer fills from the brand (#1017).
+      const header=draft.surfaces.header,visible=M.compact(header,4),brand=document.querySelector('.brand-name')?.textContent.trim()||'';
+      return '<div class="menu-canvas menu-canvas-desktop"><aside class="menu-canvas-sidebar" aria-label="Menu latéral"><span class="menu-canvas-brand">'+esc(brand)+'</span>'+tree('desktop','vertical')+'</aside>'
         +'<div class="menu-canvas-main"><section class="menu-surface menu-canvas-header"><h3>En-tête</h3>'+tree('header','horizontal',hidden(header,visible))
         +'<p class="menu-hint">Aperçu : '+(visible.length?visible.map(chip).join(''):'aucun élément')+'</p></section>'+panelHtml()+'</div></div>';
     }

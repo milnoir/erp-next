@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Triplan CRM · Staging</title>
+  <title><!--TRIPLAN_NEXT_BRAND_TITLE--></title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="assets/fonts.css">
   <link rel="stylesheet" href="assets/fontawesome.min.css">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="vendor/rich-editor.css">
   <link rel="stylesheet" href="vendor/rich-content.css">
   <link id="theme" rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="triplan.css">
   <link rel="stylesheet" href="controls-extra.css">
   <link rel="stylesheet" href="actions.css">
   <link rel="stylesheet" href="responsive-workspace.css">
@@ -29,6 +30,7 @@
   <link rel="stylesheet" href="payments-modal.css">
   <link rel="stylesheet" href="tabs-extra.css">
   <link rel="stylesheet" href="presentation.css">
+  <link rel="stylesheet" href="contact-extras.css">
   <link rel="stylesheet" href="task-center.css">
   <script defer src="hooks.js"></script>
   <script defer src="transport.js"></script>
@@ -78,6 +80,8 @@
   <script defer src="task-center.js"></script>
   <script defer src="lead-coupon.js"></script>
   <script defer src="lead-whatsapp-group.js"></script>
+  <script defer src="contact-duplicates.js"></script>
+  <script defer src="contact-loyalty.js"></script>
   <script defer src="lead-bulk-actions.js"></script>
   <script defer src="app.js"></script>
 <style>#app[data-layout-pending] #split-layout{visibility:hidden}</style></head>
@@ -85,8 +89,8 @@
   <a class="skip-link" href="#lead-list">Aller aux leads</a>
   <div class="app" id="app" data-layout-pending>
     <aside class="sidebar" id="sidebar" aria-label="Navigation principale">
-      <div class="brand-row"><a href="./" class="brand" aria-label="Triplan, accueil du CRM"><span class="brand-symbol" aria-hidden="true"></span><span class="brand-name">triplan.</span></a><button class="icon-button nav-toggle" data-action="toggle-nav" aria-controls="sidebar" aria-expanded="true" aria-label="Réduire le menu" title="Réduire le menu"><span class="sidebar-toggle-icon" aria-hidden="true"></span></button></div>
-      <button class="team-switch" data-action="about"><span class="team-logo">T</span><span>Triplan Team<small>Espace commercial</small></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+      <div class="brand-row"><a href="./" class="brand" aria-label="<!--TRIPLAN_NEXT_BRAND_HOME_LABEL-->"><span class="brand-symbol" aria-hidden="true"></span><span class="brand-name"><!--TRIPLAN_NEXT_BRAND_NAME--></span></a><button class="icon-button nav-toggle" data-action="toggle-nav" aria-controls="sidebar" aria-expanded="true" aria-label="Réduire le menu" title="Réduire le menu"><span class="sidebar-toggle-icon" aria-hidden="true"></span></button></div>
+      <button class="team-switch" data-action="about"><span class="team-logo"><!--TRIPLAN_NEXT_BRAND_TEAM_INITIAL--></span><span><!--TRIPLAN_NEXT_BRAND_TEAM--><small><!--TRIPLAN_NEXT_BRAND_SPACE--></small></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
       <nav class="expanded-nav" aria-label="Menu CRM">
         <div class="nav-section">Espace de travail</div>
         <details class="nav-group dashboard-nav-group"><summary><i class="fa-solid fa-house" aria-hidden="true"></i>Tableaux de bord<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children"><button class="nav-item" data-dashboard="leads">Leads</button><button class="nav-item" data-dashboard="sales">Sales</button><button class="nav-item" data-dashboard="marketing">Marketing</button></div></details>
@@ -114,7 +118,7 @@
       </nav>
       <div class="sidebar-bottom">
         <span class="prototype-mark"><span></span> <!--TRIPLAN_NEXT_ENVIRONMENT--></span>
-        <button class="profile" type="button" data-action="about" aria-label="Compte <!--TRIPLAN_NEXT_USER_NAME-->"><span class="avatar small"><!--TRIPLAN_NEXT_USER_INITIALS--></span><span class="profile-copy"><!--TRIPLAN_NEXT_USER_NAME--><small>Espace commercial</small></span></button>
+        <button class="profile" type="button" data-action="about" aria-label="Compte <!--TRIPLAN_NEXT_USER_NAME-->"><span class="avatar small"><!--TRIPLAN_NEXT_USER_INITIALS--></span><span class="profile-copy"><!--TRIPLAN_NEXT_USER_NAME--><small><!--TRIPLAN_NEXT_BRAND_SPACE--></small></span></button>
       </div>
     </aside>
     <button class="nav-backdrop" data-action="toggle-nav" aria-label="Fermer la navigation" hidden></button>
@@ -149,7 +153,7 @@
       <div id="table-pagination" hidden></div>
       <footer id="list-pagination" class="list-pagination"><span id="result-count"></span><label><span class="sr-only">Lignes par page</span><select id="list-page-size" aria-label="Lignes par page"><option selected>20</option><option>50</option><option>100</option><option>200</option></select></label><div class="list-pager"><button class="icon-button" data-list-page="previous" aria-label="Page précédente"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button><span id="list-page-range" aria-live="polite"></span><button class="icon-button" data-list-page="next" aria-label="Page suivante"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></div></footer>
       </div>
-      <div class="collection-page" data-collection-page="editions" id="editions-page" hidden></div><div class="collection-page" data-collection-page="destinations" id="destinations-page" hidden></div><div class="collection-page" data-collection-page="activities" id="activities-page" hidden></div><div class="collection-page" data-collection-page="prestataires" id="providers-page" hidden></div><div class="collection-page" data-collection-page="evaluations" id="evaluations-page" hidden></div><div class="collection-page" data-collection-page="contacts" id="contacts-page" hidden></div><div class="collection-page" data-collection-page="wishlists" id="wishlists-page" hidden></div><div class="collection-page" data-collection-page="newsletter" id="newsletter-page" hidden></div><div class="collection-page" data-collection-page="users" id="users-page" hidden></div><div class="collection-page" data-collection-page="tasks" id="tasks-page" hidden></div><div class="collection-page" data-collection-page="task-types" id="task-types-page" hidden></div>
+      <div class="collection-page" data-collection-page="editions" id="editions-page" hidden></div><div class="collection-page" data-collection-page="destinations" id="destinations-page" hidden></div><div class="collection-page" data-collection-page="activities" id="activities-page" hidden></div><div class="collection-page" data-collection-page="prestataires" id="providers-page" hidden></div><div class="collection-page" data-collection-page="evaluations" id="evaluations-page" hidden></div><div class="collection-page" data-collection-page="contacts" id="contacts-page" hidden></div><div class="collection-page" data-collection-page="wishlists" id="wishlists-page" hidden></div><div class="collection-page" data-collection-page="newsletter" id="newsletter-page" hidden></div><div class="collection-page" data-collection-page="blacklist-requests" id="blacklist-requests-page" hidden></div><div class="collection-page" data-collection-page="users" id="users-page" hidden></div><div class="collection-page" data-collection-page="tasks" id="tasks-page" hidden></div><div class="collection-page" data-collection-page="task-types" id="task-types-page" hidden></div>
     </section>
     <div class="pane-divider"><button class="icon-button swap-panes" data-action="swap-panes" aria-label="Inverser la liste et la fiche" title="Inverser les panneaux"><i class="fa-solid fa-right-left" aria-hidden="true"></i></button><div id="pane-resizer" class="pane-resizer" role="separator" tabindex="0" aria-label="Largeur de la liste des leads" aria-orientation="vertical" aria-valuemin="300" aria-valuemax="900" aria-valuenow="326" title="Glisser pour redimensionner · flèches pour ajuster"></div></div>
     <main class="workspace" id="workspace" aria-label="Fiche lead">

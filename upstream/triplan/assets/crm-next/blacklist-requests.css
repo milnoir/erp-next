@@ -1,0 +1,48 @@
+/* « Demandes de blacklist » (#634, blacklist-requests-page.js): the shared collection table, status dropdown and list rhythm. */
+#blacklist-requests-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
+.blacklist-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.blacklist-pipeline { display:flex; align-items:center; min-width:0; }
+.blacklist-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
+@media(min-width:768px) { .blacklist-pipeline .crm-pipe-field { flex:0 0 auto; } }
+.blacklist-data-block { position:relative; min-height:0; }
+.blacklist-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
+.blacklist-load-error > span { flex:1; }
+.blacklist-clients { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:flex-start; row-gap:2px; }
+.blacklist-separator { margin-right:.35em; color:var(--muted); }
+/* A request can name several clients: names wrap, and the open marker only takes room once its tab is open. */
+.blacklist-open-marker { display:none; color:var(--accent-ink); font-size:11px; margin-left:6px; }
+.is-open > .blacklist-open-marker { display:inline; }
+/* Columns open at the table's 170 px: wrap rather than clip. */
+td.blacklist-wrap-cell,td.blacklist-reason-cell,td.blacklist-decision-cell { white-space:normal; }
+td.blacklist-wrap-cell .table-contact-link { white-space:normal; text-align:left; }
+.blacklist-reason { white-space:pre-line; overflow-wrap:anywhere; }
+.blacklist-decision { display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; min-width:0; }
+.blacklist-decision .button { white-space:nowrap; }
+.blacklist-decision .button i { margin-right:6px; }
+.blacklist-state { display:inline-flex; align-items:center; min-height:22px; padding:0 8px; border-radius:999px; background:var(--field); color:var(--muted); font-size:12px; font-weight:600; white-space:nowrap; }
+.blacklist-state.is-approved { background:color-mix(in srgb,var(--danger) 12%,transparent); color:var(--danger); }
+.blacklist-state.is-rejected { background:var(--field); color:var(--text); }
+.blacklist-reviewer { color:var(--muted); font-size:12px; }
+.blacklist-delete:hover { color:var(--danger); }
+/* Narrow panes: one card per request, the decision stays in reach. */
+.blacklist-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
+.blacklist-list::-webkit-scrollbar { display:none; }
+.blacklist-list-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px; border-bottom:1px solid var(--border); }
+.blacklist-list-row:last-child { border-bottom:0; }
+.blacklist-list-row:hover { background:var(--field); }
+.blacklist-list-row.is-open { background:var(--accent-soft); }
+.blacklist-list-row.is-selected { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent-ink); }
+.blacklist-list-main { display:flex; flex-direction:column; gap:6px; min-width:0; font-size:12px; }
+.blacklist-list-main > strong { font-size:13px; overflow-wrap:anywhere; }
+.blacklist-list-edition { font-weight:600; }
+.blacklist-list-meta { color:var(--muted); overflow-wrap:anywhere; }
+@media(max-width:767px) {
+  .blacklist-list-header .pane-expand { display:none; }
+  .blacklist-list-row { grid-template-columns:minmax(0,1fr); }
+  .blacklist-list-action .blacklist-decision > .button { flex:1; min-height:44px; }
+  .blacklist-list-action .blacklist-delete { min-width:44px; min-height:44px; }
+  .blacklist-list-main { gap:2px; }
+  .blacklist-list-main > .blacklist-reason { margin:4px 0; }
+  .blacklist-list-row .table-contact-link { min-height:44px; display:inline-flex; align-items:center; }
+}
+@container list-pane (max-width:619px) { .blacklist-list-header .pane-expand span { display:none; } .blacklist-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:140px; } }

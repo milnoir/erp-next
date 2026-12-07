@@ -73,7 +73,7 @@
 .menu-phone-popup { display:grid; gap:4px; max-height:100%; overflow:auto; padding:6px; border:1px solid var(--border); border-radius:12px; background:var(--surface); box-shadow:0 8px 24px #17394c1f; }
 .menu-phone-popup-title { margin:2px 6px 2px; font-size:11px; font-weight:700; color:var(--muted); }
 .menu-phone-popup-title small { font-weight:400; }
-.menu-phone-dock { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:center; justify-items:center; gap:2px; min-height:58px; padding:7px 6px; border:1px solid var(--border); border-radius:22px; background:var(--surface); }
+.menu-phone-dock { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:center; justify-items:center; gap:2px; min-height:58px; padding:7px 6px; border:1px solid color-mix(in srgb,var(--border) 65%,transparent); border-radius:29px; background:color-mix(in srgb,var(--surface) 72%,transparent); box-shadow:0 8px 28px #182f4224,inset 0 1px 0 #ffffffb3; }
 .menu-dock-node,.menu-dock-more { min-width:0; }
 .menu-dock-node > .menu-node-row,.menu-dock-node > .menu-node-row:hover,.menu-dock-node > .menu-node-row:focus-within,.menu-dock-node.is-selected > .menu-node-row { background:none; box-shadow:none; }
 .menu-dock-slot { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:44px; height:44px; border:0; border-radius:50%; background:transparent; color:var(--muted); font-size:17px; cursor:pointer; touch-action:none; }
@@ -129,6 +129,7 @@ button.menu-dock-slot[data-grip] { cursor:grab; }
 
 html[data-theme="dark"] .menu-canvas { background:#172630; }
 html[data-theme="dark"] .menu-phone { background:#1d2e39; }
+html[data-theme="dark"] .menu-phone-dock { box-shadow:0 8px 28px #0007,inset 0 1px 0 #ffffff14; }
 html[data-theme="dark"] :is(.menu-node-row:hover,.menu-node-row:focus-within,.menu-preview-item,.menu-icon-option,.menu-node-tag,.menu-wizard-steps li::before) { background:#22333f; }
 
 /* Narrow screens: one column, the canvas scrolls as a whole under the toolbar. */

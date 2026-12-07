@@ -33,7 +33,7 @@
     if(activePage!==page){persist();activePage=page;const profile=profiles[page],fallback=page==='leads'?326:720;width=Number.isFinite(profile?.width)&&profile.width>=300?profile.width:fallback;swapped=profile?.swapped===true;}
     layout.dataset.page=page;
     document.querySelectorAll('[data-collection-page]').forEach(node=>node.hidden=node.dataset.collectionPage!==page);
-    const entity=({editions:'éditions',destinations:'destinations',activities:'activités',evaluations:'évaluations',contacts:'contacts',users:'utilisateurs',roles:'rôles',prestataires:'prestataires',wishlists:'favoris clients',newsletter:'inscriptions newsletter',tasks:'tâches','task-types':'types de tâches'})[page]||'leads';pane.setAttribute('aria-label','Liste des '+entity);handle.setAttribute('aria-label','Largeur de la liste des '+entity);
+    const entity=({editions:'éditions',destinations:'destinations',activities:'activités',evaluations:'évaluations',contacts:'contacts',users:'utilisateurs',roles:'rôles',prestataires:'prestataires',wishlists:'favoris clients',newsletter:'inscriptions newsletter','blacklist-requests':'demandes de blacklist',tasks:'tâches','task-types':'types de tâches'})[page]||'leads';pane.setAttribute('aria-label','Liste des '+entity);handle.setAttribute('aria-label','Largeur de la liste des '+entity);
     apply();notify();
   }
   function prepare(page,{hasTabs=false,collectionOnly=false,recordOnly=false}={}){
@@ -53,8 +53,8 @@
   // « Newsletter » (#633) is the cold-lead tab of Leads with its own collection.
   const page=routed==='leads'&&route?.query?.tab==='cold'?'newsletter':routed;
   // « Tarifs transport » is a full-width grid outside the split layout (#645, #871).
-  if(['leads','editions','destinations','activities','evaluations','contacts','users','roles','prestataires','wishlists','newsletter','tasks','task-types'].includes(page)&&!(page==='prestataires'&&route?.query?.tab==='tarifs-transport')){
-    const keys=({leads:['lead_id','contact_id','id'],editions:['edition_id','id'],destinations:['destination_id','id'],activities:['activity_id','id'],evaluations:['evaluation_id','id'],contacts:['contact_id','lead_id','id'],users:['user_id','id'],roles:['role_id','id'],prestataires:['provider_id','id'],wishlists:[],newsletter:[],tasks:['task_id'],'task-types':[]})[page];
+  if(['leads','editions','destinations','activities','evaluations','contacts','users','roles','prestataires','wishlists','newsletter','blacklist-requests','tasks','task-types'].includes(page)&&!(page==='prestataires'&&route?.query?.tab==='tarifs-transport')){
+    const keys=({leads:['lead_id','contact_id','id'],editions:['edition_id','id'],destinations:['destination_id','id'],activities:['activity_id','id'],evaluations:['evaluation_id','id'],contacts:['contact_id','lead_id','id'],users:['user_id','id'],roles:['role_id','id'],prestataires:['provider_id','id'],wishlists:[],newsletter:[],'blacklist-requests':[],tasks:['task_id'],'task-types':[]})[page];
     const hasRole=(page==='users'||page==='roles')&&/^[a-z0-9_-]+$/.test(route?.query?.role_id||'');
     const hasType=page==='task-types'&&/^[a-z0-9_]+$/.test(route?.query?.type_id||'');
     prepare(page,{hasTabs:hasRole||hasType||keys.some(key=>Number(route?.query?.[key])>0)});

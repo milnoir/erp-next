@@ -1,0 +1,68 @@
+/* Contact record extras (#637): possible duplicates with their field-by-field merge (contact-duplicates.js). */
+.duplicates-feedback { margin:0 0 10px; color:var(--muted); font-size:var(--type-ui); }
+.duplicates-feedback[data-tone="error"] { color:var(--danger); }
+.duplicates-list { margin:0; padding:0; list-style:none; }
+.duplicate-item { display:flex; flex-direction:column; gap:4px; min-width:0; padding:10px 0; border-top:1px solid var(--border); }
+.duplicate-item:first-child { padding-top:0; border-top:0; }
+.duplicate-item:last-child { padding-bottom:0; }
+.duplicate-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; min-width:0; }
+.duplicate-who { display:flex; flex:1 1 180px; align-items:baseline; gap:8px; min-width:0; }
+.duplicate-name { padding:0; border:0; background:none; color:var(--text); font:inherit; font-size:13px; font-weight:700; text-align:left; overflow-wrap:anywhere; cursor:pointer; text-decoration:underline; text-decoration-color:transparent; text-underline-offset:3px; transition:text-decoration-color .16s ease; }
+.duplicate-name:hover { text-decoration-color:currentColor; }
+.duplicate-id { flex:none; color:var(--muted); font-size:var(--type-meta); }
+.duplicate-score { flex:none; padding:1px 7px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink); font-size:11px; font-weight:700; }
+.duplicate-item > small { color:var(--muted); font-size:var(--type-meta); overflow-wrap:anywhere; }
+.duplicate-actions,.merge-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.merge-actions { justify-content:flex-end; }
+/* The merge opens under its duplicate; each conflicting field is one choice between both records. */
+.merge-builder { display:flex; flex-direction:column; gap:10px; margin-top:8px; padding:12px; border-radius:var(--radius); background:var(--field); animation:merge-open .18s ease-out; }
+.merge-summary,.merge-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.merge-side { display:flex; flex-direction:column; gap:2px; min-width:0; padding:8px 10px; border-radius:var(--control-radius); background:var(--surface); }
+.merge-side small,.merge-option small { color:var(--muted); font-size:11px; font-weight:600; }
+.merge-side strong { font-size:12px; overflow-wrap:anywhere; }
+.merge-side span { color:var(--muted); font-size:var(--type-meta); }
+.merge-builder .field-hint { margin:0; }
+.merge-field { min-width:0; margin:0; padding:0; border:0; }
+.merge-field legend { margin-bottom:4px; padding:0; font-size:var(--type-ui); font-weight:700; }
+.merge-option { display:flex; align-items:flex-start; gap:8px; min-width:0; padding:8px 10px; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--surface); cursor:pointer; transition:border-color .16s ease,background-color .16s ease; }
+.merge-option:has(input:checked) { border-color:var(--accent-ink); background:var(--accent-soft); }
+.merge-option:has(input:focus-visible) { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.merge-option:has(input:disabled) { cursor:default; opacity:.7; }
+.merge-option input { flex:none; margin:2px 0 0; accent-color:var(--accent-ink); }
+.merge-option span { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.merge-option strong { font-size:12px; font-weight:600; white-space:pre-line; overflow-wrap:anywhere; }
+@keyframes merge-open { from { opacity:0; transform:translateY(-4px); } }
+@container record (max-width:480px) { .merge-summary,.merge-choices { grid-template-columns:1fr; } }
+@media (pointer:coarse),(max-width:680px) {
+  .duplicate-actions .button,.merge-actions .button,.merge-option { min-height:44px; }
+  .duplicate-name { display:inline-flex; align-items:center; min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) { .merge-builder { animation:none; } .duplicate-name,.merge-option { transition:none; } }
+/* Loyalty wallet (contact-loyalty.js): the v2 loyalty card (styles.css, triplan.css) with its live controls. */
+.loyalty-feedback { margin:10px 0 0; color:var(--muted); font-size:var(--type-ui); }
+.loyalty-feedback[data-tone="error"] { color:var(--danger); }
+.loyalty-feedback[data-tone="success"] { color:var(--accent-ink); }
+.loyalty-card .card-heading .text-button { display:inline-flex; align-items:center; gap:6px; }
+.loyalty-summary > .button { display:inline-flex; align-items:center; gap:6px; }
+.loyalty-credit { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; margin:0 0 12px; padding:10px; border-radius:var(--radius); background:var(--field); animation:merge-open .18s ease-out; }
+.loyalty-credit .field { flex:1 1 160px; min-width:0; margin:0; }
+.loyalty-credit-actions { display:flex; gap:6px; }
+[data-loyalty-body] > .field-hint { margin:0 0 10px; }
+.loyalty-coupons > .field-hint { margin:0; padding:10px 0; border-top:1px dashed var(--border); }
+.loyalty-coupon .icon-button { flex:none; }
+.loyalty-journal-tools { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 6px; }
+.loyalty-search { position:relative; display:flex; flex:1 1 160px; align-items:center; min-width:0; }
+.loyalty-search > i { position:absolute; left:10px; color:var(--muted); font-size:12px; pointer-events:none; }
+.loyalty-search input { width:100%; min-height:34px; padding:6px 10px 6px 30px; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--surface); color:var(--text); font:inherit; font-size:var(--type-ui); }
+.loyalty-sort { flex:0 1 auto; min-width:0; min-height:34px; padding:6px 8px; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--surface); color:var(--text); font:inherit; font-size:var(--type-ui); }
+.loyalty-search input:focus-visible,.loyalty-sort:focus-visible { outline:2px solid var(--accent-ink); outline-offset:1px; }
+.loyalty-entries:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.loyalty-journal article > span:first-child { min-width:0; overflow-wrap:anywhere; }
+.loyalty-entry-end { display:inline-flex; flex:none; align-items:center; gap:4px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.loyalty-entries > .field-hint { margin:0; padding:10px 0; }
+.loyalty-reason textarea { width:100%; min-height:72px; resize:vertical; }
+@media (pointer:coarse),(max-width:680px) {
+  .loyalty-card .icon-button,.loyalty-card .card-heading .text-button,.loyalty-credit .button,.loyalty-search input,.loyalty-sort,.coupon-activate { min-height:44px; }
+  .loyalty-card .icon-button { min-width:44px; }
+}
+@media (prefers-reduced-motion:reduce) { .loyalty-credit { animation:none; } }

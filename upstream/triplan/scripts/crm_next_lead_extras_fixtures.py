@@ -64,14 +64,14 @@ def handle(handler, params, env):
     action = params.get('action')
     if action not in ACTIONS:
         return False
+    if action == 'tp_loyalty_manage' and params.get('operation') != 'apply':
+        return False  # Contact wallet operations (#637): crm_next_contact_extras_fixtures.
     error = env['PreviewError']
     lead_id = env['object_id'](params.get('lead_id') if action == 'tp_loyalty_manage' else params.get('record_id'))
     row = next((item for item in env['LEADS'] if item['id'] == lead_id), None)
     if not row:
         raise error('Test local : lead absent.', 404)
     if action == 'tp_loyalty_manage':
-        if params.get('operation') != 'apply':
-            raise error('Test local : seule l’application d’un coupon est raccordée.', 422)
         coupon = next((item for item in COUPONS.get(lead_id, []) if str(item['id']) == params.get('coupon_id')), None)
         if not coupon or lead_id in APPLIED or str(row['contact_id']) != params.get('contact_id'):
             raise error('Activez un coupon éligible appartenant à ce voyageur.', 422)

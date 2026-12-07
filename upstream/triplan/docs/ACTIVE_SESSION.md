@@ -1,3 +1,70 @@
+# Floating glass mobile dock in the new CRM (v2) — #1053 — 2026-12-07
+
+- Issue #1053 (`v2 — 2027`). Branch `feature/1053-crm-next-glass-dock-20261207` from `develop`;
+  PR to `develop` only. ERP Next takes the same dock through its Triplan sync and `shell.css`.
+- Below 768 px the CRM Next dock floats over the page with a blurred, translucent background; the
+  page scrolls under it and every scroller ends with `--dock-space`. Lists scroll as one page with
+  the pager at the end; calendars keep their fixed grid. See
+  [CRM-NEXT-MENUS.md](CRM-NEXT-MENUS.md) (« Glass dock »).
+
+# Contact loyalty wallet in the new CRM (v2), part 2 — #637 — 2026-12-07
+
+- Branch `feature/637-crm-next-contact-loyalty-20261207` from `develop`; PR to `develop` only. Completes #637.
+- The CRM Next contact record gets the « Fidélité » card with every possibility of the classic contact
+  panel: balance, unlock, automatic use, used coupons, journal (search and sort), and for administrators the
+  manual points and the cancellations with a reason. The write paths are unchanged; `loyalty_view=data` and
+  `view=data` only return the wallet as data (`LoyaltyAdmin::contactData()`). See
+  [CRM-NEXT-CONTACTS.md](CRM-NEXT-CONTACTS.md#loyalty-wallet-637) and the
+  [release note](releases/2026-12-07-crm-next-contact-loyalty.md).
+- PR #1052 merged and on staging on 7 December. The staging check found a stale wallet after a write (a slow
+  history read answering late) and a reversed unlock still offered for cancellation; both fixed in PR #1055 (branch
+  `fix/637-loyalty-stale-wallet-20261207`).
+
+# Contact duplicates in the new CRM (v2), part 1 — #637 — 2026-12-07
+
+- Issue #637 (`v2 — 2027`, Parité v2). Branch `feature/637-crm-next-contact-duplicates-loyalty-20261207` from
+  `develop`; PR to `develop` only (PR #1046, merged and on staging on 7 December).
+- The CRM Next contact record lists the possible duplicates and offers the classic field-by-field merge
+  and the dissociation, over the unchanged `merge_contact_duplicate` / `unlink_contact_duplicate`. Both
+  contacts' leases are honoured. See [CRM-NEXT-CONTACTS.md](CRM-NEXT-CONTACTS.md#possible-duplicates-637)
+  and the [release note](releases/2026-12-07-crm-next-contact-duplicates.md).
+
+# Hike difficulty values per trip in the CRM — 2026-12-07 (#1041)
+
+- Request from Mohammed Boujnah (#1041), « Build per-trip values » confirmed in chat. Branch
+  `hotfix/1041-rando-difficulty-20261207` from `main`; PR to `main`, then port to `develop`.
+- The public difficulty card ignored the ACF « Rando attributes » fields and derived its three values from
+  `niveau`. `HikeDifficulty` now reads `effort` / `technicite` / `risque` and falls back to the `niveau` table
+  per empty field; the classic CRM destination editor (Classement) edits them for hike trips.
+- Production data (7 December): all 22 hike trips already stored values from WordPress admin; 20 differed from
+  what the card showed, 10 of them published. Decision in chat: keep today's display. The 10 published trips
+  were aligned to the values shown (backup `domains/private-backups/1041-rando-difficulty-triplan.ma-20261207-162957.json`;
+  staging rehearsal first); private trips keep their WordPress values.
+- Port to `develop`: branch `port/1041-rando-difficulty-develop-20261207` (PR #1045, deployed b45c986). Staging
+  renders destinations through CRM Next, so there only the public card change is visible. Checks: cards unchanged
+  after the deploy; the real editor payload replayed through `saveAjax` changed `effort` and the public card, then
+  restored. Classic editor checked at 375/768/1024/1440 in a harness rendered on staging.
+- CRM Next (v2) has its own destination editor; adding the fields there is a separate parity task.
+
+# Field app: « Valider le bilan » task for the organiser — #1032 — 2026-12-04
+
+- Issue #1032 (`v2 — 2027`, follow-up of #837). Branch `feature/1032-bilan-task-20261204` from `develop`;
+  PR to `develop` only.
+- A bilan submitted from « Terrain » gives the edition's assigned organiser (only) one « Valider le bilan »
+  task in « Tâches » and the CRM bell; a resubmission notifies again on the same task; validating or closing
+  the bilan completes it. Checked on staging on 7 December (trip 87949, PR #1039). See
+  [field-module.md](field-module.md#bilan-task-for-the-organiser--valider-le-bilan--1032-2026-12-04-staging-only)
+  and the [release note](releases/2026-12-04-field-bilan-task.md).
+
+# Blacklist requests in the new CRM (v2) — #634 — 2026-12-04
+
+- Issue #634 (`v2 — 2027`, Parité v2). Branch `feature/634-crm-next-blacklist-requests-20261204` from
+  `develop`; PR to `develop` only.
+- CRM Next `/CRM/blacklist-requests` lists the team blacklist requests with the classic status views,
+  filters, « Approuver » / « Rejeter » and admin deletion, over the unchanged `triplan_blacklist_requests`
+  endpoint. « Approuver » now asks for a confirmation. See [BLACKLIST-REQUESTS.md](BLACKLIST-REQUESTS.md) and
+  the [release note](releases/2026-12-04-crm-next-blacklist-requests.md).
+
 # Newsletter in the new CRM (v2) — #633 — 2026-12-04
 
 - Issue #633 (`v2 — 2027`, Parité v2). Branch `feature/633-crm-next-newsletter-20261204` from `develop`;
@@ -60,8 +127,14 @@
   `python tests/browser/crm-next-golden/capture.py --baseline origin/develop` must report no difference.
 - Step 2: `hooks.js` (`CrmNextHooks`) and `transport.js` (`CrmNextTransport`) load first; core files read
   hooks instead of Triplan globals. Table in `assets/crm-next/README.md` « Shared core and hooks ».
-- Next: `host.js` registry for `app.js`, `styles.css`/`triplan.css`, brand and environment from the
-  renderer, then `core-manifest.json` with the isolation check in `build-crm-next.py --check`.
+- Steps 3–4: `host.js` (`CrmNextHost`): record kinds, pages (`page`/`start`) and shared services; `app.js`
+  registers Triplan's kinds and pages. Step 6: Triplan rules in `triplan.css` after `styles.css`. Step 7:
+  shell brand from `CrmNext::brand()` (`triplan_crm_next_brand` filter) through `TRIPLAN_NEXT_BRAND_*`.
+- Step 8: `assets/crm-next/core-manifest.json` is the boundary; `build-crm-next.py --check` and
+  `tests/jest/crm-next-core.test.js` enforce it, with a vocabulary ratchet. See
+  [crm-next-core.md](crm-next-core.md) (rules, API, what is not yet in the core).
+- New CRM Next files are Triplan unless listed in the manifest. A core file that needs Triplan behaviour
+  reads a hook or a host registry; a Triplan-only style goes to `triplan.css`.
 
 # Task creation and capacity-creator setting in the new CRM (v2), part 4 — #655 — 2026-12-04
 

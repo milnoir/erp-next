@@ -265,6 +265,9 @@ page and key record state from the synthetic preview on the base and on the chan
 fails on any DOM, computed-style or pixel difference. It needs Python with Pillow and a
 local Chrome or Edge, and takes about ten minutes (two recordings); see
 [its README](../tests/browser/crm-next-golden/README.md).
+The core boundary itself (core files, generic modules, Triplan files, hooks and the host registry) is
+described in [crm-next-core.md](crm-next-core.md); `build-crm-next.py --check` and
+`tests/jest/crm-next-core.test.js` fail when a core or module file reaches Triplan code.
 
 The [2026-10-09 baseline repair](releases/2026-10-09-regression-baseline.md) aligns
 older static assertions with managed About content, the shared logo marquee,

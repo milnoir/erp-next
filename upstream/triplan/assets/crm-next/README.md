@@ -48,6 +48,15 @@ before every other script:
 | `holidays` | `personal-pages.js` (`{path, api}` of the holiday calendar) | `app.js` |
 | `dashboardData` | `dashboards.js` (dashboard data source) | `dashboard-live-data.js` |
 
+`styles.css` is the shared sheet. `triplan.css`, linked right after it, holds the rules for markup only
+Triplan code produces (Triplan-named classes such as `.lead-*`, `.edition-*`, `.coupon-*`). Put a new
+Triplan-only rule there. A rule that a later `styles.css` rule could tie with stayed in `styles.css`, so
+the cascade is unchanged.
+
+The boundary (core files, generic modules, everything else Triplan) is `core-manifest.json`, checked by
+`scripts/build-crm-next.py --check` and `tests/jest/crm-next-core.test.js`; see
+[docs/crm-next-core.md](../../docs/crm-next-core.md).
+
 Jest suites get `hooks.js` and `host.js` from `tests/jest/setup.js`, as the page loads them first. The parity oracle
 for the split is [the golden reference](../../tests/browser/crm-next-golden/README.md).
 

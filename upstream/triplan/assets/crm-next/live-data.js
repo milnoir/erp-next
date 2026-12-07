@@ -169,9 +169,9 @@
     return {...mapContact(data.contact),revisions:data.__revisions||{}};
   }
   async function contactHistory(contactId,{signal}={}) {
-    const data=await read('get_single_contact_tables',{contact_id:id(contactId)},signal);
+    const data=await read('get_single_contact_tables',{contact_id:id(contactId),loyalty_view:'data'},signal);
     if(!Array.isArray(data?.leads))throw new Error('Historique du contact indisponible.');
-    return {leads:data.leads.map(row=>({id:id(row.id),trip:text(row.designation||row.destination),date:isoDate(row.date),reserved:isoDate(row.date),dateKind:'reservation',status:statuses[statusAliases[row.status]||row.status]||text(row.status_label||row.status),statusSlug:statusAliases[row.status]||text(row.status),pipeline:Object.keys(pipelines).find(key=>pipelines[key]===row.lead_type)||text(row.lead_type),paid:number(row.amount)})),duplicates:array(data.duplicates),rewardLog:array(data.reward_log),leadCount:number(data.lead_count),lastLeadDate:isoDate(data.last_lead_date),duplicatesCount:number(data.duplicates_count)};
+    return {leads:data.leads.map(row=>({id:id(row.id),trip:text(row.designation||row.destination),date:isoDate(row.date),reserved:isoDate(row.date),dateKind:'reservation',status:statuses[statusAliases[row.status]||row.status]||text(row.status_label||row.status),statusSlug:statusAliases[row.status]||text(row.status),pipeline:Object.keys(pipelines).find(key=>pipelines[key]===row.lead_type)||text(row.lead_type),paid:number(row.amount)})),duplicates:array(data.duplicates),wallet:data.loyalty&&typeof data.loyalty==='object'?data.loyalty:null,rewardLog:array(data.reward_log),leadCount:number(data.lead_count),lastLeadDate:isoDate(data.last_lead_date),duplicatesCount:number(data.duplicates_count)};
   }
   function checkedPatch(patch,keys) {
     if(!patch||typeof patch!=='object'||Array.isArray(patch))throw new Error('Modifications invalides.');

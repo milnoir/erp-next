@@ -15,7 +15,7 @@
       ['overview','[data-contact-block="overview"],.contact-grid > .detail-column:last-child > .card:first-child'],
       ['notes','[data-contact-block="notes"],.contact-grid > .detail-column:first-child > .card:last-child'],
       ['segment','[data-contact-block="segment"],.contact-grid > .detail-column:last-child > .card:nth-child(2)'],
-      ['history','[data-contact-block="history"],.contact-grid + .card'], ['comments','[data-next-comments]']
+      ['history','[data-contact-block="history"],.contact-grid + .card'], ['wallet','[data-contact-block="wallet"]'], ['duplicates','[data-contact-block="duplicates"]'], ['comments','[data-next-comments]']
     ],
     edition: ['details','private','pricing','team','transport','hebergement','guide','communication','form','notes','appels','programme','encaissements','activites','depenses','bilan','travelers','comments']
       .map(name=>[name,`.edition-details > [data-edition-block="${name}"]`]),

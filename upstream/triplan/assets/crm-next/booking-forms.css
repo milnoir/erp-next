@@ -72,9 +72,9 @@
   .booking-form-heading h2 { font-size:15px; }
   .booking-form-heading-actions { flex-wrap:nowrap; justify-content:flex-end; gap:0; }
   .booking-form-toolbar { padding:0 12px 10px; flex-wrap:wrap; }
-  .booking-form-body { display:flex; flex-direction:column; overflow:auto; }
+  .booking-form-body { display:flex; flex-direction:column; overflow:auto; padding-bottom:var(--dock-space,0px); }
   .booking-form-fields { max-height:220px; flex-shrink:0; border-right:0; border-bottom:1px solid var(--border); }
-  .booking-form-inspector { overflow:visible; padding:14px 12px; flex:1; }
+  .booking-form-inspector { overflow:visible; padding:14px 12px; flex:1 0 auto; }
   .booking-form-properties { grid-template-columns:minmax(0,1fr); }
   .booking-form-property input:not([type="checkbox"]),.booking-form-property textarea,.booking-form-property select,.booking-form-search input { font-size:16px; }
   .booking-form-editor .icon-button,.booking-form-row [data-form-action="drag"] { width:44px; min-width:44px; height:44px; }

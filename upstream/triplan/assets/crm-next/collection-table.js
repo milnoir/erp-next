@@ -238,5 +238,9 @@
     if(host.lastElementChild!==right||right.previousElementSibling!==left)host.append(left,right);
     return {start:left,end:right};
   }
+  // Phone lists scroll as one page under the dock (#1053) with the pager at its end: a new page starts at the top.
+  function pageTop(event){const page=event.target.closest('.collection-page');if(page&&window.matchMedia?.('(max-width:767px)').matches)page.scrollTop=0;}
+  document.addEventListener('click',event=>{if(event.target.closest?.('.crm-table-pager button,[data-list-page]'))pageTop(event);});
+  document.addEventListener('change',event=>{if(event.target.closest?.('.crm-table-page-size:not(.crm-table-zoom-setting),#list-page-size'))pageTop(event);});
   window.PrototypeCollectionTable={zoom,toolbar,arrangeToolbar,dependencies:tableDependencies,scrollbar:mountTableScrollbar,filters,capabilities,copyIds,optionsControl,selection};
 })();

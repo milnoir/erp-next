@@ -17,7 +17,7 @@
   const available = record => Number(record?.id) > 0 && !record.trashed && window.TriplanNextConfig?.fieldProgramme === true;
 
   function mount(host, initial, options={}) {
-    let record = initial, data = null, error = '', loading = available(initial), destroyed = false, generation = 0, showAll = false, saving = '';
+    let record = initial, data = null, error = '', loading = available(initial), destroyed = false, generation = 0, showAll = false, saving = '', arrived = false;
     const api = () => options.data || window.TriplanNextEditions;
     const id = () => Number(record.id);
     const editable = () => record.canEdit === true && !record.readOnly && !record.trashed;
@@ -79,7 +79,15 @@
       const run = ++generation; loading = true; if (!quiet) render();
       try { const result = await api().fieldBilan(id()); if (destroyed || run !== generation) return; data = result || {}; error = ''; }
       catch (failure) { if (destroyed || run !== generation) return; error = failure.message || 'Bilan indisponible.'; }
-      finally { if (!destroyed && run === generation) { loading = false; if (!saving) render(); } }
+      finally { if (!destroyed && run === generation) { loading = false; if (!saving) render(); if (data && !arrived) arrive(); } }
+    }
+    // The « Valider le bilan » task (#1032) links here with #edition-bilan-<id>: the first load brings the block
+    // into view and moves the focus to its title. Later reloads never scroll.
+    function arrive() {
+      arrived = true;
+      if (location.hash !== '#edition-bilan-'+id()) return;
+      host.scrollIntoView?.({block:'start'});
+      host.querySelector('#edition-bilan-'+id())?.focus({preventScroll:true});
     }
     async function decide(statut) {
       if (saving || !data || !editable() || data.peut_decider !== true) return;

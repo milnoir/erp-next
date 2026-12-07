@@ -50,6 +50,8 @@ ACTIVITY_FIXTURE = fixture_module('crm_next_activity_fixtures')
 PROVIDER_FIXTURE = fixture_module('crm_next_provider_fixtures')
 WISHLIST_FIXTURE = fixture_module('crm_next_wishlist_fixtures')
 NEWSLETTER_FIXTURE = fixture_module('crm_next_newsletter_fixtures')
+BLACKLIST_FIXTURE = fixture_module('crm_next_blacklist_fixtures')
+CONTACT_EXTRAS_FIXTURE = fixture_module('crm_next_contact_extras_fixtures')
 TEAM_EVALUATION_FIXTURE = fixture_module('crm_next_team_evaluation_fixtures')
 NONCE = 'LOCAL-SYNTHETIC-TEST-ONLY'
 STATUSES = ['new', 'pending', 'no_answer', 'confirmed', 'current_trip', 'past_trip', 'canceled']
@@ -1284,6 +1286,7 @@ def navigation():
                 link('Voyages de groupe', 'leads', 'plane', 'groupTrip'), link('Activités', 'leads', 'mountain', 'activity'),
                 link('Newsletter', 'leads', 'envelope', 'cold')]},
             link('Favoris clients', 'wishlists', 'heart'),
+            link('Demandes de blacklist', 'blacklist-requests', 'user-shield'),
             # Contact collections per segment (#636).
             {'type': 'submenu', 'title': 'Contacts', 'icon': 'fa-solid fa-id-card', 'children': [
                 {'type': 'url', 'title': title, 'page': 'crm-contacts', 'href': '/CRM/crm-contacts?segment=' + segment, 'icon': 'fa-solid fa-' + icon,
@@ -1406,12 +1409,19 @@ class Handler(SimpleHTTPRequestHandler):
             return
         self.send_error(404)
 
+    def base_url(self):
+        # The page's own loopback origin, so saved links pass safeHref() at localhost too (#1017).
+        host = (self.headers.get('Host') or '') if self.headers else ''
+        if not re.fullmatch(r'(?:127\.0\.0\.1|localhost):\d{1,5}', host):
+            host = f'127.0.0.1:{self.server.server_port}'
+        return f'http://{host}/CRM/'
+
     def document(self, parsed):
         query = {key: values[-1] for key, values in parse_qs(parsed.query).items()}
         page = parsed.path.removeprefix('/CRM/').strip('/') or 'leads'
         titles = {'home': 'Accueil', 'leads': 'Leads · Test local', 'editions': 'Éditions · Test local', 'activities': 'Activités · Test local', 'contacts': 'Contacts · Test local',
-                  'wishlists': 'Favoris clients · Test local', 'tasks': 'Tâches · Test local', 'task-types': 'Types de tâches · Test local', 'team-evaluation': 'Évaluation équipe', 'crm-contacts': {'entreprise': 'Contacts B2B', 'prestataire': 'Contacts prestataires'}.get(query.get('segment'), 'Contacts B2C')}
-        config = {'ajaxUrl': '/wp-admin/admin-ajax.php', 'nonce': NONCE, 'presenceNonce': NONCE, 'richNonce': NONCE, 'historyNonce': NONCE, 'canViewRevisions': True, 'canManageRecords': True, 'finance': {'methods': [{'slug': 'cash', 'label': 'Espèces', 'enabled': True}, {'slug': 'transfer', 'label': 'Virement', 'enabled': True}], 'targets': [{'slug': 'triplan', 'label': 'Triplan', 'enabled': True}]}, 'baseUrl': f'http://127.0.0.1:{self.server.server_port}/CRM/',
+                  'wishlists': 'Favoris clients · Test local', 'blacklist-requests': 'Demandes de blacklist · Test local', 'tasks': 'Tâches · Test local', 'task-types': 'Types de tâches · Test local', 'team-evaluation': 'Évaluation équipe', 'crm-contacts': {'entreprise': 'Contacts B2B', 'prestataire': 'Contacts prestataires'}.get(query.get('segment'), 'Contacts B2C')}
+        config = {'ajaxUrl': '/wp-admin/admin-ajax.php', 'nonce': NONCE, 'presenceNonce': NONCE, 'richNonce': NONCE, 'historyNonce': NONCE, 'canViewRevisions': True, 'canManageRecords': True, 'finance': {'methods': [{'slug': 'cash', 'label': 'Espèces', 'enabled': True}, {'slug': 'transfer', 'label': 'Virement', 'enabled': True}], 'targets': [{'slug': 'triplan', 'label': 'Triplan', 'enabled': True}]}, 'baseUrl': self.base_url(),
                   'logoutUrl': '/CRM/leads', 'route': {'page': page, 'pipeline': query.get('tab', 'groupTrip'), 'query': query,
                                                      'title': titles.get(page, 'Test local · ' + page)},
                   'user': {'id': 999999, 'name': 'Test Agent', 'initials': 'TA', 'roleLabel': 'Agent de test'}, 'account': {'profileUrl': '/CRM/profile', 'calendarUrl': '/CRM/calendar'}, 'prefs': deepcopy(TABLE_PREFS),
@@ -1421,7 +1431,7 @@ class Handler(SimpleHTTPRequestHandler):
                   'taskCenter': True, 'leadStatuses': {'product': {
                       'editor': [{'slug': slug, 'label': label, 'order': order} for order, (slug, label) in enumerate([('new', 'Non traités'), ('pending', 'En cours'), ('delivered', 'Livrés'), ('no_answer', 'Pas de réponse'), ('confirmed', 'Confirmés non payés'), ('canceled', 'Annulé')])],
                       'filters': [{'slug': slug, 'label': label, 'order': order} for order, (slug, label) in enumerate([('new', 'Non traités'), ('pending', 'En cours'), ('delivered', 'Livrés'), ('no_answer', 'Pas de réponse'), ('confirmed', 'Confirmés non payés'), ('canceled', 'Annulé'), ('current_trip', 'Voyage en cours'), ('past_trip', 'Voyage terminé')])]}},
-                  'allowedPages': ['home','menu-builder','tasks','task-types','prestataires','wishlists','users','roles','profile','calendar','leads','editions','destination','activities','destination-form','dashboard','dashboard-lead','dashboard-sales','dashboard-marketing','evaluations'], 'environment': 'TEST LOCAL · Données fictives', 'navigation': navigation(), 'workspaceSections': deepcopy(WORKSPACE_SECTIONS),
+                  'allowedPages': ['home','menu-builder','tasks','task-types','prestataires','wishlists','blacklist-requests','users','roles','profile','calendar','leads','editions','destination','activities','destination-form','dashboard','dashboard-lead','dashboard-sales','dashboard-marketing','evaluations'], 'environment': 'TEST LOCAL · Données fictives', 'navigation': navigation(), 'workspaceSections': deepcopy(WORKSPACE_SECTIONS),
                   'canEditEditions': True, 'canDeleteEditions': True, 'canCreateEditions': True,
                   'creationTypes': CREATION_FIXTURE.creation_types(),
                   'phoneCountries': [{'code': '+212', 'country': 'Maroc', 'label': 'Maroc (+212)'}, {'code': '+33', 'country': 'France', 'label': 'France (+33)'}]}
@@ -1429,9 +1439,13 @@ class Handler(SimpleHTTPRequestHandler):
         html = (BUNDLE / 'index.html').read_text(encoding='utf-8')
         for token, value in {'TRIPLAN_NEXT_BOOTSTRAP': bootstrap, 'TRIPLAN_NEXT_USER_NAME': 'Test Agent',
                              'TRIPLAN_NEXT_USER_INITIALS': 'TA', 'TRIPLAN_NEXT_ENVIRONMENT': config['environment'],
-                             'TRIPLAN_NEXT_PAGE_TITLE': config['route']['title']}.items():
+                             'TRIPLAN_NEXT_PAGE_TITLE': config['route']['title'],
+                             # Shell brand (#1017): CrmNext::brand() defaults; the preview keeps its own title.
+                             'TRIPLAN_NEXT_BRAND_TITLE': 'CRM Next · TEST LOCAL · Données fictives', 'TRIPLAN_NEXT_BRAND_NAME': 'triplan.',
+                             'TRIPLAN_NEXT_BRAND_HOME_LABEL': 'Triplan, accueil du CRM', 'TRIPLAN_NEXT_BRAND_TEAM': 'Triplan Team',
+                             'TRIPLAN_NEXT_BRAND_TEAM_INITIAL': 'T', 'TRIPLAN_NEXT_BRAND_SPACE': 'Espace commercial'}.items():
             html = html.replace('<!--' + token + '-->', value)
-        payload = html.replace('<title>Triplan CRM · Staging</title>', '<title>CRM Next · TEST LOCAL · Données fictives</title>').encode('utf-8')
+        payload = html.encode('utf-8')
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.send_header('Content-Length', str(len(payload)))
@@ -1479,6 +1493,10 @@ class Handler(SimpleHTTPRequestHandler):
         if WISHLIST_FIXTURE.handle(self, params, globals()):
             return
         if NEWSLETTER_FIXTURE.handle(self, params, globals()):
+            return
+        if BLACKLIST_FIXTURE.handle(self, params, globals()):
+            return
+        if CONTACT_EXTRAS_FIXTURE.handle(self, params, globals()):
             return
         if TEAM_EVALUATION_FIXTURE.handle(self, params, globals()):
             return
@@ -1750,8 +1768,13 @@ class Handler(SimpleHTTPRequestHandler):
                 history = [{'id': item['id'], 'designation': item['short_title'], 'date': item['reservation_date'], 'lead_type': item['item_type'],
                             'status': item['status'], 'amount': 500 if item['payment_status'] == 'paid' else 0}
                            for item in LEADS if item['contact_id'] == row['contact_id']]
-                self.send_json({'leads': history, 'duplicates': [], 'duplicates_count': 0, 'last_lead_date': history[0]['date'] if history else '', 'lead_count': len(history),
-                                'reward_log': [{'points': 75, 'source': 'Test local', 'created_at': '2026-11-15', 'remaining': 75}]})
+                duplicates = CONTACT_EXTRAS_FIXTURE.duplicates(globals(), row['contact_id'])
+                tables = {'leads': history, 'duplicates': duplicates, 'duplicates_count': len(duplicates), 'last_lead_date': history[0]['date'] if history else '', 'lead_count': len(history),
+                          'reward_log': [{'points': 75, 'source': 'Test local', 'created_at': '2026-11-15', 'remaining': 75}]}
+                # CRM Next asks for the loyalty wallet as data (#637); the classic panel HTML stays out of the preview.
+                if params.get('loyalty_view') == 'data':
+                    tables['loyalty'] = CONTACT_EXTRAS_FIXTURE.wallet(globals(), row['contact_id'], NONCE)
+                self.send_json(tables)
         elif action in {'get_future_editions', 'get_editions_by_date_range'}:
             rows = [edition_row(record_id) for record_id in EDITIONS]
             if action == 'get_editions_by_date_range':
