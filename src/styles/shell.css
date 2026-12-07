@@ -141,7 +141,8 @@
   .sidebar :is(.nav-item, summary) { min-height: 44px; }
 }
 @media (max-width: 767px) {
-  .app { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  /* The page runs under the floating glass dock: scroll regions end with --dock-space so their last item clears it. */
+  .app:has(> .mobile-dock:not([hidden])) { --dock-space: calc(80px + env(safe-area-inset-bottom)); padding-bottom: 0; }
   .crm-header { gap: 6px; min-height: 48px; }
   .page-title { padding: 12px; }
   .header-actions { gap: 4px; }
@@ -155,11 +156,17 @@
   .mobile-dock {
     position: fixed; z-index: 45; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     display: grid; grid-template-columns: repeat(var(--dock-columns, 5), minmax(0, 1fr)); align-items: center; justify-items: center; gap: 4px;
-    width: min(420px, calc(100% - 24px)); min-height: 58px; padding: 7px 8px; background: var(--surface); border: 1px solid var(--border);
-    border-radius: 24px; box-shadow: var(--shadow-lg);
+    width: min(420px, calc(100% - 24px)); min-height: 58px; padding: 7px 8px;
+    background: color-mix(in srgb, var(--surface) 72%, transparent); border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+    border-radius: 29px; box-shadow: var(--shadow-lg), inset 0 1px 0 #ffffffb3;
   }
+  html[data-theme="dark"] .mobile-dock { box-shadow: var(--shadow-lg), inset 0 1px 0 #ffffff14; }
   .mobile-dock :is(button, a) { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--muted); font-size: 17px; }
   .mobile-dock :is(button, a)[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); }
   .mobile-dock .mobile-create { background: var(--accent-ink); color: var(--surface); font-size: 20px; }
   .mobile-dock :is(button, a):active { background: var(--field); color: var(--accent-ink); }
 }
+/* Opaque dock where blur is unavailable or transparency is reduced. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .mobile-dock { background: var(--surface); } }
+@media (prefers-reduced-transparency: reduce) { .mobile-dock { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }

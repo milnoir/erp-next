@@ -63,6 +63,12 @@ account menu, stored per browser and applied before the first paint.
   list width, record sections become one column below 760 px of record width.
 - Breakpoints: ≤ 1250 px narrower sidebar; ≤ 1000 px sidebar becomes a drawer and one pane is shown
   at a time (with a back button); ≤ 767 px phone sizes, 44 px controls and the bottom dock.
+- Phone dock: it floats over the page as a glass capsule (`--surface` at 72 %, 20 px blur with
+  160 % saturation, light inner edge, 29 px radius), opaque again without `backdrop-filter` or
+  with reduced transparency. The page runs under it: `.app` sets `--dock-space` (80 px plus the
+  bottom safe area) and scrollers end with that padding. A list scrolls as one page with its
+  controls pinned and the pager at the end (changing page or page size returns to the top); a
+  record's save bar sticks above the dock. Same dock as Triplan's CRM Next (Triplan #1053).
 
 ## Components
 

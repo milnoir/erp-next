@@ -7,8 +7,9 @@
 ERP Next is a ready-to-use back-office front end for CRM and ERP projects. It packages the design system and
 workspace foundation of the Triplan CRM v2 ("CRM Next") without any Triplan business logic:
 
-- **Shell**: sidebar with nested groups, 48 px icon rail, phone drawer and bottom dock, page header
-  with global search (`Ctrl/⌘ K`), create button and account menu (dark mode, language, sign out).
+- **Shell**: sidebar with nested groups, 48 px icon rail, phone drawer and floating glass dock,
+  page header with global search (`Ctrl/⌘ K`), create button and account menu (dark mode, language,
+  sign out).
 - **Collection/workspace layout**: an adjustable, swappable list pane next to a record workspace.
   Each page can go full width (table) or full record.
 - **Collections**: compact card list or table, filters, search, server paging/sorting, selection

@@ -225,4 +225,11 @@
   .save-actions { width: 100%; }
   .save-actions .button { flex: 1; }
   .collection-footer .zoom-control { display: none; }
+  /* Lists scroll as one page under the floating dock: the controls stay pinned and the pager ends the page. */
+  .list-pane { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: var(--dock-space, 0px); }
+  .list-pane > .list-controls { position: sticky; top: 0; z-index: 6; margin-bottom: calc(-1 * var(--workspace-gap)); padding-bottom: var(--workspace-gap); background: var(--canvas); }
+  .list-pane > :is(.list-controls, .selection-bar, .collection-footer) { flex: none; }
+  .list-pane > .data-block { flex: 1 0 auto; }
+  .list-pane > .data-block > :is(.record-list, .table-scroll) { flex: none; min-height: auto; overflow-y: visible; }
+  .record-scroll { padding-bottom: var(--dock-space, 0px); }
 }

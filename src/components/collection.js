@@ -194,7 +194,7 @@
         target.classList.toggle('active', target.value !== '');
         selected.clear();
         load({ reset: true });
-      } else if (target.matches('[data-page-size]')) { query.length = Number(target.value); load({ reset: true }); }
+      } else if (target.matches('[data-page-size]')) { query.length = Number(target.value); load({ reset: true }); pane.scrollTo?.(0, 0); }
       else if (target.matches('[data-zoom]')) { query.zoom = Number(target.value); persist(); block.querySelector('.table-scroll')?.style.setProperty('--table-zoom', query.zoom / 100); }
       else if (target.matches('[data-select]')) { const id = target.dataset.select; if (target.checked) selected.add(id); else selected.delete(id); renderBlock(); }
       else if (target.matches('[data-select-page]')) { result.rows.forEach((row) => (target.checked ? selected.add(String(row.id)) : selected.delete(String(row.id)))); renderBlock(); }
@@ -208,7 +208,7 @@
     pane.addEventListener('click', (event) => {
       const target = event.target.closest('button, tr[data-row-id]');
       if (!target) return;
-      if (target.dataset.page) { query.start = Math.max(0, query.start + Number(target.dataset.page) * query.length); load(); block.querySelector('.table-scroll, .record-list')?.scrollTo(0, 0); return; }
+      if (target.dataset.page) { query.start = Math.max(0, query.start + Number(target.dataset.page) * query.length); load(); block.querySelector('.table-scroll, .record-list')?.scrollTo(0, 0); pane.scrollTo?.(0, 0); return; }
       if (target.dataset.sort) {
         const key = target.dataset.sort;
         query.sort = query.sort?.key === key ? (query.sort.dir === 'asc' ? { key, dir: 'desc' } : null) : { key, dir: 'asc' };
