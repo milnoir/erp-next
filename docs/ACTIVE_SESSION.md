@@ -3,6 +3,15 @@
 Short note on where ERP Next stands, for the next session. Update it at the end of each working
 session; history belongs in Git and ROADMAP.md, not here.
 
+## 2026-12-07
+
+- The phone dock floats over the page with a glass background, in the interim shell
+  (`src/styles/shell.css`, `workspace.css`, `collection.js`) and, through the sync, in the mirrored
+  CRM Next and the demo (Triplan #1053). Checked at 375, 768, 1024 and 1440 px, light and dark.
+- Synced from Triplan `eb7f666`. The demo's page builder now asks the handler for its loopback
+  origin (`base_url`, Triplan #1017); `demo/serve.py` gives its `Capture` stand-in the same method.
+- Three local commits wait for the owner's OK to push.
+
 ## 2026-12-04
 
 ### Where things are

@@ -240,9 +240,13 @@ except (AttributeError, KeyError, TypeError) as error:
 class Capture:
     """Stands in for the handler so the preview's own page builder can run unchanged."""
 
-    def __init__(self, server):
+    def __init__(self, server, headers=None):
         self.server = server
+        self.headers = headers
         self.wfile = io.BytesIO()
+
+    # The page builder asks the handler for its own loopback origin (Triplan #1017).
+    base_url = preview.Handler.base_url
 
     def send_response(self, *args):
         pass
@@ -290,7 +294,7 @@ class DemoHandler(preview.Handler):
         super().do_GET()
 
     def document(self, parsed):
-        capture = Capture(self.server)
+        capture = Capture(self.server, self.headers)
         preview.Handler.document(capture, parsed)
         host = self.headers.get('Host', '')
         origin = 'http://' + host if LOCAL_HOST.fullmatch(host) else None
