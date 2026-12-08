@@ -113,8 +113,10 @@ Read relevant skills on demand rather than loading their full references at star
   discovery is unavailable. It governs density, concise copy, responsiveness,
   motion requirements and functional parity; UI/UX Pro Max remains the general
   design companion and Emil owns motion choices within these CRM requirements.
-- The internal CRM implementation contract (`docs/DESIGN-CRM.md`) arrives with the ERP Next
-  plugin starter. Public and CRM typography may differ.
+- The internal CRM implementation contract is Triplan CRM's `docs/DESIGN-CRM.md` ("Required
+  CRM Next foundation"); a generic version is still to come through ERP Next. Until then
+  follow [crm-next-core.md](docs/crm-next-core.md) and the CRM UI rules. Public and CRM
+  typography may differ.
 - Prefer shared tokens and reusable components; use existing Font Awesome icons, not emoji.
   Keep transitions restrained (150–220 ms), visible keyboard focus and reduced-motion support.
 - Verify UI at 375, 768, 1024 and 1440 px, including overflow, fixed-header clearance and contrast.

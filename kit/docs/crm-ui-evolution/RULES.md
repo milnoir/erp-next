@@ -29,7 +29,7 @@ collection/workspace layout; only entity content, schemas and domain behavior
 vary. Domain-specific sections, calendar views, inline editors and wizards remain
 valid within this foundation. Dashboards retain their documented full-width
 exception. Extend the actual shared owner when needed; do not create a parallel
-page design system. The owner map and acceptance checklist (`docs/DESIGN-CRM.md`, "Required CRM Next foundation", which arrives with the ERP Next plugin starter)
+page design system. Triplan CRM's owner map and acceptance checklist (`docs/DESIGN-CRM.md` there, "Required CRM Next foundation"; a generic version is still to come through ERP Next)
 define the implementation boundary. This direction does not mark an unconnected
 module, including the upcoming Editions integration, complete.
 

@@ -76,7 +76,7 @@
       ["triplan-emil-design-eng", "{{PROJECT_SLUG}}-emil-design-eng"],
       ["the Triplan mountain mark (`assets/crm-next/assets/triplan-mark.svg`, cropped from the public logo)", "the project mark (`assets/crm-next/assets/{{PROJECT_SLUG}}-mark.svg`)"],
       ["real Triplan branding", "real project branding"],
-      ["[owner map and acceptance checklist](../DESIGN-CRM.md#required-crm-next-foundation)", "owner map and acceptance checklist (`docs/DESIGN-CRM.md`, \"Required CRM Next foundation\", which arrives with the ERP Next plugin starter)"],
+      ["The [owner map and acceptance checklist](../DESIGN-CRM.md#required-crm-next-foundation)", "Triplan CRM's owner map and acceptance checklist (`docs/DESIGN-CRM.md` there, \"Required CRM Next foundation\"; a generic version is still to come through ERP Next)"],
       ["The [pilot motion contract](LEADS-PILOT.md#motion-contract)", "Triplan CRM's pilot motion contract (`docs/crm-ui-evolution/LEADS-PILOT.md` there)"],
       ["Use the [functionality matrix](../design-system-rework/COMPONENTS.md)", "Use Triplan CRM's functionality matrix (`docs/design-system-rework/COMPONENTS.md` there)"]
     ]
