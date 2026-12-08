@@ -3,7 +3,7 @@ const { loadApp } = require('./helpers/crm-next-entry');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
-let listeners,sessions,editionApi,destinationApi,destination,pageAdapter,destinationPageAdapter,commentMounts,inline,edition,leadApi,loadedScripts,collectionBusy,collectionHeartbeats,whatsappMounts,contextMenu,recordActions,roomingMounts;
+let listeners,sessions,editionApi,destinationApi,destinationPdf,destination,pageAdapter,destinationPageAdapter,commentMounts,inline,edition,leadApi,loadedScripts,collectionBusy,collectionHeartbeats,whatsappMounts,contextMenu,recordActions,roomingMounts;
 const lead=()=>({id:41,contactId:7,name:'Voyageuse réelle',firstName:'Voyageuse',lastName:'Réelle',pipeline:'group',trip:'Atlas',date:'2027-03-22',editionId:99,departure:'Rabat',statusSlug:'new',status:'Non traité',paymentSlug:'unpaid',paymentLabel:'Non payé',phone:'+212600000000',email:'test@example.test',gender:'Femme',familySize:1,messages:[],transactions:[],additional:{},metadata:{},note:'Note conservée',revisions:{41:1,7:1}});
 
 beforeEach(()=>{
@@ -26,6 +26,7 @@ beforeEach(()=>{
   leadApi={statuses:{new:'Non traité'},payments:{unpaid:'Non payé'},lead:jest.fn(async()=>lead()),contact:jest.fn(async()=>({id:7,name:'Voyageuse réelle',types:['particulier'],revisions:{7:1}})),counts:async()=>({}),list:jest.fn(async()=>({rows:[lead()],total:1,filtered:1})),contactHistory:async()=>({leads:[]}),presence};
   editionApi={edition:jest.fn(async id=>Number(id)===100?{...clone(edition),id:100,name:'Sahara',revisions:{100:4}}:clone(edition)),list:jest.fn(async()=>[clone(edition)]),presence,travelers:jest.fn(async()=>({leads:[]})),request:jest.fn(),drivers:jest.fn(),publish:jest.fn(),context:jest.fn(async()=>({value:edition.onSale?'available':'unavailable',version:'edition-version-1'})),save:jest.fn(async(id,field,input)=>{edition={...edition,...(field==='status'?{onSale:input.value==='available',saleStatus:input.value,statusCategory:input.value}:{notes:input.value}),revisions:{99:2}};return {editions:[clone(edition)]};}),trashContext:jest.fn(async()=>({version:'trash-version'})),trash:jest.fn(),createLookup:jest.fn(),create:jest.fn(),settingsContext:jest.fn(async()=>({featured:edition.featured,affectedIds:[100],affectedEditions:[{id:100,title:'Sahara réel',date:'2027-03-20'}],version:'featured-version-1'})),saveSettings:jest.fn(async(id,patch)=>{edition={...edition,...patch,revisions:{99:2}};return {editions:[clone(edition)]};})};
   destinationApi={destination:jest.fn(async()=>clone(destination)),presence,saveSection:jest.fn()};
+  destinationPdf={download:jest.fn(async()=>true),busy:jest.fn(()=>false)};
   window.TriplanNextData=leadApi;
   window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.TriplanPipelineDropdown={set:jest.fn()};window.TriplanContactPhone={render:jest.fn(),validate:()=>true};
   window.PrototypeRecordActions={enhance:jest.fn()};window.PrototypeLayout={prepare:jest.fn(),workspaceState:jest.fn(),setPage:jest.fn(),refresh:jest.fn(),swap:jest.fn()};
@@ -45,6 +46,7 @@ beforeEach(()=>{
     else if(name==='edition-rooming.js')window.TriplanNextEditionRooming={mount:jest.fn((host,record,options)=>{const entry={record,options};roomingMounts.push(entry);host.textContent='Rooming';return {sync:next=>{entry.record=next;},refresh:async()=>{},busy:()=>false,hasDraft:()=>false,destroy:()=>true};})};
     else if(name==='booking-form-builder.js')window.CrmBookingFormBuilder={open:jest.fn()};
     else if(name==='destination-data.js')window.TriplanNextDestinations=destinationApi;
+    else if(name==='destination-pdf.js')window.TriplanNextDestinationPdf=destinationPdf;
     else if(name==='destination-page.js')window.PrototypeDestinationPage={mount:adapter=>{destinationPageAdapter=adapter;},activate:jest.fn(async()=>{}),selected:jest.fn(),invalidate:jest.fn(),reload:jest.fn(async()=>{}),hasPending:()=>collectionBusy,hasDraft:()=>false,search:jest.fn(()=>[destination]),filters:jest.fn(),create:jest.fn()};
     else if(['destination-photos.js','destination-editor.js','destination-catalogues.js','destinations.js'].includes(name))window.eval(read(name));
     node.onload();
@@ -265,6 +267,28 @@ test('destination actions: duplicate a live destination, restore a trashed one t
   done=contextMenu.run(destinationRef(),'restore');await flush();await answer('confirm');await done;await flush();
   expect(destinationApi.restore).toHaveBeenCalledWith(501,{version:'destination-v1',claims:{501:{token:'integration-edition-token',revision:1}}});
   expect(document.querySelector('[data-tab-id="destination:501"]')).toBeNull();expect(window.PrototypeDestinationPage.reload).toHaveBeenCalledWith({quiet:true});
+});
+
+test('destination PDF: « Exporter PDF » runs the classic generator once per destination and reports a failure',async()=>{
+  destinationApi.destination.mockImplementation(async id=>({...clone(destination),id:Number(id),revisions:{[id]:1}}));
+  destination={...destination,canExportPdf:true,canTrash:true};await boot({page:'destination'});
+  expect((await contextMenu.items(destinationRef())).map(item=>item.action)).toEqual(['open','copy','pdf','trash']);
+  await contextMenu.run(destinationRef(),'pdf');await flush();
+  expect(loadedScripts).toContain('destination-pdf.js');expect(destinationPdf.download).toHaveBeenCalledWith(501);
+  expect(document.querySelector('#toast').textContent).toBe('PDF téléchargé.');
+  // While it runs, the item is disabled and another request does not start a second export.
+  destinationPdf.busy.mockReturnValue(true);
+  expect((await contextMenu.items(destinationRef())).find(item=>item.action==='pdf')).toMatchObject({label:'Génération du PDF…',disabled:true});
+  await contextMenu.run(destinationRef(),'pdf');await flush();
+  expect(destinationPdf.download).toHaveBeenCalledTimes(1);expect(document.querySelector('#toast').textContent).toBe('Le PDF de cette destination est déjà en préparation.');
+  destinationPdf.busy.mockReturnValue(false);jest.spyOn(console,'error').mockImplementation(()=>{});
+  destinationPdf.download.mockRejectedValueOnce(Error('canvas'));await contextMenu.run(destinationRef(),'pdf');await flush();
+  expect(document.querySelector('#toast').textContent).toBe('Impossible de générer le PDF. Réessayez.');
+  destinationPdf.download.mockRejectedValueOnce(Object.assign(Error('Export PDF indisponible pour cette destination.'),{status:403}));await contextMenu.run(destinationRef(),'pdf');await flush();
+  expect(document.querySelector('#toast').textContent).toBe('Export PDF indisponible pour cette destination.');
+  // No PDF for a trashed destination or without the image export rule.
+  destination={...destination,status:'trash'};expect((await contextMenu.items(destinationRef())).map(item=>item.action)).not.toContain('pdf');
+  destination={...destination,status:'publish',canExportPdf:false};expect((await contextMenu.items(destinationRef())).map(item=>item.action)).not.toContain('pdf');
 });
 
 test('bulk visibility saves the publication under the open record lease, or a temporary one released afterwards',async()=>{

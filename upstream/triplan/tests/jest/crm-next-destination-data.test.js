@@ -20,7 +20,9 @@ test('publication capability and edition counts remain canonical, with missing c
 test('field mode catalogue and programme template are always lists (#1057)',()=>{
   const steps=[{id:'s-1',jour:'1',heure:'',etape:'Départ',remarque:'',lien_maps:'',consignes:[]}],activities=[{nom:'Kayak',prix:150.5,prix_achat:90}];
   expect(api.model(row({fieldActivities:activities,fieldProgramme:steps}))).toMatchObject({fieldActivities:activities,fieldProgramme:steps});
-  expect(api.model(row({fieldActivities:null,fieldProgramme:'x'}))).toMatchObject({fieldActivities:[],fieldProgramme:[]});
+  expect(api.model(row({fieldActivities:null,fieldProgramme:'x'}))).toMatchObject({fieldActivities:[],fieldProgramme:[],fieldContacts:[],fieldProviders:[]});
+  const contacts=[{nom:'Police',telephone:'19',note:''}],providers=[{id:900,label:'Atlas Quad',group:'Activités'}];
+  expect(api.model(row({fieldContacts:contacts,fieldProviders:providers}))).toMatchObject({fieldContacts:contacts,fieldProviders:providers});
 });
 test('presence uses dedicated nonce and JSON arrays and forwards keepalive',async()=>{
   fetchMock.mockResolvedValue(response({records:{}}));await api.presence('poll',{ids:[7],renew:[7],token:'a-token'},{keepalive:true});
@@ -64,6 +66,26 @@ test('accepted shared writes require a new revision receipt before another actio
     fetchMock.mockResolvedValueOnce(response({catalogue}));await expect(api.mutateCatalogue(7,{kind:'faq',operation:'create'},options)).rejects.toMatchObject({saved:true,uncertain:true});
   }
   expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+// #644: the PDF export reads the classic markup of one destination.
+test('the PDF export reads the classic markup of one destination and refuses an empty answer',async()=>{
+  expect(api.model(row()).canExportPdf).toBe(false);expect(api.model(row({canExportPdf:true})).canExportPdf).toBe(true);
+  fetchMock.mockResolvedValueOnce(response({html:'<div data-destination-pdf-source></div>'}));
+  expect(await api.pdf('7')).toBe('<div data-destination-pdf-source></div>');
+  expect(Object.fromEntries(fetchMock.mock.calls[0][1].body)).toEqual({action:'triplan_next_destination',nonce:'normal',operation:'pdf',id:'7'});
+  fetchMock.mockResolvedValueOnce(response({html:''}));await expect(api.pdf(7)).rejects.toThrow('Le contenu PDF de cette destination est indisponible.');
+  fetchMock.mockResolvedValueOnce(response({message:'Export PDF indisponible pour cette destination.'},403));
+  await expect(api.pdf(7)).rejects.toMatchObject({status:403,message:'Export PDF indisponible pour cette destination.'});
+});
+// #644: provider applicability keeps the classic per-provider request, aimed at this destination.
+test('provider applicability lists and writes one box through the classic endpoint with the provider version',async()=>{
+  expect(api.model(row()).canEditProviders).toBe(false);expect(api.model(row({canEditProviders:true})).canEditProviders).toBe(true);
+  fetchMock.mockResolvedValueOnce(response({rows:[{id:8101,checked:true}]}));expect(await api.providers('7')).toEqual([{id:8101,checked:true}]);
+  expect(Object.fromEntries(fetchMock.mock.calls[0][1].body)).toEqual({action:'triplan_prestataire_applicability',nonce:'normal',operation:'list',target:'destination:7'});
+  fetchMock.mockResolvedValueOnce(response({rows:null}));expect(await api.providers(7)).toEqual([]);
+  fetchMock.mockResolvedValueOnce(response({checked:false,mode:'all',version:'p2'}));
+  expect(await api.setProvider(7,{id:8101,version:'p1'},false)).toEqual({checked:false,mode:'all',version:'p2'});
+  expect(Object.fromEntries(fetchMock.mock.calls[2][1].body)).toEqual({action:'triplan_prestataire_applicability',nonce:'normal',operation:'set',target:'destination:7',provider_id:'8101',checked:'0',version:'p1'});
 });
 // #644: restore under the lease and version; duplicate through the classic creation requests.
 test('restore needs the lease and the version, sends only its claim and reads back the restored destination',async()=>{

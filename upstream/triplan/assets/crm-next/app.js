@@ -26,7 +26,7 @@
   let pipeline=pipelineKeys[config.route.pipeline]||config.route.pipeline||'group',page=config.route.page;
   const newsletterPage=(page==='leads'||page==='lead')&&pipeline==='newsletter';
   const personalEdition=page==='edition'&&config.route.query?.personal==='1';
-  const editionPage=!personalEdition&&(page==='editions'||page==='edition'),destinationPage=page==='destination'||page==='destination-edit',activityPage=page==='activities',evaluationPage=page==='evaluations'||page==='evaluation',tasksPage=page==='tasks',taskTypesPage=page==='task-types',blacklistPage=page==='blacklist-requests';
+  const editionPage=!personalEdition&&(page==='editions'||page==='edition'),destinationPage=page==='destination'||page==='destination-edit',activityPage=page==='activities',evaluationPage=page==='evaluations'||page==='evaluation',tasksPage=page==='tasks',taskTypesPage=page==='task-types',blacklistPage=page==='blacklist-requests',teamEvaluationsPage=page==='team-evaluations';
   // Every contact segment has its collection (#636); the server resolves a missing segment.
   const contactsPage=['crm-contacts','contacts'].includes(page),contactSegment=['entreprise','prestataire'].includes(config.route.query?.segment)?config.route.query.segment:'particulier';
   // Triplan record kinds on the shared host (host.js): tab key prefix, tab icon, workspace label and loading skeleton.
@@ -39,7 +39,8 @@
     .kind('destination',{icon:'map-location-dot',label:'destination',shape:'destinationWorkspace',scoped:true})
     .kind('activity',{icon:'person-hiking',label:'activité',shape:'activityWorkspace',scoped:true})
     .kind('evaluation',{icon:'star',label:'évaluation',shape:'evaluationWorkspace',scoped:true})
-    .kind('provider',{icon:'handshake',label:'prestataire',shape:'providerWorkspace',scoped:true});
+    .kind('provider',{icon:'handshake',label:'prestataire',shape:'providerWorkspace',scoped:true})
+    .kind('team-evaluation',{icon:'clipboard-check',label:'évaluation équipe',shape:'contactWorkspace'});
   // The shared record workspace (workspace-host.js): open tabs, editors and record modules live there.
   const W=window.CrmNextWorkspace,{records,editors,modules:recordModules}=W;
   const kindOf=key=>crmHost.kindOf(key),idOf=key=>crmHost.idOf(key),scopedKind=kind=>!!crmHost.spec(kind)?.scoped;
@@ -51,7 +52,7 @@
   const editionRows=new Map(),travelerStates=new Map();
   const editionHeaderPending=new Set();
   let fieldController,teamEvaluation,marketingSettings;
-  let clientDuplicates=null,prestatairesPage=null,prestatairesHeartbeat=0,prestatairesView=null,providerTask,providerPageTask,editionTask,destinationTask,destinationPageTask,activityTask,activityPageTask,bookingFormsTask,evaluationTask,contactsTask,wishlistsTask,newsletterTask,blacklistTask,editionCollectionHeartbeat=0;
+  let clientDuplicates=null,prestatairesPage=null,prestatairesHeartbeat=0,prestatairesView=null,providerTask,providerPageTask,editionTask,destinationTask,destinationPageTask,activityTask,activityPageTask,bookingFormsTask,evaluationTask,contactsTask,wishlistsTask,newsletterTask,blacklistTask,teamEvaluationsTask,editionCollectionHeartbeat=0;
   const choices=(label,name,value,items,extra='')=>'<label class="field">'+esc(label)+'<select data-record-edit name="'+name+'" aria-label="'+esc(label)+'" '+extra+'>'+items.map(item=>{const option=typeof item==='string'?{value:item,label:item}:item;return '<option value="'+esc(option.value)+'"'+(String(option.value)===String(value??'')?' selected':'')+(option.disabled?' disabled':'')+'>'+esc(option.label||'Non renseigné')+'</option>';}).join('')+'</select></label>';
   const inputField=(label,name,value,type='text',extra='')=>'<label class="field">'+esc(label)+'<input data-record-edit name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
   const noteField=(label,name,value)=>'<label class="field">'+esc(label)+'<textarea data-record-edit name="'+name+'" rows="3">'+esc(value)+'</textarea></label>';
@@ -105,9 +106,9 @@
   const conflictValue=value=>Array.isArray(value)?value.map(row=>row&&typeof row==='object'?[row.label,row.email||[row.country_code,row.number].filter(Boolean).join(' '),row.whatsapp?'WhatsApp':row.primary?'Principal':''].filter(Boolean).join(' · '):String(row)).join(', '):value;
   async function loadHistory(key,{quiet=false}={}){
     const editor=editors.get(key);if(!editor)return;
-    const signature=()=>JSON.stringify([editor.draft.history,editor.draft.historyError,editor.draft.duplicates,editor.draft.duplicatesCount,editor.draft.wallet,editor.draft.leadCount,editor.draft.lastLeadDate]);
+    const signature=()=>JSON.stringify([editor.draft.history,editor.draft.historyError,editor.draft.duplicates,editor.draft.duplicatesCount,editor.draft.wallet,editor.draft.consents,editor.draft.leadCount,editor.draft.lastLeadDate]);
     const previous=signature();
-    try{const history=await data.contactHistory(editor.draft.id);if(editors.get(key)!==editor)return;editor.draft.history=history.leads;editor.draft.historyError='';editor.draft.duplicates=history.duplicates;editor.draft.wallet=history.wallet;editor.draft.duplicatesCount=history.duplicatesCount??history.duplicates?.length??0;editor.draft.leadCount=history.leadCount??history.leads.length;editor.draft.lastLeadDate=history.lastLeadDate||editor.draft.lastLeadDate;}
+    try{const history=await data.contactHistory(editor.draft.id);if(editors.get(key)!==editor)return;editor.draft.history=history.leads;editor.draft.historyError='';editor.draft.duplicates=history.duplicates;editor.draft.wallet=history.wallet;editor.draft.consents=history.consents;editor.draft.duplicatesCount=history.duplicatesCount??history.duplicates?.length??0;editor.draft.leadCount=history.leadCount??history.leads.length;editor.draft.lastLeadDate=history.lastLeadDate||editor.draft.lastLeadDate;}
     catch(error){editor.draft.historyError=error.message;}
     if(W.selected()===key&&(!quiet||previous!==signature())){if(quiet&&interacting())W.defer();else renderRecord();}
   }
@@ -262,7 +263,7 @@
     const history='<label class="search contact-history-search">'+icon('magnifying-glass')+'<input data-history-search type="search" placeholder="Rechercher une réservation…" aria-label="Rechercher dans l’historique des réservations" value="'+esc(historySearches.get(W.selected())||'')+'"></label><div data-contact-history-results>'+historyResults(record)+'</div>';
     return '<section class="card contact-identity">'+'<div data-next-actions hidden></div>'+identity(record,'Contact')+contactActions(record,false)+'<div class="contact-status">'+(clientStatus(record)?'<div class="field">Statut client<span class="value-field"><span class="status-cell '+esc(record.clientStats.status)+'">'+esc(record.clientStats.label)+'</span></span></div>':choices('Statut','statusSlug',record.statusSlug,keepChoice([{value:'new',label:'Nouveau'},{value:'interested',label:'Intéressé'},{value:'client',label:'Client'}],record.statusSlug,record.status)))+toggle('Liste noire','blacklisted',record.blacklisted)+'</div>'+(record.blacklisted?inputField('Motif de mise en liste noire','blacklistReason',record.blacklistReason,'text','required'):'')+'</section><div class="contact-grid"><div class="detail-column">'+
       card('Identité',identityFields,blockActions('edit-contact-identity','l’identité',editing),'identity')+'<section data-contact-channels data-contact-block="channels"></section>'+
-      card('Notes et suivi','<div class="contact-notes">'+noteField('Préférences','preferredNote',record.preferredNote)+noteField('Note commerciale','commercialNote',record.commercialNote)+'</div>','','notes')+'</div><div class="detail-column">'+card('Vue d’ensemble',contactOverview(record),'','overview')+card('Segmentation et consentement','<fieldset class="contact-types"><legend class="sr-only">Types de contact</legend>'+types.map(([value,label])=>'<label><input type="checkbox" data-record-type value="'+value+'" '+(record.types.includes(value)?'checked':'')+'>'+label+'</label>').join('')+'</fieldset>'+(record.types.includes('entreprise')?'<div class="field-grid">'+inputField('Entreprise','company',record.company)+inputField('Fonction','position',record.position)+'</div>':'')+'<div class="contact-switches">'+toggle('Consentement marketing','marketing',record.marketing)+toggle('Email vérifié','verified',record.verified)+'</div>','','segment')+'</div></div>'+card('Historique des réservations',history,'','history')+'<section class="card" data-next-contact-loyalty data-contact-block="wallet" hidden></section><section class="card" data-next-contact-duplicates data-contact-block="duplicates" hidden></section><section data-next-comments data-contact-block="comments"></section>';
+      card('Notes et suivi','<div class="contact-notes">'+noteField('Préférences','preferredNote',record.preferredNote)+noteField('Note commerciale','commercialNote',record.commercialNote)+'</div>','','notes')+'</div><div class="detail-column">'+card('Vue d’ensemble',contactOverview(record),'','overview')+card('Segmentation et consentement','<fieldset class="contact-types"><legend class="sr-only">Types de contact</legend>'+types.map(([value,label])=>'<label><input type="checkbox" data-record-type value="'+value+'" '+(record.types.includes(value)?'checked':'')+'>'+label+'</label>').join('')+'</fieldset>'+(record.types.includes('entreprise')?'<div class="field-grid">'+inputField('Entreprise','company',record.company)+inputField('Fonction','position',record.position)+'</div>':'')+'<div class="contact-switches">'+toggle('Consentement marketing','marketing',record.marketing)+toggle('Email vérifié','verified',record.verified)+'</div>','','segment')+'</div></div>'+card('Historique des réservations',history,'','history')+'<section class="card" data-next-contact-consent data-contact-block="consents" hidden></section><section class="card" data-next-contact-loyalty data-contact-block="wallet" hidden></section><section class="card" data-next-contact-duplicates data-contact-block="duplicates" hidden></section><section data-next-comments data-contact-block="comments"></section>';
   }
   function renderMessages(){
     const lead=currentRecord(),host=$('#messages');if(!host||!lead)return;
@@ -344,7 +345,7 @@
   }
   function assetStyle(name){crmHost.loadStyle(name);}
   function ensureDestinations(){
-    return destinationTask ||= (async()=>{assetStyle('destinations-workspace.css');assetStyle('destination-preview.css');assetStyle('destination-photos.css');assetStyle('media-crop.css');for(const name of ['destination-data.js','device-preview.js','destination-preview.js','media-crop.js','destination-photos.js','destination-editor.js','destination-catalogues.js','destinations.js'])await editionScript(name);})().catch(error=>{destinationTask=null;throw error;});
+    return destinationTask ||= (async()=>{assetStyle('destinations-workspace.css');assetStyle('destination-preview.css');assetStyle('destination-photos.css');assetStyle('media-crop.css');for(const name of ['destination-data.js','device-preview.js','destination-preview.js','media-crop.js','destination-photos.js','destination-editor.js','destination-catalogues.js','product-providers.js','destinations.js'])await editionScript(name);})().catch(error=>{destinationTask=null;throw error;});
   }
   function ensureBookingForms(){
     return bookingFormsTask ||= (async()=>{assetStyle('booking-forms.css');assetStyle('destination-preview.css');for(const name of ['device-preview.js','destination-preview.js','booking-form-builder.js','booking-forms-page.js'])await editionScript(name);})().catch(error=>{bookingFormsTask=null;throw error;});
@@ -356,7 +357,7 @@
   }
   // Activities (#643) reuse the destination record styles; the catalogue page owns its own list script.
   function ensureActivities(){
-    return activityTask ||= (async()=>{assetStyle('destinations-workspace.css');assetStyle('activities-workspace.css');for(const name of ['activity-data.js','activities.js','destinations.js','destination-editor.js','activity-editor.js'])await editionScript(name);})().catch(error=>{activityTask=null;throw error;});
+    return activityTask ||= (async()=>{assetStyle('destinations-workspace.css');assetStyle('activities-workspace.css');for(const name of ['activity-data.js','product-providers.js','activities.js','destinations.js','destination-editor.js','activity-editor.js'])await editionScript(name);})().catch(error=>{activityTask=null;throw error;});
   }
   function ensureActivityPage(){
     return activityPageTask ||= (async()=>{await ensureActivities();assetStyle('destination-page.css');await editionScript('activity-page.js');window.PrototypeActivityPage.mount({list:options=>window.TriplanNextActivities.list(options),open:id=>openRecord(id,'activity'),modal,notice:notify,onIdle:()=>{W.idle();}});})().catch(error=>{activityPageTask=null;throw error;});
@@ -406,6 +407,28 @@
   // contacts' revisions; an open contact picks it up on the lease heartbeat, which reads the lease before the record.
   function ensureBlacklistRequests(){
     return blacklistTask ||= (async()=>{assetStyle('blacklist-requests.css');await editionScript('blacklist-requests-page.js');window.PrototypeBlacklistRequestsPage.mount({openContact:id=>openRecord(id,'contact'),openEdition:id=>openRecord(id,'edition'),modal,notice:notify});})().catch(error=>{blacklistTask=null;throw error;});
+  }
+  // « Évaluations équipe » (#648): the member opens the evaluation's record, the edition its record. The list's reread
+  // keeps the open evaluations current, except one being edited or saved.
+  function ensureTeamEvaluations(){
+    return teamEvaluationsTask ||= (async()=>{assetStyle('team-evaluations.css');for(const name of ['team-evaluations-data.js','team-evaluations.js','team-evaluations-page.js'])await editionScript(name);
+      window.PrototypeTeamEvaluationsPage?.mount({open:id=>openRecord(id,'team-evaluation'),openEdition:id=>openRecord(id,'edition'),remind:remindTeamEvaluation,listed:teamEvaluationsListed,
+        removed:id=>{const key=crmHost.keyOf(id,'team-evaluation');if(W.opened().includes(key))closeRecord(key,true);},modal,notice:notify});})().catch(error=>{teamEvaluationsTask=null;throw error;});
+  }
+  function teamEvaluationsListed(list){
+    let changed=false;
+    for(const [key,entry] of recordModules){
+      if(kindOf(key)!=='team-evaluation')continue;const fresh=list.find(row=>row.id===idOf(key)),controller=entry.controllers['team-evaluation'];
+      if(!fresh||controller?.hasDraft?.()||controller?.busy?.())continue;const old=records.get(key);
+      if(old?.version!==fresh.version||old?.canModerate!==fresh.canModerate){records.set(key,fresh);changed=true;}controller?.sync(fresh,{fresh:true});
+    }
+    if(changed)chrome();
+  }
+  // « Rappel WhatsApp » is the edition's team evaluation resend (#642) limited to the member: the same signed preview,
+  // then one confirmed send. Its module loads on first use; a send reads the list again for the WhatsApp state.
+  async function remindTeamEvaluation(row){
+    for(const name of ['edition-data.js','edition-record-actions.js'])await editionScript(name);
+    if(await window.TriplanNextEditionRecordActions.resendEvaluation(row.edition_id,{notify,member:row.user_id}))await window.PrototypeTeamEvaluationsPage?.reload({quiet:false});
   }
   function ensureContacts(){
     return contactsTask ||= (async()=>{assetStyle('contacts.css');await editionScript('contacts-page.js');window.PrototypeContactsPage.mount({open:id=>openRecord(id,'contact'),modal,notice:notify});})().catch(error=>{contactsTask=null;throw error;});
@@ -503,7 +526,7 @@
   function recordBlocks(record,api){
     const {key,kind}=api;
     const options={kind,notify,modal,openContact:id=>openRecord(id,'contact'),openLead:id=>openRecord(id),getSession:()=>editors.get(key),onContactSaved:async fresh=>{const contactKey='contact:'+fresh.id;for(const [otherKey,session] of editors)if(otherKey===contactKey||Number(session.draft.contactId)===fresh.id){await session.refresh();records.set(otherKey,{...session.draft,detailsLoaded:true});}W.defer();window.PrototypeWorkspace.reload({reset:false});},confirm:confirmAction,canEdit:()=>{const editor=editors.get(key);return !!editor&&!editor.readOnly&&!editor.dirty()&&(!scopedKind(kind)||editor.record.canEdit===true);},canEditContact:()=>{const editor=editors.get(key);return !!editor&&!editor.readOnly&&!editor.busy;},canRemove:()=>!moduleDirty(key),guardedAction:(callback,settings)=>guardedAction(key,callback,settings),leadAction:(id,callback)=>editors.has(Number(id))?guardedAction(Number(id),callback,{refresh:true}):callback(null),refresh:()=>editors.get(key)?.load(),duplicateGuard:(id,{leads=false}={})=>{const contactKey='contact:'+Number(id),held=[contactKey,...(leads?W.opened().filter(other=>kindOf(other)==='lead'&&Number(editors.get(other)?.draft.contactId)===Number(id)):[])].filter(other=>{const editor=editors.get(other);return !!editor&&(editor.busy||editor.dirty()||moduleDirty(other));});return {open:editors.has(contactKey),blocked:held.length?'Enregistrez ou annulez d’abord les modifications ouvertes du contact #'+Number(id)+(leads?' ou de ses réservations.':'.'):''};},onDuplicatesChanged:async({removed=0}={})=>{const removedKey='contact:'+Number(removed);if(removed&&W.opened().includes(removedKey))closeRecord(removedKey,true,false);await loadHistory(key);if(contactsPage)void window.PrototypeContactsPage?.reload({quiet:true});},onWalletChanged:()=>void loadHistory(key,{quiet:true}),onRemoved:()=>{pendingRecordRemovals.add(key);},onChange:()=>{if(pendingRecordRemovals.has(key)&&!moduleBusy(key)){pendingRecordRemovals.delete(key);closeRecord(key,true);window.PrototypeWorkspace.reload({reset:false});return;}if(W.pending()&&W.selected()===key&&!moduleBusy(key)&&!moduleDirty(key)&&!interacting()){queueMicrotask(()=>{if(W.pending()&&W.selected()===key&&!moduleBusy(key)&&!moduleDirty(key)&&!interacting())W.flush();});}}};
-    for(const [name,selector,component] of [['channels','[data-contact-channels],[data-next-linked-contact]',window.TriplanContactChannels],['payments','[data-next-payments]',window.TriplanNextPayments],['comments','[data-next-comments]',window.TriplanNextComments],['actions','[data-next-actions]',window.TriplanNextActions],['coupon','[data-next-coupon]',window.TriplanNextLeadCoupon],['loyalty','[data-next-contact-loyalty]',window.TriplanNextContactLoyalty],['duplicates','[data-next-contact-duplicates]',window.TriplanNextContactDuplicates],['whatsappGroup','[data-next-wa-group]',window.TriplanNextWhatsAppGroup],['editionWhatsApp','[data-next-edition-wa]',window.TriplanNextEditionWhatsApp],['editionCalls','[data-next-edition-calls]',window.TriplanNextEditionCalls],['editionProgramme','[data-next-edition-programme]',window.TriplanNextEditionProgramme],['editionCash','[data-next-edition-cash]',window.TriplanNextEditionPayments],['editionActivities','[data-next-edition-activities]',window.TriplanNextEditionActivities],['editionExpenses','[data-next-edition-expenses]',window.TriplanNextEditionExpenses],['editionBilan','[data-next-edition-bilan]',window.TriplanNextEditionBilan],['editionRooming','[data-next-edition-rooming]',window.TriplanNextEditionRooming],['destination','.destination-workspace',window.PrototypeDestinations],['activity','.activity-workspace',window.PrototypeActivities],['provider','.provider-workspace',window.PrototypeProviders],['evaluation','.evaluation-workspace',window.PrototypeEvaluations]]){
+    for(const [name,selector,component] of [['channels','[data-contact-channels],[data-next-linked-contact]',window.TriplanContactChannels],['payments','[data-next-payments]',window.TriplanNextPayments],['comments','[data-next-comments]',window.TriplanNextComments],['actions','[data-next-actions]',window.TriplanNextActions],['coupon','[data-next-coupon]',window.TriplanNextLeadCoupon],['loyalty','[data-next-contact-loyalty]',window.TriplanNextContactLoyalty],['consents','[data-next-contact-consent]',window.TriplanNextContactConsent],['duplicates','[data-next-contact-duplicates]',window.TriplanNextContactDuplicates],['whatsappGroup','[data-next-wa-group]',window.TriplanNextWhatsAppGroup],['editionWhatsApp','[data-next-edition-wa]',window.TriplanNextEditionWhatsApp],['editionCalls','[data-next-edition-calls]',window.TriplanNextEditionCalls],['editionProgramme','[data-next-edition-programme]',window.TriplanNextEditionProgramme],['editionCash','[data-next-edition-cash]',window.TriplanNextEditionPayments],['editionActivities','[data-next-edition-activities]',window.TriplanNextEditionActivities],['editionExpenses','[data-next-edition-expenses]',window.TriplanNextEditionExpenses],['editionBilan','[data-next-edition-bilan]',window.TriplanNextEditionBilan],['editionRooming','[data-next-edition-rooming]',window.TriplanNextEditionRooming],['destination','.destination-workspace',window.PrototypeDestinations],['activity','.activity-workspace',window.PrototypeActivities],['provider','.provider-workspace',window.PrototypeProviders],['evaluation','.evaluation-workspace',window.PrototypeEvaluations]]){
       if(!component)continue;
       api.attach(name,selector,placeholder=>component.mount(placeholder,{...record,readOnly:!options.canEdit()},name==='payments'?{...options,confirm:spec=>window.CrmConfirm.open(spec)}:['destination','activity','evaluation','provider'].includes(name)?{...options,data:name==='evaluation'?window.TriplanNextEvaluations:name==='activity'?window.TriplanNextActivities:name==='provider'?window.TriplanNextProviders:window.TriplanNextDestinations,openLead:id=>openRecord(id),openEdition:id=>openRecord(id,'edition'),openDestination:id=>openRecord(id,'destination'),guardedAction:(_id,callback,settings)=>guardedAction(key,callback,settings),reconcile:async()=>{const editor=editors.get(key);await editor.load();if(editor.readOnly)throw Error(editor.error||'Reprenez la main avant de modifier.');},onSaved:fresh=>{records.set(key,{...fresh,detailsLoaded:true});W.defer();}}:options),
         controller=>{controller?.sync?.({...record,readOnly:!options.canEdit()});controller?.resume?.();});
@@ -540,7 +563,8 @@
       if(config.canDeleteEditions&&record.canManage!==false){const action=record.trashed?'restore':'trash';items.push({action,label:record.trashed?'Restaurer':'Mettre à la corbeille',icon:record.trashed?'trash-arrow-up':'trash-can',tone:record.trashed?'default':'danger'});}
     }else if(ref.kind==='destination'){
       if(record.previewUrl&&record.status!=='trash'){ref.previewUrl=record.previewUrl;items.push({action:'preview',label:'Aperçu du site',icon:'arrow-up-right-from-square'});}
-      // #644: duplicate a saved destination; restore a trashed one.
+      // #644: the classic PDF; duplicate a saved destination; restore a trashed one.
+      if(record.canExportPdf&&record.status!=='trash')items.push(window.TriplanNextDestinationPdf?.busy(ref.id)?{action:'pdf',label:'Génération du PDF…',icon:'file-pdf',disabled:true}:{action:'pdf',label:'Exporter PDF',icon:'file-pdf'});
       if(record.canDuplicate&&record.status!=='trash')items.push({action:'duplicate',label:'Dupliquer',icon:'clone'});
       if(record.canRestore&&record.status==='trash')items.push({action:'restore',label:'Restaurer',icon:'trash-arrow-up'});
       if(record.canTrash&&!record.trashed&&record.status!=='trash')items.push({action:'trash',label:'Mettre à la corbeille',icon:'trash-can',tone:'danger'});
@@ -554,6 +578,14 @@
     }
     return items;
   }
+  // #644: the classic PDF of a destination; destination-pdf.js runs the classic generator on the classic markup.
+  async function destinationPdf(id){
+    try{
+      await editionScript('destination-pdf.js');const pdf=window.TriplanNextDestinationPdf;
+      if(pdf.busy(id)){notify('Le PDF de cette destination est déjà en préparation.');return;}
+      notify('Génération du PDF…');await pdf.download(id);notify('PDF téléchargé.');
+    }catch(error){console.error('[Triplan] PDF export failed',error);throw Error(error.status?error.message:'Impossible de générer le PDF. Réessayez.');}
+  }
   // A context action on the open record of a Triplan kind (workspace-host.js opened it first).
   async function recordAction({key,action,ref,record,items}){
     const editor=editors.get(key);if(editor)await editor.load();
@@ -564,6 +596,7 @@
     if(W.selected()!==key||!W.opened().includes(key))return;
     if(!available.some(item=>item.action===action))throw Error('Cette action n’est plus disponible.');
     if(action==='destination'){await openRecord(fresh.destinationId,'destination');return;}
+    if(action==='pdf'){await destinationPdf(ref.id);return;}
     if(ref.kind==='edition'&&['duplicate','cancel','evaluation-resend'].includes(action)){await editionRecordAction(ref.id,action,key);return;}
     if(action==='duplicate'){
       // Destinations register their own dialog in destinations.js (#644); activities use the core one (#643).
@@ -596,9 +629,19 @@
     acted:()=>{window.PrototypeActivityPage?.invalidate?.();if(activityPage)void window.PrototypeActivityPage?.reload({quiet:true}).catch(error=>notify(error.message));},create:{target:['activities','activity_id'],created:()=>{if(activityPage)void window.PrototypeActivityPage?.reload({quiet:true});}}});
   Object.assign(crmHost.spec('evaluation'),recordKind,{ensure:ensureEvaluations,load:(id,...rest)=>window.TriplanNextEvaluations.get(Number(id),...rest),render:record=>window.PrototypeEvaluations.render({...record,readOnly:currentEditor()?.readOnly}),editor:()=>({...data,...window.TriplanNextEvaluations}),keep:true,
     acted:()=>{window.PrototypeEvaluationPage?.invalidate();if(evaluationPage)void window.PrototypeEvaluationPage?.reload({quiet:true}).catch(error=>notify(error.message));}});
+  // « Évaluations équipe » (#648): no record editor; the evaluation's version guards each change (team-evaluations.js).
+  Object.assign(crmHost.spec('team-evaluation'),{ensure:ensureTeamEvaluations,load:(id,options)=>window.TriplanNextTeamEvaluations.get(Number(id),options),render:record=>window.PrototypeTeamEvaluations.render(record),keep:true,headerMenu:true,
+    actions:record=>window.PrototypeTeamEvaluations.actions(record).map(item=>({...item,tone:item.danger?'danger':item.tone})),run:({key,action})=>recordModules.get(key)?.controllers['team-evaluation']?.run(action),
+    mount(record,api){const key=api.key;api.attach('team-evaluation','.team-evaluation-workspace',placeholder=>window.PrototypeTeamEvaluations.mount(placeholder,record,{notify,remind:remindTeamEvaluation,refresh:()=>window.PrototypeTeamEvaluationsPage?.reload({quiet:false}),
+      onSaved:fresh=>{records.set(key,fresh);chrome();window.PrototypeTeamEvaluationsPage?.update(fresh);},onRemoved:removed=>{closeRecord(key,true);window.PrototypeTeamEvaluationsPage?.drop(removed.id);},onChange:()=>syncSaveState()}),
+      controller=>controller?.sync?.(record));}});
   Object.assign(crmHost.spec('provider'),recordKind,{ensure:ensureProviders,load:(id,...rest)=>window.TriplanNextProviders.provider(Number(id),...rest),render:record=>window.PrototypeProviders.render({...record,readOnly:currentEditor()?.readOnly}),editor:()=>({...data,...window.TriplanNextProviders}),keep:true,headerMenu:true,
     acted:()=>{window.PrototypeProviderPage?.invalidate?.();if(page==='prestataires')void window.PrototypeProviderPage?.reload({quiet:true}).catch(error=>notify(error.message));},create:{target:['prestataires','provider_id'],created:()=>{if(page==='prestataires')void window.PrototypeProviderPage?.reload({quiet:true});}}});
   // The personal pages module shows the personal edition calendar as « Mon calendrier ».
+  // #646: « Accompagnateurs » is the users module's page as a directory of the field team (FieldTeamDirectory).
+  window.CrmNextHooks.provide('usersDirectory',{page:'accompagnateurs',list:'accompagnateurs',skip:'Aller aux accompagnateurs',
+    create:'Ajouter un accompagnateur',submit:'Ajouter',hint:'Aucun email n’est envoyé. Le membre définit son mot de passe depuis la page de connexion.',
+    data:async()=>{await editionScript('field-team-data.js');return window.TriplanNextFieldTeam;}});
   window.CrmNextHooks.provide('personalPages',{route:()=>personalEdition?{page:'calendar',initialEditionId:Number(config.route.query.edition_id)}:null,styles:{calendar:['edition-calendar.css']}});
   const conflictLabels={activityId:'Activité',option:'Option',trip:'Voyage',date:'Date de départ',departure:'Lieu de départ',singleStatus:'Chambre single',note:'Note interne',firstName:'Prénom',lastName:'Nom',phone_national:'Téléphone',phone_country_code:'Indicatif',contactPhones:'Téléphones',contactEmails:'Emails',statusSlug:'Statut',blacklisted:'Liste noire'};
   const canonicalPage=()=>page==='lead'?'leads':page==='edition'?'editions':page==='evaluation'?'evaluations':page==='destination-edit'?'destination':page;
@@ -607,7 +650,7 @@
     scriptError:'Module des éditions indisponible. Réessayez.',skip:'#lead-list',
     interacting:()=>!!window.PrototypeEditionEditor?.isEditing?.(),
     busy:()=>!!(window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()),
-    unsaved:()=>!!(clientDuplicates?.hasPending?.()||teamEvaluation?.hasDraft?.()||teamEvaluation?.hasPending?.()||window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()||window.PrototypeWishlistPage?.hasPending?.()||window.PrototypeNewsletterPage?.hasPending?.()||window.PrototypeBlacklistRequestsPage?.hasPending?.()),
+    unsaved:()=>!!(clientDuplicates?.hasPending?.()||teamEvaluation?.hasDraft?.()||teamEvaluation?.hasPending?.()||window.PrototypeTeamEvaluationsPage?.hasPending?.()||window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()||window.PrototypeWishlistPage?.hasPending?.()||window.PrototypeNewsletterPage?.hasPending?.()||window.PrototypeBlacklistRequestsPage?.hasPending?.()),
     // Leads per pipeline and contacts per segment are one menu entry each.
     navigation:{key:navKey,current:()=>{const canonical=canonicalPage();return contactsPage?'contacts:'+contactSegment:canonical+(canonical==='leads'?':'+pipeline:'');},
       matches:node=>{const canonical=canonicalPage();return contactsPage?contactNav(node.dataset.nextPage)&&node.dataset.nextSegment===contactSegment:node.dataset.nextPage===canonical&&(canonical!=='leads'||node.dataset.nextPipeline===pipeline);},
@@ -645,13 +688,13 @@
     saved(key){if(String(key).startsWith('contact:'))loadHistory(key);if(contactsPage)void window.PrototypeContactsPage?.reload({quiet:true});if(page==='wishlists')void window.PrototypeWishlistPage?.reload({quiet:true});window.PrototypeWorkspace.reload({reset:false});data.counts({pipeline}).then(value=>{pipelineCounts=value;syncPipeline();}).catch(()=>{});},
     selected(selected,opened){
       $('#lead-list').querySelectorAll('.lead-row').forEach(row=>{row.classList.toggle('is-open',opened.includes(Number(row.dataset.lead)));row.setAttribute('aria-current',String(selected===Number(row.dataset.lead)));});
-      window.PrototypeWorkspace.selected(selected,opened);window.PrototypeEditionPage?.selected(selected,opened);window.PrototypeDestinationPage?.selected(selected,opened);window.PrototypeActivityPage?.selected(selected,opened);window.PrototypeEvaluationPage?.selected(selected,opened);window.PrototypeContactsPage?.selected(selected,opened);window.PrototypeWishlistPage?.selected(selected,opened);window.PrototypeBlacklistRequestsPage?.selected(selected,opened);
+      window.PrototypeWorkspace.selected(selected,opened);window.PrototypeEditionPage?.selected(selected,opened);window.PrototypeDestinationPage?.selected(selected,opened);window.PrototypeActivityPage?.selected(selected,opened);window.PrototypeEvaluationPage?.selected(selected,opened);window.PrototypeContactsPage?.selected(selected,opened);window.PrototypeWishlistPage?.selected(selected,opened);window.PrototypeBlacklistRequestsPage?.selected(selected,opened);window.PrototypeTeamEvaluationsPage?.selected(selected,opened);
     },
     enhance(host,record,kind){if(kind==='edition'&&record?.detailsLoaded)window.PrototypeEditionEditor.enhance(host,record).catch(error=>notify(error.message));if(currentEditor()&&record?.pipeline==='group')syncReservationOptions(currentEditor());},
     placeholder:()=>empty({title:editionPage?'Choisissez une édition':'Choisissez un lead',detail:'',glyph:editionPage?'calendar-days':'address-book'}),
     forget(key){editingAdditional.delete(key);editingStay.delete(key);historySearches.delete(key);editingIdentity.delete(key);},
     step(){channel='';messageSearch='';},
-    filters:()=>editionPage?window.PrototypeEditionPage:destinationPage?window.PrototypeDestinationPage:activityPage?window.PrototypeActivityPage:page==='prestataires'?window.PrototypeProviderPage:evaluationPage?window.PrototypeEvaluationPage:contactsPage?window.PrototypeContactsPage:newsletterPage?window.PrototypeNewsletterPage:blacklistPage?window.PrototypeBlacklistRequestsPage:window.PrototypeWorkspace,
+    filters:()=>editionPage?window.PrototypeEditionPage:destinationPage?window.PrototypeDestinationPage:activityPage?window.PrototypeActivityPage:page==='prestataires'?window.PrototypeProviderPage:evaluationPage?window.PrototypeEvaluationPage:contactsPage?window.PrototypeContactsPage:newsletterPage?window.PrototypeNewsletterPage:blacklistPage?window.PrototypeBlacklistRequestsPage:teamEvaluationsPage?window.PrototypeTeamEvaluationsPage:window.PrototypeWorkspace,
     // A dashboard page not built yet keeps the dashboard segments above its notice.
     pending(){const dashboard=page.startsWith('dashboard');return {toolbar:dashboard?window.PrototypeSegments.html('Tableaux de bord',[['dashboard-lead','Leads'],['dashboard-sales','Sales'],['dashboard-marketing','Marketing']].filter(([key])=>config.allowedPages.includes(key)),page==='dashboard'?'dashboard-lead':page,{attribute:'data-next-dashboard',controlled:true}):'',glyph:dashboard?'chart-column':'layer-group'};},
     click(target,event){
@@ -765,6 +808,14 @@
     const ready=async()=>{try{await ensureBlacklistRequests();await window.PrototypeBlacklistRequestsPage.activate();chrome();}catch(error){$('#blacklist-requests-page').innerHTML=empty({title:'Demandes de blacklist indisponibles',detail:error.message,action:'retry-blacklist-requests-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-blacklist-requests-page"]')){blacklistTask=null;void ready();}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeBlacklistRequestsPage?.reload({quiet:true});});
+  }}).page('team-evaluations',{match:()=>teamEvaluationsPage,list:'évaluations équipe',opens:route=>route.evaluation_id?'team-evaluation':null,mount:()=>{
+    // « Évaluations équipe » (#648); ?evaluation_id= opens that evaluation, as the classic page.
+    const initial=Number(config.route.query?.evaluation_id)||0;W.region('team-evaluations','team-evaluations-page');
+    window.PrototypeLayout.prepare('team-evaluations',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#team-evaluations-page';$('.skip-link').textContent='Aller aux évaluations équipe';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureTeamEvaluations();await window.PrototypeTeamEvaluationsPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'team-evaluation');chrome();}catch(error){W.clearLoading();$('#team-evaluations-page').innerHTML=empty({title:'Évaluations équipe indisponibles',detail:error.message,action:'retry-team-evaluations-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-team-evaluations-page"]')){teamEvaluationsTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeTeamEvaluationsPage?.reload({quiet:true});});
   }}).page('terrain',{match:()=>page==='terrain',mount:()=>{
     // Field app (#830): the accompagnateur's trips through the field API, phone first, full width.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Terrain');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à mes voyages';
@@ -817,5 +868,5 @@
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-marketing-settings"]'))void ready();});void ready();
   }});
   crmHost.start();
-  window.TriplanNextApp={readOnly:false,openRecord,refresh:()=>editionPage?refreshEditions({quiet:false}):destinationPage?window.PrototypeDestinationPage?.reload({quiet:false}):activityPage?window.PrototypeActivityPage?.reload({quiet:false}):page==='prestataires'?(prestatairesView?.current==='tarifs-transport'?prestatairesPage?.heartbeat():window.PrototypeProviderPage?.reload({quiet:false})):evaluationPage?window.PrototypeEvaluationPage?.reload({quiet:false}):contactsPage?window.PrototypeContactsPage?.reload({quiet:false}):page==='wishlists'?window.PrototypeWishlistPage?.reload({quiet:false}):newsletterPage?window.PrototypeNewsletterPage?.reload({quiet:false}):blacklistPage?window.PrototypeBlacklistRequestsPage?.reload({quiet:false}):tasksPage?window.PrototypeTaskPage?.reload({quiet:false}):taskTypesPage?window.PrototypeTaskTypesPage?.reload({quiet:false}):page.startsWith('dashboard')?window.PrototypeDashboards?.heartbeat():window.PrototypeWorkspace.reload({reset:false})};
+  window.TriplanNextApp={readOnly:false,openRecord,refresh:()=>editionPage?refreshEditions({quiet:false}):destinationPage?window.PrototypeDestinationPage?.reload({quiet:false}):activityPage?window.PrototypeActivityPage?.reload({quiet:false}):page==='prestataires'?(prestatairesView?.current==='tarifs-transport'?prestatairesPage?.heartbeat():window.PrototypeProviderPage?.reload({quiet:false})):evaluationPage?window.PrototypeEvaluationPage?.reload({quiet:false}):contactsPage?window.PrototypeContactsPage?.reload({quiet:false}):page==='wishlists'?window.PrototypeWishlistPage?.reload({quiet:false}):newsletterPage?window.PrototypeNewsletterPage?.reload({quiet:false}):blacklistPage?window.PrototypeBlacklistRequestsPage?.reload({quiet:false}):teamEvaluationsPage?window.PrototypeTeamEvaluationsPage?.reload({quiet:false}):tasksPage?window.PrototypeTaskPage?.reload({quiet:false}):taskTypesPage?window.PrototypeTaskTypesPage?.reload({quiet:false}):page.startsWith('dashboard')?window.PrototypeDashboards?.heartbeat():window.PrototypeWorkspace.reload({reset:false})};
 })();

@@ -45,9 +45,16 @@ test('the list asks the server for one page with the classic columns and replace
   expect(document.querySelector('.newsletter-notice').hidden).toBe(true);
 });
 
+test('a signup waiting for its confirmation shows « En attente » and can still be cancelled (#960)',async()=>{
+  listing.data=[row(8030,{status:'pending'})];listing.recordsTotal=1;listing.recordsFiltered=1;
+  await page.activate();await settle();
+  expect([...document.querySelectorAll('tbody tr')].map(tr=>[...tr.cells].map(cell=>cell.textContent))).toEqual([['#8030','abonne8030@example.test','Newsletter du site','22/11/2026 · 21:27','En attente','Désinscrire']]);
+  expect(document.querySelector('.newsletter-status').className).toBe('newsletter-status is-pending');
+});
+
 test('status, source, search and dates filter on the server and the export follows the filters applied',async()=>{
   await page.activate();await settle();
-  expect([...document.querySelectorAll('[data-pipe-field="status"] [data-pipe-label]')].map(node=>node.textContent)).toEqual(['Tous les statuts','Abonnés','Désinscrits']);
+  expect([...document.querySelectorAll('[data-pipe-field="status"] [data-pipe-label]')].map(node=>node.textContent)).toEqual(['Tous les statuts','Abonnés','En attente','Désinscrits']);
   expect([...document.querySelectorAll('[data-pipe-field="source"] [data-pipe-label]')].map(node=>node.textContent)).toEqual(['Toutes les sources','Newsletter du site','Formulaire newsletter','Newsletter historique']);
   document.querySelector('[data-pipe-field="status"] [data-pipe-value="unsubscribed"]').click();await settle();
   expect(documentSelections).toBe(0);expect(dt.lastReset).toBe(true);expect(bodyOf('list').at(-1).get('status')).toBe('unsubscribed');

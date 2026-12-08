@@ -153,6 +153,7 @@ SCENARIOS = [
     ('dashboard-marketing', '/CRM/dashboard-marketing', 'desktop', 'light', []),
     ('profile', '/CRM/profile', 'desktop', 'light', []),
     ('calendar', '/CRM/calendar', 'desktop', 'light', []),
+    ('agenda', '/CRM/agenda', 'desktop', 'light', [js(CLICK('[data-agenda-create]')), capture('event-form')]),
     ('menu-builder', '/CRM/menu-builder', 'desktop', 'light', []),
     ('booking-forms', '/CRM/destination-form', 'desktop', 'light', []),
     ('team-evaluation', '/CRM/team-evaluation', 'desktop', 'light', []),
@@ -171,9 +172,9 @@ SCENARIOS = [
 ]
 
 
-# Scenarios that use only the generic modules (tasks, users and roles, personal pages, menus, dashboards): another
-# CRM Next application records them with --generic (#1096).
-GENERIC_SCENARIOS = ('tasks', 'task-record', 'users', 'user-record', 'roles', 'role-record', 'profile', 'calendar', 'menu-builder', 'dashboard')
+# Scenarios that use only the generic modules (tasks, users and roles, personal pages, calendar, menus, dashboards):
+# another CRM Next application records them with --generic (#1096).
+GENERIC_SCENARIOS = ('tasks', 'task-record', 'users', 'user-record', 'roles', 'role-record', 'profile', 'calendar', 'agenda', 'menu-builder', 'dashboard')
 
 
 def seed_for(name, tab):

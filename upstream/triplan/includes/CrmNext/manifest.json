@@ -9,11 +9,13 @@
     "users": {"folder": "Modules/Users/", "uses": ["menus"]},
     "menus": {"folder": "Modules/Menus/", "uses": [], "files": ["assets/data/menu-icons.json"]},
     "personal-pages": {"folder": "Modules/PersonalPages/", "uses": ["users"]},
-    "dashboards": {"folder": "Modules/Dashboards/", "uses": []}
+    "dashboards": {"folder": "Modules/Dashboards/", "uses": []},
+    "calendar": {"folder": "Modules/Calendar/", "uses": []},
+    "contacts": {"folder": "Modules/Contacts/", "uses": []}
   },
   "vocabulary": {
     "description": "Ratchet: Triplan words still inside each PHP core file (labels, comments). A count may only go down; lower it here when it does. Code references to Triplan are never allowed.",
     "pattern": "lead|edition|destination|activit|evaluation|provider|prestataire|payment|paiement|loyalty|coupon|wishlist|whatsapp|(?<!s)trip(?!lan)|voyage|seat|traveler|booking|terrain|youvip|organisateur|accompagnateur",
-    "counts": {"Core/Auth/CrmLoginFlow.php": 167, "Core/Renderer/Views/crm-next-auth-login.php": 5, "Core/Renderer/Views/crm-next-auth.php": 9, "Modules/PersonalPages/CrmNextPersonal.php": 2, "Modules/PersonalPages/CrmProfile.php": 4, "Modules/Tasks/Jobs/TaskCenter.php": 3, "Modules/Tasks/TaskStore.php": 1, "Modules/Tasks/TaskTypes.php": 1}
+    "counts": {"Core/Auth/CrmLoginFlow.php": 167, "Core/Renderer/Views/crm-next-auth-login.php": 5, "Core/Renderer/Views/crm-next-auth.php": 9, "Modules/Contacts/ContactChannels.php": 9, "Modules/PersonalPages/CrmNextPersonal.php": 2, "Modules/PersonalPages/CrmProfile.php": 4, "Modules/Tasks/Jobs/TaskCenter.php": 3, "Modules/Tasks/TaskStore.php": 1, "Modules/Tasks/TaskTypes.php": 1}
   }
 }

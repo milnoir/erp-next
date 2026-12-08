@@ -53,15 +53,17 @@ def blank(record_id, title):
 CHOICES = {'departures': ['Marrakech', 'Casablanca', 'Rabat', 'Benslimane'],
            'types': ['Air Ballooning', 'Parapente', 'Karting', 'Paddle Surf', 'Kayak']}
 # Synthetic providers and their applicability rules (PrestataireApplicability), stored on each provider.
+# The destination records of the preview (#644) read and write the same rules.
 PROVIDERS = [
-    {'id': 8101, 'name': 'Test — Atlas Transport', 'group': 'Transport', 'active': True, 'rules': {'mode': 'selected', 'targets': ['activity:4001'], 'exclusions': []}},
+    {'id': 8101, 'name': 'Test — Atlas Transport', 'group': 'Transport', 'active': True, 'rules': {'mode': 'selected', 'targets': ['activity:4001', 'destination:9001'], 'exclusions': []}},
     {'id': 8102, 'name': 'Test — Riad Agafay', 'group': 'Hébergement', 'active': True, 'rules': {'mode': 'all', 'targets': [], 'exclusions': ['activity:4003']}},
     {'id': 8103, 'name': 'Test — Guide Toubkal', 'group': 'Guides', 'active': False, 'rules': {'mode': 'selected', 'targets': [], 'exclusions': []}},
 ]
 
 
-def _providers(state, record_id):
-    target = 'activity:' + str(record_id)
+def provider_rows(state, record_id, kind='activity'):
+    """PrestataireApplicability::providers for one product target (activity or destination)."""
+    target = kind + ':' + str(record_id)
     rules = state.setdefault('ACTIVITY_PROVIDER_RULES', {row['id']: deepcopy(row['rules']) for row in PROVIDERS})
     result = []
     for row in PROVIDERS:
@@ -127,9 +129,9 @@ def row(state, record_id):
     if item['status'] == 'trash':
         item['canEdit'] = False
     item['canDuplicate'] = item['status'] in ('publish', 'draft', 'private', 'pending')
-    item['canEditSeo'] = item['canEdit']
+    item['canEditSeo'] = item['canEditProviders'] = item['canEdit']
     item['choices'] = {'departures': list(CHOICES['departures']), 'types': list(CHOICES['types'])}
-    item['providers'] = [{**provider, 'checked': True} for provider in _providers(state, record_id) if provider['checked'] and provider['active']]
+    item['providers'] = [{**provider, 'checked': True} for provider in provider_rows(state, record_id) if provider['checked'] and provider['active']]
     item['version'] = f'test-activity-{record_id}-{state["REVISIONS"][record_id]}'
     item['revisions'] = {str(record_id): state['REVISIONS'][record_id]}
     return item
@@ -156,27 +158,28 @@ def handle(handler, params, state):
     seed(state)
     error = state['PreviewError']
     if action == 'triplan_prestataire_applicability':
-        target = str(params.get('target', ''))
-        if not target.startswith('activity:') or int(target[9:] or 0) not in state['ACTIVITY_RECORDS']:
+        kind, _, number = str(params.get('target', '')).partition(':')
+        records = {'activity': state['ACTIVITY_RECORDS'], 'destination': state['DESTINATIONS']}.get(kind)
+        if records is None or not number.isdigit() or int(number) not in records:
             return False
-        record_id = int(target[9:])
+        record_id = int(number)
         if params.get('operation') == 'list':
-            handler.send_json({'rows': _providers(state, record_id)})
+            handler.send_json({'rows': provider_rows(state, record_id, kind)})
             return True
         if params.get('operation') != 'set' or params.get('checked') not in ('0', '1') or handler.command != 'POST':
             raise error('Modification invalide.', 400)
         provider_id = int(params.get('provider_id') or 0)
-        current = next((row for row in _providers(state, record_id) if row['id'] == provider_id), None)
+        current = next((row for row in provider_rows(state, record_id, kind) if row['id'] == provider_id), None)
         if not current:
             raise error('Prestataire introuvable.', 404)
         if params.get('version') != current['version']:
             raise error('L’applicabilité a changé. Rechargez la liste avant de réessayer.', 409)
         rule = state['ACTIVITY_PROVIDER_RULES'][provider_id]
-        key = 'exclusions' if rule['mode'] == 'all' else 'targets'
+        key, target = 'exclusions' if rule['mode'] == 'all' else 'targets', kind + ':' + str(record_id)
         rule[key] = sorted(set(rule[key]) - {target})
         if (params['checked'] == '1') == (key == 'targets'):
             rule[key] = sorted(set(rule[key]) | {target})
-        updated = next(row for row in _providers(state, record_id) if row['id'] == provider_id)
+        updated = next(row for row in provider_rows(state, record_id, kind) if row['id'] == provider_id)
         handler.send_json({'checked': updated['checked'], 'mode': updated['mode'], 'version': updated['version']})
         return True
     if action == 'triplan_next_activity_collection':

@@ -66,6 +66,7 @@
     "vendor/table-export/pdfmake-0.3.12-fonts.js",
     "vendor/date-range-presets.js",
     "vendor/table-range-filters.js",
+    "assets/fullcalendar/",
     "assets/fonts.css",
     "assets/inter-400.woff2",
     "assets/inter-500.woff2",
@@ -167,8 +168,7 @@
         "personal-host.js",
         "personal-pages.js",
         "personal-pages.css",
-        "i18n/en/personal-pages.js",
-        "assets/fullcalendar/"
+        "i18n/en/personal-pages.js"
       ],
       "uses": [
         "users"
@@ -187,6 +187,24 @@
         "vendor/dashboard-motion.js",
         "vendor/chartjs.min.js",
         "i18n/en/dashboards.js"
+      ],
+      "uses": []
+    },
+    "calendar": {
+      "files": [
+        "calendar-host.js",
+        "calendar-data.js",
+        "calendar-page.js",
+        "calendar-page.css",
+        "i18n/en/calendar.js"
+      ],
+      "uses": []
+    },
+    "contacts": {
+      "files": [
+        "contact-channels.js",
+        "contact-channels.css",
+        "i18n/en/contacts.js"
       ],
       "uses": []
     },

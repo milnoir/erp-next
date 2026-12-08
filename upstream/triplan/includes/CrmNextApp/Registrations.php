@@ -33,5 +33,6 @@ final class Registrations
         Dashboards::register();
         Preferences::register();
         Marketing::register();
+        Contacts::register();
     }
 }

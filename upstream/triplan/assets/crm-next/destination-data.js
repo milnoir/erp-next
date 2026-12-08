@@ -24,9 +24,9 @@
     const record=JSON.parse(JSON.stringify(raw)),key=id(record.id),revision=record.revisions?.[key];
     if(typeof record.version!=='string'||!record.version||revision==null||!Number.isSafeInteger(Number(revision)))throw Error('Version de la destination indisponible.');
     return {...record,id:key,name:String(record.name||record.shortTitle||'Destination n° '+key),published:record.status==='publish',
-      canTrash:record.canTrash===true,canDuplicate:record.canDuplicate===true,canRestore:record.canRestore===true,restoreStatus:['publish','private','draft'].includes(record.restoreStatus)?record.restoreStatus:'',canManage:record.canManage===true,canEdit:record.canEdit===true,canPublish:record.canPublish===true,editionCounts:Object.fromEntries(['future','onSale','all'].map(key=>[key,numeric(record.editionCounts?.[key])])),price:numeric(record.price),advance:numeric(record.advance),duration:numeric(record.duration),
+      canTrash:record.canTrash===true,canDuplicate:record.canDuplicate===true,canExportPdf:record.canExportPdf===true,canEditProviders:record.canEditProviders===true,canRestore:record.canRestore===true,restoreStatus:['publish','private','draft'].includes(record.restoreStatus)?record.restoreStatus:'',canManage:record.canManage===true,canEdit:record.canEdit===true,canPublish:record.canPublish===true,editionCounts:Object.fromEntries(['future','onSale','all'].map(key=>[key,numeric(record.editionCounts?.[key])])),price:numeric(record.price),advance:numeric(record.advance),duration:numeric(record.duration),
       days:array(record.days),qna:array(record.qna),customOptions:array(record.customOptions),classifications:array(record.classifications),providers:array(record.providers),transportBudget:object(record.transportBudget),transportCapacities:array(record.transportCapacities),editions:array(record.editions),
-      departures:array(record.departures),activities:array(record.activities),highlights:array(record.highlights),included:array(record.included),excluded:array(record.excluded),checklist:array(record.checklist),goodToKnow:array(record.goodToKnow),fieldKit:array(record.fieldKit),fieldWelcome:String(record.fieldWelcome||''),fieldActivities:array(record.fieldActivities),fieldProgramme:array(record.fieldProgramme),tagIds:array(record.tagIds),
+      departures:array(record.departures),activities:array(record.activities),highlights:array(record.highlights),included:array(record.included),excluded:array(record.excluded),checklist:array(record.checklist),goodToKnow:array(record.goodToKnow),fieldKit:array(record.fieldKit),fieldWelcome:String(record.fieldWelcome||''),fieldActivities:array(record.fieldActivities),fieldProgramme:array(record.fieldProgramme),fieldContacts:array(record.fieldContacts),fieldProviders:array(record.fieldProviders),tagIds:array(record.tagIds),
       difficulty:object(record.difficulty),difficultyChoices:object(record.difficultyChoices),hikeTagId:numeric(record.hikeTagId)||0,
       form:object(record.form),payment:object(record.payment),paymentOverride:object(record.paymentOverride),revisions:{[key]:Number(revision)}};
   }
@@ -59,6 +59,15 @@
   }
   const preview=(key,options={})=>request('triplan_next_destination',{operation:'preview',id:id(key)},options);
   const photosPreview=(key,options={})=>request('triplan_next_destination',{operation:'photos_preview',id:id(key)},options);
+  // #644: provider applicability keeps the classic per-checkbox write on the provider (lock and version there).
+  const providers=async(key,options={})=>array((await request('triplan_prestataire_applicability',{operation:'list',target:'destination:'+id(key)},options)).rows);
+  const setProvider=(key,row,checked,options={})=>request('triplan_prestataire_applicability',{operation:'set',target:'destination:'+id(key),provider_id:id(row.id),checked:checked?'1':'0',version:String(row.version||'')},options);
+  // #644: the classic PDF markup of one destination, for the classic generator (destination-pdf.js).
+  async function pdf(key,options={}){
+    const {html}=await request('triplan_next_destination',{operation:'pdf',id:id(key)},options);
+    if(typeof html!=='string'||!html)throw Error('Le contenu PDF de cette destination est indisponible.');
+    return html;
+  }
   const catalogue=async(key,options={})=>(await request('triplan_next_destination',{operation:'catalogue',id:id(key)},options)).catalogue;
   const catalogueUsage=(key,kind,value,options={})=>request('triplan_next_destination',{operation:'catalogue_usage',id:id(key),kind,key:value},options);
   async function mutateCatalogue(key,input,{claims,signal}={}){
@@ -67,5 +76,5 @@
     if(!saved||!['string','number'].includes(typeof saved.version)||!String(saved.version)||!Number.isSafeInteger(Number(saved.revisions?.[key]))||Number(saved.revisions[key])<=Number(claim.revision))throw failure('Modification reçue, mais la bibliothèque doit être relue.',{saved:true,uncertain:true});
     return saved;
   }
-  window.TriplanNextDestinations={destination,read:destination,presence,saveSection,restore,duplicateSource,duplicate,model,preview,photosPreview,catalogue,catalogueUsage,mutateCatalogue};
+  window.TriplanNextDestinations={destination,read:destination,presence,saveSection,restore,duplicateSource,duplicate,model,preview,photosPreview,pdf,providers,setProvider,catalogue,catalogueUsage,mutateCatalogue};
 })();

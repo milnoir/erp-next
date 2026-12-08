@@ -1,7 +1,8 @@
-"""#644 destination trash, restore and duplication in the loopback preview: synthetic in-memory stores only."""
+"""#644 destination trash, restore, duplication and PDF export in the loopback preview: synthetic in-memory stores only."""
 import importlib.util
 import json
 from pathlib import Path
+import re
 from time import monotonic
 import unittest
 
@@ -68,6 +69,21 @@ class DestinationActionsFixturesTest(unittest.TestCase):
         self.refused(409, action='triplan_create_object', type='destination', payload=json.dumps(changed), request_id='synthetic-duplicate-0000002')
         # A destination creation without a source stays with the creation fixture.
         self.assertFalse(self.fixture.handle(self.handler, {'action': 'triplan_create_object', 'type': 'destination', 'payload': json.dumps({'title': 'Nouvelle'})}, vars(self.preview)))
+
+    def test_pdf_export_renders_the_classic_structure_with_only_its_own_images_as_data_urls(self):
+        html = self.call(action='triplan_next_destination', operation='pdf', id='9001')['html']
+        for marker in ('data-destination-pdf-source', 'data-pdf-destination="9001"', f'data-pdf-images-nonce="{self.preview.NONCE}"', 'class="tp-destination-pdf-footer"'):
+            self.assertIn(marker, html)
+        self.assertGreaterEqual(html.count('class="tp-destination-pdf-page"'), 2)
+        images = self.call(action='triplan_destination_pdf_images', destination_id='9001')['images']
+        self.assertEqual(set(images), set(self.fixture.pdf_image_urls(self.preview.destination_row(9001))))
+        self.assertTrue(all(value.startswith(('data:image/png;base64,', 'data:image/jpeg;base64,')) for value in images.values()))
+        for src in re.findall(r'<img src="([^"]+)"', html):
+            self.assertIn(src, images)
+        # A trashed destination has no PDF, as in the classic catalogue.
+        self.assertFalse(self.preview.destination_row(9004)['canExportPdf'])
+        self.refused(403, action='triplan_next_destination', operation='pdf', id='9004')
+        self.refused(403, action='triplan_destination_pdf_images', destination_id='9004')
 
 
 if __name__ == '__main__':

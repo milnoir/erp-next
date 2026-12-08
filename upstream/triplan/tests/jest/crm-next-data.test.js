@@ -189,7 +189,7 @@ test('detail exposes only real payment, message and reservation data', async () 
             status: 'confirmed', raw_payload: '<legacy markup>',
         }]},
         manual_seat_block: {active: false, can_block: false}, inside_notes: 'Existing note',
-        related_email_logs: [{id: 2, subject: 'Confirmation', created_at: '2026-11-15 09:00:00', status_label: 'Envoyé'}],
+        related_email_logs: [{id: 2, subject: 'Confirmation', created_at: '2026-11-15 09:00:00', status_label: 'Envoyé', delivery_label: 'Ouvert'}],
         whatsapp_history: {total: 12, rows: [{id: 4, template_name: 'Reservation', created_at: '2026-11-16 09:00:00', status: 'delivered'}]},
         lead_data: {values: {first_time: 'yes'}}, loyalty_html: '<div>Old UI</div>',
     }}));
@@ -204,6 +204,8 @@ test('detail exposes only real payment, message and reservation data', async () 
     });
     expect(result.transactions[0]).not.toHaveProperty('raw_payload');
     expect(result.messages.map(message => message.channel)).toEqual(['WhatsApp', 'Email']);
+    // What the sending service reported (#971) replaces « Envoyé » once known.
+    expect(result.messages.find(message => message.channel === 'Email').status).toBe('Ouvert');
     expect(result).not.toHaveProperty('loyalty_html');
     expect(window.TriplanNextData.mapLead({id: 1})).toMatchObject({
         contactId: null, total: null, paid: null, hold: null, transactions: [], messages: [],
@@ -259,8 +261,11 @@ test('contact reads preserve real identity and history while discarding old pres
         phone_country_code: '+212', rewardPoints: 75, leadCount: 3, marketing: true,
     });
     const history = await window.TriplanNextData.contactHistory(8);
-    expect(history).toEqual({leads: [{id: 42, trip: 'Test trip', date: '2026-11-16', reserved: '2026-11-16', dateKind: 'reservation', status: 'Confirmé', statusSlug: 'confirmed', pipeline: 'group', paid: null}], duplicates: [], wallet: null, rewardLog: [{points: 75, source: 'reservation'}], leadCount: 3, lastLeadDate: '', duplicatesCount: null});
+    expect(history).toEqual({leads: [{id: 42, trip: 'Test trip', date: '2026-11-16', reserved: '2026-11-16', dateKind: 'reservation', status: 'Confirmé', statusSlug: 'confirmed', pipeline: 'group', paid: null}], duplicates: [], wallet: null, consents: null, rewardLog: [{points: 75, source: 'reservation'}], leadCount: 3, lastLeadDate: '', duplicatesCount: null});
     expect(window.TriplanNextData.mapContact({id: 9}).rewardPoints).toBeNull();
+    // The consent register of the contact (#960) comes with the history, as data.
+    transport.mockResolvedValueOnce(response({leads: [], consents: {addresses: [], suppressions: [], history: []}}));
+    expect((await window.TriplanNextData.contactHistory(8)).consents).toEqual({addresses: [], suppressions: [], history: []});
     // The loyalty wallet comes as data for the CRM Next card (#637), never the classic panel HTML.
     expect(Object.fromEntries(transport.mock.calls[1][1].body)).toMatchObject({action: 'get_single_contact_tables', contact_id: '8', loyalty_view: 'data'});
     const wallet = {contact_id: 8, balance: 75, offers: [], coupons: [], events: []};

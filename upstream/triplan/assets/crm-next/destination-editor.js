@@ -13,6 +13,8 @@
   const stepCaption=value=>{const node=document.createElement('div');node.innerHTML=window.PrototypeDestinations.rich(value);return node.textContent.replace(/\s+/g,' ').trim().slice(0,80)||'Nouvelle étape';};
   // Field mode activity catalogue (#1057): MAD amounts shown « 150,50 »; the server reads « , » or « . ».
   const MAX_ACTIVITIES=50,PRICE_PATTERN=String.raw`\s*\d{1,7}([.,]\d{1,2})?\s*`;
+  // « Contacts importants » (2026-12-08): a number is digits, spaces, +, dots, dashes or brackets (« 19 » for the police).
+  const MAX_CONTACTS=30,PHONE_PATTERN=String.raw`\s*\+?[0-9 \(\)\.\-]{2,30}\s*`;
   const amount=value=>value===''||value==null?'':Number.isFinite(Number(value))?Number(value).toFixed(2).replace(/\.00$/,'').replace('.',','):String(value);
   function create(section,record,options={}){
     const root=document.createElement('div');root.className='destination-author';root.dataset.authorSection=section;
@@ -26,13 +28,27 @@
     const optionMarkup=(items,selected,multiple=false,placeholder='Non renseigné')=>'<option value="">'+(multiple?'Ajouter…':esc(placeholder))+'</option>'+items.map(item=>'<option value="'+esc(item.id??item.value)+'" '+((multiple?selected: [selected]).map(String).includes(String(item.id??item.value))?'selected':'')+'>'+esc(item.label)+'</option>').join('');
     const choices=(kind,selected=[])=>{const source=kind==='departures'||kind==='activities'?catalogue[kind]||[]:catalogue.taxonomies?.[kind]||[];return [...source,...selected.filter(value=>!source.some(item=>String(item.value??item.id)===String(value))).map(value=>({value,label:String(value)}))];};
     function stringRow(value){const node=document.createElement('div');node.className='destination-string-row';node.dataset.sortItem='strings';node.innerHTML=dragHandle('cet élément')+'<label class="field"><span class="sr-only">Élément de la liste</span><input class="destination-row-title" data-list-value value="'+esc(value)+'" placeholder="Nouvel élément" maxlength="500"></label>'+rowActions('cet élément','',false)+insertAfter('un élément');return node;}
-    function activityRow(value={nom:'',prix:'',prix_achat:''}){
+    // The provider who runs an activity (2026-12-08), optional: the field calls them and pays them its buy price.
+    // Every active provider, « Activités » first; a deleted one is no longer offered, so the row shows « Aucun ».
+    const providerOptions=selected=>'<option value="">Aucun</option>'+(record.fieldProviders||[]).map(item=>'<option value="'+esc(item.id)+'"'+(String(item.id)===String(selected??'')?' selected':'')+'>'+esc(item.label+' · '+item.group)+'</option>').join('');
+    function activityRow(value={nom:'',prix:'',prix_achat:'',prestataire_id:null}){
       const node=document.createElement('div');node.className='destination-string-row destination-activity-row';node.dataset.sortItem='activities';
       const price=(key,label)=>'<label class="field destination-activity-price">'+label+'<input data-activity="'+key+'" inputmode="decimal" pattern="'+PRICE_PATTERN+'" title="Montant en MAD, 2 décimales au plus (ex. 150,50)" maxlength="12" required value="'+esc(amount(value[key]))+'"></label>';
-      node.innerHTML=dragHandle('cette activité')+'<label class="field destination-activity-name">Nom<input data-activity="nom" maxlength="100" required value="'+esc(value.nom||'')+'" placeholder="Quad, kayak…"></label>'+price('prix','Prix de vente (MAD)')+price('prix_achat','Prix d’achat (MAD)')+'<span class="destination-row-actions">'+button('remove','Supprimer cette activité','trash-can')+'</span>';
+      node.innerHTML=dragHandle('cette activité')+'<label class="field destination-activity-name">Nom<input data-activity="nom" maxlength="100" required value="'+esc(value.nom||'')+'" placeholder="Quad, kayak…"></label>'+price('prix','Prix de vente (MAD)')+price('prix_achat','Prix d’achat (MAD)')
+        +'<label class="field destination-activity-provider">Prestataire (facultatif)<select data-activity="prestataire_id">'+providerOptions(value.prestataire_id)+'</select></label><span class="destination-row-actions">'+button('remove','Supprimer cette activité','trash-can')+'</span>';
       return node;
     }
-    function syncActivities(){const add=root.querySelector('[data-author-action="add-activity"]');if(add)add.disabled=root.querySelectorAll('[data-sort-item="activities"]').length>=MAX_ACTIVITIES;}
+    function contactRow(value={nom:'',telephone:'',note:''}){
+      const node=document.createElement('div');node.className='destination-string-row destination-contact-row';node.dataset.sortItem='contacts';
+      node.innerHTML=dragHandle('ce contact')+'<label class="field destination-contact-name">Nom<input data-contact="nom" maxlength="100" required value="'+esc(value.nom||'')+'" placeholder="Gendarmerie, hôpital…"></label>'
+        +'<label class="field destination-contact-phone">Téléphone<input data-contact="telephone" type="tel" inputmode="tel" autocomplete="off" maxlength="30" required pattern="'+PHONE_PATTERN+'" title="Chiffres, espaces, +, points, tirets ou parenthèses (ex. +212 5 24 00 00 00)" value="'+esc(value.telephone||'')+'"></label>'
+        +'<label class="field destination-contact-note">Note (facultatif)<input data-contact="note" maxlength="200" value="'+esc(value.note||'')+'"></label><span class="destination-row-actions">'+button('remove','Supprimer ce contact','trash-can')+'</span>';
+      return node;
+    }
+    // The page lock enables every control: the row limits are applied again on top of it.
+    function syncActivities(){
+      for(const [kind,action,max] of [['activities','add-activity',MAX_ACTIVITIES],['contacts','add-contact',MAX_CONTACTS]]){const add=root.querySelector('[data-author-action="'+action+'"]');if(add)add.disabled=root.querySelectorAll('[data-sort-item="'+kind+'"]').length>=max;}
+    }
     function gallery(node,images){node.__images=images.map(image=>typeof image==='object'?image:{id:Number(image),url:''});node.replaceChildren();for(const image of node.__images){const item=document.createElement('figure');if(image.url){const img=document.createElement('img');img.src=image.url;img.alt=image.alt||'';img.loading='lazy';item.append(img);}else item.textContent='Image #'+image.id;node.append(item);}const count=node.closest('[data-sort-item="items"]')?.querySelector('[data-step-photos]');if(count){count.hidden=!images.length;count.innerHTML=icon('image')+' '+images.length;count.setAttribute('aria-label',images.length+' photo'+(images.length>1?'s':''));}}
     function step(segment={activity:'',images:[]}){
       const node=document.createElement('details');node.className='destination-author-step';node.dataset.sortItem='items';node.open=true;
@@ -64,7 +80,9 @@
       programmeEditor=window.TriplanNextEditionProgramme.editor({steps:record.fieldProgramme||[],onChange:changed});
       const plan=document.createElement('fieldset');plan.className='destination-list-editor destination-field-programme-editor';plan.innerHTML='<legend>Programme terrain</legend><p class="field-hint">Jour 1 = jour du départ. Les éditions sans programme propre suivent celui-ci.</p>';plan.append(programmeEditor.root);root.append(plan);
       const offer=document.createElement('fieldset');offer.className='destination-list-editor';offer.dataset.activityList='';offer.innerHTML='<legend>Activités et tarifs</legend><div class="destination-activity-rows" data-sort-list="activities" aria-label="Activités et tarifs"></div><button type="button" class="text-button" data-author-action="add-activity">'+icon('plus')+' Ajouter une activité</button>';
-      for(const value of record.fieldActivities||[])offer.querySelector('[data-sort-list]').append(activityRow(value));root.append(offer);syncActivities();
+      for(const value of record.fieldActivities||[])offer.querySelector('[data-sort-list]').append(activityRow(value));root.append(offer);
+      const contacts=document.createElement('fieldset');contacts.className='destination-list-editor';contacts.innerHTML='<legend>Contacts importants</legend><p class="field-hint">Police, gendarmerie, urgences, autorités locales… S’ajoutent aux contacts de tous les voyages (Réglages, Module Terrain).</p><div class="destination-contact-rows" data-sort-list="contacts" aria-label="Contacts importants"></div><button type="button" class="text-button" data-author-action="add-contact">'+icon('plus')+' Ajouter un contact</button>';
+      for(const value of record.fieldContacts||[])contacts.querySelector('[data-sort-list]').append(contactRow(value));root.append(contacts);syncActivities();
       const group=document.createElement('fieldset');group.className='destination-list-editor';group.dataset.listKey='fieldKit';group.innerHTML='<legend>Matériel accompagnateur</legend><p class="field-hint">S’ajoute au matériel commun à tous les voyages (Réglages, Module Terrain).</p><div data-sort-list="strings" aria-label="Matériel accompagnateur"></div><button type="button" class="text-button" data-author-action="add-string">'+icon('plus')+' Ajouter</button>';for(const value of record.fieldKit||[])group.querySelector('[data-sort-list]').append(stringRow(value));root.append(group);
       const welcome=document.createElement('label');welcome.className='field destination-welcome-field';welcome.innerHTML='Message de bienvenue WhatsApp<textarea name="fieldWelcome" rows="7" maxlength="4000">'+esc(record.fieldWelcome||'')+'</textarea><span class="field-hint">Variables : {destination}, {date_depart}, {date_retour}, {accompagnateur}, {premier_rdv}.</span>';root.append(welcome);
     }else if(section==='logistics'){
@@ -102,7 +120,8 @@
       if(section==='program')return {days:[...root.querySelector('[data-sort-list="days"]').children].filter(node=>node.dataset.sortItem==='days').map(readDay)};
       if(section==='lists')return Object.fromEntries([...root.querySelectorAll('[data-list-key]')].map(group=>[group.dataset.listKey,[...group.querySelectorAll('[data-list-value]')].map(input=>input.value).filter(value=>value.trim()!=='')]));
       if(section==='field')return {fieldKit:[...root.querySelectorAll('[data-list-key="fieldKit"] [data-list-value]')].map(input=>input.value).filter(value=>value.trim()!==''),fieldWelcome:root.querySelector('[name="fieldWelcome"]').value,
-        fieldActivities:[...root.querySelectorAll('[data-sort-item="activities"]')].map(node=>Object.fromEntries(['nom','prix','prix_achat'].map(key=>[key,node.querySelector('[data-activity="'+key+'"]').value.trim()]))).filter(row=>row.nom||row.prix||row.prix_achat),
+        fieldActivities:[...root.querySelectorAll('[data-sort-item="activities"]')].map(node=>({...Object.fromEntries(['nom','prix','prix_achat'].map(key=>[key,node.querySelector('[data-activity="'+key+'"]').value.trim()])),prestataire_id:Number(node.querySelector('[data-activity="prestataire_id"]').value)||null})).filter(row=>row.nom||row.prix||row.prix_achat),
+        fieldContacts:[...root.querySelectorAll('[data-sort-item="contacts"]')].map(node=>Object.fromEntries(['nom','telephone','note'].map(key=>[key,node.querySelector('[data-contact="'+key+'"]').value.trim()]))).filter(row=>row.nom||row.telephone||row.note),
         fieldProgramme:programmeEditor.values()};
       if(section==='logistics')return Object.fromEntries([...root.querySelectorAll('[data-linked-key]')].map(group=>[group.dataset.linkedKey,[...group.querySelectorAll('[data-linked-value]')].map(node=>node.dataset.linkedValue)]));
       if(section==='classification'){
@@ -136,12 +155,14 @@
         else if(action==='toggle-children'){const children=[...item.querySelectorAll('[data-sort-item="items"]')],open=children.some(child=>!child.open);if(open)item.open=true;children.forEach(child=>child.open=open);return;}
         else if(action==='add-string')control.closest('[data-list-key]').querySelector('[data-sort-list]').append(stringRow(''));
         else if(action==='add-activity'){if(root.querySelectorAll('[data-sort-item="activities"]').length>=MAX_ACTIVITIES)return;const created=activityRow();root.querySelector('[data-sort-list="activities"]').append(created);syncActivities();created.querySelector('input').focus({preventScroll:true});}
+        else if(action==='add-contact'){if(root.querySelectorAll('[data-sort-item="contacts"]').length>=MAX_CONTACTS)return;const created=contactRow();root.querySelector('[data-sort-list="contacts"]').append(created);syncActivities();created.querySelector('input').focus({preventScroll:true});}
         else if(action==='add-faq')root.querySelector('[data-faq-rows]').append(faq());
         else if(action==='duplicate'&&item){const next=item.dataset.faqRow!==undefined?faq({...readFaq(item),globalId:''}):item.dataset.sortItem==='days'?day(readDay(item)):item.dataset.sortItem==='items'?step({...readStep(item),images:item.querySelector('.destination-step-gallery').__images}):stringRow(item.querySelector('input').value);item.after(next);}
         else if(action==='remove'&&item){
           if(options.confirm&&!await options.confirm('Supprimer cet élément ?','Il sera retiré après l’enregistrement de la section.'))return;
-          // An activity row hands keyboard focus to its neighbour, else to « Ajouter une activité ».
-          const next=item.dataset.sortItem==='activities'?[item.nextElementSibling,item.previousElementSibling].find(node=>node?.dataset.sortItem==='activities')?.querySelector('input')||root.querySelector('[data-author-action="add-activity"]'):null;
+          // An activity or contact row hands keyboard focus to its neighbour, else to its « Ajouter » button.
+          const kind=item.dataset.sortItem,adder={activities:'add-activity',contacts:'add-contact'}[kind];
+          const next=adder?[item.nextElementSibling,item.previousElementSibling].find(node=>node?.dataset.sortItem===kind)?.querySelector('input')||root.querySelector('[data-author-action="'+adder+'"]'):null;
           item.remove();syncActivities();next?.focus({preventScroll:true});
         }
         else if(action==='remove-linked')control.closest('[data-linked-value]').remove();

@@ -592,6 +592,24 @@ def configuration(store):
             'capacity_creators': list(store['capacity_creators'])}
 
 
+# TaskCalendar::boot(): the tasks module's source in the calendar module's agenda (#1116, hook calendar.sources).
+CALENDAR_SOURCE = {'key': 'tasks', 'label': 'Tâches', 'color': '#b45309', 'icon': 'list-check'}
+
+
+def calendar_items(start, end, filters, stores):
+    """TaskCalendar::items(): the tasks due in [start, end) (« Y-m-d »), canceled ones aside, at their due time.
+
+    The preview account is an administrator: the team view reads every task, « Les miens » the account's own.
+    """
+    first, after = (datetime.fromisoformat(value).timestamp() for value in (start, end))
+    due = sorted((task for task in assignment_store(stores)['tasks'].values() if first <= task['due_at'] < after and task['status'] != 'canceled'
+                  and (filters.get('scope') != 'mine' or member(task))), key=lambda task: (task['due_at'], task['id']))[:500]
+    statuses, priorities = labels(STATUSES, 'tâche'), labels(PRIORITIES)
+    return [{'id': task['id'], 'title': task['title'], 'allDay': False, 'start': datetime.fromtimestamp(task['due_at']).strftime('%Y-%m-%dT%H:%M'),
+             'url': f'tasks?task_id={task["id"]}', 'details': [[t('Statut'), statuses.get(task['status'], task['status'])],
+                                                               [t('Priorité'), priorities.get(task['priority'], task['priority'])]]} for task in due]
+
+
 def create(payload, store):
     """TaskService::create(): the type's form snapshot, the whole-task fields, then the initial state."""
     kind, types = str(payload.get('type') or 'general'), store['types']

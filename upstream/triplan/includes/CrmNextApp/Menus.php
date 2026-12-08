@@ -24,8 +24,9 @@ final class Menus
         Hooks::provide('menus.creation', CreationService::class);
         Hooks::provide('menus.legacy_mobile', [CrmMobileMenu::class, 'role']);
         Hooks::add('menus.migrations', ['contact_pages_version' => [self::class, 'addProviderContactPage']]);
-        // The field app (« Terrain ») checks its own access.
+        // The field app (« Terrain ») checks its own access; the menu builder places it like any page (2026-12-08).
         Hooks::add('menus.open_pages', 'terrain');
+        Hooks::add('menus.migrations', ['field_page_version' => [self::class, 'addFieldPage']]);
         Hooks::add('menus.extend', [self::class, 'extend']);
     }
 
@@ -37,7 +38,36 @@ final class Menus
             $page = basename($file, '.php');
             if (CrmAccess::pagePermission($page) !== '' && !in_array('/CRM/' . $page, array_column($rows, 'url'), true)) $rows[] = ['title'=>['campaign-links'=>'Liens de campagne','waitlist'=>'Listes d’attente','wishlists'=>'Favoris clients'][$page] ?? ucfirst(str_replace('-', ' ', $page)), 'url'=>'/CRM/' . $page];
         }
+        // The field app has no module permission: offered while it is available (staging, field module on).
+        if (\TriplanCRM\Support\Admin\CrmNextFieldApp::available()) $rows[] = ['title'=>'Terrain', 'url'=>'/CRM/' . \TriplanCRM\Support\Admin\CrmNextFieldApp::PAGE];
         return $rows;
+    }
+
+    /**
+     * « Terrain » joins the saved menus where it was shown at render time until 2026-12-08: the Administrateur
+     * menu and the menus of the Accompagnateur role, first (after Accueil when it leads), on computer and mobile.
+     * From then on the menu builder moves or removes it like any other page.
+     */
+    public static function addFieldPage(array &$menu): void
+    {
+        $saved = get_option(CrmMenus::OPTION, null);
+        $roles = is_array($saved) ? array_keys((array) ($saved['roles'] ?? []), $menu['id'] ?? null, true) : [];
+        if (($menu['id'] ?? '') !== CrmMenus::ADMIN_MENU && !in_array('accompagnateur', $roles, true)) return;
+        $item = \TriplanCRM\Support\Admin\CrmNextFieldApp::menuItem();
+        $taken = static function (array $items, callable $test) use (&$taken): bool {
+            foreach ($items as $row) if ($test($row) || $taken($row['children'] ?? [], $test)) return true;
+            return false;
+        };
+        foreach (['desktop', 'mobile'] as $surface) {
+            $items = $menu['surfaces'][$surface] ?? [];
+            if ($taken($items, static fn($row) => ($row['target'] ?? '') === $item['target'])) continue;
+            // A top-level « Terrain » of another kind keeps its place: titles are unique per level.
+            if (in_array('terrain', array_map(static fn($row) => mb_strtolower(trim((string) ($row['title'] ?? ''))), $items), true)) continue;
+            $row = $item;
+            if ($taken($items, static fn($other) => ($other['id'] ?? '') === $row['id'])) $row['id'] = 'field-' . $row['id'];
+            array_splice($items, ($items[0]['target'] ?? '') === '/CRM/home' ? 1 : 0, 0, [$row]);
+            $menu['surfaces'][$surface] = $items;
+        }
     }
 
     /** Add the new contact destination without granting provider access to other menus. */
@@ -192,13 +222,19 @@ final class Menus
                 unset($group);
             }
         }
-        // #830: accompagnateurs (and administrators) find « Terrain » first, after Accueil when it
-        // leads the menu; staging only, with the field module on.
-        if (\TriplanCRM\Support\Admin\CrmNextFieldApp::showsLink($user)) {
-            foreach (['desktop','mobile'] as $surface) {
-                if (CrmMenus::showsPage($result[$surface],'terrain')) continue;
-                array_splice($result[$surface],($result[$surface][0]['page'] ?? '')==='home'?1:0,0,$filter([\TriplanCRM\Support\Admin\CrmNextFieldApp::menuItem()]));
-            }
+        // « Terrain » (#830) is placed by the menu builder since 2026-12-08 (addFieldPage); it is hidden
+        // while the field app is unavailable (production, or the field module off).
+        if (!\TriplanCRM\Support\Admin\CrmNextFieldApp::available()) {
+            $hide=static function (array $items) use (&$hide): array {
+                $out=[];
+                foreach ($items as $item) {
+                    if (($item['page'] ?? '')===\TriplanCRM\Support\Admin\CrmNextFieldApp::PAGE) continue;
+                    if (($item['type'] ?? '')==='submenu') { $item['children']=$hide($item['children'] ?? []); if (!$item['children']) continue; }
+                    $out[]=$item;
+                }
+                return $out;
+            };
+            foreach (['desktop','mobile'] as $surface) $result[$surface]=$hide($result[$surface]);
         }
         return $result;
     }

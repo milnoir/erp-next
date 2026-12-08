@@ -15,7 +15,7 @@ Object.entries(manifest.modules).forEach(([module, spec]) => spec.files.forEach(
 const ownerOf = name => owners.get(name) || [...owners].find(([prefix]) => prefix.endsWith('/') && name.startsWith(prefix))?.[1] || 'triplan';
 const shell = read('shell.html');
 const CORE_SCRIPTS = [...shell.matchAll(/<script defer src="([^"]+)"/g)].map(match => match[1]);
-const MODULE_ENTRIES = ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'menu-host.js'];
+const MODULE_ENTRIES = ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'menu-host.js'];
 
 // The minimal application entry of docs/crm-next-core.md: one default kind, one collection page, then start().
 const APPLICATION = `(() => {
@@ -130,6 +130,31 @@ test('a minimal application opens a task, a user and a role in tabs with core an
   // Nothing Triplan ran: every file evaluated or loaded belongs to the core or a generic module.
   expect([...evaluated, ...loaded].filter(name => ownerOf(name) === 'triplan')).toEqual([]);
   expect(window.TriplanNextApp).toBeUndefined();
+});
+
+test('the calendar module mounts « Agenda » full width from its own files (#1116)', async () => {
+  window.TriplanNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: ['agenda'], route: {page: 'agenda', query: {}, title: 'Agenda'}, navigation: {desktop: []}, creationTypes: {}};
+  const controller = {ready: Promise.resolve(), dirty: jest.fn(() => true), heartbeat: jest.fn(), destroy: jest.fn()};
+  const append = document.head.append;
+  document.head.append = node => { append.call(document.head, node); if (node.tagName === 'SCRIPT' && node.src.endsWith('/calendar-page.js')) window.CrmNextCalendar = {mount: jest.fn(() => controller)}; };
+  CORE_SCRIPTS.forEach(evaluate);
+  MODULE_ENTRIES.forEach(evaluate);
+  window.CrmNextHost.kind('note', {default: true, icon: 'note-sticky', label: 'note', load: id => window.NotesApi.get(Number(id)), render: note => '<h2 id="record-name">' + note.name + '</h2>'});
+  window.CrmNextHost.start();
+  await flush();
+  const page = document.querySelector('#dashboards-page');
+  expect(page.hidden).toBe(false);
+  expect(page.getAttribute('aria-label')).toBe('Agenda');
+  expect(document.querySelector('#split-layout').hidden).toBe(true);
+  expect(loaded).toEqual(['calendar-data.js', 'calendar-page.js']);
+  expect([...document.head.querySelectorAll('link')].map(link => new URL(link.getAttribute('href'), 'http://localhost/').pathname.slice(1))).toContain('calendar-page.css');
+  expect(window.CrmNextCalendar.mount).toHaveBeenCalledWith(page, expect.objectContaining({notify: expect.any(Function), modal: expect.any(Function), script: expect.any(Function)}));
+  // An open event form holds the page: leaving it asks first.
+  const leave = new Event('beforeunload', {cancelable: true}); window.dispatchEvent(leave);
+  expect(leave.defaultPrevented).toBe(true); expect(controller.dirty).toHaveBeenCalled();
+  expect([...evaluated, ...loaded].map(ownerOf).filter(owner => owner === 'triplan')).toEqual([]);
+  expect(loaded.map(ownerOf)).toEqual(['calendar', 'calendar']);
+  delete window.CrmNextCalendar;
 });
 
 test('the default kind opens bare ids; an unknown page lands on the pending page', async () => {

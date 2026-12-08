@@ -29,7 +29,7 @@
       multiActivated:record.multiActivated===true,canEdit:record.canEdit===true,canManage:record.canManage===true,canTrash:record.canTrash===true,canDuplicate:record.canDuplicate===true,
       options:array(record.options).map(row=>({title:String(row?.title??''),description:String(row?.description??''),price:numeric(row?.price)})),
       departures:array(record.departures),types:array(record.types),included:array(record.included),excluded:array(record.excluded),highlights:array(record.highlights),
-      qna:array(record.qna),days:array(record.days),providers:array(record.providers),seo:object(record.seo),canEditSeo:record.canEditSeo===true,
+      qna:array(record.qna),days:array(record.days),providers:array(record.providers),seo:object(record.seo),canEditSeo:record.canEditSeo===true,canEditProviders:record.canEditProviders===true,
       choices:{departures:array(record.choices?.departures).map(String),types:array(record.choices?.types).map(String)},revisions:{[key]:Number(revision)}};
   }
   async function activity(key,options={}){return model((await request('triplan_next_activity',{operation:'read',id:id(key)},options)).activity);}

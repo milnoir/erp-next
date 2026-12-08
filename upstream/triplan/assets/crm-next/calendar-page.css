@@ -1,0 +1,85 @@
+/* Calendar module (#1116): the « Agenda » page. The grid reuses the core calendar presentation (.edition-calendar,
+   .calendar-popover, .holiday-option in styles.css); these rules add the page layout, the week and list views, the dark
+   theme of the grid and the event form. */
+.crm-agenda-page { min-width:0; min-height:0; height:100%; overflow:hidden; }
+.crm-agenda { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; height:100%; }
+.crm-agenda-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; flex-shrink:0; }
+.crm-agenda-create { margin-left:auto; }
+.crm-agenda-block { position:relative; flex:1; min-height:360px; overflow:hidden; border-radius:var(--radius); }
+.crm-agenda-block>.edition-calendar { height:100%; }
+.crm-agenda-empty { position:absolute; bottom:8px; right:8px; max-width:calc(100% - 16px); padding:6px 10px; margin:0; color:var(--muted); background:var(--surface); border-radius:var(--control-radius); font-size:12px; pointer-events:none; }
+.crm-agenda-footer { flex-wrap:wrap; gap:6px; flex-shrink:0; }
+.crm-agenda-footer .edition-month { gap:6px; flex-wrap:wrap; }
+.crm-agenda [data-agenda-title] { min-width:126px; text-align:center; font-weight:700; font-size:13px; text-transform:capitalize; }
+.crm-agenda-status { color:var(--danger); font-size:13px; line-height:1.5; margin:0; }
+.crm-agenda-block .fc-event-main :is(strong,span,small) { color:inherit; }
+/* A long title ends in an ellipsis inside its chip (the core styles make the chip body a flex row). */
+.crm-agenda-block .fc-h-event .fc-event-main { overflow:hidden; }
+.crm-agenda-block .fc-h-event .fc-event-main-frame { flex:1 1 auto; min-width:0; }
+.crm-agenda-block .fc-h-event .fc-event-time { flex-shrink:0; }
+.crm-agenda-block .fc-h-event .fc-event-title-container { min-width:0; overflow:hidden; }
+.crm-agenda-block .fc-h-event .fc-event-title { display:block; text-overflow:ellipsis; }
+.crm-agenda-block .fc-popover { max-width:min(330px,calc(100vw - 32px)); max-height:70dvh; overflow:auto; scrollbar-width:thin; }
+.crm-agenda .fc-event:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+
+/* Week and list views. */
+.crm-agenda .fc .fc-timegrid-slot { height:2.25em; }
+.crm-agenda .fc .fc-timegrid-slot-label,.crm-agenda .fc .fc-timegrid-axis { font-size:11px; color:var(--muted); }
+.crm-agenda .fc .fc-timegrid-event { border-radius:6px; padding:2px 4px; cursor:pointer; }
+.crm-agenda .fc .fc-timegrid-event .fc-event-main { font-size:11px; }
+.crm-agenda .fc .fc-list { border:0; font-size:13px; }
+.crm-agenda .fc .fc-list-day-cushion { background:var(--field); font-size:12px; }
+.crm-agenda .fc .fc-list-event { cursor:pointer; }
+.crm-agenda .fc .fc-list-event-dot { border-color:var(--fc-event-border-color,currentColor); }
+.crm-agenda .fc .fc-list-empty { background:transparent; color:var(--muted); }
+
+html[data-theme=dark] .crm-agenda .edition-calendar {
+  --fc-border-color:var(--border);
+  --fc-page-bg-color:var(--surface);
+  --fc-neutral-bg-color:var(--field);
+  --fc-neutral-text-color:var(--text);
+  --fc-today-bg-color:var(--accent-soft);
+  --fc-highlight-color:var(--accent-soft);
+  --fc-list-event-hover-bg-color:var(--field);
+  --fc-more-link-bg-color:var(--field);
+  --fc-more-link-text-color:var(--accent-ink);
+  --holiday:#c49ce0;
+  --holiday-soft:#302b3c;
+  --holiday-ink:#d8bced;
+  color:var(--text);
+}
+html[data-theme=dark] .crm-agenda .edition-calendar.fc .fc-daygrid-day-number { color:var(--text); }
+html[data-theme=dark] .crm-agenda .edition-calendar.fc .fc-day-other .fc-daygrid-day-top { opacity:1; }
+html[data-theme=dark] .crm-agenda .edition-calendar.fc .fc-day-other .fc-daygrid-day-number { color:var(--muted); }
+html[data-theme=dark] .crm-agenda .edition-calendar.fc .fc-day-today .fc-daygrid-day-number { color:var(--surface); }
+
+/* An item of another source: its period, source and details, with a link to its page. */
+.crm-agenda-item h2 { overflow-wrap:anywhere; }
+.crm-agenda-item .workspace-facts { grid-template-columns:minmax(0,1fr); }
+.crm-agenda-open { margin-top:12px; }
+
+/* The event form (shell dialog). */
+#modal.crm-agenda-dialog { width:min(600px,calc(100vw - 24px)); }
+.crm-agenda-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; min-width:0; }
+.crm-agenda-wide,.crm-agenda-form>.workspace-facts,.crm-agenda-form>.field-hint { grid-column:1/-1; }
+.crm-agenda-form>.field-hint { margin:0; }
+.crm-agenda-moment-inputs { display:grid; grid-template-columns:minmax(0,1fr) minmax(88px,112px); gap:6px; }
+.crm-agenda-moment-inputs:has(input[type="time"][hidden]) { grid-template-columns:minmax(0,1fr); }
+.crm-agenda-moment-inputs input[hidden] { display:none; }
+.crm-agenda-error { color:var(--danger); font-size:13px; line-height:1.5; margin:0; }
+.crm-agenda-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+.crm-agenda-delete { margin-right:auto; color:var(--danger); }
+.crm-agenda-notes { grid-column:1/-1; }
+.crm-agenda-notes dd { white-space:pre-wrap; }
+
+@media(max-width:767px) {
+  /* The calendar keeps its grid and navigation above the floating dock (#1053). */
+  .app .crm-agenda-page { padding-bottom:var(--dock-space,0px); }
+  .crm-agenda-toolbar>[data-agenda-views] { flex:1 1 100%; }
+  .crm-agenda-create { margin-left:0; flex:1; justify-content:center; }
+  .crm-agenda-form { grid-template-columns:minmax(0,1fr); }
+  .crm-agenda-footer .icon-button { width:40px; height:40px; }
+}
+@media(pointer:coarse) {
+  .crm-agenda-footer .icon-button,.crm-agenda-item .icon-button { min-width:44px; min-height:44px; }
+}

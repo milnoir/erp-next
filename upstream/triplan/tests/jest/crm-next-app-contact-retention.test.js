@@ -68,6 +68,7 @@ test('retained contact modules preserve independent drafts through lead saves, s
   window.TriplanNextEditor.create = (...args) => {const session = create(...args);sessions.push(session);return session;};
   window.eval(read('format.js'));
   window.eval(read('contact-channels.js'));
+  window.eval(read('lead-contact-link.js'));
   const mount = window.TriplanContactChannels.mount;
   window.TriplanContactChannels.mount = (host, record, options) => {
     const controller = mount(host, record, options);

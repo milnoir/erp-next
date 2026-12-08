@@ -134,6 +134,7 @@ Shared core and generic modules. Operations are sent in `operation`; « default 
 | Personal pages | `triplan_next_personal` | `nonce` | `profile`, `password`, `avatar`, `avatar_delete`, `locale` (+ Triplan's `calendar`, `edition`, `participants`) |
 | Profile verification | `crm_profile_request`, `crm_profile_cancel`, `crm_profile_confirm_phone` | `nonce` | one operation each |
 | Dashboards (fields `page`, `block`, JSON `filters`, JSON `patch`, `version`, `user_id`) | `triplan_next_dashboards` | `nonce` | `context` (default), `block`, `save_preferences` |
+| Calendar (fields `start`, `end`, `scope`, `sources`, `id`, `version`, `request_key`, JSON `payload`) | `crm_next_calendar` | `nonce` | `config` (default), `range`, `event`; POST only: `save`, `delete` |
 
 Triplan-only operations and fields of these actions (presence `evaluation`/`edition` and the poll's
 `booking_ids` → `booking_payment`; tasks `edition`, `settings` and

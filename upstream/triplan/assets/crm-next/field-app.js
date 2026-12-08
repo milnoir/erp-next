@@ -11,7 +11,7 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
   const STATUS={preparation:'Préparation',terrain:'Sur le terrain',soumis:'Clôture à valider',valide:'Validé',cloture:'Clôturé'};
-  const ROLES={transport:'Transport',hebergement:'Hébergement',guide:'Guide',activite:'Activité',restaurant:'Restauration',chauffeur:'Chauffeur',autre:'Autre'};
+  const ROLES={transport:'Transport',hebergement:'Hébergement',guide:'Guide',activite:'Activités',restaurant:'Restauration',chauffeur:'Chauffeur',autre:'Autre'};
   const ROOMS={double:'Double',triple:'Triple',twin:'Twin',suite:'Suite',double_single:'Double à usage single',autre:'Autre'};
   const REASONS={edition_cloturee:'voyage clôturé',acces_refuse:'accès retiré',unknown_type:'saisie inconnue',missing_uuid:'saisie invalide',voyageur_hors_voyage:'voyageur retiré du voyage',consigne_inconnue:'consigne retirée par le bureau',montant_invalide:'montant invalide',type_invalide:'type d’encaissement inconnu',mode_invalide:'mode de paiement inconnu',equipe_sans_encaissement:'pas d’encaissement pour l’équipe',raison_manquante:'raison manquante',cible_inconnue:'saisie introuvable',cible_bureau:'paiement du bureau',deja_annulee:'déjà annulée',activite_manquante:'activité sans nom',prix_invalide:'prix invalide',equipe_sans_activite:'pas d’activité pour l’équipe',categorie_invalide:'catégorie inconnue',libelle_manquant:'libellé manquant',prestataire_hors_voyage:'prestataire retiré du voyage',prestataire_invalide:'prestataire invalide',ville_invalide:'point de départ invalide',compte_invalide:'destinataire inconnu',etat_invalide:'état inconnu',materiel_invalide:'matériel invalide',materiel_inconnu:'matériel retiré par le bureau'};
   const CASH_TYPES={reliquat:'Reste du voyage',acompte:'Acompte',activite:'Activité',extra:'Extra',ecom:'Paiement en ligne',virement:'Virement'};
@@ -73,7 +73,7 @@
   /** « 12/12 → 15/12 » in the trip's header; the year only for a trip in another year. */
   const briefRange=(start,end)=>{const year=String(new Date().getFullYear()),cut=value=>String(value||'').startsWith(year)?shortDate(value).slice(0,5):shortDate(value);return !end||end===start?cut(start):cut(start)+' → '+cut(end);};
   const stamp=value=>{const date=new Date(value);return Number.isNaN(date.getTime())?'':String(date.getDate()).padStart(2,'0')+'/'+String(date.getMonth()+1).padStart(2,'0')+' à '+String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');};
-  const phoneHref=value=>{const digits=String(value||'').replace(/[^\d+]/g,'');return digits.length>=6?'tel:'+digits:'';};
+  const phoneHref=(value,min=6)=>{const digits=String(value||'').replace(/[^\d+]/g,'');return digits.length>=min?'tel:'+digits:'';};
   const webHref=value=>{try{const url=new URL(String(value||''));return ['http:','https:'].includes(url.protocol)?url.href:'';}catch{return '';}};
   const empty=(glyph,title,detail,action='')=>'<div class="empty-state field-empty"><span class="empty-symbol">'+icon(glyph)+'</span><strong>'+esc(title)+'</strong>'+(detail?'<p>'+esc(detail)+'</p>':'')+action+'</div>';
   /** En cours, à venir or terminé from the trip dates, in the device's local day. */
@@ -131,6 +131,8 @@
       +'<button type="button" class="icon-button field-close-trip" data-field-close-open aria-disabled="true" hidden>'+icon('flag-checkered')+'</button></header>'
       +'<p class="visually-hidden" data-field-sync-text role="status" aria-live="polite"></p><div class="field-body" data-field-body></div>'
       +'<button type="button" class="field-fab" data-field-fab data-field-expenses-open aria-label="Dépenses" title="Dépenses" hidden>'+icon('money-bill-wave')+'</button>'
+      // The edition's organiser, one tap away (2026-12-08): above the bill button, shown with it, when the office gave a phone.
+      +'<a class="field-fab field-fab-call" data-field-organiser hidden>'+icon('headset')+'</a>'
       +'<nav class="field-tabs" data-field-tabs aria-label="Mode terrain" hidden><span class="field-tab-indicator" aria-hidden="true"></span>'+TABS.map(([key,label,glyph])=>'<button type="button" class="field-tab" data-field-tab="'+key+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+icon(glyph)+'</button>').join('')+'</nav>'
       +'<div class="field-toast" data-field-toast role="status" aria-live="polite"></div></div>';
     const q=selector=>host.querySelector(selector),body=q('[data-field-body]');
@@ -204,7 +206,7 @@
 
     // ── Trip ───────────────────────────────────────────────────────────────
     const card=(key,title,count,content)=>'<section class="card field-card" data-field-block="'+key+'" aria-labelledby="field-block-'+key+'"><h3 id="field-block-'+key+'">'+esc(title)+(count!=null?' <span>'+count+'</span>':'')+'</h3>'+content+'</section>';
-    const call=(phone,label)=>{const href=phoneHref(phone);return href?'<a class="icon-button field-call" href="'+esc(href)+'" aria-label="Appeler '+esc(label)+'" title="Appeler">'+icon('phone')+'</a>':'';};
+    const call=(phone,label,min)=>{const href=phoneHref(phone,min);return href?'<a class="icon-button field-call" href="'+esc(href)+'" aria-label="Appeler '+esc(label)+'" title="Appeler">'+icon('phone')+'</a>':'';};
     const maps=(url,label)=>{const href=webHref(url);return href?'<a class="icon-button" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="Itinéraire : '+esc(label)+' (nouvel onglet)" title="Itinéraire">'+icon('map-location-dot')+'</a>':'';};
     const whatsapp=(phone,label)=>{const href=whatsappHref(phone);return href?'<a class="icon-button whatsapp-action" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('WhatsApp '+label)+' (nouvel onglet)" title="WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></a>':'';};
     /** Entries waiting to be sent show on the header's sync icon (2026-12-08); a refused one stays here until removed. */
@@ -435,9 +437,16 @@
       if(left>0)return '<span class="field-money"><b class="is-due">'+esc((row.role==='transport'?'Reste à payer au chauffeur : ':'Reste à payer : ')+money(left))+'</b>'+(paid>0?esc(' · déjà payé '+money(paid)):'')+'</span>';
       return paid>0?'<span class="field-money"><b class="is-settled">'+icon('circle-check')+' Déjà réglé</b></span>':'';
     }
+    /** The activities a provider of the destination's activities runs (2026-12-08). */
+    const activitiesOf=row=>Array.isArray(row.activites)&&row.activites.length?'<span>'+esc(row.activites.join(', '))+'</span>':'';
+    /** « Contacts importants » (2026-12-08): the destination's, then those of every trip, each with its call link. */
+    function contacts(rows){
+      if(!rows.length)return '<p class="field-none">Aucun contact renseigné.</p>';
+      return '<ul class="field-rows">'+rows.map(row=>'<li><span class="field-row-main"><strong>'+esc(row.nom)+'</strong><span>'+esc([row.telephone,row.note].filter(Boolean).join(' · '))+'</span></span>'+call(row.telephone,row.nom,2)+'</li>').join('')+'</ul>';
+    }
     function providers(rows){
       if(!rows.length)return '<p class="field-none">Aucun prestataire engagé.</p>';
-      return '<ul class="field-rows">'+rows.map(row=>'<li><span class="field-row-main"><strong>'+esc(row.nom)+'</strong><span>'+esc([ROLES[row.role]||row.role,row.contact].filter(Boolean).join(' · '))+'</span>'+linePrice(row)+providerDue(row)+'</span>'+maps(row.lien_maps,row.nom)+call(row.telephone,row.nom)+'</li>').join('')+'</ul>';
+      return '<ul class="field-rows">'+rows.map(row=>'<li><span class="field-row-main"><strong>'+esc(row.nom)+'</strong><span>'+esc([ROLES[row.role]||row.role,row.contact].filter(Boolean).join(' · '))+'</span>'+activitiesOf(row)+linePrice(row)+providerDue(row)+'</span>'+maps(row.lien_maps,row.nom)+call(row.telephone,row.nom)+'</li>').join('')+'</ul>';
     }
 
     // ── Calls before the trip (#836) ───────────────────────────────────────
@@ -453,6 +462,8 @@
         if(!firms.has(key))firms.set(key,{key,id,role:row.role,nom:row.nom,contact:row.contact,telephone:row.telephone,lien_maps:row.lien_maps,lines:[],done:!!row.check_appel,waiting:false});
         firms.get(key).lines.push(row);
       }
+      // The providers of the destination's activities (2026-12-08): no engagement line, their activities instead.
+      for(const row of packet.prestataires_activites||[]){const id=Number(row.prestataire_id)||0,key='activite:'+id;if(id&&!firms.has(key))firms.set(key,{key,id,role:'activite',nom:row.nom,contact:row.contact,telephone:row.telephone,lien_maps:row.lien_maps,lines:[],activites:row.activites||[],done:!!row.check_appel,waiting:false});}
       for(const row of sync.pending(editionId))if(row.state==='pending'&&row.type==='check_appel'){const firm=firms.get(String(row.payload?.role)+':'+Number(row.payload?.prestataire_id));if(firm){firm.done=!!row.payload.value;firm.waiting=true;}}
       return [...firms.values()];
     }
@@ -474,7 +485,7 @@
       const several=firm.lines.length>1;
       return '<li class="field-check-row"><button type="button" class="field-check" data-field-appel="'+esc(firm.key)+'" aria-pressed="'+firm.done+'" aria-label="'+esc('Prestataire appelé : '+firm.nom)+'"'+(firm.id&&!locked?'':' disabled')+'>'+(firm.done?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'</button>'
         +'<span class="field-row-main"><strong>'+esc(firm.nom)+'</strong><span>'+esc([ROLES[firm.role]||firm.role,firm.contact].filter(Boolean).join(' · '))+'</span>'
-        +firm.lines.map((row,index)=>linePrice(row,several?'Ligne '+(index+1)+' : ':'')+providerDue(row)).join('')+'</span>'
+        +activitiesOf(firm)+firm.lines.map((row,index)=>linePrice(row,several?'Ligne '+(index+1)+' : ':'')+providerDue(row)).join('')+'</span>'
         +maps(firm.lien_maps,firm.nom)+call(firm.telephone,firm.nom)+'</li>';
     }
     /** Updates the kit, the calls and the welcome message in place, so the focused row keeps its focus. */
@@ -544,6 +555,9 @@
       const inTrip=tripView()&&editionId>0;
       document.documentElement.classList.toggle('field-mode',inTrip);
       q('[data-field-tabs]').hidden=!inTrip;q('[data-field-fab]').hidden=!inTrip||view==='expenses'||view==='bilan';q('[data-field-close-open]').hidden=!inTrip;
+      const organiser=inTrip?packetNow().edition?.organisateur:null,organiserHref=phoneHref(organiser?.telephone),organiserButton=q('[data-field-organiser]');
+      organiserButton.hidden=!organiserHref||q('[data-field-fab]').hidden;q('.field-app').classList.toggle('has-organiser',!organiserButton.hidden);
+      if(organiserHref){const label='Appeler l’organisateur : '+String(organiser.nom||'');organiserButton.href=organiserHref;organiserButton.setAttribute('aria-label',label);organiserButton.title=label;}else organiserButton.removeAttribute('href');
       if(!inTrip)return;
       const active=TAB_OF[view]||'',index=TABS.findIndex(([key])=>key===active),bar=q('[data-field-tabs]');if(active)lastTab=active;
       for(const tab of host.querySelectorAll('[data-field-tab]')){if(tab.dataset.fieldTab===active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');}
@@ -748,7 +762,8 @@
         +(edition.notes_orga?card('notes','Notes de l’organisateur',null,'<p class="field-notes">'+esc(edition.notes_orga)+'</p>'):'')
         +card('programme','Programme',null,programme(packet,now))
         +card('chambres','Chambres',(packet.chambres||[]).length,rooms(packet.chambres||[],people))
-        +card('prestataires','Prestataires',(packet.prestataires||[]).length,providers(packet.prestataires||[]));
+        +card('prestataires','Prestataires',(packet.prestataires||[]).length+(packet.prestataires_activites||[]).length,providers([...(packet.prestataires||[]),...(packet.prestataires_activites||[])]))
+        +card('contacts','Contacts importants',(packet.contacts_importants||[]).length||null,contacts(packet.contacts_importants||[]));
     }
     const paint=(entry,failed)=>{shownEntry=entry;({checkin:renderCheckin,payments:renderPayments,client:renderClient,activities:renderActivities,expenses:renderExpenses,preparation:renderPreparation,bilan:renderBilan}[view]||renderTrip)(entry,failed);fieldChrome();};
     async function loadTrip(quiet=false){
@@ -967,7 +982,7 @@
 
     // ── Activities of each client (#834) ──────────────────────────────────
     const refreshView=()=>view==='activities'?updateActivities():view==='expenses'?updateExpenses():updateClient();
-    const providerName=(packet,id)=>id?String((packet.prestataires||[]).find(row=>String(row.engage_id)===String(id))?.nom||''):'';
+    const providerName=(packet,id)=>id?String([...(packet.prestataires||[]),...(packet.prestataires_activites||[])].find(row=>String(row.engage_id)===String(id))?.nom||''):'';
     /** Every client's activities: the trip as downloaded, then this device's entries still waiting (cancellations applied), newest first. */
     function activityRows(packet){
       const people=new Map(clientsOf(packet).map(row=>[Number(row.lead_id),row])),rows=[],waiting=sync.pending(editionId).filter(row=>row.state==='pending');
@@ -1009,19 +1024,20 @@
      */
     function activityOptions(packet,rows=activityRows(packet)){
       const options=new Map(),known=value=>value!==''&&value!=null&&Number(value)>=0;
-      const add=(nom,prix,achat)=>{const name=String(nom||'').replace(/\s+/g,' ').trim(),key=optionKey(name);if(!name||options.has(key)||!known(prix))return;options.set(key,{key,nom:name,prix:cents(prix),prix_achat:known(achat)?cents(achat):null});};
-      for(const item of Array.isArray(packet.edition?.activites_catalogue)?packet.edition.activites_catalogue:[])add(item?.nom,item?.prix,item?.prix_achat);
-      for(const row of rows)if(!row.annule)add(row.activite,row.prix,row.prix_achat);
+      const add=(nom,prix,achat,engage)=>{const name=String(nom||'').replace(/\s+/g,' ').trim(),key=optionKey(name);if(!name||options.has(key)||!known(prix))return;options.set(key,{key,nom:name,prix:cents(prix),prix_achat:known(achat)?cents(achat):null,engage:engage?String(engage):'',prestataire:providerName(packet,engage)});};
+      // The provider linked to an activity (2026-12-08) goes with it: the office and « Dépenses » see who runs it.
+      for(const item of Array.isArray(packet.edition?.activites_catalogue)?packet.edition.activites_catalogue:[])add(item?.nom,item?.prix,item?.prix_achat,item?.engage_id);
+      for(const row of rows)if(!row.annule)add(row.activite,row.prix,row.prix_achat,row.engage_id);
       for(const item of customActivities)add(item.nom,item.prix,item.prix_achat);
       return [...options.values()];
     }
-    const activityPayload=(person,item,lot)=>({lead_id:Number(person.lead_id),activite:item.nom,prix:item.prix,...(item.prix_achat!=null?{prix_achat:item.prix_achat}:{}),...(lot?{lot}:{})});
+    const activityPayload=(person,item,lot)=>({lead_id:Number(person.lead_id),activite:item.nom,prix:item.prix,...(item.prix_achat!=null?{prix_achat:item.prix_achat}:{}),...(item.engage?{engage_id:item.engage}:{}),...(lot?{lot}:{})});
     /** A list that opens to tick several activities, with another one to add; `noted` counts what the traveller already has. */
     function picker(scope,options,noted=null){
       const picks=optionPicks[scope],open=pickerOpen[scope],chosen=options.filter(item=>picks.has(item.key)),draft=newActivity[scope];
       return '<div class="field-dropdown'+(open?' is-open':'')+'"><button type="button" class="field-dropdown-button" data-field-picker="'+scope+'" aria-expanded="'+open+'" aria-controls="field-picker-'+scope+'"><span class="field-row-main"><strong>Activités'+(chosen.length?' · '+chosen.length:'')+'</strong><span>'+esc(chosen.length?chosen.map(item=>item.nom).join(', '):'Choisir une ou plusieurs activités')+'</span></span>'+icon(open?'chevron-up':'chevron-down')+'</button>'
         +'<div class="field-dropdown-panel" id="field-picker-'+scope+'"'+(open?'':' hidden')+'>'
-        +(options.length?'<ul class="field-rows field-pick-list">'+options.map(item=>{const count=noted?.get(item.key)||0;return '<li><label class="field-pick-row"><input type="checkbox" data-field-option="'+scope+'" data-field-option-key="'+esc(item.key)+'" value="'+esc(item.key)+'"'+(picks.has(item.key)?' checked':'')+'><span class="field-row-main"><strong>'+esc(item.nom)+'</strong><span>'+esc([money(item.prix)+' par voyageur',count?(count>1?'déjà notée '+count+' fois':'déjà notée'):''].filter(Boolean).join(' · '))+'</span></span></label></li>';}).join('')+'</ul>'
+        +(options.length?'<ul class="field-rows field-pick-list">'+options.map(item=>{const count=noted?.get(item.key)||0;return '<li><label class="field-pick-row"><input type="checkbox" data-field-option="'+scope+'" data-field-option-key="'+esc(item.key)+'" value="'+esc(item.key)+'"'+(picks.has(item.key)?' checked':'')+'><span class="field-row-main"><strong>'+esc(item.nom)+'</strong><span>'+esc([money(item.prix)+' par voyageur',item.prestataire,count?(count>1?'déjà notée '+count+' fois':'déjà notée'):''].filter(Boolean).join(' · '))+'</span></span></label></li>';}).join('')+'</ul>'
           :'<p class="field-none">Aucune activité prévue pour cette destination.</p>')
         +(draft?newActivityForm(scope,draft):'<button type="button" class="button full field-new-open" data-field-new-open="'+scope+'">'+icon('plus')+' Autre activité</button>')
         +'</div></div>';
@@ -1208,11 +1224,12 @@
         const noted=charges.filter(row=>String(row.engage_id||'')===key).reduce((sum,row)=>sum+Number(row.montant||0),0),left=cents(due-noted);
         if(left>0.005)out.push({key:'line:'+key,engage:key,nom:String(line.nom||'Prestataire'),categorie:PROVIDER_CATEGORY[line.role]||'autre',left,what:[ROLES[line.role]||line.role,Number(line.deja_paye)>0?'déjà payé '+money(line.deja_paye):''].filter(Boolean).join(' · ')});
       }
-      const activities=new Map();
-      for(const row of activityRows(packet)){if(row.annule||!(Number(row.prix_achat)>0))continue;const key=optionKey(row.activite),item=activities.get(key)||{nom:String(row.activite||'').trim(),total:0,count:0};item.total+=Number(row.prix_achat);item.count++;activities.set(key,item);}
+      // An activity is paid to the provider linked to it (2026-12-08): the one noted with it, else the destination's.
+      const activities=new Map(),linked=new Map((Array.isArray(packet.edition?.activites_catalogue)?packet.edition.activites_catalogue:[]).filter(item=>item?.engage_id).map(item=>[optionKey(item.nom),String(item.engage_id)]));
+      for(const row of activityRows(packet)){if(row.annule||!(Number(row.prix_achat)>0))continue;const key=optionKey(row.activite),item=activities.get(key)||{nom:String(row.activite||'').trim(),total:0,count:0,engage:''};item.total+=Number(row.prix_achat);item.count++;item.engage||=String(row.engage_id||'');activities.set(key,item);}
       for(const [key,item] of activities){
-        const noted=charges.filter(row=>row.categorie==='activites'&&optionKey(row.libelle)===key).reduce((sum,row)=>sum+Number(row.montant||0),0),left=cents(item.total-noted);
-        if(left>0.005)out.push({key:'activite:'+key,engage:'',nom:item.nom,categorie:'activites',left,what:'Activité · '+plural(item.count,'voyageur','voyageurs')});
+        const noted=charges.filter(row=>row.categorie==='activites'&&optionKey(row.libelle)===key).reduce((sum,row)=>sum+Number(row.montant||0),0),left=cents(item.total-noted),engage=item.engage||linked.get(key)||'';
+        if(left>0.005)out.push({key:'activite:'+key,engage,nom:item.nom,categorie:'activites',left,what:['Activité · '+plural(item.count,'voyageur','voyageurs'),providerName(packet,engage)].filter(Boolean).join(' · ')});
       }
       return out;
     }

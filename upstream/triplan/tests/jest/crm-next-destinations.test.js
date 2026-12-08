@@ -150,6 +150,41 @@ test('Prestataires keeps applicability read-only and saves the transport budget 
   input('transport_budget_8','3000');input('transport_budget_17','');submit();await settle();
   expect(callbacks.data.saveSection).toHaveBeenCalledWith(7,'providers',{transportBudget:{8:'3000',17:'',20:'4500.50'}},{version:'v1',claims:{7:{token:'claim',revision:3}}});expect(workspace.hasDraft()).toBe(false);
 });
+const loadProviders=()=>window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/product-providers.js'),'utf8'));
+test('Prestataires: applicability is written box by box on the provider, then the destination is read again (#644)',async()=>{
+  loadProviders();workspace.destroy();
+  const budget={transportBudget:{17:'5000'},transportCapacities:[17]},sent=[];
+  initial=record({canEditProviders:true,providers:[{name:'Bus Atlas',group:'Transport',mode:'all'}],...budget});host.innerHTML=window.PrototypeDestinations.render(initial);
+  callbacks.data.providers=jest.fn(async()=>[{id:8101,name:'Bus Atlas',group:'Transport',checked:true,mode:'all',active:true,version:'p1'},{id:8102,name:'Riad Ifrane',group:'Hébergement',checked:false,mode:'selected',active:true,version:'p2'}]);
+  callbacks.data.setProvider=jest.fn(async(_id,row,checked)=>{sent.push([row.id,row.version,checked]);return {checked,mode:'selected',version:'p3'};});
+  callbacks.data.destination=jest.fn(async()=>record({canEditProviders:true,providers:[{name:'Bus Atlas',group:'Transport',mode:'all'},{name:'Riad Ifrane',group:'Hébergement',mode:'selected'}],...budget}));
+  workspace=window.PrototypeDestinations.mount(host,initial,callbacks);
+  const section=host.querySelector('[data-destination-block="providers"]'),button=section.querySelector('[data-destination-providers]');
+  expect(button.getAttribute('aria-label')).toBe('Modifier les prestataires applicables');expect(button.disabled).toBe(false);
+  button.click();await settle();
+  expect(callbacks.data.providers).toHaveBeenCalledWith(7);expect(section.querySelector('[data-destination-edit="providers"]')).toBeNull();
+  expect(section.querySelector('.destination-transport-budget dd').textContent).toMatch(/^5.000 MAD$/);
+  expect(section.querySelector('[data-provider-count]').textContent).toBe('1 applicable(s) sur 2.');expect(section.textContent).toContain('Applicable partout');
+  const box=section.querySelector('[data-provider-id="8102"]');box.checked=true;box.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(workspace.busy()).toBe(true);expect(section.querySelector('[data-destination-providers-done]').disabled).toBe(true);
+  await settle();
+  expect(callbacks.data.setProvider.mock.calls[0][0]).toBe(7);expect(sent).toEqual([[8102,'p2',true]]);expect(callbacks.guardedAction).not.toHaveBeenCalled();
+  expect(section.querySelector('[data-provider-status]').textContent).toBe('Applicabilité enregistrée.');expect(section.querySelector('[data-provider-count]').textContent).toBe('2 applicable(s) sur 2.');
+  expect(workspace.busy()).toBe(false);workspace.sync(record({canEditProviders:true,version:'v2',...budget}));expect(section.querySelector('[data-provider-list]')).not.toBeNull();
+  section.querySelector('[data-destination-providers-done]').click();await settle();
+  expect(callbacks.data.destination).toHaveBeenCalledWith(7);expect(callbacks.onSaved).toHaveBeenCalled();expect(section.textContent).toContain('Riad Ifrane');
+  expect(document.activeElement).toBe(section.querySelector('[data-destination-providers]'));expect(section.querySelector('[data-destination-edit="providers"]')).not.toBeNull();
+});
+test('Prestataires: applicability needs the provider roles and waits while the transport budget is edited',async()=>{
+  loadProviders();expect(host.querySelector('[data-destination-providers]')).toBeNull();
+  const locked=document.createElement('div');locked.innerHTML=window.PrototypeDestinations.render(record({canEditProviders:true,readOnly:true}));expect(locked.querySelector('[data-destination-providers]')).toBeNull();
+  workspace.destroy();initial=record({canEditProviders:true,transportBudget:{},transportCapacities:[17]});host.innerHTML=window.PrototypeDestinations.render(initial);
+  callbacks.data.providers=jest.fn(async()=>[]);workspace=window.PrototypeDestinations.mount(host,initial,callbacks);
+  click('[data-destination-edit="providers"]');await settle();expect(host.querySelector('[data-destination-providers]')).toBeNull();
+  click('[data-destination-cancel]');await settle();expect(host.querySelector('[data-destination-providers]')).not.toBeNull();
+  click('[data-destination-providers]');await settle();expect(callbacks.data.providers).toHaveBeenCalledTimes(1);expect(host.querySelector('[data-destination-edit="providers"]')).toBeNull();
+  click('[data-destination-providers-done]');await settle();expect(callbacks.data.destination).not.toHaveBeenCalled();expect(host.querySelector('[data-provider-list]')).toBeNull();
+});
 test('transport budget: empty and read-only states, unchanged draft saves nothing, and a server change freezes the draft',async()=>{
   const section=host.querySelector('[data-destination-block="providers"]');
   expect(section.querySelector('.destination-transport-budget').textContent).toBe('Budget transport par véhiculeAucun budget');expect(section.textContent).toContain('Aucun prestataire applicable');
@@ -175,7 +210,7 @@ const type=(node,value)=>{node.value=value;node.dispatchEvent(new Event('input',
 const activityRows=section=>[...section.querySelectorAll('[data-sort-item="activities"]')];
 test('Terrain read view: programme by day with only web Maps links, activities with both prices, then empty states',()=>{
   const section=remount(unsafeMaps());
-  expect([...section.querySelectorAll('dt')].map(node=>node.textContent)).toEqual(['Programme terrain','Activités et tarifs','Matériel accompagnateur','Message de bienvenue WhatsApp']);
+  expect([...section.querySelectorAll('dt')].map(node=>node.textContent)).toEqual(['Programme terrain','Activités et tarifs','Contacts importants','Matériel accompagnateur','Message de bienvenue WhatsApp']);
   expect([...section.querySelectorAll('.destination-field-programme h4')].map(node=>node.textContent)).toEqual(['Jour 1','Jour 2']);
   expect([...section.querySelectorAll('.destination-field-programme > section:first-child > ol > li strong')].map(node=>node.textContent)).toEqual(['Départ de Rabat','Déjeuner <b>libre</b>']);
   expect(section.querySelector('.destination-field-programme b')).toBeNull();expect(section.querySelector('.destination-field-time').textContent).toBe('06:30');
@@ -185,14 +220,14 @@ test('Terrain read view: programme by day with only web Maps links, activities w
   const prices=[...section.querySelectorAll('.destination-field-activities li')].map(node=>node.textContent);
   expect(prices[0]).toMatch(/^Kayak · vente 150,5\sMAD · achat 90\sMAD$/);expect(prices[1]).toMatch(/^Quad · vente 1.200\sMAD · achat 800\sMAD$/);
   const empty=remount(record());
-  expect([...empty.querySelectorAll('dd')].map(node=>node.textContent)).toEqual(['Aucun programme','Aucune activité','Aucun élément','Non renseigné']);
+  expect([...empty.querySelectorAll('dd')].map(node=>node.textContent)).toEqual(['Aucun programme','Aucune activité','Aucun contact','Aucun élément','Non renseigné']);
   const locked=document.createElement('div');locked.innerHTML=window.PrototypeDestinations.render(terrain({readOnly:true}));expect(locked.querySelector('[data-destination-edit="field"]')).toBeNull();
 });
 test('Terrain editor reuses the step editor, keeps step ids and saves only the catalogue and programme that changed',async()=>{
   const section=await openTerrain();
-  expect([...section.querySelectorAll('.destination-list-editor > legend')].map(node=>node.textContent)).toEqual(['Programme terrain','Activités et tarifs','Matériel accompagnateur']);
+  expect([...section.querySelectorAll('.destination-list-editor > legend')].map(node=>node.textContent)).toEqual(['Programme terrain','Activités et tarifs','Contacts importants','Matériel accompagnateur']);
   expect([...section.querySelectorAll('[data-epg-step]')].map(node=>node.dataset.epgStep)).toEqual(['s-1','s-2','s-3']);
-  expect([...section.querySelectorAll('[data-activity]')].map(node=>node.value)).toEqual(['Kayak','150,50','90','Quad','1200','800']);
+  expect([...section.querySelectorAll('input[data-activity]')].map(node=>node.value)).toEqual(['Kayak','150,50','90','Quad','1200','800']);
   expect(document.activeElement).toBe(section.querySelector('[name="jour"]'));
   section.querySelector('[data-author-action="add-activity"]').click();await settle();
   const row=activityRows(section)[2];expect(document.activeElement).toBe(row.querySelector('[data-activity="nom"]'));
@@ -201,7 +236,7 @@ test('Terrain editor reuses the step editor, keeps step ids and saves only the c
   callbacks.data.saveSection.mockResolvedValueOnce(terrain({version:'v2',fieldActivities:[...terrain().fieldActivities,{nom:'Tyrolienne',prix:200,prix_achat:120.5}]}));
   submit();await settle();
   expect(callbacks.data.saveSection).toHaveBeenCalledWith(7,'field',{
-    fieldActivities:[{nom:'Kayak',prix:'150,50',prix_achat:'90'},{nom:'Quad',prix:'1200',prix_achat:'800'},{nom:'Tyrolienne',prix:'200',prix_achat:'120,5'}],
+    fieldActivities:[{nom:'Kayak',prix:'150,50',prix_achat:'90',prestataire_id:null},{nom:'Quad',prix:'1200',prix_achat:'800',prestataire_id:null},{nom:'Tyrolienne',prix:'200',prix_achat:'120,5',prestataire_id:null}],
     fieldProgramme:[
       {id:'s-1',jour:'1',heure:'06:30',etape:'Départ de Rabat',remarque:'Parking de la gare',lien_maps:'https://maps.example.test/rabat',consignes:[{id:'c-1',texte:'Vérifier les passeports'}]},
       {id:'s-2',jour:'1',heure:'',etape:'Déjeuner <b>libre</b>',remarque:'',lien_maps:'',consignes:[]},
@@ -221,7 +256,7 @@ test('Terrain save is blocked by an invalid step or price, the step editor namin
   expect(section.querySelector('[data-epg-error]').hidden).toBe(true);expect(section.querySelector('[data-activity="prix"]').validity.patternMismatch).toBe(true);
   expect(callbacks.guardedAction).not.toHaveBeenCalled();
   type(section.querySelector('[data-activity="prix"]'),'150,5');submit();await settle();
-  expect(callbacks.data.saveSection.mock.calls[0][2].fieldActivities[0]).toEqual({nom:'Kayak',prix:'150,5',prix_achat:'90'});
+  expect(callbacks.data.saveSection.mock.calls[0][2].fieldActivities[0]).toEqual({nom:'Kayak',prix:'150,5',prix_achat:'90',prestataire_id:null});
 });
 test('removing an activity asks first, then hands focus to the next row or to « Ajouter une activité »',async()=>{
   const section=await openTerrain();
@@ -244,6 +279,40 @@ test('the catalogue stops at 50 activities after the section lock pass, and free
   add.disabled=false;add.click();await settle();expect(activityRows(section)).toHaveLength(50);
   activityRows(section)[0].querySelector('[data-author-action="remove"]').click();await settle();
   expect(activityRows(section)).toHaveLength(49);expect(add.disabled).toBe(false);
+});
+// 2026-12-08: an activity may name the provider who runs it; « Contacts importants » per destination.
+const providers=[{id:900,label:'Atlas Quad',group:'Activités'},{id:901,label:'Riad Imlil',group:'Hébergement'}];
+test('Terrain read view names an activity’s provider and lists the important contacts with a call link',()=>{
+  const section=remount(terrain({fieldProviders:providers,fieldActivities:[{nom:'Quad',prix:350,prix_achat:200,prestataire_id:900},{nom:'Kayak',prix:150,prix_achat:90,prestataire_id:null}],
+    fieldContacts:[{nom:'Gendarmerie d’Imlil',telephone:'+212 5 24 48 56 12',note:'Poste à l’entrée'},{nom:'Police',telephone:'19',note:''}]}));
+  const activities=[...section.querySelectorAll('.destination-field-activities li')].map(node=>node.textContent);
+  expect(activities[0]).toMatch(/^Quad · vente 350\sMAD · achat 200\sMAD ·  Atlas Quad$/);expect(activities[1]).toMatch(/^Kayak · vente 150\sMAD · achat 90\sMAD$/);
+  expect([...section.querySelectorAll('.destination-field-contacts li')].map(node=>node.textContent)).toEqual(['Gendarmerie d’Imlil · +212 5 24 48 56 12 · Poste à l’entrée','Police · 19']);
+  expect([...section.querySelectorAll('.destination-field-contacts a')].map(node=>node.getAttribute('href'))).toEqual(['tel:+212524485612','tel:19']);
+});
+test('Terrain editor links an activity to a provider and saves the destination’s important contacts',async()=>{
+  const section=await openTerrain(terrain({fieldProviders:providers,fieldActivities:[{nom:'Quad',prix:350,prix_achat:200,prestataire_id:900},{nom:'Kayak',prix:150,prix_achat:90,prestataire_id:null}]}));
+  const selects=[...section.querySelectorAll('select[data-activity="prestataire_id"]')];
+  expect(selects.map(select=>select.value)).toEqual(['900','']);
+  expect([...selects[1].options].map(option=>option.textContent)).toEqual(['Aucun','Atlas Quad · Activités','Riad Imlil · Hébergement']);
+  selects[1].value='901';selects[1].dispatchEvent(new Event('change',{bubbles:true}));
+  section.querySelector('[data-author-action="add-contact"]').click();await settle();
+  const contact=section.querySelector('[data-sort-item="contacts"]');expect(document.activeElement).toBe(contact.querySelector('[data-contact="nom"]'));
+  type(contact.querySelector('[data-contact="nom"]'),' Gendarmerie ');type(contact.querySelector('[data-contact="telephone"]'),'appeler');
+  submit();await settle();
+  expect(contact.querySelector('[data-contact="telephone"]').validity.patternMismatch).toBe(true);expect(callbacks.guardedAction).not.toHaveBeenCalled();
+  type(contact.querySelector('[data-contact="telephone"]'),'+212 5 24 48 56 12');
+  submit();await settle();
+  expect(callbacks.data.saveSection).toHaveBeenCalledWith(7,'field',{
+    fieldActivities:[{nom:'Quad',prix:'350',prix_achat:'200',prestataire_id:900},{nom:'Kayak',prix:'150',prix_achat:'90',prestataire_id:901}],
+    fieldContacts:[{nom:'Gendarmerie',telephone:'+212 5 24 48 56 12',note:''}]},expect.any(Object));
+});
+test('important contacts stop at 30 and a removed one hands focus to « Ajouter un contact »',async()=>{
+  const section=await openTerrain(terrain({fieldContacts:Array.from({length:30},(_,index)=>({nom:'Contact '+index,telephone:'19',note:''}))}));
+  const add=section.querySelector('[data-author-action="add-contact"]'),rows=()=>[...section.querySelectorAll('[data-sort-item="contacts"]')];
+  expect(add.disabled).toBe(true);
+  rows()[29].querySelector('[data-author-action="remove"]').click();await settle();
+  expect(rows()).toHaveLength(29);expect(add.disabled).toBe(false);expect(document.activeElement).toBe(rows()[28].querySelector('[data-contact="nom"]'));
 });
 test('the step editor is loaded once on first use; a failed load is shown and a new attempt loads it',async()=>{
   const load=jest.fn().mockRejectedValueOnce(Error('L’éditeur du programme est indisponible. Réessayez.')).mockImplementation(async()=>{window.eval(programmeSource);});

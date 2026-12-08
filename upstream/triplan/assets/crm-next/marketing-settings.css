@@ -43,3 +43,13 @@
   .marketing-delivery-fields { grid-template-columns:minmax(0,1fr); }
   .marketing-delivery-actions > .button, .marketing-delivery-test, .marketing-delivery-test select, .marketing-delivery-test .button { width:100%; justify-content:center; }
 }
+/* Weekly cap (#960). */
+.marketing-cap-form { display:flex; flex:none; align-items:flex-end; gap:8px; }
+.marketing-cap-form .field { width:150px; margin:0; }
+.marketing-cap-form input { min-height:44px; }
+.marketing-cap-form .button { min-height:44px; }
+@media (max-width:560px) {
+  .marketing-cap-form { flex-wrap:wrap; }
+  .marketing-cap-form .field { flex:1 1 140px; width:auto; }
+  .marketing-cap-form .button { flex:1 1 120px; justify-content:center; }
+}

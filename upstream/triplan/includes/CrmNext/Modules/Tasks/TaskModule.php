@@ -25,6 +25,7 @@ final class TaskModule
         add_action('wp_ajax_triplan_assignments',[self::class,'ajax']);
         add_action('wp_ajax_triplan_assignment_inbox',[self::class,'inboxAjax']);
         TaskComments::boot();
+        TaskCalendar::boot();
     }
     public static function register(): void
     {

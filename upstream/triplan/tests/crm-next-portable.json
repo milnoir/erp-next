@@ -19,16 +19,19 @@
     "menus": ["scripts/crm_next_menu_fixtures.py"],
     "personal-pages": ["scripts/crm_next_personal_fixtures.py"],
     "dashboards": ["scripts/crm_next_dashboard_fixtures.py"],
-    "media": ["scripts/crm_next_media_fixtures.py"]
+    "media": ["scripts/crm_next_media_fixtures.py"],
+    "calendar": ["scripts/crm_next_calendar_fixtures.py"]
   },
   "jest": {
     "setup": "tests/jest/setup.js",
     "suites": {
       "tests/jest/crm-next-account-menu.test.js": [],
       "tests/jest/crm-next-assets.test.js": ["rich-editor"],
+      "tests/jest/crm-next-calendar.test.js": ["calendar"],
       "tests/jest/crm-next-collection-table.test.js": [],
       "tests/jest/crm-next-comments.test.js": ["comments"],
       "tests/jest/crm-next-confirmation.test.js": [],
+      "tests/jest/crm-next-contacts-module.test.js": ["contacts"],
       "tests/jest/crm-next-controls.test.js": [],
       "tests/jest/crm-next-core.test.js": [],
       "tests/jest/crm-next-create-wizards.test.js": [],
@@ -39,7 +42,7 @@
       "tests/jest/crm-next-dashboards-live.test.js": ["dashboards"],
       "tests/jest/crm-next-device-preview.test.js": [],
       "tests/jest/crm-next-format.test.js": [],
-      "tests/jest/crm-next-generic-app.test.js": ["tasks", "users", "personal-pages", "dashboards", "menus"],
+      "tests/jest/crm-next-generic-app.test.js": ["tasks", "users", "personal-pages", "dashboards", "calendar", "menus"],
       "tests/jest/crm-next-holidays.test.js": ["holidays-morocco"],
       "tests/jest/crm-next-layout.test.js": [],
       "tests/jest/crm-next-live-rich-editor.test.js": ["rich-editor"],
@@ -77,7 +80,8 @@
     "tests/python/test_crm_next_assignment_fixtures.py": ["tasks"],
     "tests/python/test_crm_next_user_fixtures.py": ["users"],
     "tests/python/test_crm_next_menu_fixtures.py": ["menus"],
-    "tests/python/test_crm_next_personal_fixtures.py": ["personal-pages"]
+    "tests/python/test_crm_next_personal_fixtures.py": ["personal-pages"],
+    "tests/python/test_crm_next_calendar_fixtures.py": ["calendar"]
   },
   "phpunit": ["tests/phpunit/crm-next-bootstrap.php", "tests/phpunit/CrmNext/"]
 }

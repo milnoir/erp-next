@@ -7,7 +7,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon = name => '<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
   const SHOWN = 8;
-  const ROLES = {transport:'Transport', hebergement:'Hébergement', guide:'Guide'};
+  const ROLES = {transport:'Transport', hebergement:'Hébergement', guide:'Guide', activite:'Activités'};
   const stamp = value => { const date = new Date(value); return value && !Number.isNaN(date.getTime()) ? date.toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : ''; };
   const count = value => Number(value || 0);
   const available = record => Number(record?.id) > 0 && !record.trashed && window.TriplanNextConfig?.fieldProgramme === true;

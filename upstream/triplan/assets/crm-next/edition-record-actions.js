@@ -100,19 +100,22 @@
       return false;
     }finally{window.removeEventListener('beforeunload',leaving);}
   }
-  async function resendEvaluation(id,{notify}){
+  // member (« Rappel WhatsApp » of the team evaluations page, #648): the same signed preview, showing and sending that member only.
+  async function resendEvaluation(id,{notify,member=0}){
     if(sending){notify('Un renvoi est déjà en cours.');return false;}
-    const preview=await data.evaluationResendPreview(id),total=list(preview.items).length,results=new Map();
+    const preview=await data.evaluationResendPreview(id),results=new Map();
+    if(member)for(const name of ['items','excluded'])preview[name]=list(preview[name]).filter(item=>Number(item.user_id)===Number(member));
+    const total=list(preview.items).length;
     const message=String(preview.edition||'#'+id)+' · Modèle : '+String(preview.template||'');
-    if(!total){await window.CrmConfirm.open({title:'Aucun membre à relancer',message,content:recipients(preview,results,''),cancelLabel:'Fermer',choices:[]});return false;}
+    if(!total){await window.CrmConfirm.open({title:member?'Rappel impossible':'Aucun membre à relancer',message,content:recipients(preview,results,''),cancelLabel:'Fermer',choices:[]});return false;}
     const content=element('div');
     content.append(element('p','edition-resend-note','Le message part maintenant, même si un précédent a déjà été envoyé. Les membres ayant répondu sont exclus.'),recipients(preview,results,'À envoyer'));
-    if(!await window.CrmConfirm.open({title:'Renvoyer l’évaluation équipe ?',message,content,cancelLabel:'Retour',confirmLabel:'Envoyer'}))return false;
+    if(!await window.CrmConfirm.open({title:member?'Envoyer le rappel WhatsApp ?':'Renvoyer l’évaluation équipe ?',message,content,cancelLabel:'Retour',confirmLabel:'Envoyer'}))return false;
     sending=true;
     try{
       for(;;){
         const interrupted=await sendAll(preview,results,notify),result=summary(results,total,interrupted);
-        if(result.clean){notify('Évaluation équipe : '+result.text);return true;}
+        if(result.clean){notify((member?'Rappel WhatsApp : ':'Évaluation équipe : ')+result.text);return true;}
         if(!await window.CrmConfirm.open({title:interrupted?'Renvoi interrompu':'Résultat du renvoi',message:result.text,content:recipients(preview,results,'Non traité'),
           cancelLabel:'Fermer',...(interrupted?{confirmLabel:'Reprendre'}:{choices:[]})}))return true;
       }

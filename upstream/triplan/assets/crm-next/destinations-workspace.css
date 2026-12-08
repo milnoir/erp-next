@@ -136,6 +136,8 @@
 .destination-author .destination-activity-row { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,120px) minmax(0,120px) auto; align-items:end; }
 .destination-activity-row > .field { margin:0; }
 .destination-activity-row > [data-author-drag],.destination-activity-row > .destination-row-actions { align-self:end; }
+/* The provider of an activity (2026-12-08) sits under its name and prices. */
+.destination-activity-row > .destination-activity-provider { grid-column:2/5; grid-row:2; }
 @container (max-width:480px) {
   .destination-author .destination-activity-row { grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto; }
   .destination-activity-row > .destination-activity-name { grid-column:2/4; grid-row:1; }
@@ -144,6 +146,21 @@
   .destination-activity-row > .destination-activity-price:nth-of-type(3) { grid-column:3; }
   .destination-activity-row > [data-author-drag] { grid-column:1; grid-row:1; }
   .destination-activity-row > .destination-row-actions { grid-column:4; grid-row:1; }
+  .destination-activity-row > .destination-activity-provider { grid-column:2/4; grid-row:3; }
+}
+/* « Contacts importants » rows (2026-12-08): name, phone, note; phone and note go under the name in a narrow column. */
+.destination-contact-rows { container-type:inline-size; }
+.destination-author .destination-contact-row { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,160px) minmax(0,1fr) auto; align-items:end; }
+.destination-contact-row > .field { margin:0; }
+.destination-contact-row > [data-author-drag],.destination-contact-row > .destination-row-actions { align-self:end; }
+.destination-field-contacts a { color:var(--accent-ink); font-variant-numeric:tabular-nums; }
+@container (max-width:480px) {
+  .destination-author .destination-contact-row { grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto; }
+  .destination-contact-row > .destination-contact-name { grid-column:2/4; grid-row:1; }
+  .destination-contact-row > .destination-contact-phone { grid-column:2; grid-row:2; }
+  .destination-contact-row > .destination-contact-note { grid-column:3; grid-row:2; }
+  .destination-contact-row > [data-author-drag] { grid-column:1; grid-row:1; }
+  .destination-contact-row > .destination-row-actions { grid-column:4; grid-row:1; }
 }
 /* The programme template uses the edition step editor (edition-field-programme.js). Its edition styles
    live in editions-workspace.css, which this page does not load: keep both copies in step. */
@@ -176,6 +193,18 @@
 .destination-content-part h4 { margin:0 0 8px; font-size:13px; }
 /* Transport budget per vehicle capacity (#890), under the Prestataires table. */
 .destination-transport-budget { margin-top:16px; }
+/* Applicable providers of a destination or an activity (product-providers.js, #643 and #644). */
+.product-providers-editor { display:grid; gap:12px; min-width:0; }
+.product-provider-list { display:grid; gap:16px; }
+.product-provider-list fieldset { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:4px 16px; border:0; margin:0; padding:0; min-width:0; }
+.product-provider-list legend { grid-column:1/-1; font-weight:600; font-size:13px; margin-bottom:8px; padding:0; }
+.product-provider-row { display:flex; gap:10px; align-items:center; min-width:0; min-height:32px; color:var(--text); font-size:13px; cursor:pointer; }
+.product-provider-row > input { flex:none; margin:0; }
+.product-provider-row > span { min-width:0; overflow-wrap:anywhere; }
+.product-provider-row small { display:block; color:var(--muted); font-size:12px; }
+.product-provider-status { min-height:1.2em; margin:0; color:var(--muted); font-size:12px; }
+.product-provider-status[role="alert"] { color:var(--danger,#b42318); }
+@media (max-width:767px){.product-provider-row { min-height:44px; }}
 .destination-transport-budget h4 { margin:0 0 8px; font-size:13px; }
 .destination-budget-fields,.destination-difficulty-fields { border:0; margin:0; padding:0; min-width:0; }
 .destination-budget-fields legend,.destination-difficulty-fields legend { padding:0; font-size:13px; font-weight:600; }

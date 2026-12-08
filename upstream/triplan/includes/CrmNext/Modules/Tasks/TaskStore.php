@@ -144,6 +144,19 @@ final class TaskStore
         return ['ids'=>array_map('intval',$ids),'total'=>$total,'counts'=>array_column($counts,'total','status')];
     }
 
+    /** The index rows of the tasks due in [from, to) (epochs), canceled ones aside, by due time: the user's own unless all (#1116). */
+    public static function due(int $from, int $to, bool $all, int $limit = 500): array
+    {
+        global $wpdb;
+        $sql='SELECT i.task_id,i.title,i.status,i.priority,i.due_at FROM '.self::table('index')." i JOIN {$wpdb->posts} p ON p.ID=i.task_id"
+            ." WHERE p.post_type='tp_task' AND p.post_status='private' AND i.due_at>=%d AND i.due_at<%d AND i.status<>'canceled'";
+        $args=[max(1,$from),$to];
+        if (!$all) { $sql.=' AND EXISTS (SELECT 1 FROM '.self::table('members').' m WHERE m.task_id=i.task_id AND m.user_id=%d)'; $args[]=get_current_user_id(); }
+        $rows=$wpdb->get_results($wpdb->prepare($sql.' ORDER BY i.due_at,i.task_id LIMIT %d',...array_merge($args,[max(1,min(500,$limit))])),ARRAY_A);
+        if (!is_array($rows)) throw new \RuntimeException('Le stockage des tâches est indisponible. Réessayez.');
+        return $rows;
+    }
+
     public static function history(int $id, int $before = 0): array
     {
         global $wpdb;

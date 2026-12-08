@@ -15,7 +15,7 @@ function resize(nextWidth,nextColumns=columns){width=nextWidth;columns=nextColum
 function callsFor(element){return window.PrototypeMotion.animate.mock.calls.filter(call=>call[0]===element);}
 function translation(call){const transform=call[1][0].transform;expect(transform).not.toMatch(/scale/);const match=transform.match(/translate(?:3d)?\(([-\d.]+)px,\s*([-\d.]+)px/);expect(match).not.toBeNull();return match.slice(1,3).map(Number);}
 beforeEach(()=>{
-  delete window.TriplanNextConfig;delete window.TriplanWorkspacePreferences;
+  delete window.CrmNextHooks;delete window.TriplanNextConfig;delete window.TriplanWorkspacePreferences;
   jest.useFakeTimers();width=800;columns='2';geometry=new Map();poses=new Map();operations=[];enabled=true;
   document.body.innerHTML='<div id="record-scroll" class="record-scroll"><div id="host">'+leadMarkup()+'</div></div>';host=document.querySelector('#host');seed();
   disconnect=jest.fn();window.ResizeObserver=jest.fn(fn=>{callback=fn;return {observe:jest.fn(),disconnect};});
@@ -415,4 +415,27 @@ test('record action enhancement leaves shared section titles and collapse/fullsc
   expect(title.textContent).toBe('Réservation');expect(title.querySelector('.fa-chevron-down')).not.toBeNull();expect(expand.querySelector('.fa-expand')).not.toBeNull();
   expect(title.classList.contains('section-action')).toBe(false);expect(expand.classList.contains('section-action')).toBe(false);
   title.click();expect(sectionBody('reservation').hidden).toBe(true);expand.click();expect(sectionBody('reservation').hidden).toBe(false);
+});
+
+
+test('application record layouts reuse section controls and retain draft nodes across reattachment',()=>{
+  window.TriplanResponsiveWorkspace.detach();
+  host.innerHTML='<header class="identity-card">School</header><div class="school-details"><section class="card" data-school-block="identity"><header class="card-heading"><h3>Identity</h3></header><input value="Unsaved school"></section></div>';
+  window.CrmNextHooks={get:name=>name==='workspaceLayout'?(kind=>kind==='school'?{anchor:'.school-details',blocks:[['identity','[data-school-block="identity"]']]}:undefined):undefined};
+  const input=node('input');columns='1';
+  window.TriplanResponsiveWorkspace.attach(host,{kind:'school',recordKey:'school:7'});
+  expect(node('.responsive-record-grid').dataset.kind).toBe('school');
+  node('[data-workspace-expand="identity"]').click();
+  expect(node('[data-school-block="identity"]').classList.contains('is-fullscreen-block')).toBe(true);
+  window.TriplanResponsiveWorkspace.detach();window.TriplanResponsiveWorkspace.attach(host,{kind:'school',recordKey:'school:7'});
+  expect(node('input')).toBe(input);expect(input.value).toBe('Unsaved school');expect(node('.identity-card')).not.toBeNull();
+  node('[data-workspace-expand="identity"]').click();
+  expect(node('.is-fullscreen-block')).toBeNull();
+});
+
+test('an unregistered application kind leaves its DOM unchanged',()=>{
+  window.TriplanResponsiveWorkspace.detach();host.innerHTML='<div class="unknown"><input value="Draft"></div>';
+  window.CrmNextHooks={get:()=>()=>undefined};const before=host.innerHTML;
+  window.TriplanResponsiveWorkspace.attach(host,{kind:'unknown',recordKey:'unknown:1'});
+  expect(host.innerHTML).toBe(before);
 });

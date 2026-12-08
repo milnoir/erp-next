@@ -1,3 +1,94 @@
+# Team evaluations in the new CRM (v2) — #648 — 2026-12-08
+
+- Issue #648 (`v2 — 2027`, Parité v2): « Évaluations équipe » list and record in CRM Next. Branch
+  `feature/648-crm-next-team-evaluations-20261208` from `develop`; PR to `develop` only. One part, no PHP change.
+- List (Toutes / En attente / Remplies), record (answers, scores, moderation with the version), copy link, delete,
+  and « Rappel WhatsApp » through the edition's resend limited to one member. See
+  [TEAM-EVALUATIONS.md](TEAM-EVALUATIONS.md#crm-next-list-and-record-v2-staging--648) and the
+  [release note](releases/2026-12-08-crm-next-team-evaluations.md).
+- Staging checks read real evaluations only: no moderation or deletion of a real one, and the WhatsApp preview is
+  closed with « Retour », never sent.
+
+# Contacts module: the channels engine and card (v2) — #1117 part 1 — 2026-12-08
+
+- ERP Next phase 6, part 3 of 4. Branch `feature/1117-crm-next-contact-channels-20261208` from part 2; PR to
+  `develop` only.
+- New generic module `contacts`: `CrmNext\Modules\Contacts\ContactChannels` (hooks `contacts.*`) and the card
+  `contact-channels.js` (`CrmNextContactChannels`, English dictionary). Triplan's values are
+  `TriplanCRM\CrmNextApp\Contacts`; the old class name is an alias; `lead-contact-link.js` keeps the lead's picker.
+  Triplan's behaviour and captures are unchanged. See [crm-next-core.md](crm-next-core.md) and
+  [CONTACT-CHANNELS.md](CONTACT-CHANNELS.md).
+- Next: part 4, the generic contacts list, record and endpoint.
+
+# Agenda sources: tasks and « Mes éditions » (v2) — #1116 part 2 — 2026-12-08
+
+- ERP Next phase 6, part 2 of 4. Branch `feature/1116-crm-next-calendar-sources-20261208` from `develop`; PR to
+  `develop` only.
+- The `tasks` module adds « Tâches » to « Agenda » (`TaskCalendar`, `TaskStore::due()`): tasks due in the period,
+  canceled ones aside, linked to `tasks?task_id=`. Triplan adds « Mes éditions » (`Personal::agendaItems()`): the
+  account's assigned editions, linked to `calendar?edition_id=`. Both are read-only. See
+  [crm-next-core.md](crm-next-core.md) (calendar module paragraph).
+- Preview: the generic preview bridges the task fixture into the agenda when both modules are in the bundle;
+  Triplan's preview adds its personal editions. The golden `agenda` capture is re-recorded.
+- Next: parts 3 and 4, the contacts module (#1117).
+
+# Marketing preferences page, one-click unsubscribe and newsletter double opt-in, part 2 (v2) — #960 — 2026-12-08
+
+- Branch `feature/960-marketing-preferences-20261208` from `develop`; PR to `develop` only.
+- Public page `/mes-preferences/`, opened by a personal link (`PreferenceLinks::url()`): the key moves to a cookie and
+  leaves the address bar. The person chooses email and WhatsApp, the topics, or unsubscribes from everything.
+  Its WhatsApp box is the first WhatsApp consent.
+- The same link accepts RFC 8058 one-click unsubscribe posts; the email headers stay with #974.
+- Newsletter signups are double opt-in: `pending` until the button of the confirmation email page is clicked.
+  « En attente » shows in both newsletter lists.
+- See [MARKETING.md](MARKETING.md#personal-link-and--mes-préférences--part-2).
+
+# Accompagnateurs directory in the new CRM (v2) — #646 — 2026-12-08
+
+- Issue #646 (`v2 — 2027`, Parité v2): the accompagnateurs and content creators directory in CRM Next. Branch
+  `feature/646-crm-next-field-team-20261208` from `develop`; PR to `develop` only. One part.
+- The users module gains a directory mode (hook `usersDirectory`, see [crm-next-core.md](crm-next-core.md)); Triplan's
+  `field-team-data.js` serves it from the unchanged `triplan_field_team`. See
+  [ACCOMPAGNATEURS.md](ACCOMPAGNATEURS.md#new-crm-crm-next-v2-646) and the
+  [release note](releases/2026-12-08-crm-next-accompagnateurs.md).
+- Staging checks change roles or status only on a test member created for the check (« Test — »), put back to Former
+  afterwards. Real members are only read.
+
+# Calendar module in the CRM Next core (v2) — #1116 — 2026-12-08
+
+- ERP Next phase 6, part 1 of 4 (owner approved the design in the chat, 2026-12-08). Branch
+  `feature/1116-crm-next-calendar-module-20261208` from `develop`; PR to `develop` only.
+- New generic module `calendar`: the « Agenda » page (route `agenda`), its own events (post type
+  `crm_next_event`, author or administrator edits over a version) and the request `crm_next_calendar`. Other
+  modules add read-only items through the PHP hook `calendar.sources`. See
+  [crm-next-core.md](crm-next-core.md) (module paragraph and hook row) and the protocol.
+- Triplan: `organisation.agenda`, administrators only, no menu entry (owner's default); the classic route file
+  `public/pages/agenda.php` answers 404. FullCalendar moved from the personal-pages module to the core manifest.
+- Next: part 2, the tasks source and Triplan's « Mes éditions » source; parts 3 and 4, the contacts module (#1117).
+
+# Marketing consent and suppression list, part 1 (v2) — #960 — 2026-12-08
+
+- Branch `feature/960-marketing-consent-20261208` from `develop`; PR to `develop` only. Part 1 is the register
+  and the rules. Part 2 is the « Mes préférences » page, one-click unsubscribe and newsletter double opt-in.
+- `TriplanCRM\Marketing\Consent\MarketingConsent`:
+  - consent per channel (email, WhatsApp) and topic, with source and proof;
+  - the shared suppression list: unsubscribe, blacklist, hard bounce, complaint, WhatsApp 131050;
+  - `check()` and `recordTouch()` for every marketing sender, and the weekly cap (`MarketingGate`, default 2).
+- Fed by the booking forms (returning customers' ticks were lost until now), the newsletter, the contact record's
+  switch, SES events and the Meta webhook. A one-time backfill copies existing consents, email only.
+- `EmailRouting` refuses a marketing email to anyone without consent. The contact record has a card
+  « Consentements marketing »; Réglages marketing has the card « Plafond de sollicitations ». See
+  [MARKETING.md](MARKETING.md#consent-and-suppression-list-960).
+- Finding for the owner: no form names WhatsApp, so no one has a WhatsApp marketing consent yet.
+
+# Destination PDF export accepts AVIF photos — 2026-12-08
+
+- Found during the #644 staging check: a destination with an `.avif` photo could not be exported (502 from
+  `triplan_destination_pdf_images`, then « Impossible de generer le PDF »), in production too: 4 of 50 destinations,
+  one published. Branch `hotfix/destination-pdf-avif-20261208` from `main`, then the same fix on `develop`.
+  `DestinationPdfImages::dataUrl()` accepts `image/avif`, still detected from the bytes (host PHP 8.3).
+  [Release note](releases/2026-12-08-destination-pdf-avif.md).
+
 # Destination actions in the new CRM (v2) — #644 — 2026-12-08
 
 - Issue #644 (`v2 — 2027`, Parité v2): restore, duplicate, PDF export, provider applicability and bulk visibility
@@ -9,8 +100,17 @@
   unchanged `triplan_create_object`; bulk visibility saves each destination's publication under its lease. See
   [CRM-NEXT-DESTINATION-ACTIONS.md](CRM-NEXT-DESTINATION-ACTIONS.md) and the
   [release note](releases/2026-12-08-crm-next-destination-actions.md).
-- Staging checks use test destinations only (« Test — » or a copy made for the check), trashed afterwards.
-- Next: part 2, PDF export; part 3, provider applicability over the unchanged `triplan_prestataire_applicability`.
+- Part 2, PDF export (branch `feature/644-crm-next-destination-pdf-20261208`): « Exporter PDF » in « Autres actions »
+  runs the classic generator (`destination-expo.js`, copied to `vendor/destination-pdf.js`) on the classic markup from
+  `operation=pdf`. `DestinationPdfImages::allowed()` is the shared rule. See the
+  [release note](releases/2026-12-08-crm-next-destination-pdf.md).
+- Part 3, provider applicability (branch `feature/644-crm-next-destination-providers-20261208`): a list button in the
+  « Prestataires » section writes each box on the provider through the unchanged `triplan_prestataire_applicability`.
+  The activity list became the shared `product-providers.js`; `canEditProviders` (`PrestataireWorkspace::allowed()`)
+  gates both records. See the [release note](releases/2026-12-08-crm-next-destination-providers.md).
+- Staging checks use test destinations only (« Test — » or a copy made for the check), trashed afterwards. An
+  applicability check ticks then unticks a box, leaving the provider's rule as it was.
+- After part 3 the card moves to « Sur staging ».
 
 # Email delivery through Amazon SES, slice 1 (v2) — #971 — 2026-12-08
 
@@ -27,7 +127,15 @@
   [MARKETING.md](MARKETING.md#email-delivery-service-971).
 - Owner's part: the AWS account, SES production access for production, the DNS for #972, and the CNDP check.
   Staging stays in the SES sandbox.
-- Next slice: SES events (SNS) with the email journal (#962).
+- Slice 1 on staging (PRs #1108, #1112). Slice 2 (owner's « yes, build part 2 »), branch
+  `feature/971-ses-events-20261208`:
+  - SES events through SNS: `SesEventsWebhook` at `admin-post.php?action=triplan_ses_events`, with a signed topic
+    only.
+  - The table `wp_triplan_email_events`.
+  - The outbox correlation id as an SES tag (internal header, removed before sending).
+  - The lead's Messages card shows « Remis », « Ouvert », « Cliqué », « Rebond » or « Plainte ».
+  - The card shows the SNS topic and 30-day counts.
+  - See [MARKETING.md](MARKETING.md#delivery-events-971-part-2). Suppression after bounces and complaints stays with #974.
 
 # CRM Next record lifecycle in the shared core (v2) — #1094 — 2026-12-08
 
@@ -138,6 +246,15 @@
   at four widths). Follow-ups: an age under 1 (a booking-form default) is no longer shown; the field module
   writes its repeaters and groups by ACF key, so a destination's own `activites` field read earlier in a
   request can no longer turn a traveller's first activity into junk.
+- Owner follow-up in chat (8 December), branch `feature/field-activity-providers-contacts-20261208`: an activity
+  of a destination can name the provider who runs it (called in « Appels prestataires », paid in « Dépenses »
+  under its name); a button above the bills button calls the edition's organiser; « Contacts importants »
+  (police, gendarmerie, emergencies) common to every trip (Réglages → Module Terrain) and per destination
+  (« Terrain »), shown at the end of the Programme tab. On staging since PR #1124, checked with real data in a
+  rolled-back transaction and at four widths. No provider has the « Activités » type yet: the owner creates them.
+- Owner request (8 December), branch `feature/terrain-menu-builder-20261208`: « Terrain » is a page of the menu
+  builder instead of a link added to every accompagnateur's and administrator's menu at render time. A one-time
+  migration puts it where it was (Administrateur and Accompagnateur menus); the builder then moves or removes it.
 
 # Field mode for a trip in « Terrain » (v2) — #1056–#1063 — 2026-12-07
 

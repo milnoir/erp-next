@@ -170,7 +170,7 @@
           const payload=row.payload||{},field=CHECKS[row.type];
           if(field){for(const person of entry.packet.participants||[])if(Number(person.lead_id)===Number(payload.lead_id))person[field]=!!payload.value;continue;}
           // One call reaches the provider: every line of that provider in that role is called.
-          if(row.type==='check_appel'){for(const line of entry.packet.prestataires||[])if(line.role===payload.role&&Number(line.prestataire_id)===Number(payload.prestataire_id))line.check_appel=!!payload.value;continue;}
+          if(row.type==='check_appel'){for(const line of [...(entry.packet.prestataires||[]),...(entry.packet.prestataires_activites||[])])if(line.role===payload.role&&Number(line.prestataire_id)===Number(payload.prestataire_id))line.check_appel=!!payload.value;continue;}
           if(row.type==='encaissement'){
             const person=(entry.packet.participants||[]).find(item=>Number(item.lead_id)===Number(payload.lead_id));
             if(Array.isArray(person?.encaissements)&&!person.encaissements.some(item=>item.id===row.uuid)){person.encaissements.push({id:row.uuid,source:'terrain',type:payload.type||'reliquat',montant:Number(payload.montant),mode:payload.mode||'espece',compte:payload.compte||null,note:payload.note||null,recorded_at:row.recorded_at,annule:false,raison_annulation:null});moveCash(person,payload.type||'reliquat',Number(payload.montant));}

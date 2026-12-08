@@ -264,6 +264,14 @@ describe('field sync',()=>{
     data.record(318,'check_appel',{prestataire_id:900,role:'transport',value:true});data.record(318,'check_appel',{prestataire_id:901,role:'guide',value:false});await data.flush();
     expect(data.cached(318).packet.prestataires.map(row=>row.check_appel)).toEqual([true,true,false]);expect(data.cached(318).changes).toEqual([]);data.destroy();
   });
+  test('an accepted call of an activity provider updates the saved trip (2026-12-08)',async()=>{
+    const withProvider=()=>({...prepPacket(),prestataires_activites:[{engage_id:'318:activite:950',prestataire_id:950,role:'activite',nom:'Atlas Quad',contact:'',telephone:'',lien_maps:null,activites:['Quad'],check_appel:false}]});
+    server=async(url,init)=>url.endsWith('/packet')?json(200,withProvider()):json(200,{accepted:JSON.parse(init.body).events.map(row=>row.uuid),duplicates:[],rejected:[]});
+    const data=sync();await data.packet(318);
+    data.record(318,'check_appel',{prestataire_id:950,role:'activite',value:true});await data.flush();
+    expect(data.cached(318).packet.prestataires_activites[0].check_appel).toBe(true);
+    expect(data.cached(318).packet.prestataires.map(row=>row.check_appel)).toEqual([false,false,true]);data.destroy();
+  });
   test('a download with nothing to report moves the baseline, so a later office change shows (#836)',async()=>{
     // The trip was saved on the device before #836: its baseline has no provider balance.
     let reply=prepPacket();reply.prestataires=reply.prestataires.map(({prestataire_id,deja_paye,reste_a_payer,...row})=>row);
@@ -1174,6 +1182,65 @@ describe('field app screens',()=>{
     expect(host.querySelector('[data-field-prep-locked]').hidden).toBe(false);
     expect([...host.querySelectorAll('[data-field-appel]')].every(node=>node.disabled)).toBe(true);
     window.history.replaceState(null,'','/');
+  });
+  test('activity providers, the organiser and the important contacts (2026-12-08): called, paid and one tap away',async()=>{
+    jest.setSystemTime(new Date('2026-08-08T10:00:00'));
+    const base=activityPacket();
+    base.edition={...base.edition,organisateur:{id:12,nom:'Nadia Orga',telephone:'+212 611 22 33 44'},
+      activites_catalogue:[{nom:'Quad',prix:350,prix_achat:200,prestataire_id:950,engage_id:'318:activite:950'},{nom:'Kayak',prix:150,prix_achat:90,prestataire_id:null,engage_id:null}]};
+    base.prestataires_activites=[{engage_id:'318:activite:950',prestataire_id:950,role:'activite',nom:'Atlas Quad',contact:'Hassan',telephone:'0600000000',lien_maps:null,activites:['Quad'],check_appel:false}];
+    base.contacts_importants=[{nom:'Gendarmerie d’Imsouane',telephone:'+212 5 28 00 00 00',note:'Poste du port',portee:'destination'},{nom:'Police',telephone:'19',note:'',portee:'commun'}];
+    base.charges=[];
+    server=async url=>url.endsWith('/packet')?json(200,base):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=programme');
+    const data=await mount({edition_id:'318'});
+    // The organiser's button sits above the bill button, with the trip's organiser and their phone.
+    const organiser=host.querySelector('[data-field-organiser]');
+    expect([organiser.hidden,organiser.getAttribute('href'),organiser.getAttribute('aria-label')]).toEqual([false,'tel:+212611223344','Appeler l’organisateur : Nadia Orga']);
+    expect(host.querySelector('.field-app').classList.contains('has-organiser')).toBe(true);
+    // Programme: the activity provider with its activities among the providers, then the important contacts.
+    const quad=[...host.querySelectorAll('[data-field-block="prestataires"] li')].find(node=>node.textContent.includes('Atlas Quad'));
+    expect(text(quad)).toContain('Activités · Hassan');expect(text(quad)).toContain('Quad');expect(quad.querySelector('a[href="tel:0600000000"]')).not.toBeNull();
+    const contacts=host.querySelector('[data-field-block="contacts"]');
+    expect(text(contacts.querySelector('h3'))).toBe('Contacts importants 2');
+    expect([...contacts.querySelectorAll('li')].map(text)).toEqual(['Gendarmerie d’Imsouane+212 5 28 00 00 00 · Poste du port','Police19']);
+    expect([...contacts.querySelectorAll('a')].map(node=>[node.getAttribute('href'),node.getAttribute('aria-label')])).toEqual([['tel:+212528000000','Appeler Gendarmerie d’Imsouane'],['tel:19','Appeler Police']]);
+
+    // Activités: the provider shows with the activity and goes with each entry.
+    host.querySelector('[data-field-tab="activities"]').click();await settle();
+    host.querySelector('[data-field-picker="activity"]').click();
+    const option=[...host.querySelectorAll('[data-field-option="activity"]')].find(node=>node.value==='quad');
+    expect(text(option.closest('label'))).toBe('Quad350 MAD par voyageur · Atlas Quad');
+    option.checked=true;option.dispatchEvent(new Event('change',{bubbles:true}));
+    [...host.querySelectorAll('[data-field-pick]')].find(box=>box.value==='9911').click();
+    online=false;submit(host.querySelector('[data-field-activity]'));await settle();
+    expect(outbox().at(-1).payload).toEqual({lead_id:9911,activite:'Quad',prix:350,prix_achat:200,engage_id:'318:activite:950',lot:expect.any(String)});
+
+    // Dépenses: the quad's buy price is to pay to its provider; the expense carries the provider.
+    host.querySelector('[data-field-fab]').click();await settle();
+    expect(organiser.hidden).toBe(true);
+    const line=host.querySelector('[data-field-pay-line="activite:quad"]');
+    expect([text(line.querySelector('strong')),text(line.querySelector('.field-row-main span')),text(line.querySelector('.field-bilan-amount'))]).toEqual(['Quad','Activité · 1 voyageur · Atlas Quad','200 MAD']);
+    line.click();submit(host.querySelector('[data-field-expense]'));await settle();
+    expect(data.pending(318).at(-1)).toEqual(expect.objectContaining({type:'charge',payload:{categorie:'activites',libelle:'Quad',montant:200,engage_id:'318:activite:950'}}));
+
+    // Préparation: the activity provider is called like the others.
+    host.querySelector('[data-field-back]').click();await settle();
+    host.querySelector('[data-field-tab="preparation"]').click();await settle();
+    const tick=host.querySelector('[data-field-appel="activite:950"]');
+    expect(text(tick.closest('li'))).toContain('Atlas QuadActivités · HassanQuad');
+    tick.click();await settle();
+    expect(data.pending(318).at(-1)).toEqual(expect.objectContaining({type:'check_appel',payload:{prestataire_id:950,role:'activite',value:true}}));
+    expect(host.querySelector('[data-field-appel="activite:950"]').getAttribute('aria-pressed')).toBe('true');
+  });
+  test('without a phone for the organiser, no call button',async()=>{
+    jest.setSystemTime(new Date('2026-08-08T10:00:00'));
+    server=async url=>url.endsWith('/packet')?json(200,packet({edition:{...packet().edition,organisateur:null}})):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=programme');
+    await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-fab]').hidden).toBe(false);expect(host.querySelector('[data-field-organiser]').hidden).toBe(true);
+    expect(host.querySelector('.field-app').classList.contains('has-organiser')).toBe(false);
+    expect(host.querySelector('[data-field-block="contacts"]').textContent).toContain('Aucun contact renseigné.');
   });
   test('closure: « Clôturer » opens once every traveller is present or in abandon and everything is collected, then sends what each provider was paid (#837, #1063)',async()=>{
     jest.setSystemTime(new Date('2026-08-10T09:00:00'));

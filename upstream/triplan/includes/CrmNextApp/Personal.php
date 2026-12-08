@@ -8,10 +8,13 @@ use TriplanCRM\Services\{CrmPersonalCalendar, PhoneVerification};
 
 /**
  * Triplan's parts of the CRM Next personal pages: WhatsApp phone verification and the calendar of the editions the
- * account is assigned to.
+ * account is assigned to, also shown in the calendar module's agenda as « Mes éditions ».
  */
 final class Personal
 {
+    /** Days of departures before a period that the agenda reads, so a trip still under way at its start shows. */
+    private const AGENDA_LOOKBACK_DAYS = 31;
+
     public static function register(): void
     {
         Hooks::provide('personal.phone_verification', PhoneVerification::class);
@@ -22,6 +25,32 @@ final class Personal
             'edition' => [self::class, 'editionRequest'],
             'participants' => [self::class, 'participantsRequest'],
         ]);
+        // « Mes éditions » in the agenda (#1116): read-only, each opens in « Mon calendrier ».
+        Hooks::add('calendar.sources', ['key' => 'editions', 'label' => 'Mes éditions', 'color' => '#147c8b', 'icon' => 'route',
+            'available' => static fn(): bool => \TriplanCRM\Support\Admin\CrmAccess::admitted(), 'items' => [self::class, 'agendaItems']]);
+    }
+
+    /** The editions the account is assigned to that meet [start, end) (« Y-m-d »), whatever the agenda's scope. */
+    public static function agendaItems(string $start, string $end, array $filters = []): array
+    {
+        CrmNextPersonal::authorize();
+        $from = (new \DateTimeImmutable($start))->modify('-' . self::AGENDA_LOOKBACK_DAYS . ' days')->format('Y-m-d');
+        $last = (new \DateTimeImmutable($end))->modify('-1 day')->format('Y-m-d');
+        return self::agendaRows(CrmPersonalCalendar::range($from, $last), $start);
+    }
+
+    /** Calendar rows as agenda items: all day, the end exclusive as the calendar gives it; earlier trips over before start are left out. */
+    public static function agendaRows(array $rows, string $start): array
+    {
+        $items = [];
+        foreach ($rows as $row) {
+            $first = (string) ($row['start'] ?? ''); $after = (string) ($row['end'] ?? '');
+            if ($first < $start && $after <= $start) continue;
+            $items[] = ['id' => (int) $row['id'], 'title' => (string) ($row['title'] ?? ''), 'allDay' => true, 'start' => $first, 'end' => $after,
+                'url' => 'calendar?edition_id=' . (int) $row['id'], 'color' => (string) ($row['color'] ?? ''),
+                'details' => [['Statut', (string) ($row['status_label'] ?? '')], ['Lieu', (string) ($row['place'] ?? '')]]];
+        }
+        return $items;
     }
 
     public static function calendarRequest(array $input): array

@@ -255,6 +255,8 @@ html.field-mode :is(.app .sidebar,.nav-backdrop,.crm-header,.mobile-dock,.mobile
 /* Fixed tabs stay on the screen, not inside the page's container. */
 html.field-mode #dashboards-page { container-type:normal; }
 html.field-mode .field-app { padding-bottom:calc(150px + env(safe-area-inset-bottom)); }
+/* The organiser's button sits higher: the page's end clears it too. */
+html.field-mode .field-app.has-organiser { padding-bottom:calc(210px + env(safe-area-inset-bottom)); }
 html.field-mode .toast { bottom:calc(140px + env(safe-area-inset-bottom)); }
 /* Field mode's pages follow a finger sideways; the page still scrolls up and down. */
 html.field-mode .field-body { touch-action:pan-y; }
@@ -269,6 +271,8 @@ html.field-mode .field-body { touch-action:pan-y; }
 .field-tab:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .field-fab { position:fixed; z-index:44; right:max(12px,calc((100% - 420px) / 2)); bottom:calc(82px + env(safe-area-inset-bottom)); display:inline-grid; place-items:center; width:56px; height:56px; padding:0; border:0; border-radius:50%; background:var(--nav); color:#fff; font-size:21px; box-shadow:0 6px 20px #182f4233; cursor:pointer; transition:transform 160ms var(--ease); }
 .field-fab[hidden] { display:none; }
+/* The organiser's call button (2026-12-08) sits above the bill button, smaller and light so the bill stays first. */
+.field-fab-call { bottom:calc(150px + env(safe-area-inset-bottom)); right:calc(max(12px,calc((100% - 420px) / 2)) + 4px); width:48px; height:48px; background:var(--surface); color:var(--nav); border:1px solid var(--border); font-size:18px; text-decoration:none; }
 .field-fab:active { transform:scale(.95); }
 .field-fab:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .field-close-trip[hidden] { display:none; }

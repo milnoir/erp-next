@@ -29,12 +29,14 @@
     return {enabled:data.enabled === true, paused:data.paused === true, sending:data.sending === true,
       enabledAt:String(data.enabled_at || ''), enabledBy:String(data.enabled_by || ''),
       pausedAt:String(data.paused_at || ''), pausedBy:String(data.paused_by || ''),
-      canManage:data.can_manage === true, canStop:data.can_stop === true, canConfigureDelivery:data.can_configure_delivery === true};
+      canManage:data.can_manage === true, canStop:data.can_stop === true, canConfigureDelivery:data.can_configure_delivery === true,
+      weeklyCap:Number(data.weekly_cap) || 2, weeklyCapAt:String(data.weekly_cap_at || ''), weeklyCapBy:String(data.weekly_cap_by || '')};
   }
 
   const STREAMS = [['transactional', 'Messages automatiques', 'Confirmations, paiements, rappels et évaluations.'], ['marketing', 'Marketing', 'Campagnes et newsletter, depuis un autre sous-domaine.']];
   const FIELDS = [['from_email', 'Adresse d’expédition', 'email'], ['from_name', 'Nom affiché', 'text'], ['reply_to', 'Adresse de réponse', 'email'], ['configuration_set', 'Configuration set SES', 'text']];
-  const BLOCKED = {marketing_stopped:'envois marketing désactivés ou arrêtés', marketing_without_ses:'Amazon SES n’est pas configuré'};
+  const BLOCKED = {marketing_stopped:'envois marketing désactivés ou arrêtés', marketing_without_ses:'Amazon SES n’est pas configuré',
+    marketing_no_consent:'destinataire sans consentement ou sur la liste de suppression'};
   const VIA = {
     ses:() => 'Test envoyé par Amazon SES à votre adresse.',
     site:() => 'Test envoyé par le serveur actuel du site.',
@@ -48,14 +50,15 @@
     const confirm = options.confirm || (spec => window.CrmConfirm.open(spec));
     const request = options.request || call;
     const events = new AbortController(), signal = events.signal;
-    let state = null, busy = '', error = '', delivery = null, deliveryBusy = '', deliveryError = '', deliveryResult = '';
+    let state = null, busy = '', error = '', delivery = null, deliveryBusy = '', deliveryError = '', deliveryResult = '', capBusy = false, capError = '';
 
     // Two parts: the delivery form is never redrawn by the switch or the stop, so a draft survives them.
     host.innerHTML = '<div class="marketing-settings-page"><div class="marketing-settings" aria-busy="true"><div class="marketing-settings-part" data-part="module">'
       +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>'
       +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></div>'
-      +'<div class="marketing-settings-part" data-part="delivery"></div></div></div>';
+      +'<div class="marketing-settings-part" data-part="rules"></div><div class="marketing-settings-part" data-part="delivery"></div></div></div>';
     const page = host.querySelector('.marketing-settings'), root = page.querySelector('[data-part="module"]'), deliveryRoot = page.querySelector('[data-part="delivery"]');
+    const rulesRoot = page.querySelector('[data-part="rules"]');
 
     function status() {
       if (state.paused) return '<span class="badge is-danger">'+icon('circle-stop')+'Envois arrêtés</span>';
@@ -121,11 +124,39 @@
       if (event.target.closest('[data-delivery-test]:not(:disabled)')) void testDelivery();
       if (event.target.closest('[data-delivery-retry]')) void loadDelivery();
     }, {signal});
+    // The events address is selected whole, ready to copy into the SNS subscription.
+    host.addEventListener('focusin', event => { if (event.target.matches?.('[data-delivery-select]')) event.target.select(); }, {signal});
     host.addEventListener('submit', event => {
+      if (event.target.closest('[data-cap-form]')) { event.preventDefault(); void saveCap(); return; }
       if (!event.target.closest('[data-delivery-form]')) return;
       event.preventDefault();
       void saveDelivery();
     }, {signal});
+
+    /* Weekly cap (#960): its own part, so a typed value survives the switch and the stop. */
+    function renderRules(draft = null) {
+      const value = draft ?? String(state.weeklyCap), capTrace = trace('Modifié', state.weeklyCapAt, state.weeklyCapBy);
+      const count = state.weeklyCap+' message'+(state.weeklyCap > 1 ? 's' : '');
+      rulesRoot.innerHTML = '<section class="card marketing-settings-card marketing-cap" aria-labelledby="marketing-cap-title"><div class="marketing-settings-text">'
+        +'<h3 id="marketing-cap-title">Plafond de sollicitations</h3>'
+        +'<p>Au plus '+esc(count)+' marketing par personne sur 7 jours, email et WhatsApp confondus. Les messages automatiques ne comptent pas.</p>'
+        +(capTrace ? '<p class="marketing-settings-meta">'+esc(capTrace)+'</p>' : '')
+        +(state.canManage ? '' : '<p class="marketing-settings-meta">Réservé aux personnes qui gèrent les réglages marketing.</p>')
+        +(capError ? '<p class="marketing-settings-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(capError)+'</span></p>' : '')
+        +'</div>'+(state.canManage ? '<form class="marketing-cap-form" data-cap-form novalidate><label class="field">Messages par semaine'
+        +'<input type="number" name="weekly_cap" min="1" max="14" step="1" inputmode="numeric" required value="'+esc(value)+'"'+(capBusy ? ' disabled' : '')+'></label>'
+        +'<button type="submit" class="button primary"'+(capBusy ? ' disabled' : '')+'>'+(capBusy ? 'Enregistrement…' : 'Enregistrer')+'</button></form>' : '')
+        +'</section>';
+    }
+    async function saveCap() {
+      const input = rulesRoot.querySelector('[name="weekly_cap"]');
+      if (capBusy || !input) return;
+      const value = input.value.trim();
+      capBusy = true; capError = ''; renderRules(value);
+      try { state = model(await request('weekly_cap', signal, {weekly_cap:value})); notice('Plafond enregistré.'); capBusy = false; renderRules(); }
+      catch (failure) { if (failure.name === 'AbortError') return; capBusy = false; capError = failure.message; renderRules(value); }
+      rulesRoot.querySelector('[name="weekly_cap"]')?.focus();
+    }
 
     /* Email delivery service (#971), administrators only. */
     function deliveryHealth() {
@@ -135,6 +166,18 @@
       if (health.ses_failed_at) lines.push('Dernière panne d’Amazon SES le '+when(health.ses_failed_at)+(health.ses_error ? ' : '+health.ses_error : '')+'.');
       if (count > 0) lines.push(count.toLocaleString('fr-FR')+' envoi'+(count > 1 ? 's' : '')+' de secours par le serveur actuel, le dernier le '+when(health.fallback_at)+'.');
       if (health.blocked_at) lines.push('Dernier email marketing bloqué le '+when(health.blocked_at)+' ('+(BLOCKED[health.blocked_reason] || health.blocked_reason)+').');
+      return lines.map(line => '<p class="marketing-settings-meta">'+esc(line)+'</p>').join('');
+    }
+    // What Amazon SES reported through SNS (delivery, bounces, complaints, opens, clicks).
+    function eventsHealth() {
+      const health = delivery.health || {}, events = delivery.events || {}, counts = events.counts || {}, lines = [];
+      const count = (key, one, many) => { const n = Number(counts[key]) || 0; return n.toLocaleString('fr-FR')+' '+(n > 1 ? many : one); };
+      if (health.subscribed_at) lines.push('Abonnement SNS confirmé le '+when(health.subscribed_at)+'.');
+      if (events.last_received_at) {
+        lines.push('Dernier événement reçu le '+when(events.last_received_at)+'.');
+        lines.push('30 derniers jours : '+[count('delivery', 'remis', 'remis'), count('bounce', 'rebond', 'rebonds'), count('complaint', 'plainte', 'plaintes'),
+          count('open', 'ouverture', 'ouvertures'), count('click', 'clic', 'clics')].join(', ')+'.');
+      } else if (delivery.events_topic_arn) lines.push('Aucun événement reçu pour l’instant.');
       return lines.map(line => '<p class="marketing-settings-meta">'+esc(line)+'</p>').join('');
     }
     // Redraws keep what is typed (draft): a test or a refused save never wipes the form.
@@ -161,6 +204,10 @@
         +'<label class="field">Mot de passe SMTP<input type="password" name="password" value="" autocomplete="new-password" placeholder="'+(delivery.password_set ? 'Enregistré, laisser vide pour le garder' : 'Non renseigné')+'"'+lock+'></label>'
         +'</div><label class="marketing-delivery-check"><input type="checkbox" class="crm-checkbox" name="fallback"'+(delivery.fallback ? ' checked' : '')+lock+'><span>Si Amazon SES est en panne, envoyer les messages automatiques par le serveur actuel (jamais le marketing)</span></label></fieldset>'
         +streams
+        +'<fieldset class="marketing-delivery-group"><legend>Événements</legend><p class="marketing-settings-meta">Rebonds, plaintes, remises, ouvertures et clics : chaque configuration set les publie vers un sujet Amazon SNS abonné en HTTPS à l’adresse ci-dessous.</p>'
+        +'<div class="marketing-delivery-fields"><label class="field">Adresse de réception<input name="events_url" value="'+esc(delivery.events_url || '')+'" readonly data-delivery-select></label>'
+        +'<label class="field">ARN du sujet SNS<input name="events_topic_arn" value="'+esc(delivery.events_topic_arn || '')+'" placeholder="arn:aws:sns:eu-west-3:…:triplan-ses-events" autocomplete="off" spellcheck="false"'+lock+'></label></div>'
+        +eventsHealth()+'</fieldset>'
         +'<div class="marketing-delivery-actions"><button type="submit" class="button primary"'+lock+'>'+(deliveryBusy === 'save' ? 'Enregistrement…' : 'Enregistrer')+'</button>'
         +'<span class="marketing-delivery-test"><select name="test_stream" aria-label="Flux du test"'+lock+'>'+option('transactional', 'Messages automatiques', '')+option('marketing', 'Marketing', '')+'</select>'
         +'<button type="button" class="button" data-delivery-test'+lock+'>'+icon('paper-plane')+'<span>'+(deliveryBusy === 'test' ? 'Envoi…' : 'M’envoyer un test')+'</span></button></span></div>'
@@ -172,7 +219,7 @@
       const form = deliveryRoot.querySelector('[data-delivery-form]');
       if (!form || !draft) return;
       const set = (name, value) => { const input = form.elements[name]; if (input && value !== undefined) input.value = value; };
-      ['provider', 'region', 'username', 'password'].forEach(name => set(name, draft[name]));
+      ['provider', 'region', 'username', 'password', 'events_topic_arn'].forEach(name => set(name, draft[name]));
       set('test_stream', draft.testStream || 'transactional');
       if (draft.fallback !== undefined && form.elements.fallback) form.elements.fallback.checked = draft.fallback === '1';
       const streams = draft.streams ? JSON.parse(draft.streams) : {};
@@ -182,7 +229,7 @@
       const form = deliveryRoot.querySelector('[data-delivery-form]'), value = name => String(form.elements[name]?.value || '').trim();
       const streams = Object.fromEntries(STREAMS.map(([key]) => [key, Object.fromEntries(FIELDS.map(([field]) => [field, value(key+'.'+field)]))]));
       return {provider:value('provider'), region:value('region'), username:value('username'), password:form.elements.password?.value || '',
-        fallback:form.elements.fallback?.checked ? '1' : '0', streams:JSON.stringify(streams), testStream:value('test_stream')};
+        fallback:form.elements.fallback?.checked ? '1' : '0', streams:JSON.stringify(streams), events_topic_arn:value('events_topic_arn'), testStream:value('test_stream')};
     }
     async function loadDelivery() {
       deliveryError = '';
@@ -216,7 +263,7 @@
     }
 
     const ready = (async () => {
-      try { state = model(await request('read', signal)); render(); }
+      try { state = model(await request('read', signal)); render(); renderRules(); }
       catch (failure) { if (failure.name !== 'AbortError') throw failure; return; }
       if (state.canConfigureDelivery) await loadDelivery();
     })();

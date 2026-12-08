@@ -30,6 +30,26 @@ test('unchanged heartbeat retains existing rows and filters; changed data redraw
   await window.PrototypeUsersPage.heartbeat();expect(dt._triplanLocalReload).not.toHaveBeenCalled();expect(document.querySelector('[data-users-role]')).toBe(select);
   api.data.context.mockResolvedValueOnce({users:[],role_rows:[],roles:{commercial:'Commercial renommé'},statuses:{team:'Team'},can_manage_roles:true,can_create_role:true,can_invite:true});await window.PrototypeUsersPage.heartbeat();expect(dt._triplanLocalReload).toHaveBeenCalledTimes(1);
 });
+test('a directory lists its users only, with its own settings and create form (#646)',async()=>{
+  sessionStorage.setItem('triplan-next-users:1',JSON.stringify({mode:'role',roles:['commercial']}));
+  window.PrototypeUsersPage.destroy();document.querySelector('#users-page').replaceChildren();window.eval(source);
+  const directory={page:'accompagnateurs',create:'Ajouter un accompagnateur',submit:'Ajouter',hint:'Aucun email n’est envoyé.'};
+  api.data={context:jest.fn(async()=>({users:[],role_rows:[],roles:{accompagnateur:'Accompagnateur'},statuses:{team:'Team'},can_invite:true,invite_roles:[]})),invite:jest.fn(async()=>({message:'Accompagnateur ajouté.',user:{id:81030}}))};
+  api.modal=jest.fn((title,content)=>{const dialog=document.createElement('dialog');dialog.dataset.title=title;dialog.append(content);document.body.append(dialog);});
+  window.PrototypeUsersPage.mount({...api,directory});dependency.resolve();await window.PrototypeUsersPage.activate('role');
+  expect(window.PrototypeUsersPage.mode()).toBe('user');expect(document.querySelector('[data-users-segments]').hidden).toBe(true);expect(document.querySelector('[data-users-segments]').children).toHaveLength(0);
+  expect(tableMount.mock.calls[0][0]).toMatchObject({key:'crm-next-users-accompagnateurs',columnPrefsKey:'nextuserCols-accompagnateurs',pageSizePrefsKey:'nextuserPageSize-accompagnateurs'});
+  expect([...document.querySelector('[data-users-role]').selectedOptions]).toHaveLength(0);
+  document.querySelector('#users-page').dispatchEvent(new CustomEvent('segmentchange',{bubbles:true,detail:{name:'user-collection',value:'role'}}));await settle();expect(window.PrototypeUsersPage.mode()).toBe('user');
+  const create=document.querySelector('[data-user-create]');expect(create.hidden).toBe(false);expect(create.getAttribute('aria-label')).toBe('Ajouter un accompagnateur');
+  window.PrototypeUsersPage.create();const form=document.querySelector('.user-dialog-form');
+  expect(form.closest('dialog').dataset.title).toBe('Ajouter un accompagnateur');expect(form.querySelector('[name="role"]')).toBeNull();
+  expect(['first_name','last_name','email'].map(name=>form.elements[name].required)).toEqual([true,true,true]);
+  expect(form.querySelector('.user-hint').textContent).toBe('Aucun email n’est envoyé.');const submit=form.querySelector('[type="submit"]');expect(submit.textContent).toBe('Ajouter');expect(submit.disabled).toBe(false);
+  form.elements.first_name.value='Test';form.elements.last_name.value='Nouveau';form.elements.email.value='nouveau@example.test';form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await settle();await settle();
+  expect(api.data.invite).toHaveBeenCalledWith({first_name:'Test',last_name:'Nouveau',email:'nouveau@example.test'});expect(api.notice).toHaveBeenCalledWith('Accompagnateur ajouté.');expect(api.open).toHaveBeenCalledWith('user',81030);
+  expect(JSON.parse(sessionStorage.getItem('triplan-next-users:1')).roles).toEqual(['commercial']);
+});
 test('heartbeat waits while a filter field or an expanded menu is active',async()=>{
   dependency.resolve();await window.PrototypeUsersPage.activate('user');api.data.context.mockClear();document.querySelector('[data-users-role]').focus();await window.PrototypeUsersPage.heartbeat();expect(api.data.context).not.toHaveBeenCalled();document.activeElement.blur();
   const button=document.querySelector('[data-user-create]');button.setAttribute('aria-expanded','true');await window.PrototypeUsersPage.heartbeat();expect(api.data.context).not.toHaveBeenCalled();button.setAttribute('aria-expanded','false');await window.PrototypeUsersPage.heartbeat();expect(api.data.context).toHaveBeenCalledTimes(1);

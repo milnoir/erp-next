@@ -60,7 +60,7 @@
   }
   function messages(row) {
     return [
-      ...array(row.related_email_logs).map(log=>({id:'email-'+log.id,channel:'Email',title:text(log.subject||log.template_title),date:text(log.created_at),source:text(log.source_label||log.source),status:text(log.status_label||log.status)})),
+      ...array(row.related_email_logs).map(log=>({id:'email-'+log.id,channel:'Email',title:text(log.subject||log.template_title),date:text(log.created_at),source:text(log.source_label||log.source),status:text(log.delivery_label||log.status_label||log.status)})),
       ...array(row.whatsapp_history?.rows).map(log=>({id:'whatsapp-'+log.id,channel:'WhatsApp',title:text(log.template_name||log.message_type),date:text(log.created_at),source:text(log.trigger_source),status:text(log.status)}))
     ].sort((a,b)=>b.date.localeCompare(a.date));
   }
@@ -171,7 +171,7 @@
   async function contactHistory(contactId,{signal}={}) {
     const data=await read('get_single_contact_tables',{contact_id:id(contactId),loyalty_view:'data'},signal);
     if(!Array.isArray(data?.leads))throw new Error('Historique du contact indisponible.');
-    return {leads:data.leads.map(row=>({id:id(row.id),trip:text(row.designation||row.destination),date:isoDate(row.date),reserved:isoDate(row.date),dateKind:'reservation',status:statuses[statusAliases[row.status]||row.status]||text(row.status_label||row.status),statusSlug:statusAliases[row.status]||text(row.status),pipeline:Object.keys(pipelines).find(key=>pipelines[key]===row.lead_type)||text(row.lead_type),paid:number(row.amount)})),duplicates:array(data.duplicates),wallet:data.loyalty&&typeof data.loyalty==='object'?data.loyalty:null,rewardLog:array(data.reward_log),leadCount:number(data.lead_count),lastLeadDate:isoDate(data.last_lead_date),duplicatesCount:number(data.duplicates_count)};
+    return {leads:data.leads.map(row=>({id:id(row.id),trip:text(row.designation||row.destination),date:isoDate(row.date),reserved:isoDate(row.date),dateKind:'reservation',status:statuses[statusAliases[row.status]||row.status]||text(row.status_label||row.status),statusSlug:statusAliases[row.status]||text(row.status),pipeline:Object.keys(pipelines).find(key=>pipelines[key]===row.lead_type)||text(row.lead_type),paid:number(row.amount)})),duplicates:array(data.duplicates),wallet:data.loyalty&&typeof data.loyalty==='object'?data.loyalty:null,consents:data.consents&&typeof data.consents==='object'?data.consents:null,rewardLog:array(data.reward_log),leadCount:number(data.lead_count),lastLeadDate:isoDate(data.last_lead_date),duplicatesCount:number(data.duplicates_count)};
   }
   function checkedPatch(patch,keys) {
     if(!patch||typeof patch!=='object'||Array.isArray(patch))throw new Error('Modifications invalides.');

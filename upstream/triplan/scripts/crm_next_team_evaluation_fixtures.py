@@ -1,9 +1,12 @@
-"""In-memory team evaluations (#647) for the loopback CRM Next preview. Synthetic data only; no network or WordPress writes.
+"""In-memory team evaluations (#647, #648) for the loopback CRM Next preview. Synthetic data only; no network or WordPress writes.
 
 Shapes follow CrmNextTeamEvaluation::form() for the read and TeamEvaluations::submit() for the answer.
 7701 is pending, 7702 already submitted, 7703 gains a provider at its first submit (the server's 409), others are refused.
+The office list (#648) follows TeamEvaluations::request() list, moderate and delete over TeamEvaluations::present() rows:
+7711 and 7712 wait on the ended edition 3006 for the resend fixture's members 8001 and 8003, 7713 to 7715 are answered.
 """
 from copy import deepcopy
+import hashlib
 import json
 
 FORM = {'title': 'Retour de l’équipe terrain', 'intro': 'Partagez votre retour sur cette édition et ses prestataires confirmés.',
@@ -87,6 +90,88 @@ def submit(state, identifier, payload):
     return {'id': identifier, 'state': 'submitted'}
 
 
+OFFICE_FORM = {'questions': [dict(question, enabled=True) for question in FORM['questions']]
+                + [{'name': 'retired', 'label': 'Question retirée', 'type': 'text', 'scope': 'general', 'enabled': False}]}
+OFFICE_DRIVERS = [{'key': '8101_5101', 'provider_id': 8101, 'contact_id': 5101, 'name': 'Test Chauffeur 01', 'provider': 'Test — Transport Atlas'}]
+
+
+def _office_row(edition, user, member, state, **data):
+    row = {'edition_id': edition, 'user_id': user, 'member': member, 'state': state, 'form': deepcopy(OFFICE_FORM),
+           'providers': deepcopy(PROVIDERS), 'drivers': deepcopy(OFFICE_DRIVERS), 'answers': {}, 'provider_answers': {}, 'driver_answers': {},
+           'scores': {}, 'driver_scores': {}, 'ignored': False, 'ignored_providers': [], 'ignored_drivers': [], 'submitted_at': 0, 'messages': {}}
+    row.update(data)
+    return row
+
+
+def _answered(team, provider, driver, notes, at, **extra):
+    return dict(answers={'team_score': str(team), 'team_notes': notes}, scores={'8101': provider[0], '8102': provider[1]},
+                provider_answers={'8101': {'provider_score': str(provider[0]), 'provider_notes': 'Test — ponctuel.'},
+                                  '8102': {'provider_score': str(provider[1]), 'provider_notes': ''}},
+                driver_scores={'8101_5101': driver}, driver_answers={'8101_5101': {'driver_score': str(driver)}}, submitted_at=at, **extra)
+
+
+def office_seed(state):
+    if 'TEAM_EVALUATION_ROWS' in state:
+        return
+    state['TEAM_EVALUATION_ROWS'] = {
+        7711: _office_row(3006, 8001, 'Test — Salma', 'pending', messages={'first': {'phase': 'accepted'}}),
+        7712: _office_row(3006, 8003, 'Test — Nadia', 'pending'),
+        7713: _office_row(3006, 8002, 'Test — Karim', 'submitted', **_answered(9, (8, 6), 9, 'Test — groupe agréable.', 1793440800)),
+        7714: _office_row(3001, 8001, 'Test — Salma', 'submitted', **_answered(7, (7, 4), 8, '', 1795600800, ignored_providers=[8102])),
+        7715: _office_row(3002, 8003, 'Test — Nadia', 'submitted', **_answered(3, (3, 2), 2, 'Test — retards répétés.', 1795687200, ignored=True)),
+    }
+
+
+def _edition_label(state, edition):
+    row = state.get('EDITIONS', {}).get(edition)
+    return f"{row['short_title']} · {row['start'][8:10]}/{row['start'][5:7]}/{row['start'][:4]}" if row else f'Test — Édition #{edition}'
+
+
+def present(state, identifier):
+    row = state['TEAM_EVALUATION_ROWS'].get(identifier)
+    if not row or row['state'] == 'deleted':
+        raise state['PreviewError']('Évaluation introuvable.', 404)
+    data = {key: deepcopy(value) for key, value in row.items() if key not in ('edition_id', 'user_id', 'member')}
+    version = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+    return {'id': identifier, 'edition_id': row['edition_id'], 'edition': _edition_label(state, row['edition_id']), 'member': row['member'],
+            'user_id': row['user_id'], 'version': version, 'url': f'http://127.0.0.1/CRM/team-evaluation?evaluation_id={identifier}-test', **data}
+
+
+def office(handler, params, state, operation):
+    error = state['PreviewError']
+    office_seed(state)
+    if operation == 'list':
+        rows = [present(state, key) for key in sorted(state['TEAM_EVALUATION_ROWS'], reverse=True) if state['TEAM_EVALUATION_ROWS'][key]['state'] != 'deleted']
+        handler.send_json({'rows': rows, 'can_moderate': True})
+        return
+    if handler.command != 'POST':
+        raise error('Test local : utiliser POST pour les modifications fictives.', 405)
+    identifier, payload = int(params.get('id') or 0), json.loads(params.get('payload') or '{}')
+    row = state['TEAM_EVALUATION_ROWS'].get(identifier)
+    if operation == 'delete':
+        if row and row['state'] == 'deleted':
+            handler.send_json({'deleted': True})
+            return
+        if present(state, identifier)['version'] != str(payload.get('version', '')):
+            raise error('Cette évaluation a changé. Actualisez la liste.', 409)
+        row['state'] = 'deleted'
+        handler.send_json({'deleted': True})
+        return
+    current = present(state, identifier)
+    if row['state'] != 'submitted':
+        raise error('Cette évaluation n’a pas encore été remplie.', 409)
+    if current['version'] != str(payload.get('version', '')):
+        raise error('Cette évaluation a changé. Rechargez-la.', 409)
+    providers = sorted({int(value) for value in payload.get('ignored_providers') or []})
+    if set(providers) - {item['id'] for item in row['providers']}:
+        raise error('Prestataire invalide.', 422)
+    drivers = sorted({str(value) for value in payload.get('ignored_drivers') or []})
+    if set(drivers) - {item['key'] for item in row['drivers']}:
+        raise error('Chauffeur invalide.', 422)
+    row.update(ignored=bool(payload.get('ignored')), ignored_providers=providers, ignored_drivers=drivers)
+    handler.send_json(present(state, identifier))
+
+
 def handle(handler, params, state):
     action = params.get('action')
     if action not in ('triplan_next_team_evaluation', 'triplan_team_evaluations'):
@@ -94,6 +179,9 @@ def handle(handler, params, state):
     seed(state)
     error = state['PreviewError']
     operation = params.get('operation', '')
+    if action == 'triplan_team_evaluations' and operation in ('list', 'moderate', 'delete'):
+        office(handler, params, state, operation)
+        return True
     if action == 'triplan_next_team_evaluation':
         if operation != 'read':
             raise error('Action inconnue.', 422)

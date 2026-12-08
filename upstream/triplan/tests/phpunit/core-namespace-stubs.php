@@ -108,3 +108,10 @@ namespace CrmNext\Modules\PersonalPages {
     function get_userdata(...$arguments) { return callerStub(SERVICES, 'get_userdata', $arguments); }
     function get_user_by(...$arguments) { return callerStub(SERVICES, 'get_user_by', $arguments); }
 }
+
+namespace CrmNext\Modules\Contacts {
+    use function Triplan\Tests\oldNamespaceStub;
+    const OLD_NAMESPACE = 'TriplanCRM\\Support\\Contacts';
+    function get_post_meta(...$arguments) { return oldNamespaceStub(OLD_NAMESPACE, 'get_post_meta', $arguments); }
+    function add_post_meta(...$arguments) { return oldNamespaceStub(OLD_NAMESPACE, 'add_post_meta', $arguments); }
+}

@@ -1,0 +1,71 @@
+/* « Évaluations équipe » (#648): the list (team-evaluations-page.js, on the shared collection table) and the record
+   (team-evaluations.js). */
+#team-evaluations-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
+.team-evaluations-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.team-evaluations-pipeline { display:flex; align-items:center; min-width:0; }
+.team-evaluations-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
+@media(min-width:768px) { .team-evaluations-pipeline .crm-pipe-field { flex:0 0 auto; } }
+.team-evaluations-data-block { position:relative; min-height:0; }
+.team-evaluations-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
+.team-evaluations-load-error > span { flex:1; }
+/* The open marker only takes room once the record's tab is open. */
+.team-evaluation-open-marker { display:none; color:var(--accent-ink); font-size:11px; margin-left:6px; }
+.is-open > .team-evaluation-open-marker { display:inline; }
+td.team-evaluation-wrap-cell { white-space:normal; }
+td.team-evaluation-wrap-cell .table-contact-link { white-space:normal; text-align:left; }
+.team-evaluation-row-actions { display:flex; align-items:center; gap:4px; }
+.team-evaluation-row-actions .fa-whatsapp { color:var(--success); }
+.team-evaluation-delete:hover { color:var(--danger); }
+/* Narrow panes: one card per evaluation, the actions stay in reach. */
+.team-evaluations-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
+.team-evaluations-list::-webkit-scrollbar { display:none; }
+.team-evaluations-list-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px; border-bottom:1px solid var(--border); }
+.team-evaluations-list-row:last-child { border-bottom:0; }
+.team-evaluations-list-row:hover { background:var(--field); }
+.team-evaluations-list-row.is-open { background:var(--accent-soft); }
+.team-evaluations-list-row.is-selected { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent-ink); }
+.team-evaluations-list-main { display:flex; flex-direction:column; gap:6px; min-width:0; font-size:12px; }
+.team-evaluations-list-main > strong { font-size:13px; overflow-wrap:anywhere; }
+.team-evaluations-list-edition .table-contact-link { font-weight:600; text-align:left; }
+.team-evaluations-list-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--muted); }
+.team-evaluations-list-scores { color:var(--muted); overflow-wrap:anywhere; }
+@media(max-width:767px) {
+  .team-evaluations-list-header .pane-expand { display:none; }
+  .team-evaluations-list-row .table-contact-link { min-height:44px; display:inline-flex; align-items:center; }
+  .team-evaluations-list-action .icon-button { min-width:44px; min-height:44px; }
+}
+@container list-pane (max-width:619px) { .team-evaluations-list-header .pane-expand span { display:none; } .team-evaluations-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:140px; } }
+
+.team-evaluation-workspace { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
+/* No avatar: the heading takes the first column; « Autres actions » joins the number. */
+.team-evaluation-identity .identity-top { grid-template-columns:minmax(0,1fr) auto; }
+.team-evaluation-identity h2 { overflow-wrap:anywhere; }
+.team-evaluation-identity .identity-top p { margin:2px 0 0; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.team-evaluation-identity .contact-actions { align-items:center; flex-wrap:wrap; }
+.team-evaluation-when { color:var(--muted); font-size:12px; }
+.team-evaluation-card .card-heading { gap:8px; }
+.team-evaluation-card .card-heading h3 { min-width:0; overflow-wrap:anywhere; }
+.team-evaluation-heading-score { display:inline-flex; align-items:center; gap:6px; margin-left:auto; flex:none; }
+.team-evaluation-hint { margin:8px 0 0; font-size:11px; line-height:1.5; color:var(--muted); }
+.team-evaluation-buttons { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.team-evaluation-buttons .button i { margin-right:6px; }
+.team-evaluation-buttons .fa-whatsapp { color:var(--success); }
+.team-evaluation-score { display:inline-grid; place-items:center; min-width:27px; min-height:25px; padding:3px 7px; border-radius:6px; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; background:var(--field); }
+.team-evaluation-score[data-tone="bad"] { color:var(--danger); background:var(--danger-surface); }
+.team-evaluation-score[data-tone="mid"] { color:var(--warning); background:var(--warning-surface,#fff2d9); }
+.team-evaluation-score[data-tone="good"] { color:var(--success); background:color-mix(in srgb,var(--success) 12%,var(--surface)); }
+.team-evaluation-answers { display:grid; gap:14px; }
+.team-evaluation-answer { display:grid; justify-items:start; gap:6px; font-size:12px; min-width:0; }
+.team-evaluation-answer > span { font-weight:600; }
+.team-evaluation-answer p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.6; color:var(--muted); }
+.team-evaluation-inclusions { display:grid; gap:2px; margin:0; padding:0; list-style:none; }
+.team-evaluation-inclusions li { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:34px; font-size:12px; border-bottom:1px solid var(--border); }
+.team-evaluation-inclusions li:last-child { border-bottom:0; }
+.team-evaluation-inclusions li > span:first-child { min-width:0; overflow-wrap:anywhere; }
+.team-evaluation-inclusions li > span:last-child { display:inline-flex; align-items:center; gap:6px; flex:none; }
+.team-evaluation-form { display:grid; gap:2px; }
+.team-evaluation-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:40px; font-size:12px; border-bottom:1px solid var(--border); }
+.team-evaluation-toggle > span { min-width:0; overflow-wrap:anywhere; }
+.team-evaluation-toggle small { margin-left:6px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.team-evaluation-error { margin:8px 0 0; color:var(--danger); font-size:12px; }
+@media(max-width:767px) { .team-evaluation-toggle { min-height:44px; } }

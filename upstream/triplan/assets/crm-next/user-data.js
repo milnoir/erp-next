@@ -21,7 +21,8 @@
   const get=async(kind,id,options={})=>model(await request('read',identity(kind,id),options));
   async function save(kind,id,patch,options={}){const result=await request('save',{...identity(kind,id),patch},{...options,write:true});try{return model(result);}catch(error){throw fail(t('Modification reçue. Relisez la fiche pour confirmer son état.'),{uncertain:true,saved:true,cause:error});}}
   const action=(kind,id,operation,patch,options={})=>request(operation,{...identity(kind,id),patch},{...options,write:true});
-  window.TriplanNextUsers={context,get,save,action,model,
+  // request() also serves an application directory's source (hook usersDirectory) on its own endpoint.
+  window.TriplanNextUsers={context,get,save,action,model,request,
     invite:values=>request('',values,{action:'crm_invite_user',write:true}),
     conflicts:(role,menu)=>request('',{role_id:role==='new'?'new':role,menu_id:menu},{action:'crm_menus_conflicts'}),
     resolveConflict:(key,menu,revision)=>request('',{key,menu_id:menu,revision},{action:'crm_menus_resolve',write:true})};

@@ -73,6 +73,12 @@ final class CrmMenus
         return $url ? (string) $url() : wp_logout_url();
     }
 
+    /** Pages that check their own access (hook menus.open_pages): shown to everyone, and allowed as menu targets. */
+    private static function openPages(): array
+    {
+        return array_merge(['home', 'profile', 'calendar'], Hooks::all('menus.open_pages'));
+    }
+
     /** The application's read-through upgrades of saved menus (hook menus.migrations: version key => callable(&menu)). */
     private static function migrations(): array
     {
@@ -311,7 +317,7 @@ final class CrmMenus
                 } elseif ($type === 'url') {
                     $path=self::path($target);
                     $page=trim((string)parse_url($path,PHP_URL_PATH),'/'); parse_str((string)parse_url($path,PHP_URL_QUERY),$query);
-                    if ($path === '' || (!in_array($page,['home','profile','calendar'],true) && CrmAccess::pagePermission($page,$query) === '')) throw new \InvalidArgumentException('Sélectionnez une page interne du CRM.');
+                    if ($path === '' || (!in_array($page,self::openPages(),true) && CrmAccess::pagePermission($page,$query) === '')) throw new \InvalidArgumentException('Sélectionnez une page interne du CRM.');
                     $target='/CRM'.$path;
                 } elseif ($type === 'action') {
                     if (!in_array($target, array_merge(['logout','toggle-nav','create'],array_map(static fn($key)=>'create:'.$key,array_keys(self::catalogue()))),true)) throw new \InvalidArgumentException('Action inconnue.');
@@ -436,7 +442,7 @@ final class CrmMenus
         $empty=array_fill_keys(array_keys(self::SURFACES),[]); $user=wp_get_current_user();
         if (!CrmAccess::admitted($user)) return $empty;
         $data=self::data(); $menus=[];
-        $open=array_merge(['home','profile','calendar'],Hooks::all('menus.open_pages')); $creation=Hooks::get('menus.creation');
+        $open=self::openPages(); $creation=Hooks::get('menus.creation');
         foreach (CrmRoles::manageable() as $role=>$label) if (in_array($role,(array)$user->roles,true) && CrmAccess::role($role)['allowed']) {
             $id=self::assignment($role,$data); if (isset($data['menus'][$id])) $menus[$id]=$data['menus'][$id];
         }

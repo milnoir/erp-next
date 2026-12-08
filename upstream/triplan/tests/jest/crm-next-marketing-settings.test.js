@@ -77,6 +77,40 @@ describe('marketing settings page',()=>{
     expect(host.textContent).toContain('Seule une personne qui gère les réglages marketing peut reprendre les envois.');
   });
 
+  // Weekly cap (#960): its own part, so a typed value survives the switch.
+  test('the weekly cap is saved on its own and a refused value stays typed with its reason',async()=>{
+    request.mockImplementation(async operation=>state({weekly_cap:2}));
+    await mount();
+    const cap=()=>host.querySelector('[name="weekly_cap"]');
+    expect(host.querySelector('#marketing-cap-title').textContent).toBe('Plafond de sollicitations');
+    expect(host.textContent).toContain('Au plus 2 messages marketing par personne sur 7 jours, email et WhatsApp confondus.');
+    expect(cap().value).toBe('2');
+    cap().value='5';
+    await flip(); // The switch redraws its own part only.
+    expect(cap().value).toBe('5');
+
+    request.mockImplementation(async operation=>{if(operation==='weekly_cap')throw Error('Choisissez un plafond entre 1 et 14 messages par semaine.');return state();});
+    cap().value='20';host.querySelector('[data-cap-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+    expect(request).toHaveBeenLastCalledWith('weekly_cap',expect.any(AbortSignal),{weekly_cap:'20'});
+    expect(host.querySelector('.marketing-cap [role="alert"]').textContent).toContain('entre 1 et 14');
+    expect(cap().value).toBe('20');
+
+    request.mockImplementation(async operation=>state({weekly_cap:3,weekly_cap_at:'2026-12-08T13:00:00+00:00',weekly_cap_by:'Admin Triplan'}));
+    cap().value='3';host.querySelector('[data-cap-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+    expect(notice).toHaveBeenLastCalledWith('Plafond enregistré.');
+    expect(host.textContent).toContain('Au plus 3 messages marketing');
+    expect(host.querySelector('.marketing-cap .marketing-settings-meta').textContent).toMatch(/^Modifié le .+ par Admin Triplan$/);
+    expect(host.querySelector('.marketing-cap [role="alert"]')).toBeNull();
+    expect(document.activeElement).toBe(cap());
+  });
+
+  test('without the settings right the cap is shown, not editable',async()=>{
+    request.mockResolvedValueOnce(state({can_manage:false,weekly_cap:1}));
+    await mount();
+    expect(host.querySelector('[data-cap-form]')).toBeNull();
+    expect(host.textContent).toContain('Au plus 1 message marketing par personne');
+  });
+
   test('a failed first read rejects so the page can offer a retry',async()=>{
     request.mockRejectedValueOnce(Error('Vous n’avez pas accès aux réglages marketing.'));
     controller=window.TriplanNextMarketingSettings.mount(host,{request,confirm,notice});
@@ -160,6 +194,31 @@ describe('marketing settings page',()=>{
       expect(text).toContain('2 envois de secours par le serveur actuel');
       expect(text).toContain('(envois marketing désactivés ou arrêtés)');
       expect(text).not.toContain('Les emails partent par le serveur actuel');
+    });
+
+    test('the events part gives the address to subscribe and what Amazon SES reported',async()=>{
+      const save=jest.fn(async fields=>view({events_topic_arn:fields.events_topic_arn}));
+      request=routes({read:()=>admin(),delivery:()=>view({events_url:'https://staging.triplan.ma/wp-admin/admin-post.php?action=triplan_ses_events'}),delivery_save:save});
+      await mount();
+      const address=form().elements.events_url;
+      expect([address.value,address.readOnly]).toEqual(['https://staging.triplan.ma/wp-admin/admin-post.php?action=triplan_ses_events',true]);
+      expect(host.textContent).not.toContain('Aucun événement reçu');
+
+      type('events_topic_arn','arn:aws:sns:eu-west-3:123456789012:triplan-ses-events');
+      await submit();
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({events_topic_arn:'arn:aws:sns:eu-west-3:123456789012:triplan-ses-events'}));
+      expect(form().elements.events_topic_arn.value).toBe('arn:aws:sns:eu-west-3:123456789012:triplan-ses-events');
+      expect(host.textContent).toContain('Aucun événement reçu pour l’instant.');
+
+      controller.destroy();
+      request=routes({read:()=>admin(),delivery:()=>view({events_topic_arn:'arn:aws:sns:eu-west-3:123456789012:triplan-ses-events',
+        health:{...view().health,subscribed_at:'2026-12-08T09:00:00+00:00'},
+        events:{last_received_at:'2026-12-08T10:00:00+00:00',counts:{delivery:1200,bounce:3,complaint:1,open:410,click:52}}})});
+      await mount();
+      const text=host.querySelector('[data-part="delivery"]').textContent;
+      expect(text).toContain('Abonnement SNS confirmé le');
+      expect(text).toContain('Dernier événement reçu le');
+      expect(text.replace(/\s/g,' ')).toContain('30 derniers jours : 1 200 remis, 3 rebonds, 1 plainte, 410 ouvertures, 52 clics.');
     });
 
     test('a failed load offers a retry',async()=>{

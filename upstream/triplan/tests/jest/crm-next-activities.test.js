@@ -78,9 +78,9 @@ describe('activity record editing',()=>{
   const type=(node,value)=>{node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}));};
   const submit=async section=>{section.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();};
   beforeEach(()=>{
-    sent=[];editable=true;session={error:'',busy:false};for(const name of ['destinations.js','destination-editor.js','activities.js','activity-editor.js'])window.eval(read(name));
+    sent=[];editable=true;session={error:'',busy:false};for(const name of ['product-providers.js','destinations.js','destination-editor.js','activities.js','activity-editor.js'])window.eval(read(name));
     window.structuredClone=value=>JSON.parse(JSON.stringify(value));window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.CrmMediaLibrary={pick:jest.fn(async()=>null)};
-    base=record({canEdit:true,canEditSeo:false,location:'Agafay',duration:'Demi-journée',time:'9h',departures:['Marrakech'],types:['Parapente'],choices:{departures:['Marrakech','Rabat'],types:['Parapente','Karting']},
+    base=record({canEdit:true,canEditSeo:false,canEditProviders:true,location:'Agafay',duration:'Demi-journée',time:'9h',departures:['Marrakech'],types:['Parapente'],choices:{departures:['Marrakech','Rabat'],types:['Parapente','Karting']},
       included:['Encadrement'],highlights:[],excluded:[],description:'<p>Vol</p>',per:'personne',multiActivated:false,qna:[],days:[{title:'Matin',segments:[{activity:'<p>Accueil</p>',images:[]}]}],seo:{}});
     api={saveSection:jest.fn(async(_id,_section,patch)=>({...base,...patch,version:'activity-v2'})),activity:jest.fn(async()=>({...base,providers:[],version:'activity-v1'})),
       providers:jest.fn(async()=>[{id:8101,name:'Test — Transport',group:'Transport',checked:true,mode:'selected',active:true,version:'p1'},{id:8102,name:'Test — Riad',group:'Hébergement',checked:true,mode:'all',active:false,version:'p2'}]),
@@ -88,10 +88,12 @@ describe('activity record editing',()=>{
     callbacks={data:api,guardedAction:jest.fn(async(_id,run)=>run(claims)),confirm:jest.fn(async()=>true),onSaved:jest.fn(),notify:jest.fn(),reconcile:jest.fn(async()=>{}),canEdit:()=>editable,getSession:()=>session};
     document.body.innerHTML=window.PrototypeActivities.render(base);host=document.querySelector('.activity-workspace');controller=window.PrototypeActivities.mount(host,base,callbacks);
   });
-  afterEach(()=>{for(const name of ['PrototypeDestinations','TriplanDestinationEditor','TriplanActivityEditor','CrmMediaLibrary'])delete window[name];});
+  afterEach(()=>{for(const name of ['PrototypeDestinations','TriplanDestinationEditor','TriplanActivityEditor','TriplanNextProductProviders','CrmMediaLibrary'])delete window[name];});
   test('every classic section is editable; SEO only for administrators; a read-only record has no edit control',()=>{
     expect([...host.querySelectorAll('[data-activity-edit]')].map(node=>node.dataset.activityEdit)).toEqual(['identity','offer','options','content','program','faq']);
     expect(host.querySelector('[data-activity-providers]')).not.toBeNull();
+    // The applicability endpoint answers the provider roles only (#644).
+    document.body.innerHTML=window.PrototypeActivities.render({...base,canEditProviders:false});expect(document.querySelector('[data-activity-providers]')).toBeNull();
     document.body.innerHTML=window.PrototypeActivities.render({...base,canEditSeo:true});expect(document.querySelector('[data-activity-edit="seo"]')).not.toBeNull();
     document.body.innerHTML=window.PrototypeActivities.render({...base,readOnly:true});expect(document.querySelector('[data-activity-edit],[data-activity-providers]')).toBeNull();
   });

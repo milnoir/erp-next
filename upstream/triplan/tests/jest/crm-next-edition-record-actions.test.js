@@ -171,6 +171,24 @@ test('a refusal is that member’s result; a lost answer stops and « Reprendre 
   dialog.querySelector('[data-confirm-no]').click();await expect(done).resolves.toBe(true);
 });
 
+test('« Rappel WhatsApp » (#648) shows and sends the chosen member only, with the same signed preview',async()=>{
+  answers.push(reply(RESEND),reply({phase:'accepted',message:'Accepté par WhatsApp.'}));
+  let done=actions.resendEvaluation(91,{notify,member:8});await flush();
+  const dialog=document.querySelector('.crm-confirm');
+  expect(dialog.querySelector('h2').textContent).toBe('Envoyer le rappel WhatsApp ?');
+  expect(dialog.querySelector('.edition-bulk-preview > p').textContent).toBe('1 message à envoyer');
+  expect(lines()).toEqual(['Membre 8+212698765432À envoyer']);
+  await answer('confirm');await expect(done).resolves.toBe(true);
+  expect(sends().map(row=>[row.user_id,row.payload,row.signature])).toEqual([['8',RESEND.payload,'sig-1']]);
+  expect(notify).toHaveBeenLastCalledWith('Rappel WhatsApp : 1 envoi accepté.');
+  // A member who already answered is only listed with the reason.
+  answers.push(reply(RESEND));
+  done=actions.resendEvaluation(91,{notify,member:9});await flush();
+  expect(document.querySelector('.crm-confirm h2').textContent).toBe('Rappel impossible');
+  expect(lines()).toEqual(['Membre 9Sans téléphoneÉvaluation déjà remplie']);
+  await answer('cancel');await expect(done).resolves.toBe(false);expect(sends()).toHaveLength(1);
+});
+
 test('no eligible member shows the exclusions with « Fermer » only; a refused preview surfaces the server message',async()=>{
   answers.push(reply({...RESEND,items:[]}));
   const done=actions.resendEvaluation(91,{notify});await flush();

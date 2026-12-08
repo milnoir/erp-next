@@ -500,7 +500,8 @@ open automatically in the existing record workspace. See [duplication contract](
 In CRM Next, « Renvoyer l’évaluation équipe », « Dupliquer » and « Annuler l’édition » sit in the edition record's
 « Autres actions », and the rooming board is the record's « Rooming » section (#642); see
 [CRM-NEXT-EDITION-ACTIONS.md](CRM-NEXT-EDITION-ACTIONS.md). A destination record's « Autres actions » offers
-« Dupliquer » and, in the trash, « Restaurer »; the destinations list has « Corbeille » and the « Visibilité » selection
+« Exporter PDF », « Dupliquer » and, in the trash, « Restaurer »; its « Prestataires » section has a list button for the
+applicable providers next to the transport budget pen; the destinations list has « Corbeille » and the « Visibilité » selection
 action (#644); see [CRM-NEXT-DESTINATION-ACTIONS.md](CRM-NEXT-DESTINATION-ACTIONS.md).
 
 Saved desktop navigation joins the 44 px primary rail and navy secondary menu into
@@ -552,8 +553,10 @@ use a real aspect-preserving canvas crop, because the renderer does not support
 CSS object-fit. Departures belong with the first-page attributes; Options is
 omitted from the PDF. The authenticated, nonce-checked image endpoint serves only
 the selected destination's registered catalogue images from approved uploads
-hosts, with local-file preference, bounded remote reads and image validation.
-See [PDF verification](releases/2026-10-09-destination-pdf-layout.md).
+hosts, with local-file preference, bounded remote reads and image validation
+(JPEG, PNG, WebP, GIF or AVIF, detected from the file's bytes, never its extension).
+See [PDF verification](releases/2026-10-09-destination-pdf-layout.md) and
+[AVIF photos](releases/2026-12-08-destination-pdf-avif.md).
 The cover thumbnail is square. Programme text stays on the left with square
 photos in a right-hand column; a day's photos accompany its opening text and
 are not duplicated on continuation pages. The WhatsApp footer embeds its brand
@@ -1118,8 +1121,9 @@ width, with compact name/role rows on desktop and 44px touch rows on phones.
 
 ### Contact channels and compact section editing (18 November)
 
-`contact-channels.js/css` owns the shared labeled-channel editor and the Lead's
-canonical contact quick-access block. `Identité` contains demographic identity;
+`contact-channels.js/css` (the CRM Next `contacts` module since #1117) owns the shared labeled-channel editor
+and the linked-contact card; `lead-contact-link.js` makes it the Lead's canonical contact quick-access block
+with Triplan's search, create and relink picker. `Identité` contains demographic identity;
 `Contact` contains phones and emails. Select exactly one WhatsApp phone and one
 communication email per nonempty collection. Empty collections explicitly remove
 the communication target; do not fall back to account or historical lead values.

@@ -132,6 +132,10 @@ class PortablePreviewTest(unittest.TestCase):
         self.assertEqual((status, answer['data']['message']), (405, preview.POST_ONLY))
         if preview.TASK_FIXTURE:
             self.assertTrue(server.api(action='triplan_assignments', operation='config')[1]['success'])
+        if preview.TASK_FIXTURE and preview.CALENDAR_FIXTURE:
+            # The tasks module's source in the agenda (#1116); the application adds none.
+            sources = server.api(action='crm_next_calendar', operation='config')[1]['data']['sources']
+            self.assertEqual(['events', 'tasks'], [source['key'] for source in sources])
 
     def test_a_bundle_with_one_module_loads_only_that_module(self):
         with tempfile.TemporaryDirectory() as folder:

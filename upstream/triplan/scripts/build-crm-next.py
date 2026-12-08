@@ -76,12 +76,17 @@ OWNED.update({'newsletter-page.js', 'newsletter.css'})
 # Contact record duplicates (#637): merge and dissociation.
 OWNED.update({'contact-duplicates.js', 'contact-loyalty.js', 'contact-extras.css'})
 ENTRY_SCRIPTS.update({'contact-duplicates.js', 'contact-loyalty.js'})
+# Contact record consent register (#960), read-only.
+OWNED.add('contact-consent.js')
+ENTRY_SCRIPTS.add('contact-consent.js')
 # « Demandes de blacklist » (#634), loaded on its own page.
 OWNED.update({'blacklist-requests-page.js', 'blacklist-requests.css'})
 # « Doublons clients » (#638), loaded on its own page.
 OWNED.update({'client-duplicates-page.js', 'client-duplicates.css'})
 # Team evaluation form (#647), loaded on its own page only.
 OWNED.update({'team-evaluation.js', 'team-evaluation.css'})
+# « Évaluations équipe » (#648): the office list and records, loaded on their own page only.
+OWNED.update({'team-evaluations-data.js', 'team-evaluations.js', 'team-evaluations-page.js', 'team-evaluations.css'})
 # « Marketing › Réglages » (#959), loaded on its own page only.
 OWNED.update({'marketing-settings.js', 'marketing-settings.css'})
 # Task list and record (#655), loaded on the tasks page only.
@@ -124,6 +129,12 @@ ENTRY_SCRIPTS.update({'hooks.js', 'transport.js', 'host.js'})
 # index.html is the neutral core shell (shell.html) with Triplan's parts below (compose_shell()).
 OWNED.update({'shell.html', 'workspace-host.js', 'task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'menu-host.js'})
 ENTRY_SCRIPTS.update({'workspace-host.js', 'task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'menu-host.js'})
+# Calendar module (#1116): the « Agenda » page, its data and its English dictionary.
+OWNED.update({'calendar-host.js', 'calendar-data.js', 'calendar-page.js', 'calendar-page.css'})
+ENTRY_SCRIPTS.add('calendar-host.js')
+# Contacts module (#1117): the channel card is the module's; Triplan's lead « Contact lié » picker wraps it.
+OWNED.add('lead-contact-link.js')
+ENTRY_SCRIPTS.add('lead-contact-link.js')
 
 
 def _link(name):
@@ -146,11 +157,11 @@ SHELL_AFTER = [
     (_script('records.js'), _script('lead-details.js')),
     (_script('collection-table.js'), _script('workspace.js')),
     (_script('record-actions.js'), _script('live-data.js')),
-    (_script('record-editor.js'), ''.join(map(_script, ['contact-channels.js', 'vendor/mention-cards.js', 'live-rich-editor.js', 'comments.js', 'payments.js']))),
+    (_script('record-editor.js'), ''.join(map(_script, ['contact-channels.js', 'lead-contact-link.js', 'vendor/mention-cards.js', 'live-rich-editor.js', 'comments.js', 'payments.js']))),
     (_script('create-wizards.js'), _script('media-library.js')),
-    (_script('menu-nav.js'), ''.join(map(_script, ['task-center.js', 'lead-coupon.js', 'lead-whatsapp-group.js', 'contact-duplicates.js', 'contact-loyalty.js', 'lead-bulk-actions.js']))),
+    (_script('menu-nav.js'), ''.join(map(_script, ['task-center.js', 'lead-coupon.js', 'lead-whatsapp-group.js', 'contact-duplicates.js', 'contact-loyalty.js', 'contact-consent.js', 'lead-bulk-actions.js']))),
     # The application's entry: the generic modules' kinds and pages, then app.js (docs/crm-next-core.md).
-    (_script('workspace-host.js'), ''.join(map(_script, ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'menu-host.js', 'app.js']))),
+    (_script('workspace-host.js'), ''.join(map(_script, ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'menu-host.js', 'app.js']))),
 ]
 # Triplan's static shell: its menu, heading, leads collection and region labels in place of the neutral ones.
 SHELL_REPLACE = [
@@ -270,6 +281,9 @@ SHARED = {
     'assets/js/admin/prestataire-applicability.js': 'vendor/prestataire-applicability.js',
     'assets/css/admin/prestataires-workspace.css': 'vendor/prestataires-workspace.css',
     'assets/css/admin/prestataire-applicability.css': 'vendor/prestataire-applicability.css',
+    # Destination PDF export (#644): the classic generator and its stylesheet, loaded on first export.
+    'assets/js/admin/destination-expo.js': 'vendor/destination-pdf.js',
+    'assets/css/admin/destination-expo.css': 'vendor/destination-expo.css',
     'assets/argon/js/plugins/chartjs.min.js': 'vendor/chartjs.min.js',
     'assets/js/vendor/table-export/jszip-3.10.2.min.js': 'vendor/table-export/jszip-3.10.2.min.js',
     'assets/js/vendor/table-export/pdfmake-0.3.12.min.js': 'vendor/table-export/pdfmake-0.3.12.min.js',
@@ -291,9 +305,14 @@ def text(source, name):
     result = result.replace("'/assets/fullcalendar/", "'assets/fullcalendar/")
     result = result.replace("'/assets/tinymce'", "'assets/tinymce'")
     result = result.replace('triplan-prototype-', 'triplan-next-')
-    if name.endswith('.css'):
+    if name.endswith('.css') and name != 'destination-expo.css':
         # The staging CRM uses the public website's Inter; legacy sources keep Lato.
         result = re.sub(r"'Lato'|\bLato\b", 'Inter', result)
+    if name == 'destination-expo.css':
+        # The destination PDF keeps the classic Lato (#644), from the plugin's own font files instead of Google Fonts.
+        # The generator copies this stylesheet into its capture frame, so the frame and the page both have it.
+        result = ''.join(f"@font-face {{ font-family:Lato; src:url('../../fonts/lato-{weight}.ttf') format('truetype'); font-style:normal; font-weight:{weight}; font-display:swap; }}\n"
+                         for weight in (400, 700, 900)) + result
     if name == 'edition-editor.js':
         result = result.replace("const styles=['editions-table-editor','confirmations']", "const styles=['edition-editor','confirmations']")
         result = result.replace("'/crm/assets/js/admin/'+src+'.js'", "'vendor/'+src.replace('editions/','').replace('table-editor','edition-editor')+'.js'")

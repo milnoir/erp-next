@@ -1,4 +1,5 @@
 """Exercise only the loopback preview's synthetic in-memory editing contracts."""
+from datetime import date, timedelta
 import importlib.util
 import io
 import json
@@ -42,6 +43,22 @@ class PreviewTest(unittest.TestCase):
         self.assertTrue(result['canCreate'])
         with self.assertRaises(self.preview.PreviewError):
             self.edition_request('triplan_next_destination_collection', operation='save')
+
+    def test_agenda_adds_the_tasks_and_the_accounts_editions_read_only(self):
+        """The agenda's sources in Triplan (#1116): the tasks module's, then « Mes éditions », each opening its page."""
+        config = self.edition_request('crm_next_calendar', operation='config')
+        self.assertEqual(['events', 'tasks', 'editions'], [source['key'] for source in config['sources']])
+        first = date.today().replace(day=1)
+        items = self.edition_request('crm_next_calendar', operation='range', start=first.isoformat(), end=(first + timedelta(days=41)).isoformat(),
+                                     sources='editions')['items']
+        expected = sorted(self.preview.PERSONAL_EDITIONS.values(), key=lambda row: (row['start'], row['title']))
+        self.assertEqual([(f'editions:{row["id"]}', row['start'], row['end'], f'calendar?edition_id={row["id"]}') for row in expected],
+                         [(item['id'], item['start'], item['end'], item['url']) for item in items])
+        self.assertTrue(all(item['allDay'] and not item['editable'] for item in items))
+        tasks = self.edition_request('crm_next_calendar', operation='range', start=first.isoformat(), end=(first + timedelta(days=41)).isoformat(),
+                                     sources='tasks')['items']
+        self.assertTrue(tasks)
+        self.assertTrue(all(item['url'] == 'tasks?task_id=' + item['id'].split(':')[1] and not item['allDay'] for item in tasks))
 
     def test_edition_range_and_presence_read_use_canonical_synthetic_values(self):
         rows = self.edition_request('get_editions_by_date_range', start_date='2026-11-24', end_date='2026-11-24')
@@ -595,6 +612,20 @@ class PreviewTest(unittest.TestCase):
         with self.assertRaises(self.preview.PreviewError):
             self.edition_request('triplan_prestataire_applicability', operation='set', target='activity:4003', provider_id='8102', checked='0', version=riad['version'])
         self.assertIn(8102, [row['id'] for row in self.edition_request('triplan_next_activity', operation='read', id='4003')['activity']['providers']])
+
+    def test_destination_provider_applicability_shares_the_provider_rules(self):
+        # #644: a destination reads and writes the same synthetic provider rules as the activities.
+        destination = self.edition_request('triplan_next_destination', operation='read', id='9002')['destination']
+        self.assertTrue(destination['canEditProviders'])
+        self.assertEqual([row['id'] for row in destination['providers']], [8102])
+        atlas = next(row for row in self.edition_request('triplan_prestataire_applicability', operation='list', target='destination:9002')['rows'] if row['id'] == 8101)
+        self.assertFalse(atlas['checked'])
+        result = self.edition_request('triplan_prestataire_applicability', operation='set', target='destination:9002', provider_id='8101', checked='1', version=atlas['version'])
+        self.assertTrue(result['checked'])
+        self.assertEqual([row['id'] for row in self.edition_request('triplan_next_destination', operation='read', id='9002')['destination']['providers']], [8101, 8102])
+        self.assertIn(8101, [row['id'] for row in self.edition_request('triplan_next_activity', operation='read', id='4001')['activity']['providers']])
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_prestataire_applicability', operation='set', target='destination:9002', provider_id='8101', checked='0', version=atlas['version'])
 
     def test_edition_creation_is_idempotent_and_trash_restore_keeps_existing_record(self):
         destinations = self.edition_request('triplan_creation_lookup', type='edition', search='Atlas')['items']

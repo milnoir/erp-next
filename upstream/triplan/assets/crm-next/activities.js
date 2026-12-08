@@ -48,7 +48,7 @@
   }
   // Record fields each section shows: a draft conflicts only when its own fields changed.
   const sources={identity:['name','shortTitle','location','departures','types','duration','time','image','popularImage','popularTitle'],offer:['pricingMode','unitLabel','price','per','multiActivated'],options:['options'],content:['description','highlights','included','excluded'],program:['days'],faq:['qna'],seo:['seo']};
-  const editable=(record,key)=>record.canEdit===true&&!record.readOnly&&(key==='seo'?record.canEditSeo===true:Boolean(sources[key]||key==='providers'));
+  const editable=(record,key)=>record.canEdit===true&&!record.readOnly&&(key==='seo'?record.canEditSeo===true:key==='providers'?record.canEditProviders===true:Boolean(sources[key]));
   function card(record,key){
     const label=titles[key].toLowerCase(),edit=editable(record,key)?'<button type="button" class="icon-button" '+(key==='providers'?'data-activity-providers':'data-activity-edit="'+key+'"')+' aria-label="Modifier '+esc(label)+'" title="Modifier '+esc(label)+'">'+icon('pen')+'</button>':'';
     return '<section class="card destination-live-section activity-live-section" data-activity-block="'+key+'" data-activity-section="'+key+'"><div class="card-heading"><h3>'+titles[key]+'</h3>'+edit+'</div><div data-activity-body>'+section(record,key)+'</div></section>';
@@ -69,12 +69,11 @@
     // A background read or lease renewal briefly makes the session busy: only a settled session explains itself.
     const lost=()=>!canEdit()&&!callbacks.getSession?.()?.busy;
     const uploading=()=>[...drafts.values()].some(state=>state.editor?.busy?.()||[...panel(state.section)?.querySelectorAll('[data-wys-editor]')||[]].some(node=>window.TriplanRichEditor?.isUploading?.(node)));
-    const busy=()=>writing||uploading()||[...drafts.values()].some(state=>state.loading)||Boolean(providers?.pending||providers?.loading);
+    const busy=()=>writing||uploading()||[...drafts.values()].some(state=>state.loading)||Boolean(providers?.busy());
     const values=state=>state.editor?.values()||{};
     const source=(next,key)=>JSON.stringify((sources[key]||[]).map(name=>next[name]??null));
     const formId=key=>'activity-'+Number(record.id)+'-'+key;
     const changedMessage='Cette section a changé. Votre brouillon est conservé ; annulez pour consulter la nouvelle version.';
-    const fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
     const formMarkup=key=>'<form id="'+formId(key)+'" class="destination-edit-form activity-edit-form" data-rich-scope="activity"><div data-author-host></div><div class="record-edit-state" data-activity-error role="alert" hidden><span></span><button type="button" class="button compact" data-activity-retry hidden>Relire</button></div></form>';
     function toolbar(state){
       const heading=panel(state.section)?.querySelector('.card-heading');if(!heading||heading.querySelector('[data-activity-save]'))return;
@@ -96,7 +95,7 @@
         form.querySelectorAll('input,select,textarea,button').forEach(node=>{node.disabled=node.matches('[data-activity-retry]')?writing||state.loading:Boolean(disabled);});
         form.querySelectorAll('[data-wys-editor]').forEach(node=>node.contentEditable=String(!disabled));window.PrototypeControls?.enhance(form);
       }
-      if(providers){const off=!canEdit()||uncertain||writing;panel('providers')?.querySelectorAll('[data-provider-id]').forEach(node=>{node.disabled=off||Boolean(providers.rows.find(row=>String(row.id)===node.dataset.providerId)?.busy);});}
+      if(providers){providers.lock(!canEdit()||uncertain||writing);const done=panel('providers')?.querySelector('[data-activity-providers-done]');if(done)done.disabled=providers.busy();}
       host.querySelectorAll('[data-activity-edit],[data-activity-providers]').forEach(node=>{node.disabled=writing||uncertain||!canEdit();});
     }
     function sync(next){
@@ -113,7 +112,7 @@
         const open=[...current.querySelectorAll('details')];fresh.querySelectorAll('details').forEach((node,index)=>{if(open[index])node.open=open[index].open;});
         if(current.innerHTML===fresh.innerHTML)continue;
         const focused=current.contains(document.activeElement)?document.activeElement:null;current.replaceChildren(...fresh.childNodes);
-        if(focused?.dataset.activityEdit)current.querySelector('[data-activity-edit]')?.focus({preventScroll:true});
+        if(focused?.matches('[data-activity-edit],[data-activity-providers]'))current.querySelector('[data-activity-edit],[data-activity-providers]')?.focus({preventScroll:true});
       }
       lock();
     }
@@ -166,38 +165,19 @@
       }catch(failure){error(state,failure.message);state.conflict=true;}
       finally{state.loading=false;lock();emit();}
     }
-    // Applicability lives on each provider: every box is written at once, as in the classic editor.
-    function paintProviders(){
-      const element=panel('providers'),list=element?.querySelector('[data-provider-list]');if(!list)return;
-      const focused=list.contains(document.activeElement)?document.activeElement.dataset.providerId:null,query=fold(providers.query);
-      const rows=providers.rows.filter(row=>fold(row.name+' '+row.group).includes(query)),groups=[...new Set(rows.map(row=>row.group))];
-      list.innerHTML=groups.length?groups.map(group=>'<fieldset><legend>'+esc(group)+'</legend>'+rows.filter(row=>row.group===group).map(row=>'<label class="activity-check activity-provider-row"><input class="crm-checkbox" type="checkbox" data-provider-id="'+Number(row.id)+'"'+(row.checked?' checked':'')+'><span><strong>'+esc(row.name)+'</strong><small>'+(row.active===false?'Inactif · ':'')+(row.mode==='all'?(row.checked?'Applicable partout':'Exception pour cette activité'):'Sélection de produits')+'</small></span></label>').join('')+'</fieldset>').join(''):'<span class="destination-empty">Aucun prestataire trouvé.</span>';
-      element.querySelector('[data-provider-count]').textContent=providers.rows.filter(row=>row.checked).length+' applicable(s) sur '+providers.rows.length+'.';
-      if(focused)list.querySelector('[data-provider-id="'+focused+'"]')?.focus();lock();
-    }
-    async function openProviders(){
+    // Applicability lives on each provider: every box is written at once (product-providers.js), as in the classic editor.
+    function openProviders(){
       if(providers||!canEdit()||writing||uncertain)return;
-      providers={rows:[],query:'',pending:0,loading:true,changed:false};const element=panel('providers');
-      element.dispatchEvent(new CustomEvent('workspace-block-reveal',{bubbles:true}));
+      const element=panel('providers');element.dispatchEvent(new CustomEvent('workspace-block-reveal',{bubbles:true}));
       const done=document.createElement('span');done.className='workspace-edit-actions';done.innerHTML='<button type="button" class="icon-button" data-activity-providers-done aria-label="Terminer les prestataires applicables" title="Terminer">'+icon('check')+'</button>';
       element.querySelector('[data-activity-providers]')?.replaceWith(done);
-      element.querySelector('[data-activity-body]').innerHTML='<div class="activity-providers-editor"><p class="field-hint">Chaque case est enregistrée immédiatement sur le prestataire. <span data-provider-count></span></p><label class="field"><span class="sr-only">Rechercher un prestataire</span><input type="search" data-provider-search placeholder="Rechercher un prestataire ou un type…"></label><div class="activity-provider-list" data-provider-list role="group" aria-label="Prestataires"><div class="destination-editor-loading" role="status">Chargement des prestataires…</div></div><p class="activity-provider-status" data-provider-status role="status" aria-live="polite"></p></div>';
-      emit();
-      try{providers.rows=await api.providers(record.id);if(!disposed&&providers){providers.loading=false;paintProviders();element.querySelector('[data-provider-search]')?.focus({preventScroll:true});}}
-      catch(failure){if(!disposed&&providers){providers.loading=false;const status=element.querySelector('[data-provider-status]');status.setAttribute('role','alert');status.textContent=failure.message;element.querySelector('[data-provider-list]').replaceChildren();}}
-      finally{if(!disposed){lock();emit();}}
-    }
-    async function toggleProvider(input){
-      const row=providers?.rows.find(item=>String(item.id)===input.dataset.providerId),status=panel('providers').querySelector('[data-provider-status]');
-      if(!row||row.busy||!canEdit()||uncertain){input.checked=Boolean(row?.checked);return;}
-      const checked=input.checked;row.busy=true;providers.pending++;status.setAttribute('role','status');status.textContent='Enregistrement…';lock();emit();
-      try{Object.assign(row,await api.setProvider(record.id,row,checked));providers.changed=true;status.textContent='Applicabilité enregistrée.';}
-      catch(failure){status.setAttribute('role','alert');status.textContent=failure.message;}
-      finally{row.busy=false;providers.pending--;if(!disposed){paintProviders();emit();}}
+      providers=window.TriplanNextProductProviders.open(element.querySelector('[data-activity-body]'),{load:()=>api.providers(record.id),save:(row,checked)=>api.setProvider(record.id,row,checked),
+        allowed:()=>canEdit()&&!uncertain&&!writing,exception:'Exception pour cette activité',onChange:()=>{if(!disposed){lock();emit();}}});
+      lock();emit();
     }
     async function closeProviders(){
-      if(!providers||providers.pending||providers.loading)return;
-      const changed=providers.changed;providers=null;restore('providers');lock();emit();
+      if(!providers||providers.busy())return;
+      const changed=providers.changed();providers.destroy();providers=null;restore('providers');lock();emit();
       if(!changed)return;
       try{const fresh=await api.activity(record.id);if(disposed)return;await callbacks.onSaved?.(fresh);sync({...fresh,readOnly:false});}
       catch(failure){callbacks.notify?.('Prestataires enregistrés. Relisez l’activité pour voir la liste à jour : '+failure.message);}
@@ -211,10 +191,8 @@
       else if(control.hasAttribute('data-activity-providers'))void openProviders();
       else void closeProviders();
     },{signal:controller.signal});
-    host.addEventListener('change',event=>{if(event.target.matches('[data-provider-id]'))void toggleProvider(event.target);},{signal:controller.signal});
-    host.addEventListener('input',event=>{if(event.target.matches('[data-provider-search]')&&providers){providers.query=event.target.value;paintProviders();}},{signal:controller.signal});
     host.addEventListener('submit',event=>void save(drafts.get(event.target.closest('[data-activity-section]')?.dataset.activitySection),event),{signal:controller.signal});lock();
-    return {sync,hasDraft:()=>drafts.size>0,busy,resume(){for(const state of drafts.values())window.TriplanRichEditor?.init(panel(state.section));lock();},destroy(){if(busy())return false;disposed=true;drafts.forEach(state=>state.editor?.destroy());controller.abort();return true;}};
+    return {sync,hasDraft:()=>drafts.size>0,busy,resume(){for(const state of drafts.values())window.TriplanRichEditor?.init(panel(state.section));lock();},destroy(){if(busy())return false;disposed=true;providers?.destroy();drafts.forEach(state=>state.editor?.destroy());controller.abort();return true;}};
   }
   window.PrototypeActivities={render,mount,rich,sections:Object.keys(titles),titles};
 })();

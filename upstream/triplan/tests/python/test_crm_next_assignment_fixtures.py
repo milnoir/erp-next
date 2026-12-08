@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 import importlib.util
 import json
 from pathlib import Path
@@ -319,6 +320,25 @@ class AssignmentFixturesTest(unittest.TestCase):
         without = dict(created, id='custom_ba9876543210', object_types=['prestataire'])
         with self.assertRaisesRegex(PreviewError, 'Associez un groupe répétable'):
             self.call('type_save', without, request_key='k656-create-0004')
+
+    def test_calendar_items_are_the_tasks_due_in_the_period_canceled_ones_aside(self):
+        """TaskCalendar (#1116): the agenda's « Tâches » source, at each task's due time, linked to the task."""
+        tasks = module.assignment_store(self.stores)['tasks']
+        today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        start, end = (today - timedelta(days=7)).date().isoformat(), (today + timedelta(days=7)).date().isoformat()
+        team = module.calendar_items(start, end, {'scope': 'team'}, self.stores)
+        expected = sorted((task for task in tasks.values() if (today - timedelta(days=7)).timestamp() <= task['due_at'] < (today + timedelta(days=7)).timestamp()
+                           and task['status'] != 'canceled'), key=lambda task: (task['due_at'], task['id']))
+        self.assertEqual([task['id'] for task in expected], [item['id'] for item in team])
+        self.assertTrue(team)
+        first = team[0]
+        self.assertEqual((False, f'tasks?task_id={first["id"]}', datetime.fromtimestamp(tasks[first['id']]['due_at']).strftime('%Y-%m-%dT%H:%M')),
+                         (first['allDay'], first['url'], first['start']))
+        self.assertEqual([['Statut', module.STATUSES[tasks[first['id']]['status']]], ['Priorité', module.PRIORITIES[tasks[first['id']]['priority']]]], first['details'])
+        tasks[first['id']].update(owner_id=8001, creator_id=8001, reviewer_id=0, assignee_ids=[8002], watcher_ids=[])
+        mine = module.calendar_items(start, end, {'scope': 'mine'}, self.stores)
+        self.assertEqual([item['id'] for item in team[1:]], [item['id'] for item in mine])
+        self.assertEqual(len(team), len(module.calendar_items(start, end, {'scope': 'team'}, self.stores)))
 
 
 if __name__ == '__main__':

@@ -6,7 +6,9 @@
   const root=document.querySelector('#newsletter-page'),pane=document.querySelector('.list-pane');if(!root||!pane)return;
   const q=selector=>root.querySelector(selector),esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>',ACTION='triplan_next_newsletter';
-  const STATUSES=[['','Tous les statuts'],['subscribed','Abonnés'],['unsubscribed','Désinscrits']];
+  const STATUSES=[['','Tous les statuts'],['subscribed','Abonnés'],['pending','En attente'],['unsubscribed','Désinscrits']];
+  // « En attente »: signed up on the site, confirmation email not clicked yet (double opt-in, #960).
+  const LABELS={subscribed:'Abonné',pending:'En attente',unsubscribed:'Désinscrit'};
   const SOURCES=[['','Toutes les sources'],['site_footer','Newsletter du site'],['elementor_newsletter','Formulaire newsletter'],['legacy_newsletter','Newsletter historique']];
   const EXPORT_NOTE='L’export contient uniquement les abonnés correspondant aux filtres, sans doublons ni adresses désinscrites.';
   let api,table,initializing,active=false,disposed=false,wide=false,rows=[],request,generation=0,fetching=false,quiet=false,releaseLoading,removeResize,zoom=100;
@@ -25,7 +27,7 @@
   }
   function model(row){
     const id=Number(row?.id);if(!Number.isSafeInteger(id)||id<1)throw Error('Une inscription reçue est invalide.');
-    return {id,email:String(row.email||''),source:String(row.source||''),sourceLabel:String(row.sourceLabel||''),date:String(row.date||''),dateLabel:String(row.dateLabel||''),status:row.status==='unsubscribed'?'unsubscribed':'subscribed'};
+    return {id,email:String(row.email||''),source:String(row.source||''),sourceLabel:String(row.sourceLabel||''),date:String(row.date||''),dateLabel:String(row.dateLabel||''),status:['unsubscribed','pending'].includes(row.status)?row.status:'subscribed'};
   }
   // The « Inscription » column's date filter is the classic « Du » / « Au ».
   const period=filters=>{const value=filters?.date;return value&&typeof value==='object'?{from:String(value.start||''),to:String(value.end||'')}:{from:'',to:''};};
@@ -34,10 +36,10 @@
     if(!Array.isArray(data.data)||!Number.isFinite(Number(data.recordsTotal))||!Number.isFinite(Number(data.recordsFiltered)))throw Error('Nombre d’inscriptions indisponible.');
     return {rows:data.data.map(model),total:Number(data.recordsTotal),filtered:Number(data.recordsFiltered),importing:data.importing===true,exportUrl:String(data.exportUrl||''),filters:data.filters&&typeof data.filters==='object'?data.filters:{},requestPayload:payload};
   }
-  const badge=row=>'<span class="newsletter-status'+(row.status==='unsubscribed'?' is-unsubscribed':'')+'">'+(row.status==='unsubscribed'?'Désinscrit':'Abonné')+'</span>';
+  const badge=row=>'<span class="newsletter-status'+(row.status==='subscribed'?'':' is-'+row.status)+'">'+LABELS[row.status]+'</span>';
   const when=row=>row.dateLabel?'<time datetime="'+esc(row.date.replace(' ','T'))+'">'+esc(row.dateLabel)+'</time>':'—';
   function action(row){
-    if(row.status!=='subscribed')return '<span class="newsletter-muted">Exclu des campagnes</span>';
+    if(row.status==='unsubscribed')return '<span class="newsletter-muted">Exclu des campagnes</span>';
     const busy=pending.has(row.id);
     return '<button type="button" class="button compact soft" data-newsletter-unsubscribe data-id="'+row.id+'" aria-label="'+esc('Désinscrire '+row.email)+'"'+(busy?' disabled aria-busy="true"':'')+'>Désinscrire</button>';
   }
@@ -48,8 +50,8 @@
       column('email','Email',{render:(value,type)=>type==='display'?'<strong class="newsletter-email">'+esc(value)+'</strong>':value||''}),
       column('sourceLabel','Source'),
       column('date','Inscription',{filterable:true,filterConfig:{type:'date-range'},render:(value,type,row)=>type==='display'?when(row):value||''}),
-      column('status','Statut',{render:(value,type,row)=>type==='display'?badge(row):row.status==='unsubscribed'?'Désinscrit':'Abonné'}),
-      column('action','Actions',{className:'newsletter-action-cell',render:(value,type,row)=>type==='display'?action(row):row.status==='subscribed'?'':'Exclu des campagnes'})
+      column('status','Statut',{render:(value,type,row)=>type==='display'?badge(row):LABELS[row.status]}),
+      column('action','Actions',{className:'newsletter-action-cell',render:(value,type,row)=>type==='display'?action(row):row.status==='unsubscribed'?'Exclu des campagnes':''})
     ];
   }
   window.PrototypeSkeleton.shapes.newsletterList=()=>'<div class="skeleton-list">'+Array.from({length:6},()=>'<div class="newsletter-list-row"><div class="skeleton-stack"><span class="skeleton-bar" style="width:64%"></span><span class="skeleton-bar" style="width:48%"></span></div><span class="skeleton-bar skeleton-control" style="width:96px"></span></div>').join('')+'</div>';

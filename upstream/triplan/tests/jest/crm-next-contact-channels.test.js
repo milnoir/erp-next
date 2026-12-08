@@ -1,6 +1,7 @@
 const fs=require('fs');
 const path=require('path');
-const source=fs.readFileSync(path.join(__dirname,'../../assets/crm-next/contact-channels.js'),'utf8');
+// Triplan's contact cards (#1117): the contacts module's card and Triplan's lead « Contact lié » picker around it.
+const source=['contact-channels.js','lead-contact-link.js'].map(name=>fs.readFileSync(path.join(__dirname,'../../assets/crm-next',name),'utf8')).join('\n');
 const flush=async()=>{for(let i=0;i<25;i++)await Promise.resolve();};
 const clone=value=>JSON.parse(JSON.stringify(value));
 let host,record,session,options,controller;
@@ -24,6 +25,7 @@ beforeEach(()=>{
     contactEmails:[{id:'e1',label:'Personnel',email:'a@example.test',primary:true}]};
   session=makeSession(record);options={kind:'contact',getSession:()=>session,notify:jest.fn(),canEdit:()=>true,onChange:jest.fn(),onContactSaved:jest.fn(),confirm:jest.fn(async()=>true)};
   window.TriplanNextData={contact:jest.fn(async()=>clone(record)),searchContacts:jest.fn(),relinkContact:jest.fn(async()=>({contact_id:9}))};
+  window.TriplanNextConfig={phoneCountries:[{code:'+212',country:'Maroc'},{code:'+33',country:'France'}]};
   window.TriplanNextEditor={create:jest.fn(()=>session)};window.TriplanNextFormat={date:value=>value};window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};
   window.eval(source);
 });

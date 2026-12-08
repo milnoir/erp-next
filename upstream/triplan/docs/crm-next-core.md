@@ -12,7 +12,7 @@ The source of truth for the boundary is [`assets/crm-next/core-manifest.json`](.
 | Part | What | Rule |
 |---|---|---|
 | Core | The neutral shell (`shell.html`), the record workspace (`workspace-host.js`), layout, tabs, tables, record editor, presentation helpers, the three host files, shared styles, vendor libraries, fonts and icons | Reaches only core files |
-| Modules | `rich-editor`, `media`, `comments`, `tasks`, `users`, `menus`, `personal-pages`, `dashboards` | Reach the core, their own files and the modules listed in `uses` |
+| Modules | `rich-editor`, `media`, `comments`, `tasks`, `users`, `menus`, `personal-pages`, `dashboards`, `calendar`, `contacts` | Reach the core, their own files and the modules listed in `uses` |
 | Triplan | Everything not listed: `app.js` (Triplan's kinds, pages and workspace part), its parts of `index.html` (in `scripts/build-crm-next.py`), lead list (`workspace.js`), lead/contact data (`live-data.js`), editions, destinations, activities, providers, evaluations, contacts, wishlists, booking forms, field app, payments, loyalty, `triplan.css`, `triplan-mark.svg` | May use anything |
 
 "Reach" means naming a global another file defines (`window.X =`, `globalThis.X ||=`, …) or loading
@@ -107,7 +107,11 @@ The entry file loads after the core and the modules' entry files. It registers, 
    `interacting()`, `busy(key)`, `unsaved()`, `click(target, event)` (`true` when handled) and `actions`
    (`{name: (button, record) => …}` for the application's `data-action` values).
 4. **Hooks** the modules read: `personalPages` (`route()` showing another route as « Mon profil » or
-   « Mon calendrier », `styles: {page: [stylesheets]}`). The dashboards module reads its route pages from its own
+   « Mon calendrier », `styles: {page: [stylesheets]}`); `usersDirectory` (a directory of some users on the
+   application's own route: `{page, list, skip, create, submit, hint, data()}`, where `data()` resolves to a source with
+   `TriplanNextUsers`' contract — `context`, `get`, `save`, `action`, `invite` — and the users page then shows that
+   source's users only: no roles tab, its own filters, table settings and create form; a user with
+   `identity_readonly` edits only « Rôles et accès »; Triplan's « Accompagnateurs », #646). The dashboards module reads its route pages from its own
    configuration (`TriplanNextConfig.dashboards.pages`, #1095).
 5. `CrmNextHost.start()`: `before(page)` draws the navigation and the loading skeleton, the page mounts (else the
    pending page), then `after(name)` configures the row context menu and shows the layout.
@@ -194,7 +198,7 @@ gets the same core and module files in English.
   read the same in each (Jest checks it); a text with two meanings takes a context
   (`t('Identifiant', null, 'numéro')` is a record's ID, plain « Identifiant » a username). Module dictionaries:
   `tasks.js` and `task-types.js` (tasks), `rich-editor.js`, `comments.js`, `media.js`, `dashboards.js`,
-  `personal-pages.js`, `users.js`, `menus.js`.
+  `personal-pages.js`, `users.js`, `menus.js`, `calendar.js`.
 - Not translated by the core: Triplan's own files (`app.js`, `workspace.js` and the Triplan pages stay French),
   server data (record values, statuses, types, role names, menu titles: built-in defaults are translated by the
   server, see below) and TinyMCE's own interface (the rich editor keeps its French pack; only the dialog labels
@@ -236,7 +240,7 @@ gets the same core and module files in English.
 
 ## Public holidays
 
-Calendars (« Mon calendrier », Triplan's editions calendar) draw public holidays with the core engine
+Calendars (« Mon calendrier », « Agenda », Triplan's editions calendar) draw public holidays with the core engine
 `holidays.js` → `window.CrmNextHolidays` (#1047): fixed dates, religious dates computed with the Hijri calendar
 until a confirmed date replaces them, the day labels and the details popover, in the user's language.
 
@@ -411,6 +415,16 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `users.reset_email` | callable(user, link): email array | `CrmPassword::resetEmail()`: a staff member's reset email linking to `/CRM/password` | WordPress's email |
 | `personal.phone_verification` | class with static `ready()`, `pending(user, purpose)`, `request(user, purpose, phone, original)`, `confirm(user, purpose, challenge, code, original)` | `CrmProfile`, `CrmNextPersonal::profile()`: verified phone changes | phone changes refused |
 | `personal.operations` | list of `operation => callable(input): array` | `triplan_next_personal`: the application's own operations (`CrmNextPersonal::authorize()` is public) | none |
+| `calendar.sources` | list of `{key, label, color, icon, items, available?}` | `CrmNextCalendar::sources()`: what « Agenda » shows after the module's events. `key` matches `[a-z][a-z0-9_-]{0,30}` (not `events`), `label` is French (translated by `CrmNextLocale::t()`), `color` `#rrggbb`, `icon` a Font Awesome name; `items(start, end, filters)` answers the items of `[start, end)` (« Y-m-d », end exclusive) with `filters` `{scope: team\|mine, user}`, each `{id, title, start, end?, allDay, url?, color?, details?}` (wall times of the site: « Y-m-d » all day with an exclusive end, « Y-m-d\TH:i » otherwise; `url` a CRM page such as `tasks?task_id=4`; `details` at most eight `[label, value]` pairs); `available()` false hides the source from the user. A source that throws is reported in `failed` and logged | the events only; the `tasks` module adds « Tâches » |
+| `contacts.post_type` | post type | `ContactChannels::postType()`: the contacts' post type (the channels' ACF group, the save's record check) | `crm_next_contact` |
+| `contacts.field_keys` | string | `ContactChannels::schema()`, `boot()`: the ACF key stem (`field_<stem>_phones`, `group_<stem>_channels`) | `crm_next_contact` |
+| `contacts.field_store` | `{get(key, id), update(key, value, id): bool}` | `ContactChannels`: reads and writes the contact's fields | ACF `get_field`/`update_field`, else post meta |
+| `contacts.phone_countries` | callable(): rows with `code` | `ContactChannels::validate()`: the accepted country codes | any `+1` to `+9999` |
+| `contacts.phone_number` | callable(value): string (throws `\InvalidArgumentException`) | `ContactChannels::validate()`: the national number without separators, '' when empty | 9 or 10 digits, a 10-digit number's leading 0 dropped |
+| `contacts.phone_parts` | callable(id): {country_code, phone} | `ContactChannels::read()`: the selected phone as the single fields hold it | `contact_country_code`, and `contact_phone` (or `contact_formatted_phone`) without that code |
+| `contacts.status_taxonomy` | taxonomy | `ContactChannels::begin()`, `rollback()`: the contact's status terms, restored with its fields | none |
+| `contacts.saved_fields` | list of callable(request): meta keys | `ContactChannels::begin()`: the other fields the application's contact save writes, captured for `rollback()` | the channels and `contact_email_verified` |
+| `contacts.email_changed` | list of callable(id), throws on failure | `ContactChannels::commit()`: a new primary address, after the core resets `contact_email_verified` | none |
 | `dashboards.pages` | list of `key => {page, label}` | `CrmNextDashboards`: the dashboards, in order; `page` is the CRM page whose permission guards it (`permission(key)`), `label` its name in the dashboards navigation, shown as given; `TriplanNextConfig.dashboards.pages` | no dashboard |
 | `dashboards.definitions` | callable(key): [{id, title, kind, cols, rows, controls, defaults, options}] | `CrmNextDashboards::definitions()`: a dashboard's blocks; `kind` is `performance`, `metrics`, `chart`, `pipeline` or `upcoming`; `defaults` holds every filter (`range` gives `start` and `end`; both `''` make the period optional, and `options.range.min` limits the calendar) and `options` the choices of its choice controls | no block |
 | `dashboards.filters` | list of `control => callable(value, definition): value` (throws `\InvalidArgumentException`) | `CrmNextDashboards::filters()`: the application's own controls; the module checks `start`/`end` (ISO dates, swapped when reversed; both empty allowed only when the defaults are empty) and the choices of `options` | none: a control without a check must be a choice |
@@ -424,7 +438,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `menus.creation` | class with static `catalogue()`, `types()`, `canCreate(type)` | `CrmMenus`: the « Créer » actions, validated and filtered for the user | no creation actions |
 | `menus.legacy_mobile` | callable(role): {items, create} | `CrmMenus` defaults: a role's former mobile shortcuts, read before the first save | none |
 | `menus.migrations` | list of `version key => callable(&menu)` | `CrmMenus::data()`: read-through upgrades of saved menus, each once | none |
-| `menus.open_pages` | list of pages | `CrmMenus::current()`: pages shown without a module permission, added to `home`, `profile`, `calendar` | none |
+| `menus.open_pages` | list of pages | `CrmMenus::current()` and `validate()`: pages shown without a module permission and accepted as menu targets, added to `home`, `profile`, `calendar` | none |
 | `menus.extend` | list of callable(surfaces, filter, user): surfaces | `CrmMenus::current()`: pages added to saved menus, before the administrator's recovery route | none |
 | `renderer.brand` | `{title, name, homeLabel, team, teamInitial, space, environment}` | `CrmNext::brand()`: shell texts, then the `triplan_crm_next_brand` filter; the sign-in card's title suffix (`team`) and wordmark (`name`) | « CRM Next », no subtitle or environment |
 | `renderer.navigation` | callable(): menu surfaces | `CrmNext::config()` `navigation`, allowed pages and titles (Triplan: `CrmMenus::current()`) | no menu |
@@ -517,6 +531,50 @@ indicators' extra access rule are `TriplanCRM\CrmNextApp\Dashboards`. A project 
 `dashboards.*` hooks; `dashboards.js` still knows the controls `destinations` and `year` by name (their choices come
 from the context lists of the same names) and links an upcoming row to `edition/?edition_id=`.
 
+`calendar` (`CrmNextCalendar`, `CalendarEvents`, #1116, ERP Next phase 6): the « Agenda » page (route `agenda`,
+full width) and the `crm_next_calendar` request. Access is the permission of the CRM page `agenda`
+(`CrmAccess::pagePermission()`); Triplan maps it to `organisation.agenda`, reserved to administrators
+(`access.admin_only`) and in no menu until the owner adds it. The module stores its own events (private post type
+`crm_next_event`: the event as JSON in `_crm_next_event`, its start and end as epochs in `_crm_next_event_start` and
+`_crm_next_event_end` for the period query, the creation key in `_crm_next_event_request`): a title, a period (all
+day or timed, at most a year), a place, notes and attendees among the staff who may open the agenda. Its author or
+an administrator (`manage_options`) changes or deletes it, over the version read (409 otherwise), under a named lock;
+a creation runs once per request key. Other modules and the application add read-only items with the hook
+`calendar.sources`; an item links to its page. The `tasks` module adds « Tâches » (`TaskCalendar`, read from the
+task index by `TaskStore::due()`): the tasks due in the period, canceled ones aside, at their due time; the user's
+own, or every task in an administrator's « Équipe » view, as in the task list; hidden without `organisation.tasks`.
+Triplan adds « Mes éditions » (`TriplanCRM\CrmNextApp\Personal::agendaItems()`): the editions the account is
+assigned to, as in « Mon calendrier », with the trips still under way at the period's start; each opens in
+« Mon calendrier ». The front-end module (`calendar-host.js`, `calendar-data.js`,
+`calendar-page.js`, `calendar-page.css`) draws one FullCalendar grid (month, week or list; « Équipe » or « Les
+miens »; each source shown or hidden; public holidays) with the core calendar styles, and edits an event in the
+shell dialog. FullCalendar (`assets/fullcalendar/`) is a core vendor file since this module: an application that
+uses the calendar or the personal pages copies it with the core. Triplan also needs the classic route file
+`public/pages/agenda.php` (a 404: the classic CRM has no agenda).
+
+`contacts` (`ContactChannels`, #1117, ERP Next phase 6): a contact's labeled phones and e-mail addresses. Two ACF
+repeaters, `contact_phones` (`id`, `label`, `country_code`, `number`, `whatsapp`) and `contact_emails` (`id`, `label`,
+`email`, `primary`), hold at most 20 rows each with one selected row each (the WhatsApp number, the primary address),
+mirrored into the single fields `contact_phone`, `contact_country_code`, `contact_formatted_phone` and
+`contact_email`. `read()` shows a single field the repeaters lack as a selected row without writing, with the
+fingerprint `channels_version`. The application's contact save calls `begin()` (the record's access and type, its lease
+claim `_crm_presence`, the fingerprint, the checked rows, a snapshot of the fields the save may write), then `commit()`
+and, on failure, `rollback()`; a new primary address resets `contact_email_verified`. `boot()` registers the
+repeaters' ACF group. Triplan's post type `contact`, ACF keys `field_triplan_contact_*`, field store, phone catalogue and
+rules, status taxonomy, contact form fields and e-mail ownership mark are `TriplanCRM\CrmNextApp\Contacts`; its contact
+save in `AdminAjaxHandler` and the old class name `TriplanCRM\Support\Contacts\ContactChannels` (an alias) are
+unchanged. The ratchet records the stored flag `whatsapp`. The front-end module's card (`contact-channels.js`,
+`contact-channels.css`; `window.CrmNextContactChannels` with `mount(host, record, options)`, `validate(record)` and
+`rowsView(record)`) shows and edits them in a record. A contact's own card edits them in the open record's session
+(`options.getSession`). A linked card (`options.linked`) shows the contact of another record (`record.contactId`),
+opens that contact's own session through `options.api` (`contact(id)`, with the core record editor's kind `contact`)
+and also edits its first and last names, birthday and gender. `options.openContact(id)` adds « Ouvrir le contact »;
+`options.linked.link(card)` adds « Changer le contact lié », whose picker gets `card.record()`, `locked()`, `dirty()`,
+`dead()` and `run(work)` (the card stays busy during the work and shows its error). New phones take the first of
+`TriplanNextConfig.phoneCountries`. Triplan's `lead-contact-link.js` keeps `window.TriplanContactChannels`: the
+contact's own card, or a lead's « Contact lié » with Triplan's transport and the picker that searches, creates and
+links another contact.
+
 ## Portable tooling
 
 Another CRM Next application (ERP Next) runs the same checks, tests and preview on its own tree (#1096). It copies:
@@ -570,3 +628,17 @@ Triplan keeps its results: the preview with Triplan's application module answers
   (6: the wire key `whatsappReady`, the phone verification messages); the job response keys `lead_ids` and
   `provider_status` (`Jobs/TaskCenter.php`), the notifications column `edition_id` (`TaskStore.php`) and the
   « Destination » icon label (`TaskTypes.php`, stored task types may use it).
+
+
+### Application workspace sections
+
+A project can register `CrmNextHooks.provide('workspaceLayout', kind => layout)` before
+opening a record. Return `{anchor: '.school-details', blocks: [['identity', '[data-school-block="identity"]']]}`
+for its own kind, or `undefined` to keep the built-in definition. The anchor wraps only
+the registered sections: the controller moves those live nodes into its responsive grid
+and removes the empty anchor. Keep record identity outside it. Block names are stable
+preference keys; register the same names with PHP `preferences.sections`.
+
+The existing section controller owns accordion state, fullscreen/restore, keyboard handling,
+motion and draft-preserving DOM moves. A project provides its content and inline editors;
+it must not copy the section controller or impersonate a Triplan record kind.

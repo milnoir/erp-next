@@ -59,7 +59,8 @@ final class Access
         Hooks::provide('access.permission_keys', [\TriplanCRM\Support\Admin\CrmMenu::class, 'permissions']);
         Hooks::provide('access.menu_tree', [\TriplanCRM\Support\Admin\CrmMenu::class, 'all']);
         Hooks::provide('access.default_permissions', [self::class, 'defaultPermissions']);
-        Hooks::add('access.admin_only', 'configuration.task-types', 'configuration.menu-builder');
+        // « Agenda » (calendar module, #1116) stays reserved to administrators until the owner adds it to menus.
+        Hooks::add('access.admin_only', 'configuration.task-types', 'configuration.menu-builder', 'organisation.agenda');
         Hooks::provide('access.page_permission', [self::class, 'pagePermission']);
         Hooks::provide('access.menu_page_permissions', [self::class, 'menuPagePermissions']);
         Hooks::provide('access.denied_path', [self::class, 'deniedPath']);
@@ -140,7 +141,7 @@ final class Access
         }
         if ($page === 'commerce') return 'commerce.commerce-' . (string) ($query['tab'] ?? 'overview');
         if ($page === 'docs') return isset($query['doc']) ? 'docs.' . $query['doc'] : 'docs';
-        if (in_array($page, ['editions', 'activities', 'destination', 'travel-promotions', 'prestataires'], true)) return 'organisation.' . $page;
+        if (in_array($page, ['editions', 'activities', 'destination', 'travel-promotions', 'prestataires', 'agenda'], true)) return 'organisation.' . $page;
         return CrmAccess::treePermission($page);
     }
 

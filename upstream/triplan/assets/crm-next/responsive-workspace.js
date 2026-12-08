@@ -16,7 +16,7 @@
       ['overview','[data-contact-block="overview"],.contact-grid > .detail-column:last-child > .card:first-child'],
       ['notes','[data-contact-block="notes"],.contact-grid > .detail-column:first-child > .card:last-child'],
       ['segment','[data-contact-block="segment"],.contact-grid > .detail-column:last-child > .card:nth-child(2)'],
-      ['history','[data-contact-block="history"],.contact-grid + .card'], ['wallet','[data-contact-block="wallet"]'], ['duplicates','[data-contact-block="duplicates"]'], ['comments','[data-next-comments]']
+      ['history','[data-contact-block="history"],.contact-grid + .card'], ['consents','[data-contact-block="consents"]'], ['wallet','[data-contact-block="wallet"]'], ['duplicates','[data-contact-block="duplicates"]'], ['comments','[data-next-comments]']
     ],
     edition: ['details','private','pricing','team','transport','hebergement','guide','communication','form','notes','appels','programme','encaissements','activites','depenses','bilan','travelers','rooming','comments']
       .map(name=>[name,`.edition-details > [data-edition-block="${name}"]`]),
@@ -178,13 +178,16 @@
   function detach() { cleanup(); cleanup = () => {}; }
   function attach(host,{kind,recordKey}) {
     detach();
-    if (!definitions[kind]) return;
+    // Applications can register their own record sections without copying this controller.
+    const layout=window.CrmNextHooks?.get('workspaceLayout')?.(kind);
+    const definition=layout?.blocks||definitions[kind];
+    if (!definition) return;
     // Moving blocks blurs a focused control (a module the record just put back); it gets focus again below.
     const active=document.activeElement;
     const existing=host.querySelector('.responsive-record-grid[data-kind="'+kind+'"]');
-    const anchor = host.querySelector({lead:'.lead-details',contact:'.contact-grid',edition:'.edition-details',destination:'.destination-details',activity:'.activity-details',provider:'.provider-details',evaluation:'.evaluation-details',user:'.user-details',role:'.user-details',task:'.task-details','task-type':'.task-type-details'}[kind]);
+    const anchor = host.querySelector(layout?.anchor||{lead:'.lead-details',contact:'.contact-grid',edition:'.edition-details',destination:'.destination-details',activity:'.activity-details',provider:'.provider-details',evaluation:'.evaluation-details',user:'.user-details',role:'.user-details',task:'.task-details','task-type':'.task-type-details'}[kind]);
     if (!anchor&&!existing) return;
-    const blocks = definitions[kind].map(([name,selector]) => ({name,node:existing?.querySelector(':scope > [data-workspace-block="'+name+'"]')||(selector.startsWith('[data-contact-block=')&&host.querySelector(selector.split(',')[0]))||host.querySelector(selector)})).filter(block=>block.node);
+    const blocks = definition.map(([name,selector]) => ({name,node:existing?.querySelector(':scope > [data-workspace-block="'+name+'"]')||(selector.startsWith('[data-contact-block=')&&host.querySelector(selector.split(',')[0]))||host.querySelector(selector)})).filter(block=>block.node);
     const grid = existing||document.createElement('div'); grid.className='responsive-record-grid'; grid.dataset.kind=kind;
     if(!existing){anchor.before(grid);for (const {name,node} of blocks) { node.dataset.workspaceBlock=name;grid.append(node); }anchor.remove();}
     const sections=sectionControls(host,grid,blocks,recordKey,kind);

@@ -4,8 +4,8 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
   const titles={identity:'Identité',offer:'Offre et tarifs',classification:'Classement',logistics:'Départs et activités',content:'Contenu',program:'Programme',lists:'Informations pratiques',faq:'Questions fréquentes',providers:'Prestataires',field:'Terrain',editions:'Éditions',form:'Formulaire de réservation'};
-  const fields={identity:{name:'Titre',shortTitle:'Titre court',weekendTitle:'Titre week-end',color:'Couleur',accommodation:'Hébergement',pension:'Pension',imageId:'Image principale',weekendImageId:'Image week-end',imageCrop:'Cadrage principal',weekendImageCrop:'Cadrage week-end'},content:{description:'Description courte',shortDescription:'Description expo / PDF',notes:'Notes internes'},logistics:{departures:'Lieux de départ',activities:'Activités'},lists:{highlights:'Points forts',included:'Inclus',excluded:'Exclus',checklist:'À emporter',goodToKnow:'Bon à savoir'},program:{days:'Programme'},classification:{categoryId:'Catégorie',levelId:'Niveau',tagIds:'Étiquettes',difficulty:'Difficulté'},faq:{qna:'Questions'},offer:{price:'Prix',duration:'Durée',advanceOverride:'Avance',singleOverride:'Single',departureTime:'Départ',paymentConfig:'Paiement'},providers:{transportBudget:'Budget transport'},field:{fieldProgramme:'Programme terrain',fieldActivities:'Activités et tarifs',fieldKit:'Matériel accompagnateur',fieldWelcome:'Message de bienvenue WhatsApp'}};
-  // Applicability is read-only here: the Prestataires pen edits only the transport budget (#890).
+  const fields={identity:{name:'Titre',shortTitle:'Titre court',weekendTitle:'Titre week-end',color:'Couleur',accommodation:'Hébergement',pension:'Pension',imageId:'Image principale',weekendImageId:'Image week-end',imageCrop:'Cadrage principal',weekendImageCrop:'Cadrage week-end'},content:{description:'Description courte',shortDescription:'Description expo / PDF',notes:'Notes internes'},logistics:{departures:'Lieux de départ',activities:'Activités'},lists:{highlights:'Points forts',included:'Inclus',excluded:'Exclus',checklist:'À emporter',goodToKnow:'Bon à savoir'},program:{days:'Programme'},classification:{categoryId:'Catégorie',levelId:'Niveau',tagIds:'Étiquettes',difficulty:'Difficulté'},faq:{qna:'Questions'},offer:{price:'Prix',duration:'Durée',advanceOverride:'Avance',singleOverride:'Single',departureTime:'Départ',paymentConfig:'Paiement'},providers:{transportBudget:'Budget transport'},field:{fieldProgramme:'Programme terrain',fieldActivities:'Activités et tarifs',fieldContacts:'Contacts importants',fieldKit:'Matériel accompagnateur',fieldWelcome:'Message de bienvenue WhatsApp'}};
+  // The Prestataires pen edits the transport budget (#890); applicability has its own button (#644, product-providers.js).
   const subject=key=>key==='providers'?'le budget transport':titles[key].toLowerCase();
   const listFields=new Set(['departures','activities','highlights','included','excluded','checklist']);
   const richFields=new Set(['description','shortDescription','notes']);
@@ -56,7 +56,11 @@
         +(maps?'<a class="icon-button" href="'+esc(maps)+'" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir dans Maps : '+esc(step.etape)+' (nouvel onglet)" title="Ouvrir dans Maps">'+icon('map-location-dot')+'</a>':'')+'</li>';
     }).join('')+'</ol></section>').join('')+'</div>';
   }
-  const fieldActivities=rows=>rows?.length?'<ul class="destination-read-list destination-field-activities">'+rows.map(row=>'<li>'+esc(row.nom)+' · vente '+money(row.prix)+' · achat '+money(row.prix_achat)+'</li>').join('')+'</ul>':'<span class="destination-empty">Aucune activité</span>';
+  // Each activity names the provider who runs it, when one is linked (2026-12-08).
+  const fieldActivities=(rows,providers)=>rows?.length?'<ul class="destination-read-list destination-field-activities">'+rows.map(row=>{const provider=(providers||[]).find(item=>String(item.id)===String(row.prestataire_id??''));return '<li>'+esc(row.nom)+' · vente '+money(row.prix)+' · achat '+money(row.prix_achat)+(provider?' · '+icon('handshake')+' '+esc(provider.label):'')+'</li>';}).join('')+'</ul>':'<span class="destination-empty">Aucune activité</span>';
+  // « Contacts importants » (2026-12-08): police, gendarmerie, emergencies, with a call link.
+  const telHref=value=>'tel:'+String(value||'').replace(/[^\d+]/g,'');
+  const fieldContacts=rows=>rows?.length?'<ul class="destination-read-list destination-field-contacts">'+rows.map(row=>'<li><strong>'+esc(row.nom)+'</strong> · <a href="'+esc(telHref(row.telephone))+'">'+esc(row.telephone)+'</a>'+(row.note?' · '+esc(row.note):'')+'</li>').join('')+'</ul>':'<span class="destination-empty">Aucun contact</span>';
   // The « Terrain » editor reuses the edition « Programme terrain » step editor, loaded on first use.
   let programmeScript=null;
   function programmeEditor(){
@@ -82,14 +86,14 @@
       case 'faq':return (record.qna?.length?record.qna.map(row=>'<details class="destination-program-day"><summary>'+esc(row.question||'Question')+'</summary><div class="destination-rich-read">'+rich(row.answer)+'</div></details>').join(''):'<span class="destination-empty">Aucune question</span>')+(record.customOptions?.length?facts(record.customOptions.map(row=>[row.label,list(row.options)])):'');
       case 'providers':return providers(record)+transportBudget(record);
       // Field mode (#1057): the programme template, the activity catalogue, the destination's items on top of the common kit, and its WhatsApp welcome.
-      case 'field':return '<dl class="identity-read workspace-facts destination-practical-facts">'+definition('Programme terrain',fieldProgramme(record.fieldProgramme))+definition('Activités et tarifs',fieldActivities(record.fieldActivities))+definition('Matériel accompagnateur',list(record.fieldKit))+definition('Message de bienvenue WhatsApp',record.fieldWelcome?'<span class="destination-welcome-read">'+esc(record.fieldWelcome)+'</span>':'<span class="destination-empty">Non renseigné</span>')+'</dl>';
+      case 'field':return '<dl class="identity-read workspace-facts destination-practical-facts">'+definition('Programme terrain',fieldProgramme(record.fieldProgramme))+definition('Activités et tarifs',fieldActivities(record.fieldActivities,record.fieldProviders))+definition('Contacts importants',fieldContacts(record.fieldContacts))+definition('Matériel accompagnateur',list(record.fieldKit))+definition('Message de bienvenue WhatsApp',record.fieldWelcome?'<span class="destination-welcome-read">'+esc(record.fieldWelcome)+'</span>':'<span class="destination-empty">Non renseigné</span>')+'</dl>';
       case 'editions':return record.editions?.length?'<div class="destination-editions" aria-label="Éditions disponibles">'+record.editions.map(row=>'<button type="button" data-edition="'+Number(row.id)+'"><span>'+esc(window.TriplanNextFormat?.date(row.date)||row.date)+'</span><span class="count" aria-label="Places disponibles">'+shown(row.available)+'</span>'+icon('arrow-up-right-from-square')+'</button>').join('')+'</div>':'<span class="destination-empty">Aucune édition disponible</span>';
       case 'form':return '<div data-destination-preview><div class="destination-editor-loading" role="status">Chargement de l’aperçu…</div></div>';
       default:return '';
     }
   }
   const programTools=()=>'<button type="button" class="icon-button" data-program-expand-all aria-label="Déplier tout le programme" title="Tout déplier">'+icon('angles-down')+'</button><button type="button" class="icon-button" data-program-collapse-all aria-label="Replier tout le programme" title="Tout replier">'+icon('angles-up')+'</button>';
-  function card(record,key){const editable=Boolean(fields[key])&&record.canEdit&&!record.readOnly;return '<section class="card destination-live-section" data-destination-block="'+key+'" data-destination-section="'+key+'"><div class="card-heading"><h3>'+titles[key]+'</h3>'+(key==='program'?programTools():key==='form'?(window.TriplanDestinationPreview?.controls()||''):'')+(key==='form'?'<button type="button" class="icon-button" data-action="destination-form" aria-label="Modifier le formulaire de réservation" title="Modifier le formulaire de réservation"'+(!record.canEdit||record.readOnly?' disabled':'')+'>'+icon('pen')+'</button>':'')+(editable?'<button type="button" class="icon-button" data-destination-edit="'+key+'" aria-label="Modifier '+subject(key)+'" title="Modifier '+subject(key)+'">'+icon('pen')+'</button>':'')+'</div><div data-destination-body>'+section(record,key)+'</div></section>';}
+  function card(record,key){const editable=Boolean(fields[key])&&record.canEdit&&!record.readOnly;return '<section class="card destination-live-section" data-destination-block="'+key+'" data-destination-section="'+key+'"><div class="card-heading"><h3>'+titles[key]+'</h3>'+(key==='program'?programTools():key==='form'?(window.TriplanDestinationPreview?.controls()||''):'')+(key==='form'?'<button type="button" class="icon-button" data-action="destination-form" aria-label="Modifier le formulaire de réservation" title="Modifier le formulaire de réservation"'+(!record.canEdit||record.readOnly?' disabled':'')+'>'+icon('pen')+'</button>':'')+(key==='providers'&&record.canEditProviders&&record.canEdit&&!record.readOnly?'<button type="button" class="icon-button" data-destination-providers aria-label="Modifier les prestataires applicables" title="Modifier les prestataires applicables">'+icon('list-check')+'</button>':'')+(editable?'<button type="button" class="icon-button" data-destination-edit="'+key+'" aria-label="Modifier '+subject(key)+'" title="Modifier '+subject(key)+'">'+icon('pen')+'</button>':'')+'</div><div data-destination-body>'+section(record,key)+'</div></section>';}
   function render(record){
     const status={publish:'Publique',private:'Privée',draft:'Brouillon',trash:'Corbeille'}[record.status]||record.status||'Statut non renseigné';
     const preview=safeUrl(record.previewUrl),previewButton=preview?'<a class="icon-button" href="'+esc(preview)+'" target="_blank" rel="noopener noreferrer" aria-label="Aperçu de la destination sur le site" title="Aperçu sur le site">'+icon('arrow-up-right-from-square')+'</a>':'';
@@ -99,7 +103,7 @@
     return '<div class="destination-workspace" data-destination-workspace="'+Number(record.id)+'" data-rich-record-id="'+Number(record.id)+'"><section class="card destination-identity"><div class="identity-top"><span class="avatar">'+icon('map-location-dot')+'</span><div class="identity-title"><div class="identity-name"><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2><span class="badge">'+esc(status)+'</span></div></div><div class="identity-actions">'+previewButton+'<span class="record-id">N° '+Number(record.id)+'<button type="button" class="copy-id" data-record-copy-id="'+Number(record.id)+'" aria-label="Copier le numéro de la destination">'+icon('copy')+'</button></span></div></div>'+stats+'<div class="record-edit-state" data-publication-error role="alert" hidden><span></span><button type="button" class="button compact" data-destination-reload hidden>Relire</button></div></section><div class="destination-details destination-live-sections">'+Object.keys(titles).map(key=>card(record,key)).join('')+'</div></div>';
   }
   function mount(host,initial,callbacks={}){
-    let record=initial,writing=false,uncertain=false,disposed=false;
+    let record=initial,writing=false,uncertain=false,disposed=false,providers=null;
     const drafts=new Map(),controller=new AbortController(),api=callbacks.data||window.TriplanNextDestinations;
     const previewController=window.TriplanDestinationPreview?.mount(host,record,{data:api});
     const photoController=window.CrmDestinationPhotos?.attach(host,record,{data:api});
@@ -107,7 +111,7 @@
     const editable=()=>record.canEdit===true&&(callbacks.canEdit?callbacks.canEdit():!record.readOnly);
     const panel=key=>host.querySelector('[data-destination-section="'+key+'"]');
     const uploading=()=>[...drafts.values()].some(state=>state.editor?.busy?.()||[...panel(state.section)?.querySelectorAll('[data-wys-editor]')||[]].some(node=>window.TriplanRichEditor?.isUploading?.(node)));
-    const busy=()=>writing||uploading()||[...drafts.values()].some(state=>state.loading);
+    const busy=()=>writing||uploading()||[...drafts.values()].some(state=>state.loading)||Boolean(providers?.busy());
     const values=state=>state.editor?.values()||{};
     const source=(next,key)=>JSON.stringify(Object.fromEntries([...Object.keys(fields[key]||{}),...(key==='identity'?['image','weekendImage']:key==='offer'?['payment','paymentOverride','paymentInherited','advanceInherited','singleInherited']:[])].map(name=>[name,next[name]??null])));
     const formId=key=>'destination-'+Number(record.id)+'-'+key;
@@ -116,7 +120,7 @@
       const heading=panel(state.section)?.querySelector('.card-heading');if(!heading||heading.querySelector('[data-destination-save]'))return;
       const edit=heading.querySelector('[data-destination-edit]'),wrap=document.createElement('span');wrap.className='workspace-edit-actions';
       wrap.innerHTML='<button type="submit" form="'+formId(state.section)+'" class="icon-button" data-destination-save aria-label="Enregistrer '+subject(state.section)+'" title="Enregistrer">'+icon('check')+'</button><button type="button" class="icon-button" data-destination-cancel aria-label="Annuler '+subject(state.section)+'" title="Annuler">'+icon('xmark')+'</button>';
-      if(edit)edit.replaceWith(wrap);else heading.append(wrap);
+      if(edit)edit.replaceWith(wrap);else heading.append(wrap);heading.querySelector('[data-destination-providers]')?.remove();
     }
     function error(state,message,retry=false){const node=state?panel(state.section)?.querySelector('[data-destination-error]'):host.querySelector('[data-publication-error]');if(node){node.hidden=false;node.querySelector('span').textContent=message;node.querySelector('[data-destination-retry],[data-destination-reload]').hidden=!retry;}}
     function lock(){
@@ -132,6 +136,8 @@
       }
       const publication=host.querySelector('[data-destination-publication]');if(publication)publication.disabled=writing||uncertain||!editable()||record.canPublish!==true;
       const formEditor=host.querySelector('[data-action="destination-form"]');if(formEditor)formEditor.disabled=writing||uncertain||!editable();
+      const applicability=host.querySelector('[data-destination-providers]');if(applicability)applicability.disabled=writing||uncertain||!editable();
+      if(providers){providers.lock(!editable()||uncertain||writing);const done=panel('providers')?.querySelector('[data-destination-providers-done]');if(done)done.disabled=providers.busy();}
     }
     function sync(next){
       record=next;
@@ -142,15 +148,18 @@
       }
       const template=document.createElement('template');template.innerHTML=render({...record,readOnly:!editable()});
       for(const selector of ['.destination-identity',...Object.keys(titles).map(key=>'[data-destination-block="'+key+'"]')]){
-        const current=host.querySelector(selector),fresh=template.content.querySelector(selector);if(!current||!fresh||drafts.has(current.dataset.destinationBlock))continue;
+        const current=host.querySelector(selector),fresh=template.content.querySelector(selector);if(!current||!fresh||drafts.has(current.dataset.destinationBlock)||providers&&current.dataset.destinationBlock==='providers')continue;
         if(current.dataset.destinationBlock==='form'&&current.querySelector('iframe')||uncertain&&current.classList.contains('destination-identity'))continue;
         const currentDetails=[...current.querySelectorAll('details')];fresh.querySelectorAll('details').forEach((node,index)=>{if(currentDetails[index])node.open=currentDetails[index].open;});
-        if(current.innerHTML===fresh.innerHTML)continue;const focused=current.contains(document.activeElement)?document.activeElement:null,key=focused?.dataset.destinationEdit;current.replaceChildren(...fresh.childNodes);if(key)current.querySelector('[data-destination-edit="'+key+'"]')?.focus({preventScroll:true});
+        if(current.innerHTML===fresh.innerHTML)continue;const focused=current.contains(document.activeElement)?document.activeElement:null,key=focused?.dataset.destinationEdit;current.replaceChildren(...fresh.childNodes);if(key)current.querySelector('[data-destination-edit="'+key+'"]')?.focus({preventScroll:true});else if(focused?.hasAttribute('data-destination-providers'))current.querySelector('[data-destination-providers]')?.focus({preventScroll:true});
       }lock();previewController?.sync(record);photoController?.sync(record);
     }
+    function restore(key,focus='[data-destination-edit]'){
+      const element=panel(key);if(!element)return;
+      window.PrototypeControls?.release(element);const template=document.createElement('template');template.innerHTML=card({...record,readOnly:!editable()},key);element.replaceChildren(...template.content.firstElementChild.childNodes);element.querySelector(focus)?.focus({preventScroll:true});
+    }
     function finish(state){
-      const element=panel(state.section);state.editor?.destroy();drafts.delete(state.section);
-      if(element){window.PrototypeControls?.release(element);const template=document.createElement('template');template.innerHTML=card({...record,readOnly:!editable()},state.section);element.replaceChildren(...template.content.firstElementChild.childNodes);element.querySelector('[data-destination-edit]')?.focus({preventScroll:true});}
+      state.editor?.destroy();drafts.delete(state.section);restore(state.section);
       if(uncertain&&!drafts.size)error(null,'Relisez la destination avant toute nouvelle modification.',true);photoController?.sync(record);lock();emit();
     }
     async function cancel(state){
@@ -183,7 +192,7 @@
       }catch(failure){error(state,failure.message,true);uncertain=true;}finally{writing=false;lock();emit();}
     }
     async function startSection(key,photoVariant){
-      if(!fields[key]||drafts.has(key)||!editable()||writing||uncertain)return;
+      if(!fields[key]||drafts.has(key)||key==='providers'&&providers||!editable()||writing||uncertain)return;
       const state={section:key,version:record.version,source:source(record,key),original:{},loading:true,conflict:false};drafts.set(key,state);toolbar(state);lock();emit();
       const element=panel(key);element.dispatchEvent(new CustomEvent('workspace-block-reveal',{bubbles:true}));element.querySelector('[data-destination-body]').innerHTML='<div class="destination-editor-loading" role="status">Chargement…</div>';if(key==='photos')photoController?.sync(record);
       try{
@@ -196,6 +205,26 @@
         if(photoVariant)element.querySelector('[data-photo-change="'+photoVariant+'"]')?.click();
       }catch(failure){if(!disposed&&drafts.get(key)===state){element.querySelector('[data-destination-body]').innerHTML=formMarkup(key);error(state,failure.message);state.conflict=true;}}
       finally{state.loading=false;lock();emit();}
+    }
+    // #644: applicability lives on each provider; every box is written at once (product-providers.js), as in the classic editor.
+    // The transport budget stays readable below the list.
+    function openProviders(){
+      if(providers||drafts.has('providers')||!editable()||writing||uncertain)return;
+      const element=panel('providers');if(!element)return;element.dispatchEvent(new CustomEvent('workspace-block-reveal',{bubbles:true}));
+      const heading=element.querySelector('.card-heading'),done=document.createElement('span');done.className='workspace-edit-actions';
+      done.innerHTML='<button type="button" class="icon-button" data-destination-providers-done aria-label="Terminer les prestataires applicables" title="Terminer">'+icon('check')+'</button>';
+      heading.querySelector('[data-destination-edit]')?.remove();heading.querySelector('[data-destination-providers]')?.replaceWith(done);
+      const body=element.querySelector('[data-destination-body]');body.innerHTML='<div data-destination-provider-editor></div>'+transportBudget(record);
+      providers=window.TriplanNextProductProviders.open(body.firstElementChild,{load:()=>api.providers(record.id),save:(row,checked)=>api.setProvider(record.id,row,checked),
+        allowed:()=>editable()&&!uncertain&&!writing,exception:'Exception pour cette destination',onChange:()=>{if(!disposed){lock();emit();}}});
+      lock();emit();
+    }
+    async function closeProviders(){
+      if(!providers||providers.busy())return;
+      const changed=providers.changed();providers.destroy();providers=null;restore('providers','[data-destination-providers]');lock();emit();
+      if(!changed)return;
+      try{const fresh=await api.destination(record.id);if(disposed)return;await callbacks.onSaved?.(fresh);sync({...fresh,readOnly:false});}
+      catch(failure){callbacks.notify?.('Prestataires enregistrés. Relisez la destination pour voir la liste à jour : '+failure.message);}
     }
     async function manageCatalogue(state,kind,item){
       if(!window.TriplanDestinationCatalogues?.open)throw Error('La gestion des choix globaux est indisponible.');
@@ -213,17 +242,19 @@
       finally{writing=false;if(!disposed){lock();emit();}}
     }
     host.addEventListener('click',event=>{
-      const control=event.target.closest('[data-destination-photo-edit],[data-destination-edit],[data-destination-cancel],[data-destination-retry],[data-destination-reload],[data-program-expand-all],[data-program-collapse-all]');if(!control||control.disabled)return;
+      const control=event.target.closest('[data-destination-photo-edit],[data-destination-edit],[data-destination-cancel],[data-destination-retry],[data-destination-reload],[data-destination-providers],[data-destination-providers-done],[data-program-expand-all],[data-program-collapse-all]');if(!control||control.disabled)return;
       event.preventDefault();const key=control.closest('[data-destination-section]')?.dataset.destinationSection,state=drafts.get(key);
       if(control.hasAttribute('data-destination-photo-edit'))void startSection('identity',control.dataset.destinationPhotoEdit);
       else if(control.hasAttribute('data-destination-edit'))void startSection(control.dataset.destinationEdit);
       else if(control.hasAttribute('data-destination-cancel'))void cancel(state);
       else if(control.hasAttribute('data-destination-retry')||control.hasAttribute('data-destination-reload'))void retry(state);
+      else if(control.hasAttribute('data-destination-providers'))openProviders();
+      else if(control.hasAttribute('data-destination-providers-done'))void closeProviders();
       else panel('program').querySelectorAll('[data-destination-body] details').forEach(node=>node.open=control.hasAttribute('data-program-expand-all'));
     },{signal:controller.signal});
     host.addEventListener('change',event=>{if(event.target.matches('[data-destination-publication]'))void publication(event.target);},{signal:controller.signal});
     host.addEventListener('submit',event=>void save(drafts.get(event.target.closest('[data-destination-section]')?.dataset.destinationSection),event),{signal:controller.signal});lock();
-    return {sync,hasDraft:()=>drafts.size>0,busy,resume(){previewController?.resume();photoController?.sync(record);for(const state of drafts.values())window.TriplanRichEditor?.init(panel(state.section));lock();},destroy(){if(busy())return false;disposed=true;previewController?.destroy();photoController?.destroy();drafts.forEach(state=>state.editor?.destroy());controller.abort();return true;}};
+    return {sync,hasDraft:()=>drafts.size>0,busy,resume(){previewController?.resume();photoController?.sync(record);for(const state of drafts.values())window.TriplanRichEditor?.init(panel(state.section));lock();},destroy(){if(busy())return false;disposed=true;providers?.destroy();previewController?.destroy();photoController?.destroy();drafts.forEach(state=>state.editor?.destroy());controller.abort();return true;}};
   }
   window.PrototypeDestinations={render,mount,rich,providers};
   // #644: « Dupliquer la destination », as the classic dialog (assets/js/admin/creation/panels.js): a new title and

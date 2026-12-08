@@ -35,7 +35,7 @@ beforeEach(()=>{
   const append=document.head.append.bind(document.head);jest.spyOn(document.head,'append').mockImplementation(node=>{
     append(node);if(node.tagName!=='SCRIPT')return;const name=node.getAttribute('src');loadedScripts.push(name);
     if(name==='activity-data.js')window.TriplanNextActivities=activityApi;
-    else if(['activities.js','destinations.js','destination-editor.js','activity-editor.js'].includes(name))window.eval(read(name));
+    else if(['product-providers.js','activities.js','destinations.js','destination-editor.js','activity-editor.js'].includes(name))window.eval(read(name));
     else if(name==='activity-page.js')window.PrototypeActivityPage={mount:jest.fn(),activate:jest.fn(async()=>{}),reload:jest.fn(async()=>{}),selected:jest.fn(),invalidate:jest.fn(),hasPending:()=>false,hasDraft:()=>false,search:jest.fn(()=>[]),filters:jest.fn(),create:jest.fn()};
     node.onload();
   });
@@ -53,7 +53,7 @@ const ref=(id=4001)=>({kind:'activity',id,row:document.createElement('tr')});
 
 test('activity deep link lazily loads its record, page and styles and leases only that activity',async()=>{
   await boot();
-  expect(loadedScripts).toEqual(['activity-data.js','activities.js','destinations.js','destination-editor.js','activity-editor.js','activity-page.js']);
+  expect(loadedScripts).toEqual(['activity-data.js','product-providers.js','activities.js','destinations.js','destination-editor.js','activity-editor.js','activity-page.js']);
   expect([...document.head.querySelectorAll('link')].map(node=>node.getAttribute('href'))).toEqual(expect.arrayContaining(['destinations-workspace.css','activities-workspace.css','destination-page.css']));
   expect(window.PrototypeActivityPage.mount).toHaveBeenCalledTimes(1);expect(window.PrototypeActivityPage.activate).toHaveBeenCalledTimes(1);
   expect(document.querySelector('[data-tab-id="activity:4001"]')).not.toBeNull();
