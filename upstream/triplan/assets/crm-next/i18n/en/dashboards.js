@@ -1,10 +1,14 @@
 /* English for the dashboards module (#1047). Keys are the French source texts; the body is strict JSON. */
 CrmNextI18n.add('en', {
-  "Ventes": "Sales",
   "Chargement du tableau de bord": "Loading the dashboard",
   "Chargement de {title}": "Loading {title}",
   "Aucune donnée sur cette période": "No data for this period",
   "Aucune édition à venir": "No upcoming editions",
+  "Aucune édition pour ces filtres": "No editions for these filters",
+  "Voir plus ({count})": "Show more ({count})",
+  "Voir moins": "Show less",
+  "Toutes les dates": "All dates",
+  "Effacer les dates": "Clear the dates",
   "Données indisponibles": "Data unavailable",
   "Sexe": "Sex",
   "Axe X": "X axis",
@@ -48,5 +52,14 @@ CrmNextI18n.add('en', {
   "Modification annulée": "Change cancelled",
   "{block} déplacé": "{block} moved",
   "{block} redimensionné": "{block} resized",
-  "{block} : position {position}, {cols} colonnes, {rows} rangées": "{block}: position {position}, {cols} columns, {rows} rows"
+  "{block} : position {position}, {cols} colonnes, {rows} rangées": "{block}: position {position}, {cols} columns, {rows} rows",
+  "Session du tableau de bord indisponible.": "Dashboard session unavailable.",
+  "Source de données invalide.": "Invalid data source.",
+  "Chargement impossible. Réessayez.": "Loading failed. Try again.",
+  "Réponse du tableau de bord incomplète.": "Incomplete dashboard response.",
+  "L’enregistrement n’a pas pu être confirmé. Relisez la configuration avant de réessayer.": "The save could not be confirmed. Reload the configuration before trying again.",
+  "Connexion interrompue ou délai dépassé. Réessayez.": "Connection interrupted or timed out. Try again.",
+  "Aller au tableau de bord": "Go to the dashboard",
+  "Destinations": "Destinations",
+  "Tableaux de bord": "Dashboards"
 });

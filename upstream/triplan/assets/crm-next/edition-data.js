@@ -164,6 +164,12 @@
   const cancelPreview=(editionId,options={})=>transport('triplan_cancel_edition',{id:id(editionId),operation:'preview'},options);
   const cancel=(editionId,{version,signal}={})=>transport('triplan_cancel_edition',{id:id(editionId),operation:'cancel',version,confirmed:'1'},{signal,write:true});
   const duplicateSource=(editionId,options={})=>transport('triplan_creation_source',{type:'edition',source:id(editionId)},options);
+  // « Renvoyer l’évaluation équipe » (#642): the classic TeamEvaluationResend preview, then one signed send per member.
+  const evaluationResendPreview=(editionId,options={})=>transport('triplan_team_evaluation_resend',{operation:'preview',edition_id:id(editionId)},options);
+  const evaluationResend=(preview,member,{signal}={})=>transport('triplan_team_evaluation_resend',{operation:'send',payload:preview.payload,signature:preview.signature,user_id:Number(member)},{signal,write:true});
+  // Rooming (#642): the classic leads page's requests. The read can repair stale assignments; the save sends every room.
+  const rooming=(editionId,options={})=>transport('get_edition_rooming',{edition_id:id(editionId)},options);
+  const saveRooming=(editionId,rooms,{claims,signal}={})=>transport('save_edition_rooming',{edition_id:id(editionId),rooms,_crm_presence:claimsFor([editionId],claims)},{signal,write:true});
   const whatsappContext=(editionId,options={})=>transport('triplan_wa_group_read',{record_id:id(editionId)},options);
   const saveWhatsApp=(editionId,link,expected,{claims,signal}={})=>transport('triplan_wa_group_action',{record_id:id(editionId),operation:'save_link',link,expected,_crm_presence:claimsFor([editionId],claims)},{signal,write:true});
   const drivers=(providerId,options={})=>transport('triplan_provider_drivers',{provider_id:id(providerId),operation:'list'},options);
@@ -177,7 +183,7 @@
     const color=category==='canceled'?'#cf5148':category==='ended'?'#2c9564':/^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(row.color)?row.color:'#1b98a2';
     return {backgroundColor:color,borderColor:color,textColor:'#fff'};
   }
-  window.TriplanNextEditions=window.PrototypeEditionData={install(){},model,mapEdition:model,list,edition,read:edition,presence,context,preload,save,request,publish,createLookup,create,settingsContext,saveSettings,privateContext,privateDefaults,savePrivate,tripKinds,kindOf,trashContext,trash,cancelPreview,cancel,duplicateSource,programmeContext,saveProgramme,fieldPayments,fieldActivities,fieldExpenses,fieldCalls,saveFieldBudget,fieldBilan,saveFieldStatut,whatsappContext,saveWhatsApp,drivers,travelers,localDay,calendarPalette,newRequestId:uuid};
+  window.TriplanNextEditions=window.PrototypeEditionData={install(){},model,mapEdition:model,list,edition,read:edition,presence,context,preload,save,request,publish,createLookup,create,settingsContext,saveSettings,privateContext,privateDefaults,savePrivate,tripKinds,kindOf,trashContext,trash,cancelPreview,cancel,duplicateSource,evaluationResendPreview,evaluationResend,rooming,saveRooming,programmeContext,saveProgramme,fieldPayments,fieldActivities,fieldExpenses,fieldCalls,saveFieldBudget,fieldBilan,saveFieldStatut,whatsappContext,saveWhatsApp,drivers,travelers,localDay,calendarPalette,newRequestId:uuid};
   // Edition colours for the shared personal calendar.
   window.CrmNextHooks.provide('calendarPalette',calendarPalette);
 })();

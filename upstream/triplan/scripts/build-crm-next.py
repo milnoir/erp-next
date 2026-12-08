@@ -3,6 +3,12 @@
 The workshop is the visual reference. Runtime adapters (app.js, live-data.js and
 edition-data.js) are deliberately never overwritten after their first creation.
 No legacy theme, shell, record controller or stylesheet is loaded at runtime.
+
+Any CRM Next application (#1096) runs the core checks and stamps its bundle without
+Triplan's prototypes/ or classic files:
+    python scripts/build-crm-next.py --check-core [--bundle DIR]
+    python scripts/build-crm-next.py --stamp [--bundle DIR]
+Triplan runs `--check` (the core checks, then its own) or no option (build, then check).
 """
 from pathlib import Path
 import argparse
@@ -39,7 +45,7 @@ ENTRY_SCRIPTS.update({'vendor/confirmations.js','confirmation.js','create-wizard
 RUNTIME_SHARED.add('vendor/rich-editor.js')
 OWNED.update({'destination-preview.js','destination-preview.css','destination-photos.js','destination-photos.css','media-crop.js','media-crop.css'})
 OWNED.update({'device-preview.js','booking-form-builder.js','booking-forms-page.js','booking-forms.css','destination-page.js','destination-page.css'})
-OWNED.update({'dashboards.js','dashboards.css','dashboard-charts.js','dashboard-live-data.js','evaluation-data.js','evaluations.js','evaluations-page.js','evaluations.css'})
+OWNED.update({'dashboards.js','dashboards.css','dashboard-charts.js','dashboard-transport.js','evaluation-data.js','evaluations.js','evaluations-page.js','evaluations.css'})
 OWNED.update({'contacts-page.js','contacts.css'})
 OWNED.update({'user-phone.css','row-context-menu.js','user-data.js','user-phone.js','users.js','users-page.js','users.css','personal-pages.js','personal-pages.css','profile-avatar.js'})
 OWNED.update({'menu-data.js','menu-editor.js','menu-editor.css','menu-nav.js','task-center.js','task-center.css'})
@@ -56,6 +62,8 @@ OWNED.update({'activity-data.js', 'activities.js', 'activity-editor.js', 'activi
 OWNED.update({'field-sync.js', 'field-app.js', 'field-app.css'})
 # Edition « Programme terrain » (#832), « Encaissements terrain » (#833) and « Activités terrain » (#834) blocks, loaded with the edition scripts.
 OWNED.update({'edition-field-programme.js', 'edition-field-payments.js', 'edition-field-activities.js', 'edition-field-expenses.js', 'edition-field-calls.js', 'edition-field-bilan.js'})
+# Edition « Rooming » (#642), loaded with the edition scripts.
+OWNED.add('edition-rooming.js')
 RUNTIME_SHARED.update({'vendor/edition-editor.js', 'vendor/provider-link.js', 'vendor/table-framework.js'})
 # Prestataires « Tarifs transport » (#871): page adapter over the shared grid engine.
 OWNED.update({'prestataires-page.js', 'prestataires.css'})
@@ -74,6 +82,8 @@ OWNED.update({'blacklist-requests-page.js', 'blacklist-requests.css'})
 OWNED.update({'client-duplicates-page.js', 'client-duplicates.css'})
 # Team evaluation form (#647), loaded on its own page only.
 OWNED.update({'team-evaluation.js', 'team-evaluation.css'})
+# « Marketing › Réglages » (#959), loaded on its own page only.
+OWNED.update({'marketing-settings.js', 'marketing-settings.css'})
 # Task list and record (#655), loaded on the tasks page only.
 OWNED.update({'task-data.js', 'task-page.js', 'tasks.js', 'tasks.css'})
 # Task creation (#655): the composer in the shared creation dialog, loaded with the task scripts.
@@ -110,6 +120,120 @@ OWNED.add('triplan.css')
 # The shared core boundary (core-manifest.json) is checked by check() and tests/jest/crm-next-core.test.js.
 OWNED.add('core-manifest.json')
 ENTRY_SCRIPTS.update({'hooks.js', 'transport.js', 'host.js'})
+# Record lifecycle (#1094): the core workspace, the generic modules' kinds and pages, then Triplan's app.js.
+# index.html is the neutral core shell (shell.html) with Triplan's parts below (compose_shell()).
+OWNED.update({'shell.html', 'workspace-host.js', 'task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'menu-host.js'})
+ENTRY_SCRIPTS.update({'workspace-host.js', 'task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'menu-host.js'})
+
+
+def _link(name):
+    return f'  <link rel="stylesheet" href="{name}">\n'
+
+
+def _script(name):
+    return f'  <script defer src="{name}"></script>\n'
+
+
+# Module and Triplan files of index.html, each inserted right after the shell line it follows in the cascade or
+# load order. Each anchor appears once in shell.html.
+SHELL_AFTER = [
+    (_link('vendor/pipeline-dropdown.css'), _link('vendor/rich-editor.css') + _link('vendor/rich-content.css')),
+    ('  <link id="theme" rel="stylesheet" href="styles.css">\n', _link('triplan.css')),
+    (_link('responsive-workspace.css'), _link('comments.css')),
+    (_link('create-wizards.css'), _link('media-library.css') + _link('contact-channels.css') + _link('payments-modal.css')),
+    (_link('presentation.css'), _link('contact-extras.css') + _link('task-center.css')),
+    (_script('segments.js'), _script('vendor/rich-editor.js')),
+    (_script('records.js'), _script('lead-details.js')),
+    (_script('collection-table.js'), _script('workspace.js')),
+    (_script('record-actions.js'), _script('live-data.js')),
+    (_script('record-editor.js'), ''.join(map(_script, ['contact-channels.js', 'vendor/mention-cards.js', 'live-rich-editor.js', 'comments.js', 'payments.js']))),
+    (_script('create-wizards.js'), _script('media-library.js')),
+    (_script('menu-nav.js'), ''.join(map(_script, ['task-center.js', 'lead-coupon.js', 'lead-whatsapp-group.js', 'contact-duplicates.js', 'contact-loyalty.js', 'lead-bulk-actions.js']))),
+    # The application's entry: the generic modules' kinds and pages, then app.js (docs/crm-next-core.md).
+    (_script('workspace-host.js'), ''.join(map(_script, ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'menu-host.js', 'app.js']))),
+]
+# Triplan's static shell: its menu, heading, leads collection and region labels in place of the neutral ones.
+SHELL_REPLACE = [
+    ('<a class="skip-link" href="#workspace">Aller au contenu</a>', '<a class="skip-link" href="#lead-list">Aller aux leads</a>'),
+    ('<nav class="expanded-nav" aria-label="Menu CRM">\n      </nav>', '''<nav class="expanded-nav" aria-label="Menu CRM">
+        <div class="nav-section">Espace de travail</div>
+        <details class="nav-group dashboard-nav-group"><summary><i class="fa-solid fa-house" aria-hidden="true"></i>Tableaux de bord<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children"><button class="nav-item" data-dashboard="leads">Leads</button><button class="nav-item" data-dashboard="sales">Sales</button><button class="nav-item" data-dashboard="marketing">Marketing</button></div></details>
+        <button class="nav-item" data-preview-page="Mes tâches"><i class="fa-solid fa-list-check" aria-hidden="true"></i>Mes tâches<span class="nav-count">4</span></button>
+        <details class="nav-group" open><summary><i class="fa-solid fa-users" aria-hidden="true"></i>Relation client<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children">
+          <details class="nav-group" open><summary><i class="fa-solid fa-address-book" aria-hidden="true"></i>Leads<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div id="pipelines" class="nav-children"></div></details>
+          <button class="nav-item" data-preview-page="Contacts"><i class="fa-solid fa-id-card" aria-hidden="true"></i>Contacts</button>
+        </div></details>
+        <details class="nav-group"><summary><i class="fa-solid fa-calendar-days" aria-hidden="true"></i>Organisation<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children"><button class="nav-item" data-preview-page="Éditions">Éditions</button><button class="nav-item" data-preview-page="Planning équipe">Planning équipe</button><button class="nav-item" data-preview-page="Prestataires">Prestataires</button></div></details>
+        <details class="nav-group"><summary><i class="fa-solid fa-compass" aria-hidden="true"></i>Catalogue<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children"><button class="nav-item" data-preview-page="Destinations">Destinations</button><button class="nav-item" data-preview-page="Activités">Activités</button><button class="nav-item" data-preview-page="Produits">Produits</button></div></details>
+        <div class="nav-section">Gestion</div>
+        <details class="nav-group"><summary><i class="fa-solid fa-chart-line" aria-hidden="true"></i>Marketing<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children"><button class="nav-item" data-preview-page="Campagnes">Campagnes</button><button class="nav-item" data-preview-page="Communications">Communications</button></div></details>
+        <details class="nav-group"><summary><i class="fa-solid fa-sliders" aria-hidden="true"></i>Configuration<i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children"><button class="nav-item" data-preview-page="Menus">Menus</button><button class="nav-item" data-preview-page="Utilisateurs et rôles">Utilisateurs et rôles</button></div></details>
+      </nav>'''),
+    ('<nav class="rail-nav" aria-label="Raccourcis CRM" hidden>\n      </nav>', '''<nav class="rail-nav" aria-label="Raccourcis CRM" hidden>
+        <button class="rail-button" data-dashboard-rail aria-label="Tableaux de bord" title="Tableaux de bord" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-house" aria-hidden="true"></i></button>
+        <button class="rail-button" data-preview-page="Mes tâches" aria-label="Mes tâches" title="Mes tâches"><i class="fa-solid fa-list-check" aria-hidden="true"></i></button>
+        <span class="rail-divider"></span>
+        <button class="rail-button" data-rail="0" aria-label="Relation client" title="Relation client" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-address-book" aria-hidden="true"></i></button>
+        <button class="rail-button" data-rail="1" aria-label="Organisation" title="Organisation" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></button>
+        <button class="rail-button" data-rail="2" aria-label="Catalogue" title="Catalogue" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-compass" aria-hidden="true"></i></button>
+        <span class="rail-divider"></span>
+        <button class="rail-button" data-rail="3" aria-label="Marketing" title="Marketing" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></button>
+        <button class="rail-button" data-rail="4" aria-label="Configuration" title="Configuration" aria-expanded="false" aria-controls="rail-menu"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button>
+      </nav>'''),
+    ('<h1 class="page-title"></h1>', '<h1 class="page-title">Leads</h1>'),
+    ('<div class="header-actions"><button class="button primary global-create"', '<div class="header-actions"><button class="icon-button header-task" data-preview-page="Mes tâches" aria-label="Mes tâches, 4 à suivre" title="Mes tâches"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span class="notification-dot" aria-hidden="true"></span></button><button class="button primary global-create"'),
+    ('aria-label="Contenu" hidden></main>', 'aria-label="Tableaux de bord" hidden></main>'),
+    ('<section class="list-pane" aria-label="Liste des fiches">\n    </section>', '''<section class="list-pane" aria-label="Liste des leads">
+      <div class="collection-page" data-collection-page="leads">
+      <header class="list-header">
+        <div class="list-controls">
+        <div class="filters">
+          <div id="pipeline-filters" class="crm-pipe-bar" data-lead-pipeline="sample"></div>
+        </div>
+        <button id="list-filter-button" class="list-filter-button" data-action="list-filters" aria-label="Filtres personnalisés"><i class="fa-solid fa-filter" aria-hidden="true"></i><span>Filtres</span><span class="filter-count" hidden></span></button>
+        <div id="table-tools" class="table-tools" hidden></div>
+        <div class="pane-actions"><button class="pane-expand" data-action="view" aria-label="Afficher la liste en grand" title="Agrandir la liste"><i class="fa-solid fa-expand" aria-hidden="true"></i><span>Agrandir</span></button></div>
+        </div>
+        <div hidden><input id="search" type="search" aria-label="Rechercher un lead"><select id="status-filter" data-skip-choice></select><select id="payment-filter" data-skip-choice></select><select id="trip-filter" data-skip-choice multiple></select></div>
+        <button class="text-button clear-filters" id="clear-filters" hidden>Effacer les filtres</button>
+      </header>
+      <div class="selection-bar" id="selection-bar" hidden><span role="status"></span><button id="open-selection" type="button">Ouvrir</button><button id="clear-selection" type="button">Effacer</button></div>
+      <div class="data-block">
+      <div id="lead-list" class="lead-list" tabindex="-1"></div>
+      <div id="table-region" class="table-region" hidden><div id="sample-datatable"></div></div>
+      </div>
+      <div id="table-pagination" hidden></div>
+      <footer id="list-pagination" class="list-pagination"><span id="result-count"></span><label><span class="sr-only">Lignes par page</span><select id="list-page-size" aria-label="Lignes par page"><option selected>20</option><option>50</option><option>100</option><option>200</option></select></label><div class="list-pager"><button class="icon-button" data-list-page="previous" aria-label="Page précédente"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button><span id="list-page-range" aria-live="polite"></span><button class="icon-button" data-list-page="next" aria-label="Page suivante"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></div></footer>
+      </div>
+      ''' + ''.join(f'<div class="collection-page" data-collection-page="{page}" id="{region}" hidden></div>' for page, region in [
+        ('editions', 'editions-page'), ('destinations', 'destinations-page'), ('activities', 'activities-page'), ('prestataires', 'providers-page'),
+        ('evaluations', 'evaluations-page'), ('contacts', 'contacts-page'), ('wishlists', 'wishlists-page'), ('newsletter', 'newsletter-page'),
+        ('blacklist-requests', 'blacklist-requests-page'), ('users', 'users-page'), ('tasks', 'tasks-page'), ('task-types', 'task-types-page')]) + '''
+    </section>'''),
+    ('aria-label="Largeur de la liste des fiches"', 'aria-label="Largeur de la liste des leads"'),
+    ('<main class="workspace" id="workspace" aria-label="Fiche">', '<main class="workspace" id="workspace" aria-label="Fiche lead">'),
+    ('<nav class="mobile-dock" aria-label="Navigation mobile" hidden>\n  </nav>', '''<nav class="mobile-dock" aria-label="Navigation mobile" hidden>
+    <button data-action="about" aria-label="Mon compte"><i class="fa-solid fa-circle-user" aria-hidden="true"></i></button>
+    <button data-mobile-page="editions" aria-label="Calendrier"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></button>
+    <button class="mobile-create" data-action="create" aria-label="Créer"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+    <button data-mobile-page="leads" aria-label="Leads"><i class="fa-solid fa-phone" aria-hidden="true"></i></button>
+    <button data-action="toggle-nav" aria-label="Plus"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>
+  </nav>'''),
+]
+
+
+def compose_shell(shell):
+    """Triplan's index.html: the core shell (shell.html) with Triplan's parts; each anchor must appear once."""
+    problems = []
+    for anchor, added in SHELL_AFTER:
+        if shell.count(anchor) != 1:
+            problems.append(f'shell.html: expected one {anchor.strip()!r}')
+        shell = shell.replace(anchor, anchor + added, 1)
+    for core, triplan in SHELL_REPLACE:
+        if shell.count(core) != 1:
+            problems.append(f'shell.html: expected one {core.splitlines()[0]!r}')
+        shell = shell.replace(core, triplan, 1)
+    return shell, problems
 SHARED = {
     'assets/css/admin/datatable-chrome.css': 'vendor/table-chrome.css',
     'assets/css/admin/pipeline-dropdown.css': 'vendor/pipeline-dropdown.css',
@@ -249,46 +373,15 @@ def build():
         if not path.is_file():
             raise SystemExit(f'Missing locked dependency: {source}')
         write(TARGET / name, text(path.read_text(encoding='utf-8'), Path(name).name))
-    html = text((SOURCE / 'index.html').read_text(encoding='utf-8'), 'index.html')
-    html = html.replace('<head>', '<head>\n  <!--TRIPLAN_NEXT_BOOTSTRAP-->')
-    html = html.replace('<link id="theme" rel="stylesheet" href="styles.css">', '<link id="theme" rel="stylesheet" href="styles.css">\n  <link rel="stylesheet" href="triplan.css">\n  <link rel="stylesheet" href="controls-extra.css">\n  <link rel="stylesheet" href="actions.css">\n  <link rel="stylesheet" href="responsive-workspace.css">\n  <link rel="stylesheet" href="comments.css">\n  <link rel="stylesheet" href="accordion.css">\n  <link rel="stylesheet" href="confirmation.css">\n  <link rel="stylesheet" href="create-wizards.css">\n  <link rel="stylesheet" href="media-library.css">\n  <link rel="stylesheet" href="contact-channels.css">\n  <link rel="stylesheet" href="payments-modal.css">\n  <link rel="stylesheet" href="tabs-extra.css">\n  <link rel="stylesheet" href="presentation.css">')
-    html = html.replace('<title>Triplan · Atelier CRM</title>', '<title>Triplan CRM · Staging</title>')
-    html = re.sub(r"<script>var currentUser = 'prototype';.*?</script>", '<script>var currentUser = String(window.TriplanNextConfig.user.id); var currentUserPrefs = window.TriplanNextConfig.prefs || {}; try { currentUserPrefs = Object.assign(JSON.parse(sessionStorage.getItem("triplan-next-table-"+currentUser) || "null") || {}, currentUserPrefs); } catch {}</script>', html)
-    html = html.replace('  <script defer src="dashboard-data.js"></script>\n', '')
-    html = html.replace('  <script defer src="app.js">', '  <script defer src="live-data.js"></script>\n  <script defer src="record-editor.js"></script>\n  <script defer src="contact-channels.js"></script>\n  <script defer src="vendor/mention-cards.js"></script>\n  <script defer src="live-rich-editor.js"></script>\n  <script defer src="comments.js"></script>\n  <script defer src="payments.js"></script>\n  <script defer src="workspace-actions.js"></script>\n  <script defer src="account-menu.js"></script>\n  <script defer src="app.js">')
-    html = re.sub(r'  <script defer src="([^"]+)"></script>\n', lambda match: match.group(0) if match.group(1) in ENTRY_SCRIPTS else '', html)
-    html = html.replace('  <script defer src="ui.js">', '  <script defer src="format.js"></script>\n  <script defer src="ui.js">')
-    html = html.replace('  <script defer src="vendor/jquery.js">', '  <script defer src="hooks.js"></script>\n  <script defer src="transport.js"></script>\n  <script defer src="host.js"></script>\n  <script defer src="assets.js"></script>\n  <script defer src="vendor/jquery.js">')
-    html = html.replace('  <script defer src="hooks.js">', '  <script defer src="i18n.js"></script>\n  ' + I18N_TOKEN + '\n  <script defer src="hooks.js">', 1)
-    html = html.replace('  <script defer src="app.js">', '  <script defer src="workspace-preferences.js"></script>\n  <script defer src="responsive-workspace.js"></script>\n  <script defer src="vendor/confirmations.js"></script>\n  <script defer src="confirmation.js"></script>\n  <script defer src="create-wizards.js"></script>\n  <script defer src="media-library.js"></script>\n  <script defer src="app.js">')
-    html = html.replace('id="app"', 'id="app" data-layout-pending')
-    html = html.replace('</head>', '<style>#app[data-layout-pending] #split-layout{visibility:hidden}</style></head>')
-    html = html.replace('  <script defer src="app.js">', '  <script defer src="row-context-menu.js"></script>\n  <script defer src="app.js">')
-    # Saved header and mobile menus (#623): the dock stays hidden until menu-nav.js renders the role's slots.
-    html = html.replace('  <script defer src="app.js">', '  <script defer src="menu-nav.js"></script>\n  <script defer src="app.js">')
-    # « Mes tâches » and the task-notification bell (#624).
-    html = html.replace('  <script defer src="app.js">', '  <script defer src="task-center.js"></script>\n  <script defer src="app.js">')
-    html = html.replace('  <link rel="stylesheet" href="presentation.css">', '  <link rel="stylesheet" href="presentation.css">\n  <link rel="stylesheet" href="task-center.css">')
-    # Lead record coupon and WhatsApp group blocks (#632).
-    html = html.replace('  <script defer src="app.js">', '  <script defer src="lead-coupon.js"></script>\n  <script defer src="lead-whatsapp-group.js"></script>\n  <script defer src="app.js">')
-    # Contact record duplicates (#637).
-    html = html.replace('  <script defer src="app.js">', '  <script defer src="contact-duplicates.js"></script>\n  <script defer src="contact-loyalty.js"></script>\n  <script defer src="app.js">')
-    html = html.replace('  <link rel="stylesheet" href="presentation.css">', '  <link rel="stylesheet" href="presentation.css">\n  <link rel="stylesheet" href="contact-extras.css">')
-    # Status, payment, messages, trash and Google Sheets actions on the selected leads (#630).
-    html = html.replace('  <script defer src="app.js">', '  <script defer src="lead-bulk-actions.js"></script>\n  <script defer src="app.js">')
-    html = html.replace('<nav class="mobile-dock" aria-label="Navigation mobile">', '<nav class="mobile-dock" aria-label="Navigation mobile" hidden>')
-    html = html.replace('<div class="collection-page" data-collection-page="editions" id="editions-page" hidden></div>', '<div class="collection-page" data-collection-page="editions" id="editions-page" hidden></div><div class="collection-page" data-collection-page="destinations" id="destinations-page" hidden></div><div class="collection-page" data-collection-page="activities" id="activities-page" hidden></div><div class="collection-page" data-collection-page="prestataires" id="providers-page" hidden></div><div class="collection-page" data-collection-page="evaluations" id="evaluations-page" hidden></div><div class="collection-page" data-collection-page="contacts" id="contacts-page" hidden></div><div class="collection-page" data-collection-page="wishlists" id="wishlists-page" hidden></div><div class="collection-page" data-collection-page="newsletter" id="newsletter-page" hidden></div><div class="collection-page" data-collection-page="blacklist-requests" id="blacklist-requests-page" hidden></div><div class="collection-page" data-collection-page="users" id="users-page" hidden></div><div class="collection-page" data-collection-page="tasks" id="tasks-page" hidden></div><div class="collection-page" data-collection-page="task-types" id="task-types-page" hidden></div>')
-    html = html.replace('Prototype local', 'Staging · Nouvelle interface').replace('Triplan, accueil du prototype', 'Triplan, accueil du CRM')
-    html = html.replace('Nora Saïdi', '<!--TRIPLAN_NEXT_USER_NAME-->').replace('>NS<', '><!--TRIPLAN_NEXT_USER_INITIALS--><')
-    html = html.replace('Staging · Nouvelle interface', '<!--TRIPLAN_NEXT_ENVIRONMENT-->')
-    # Brand (#1017): the renderer fills these tokens from CrmNext::brand(), the preview from its own copy.
-    for brand_text, token in BRAND_TEXT:
-        html = html.replace(brand_text, token)
+    # The generated shell (#1094): the core shell with Triplan's parts. The workshop's index.html stays the visual
+    # reference; shell.html carries the runtime regions, tokens and core load order.
+    html, problems = compose_shell((TARGET / 'shell.html').read_text(encoding='utf-8'))
+    if problems:
+        raise SystemExit('\n'.join(problems))
     write(TARGET / 'index.html', html)
     write(TARGET / 'bundle-manifest.json', json.dumps({'reference': 'prototypes/crm-leads', 'assetVersion': bundle_version(), 'runtimeOwned': sorted(OWNED | RUNTIME_SHARED), 'dependencies': SHARED}, ensure_ascii=False, indent=2) + '\n')
 
 
-CORE_MANIFEST = TARGET / 'core-manifest.json'
 GLOBAL_DEFINITION = re.compile(r'\b(?:window|globalThis|self)(?:\.([A-Za-z_]\w*)|\[\s*[\'"]([A-Za-z_]\w*)[\'"]\s*\])\s*(?:=(?!=)|\|\|=|\?\?=)')
 FILE_REFERENCE = re.compile(r'[\'"`]((?:[\w.-]+/)*[\w.-]+\.(?:js|css))[\'"`?]')
 
@@ -306,12 +399,18 @@ def core_groups(manifest):
     return owners, owner
 
 
+def present_modules(manifest):
+    """Modules whose files are in the bundle: an application copies the core and only the modules it chose (#1096)."""
+    return {module for module, spec in manifest['modules'].items() if any((TARGET / name).exists() for name in spec['files'])}
+
+
 def core_isolation(manifest):
     """Core files reach only the core; a module reaches the core, itself and the modules it uses (#1017)."""
     problems = []
     owners, owner = core_groups(manifest)
-    for name in owners:
-        if not (TARGET / name).exists():
+    present = present_modules(manifest)
+    for name, group in owners.items():
+        if (group == 'core' or group in present) and not (TARGET / name).exists():
             problems.append(f'core-manifest.json lists a missing file: {name}')
     allowed = {'core': {'core'}}
     for module, spec in manifest['modules'].items():
@@ -319,6 +418,8 @@ def core_isolation(manifest):
         for used in spec.get('uses', []):
             if used not in manifest['modules']:
                 problems.append(f'Module {module} uses an unknown module: {used}')
+            elif module in present and used not in present:
+                problems.append(f'Module {module} uses {used}, which is not in the bundle')
     scripts = sorted(path.relative_to(TARGET).as_posix() for path in list(TARGET.glob('*.js')) + list((TARGET / 'vendor').glob('*.js')))
     texts = {rel: (TARGET / rel).read_text(encoding='utf-8', errors='replace') for rel in scripts}
     defined = {}
@@ -381,14 +482,27 @@ def dictionary_problems():
     return problems
 
 
-def check():
+def shell_problems(manifest):
+    """shell.html is a core file: it loads only core files, and index.html is exactly it with Triplan's parts."""
+    shell = (TARGET / 'shell.html').read_text(encoding='utf-8')
+    composed, problems = compose_shell(shell)
+    if composed != (TARGET / 'index.html').read_text(encoding='utf-8'):
+        problems.append("index.html is not shell.html with Triplan's parts: rebuild the CRM next bundle")
+    _, owner = core_groups(manifest)
+    for name in re.findall(r'(?:src|href)="([^"?#]+)', shell):
+        if not name.startswith(('data:', '#', 'http', './')) and owner(name) != 'core':
+            problems.append(f"shell.html loads {name} ({owner(name)}); add it to Triplan's parts in build-crm-next.py")
+    return problems
+
+
+def core_problems():
+    """Checks of any CRM Next application's bundle (#1096): the shell's tokens and assets, bundled URLs,
+    dictionaries, the core boundary and the asset version. Triplan's own checks follow in triplan_problems()."""
     problems = []
-    shell = (TARGET / 'index.html').read_text(encoding='utf-8')
-    for brand_text, token in BRAND_TEXT:
-        if token not in shell or brand_text in shell:
-            problems.append(f'Brand text must come from the renderer token {token}')
-    manifest = json.loads((TARGET / 'bundle-manifest.json').read_text(encoding='utf-8'))
-    if manifest.get('assetVersion') != bundle_version():
+    manifest_path = TARGET / 'bundle-manifest.json'
+    if not manifest_path.is_file():
+        problems.append('Missing bundle-manifest.json: run build-crm-next.py --stamp')
+    elif json.loads(manifest_path.read_text(encoding='utf-8')).get('assetVersion') != bundle_version():
         problems.append('Stale asset version: rebuild the CRM next bundle')
     html = (TARGET / 'index.html').read_text(encoding='utf-8')
     if html.count('<!--TRIPLAN_NEXT_BOOTSTRAP-->') != 1:
@@ -397,11 +511,9 @@ def check():
     if html.count(I18N_TOKEN) != 1 or first != html.find('<script defer src="i18n.js">') or not first < html.find(I18N_TOKEN) < html.find('<script defer src="hooks.js">'):
         problems.append('i18n.js must be the first script, followed once by the dictionary token ' + I18N_TOKEN)
     problems += dictionary_problems()
-    entry_scripts = set(re.findall(r'<script defer src="([^"]+)"', html))
-    if len(re.findall(r'<script defer src="([^"]+)"', html)) != len(entry_scripts):
+    entry_scripts = re.findall(r'<script defer src="([^"]+)"', html)
+    if len(entry_scripts) != len(set(entry_scripts)):
         problems.append('Duplicate entry script')
-    if entry_scripts != ENTRY_SCRIPTS:
-        problems.append(f'Unexpected entry scripts: {sorted(entry_scripts ^ ENTRY_SCRIPTS)}')
     for name in re.findall(r'(?:src|href)="([^"?#]+)', html):
         if name.startswith(('data:', '#', 'http')) or name in {'./'}:
             continue
@@ -411,13 +523,27 @@ def check():
         content = path.read_text(encoding='utf-8')
         if '/crm/assets/' in content or '/vendor/' in content or '/assets/fullcalendar/' in content or '/assets/tinymce' in content:
             problems.append(f'Unbundled runtime URL: {path.name}')
-    for name in SHARED.values():
-        if not (TARGET / name).is_file():
-            problems.append(f'Missing runtime dependency: {name}')
     worker = (TARGET / 'vendor/export-worker.js').read_text(encoding='utf-8')
     for name in re.findall(r"['\"]([^'\"]+\.js)['\"]", worker):
         if not (TARGET / 'vendor' / name).is_file():
             problems.append(f'Missing export worker dependency: {name}')
+    problems += core_isolation(json.loads((TARGET / 'core-manifest.json').read_text(encoding='utf-8')))
+    return problems
+
+
+def triplan_problems():
+    """Triplan's own bundle checks: its brand tokens, entry scripts, classic dependencies and adapters."""
+    problems = []
+    html = (TARGET / 'index.html').read_text(encoding='utf-8')
+    for brand_text, token in BRAND_TEXT:
+        if token not in html or brand_text in html:
+            problems.append(f'Brand text must come from the renderer token {token}')
+    entry_scripts = set(re.findall(r'<script defer src="([^"]+)"', html))
+    if entry_scripts != ENTRY_SCRIPTS:
+        problems.append(f'Unexpected entry scripts: {sorted(entry_scripts ^ ENTRY_SCRIPTS)}')
+    for name in SHARED.values():
+        if not (TARGET / name).is_file():
+            problems.append(f'Missing runtime dependency: {name}')
     for forbidden in ['dashboard-data.js', 'leads-ui/', 'crm-ui-evolution.css', 'bootstrap', 'argon.min.css']:
         if forbidden in html:
             problems.append(f'Forbidden entry dependency: {forbidden}')
@@ -427,16 +553,43 @@ def check():
     edition = (TARGET / 'edition-data.js').read_text(encoding='utf-8')
     if 'window.fetch=' in edition or 'local-fixtures' in edition:
         problems.append('Fixture network interception is forbidden')
-    problems += core_isolation(json.loads(CORE_MANIFEST.read_text(encoding='utf-8')))
+    problems += shell_problems(json.loads((TARGET / 'core-manifest.json').read_text(encoding='utf-8')))
+    return problems
+
+
+def check(core_only=False):
+    problems = core_problems() + ([] if core_only else triplan_problems())
     if problems:
         raise SystemExit('\n'.join(problems))
-    print('CRM next bundle isolation: passed')
+    print('CRM next core checks: passed' if core_only else 'CRM next bundle isolation: passed')
+
+
+def stamp():
+    """Write the bundle's assetVersion (renderer cache busting) without building from prototypes/ (#1096)."""
+    path = TARGET / 'bundle-manifest.json'
+    manifest = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+    manifest['assetVersion'] = bundle_version()
+    write(path, json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+    print(f"CRM next asset version: {manifest['assetVersion']}")
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--check', action='store_true', help='Validate without rewriting the bundle')
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--check', action='store_true', help='Validate without rewriting the bundle (core and Triplan checks)')
+    parser.add_argument('--check-core', action='store_true', help='Run only the checks of any CRM Next application')
+    parser.add_argument('--stamp', action='store_true', help='Write assetVersion into bundle-manifest.json, then run the core checks')
+    parser.add_argument('--bundle', help='Bundle folder for --check-core and --stamp (default assets/crm-next)')
     args = parser.parse_args()
-    if not args.check:
-        build()
-    check()
+    if args.bundle:
+        if not (args.check_core or args.stamp) or args.check:
+            parser.error('--bundle goes with --check-core or --stamp')
+        TARGET = Path(args.bundle).resolve()
+    if args.stamp:
+        stamp()
+        check(core_only=True)
+    elif args.check_core:
+        check(core_only=True)
+    else:
+        if not args.check:
+            build()
+        check()

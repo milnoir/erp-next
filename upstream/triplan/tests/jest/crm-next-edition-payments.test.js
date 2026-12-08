@@ -23,6 +23,14 @@ beforeEach(()=>{
 afterEach(()=>{controller?.destroy();controller=null;delete window.TriplanNextConfig;});
 const mount=async(value=record())=>{controller=window.TriplanNextEditionPayments.mount(host,value,{data});await settle();return controller;};
 
+test('a transfer noted in the field says where it went (2026-12-08)',async()=>{
+  const transfer={id:'e3',lead_id:2,nom:'Sara Chihab',type:'reliquat',montant:200,mode:'virement',compte:'taha',compte_nom:'Taha <b>',note:'',recorded_at:'2026-08-08T19:00:00+01:00',par:'Omar Guide',annule:false,raison:'',annule_at:'',annule_par:''};
+  data.fieldPayments=jest.fn(async()=>context({encaissements:[transfer,{...transfer,id:'e4',compte_nom:'',compte:'ancien'}]}));
+  await mount();
+  const [named,removed]=host.querySelectorAll('.edition-cash-entry small');
+  expect(named.textContent).toContain('Reste du voyage · Virement → Taha <b> · Omar Guide');expect(named.querySelector('b')).toBeNull();
+  expect(removed.textContent).toContain('Virement → ancien');
+});
 test('the office sees the server totals, who still owes and each field entry with who and when',async()=>{
   await mount();
   expect(data.fieldPayments).toHaveBeenCalledWith(91);

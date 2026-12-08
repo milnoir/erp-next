@@ -65,6 +65,7 @@
             <file>tests/phpunit/Support/CrmNextWorkspacePreferencesTest.php</file>
             <file>tests/phpunit/Support/CrmNextTablePreferencesTest.php</file>
             <file>tests/phpunit/Support/CrmNextDashboardsTest.php</file>
+            <file>tests/phpunit/Support/CrmNextDashboardsModuleTest.php</file>
             <file>tests/phpunit/Support/CrmNextEvaluationsTest.php</file>
             <file>tests/phpunit/Support/CrmNextLeadContactTest.php</file>
             <file>tests/phpunit/Support/CrmNextCreationTest.php</file>
@@ -113,6 +114,7 @@
             <directory>tests/phpunit/Commerce</directory>
             <directory>tests/phpunit/Integrations</directory>
             <directory>tests/phpunit/Promotions</directory>
+            <directory>tests/phpunit/Marketing</directory>
             <directory>tests/phpunit/Website/Account</directory>
             <directory>tests/phpunit/Website/Auth</directory>
             <file>tests/phpunit/Classes/TriplanUserTest.php</file>
@@ -136,11 +138,18 @@
             <file>tests/phpunit/Models/LeadRangeFiltersTest.php</file>
             <file>tests/phpunit/Models/NonGroupLeadFiltersTest.php</file>
             <file>tests/phpunit/Models/LeadCustomOptionsTest.php</file>
+            <file>tests/phpunit/Models/LeadTableIdentitySummaryTest.php</file>
             <file>tests/phpunit/Website/SiteAuthHandlerTest.php</file>
             <file>tests/phpunit/Website/ResponsiveManagedImageTest.php</file>
             <file>tests/phpunit/Website/PublicLegacyAssetsTest.php</file>
             <file>tests/phpunit/Website/Booking/BookingPhoneNumberTest.php</file>
             <file>tests/phpunit/Website/Booking/DestinationConfirmationPageTest.php</file>
+            <!-- Last: the core caches its icon list on first read, so Triplan's menu tests read it with Triplan's labels first. -->
+            <directory>tests/phpunit/CrmNext</directory>
+        </testsuite>
+        <!-- Portable CRM Next core and module tests (#1096): a neutral test registration, no Triplan code. -->
+        <testsuite name="crm-next">
+            <directory>tests/phpunit/CrmNext</directory>
         </testsuite>
         <!-- Everything else: known pre-existing failures, non-blocking CI job. -->
         <testsuite name="legacy">
@@ -155,6 +164,7 @@
             <exclude>tests/phpunit/Support/CrmNextWorkspacePreferencesTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextTablePreferencesTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextDashboardsTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextDashboardsModuleTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextEvaluationsTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextLeadContactTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextCreationTest.php</exclude>
@@ -178,6 +188,7 @@
             <exclude>tests/phpunit/Creation</exclude>
             <exclude>tests/phpunit/History</exclude>
             <exclude>tests/phpunit/Collaboration</exclude>
+            <exclude>tests/phpunit/CrmNext</exclude>
             <directory>tests/phpunit</directory>
             <exclude>tests/phpunit/HeaderNavigationTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmUsersTest.php</exclude>
@@ -222,6 +233,7 @@
             <exclude>tests/phpunit/Commerce</exclude>
             <exclude>tests/phpunit/Integrations</exclude>
             <exclude>tests/phpunit/Promotions</exclude>
+            <exclude>tests/phpunit/Marketing</exclude>
             <exclude>tests/phpunit/Website/Account</exclude>
             <exclude>tests/phpunit/Website/Auth</exclude>
             <exclude>tests/phpunit/Classes/TriplanUserTest.php</exclude>
@@ -245,6 +257,7 @@
             <exclude>tests/phpunit/Models/LeadRangeFiltersTest.php</exclude>
             <exclude>tests/phpunit/Models/NonGroupLeadFiltersTest.php</exclude>
             <exclude>tests/phpunit/Models/LeadCustomOptionsTest.php</exclude>
+            <exclude>tests/phpunit/Models/LeadTableIdentitySummaryTest.php</exclude>
             <exclude>tests/phpunit/Website/SiteAuthHandlerTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/BookingPhoneNumberTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/DestinationConfirmationPageTest.php</exclude>

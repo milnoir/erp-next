@@ -26,7 +26,9 @@
     const body = host.querySelector('[data-ecs-body]');
 
     function entry(row) {
-      const meta = [TYPES[row.type] || row.type, MODES[row.mode] || row.mode, row.par, stamp(row.recorded_at)].filter(Boolean).join(' · ');
+      // A transfer says where it went (2026-12-08).
+      const mode = (MODES[row.mode] || row.mode) + (row.mode === 'virement' && row.compte ? ' → '+(row.compte_nom || row.compte) : '');
+      const meta = [TYPES[row.type] || row.type, mode, row.par, stamp(row.recorded_at)].filter(Boolean).join(' · ');
       const cancelled = [row.raison, row.annule_par, stamp(row.annule_at)].filter(Boolean).join(' · ');
       return '<li class="edition-cash-entry'+(row.annule ? ' is-void' : '')+'"><div class="edition-cash-line"><strong>'+esc(row.nom)+'</strong><span class="edition-cash-amount">'+(row.annule ? '<span class="sr-only">Annulé : </span>' : '')+esc(money(row.montant))+'</span></div>'
         +'<small>'+esc(meta)+(row.note ? ' · '+esc(row.note) : '')+'</small>'

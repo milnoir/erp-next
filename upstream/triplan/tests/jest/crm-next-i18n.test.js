@@ -93,10 +93,11 @@ describe('dictionaries', () => {
     return folder && fs.existsSync(path.join(PHP, folder)) ? phpTree(path.join(PHP, folder)) : [];
   };
 
-  // The generated shell's static texts, as CrmNextLocale::shell() and the preview translate them.
+  // The core shell's static texts (shell.html, #1094), as CrmNextLocale::shell() and the preview translate them.
+  // Triplan's index.html adds its own French parts to it (scripts/build-crm-next.py).
   const USER_NAME = '<!--TRIPLAN_NEXT_USER_NAME-->';
-  function shellTexts() {
-    const html = fs.readFileSync(path.join(BUNDLE, 'index.html'), 'utf8').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, '');
+  function shellTexts(name = 'shell.html') {
+    const html = fs.readFileSync(path.join(BUNDLE, name), 'utf8').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, '');
     const texts = new Set();
     for (const match of html.matchAll(/\b(?:aria-label|title|placeholder|alt)="([^"]+)"/g)) texts.add(match[1].split(USER_NAME).join('{name}'));
     for (const match of html.matchAll(/>[ \t\r\n]*([^<>]*?[^<> \t\r\n])[ \t\r\n]*</g)) texts.add(match[1]);
@@ -153,7 +154,7 @@ describe('dictionaries', () => {
     expect(problems).toEqual([]);
   });
 
-  test('every static text of the generated shell is translated in the core dictionary', () => {
+  test('every static text of the core shell is translated in the core dictionary', () => {
     const locales = [...new Set(dictionaryFiles.map(rel => rel.split('/')[1]))];
     const texts = shellTexts();
     expect(texts).toEqual(expect.arrayContaining(['Enregistrer', 'Navigation principale', 'Compte {name}']));
@@ -162,6 +163,15 @@ describe('dictionaries', () => {
       return texts.filter(text => !Object.hasOwn(entries, text)).map(text => `${locale}/core: missing shell text ${JSON.stringify(text)}`);
     });
     expect(problems).toEqual([]);
+  });
+
+  test('Triplan\'s index.html keeps every region, action and shell text of the core shell', () => {
+    const attributes = name => new Set([...fs.readFileSync(path.join(BUNDLE, name), 'utf8').matchAll(/\b(id|data-action|class)="([^"]+)"/g)].map(match => match[1] + '=' + match[2]));
+    const index = attributes('index.html');
+    expect([...attributes('shell.html')].filter(value => !index.has(value))).toEqual([]);
+    // Triplan replaces the neutral heading, list and record labels with its own French ones; the rest stays.
+    const triplan = new Set(shellTexts('index.html')), neutral = ['Aller au contenu', 'Contenu', 'Liste des fiches', 'Largeur de la liste des fiches', 'Fiche'];
+    expect(shellTexts().filter(text => !triplan.has(text) && !neutral.includes(text))).toEqual([]);
   });
 
   test('translations keep their placeholders and add no markup characters', () => {

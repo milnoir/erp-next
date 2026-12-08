@@ -173,3 +173,26 @@ test('activity creation sends its title; duplication starts from the source and 
   input('title','Parapente Atlas');submit();await flush();expect(JSON.parse(writes()[1].payload)).toEqual({duplicate_source:4001,title:'Parapente Atlas'});
   expect(await completion).toMatchObject({id:40});
 });
+
+test('a required field whose native control is hidden is named in the error box instead of failing silently',async()=>{
+  // As controls.js: the date picker and the choice list put their own button after the native control and hide it,
+  // so the browser cannot show its message there. jsdom lays nothing out: a node is rendered unless it or a parent is hidden.
+  window.PrototypeControls.enhance=jest.fn(root=>{for(const native of root.querySelectorAll('input[type="date"],select')){if(native.style.display==='none')continue;native.style.display='none';const trigger=document.createElement('button');trigger.type='button';native.after(trigger);}});
+  const layout=jest.spyOn(Element.prototype,'getClientRects').mockImplementation(function(){for(let item=this;item;item=item.parentElement)if(getComputedStyle(item).display==='none')return [];return [{}];});
+  const error=()=>document.querySelector('.next-create-error'),trigger=name=>document.querySelector(`[name="${name}"]`).nextElementSibling;
+  try{
+    let completion=window.CrmCreate.open('edition',{defaults:{kind:'youvip'}});await flush();
+    // A visible empty field keeps the browser's own message.
+    submit();await flush();expect(error().hidden).toBe(true);expect(writes()).toHaveLength(0);
+    input('place','Merzouga');submit();await flush();
+    expect(error().hidden).toBe(false);expect(error().textContent).toBe('Complétez « Date de début ».');expect(document.activeElement).toBe(trigger('date'));expect(writes()).toHaveLength(0);
+    input('date','2027-03-01');submit();await flush();expect(error().textContent).toBe('Complétez « Date de fin ».');expect(document.activeElement).toBe(trigger('end_date'));
+    input('end_date','2027-03-05');submit();await flush();
+    expect(JSON.parse(writes()[0].payload)).toEqual({kind:'youvip',place:'Merzouga',date:'2027-03-01',end_date:'2027-03-05',places:'0'});await completion;
+    // A choice list hides its select the same way.
+    const normal=fetch.getMockImplementation();fetch.mockImplementation((url,options)=>options.body.get('operation')==='config'?Promise.resolve(reply({providerTypes:[{value:'transport',label:'Transport'}],places:[]})):normal(url,options));
+    completion=window.CrmCreate.open('provider');await flush();input('name','Atlas Transport');submit();await flush();
+    expect(error().textContent).toBe('Complétez « Type ».');expect(document.activeElement).toBe(trigger('type'));expect(writes()).toHaveLength(1);
+    await window.CrmCreate.close();await completion;
+  }finally{layout.mockRestore();}
+});

@@ -30,7 +30,7 @@ beforeEach(()=>{
   config={admin:true,field_kinds:FIELD_KINDS,relation_types:RELATIONS,type_icons:ICONS,type_definitions:{capacity_increase:clone(capacity),[quality.id]:clone(quality)}};
   window.TriplanNextTasks={config:jest.fn(async()=>config),call:jest.fn(async(_operation,payload)=>store(payload))};
   window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};
-  for(const file of ['assets/js/admin/assignments/titles.js','assets/crm-next/task-types.js','assets/crm-next/task-type-editor.js'])window.eval(read(file));
+  for(const file of ['assets/crm-next/vendor/task-titles.js','assets/crm-next/task-types.js','assets/crm-next/task-type-editor.js'])window.eval(read(file));
 });
 async function open(type,options={}){
   const record=await window.TriplanNextTaskTypes.get(type.id),host=document.querySelector('#host');

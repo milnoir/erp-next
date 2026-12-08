@@ -14,9 +14,9 @@ beforeEach(()=>{
   document.body.innerHTML='<section id="dashboards-page"></section>';root=document.querySelector('section');observers=[];
   Object.defineProperty(document,'hidden',{configurable:true,value:false});
   window.ResizeObserver=class{constructor(callback){this.callback=callback;this.nodes=[];observers.push(this);}observe(node){this.nodes.push(node);}disconnect(){}};
-  window.TriplanNextConfig={baseUrl:'/CRM/',allowedPages:['dashboard','dashboard-lead','dashboard-sales','dashboard-marketing'],user:{id:42}};
+  window.TriplanNextConfig={baseUrl:'/CRM/',allowedPages:['dashboard','dashboard-lead','dashboard-sales','dashboard-marketing'],user:{id:42},dashboards:{pages:[['overview','dashboard','Vue d’ensemble'],['lead','dashboard-lead','Leads'],['sales','dashboard-sales','Ventes'],['marketing','dashboard-marketing','Marketing']].map(([key,page,label])=>({key,page,label})),context:['destinations','years']}};
   window.PrototypeSegments=window.TriplanSegments;window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.TriplanNextFormat={date:value=>value};
-  window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/js/admin/ui/dashboard-layout.js'),'utf8'));window.PrototypeDashboardLayout=window.TriplanDashboardLayout;
+  window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/vendor/dashboard-layout.js'),'utf8'));window.PrototypeDashboardLayout=window.TriplanDashboardLayout;
   chart=window.PrototypeDashboardCharts={render:jest.fn(),clear:jest.fn(),format:formatValue};motion=window.PrototypeDashboardMotion={count:jest.fn(),enter:jest.fn(()=>()=>{})};
   definitionRows=[trend(),definition('sales_product_statuses','pipeline'),definition('leads_loyalty_rate','metrics',['year'],{year:2026})];contexts={};notice=jest.fn();
   D=window.TriplanNextDashboards={context:jest.fn(async page=>copy(contexts[page]||(contexts[page]=context(page)))),block:jest.fn(async(page,id)=>payload(id)),save:jest.fn(async(page,patch,version)=>{const current=contexts[page];if(version!==current.version)throw Object.assign(Error('Conflict'),{status:409});current.preferences={...current.preferences,...copy(patch)};current.version='v'+(Number(version.slice(1))+1);return {version:current.version,preferences:copy(current.preferences)};})};
@@ -150,4 +150,32 @@ test('page switch rejects stale context and block requests without flashing anot
 test('one failed block has a scoped retry and does not prevent other blocks rendering',async()=>{
   const actual=D.block.getMockImplementation();D.block.mockImplementation(async(...args)=>{if(args[1]==='leads_trend')throw Error('Analytique indisponible');return actual(...args);});await activate();
   expect(root.querySelector('[data-dashboard-block=leads_trend] [role=alert]').textContent).toContain('Analytique indisponible');expect(root.querySelector('[data-dashboard-block=leads_loyalty_rate] .dashboard-metric')).not.toBeNull();D.block.mockImplementation(actual);click('[data-dashboard-retry=leads_trend]');await tick();expect(root.querySelector('[data-dashboard-block=leads_trend] .dashboard-chart')).not.toBeNull();
+});
+test('the dashboards navigation and page label come from the configured pages the account may open (#1095)',async()=>{
+  await activate('sales');expect([...root.querySelectorAll('[data-dashboard-route]')].map(button=>[button.dataset.dashboardRoute,button.textContent.trim()])).toEqual([['overview','Vue d’ensemble'],['lead','Leads'],['sales','Ventes'],['marketing','Marketing']]);expect(root.getAttribute('aria-label')).toBe('Ventes');
+  window.PrototypeDashboards.deactivate();window.TriplanNextConfig.dashboards.pages=[{key:'stock',page:'dashboard-stock',label:'Stock'},{key:'lead',page:'dashboard-lead',label:'Leads'}];window.TriplanNextConfig.allowedPages=['dashboard-stock'];
+  await activate('stock');expect(D.context).toHaveBeenLastCalledWith('stock');expect([...root.querySelectorAll('[data-dashboard-route]')].map(button=>button.dataset.dashboardRoute)).toEqual(['stock']);expect(root.getAttribute('aria-label')).toBe('Stock');
+});
+test('upcoming fill: Voir plus opens every edition in the scrolling list; an optional period starts empty and clears (#1100)',async()=>{
+  const row=id=>({id,title:'Édition '+id,date:'2026-12-'+String(id).padStart(2,'0'),fill_rate:40,occupied:4,objective:10});
+  const upcoming=definition('ov_upcoming_fill','upcoming',['range','destinations'],{start:'',end:'',destinations:[]},{range:{min:'2026-11-23'}});
+  definitionRows=[upcoming];D.block.mockImplementation(async(page,id,filters)=>filters.start?{kind:'upcoming',metrics:[],groups:[],notices:[],rows:[],more:[],total:0}:{kind:'upcoming',metrics:[],groups:[],notices:[],rows:[row(1),row(2)],more:[row(3),row(4),row(5)],total:5});
+  for(const name of ['vendor/jquery.js','vendor/moment.js','vendor/daterangepicker.js'])window.eval(read(name));
+  await activate('overview');const card=root.querySelector('[data-dashboard-block=ov_upcoming_fill]'),titles=()=>[...card.querySelectorAll('.dashboard-fill-row a')].map(link=>link.textContent);
+  expect(titles()).toEqual(['Édition 1','Édition 2']);expect(card.querySelector('[data-dashboard-period]').textContent).toBe('');
+  click('[data-dashboard-more=ov_upcoming_fill]');expect(titles()).toHaveLength(5);expect(card.querySelector('.dashboard-fill-list').classList.contains('is-expanded')).toBe(true);
+  let more=card.querySelector('[data-dashboard-more]');expect([more.textContent,more.getAttribute('aria-expanded'),document.activeElement]).toEqual(['Voir moins','true',more]);expect(D.block).toHaveBeenCalledTimes(1);
+  click('[data-dashboard-more=ov_upcoming_fill]');expect(titles()).toHaveLength(2);expect(card.querySelector('[data-dashboard-more]').textContent).toBe('Voir plus (3)');
+  click('[data-dashboard-filter=ov_upcoming_fill]');let form=document.querySelector('.dashboard-filter-form'),input=form.querySelector('[name=range]');
+  expect([input.value,input.placeholder,form.querySelector('[data-dashboard-range-clear]').hidden]).toEqual(['','Toutes les dates',true]);
+  form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();expect(D.save.mock.calls.at(-1)[1].filters.ov_upcoming_fill).toEqual({start:'',end:'',destinations:[]});
+  document.querySelectorAll('dialog').forEach(node=>node.remove());click('[data-dashboard-filter=ov_upcoming_fill]');form=document.querySelector('.dashboard-filter-form');input=form.querySelector('[name=range]');const picker=window.jQuery(input).data('daterangepicker'),month=picker.leftCalendar.month.format('YYYY-MM');
+  const day=value=>[...picker.container[0].querySelectorAll('.drp-calendar.left td.available:not(.off)')].find(node=>node.textContent===String(value));
+  day(24).dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));day(27).dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+  expect([input.value,form.querySelector('[data-dashboard-range-clear]').hidden]).toEqual([`${month}-24 — ${month}-27`,false]);
+  form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();expect(D.save.mock.calls.at(-1)[1].filters.ov_upcoming_fill).toMatchObject({start:`${month}-24`,end:`${month}-27`});
+  expect(card.querySelector('.dashboard-empty').textContent).toContain('Aucune édition pour ces filtres');
+  document.querySelectorAll('dialog').forEach(node=>node.remove());click('[data-dashboard-filter=ov_upcoming_fill]');form=document.querySelector('.dashboard-filter-form');form.querySelector('[data-dashboard-range-clear]').click();
+  expect(form.querySelector('[name=range]').value).toBe('');form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();
+  expect(D.save.mock.calls.at(-1)[1].filters.ov_upcoming_fill).toEqual({start:'',end:'',destinations:[]});expect(titles()).toEqual(['Édition 1','Édition 2']);
 });

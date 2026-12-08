@@ -133,13 +133,16 @@ Shared core and generic modules. Operations are sent in `operation`; « default 
 | Menus | `crm_menus_list`, `crm_menus_save`, `crm_menus_delete`, `crm_menus_conflicts`, `crm_menus_resolve` | `nonce` | one operation each |
 | Personal pages | `triplan_next_personal` | `nonce` | `profile`, `password`, `avatar`, `avatar_delete`, `locale` (+ Triplan's `calendar`, `edition`, `participants`) |
 | Profile verification | `crm_profile_request`, `crm_profile_cancel`, `crm_profile_confirm_phone` | `nonce` | one operation each |
+| Dashboards (fields `page`, `block`, JSON `filters`, JSON `patch`, `version`, `user_id`) | `triplan_next_dashboards` | `nonce` | `context` (default), `block`, `save_preferences` |
 
 Triplan-only operations and fields of these actions (presence `evaluation`/`edition` and the poll's
 `booking_ids` → `booking_payment`; tasks `edition`, `settings` and
 the capacity workflow's `confirm_item`, `apply_item`, `close_item`), the classic Users page's `crm_list_users`,
 `crm_update_user_role` and `crm_save_role` (role names, access, menus, former mobile menus and edition team colours) and
 Triplan actions called by generic modules (`triplan_business_comments`, `triplan_prestataire_comments`) are
-registered by Triplan and are not part of the shared contract.
+registered by Triplan and are not part of the shared contract. The dashboards' pages, blocks, filters and indicators
+are the application's (hooks `dashboards.*`, [crm-next-core.md](crm-next-core.md#php-hooks)); the dashboards
+service only checks and stores them.
 
 ## Fixed identifiers
 
@@ -160,7 +163,7 @@ Actions and nonces:
   `triplan_next_workspace_preferences`, `triplan_{object}_comments`, `triplan_{object}_comment_file`,
   `triplan_rich_members`,
   `triplan_rich_profile`, `triplan_rich_image`, `triplan_next_media`, `triplan_assignments`,
-  `triplan_assignment_inbox`, `triplan_next_users`, `triplan_next_personal`;
+  `triplan_assignment_inbox`, `triplan_next_users`, `triplan_next_personal`, `triplan_next_dashboards`;
 - `triplan_nonce`, `triplan-rich-editor`, the Google sign-in nonce `triplan_crm_google_login`, the password page nonces `tp_password_` (`change`, `request`, `reset_<proof hash>`)
   and its reset proof cookie `tp_team_reset_`.
 
@@ -199,6 +202,8 @@ The modules' other stored names are shared too: the private image post type `crm
 `_rich_image` = scope, token, MIME type; files under the private directory's `rich-images/`), comment meta
 `_crm_comment_root`, `_crm_comment_reply_to`, `_crm_comment_deleted` and the comment lock names `crm-comment-`; the media
 folder taxonomy `crm_media_folder` (term meta `_crm_next_media_order`) and attachment meta `_crm_next_public_media`,
-`_crm_next_media_last_update`, `_crm_next_media_request`, `_crm_next_media_sha256`, `_crm_next_media_source`.
+`_crm_next_media_last_update`, `_crm_next_media_request`, `_crm_next_media_sha256`, `_crm_next_media_source`; the
+dashboards' user meta `_crm_next_dashboard_v1_{page}` (JSON `{layout?, mobileLayout?, filters?}`, one per account and
+dashboard) and their lock names `crm_next_dashboard_`.
 
 Each PR that moves a service into `includes/CrmNext/` adds that service's remaining identifiers here.

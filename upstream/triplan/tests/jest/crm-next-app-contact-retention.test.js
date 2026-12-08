@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { loadApp } = require('./helpers/crm-next-entry');
 const read = name => fs.readFileSync(path.join(__dirname, '../../assets/crm-next', name), 'utf8');
 const flush = async () => {for (let i = 0; i < 120; i++) await Promise.resolve();};
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -73,7 +74,7 @@ test('retained contact modules preserve independent drafts through lead saves, s
     const destroy = controller.destroy;controller.destroy = jest.fn(destroy);
     controllers.push({host, controller, kind: options.kind});return controller;
   };
-  window.eval(read('app.js'));
+  loadApp();
   const click = selector => document.querySelector(selector).click();
   const edit = (field, value) => {field.value = value;field.dispatchEvent(new Event('input', {bubbles: true}));};
   try {

@@ -24,6 +24,11 @@
 .dashboard-date-range input { padding-left:12px!important; }
 .dashboard-fill-row a { color:var(--text); font-weight:700; text-decoration:none; overflow-wrap:anywhere; }
 .dashboard-fill-row a:hover { color:var(--accent-ink); text-decoration:underline; text-underline-offset:3px; }
+/* #1100: « Voir plus » — every matching edition in a capped list scrolling inside the card (scoped U50 exception). */
+.dashboard-fill-list.is-expanded { max-height:30rem; overflow-y:auto; overscroll-behavior:contain; padding-right:6px; }
+.dashboard-fill-more { align-self:center; margin-top:12px; }
+.dashboard-range-clear { flex:0 0 auto; align-self:end; }
+.dashboard-range-clear[hidden] { display:none; }
 .dashboard-track > .fill-low { background:var(--danger); }
 .dashboard-track > .fill-fair { background:#c77a24; }
 .dashboard-track > .fill-normal { background:var(--accent); }

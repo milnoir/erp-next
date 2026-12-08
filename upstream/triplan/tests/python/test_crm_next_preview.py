@@ -307,6 +307,46 @@ class PreviewTest(unittest.TestCase):
         with self.assertRaises(self.preview.PreviewError):
             create('local-duplicate-key-0003', {'duplicate_source': 3001, 'date': '2027-01-16'})
 
+    def test_team_evaluation_resend_previews_an_ended_edition_then_replays_each_send(self):
+        resend = lambda **values: self.edition_request('triplan_team_evaluation_resend', **values)
+        with self.assertRaises(self.preview.PreviewError) as upcoming:
+            resend(operation='preview', edition_id='3001')
+        self.assertEqual(upcoming.exception.status, 422)
+        preview = resend(operation='preview', edition_id='3006')
+        self.assertEqual(([item['user_id'] for item in preview['items']], [item['reason'] for item in preview['excluded']]), ([8001, 8003], ['Évaluation déjà remplie']))
+        send = lambda member, signature=preview['signature']: resend(operation='send', payload=preview['payload'], signature=signature, user_id=str(member))
+        first = send(8001)
+        self.assertEqual(first['phase'], 'accepted')
+        self.assertEqual(send(8001), first)
+        self.assertEqual(len(self.preview.EVALUATION_RESENDS), 1)
+        for member, signature in ((8002, preview['signature']), (8003, 'forged')):
+            with self.assertRaises(self.preview.PreviewError) as refused:
+                send(member, signature)
+            self.assertEqual(refused.exception.status, 403)
+
+    def test_rooming_cleans_the_rooms_like_the_server_and_requires_the_edition_claim(self):
+        rooming = lambda record='3001': self.edition_request('get_edition_rooming', edition_id=record)
+        first = rooming()
+        confirmed = first['rooming']['confirmed_lead_ids']
+        self.assertEqual(len(confirmed), 3)
+        self.assertEqual((first['rooming']['rooms'], first['rooming']['unassigned_lead_ids']), ([], confirmed))
+        self.assertEqual({tuple(sorted(row)) for row in first['leads']}, {('age', 'first_name', 'id', 'last_name', 'sex')})
+        with self.assertRaises(self.preview.PreviewError) as missing:
+            rooming('9999')
+        self.assertEqual(missing.exception.status, 404)
+        rooms = json.dumps([{'id': 'room_a', 'title': ' ', 'capacity': 1, 'lead_ids': confirmed + [9999]},
+                            {'id': 'room_a', 'title': 'Suite', 'capacity': 80, 'color': 'red', 'position': 5, 'lead_ids': confirmed},
+                            {'id': 'room_b', 'title': 'Vide', 'capacity': 0, 'lead_ids': []}])
+        with self.assertRaises(self.preview.PreviewError) as unclaimed:
+            self.edition_request('save_edition_rooming', edition_id='3001', rooms=rooms)
+        self.assertEqual(unclaimed.exception.status, 409)
+        saved = self.edition_request('save_edition_rooming', edition_id='3001', rooms=rooms, _crm_presence=self.acquire(ids=(3001,)))['rooming']
+        self.assertEqual([(room['id'], room['title'], room['capacity'], room['color'], room['position'], room['lead_ids']) for room in saved['rooms']],
+                         [('room_a', 'Chambre 1', 1, '#dbeafe', 0, confirmed[:1]), ('room_a_x', 'Suite', 50, '#dcfce7', 5, confirmed[1:])])
+        self.assertEqual(saved['unassigned_lead_ids'], [])
+        self.assertEqual(self.responses[-1][3]['revisions'], {'3001': 2})
+        self.assertEqual(rooming()['rooming'], saved)
+
     def test_client_duplicates_review_apply_retry_history_and_restore(self):
         call = lambda **values: self.edition_request('data_recovery_client_duplicates', **values)
         mine, other = 'a' * 32, 'b' * 32

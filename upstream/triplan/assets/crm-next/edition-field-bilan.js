@@ -9,7 +9,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon = name => '<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
   const SHOWN = 8;
-  const CATEGORIES = {hebergement:'Hébergement', restauration:'Restauration', transport:'Transport', pourboires:'Pourboires', activites:'Activités', autre:'Autre'};
+  const CATEGORIES = {hebergement:'Hébergement', restauration:'Restauration', transport:'Transport', pourboires:'Pourboires', activites:'Activités', autre:'Charges extra'};
   const money = value => Number(value || 0).toLocaleString('fr-FR', {maximumFractionDigits:2})+' MAD';
   const signed = value => { const amount = Number(value || 0); return (amount > 0 ? '+' : amount < 0 ? '−' : '')+money(Math.abs(amount)); };
   const stamp = value => { const date = new Date(value); return value && !Number.isNaN(date.getTime()) ? date.toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : ''; };

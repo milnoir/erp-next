@@ -88,6 +88,41 @@ test('class references: a missed rename fails, an alias file or a declared class
   ]);
 });
 
+test('another application runs the check on its own tree with its own prefixes (#1096)', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crm-next-php-'));
+  const write = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), {recursive: true}); fs.writeFileSync(path.join(root, rel), text); };
+  try {
+    const modules = {...manifest.modules, tasks: {...manifest.modules.tasks, files: ['assets/data/tasks.json']}};
+    write('includes/CrmNext/manifest.json', JSON.stringify({...manifest, modules, vocabulary: {pattern: 'lead', counts: {'Modules/RichEditor/Old.php': 0}}}));
+    write('includes/CrmNext/Core/Host.php', php('CrmNext\\Core', 'final class Host {}'));
+    write('includes/CrmNext/Modules/Comments/Thread.php', php('CrmNext\\Modules\\Comments', 'final class Thread {}'));
+    write('plugin.php', php('Acme', 'final class Plugin { public function boot(): void { \\CrmNext\\Core\\Host::class; \\Acme\\Missing::go(); } }'));
+    const {problems, notes} = check.run({root, scan: ['plugin.php', 'includes'], prefixes: ['Acme\\', 'CrmNext\\']});
+    // No baseline, no protocol document, no front-end manifest; the left-out rich-editor takes its ratchet entry along.
+    expect(problems).toEqual([
+      'plugin.php:5: unknown class Acme\\Missing (written \\Acme\\Missing)',
+      'includes/CrmNext/manifest.json: module comments uses rich-editor, which is not in this tree',
+    ]);
+    expect(notes).toEqual(['No docs/crm-next-protocol.md: the fixed-identifier rule was skipped.']);
+    write('includes/CrmNext/Modules/RichEditor/Content.php', php('CrmNext\\Modules\\RichEditor', 'final class Content {}'));
+    // A chosen module brings the files outside includes/CrmNext/ that it reads.
+    write('includes/CrmNext/Modules/Tasks/Task.php', php('CrmNext\\Modules\\Tasks', 'final class Task {}'));
+    expect(check.run({root, scan: ['includes'], prefixes: ['Acme\\']}).problems).toEqual([
+      'includes/CrmNext/manifest.json: module tasks needs assets/data/tasks.json, which is not in this tree',
+      'includes/CrmNext/manifest.json: ratchet entry for a missing file Modules/RichEditor/Old.php',
+    ]);
+  } finally {
+    fs.rmSync(root, {recursive: true, force: true});
+  }
+  expect(check.parseArguments(['--root', 'x', '--scan=a,b', '--prefixes', 'Acme\\,CrmNext\\', '--baseline', '', '--protocol', 'p.md'])).toEqual({
+    root: require('path').resolve('x'), scan: ['a', 'b'], prefixes: ['Acme\\', 'CrmNext\\'], baseline: '', protocol: 'p.md',
+  });
+  expect(() => check.parseArguments(['--bundle', 'x'])).toThrow('Unknown option --bundle');
+});
+
 test('comments, strings, inline HTML and alternative syntax are not class references', () => {
   const info = check.analyse([
     '<?php namespace TriplanCRM\\Admin;',

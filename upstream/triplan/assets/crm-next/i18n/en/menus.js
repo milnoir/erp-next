@@ -125,5 +125,8 @@ CrmNextI18n.add('en', {
   "Créer : {label}": "Create: {label}",
   "Ouvrir / réduire le menu": "Open / collapse the menu",
   "Système": "System",
-  "Configuration existante": "Existing configuration"
+  "Configuration existante": "Existing configuration",
+  "Menus": "Menus",
+  "Aller à l’éditeur de menus": "Go to the menu editor",
+  "Menus indisponibles": "Menus unavailable"
 });

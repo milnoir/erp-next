@@ -1,13 +1,19 @@
-"""In-memory edition cancellation and duplication (#642) for the loopback CRM Next preview. Synthetic data only; no network or WordPress writes.
+"""In-memory edition cancellation, duplication, team evaluation resend and rooming (#642) for the loopback CRM Next preview.
+Synthetic data only; no network, WhatsApp or WordPress writes.
 
 Shapes follow EditionCancellation::handle (preview, cancel) and CreationAjax (triplan_creation_source, then triplan_create_object
 with duplicate_source). The real server locks the edition, checks the version, sets « Plan annulé » on each linked lead and moves
 the confirmed ones to « En cours »; ObjectDuplication copies the saved edition with a new date, and CreationService keeps a durable
-receipt per request key.
+receipt per request key. TeamEvaluationResend previews the members of an ended edition (signed for ten minutes), then sends one
+member at a time and answers a replay of the same preview with the stored attempt. AdminAjaxHandler::get/save_edition_rooming
+clean the rooms the same way on read and on save, and answer the confirmed travellers' name, age and sex.
 """
 from copy import deepcopy
 from datetime import date
+import hashlib
 import json
+import re
+import uuid
 
 CANCEL_MESSAGE = 'Édition annulée. Les réservations confirmées sont en cours de réorientation.'
 
@@ -35,8 +41,109 @@ def _post(handler, state):
         raise state['PreviewError']('Test local : utiliser POST pour les modifications fictives.', 405)
 
 
+# (user id, name, phone, exclusion reason); the excluded member has already answered.
+TEAM = [(8001, 'Test — Salma', '212600000001', ''), (8003, 'Test — Nadia', '212600000003', ''),
+        (8002, 'Test — Karim', '212600000002', 'Évaluation déjà remplie')]
+
+
+def _sign(payload):
+    return hashlib.sha256(('test-local:' + payload).encode()).hexdigest()
+
+
+def _resend(handler, params, state):
+    error = state['PreviewError']
+    if params.get('operation') == 'preview':
+        row = _source(state, int(params.get('edition_id') or 0), 'Édition introuvable.')
+        if row['lifecycle_status'] != 'ended':
+            raise error('Le message peut être renvoyé uniquement pour une édition terminée.', 422)
+        items = [{'user_id': user, 'name': name, 'phone': phone, 'evaluation_id': 0} for user, name, phone, reason in TEAM if not reason]
+        excluded = [{'user_id': user, 'name': name, 'phone': phone, 'evaluation_id': 0, 'reason': reason} for user, name, phone, reason in TEAM if reason]
+        payload = json.dumps({'operation': str(uuid.uuid4()), 'edition_id': row['id'], 'items': items})
+        handler.send_json({'edition': _label(row), 'template': 'evaluation_equipe', 'items': items, 'excluded': excluded,
+                           'payload': payload, 'signature': _sign(payload)})
+        return
+    if params.get('operation') != 'send':
+        raise error('Action invalide.', 422)
+    _post(handler, state)
+    payload = params.get('payload', '')
+    if params.get('signature') != _sign(payload):
+        raise error('Aperçu invalide. Rouvrez l’action.', 403)
+    plan, member = json.loads(payload), int(params.get('user_id') or 0)
+    if member not in [item['user_id'] for item in plan['items']]:
+        raise error('Destinataire absent de l’aperçu.', 403)
+    attempts = state['EVALUATION_RESENDS']
+    attempts.setdefault((plan['operation'], member), {'phase': 'accepted', 'message': 'Accepté par WhatsApp.'})
+    handler.send_json(attempts[(plan['operation'], member)])
+
+
+ROOM_PALETTE = ['#dbeafe', '#dcfce7', '#fef3c7', '#fae8ff', '#fee2e2', '#cffafe', '#ede9fe', '#fce7f3']
+
+
+def _confirmed(state, record_id):
+    return [row['id'] for row in state['LEADS'] if row.get('whatsapp_edition_id') == record_id and row.get('item_type') == 'group_trip'
+            and row.get('status') == 'confirmed' and row.get('post_status') != 'trash']
+
+
+def _number(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _clean_rooms(state, record_id, rooms):
+    """sanitize_edition_rooming_rooms: 1 to 50 places, unique ids, confirmed travellers only, each once and within the places."""
+    confirmed, used, assigned, clean = set(_confirmed(state, record_id)), set(), set(), []
+    for index, room in enumerate(rooms if isinstance(rooms, list) else []):
+        capacity = min(_number(room.get('capacity')), 50) if isinstance(room, dict) else 0
+        if capacity <= 0:
+            continue
+        room_id = re.sub(r'[^a-z0-9_-]', '', str(room.get('id', '')).lower()) or f'room_{index + 1}_{uuid.uuid4().hex[:8]}'
+        while room_id in used:
+            room_id += '_x'
+        used.add(room_id)
+        leads = []
+        for lead in map(_number, room.get('lead_ids') or []):
+            if lead <= 0 or lead not in confirmed or lead in assigned:
+                continue
+            if len(leads) >= capacity:
+                break
+            leads.append(lead)
+            assigned.add(lead)
+        color = str(room.get('color', ''))
+        clean.append({'id': room_id, 'title': str(room.get('title', '')).strip() or f'Chambre {len(clean) + 1}', 'capacity': capacity,
+                      'color': color if re.fullmatch(r'#[0-9a-fA-F]{6}', color) else ROOM_PALETTE[len(clean) % len(ROOM_PALETTE)],
+                      'position': _number(room['position']) if 'position' in room else len(clean), 'lead_ids': leads})
+    return clean
+
+
+def _rooming(state, record_id):
+    rooms = state['EDITION_ROOMING'][record_id] = _clean_rooms(state, record_id, state['EDITION_ROOMING'].get(record_id, []))
+    confirmed, assigned, people = _confirmed(state, record_id), [lead for room in rooms for lead in room['lead_ids']], {row['id']: row for row in state['LEADS']}
+    return {'rooming': {'rooms': rooms, 'confirmed_lead_ids': confirmed, 'assigned_lead_ids': assigned,
+                        'unassigned_lead_ids': [lead for lead in confirmed if lead not in assigned]},
+            'leads': [{'id': lead, 'first_name': people[lead]['first_name'], 'last_name': people[lead]['last_name'],
+                       'age': people[lead]['age'], 'sex': people[lead]['sex']} for lead in confirmed]}
+
+
 def handle(handler, params, state):
     action, error = params.get('action'), state['PreviewError']
+    if action == 'triplan_team_evaluation_resend':
+        _resend(handler, params, state)
+        return True
+    if action in ('get_edition_rooming', 'save_edition_rooming'):
+        record_id = _number(params.get('edition_id'))
+        if record_id not in state['EDITIONS']:
+            raise error('Edition introuvable', 404)
+        state.setdefault('EDITION_ROOMING', {})
+        if action == 'get_edition_rooming':
+            handler.send_json(_rooming(state, record_id))
+            return True
+        _post(handler, state)
+        state['verify_claims'](params, [record_id])
+        state['EDITION_ROOMING'][record_id] = _clean_rooms(state, record_id, json.loads(params.get('rooms') or '[]'))
+        handler.send_json({'message': 'Rooming sauvegarde', **_rooming(state, record_id)}, revisions=state['touch']([record_id]))
+        return True
     if action == 'triplan_cancel_edition':
         record_id = int(params.get('id') or 0)
         if params.get('operation') == 'preview':

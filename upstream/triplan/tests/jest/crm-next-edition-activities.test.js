@@ -8,7 +8,7 @@ const context=(extra={})=>({
   clients:[
     {lead_id:2,nom:'Ali <b>Zerouali</b>',total:150,activites:[
       activity('a4','Jet Sky',300,{annule:true,raison:'Mauvais client',annule_at:'2026-08-08T11:00:00+01:00',annule_par:'Nadia Orga'}),
-      activity('a2','Surf',150)]},
+      activity('a2','Surf',150,{prix_achat:100})]},
     {lead_id:1,nom:'Sara Chihab',total:350,activites:[activity('a3','Quad single',200,{recorded_at:'2026-08-09T09:00:00+01:00'}),activity('a1','Surf',150,{prestataire:'Imsouane Surf'})]},
   ],
   resume:[{activite:'Surf',nombre:2,montant:300},{activite:'Quad single',nombre:1,montant:200}],
@@ -36,7 +36,8 @@ test('the office sees totals, a count per activity and each client\'s activities
   // Names are escaped; each client shows the total of the activities still in force.
   expect(ali.querySelector('strong').textContent).toBe('Ali <b>Zerouali</b>');
   expect(ali.querySelector('.edition-cash-amount').textContent).toBe('150 MAD');
-  expect(sara.textContent).toContain('Surf · 150 MAD · Imsouane Surf · Omar Guide');
+  expect(sara.textContent).toContain('Surf · 150 MAD · Imsouane Surf · Omar Guide');expect(sara.textContent).not.toContain('achat');
+  expect(ali.textContent).toContain('Surf · 150 MAD (achat 100 MAD) · Omar Guide');
   // A cancelled activity stays, struck through, with the reason, who and when.
   const cancelled=ali.querySelector('.edition-activity-void');
   expect(cancelled.querySelector('.sr-only').textContent).toBe('Annulée : ');

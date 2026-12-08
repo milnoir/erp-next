@@ -1,5 +1,5 @@
 const fs=require('fs'),path=require('path');
-const shared=fs.readFileSync(path.resolve(__dirname,'../../assets/js/admin/confirmations.js'),'utf8');
+const shared=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/vendor/confirmations.js'),'utf8');
 const source=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/confirmation.js'),'utf8');
 let listeners,shows;
 beforeEach(()=>{

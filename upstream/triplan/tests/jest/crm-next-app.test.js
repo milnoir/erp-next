@@ -1,5 +1,6 @@
 const fs=require('fs');
 const path=require('path');
+const { loadApp } = require('./helpers/crm-next-entry');
 const read=name=>fs.readFileSync(path.join(__dirname,'../../assets/crm-next',name),'utf8');
 const settle=async()=>{for(let i=0;i<5;i++)await Promise.resolve();};
 let listeners=[],provider;
@@ -33,7 +34,7 @@ beforeEach(()=>{
   delete window.TriplanConfirm;window.eval(fs.readFileSync(path.join(__dirname,'../../assets/js/admin/confirmations.js'),'utf8'));window.eval(read('confirmation.js'));
   window.eval(read('ui.js'));window.eval(read('collection-table.js'));window.eval(read('records.js'));window.eval(read('lead-details.js'));window.eval(read('tabs.js'));window.eval(read('shell.js'));
   const host=document.querySelector('#record-tabs');host.setPointerCapture=()=>{};host.hasPointerCapture=()=>false;
-  window.eval(read('format.js'));window.eval(read('menu-nav.js'));window.eval(read('app.js'));
+  window.eval(read('format.js'));window.eval(read('menu-nav.js'));loadApp();
 });
 afterEach(()=>{window.PrototypeTabs.destroy?.();listeners.forEach(([target,type,callback,options])=>target.removeEventListener(type,callback,options));jest.restoreAllMocks();document.body.replaceChildren();});
 
@@ -55,6 +56,16 @@ test('real app tabs support pointer reorder, keyboard focus and close without ne
   host.querySelector('[data-open-key="1"]').click();expect(document.querySelector('#record-name').textContent).toBe('Voyageur 1');
   host.querySelector('[data-close="1"]').click();expect(host.querySelector('[data-tab-id="1"]')).toBeNull();
   expect(window.TriplanNextData.lead).toHaveBeenCalledTimes(2);
+});
+
+test('Triplan pages keep their list names, widths and the record each route opens (#1094)',()=>{
+  const spec=name=>window.CrmNextHost.pageSpec(name),names=['leads','editions','destinations','activities','evaluations','contacts','prestataires','wishlists','newsletter','blacklist-requests'];
+  expect(Object.fromEntries(names.map(name=>[name,spec(name).list]))).toEqual({leads:'leads',editions:'éditions',destinations:'destinations',activities:'activités',evaluations:'évaluations',contacts:'contacts',prestataires:'prestataires',wishlists:'favoris clients',newsletter:'inscriptions newsletter','blacklist-requests':'demandes de blacklist'});
+  expect(spec('leads')).toMatchObject({width:326,storageKey:'triplan-next-layout'});expect(names.slice(1).map(name=>spec(name).width)).toEqual(names.slice(1).map(()=>undefined));
+  expect(spec('editions').opens({edition_id:'3001'})).toBe('edition');expect(spec('editions').opens({})).toBeNull();expect(spec('destinations').opens({id:'9001'})).toBe('destination');
+  expect(spec('activities').opens({activity_id:'4001'})).toBe('activity');expect(spec('evaluations').opens({evaluation_id:'120001'})).toBe('evaluation');
+  expect(spec('prestataires').opens({provider_id:'8101'})).toBe('provider');expect(spec('prestataires').opens({tab:'tarifs-transport',provider_id:'8101'})).toBeNull();
+  expect(spec('leads').opens).toBeUndefined();expect(spec('contacts').opens).toBeUndefined();
 });
 
 test('saved menus drive the header, the dock and sidebar actions instead of a placeholder',async()=>{
@@ -203,7 +214,7 @@ test('related edition opens as a typed tab without changing the Leads route or c
   await settle();relatedModules();const url=location.href;
   window.TriplanNextData.lead.mockResolvedValue({...lead(1),editionId:91});
   document.querySelector('[data-lead="1"].lead-open').click();await settle();
-  document.querySelector('[data-action="trip"]').click();for(let i=0;i<5;i++)await settle();
+  document.querySelector('[data-action="trip"]').click();for(let i=0;i<6;i++)await settle();
   expect(document.querySelector('#record-name').textContent).toBe('Édition Atlas');
   expect([...document.querySelectorAll('[data-tab-id]')].map(tab=>tab.dataset.tabId)).toEqual(['1','edition:91']);
   expect(location.href).toBe(url);expect(document.querySelector('.page-title').textContent).toBe('Leads');
@@ -213,7 +224,7 @@ test('related edition opens as a typed tab without changing the Leads route or c
 
 test('sparse edition links resolve the lead and destination drafts survive sibling tabs',async()=>{
   await settle();relatedModules();window.TriplanNextData.lead.mockResolvedValue({...lead(1),editionId:91});
-  const link=document.createElement('button');link.dataset.leadEdition='1';document.body.append(link);link.click();for(let i=0;i<5;i++)await settle();
+  const link=document.createElement('button');link.dataset.leadEdition='1';document.body.append(link);link.click();for(let i=0;i<6;i++)await settle();
   expect(window.TriplanNextData.lead).toHaveBeenCalledWith(1);
   document.querySelector('[data-destination]').click();for(let i=0;i<4;i++)await settle();
   expect(window.TriplanNextDestinations.destination).toHaveBeenCalledWith(81);

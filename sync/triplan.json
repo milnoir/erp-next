@@ -52,10 +52,13 @@
     "tests/jest/helpers/**",
     "tests/jest/fixtures/**",
     "tests/jest/crm-next-*.test.js",
-    "tests/python/test_crm_next_preview.py",
+    "tests/python/test_crm_next_*.py",
+    "tests/crm-next-portable.json",
     "phpunit.xml",
     "tests/phpunit/bootstrap.php",
     "tests/phpunit/core-namespace-stubs.php",
+    "tests/phpunit/crm-next-bootstrap.php",
+    "tests/phpunit/CrmNext/**",
     "tests/browser/crm-next-golden/*"
   ],
   "rules": {
@@ -123,7 +126,6 @@
     { "kit": "kit/scripts/check-shared-files.sh", "from": ["scripts/check-shared-files.sh"] },
     { "kit": "kit/jest.config.js", "from": ["jest.config.js"] },
     { "kit": "kit/.htaccess", "from": [".htaccess"] },
-    { "kit": "kit/tests/jest/setup.js", "from": ["tests/jest/setup.js"] },
     { "kit": "kit/.agents/skills/{{PROJECT_SLUG}}-ui-ux-pro-max/SKILL.md", "from": [".agents/skills/triplan-ui-ux-pro-max/SKILL.md"] },
     { "kit": "kit/.agents/skills/{{PROJECT_SLUG}}-crm-ui/SKILL.md", "from": [".agents/skills/triplan-crm-ui/SKILL.md"] },
     { "kit": "kit/.agents/skills/{{PROJECT_SLUG}}-task-followup/SKILL.md", "from": [".agents/skills/triplan-task-followup/SKILL.md"] }

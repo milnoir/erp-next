@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // CRM Next PHP core boundary (#1048). Checks includes/CrmNext/ (the PHP core and generic modules that ERP
 // Next copies byte for byte) and the class references of the whole plugin. No PHP needed.
-// Usage: node scripts/check-crm-next-php.js   (exit 1 and one line per problem)
+// Usage: node scripts/check-crm-next-php.js [--root DIR] [--scan a,b] [--prefixes A\,B\] [--baseline FILE] [--protocol FILE]
+//   (exit 1 and one line per problem). Another CRM Next application (#1096) passes --root, its scanned files and
+//   folders and its class prefixes; the class baseline and the protocol document are optional there.
 // Rules: docs/crm-next-core.md (PHP core); identifiers: docs/crm-next-protocol.md. Jest runs the same checks.
 'use strict';
 const fs = require('fs');
@@ -9,18 +11,25 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const CORE_DIR = 'includes/CrmNext';
-const PREFIXES = {'TriplanCRM\\': 'includes/', 'Models\\': 'includes/Models/', 'CrmNext\\': 'includes/CrmNext/'};
-const SCANNED = ['triplan-crm.php', 'includes', 'admin', 'public', 'config'];
+// Triplan's values; an application replaces any of them with an option (paths relative to root).
+const DEFAULTS = {
+  root: ROOT,
+  scan: ['triplan-crm.php', 'includes', 'admin', 'public', 'config'],
+  prefixes: ['TriplanCRM\\', 'Models\\', 'CrmNext\\'],
+  baseline: 'tests/jest/fixtures/crm-next-php-class-baseline.json',
+  protocol: 'docs/crm-next-protocol.md',
+};
 const SKIPPED = new Set(['vendor', 'node_modules', '.git', '.claude']);
 const KEYWORDS = new Set(['self', 'static', 'parent', 'class', 'array', 'callable', 'bool', 'int', 'float', 'string', 'iterable', 'object', 'mixed', 'void', 'null', 'never', 'false', 'true', 'fn', 'function', 'new', 'namespace', 'return', 'print', 'echo', 'list', 'isset', 'empty', 'unset', 'exit', 'die', 'eval', 'include', 'require', 'clone']);
 
-const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const read = (rel, root = ROOT) => fs.readFileSync(path.resolve(root, rel), 'utf8');
+const exists = (rel, root = ROOT) => Boolean(rel) && fs.existsSync(path.resolve(root, rel));
 
-function phpFiles(rel, out = []) {
-  const full = path.join(ROOT, rel);
+function phpFiles(rel, out = [], root = ROOT) {
+  const full = path.join(root, rel);
   if (!fs.existsSync(full)) return out;
   if (fs.statSync(full).isFile()) { if (rel.endsWith('.php')) out.push(rel); return out; }
-  for (const name of fs.readdirSync(full)) if (!SKIPPED.has(name)) phpFiles(rel + '/' + name, out);
+  for (const name of fs.readdirSync(full)) if (!SKIPPED.has(name)) phpFiles(rel + '/' + name, out, root);
   return out;
 }
 
@@ -67,8 +76,12 @@ function tokenize(text) {
 
 const lineAt = (code, index) => code.slice(0, index).split('\n').length;
 
+const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 // Namespace sections with their imports; references resolved the way PHP resolves class names.
-function analyse(text) {
+// A string holding only a class name counts as a reference when the name starts with one of `prefixes`.
+function analyse(text, prefixes = DEFAULTS.prefixes) {
+  const named = new RegExp('^(?:' + prefixes.map(escapeRegExp).join('|') + ')');
   const {code, strings} = tokenize(text);
   const sections = [];
   const nsPattern = /\bnamespace\s+([A-Za-z_][\w\\]*)?\s*[;{]/g;
@@ -134,19 +147,17 @@ function analyse(text) {
     for (const m of body.matchAll(/(?<![\w\\$>:'"])\\?(TRIPLAN_[A-Z0-9_]+)\b(?!\s*\()/g)) constants.push({name: m[1], line: lineAt(code, section.from + m.index)});
   }
   for (const s of strings) for (const m of s.value.matchAll(/\\?([A-Za-z_]\w*(?:\\\\?[A-Za-z_]\w*)+)/g)) {
-    if (s.value.trim() === m[0] && /^(TriplanCRM|Models|CrmNext)\\/.test(m[1].replace(/\\\\/g, '\\'))) references.push({name: m[1].replace(/\\\\/g, '\\'), raw: s.value, line: s.line, string: true});
+    if (s.value.trim() === m[0] && named.test(m[1].replace(/\\\\/g, '\\'))) references.push({name: m[1].replace(/\\\\/g, '\\'), raw: s.value, line: s.line, string: true});
   }
   for (const m of text.matchAll(/class_alias\s*\(\s*[^,]+,\s*['"]\\?([\w\\]+)['"]/g)) declared.push(m[1].replace(/\\\\/g, '\\'));
   return {code, strings, declared, references, functions, constants, namespaces: sections.map(s => s.name)};
 }
 
-const ours = name => Object.keys(PREFIXES).some(prefix => name.startsWith(prefix));
-
-function loadManifest() {
-  return JSON.parse(read(CORE_DIR + '/manifest.json'));
+function loadManifest(root = ROOT) {
+  return JSON.parse(read(CORE_DIR + '/manifest.json', root));
 }
 
-function contractIdentifiers(text = read('docs/crm-next-protocol.md')) {
+function contractIdentifiers(text = read(DEFAULTS.protocol)) {
   const start = text.indexOf('## Fixed identifiers');
   const section = start < 0 ? '' : text.slice(start, (text.indexOf('\n## ', start + 5) + 1 || text.length + 1) - 1);
   // Only the list items name identifiers; the section's prose quotes notation such as `{…}`.
@@ -177,7 +188,15 @@ function namespaceFor(rel) {
   return 'CrmNext\\' + path.posix.dirname(rel.slice(CORE_DIR.length + 1)).split('/').join('\\');
 }
 
+// Parts whose PHP files are in the tree: an application copies the core and only the modules it chose (#1096).
+function presentParts(sources, manifest) {
+  const parts = new Set(['core']);
+  for (const rel of sources.keys()) if (rel.startsWith(CORE_DIR + '/') && rel.endsWith('.php')) { const owner = part(rel, manifest); if (owner) parts.add(owner); }
+  return parts;
+}
+
 // Core: only CrmNext\Core. Module: core, itself and its declared modules. Nothing from Triplan.
+// Without a protocol document (`identifiers` null) the fixed-identifier rule is skipped.
 function coreProblems(sources, manifest, identifiers, frontModules) {
   const problems = [];
   const folders = {core: 'CrmNext\\' + manifest.core.replace(/\/$/, '').split('/').join('\\') + '\\'};
@@ -201,7 +220,7 @@ function coreProblems(sources, manifest, identifiers, frontModules) {
     }
     for (const fn of info.functions) problems.push(`${rel}:${fn.line}: ${owner} file calls Triplan function ${fn.name}()`);
     for (const constant of info.constants) problems.push(`${rel}:${constant.line}: ${owner} file reads Triplan constant ${constant.name}`);
-    for (const s of info.strings) {
+    for (const s of identifiers ? info.strings : []) {
       for (const m of s.value.matchAll(/(?:^|[^A-Za-z0-9])((?:_?triplan|_?tp_)[A-Za-z0-9_\-:./{}$]*)/gi)) {
         const literal = s.value.slice(s.value.indexOf(m[1]));
         const candidate = /^[\w\-:./{}$]+$/.test(s.value) ? s.value : m[1];
@@ -215,11 +234,13 @@ function coreProblems(sources, manifest, identifiers, frontModules) {
   return problems;
 }
 
-// Every TriplanCRM\, Models\ or CrmNext\ class the plugin names must be declared somewhere (or aliased).
-function classProblems(sources, baseline = []) {
+// Every TriplanCRM\, Models\ or CrmNext\ class (an application's own prefixes) the plugin names must be declared
+// somewhere (or aliased).
+function classProblems(sources, baseline = [], {prefixes = DEFAULTS.prefixes, baselineFile = DEFAULTS.baseline} = {}) {
+  const ours = name => prefixes.some(prefix => name.startsWith(prefix));
   const declared = new Set();
   const analysed = new Map();
-  for (const [rel, text] of sources) { const info = analyse(text); analysed.set(rel, info); info.declared.forEach(name => declared.add(name.toLowerCase())); }
+  for (const [rel, text] of sources) { const info = analyse(text, prefixes); analysed.set(rel, info); info.declared.forEach(name => declared.add(name.toLowerCase())); }
   const problems = [], seen = new Set();
   for (const [rel, info] of analysed) {
     for (const ref of info.references) {
@@ -229,36 +250,71 @@ function classProblems(sources, baseline = []) {
       if (!baseline.includes(key)) problems.push(`${rel}:${ref.line}: unknown class ${ref.name}${ref.raw !== ref.name ? ` (written ${ref.raw})` : ''}`);
     }
   }
-  for (const key of baseline) if (!seen.has(key)) problems.push(`tests/jest/fixtures/crm-next-php-class-baseline.json: '${key}' is resolved now; remove it from the baseline.`);
+  for (const key of baseline) if (!seen.has(key)) problems.push(`${baselineFile}: '${key}' is resolved now; remove it from the baseline.`);
   return problems;
 }
 
-function currentSources() {
-  const files = [...new Set(SCANNED.flatMap(rel => phpFiles(rel)))];
-  return new Map(files.map(rel => [rel, read(rel)]));
+function currentSources(root = ROOT, scan = DEFAULTS.scan) {
+  const files = [...new Set(scan.flatMap(rel => phpFiles(rel, [], root)))];
+  return new Map(files.map(rel => [rel, read(rel, root)]));
 }
 
-function run() {
-  const sources = currentSources();
-  const manifest = loadManifest();
-  const front = JSON.parse(read('assets/crm-next/core-manifest.json'));
-  const baseline = JSON.parse(read('tests/jest/fixtures/crm-next-php-class-baseline.json')).unresolved;
-  const problems = [...coreProblems(sources, manifest, contractIdentifiers(), Object.keys(front.modules)), ...classProblems(sources, baseline)];
+// options: root, scan, prefixes, baseline and protocol; see DEFAULTS. A missing baseline or protocol file is
+// allowed: no baseline, and no fixed-identifier rule (with a note).
+function run(options = {}) {
+  const {root, scan, prefixes, baseline: baselineFile, protocol} = {...DEFAULTS, ...options};
+  const sources = currentSources(root, scan);
+  const manifest = loadManifest(root);
+  const frontFile = 'assets/crm-next/core-manifest.json';
+  const front = exists(frontFile, root) ? JSON.parse(read(frontFile, root)) : null;
+  const baseline = exists(baselineFile, root) ? JSON.parse(read(baselineFile, root)).unresolved : [];
+  const identifiers = exists(protocol, root) ? contractIdentifiers(read(protocol, root)) : null;
+  const notes = identifiers ? [] : [`No ${protocol || 'protocol document'}: the fixed-identifier rule was skipped.`];
+  const problems = [...coreProblems(sources, manifest, identifiers, front && Object.keys(front.modules)), ...classProblems(sources, baseline, {prefixes, baselineFile})];
   const pattern = new RegExp(manifest.vocabulary.pattern, 'gi');
-  const notes = [];
+  const present = presentParts(sources, manifest);
+  for (const module of present) for (const used of module === 'core' ? [] : manifest.modules[module].uses || []) {
+    if (manifest.modules[used] && !present.has(used)) problems.push(`${CORE_DIR}/manifest.json: module ${module} uses ${used}, which is not in this tree`);
+  }
+  // Files outside includes/CrmNext/ a module reads (an application copies them with it).
+  for (const module of present) for (const file of module === 'core' ? [] : manifest.modules[module].files || []) {
+    if (!exists(file, root)) problems.push(`${CORE_DIR}/manifest.json: module ${module} needs ${file}, which is not in this tree`);
+  }
   for (const [file, recorded] of Object.entries(manifest.vocabulary.counts)) {
     const rel = CORE_DIR + '/' + file;
-    if (!sources.has(rel)) { problems.push(`${CORE_DIR}/manifest.json: ratchet entry for a missing file ${file}`); continue; }
+    if (!sources.has(rel)) {
+      // A module the application left out takes its ratchet entries with it.
+      if (present.has(part(rel, manifest))) problems.push(`${CORE_DIR}/manifest.json: ratchet entry for a missing file ${file}`);
+      continue;
+    }
     const count = (sources.get(rel).match(pattern) || []).length;
     if (count < recorded) notes.push(`PHP core ratchet: ${file} now has ${count} Triplan words; lower its count in ${CORE_DIR}/manifest.json to ${count}.`);
   }
   return {problems, notes};
 }
 
-module.exports = {tokenize, analyse, coreProblems, classProblems, contractIdentifiers, identifierListed, currentSources, loadManifest, run, CORE_DIR};
+function parseArguments(argv) {
+  const options = {};
+  for (let i = 0; i < argv.length; i++) {
+    const [flag, inline] = argv[i].split(/=(.*)/s);
+    const value = inline !== undefined ? inline : argv[++i];
+    if (value === undefined) throw new Error(`${flag} needs a value`);
+    if (flag === '--root') options.root = path.resolve(value);
+    else if (flag === '--baseline') options.baseline = value;
+    else if (flag === '--protocol') options.protocol = value;
+    else if (flag === '--scan') options.scan = value.split(',').filter(Boolean);
+    else if (flag === '--prefixes') options.prefixes = value.split(',').filter(Boolean);
+    else throw new Error(`Unknown option ${flag}`);
+  }
+  return options;
+}
+
+module.exports = {tokenize, analyse, coreProblems, classProblems, contractIdentifiers, identifierListed, currentSources, loadManifest, presentParts, parseArguments, run, CORE_DIR, DEFAULTS};
 
 if (require.main === module) {
-  const {problems, notes} = run();
+  let options;
+  try { options = parseArguments(process.argv.slice(2)); } catch (error) { console.error(error.message); process.exit(2); }
+  const {problems, notes} = run(options);
   notes.forEach(note => console.log(note));
   problems.forEach(problem => console.error(problem));
   if (problems.length) process.exit(1);

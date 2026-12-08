@@ -11,14 +11,20 @@ import json
 
 
 PAGES = ('overview', 'lead', 'sales', 'marketing')
+# TriplanNextConfig.dashboards, as CrmNextDashboards::config() builds it from Triplan's registration (#1095).
+CONFIG = {'pages': [{'key': key, 'page': page, 'label': label} for key, page, label in (
+    ('overview', 'dashboard', 'Vue d’ensemble'), ('lead', 'dashboard-lead', 'Leads'),
+    ('sales', 'dashboard-sales', 'Ventes'), ('marketing', 'dashboard-marketing', 'Marketing'))],
+    'context': ['destinations', 'years']}
 TREND = ['range', 'destinations', 'granularity', 'type']
 POPULATION = ['range', 'audience']
+UPCOMING = ['range', 'destinations']  # #1100: optional departure period, destinations
 DEFINITIONS = {
     'overview': [
         ('ov_acquisition', 'Performance', 'performance', 12, 9, ['range']),
         ('ov_evaluation_rate', 'Taux d’évaluation', 'metrics', 3, 6, ['range']),
         ('ov_leads_trend', 'Leads reçus vs départ', 'chart', 9, 9, TREND),
-        ('ov_upcoming_fill', 'Remplissage des éditions à venir', 'upcoming', 12, 10, [])],
+        ('ov_upcoming_fill', 'Remplissage des éditions à venir', 'upcoming', 12, 10, UPCOMING)],
     'lead': [
         ('leads_received', 'Leads reçus / au départ', 'metrics', 4, 6, ['range']),
         ('leads_returning_rate', 'Taux d’anciens clients', 'metrics', 4, 6, POPULATION),
@@ -34,13 +40,13 @@ DEFINITIONS = {
     'sales': [
         ('sales_nps_week', 'Performance commerciale', 'performance', 12, 8, ['range']),
         ('sales_product_statuses', 'Pipeline commercial', 'pipeline', 5, 10, []),
-        ('sales_upcoming_fill', 'Remplissage des éditions à venir', 'upcoming', 7, 10, []),
+        ('sales_upcoming_fill', 'Remplissage des éditions à venir', 'upcoming', 7, 10, UPCOMING),
         ('sales_cancelation_reasons', 'Raisons d’annulation', 'chart', 12, 9, ['range', 'date_basis'])],
     'marketing': [
         ('mkt_overview', 'Performance', 'performance', 12, 9, ['range']),
         ('leads_trend', 'Leads reçus vs départ', 'chart', 8, 9, TREND),
         ('mkt_comparison', 'Comparaison N-1', 'chart', 4, 9, ['period', 'axis', 'month', 'quarter', 'metric', 'type']),
-        ('mkt_upcoming_fill', 'Remplissage des éditions à venir', 'upcoming', 12, 10, []),
+        ('mkt_upcoming_fill', 'Remplissage des éditions à venir', 'upcoming', 12, 10, UPCOMING),
         ('mkt_utm_source', 'Source UTM', 'chart', 6, 9, ['range']),
         ('mkt_explicit_source', 'Source explicite', 'chart', 6, 9, ['range'])],
 }
@@ -79,6 +85,9 @@ def definitions(page, stores):
             else:
                 choices[control] = deepcopy(OPTIONS[control])
                 defaults[control] = next(iter(OPTIONS[control]))
+        if kind == 'upcoming':
+            defaults.update(start='', end='')
+            choices['range'] = {'min': today.isoformat()}
         if identifier == 'leads_accumulated':
             choices['granularity'] = {'hour': 'Heures', 'day': 'Jours'}
             defaults['granularity'] = 'day'
@@ -108,7 +117,7 @@ def _filters(page, identifier, values, stores):
         valid = True
         if key in {'start', 'end'}:
             try:
-                valid = isinstance(value, str) and date.fromisoformat(value).isoformat() == value
+                valid = (value == '' and definition['defaults'][key] == '') or (isinstance(value, str) and date.fromisoformat(value).isoformat() == value)
             except (ValueError, TypeError):
                 valid = False
         elif key == 'destinations':
@@ -123,6 +132,8 @@ def _filters(page, identifier, values, stores):
         if not valid:
             raise stores['PreviewError']('Test local : valeur de filtre invalide.', 422)
         result[key] = value
+    if 'start' in result and (result['start'] == '') != (result['end'] == ''):
+        raise stores['PreviewError']('Test local : période invalide.', 422)
     if result.get('start', '') > result.get('end', ''):
         result['start'], result['end'] = result['end'], result['start']
     return result
@@ -188,17 +199,25 @@ def block(page, identifier, filters, stores):
                                 {'key': 'sales', 'title': 'Ventes', 'metrics': sales},
                                 {'key': 'budget', 'title': 'Budget', 'metrics': [_metric('spend', 'Dépense totale', 1800, 'money', 'MAD'), _metric('cpv', 'Coût par visiteur', .75, 'money', 'MAD'), _metric('cpl', 'Coût par lead reçu', round(1800 / received, 2) if received else None, 'money', 'MAD'), _metric('cost_per_client', 'Coût par client', round(1800 / paid, 2) if paid else None, 'money', 'MAD')]}]
     elif definition['kind'] == 'upcoming':
-        today = _today(stores); end = today + timedelta(days=10)
-        result['rows'] = []
-        for row in stores.get('EDITIONS', {}).values():
-            if not today.isoformat() <= row.get('date', '') <= end.isoformat() or row.get('lifecycle_status') == 'canceled':
-                continue
+        # Same rule as LeadAnalyticsStore::getUpcomingEditionFillRates (#1100): short list, then « Voir plus ».
+        today = _today(stores); window_end = (today + timedelta(days=10)).isoformat()
+        first, last = max(filters['start'] or today.isoformat(), today.isoformat()), filters['end'] or '9999-12-31'
+        matching = sorted((row for row in stores.get('EDITIONS', {}).values()
+                           if first <= row.get('date', '') <= last and row.get('lifecycle_status') != 'canceled' and row.get('places', 0) > 0
+                           and (not filters['destinations'] or row.get('destination_id') in filters['destinations'])),
+                          key=lambda row: (row['date'], row['title'], row['id']))
+        shown = min(10, len(matching))
+        if not filters['start']:
+            shown = max([shown] + [index + 1 for index, row in enumerate(matching) if row['date'] <= window_end])
+        items = []
+        for row in matching:
             objective, occupied = row.get('places', 0), row.get('reservations', 0)
-            result['rows'].append({'id': row['id'], 'title': row['title'], 'date': row['date'], 'date_label': row['date'],
+            items.append({'id': row['id'], 'title': row['title'], 'date': row['date'], 'date_label': row['date'],
                                    'objective': objective, 'occupied': occupied, 'filled': min(objective, occupied),
                                    'empty_places': max(0, objective - occupied), 'fill_rate': round(occupied / objective * 100, 1) if objective else 0,
                                    'count_label': f'{occupied} / {objective}', 'overfilled': occupied > objective})
-        result['range'] = {'start': today.isoformat(), 'end': end.isoformat()}
+        result.update(rows=items[:shown], more=items[shown:], total=len(items),
+                      range={'start': first, 'end': filters['end'] or None if filters['start'] else window_end})
     elif definition['kind'] == 'pipeline':
         result['statuses'] = [{'key': key, 'label': label, 'short': label} for key, label in [('new', 'Nouveaux'), ('no_answer', 'Sans réponse'), ('pending', 'En cours'), ('confirmed_payment_pending', 'Paiement en attente')]]
         result['rows'] = []

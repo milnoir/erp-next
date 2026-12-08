@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <!--TRIPLAN_NEXT_BOOTSTRAP-->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title><!--TRIPLAN_NEXT_BRAND_TITLE--></title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="assets/fonts.css">
+  <link rel="stylesheet" href="assets/fontawesome.min.css">
+  <link rel="stylesheet" href="assets/solid.min.css">
+  <link rel="stylesheet" href="assets/brands.min.css">
+  <link rel="stylesheet" href="vendor/daterangepicker.css">
+  <link rel="stylesheet" href="vendor/table-chrome.css">
+  <link rel="stylesheet" href="vendor/pipeline-dropdown.css">
+  <link id="theme" rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="controls-extra.css">
+  <link rel="stylesheet" href="actions.css">
+  <link rel="stylesheet" href="responsive-workspace.css">
+  <link rel="stylesheet" href="accordion.css">
+  <link rel="stylesheet" href="confirmation.css">
+  <link rel="stylesheet" href="create-wizards.css">
+  <link rel="stylesheet" href="tabs-extra.css">
+  <link rel="stylesheet" href="presentation.css">
+  <script defer src="i18n.js"></script>
+  <!--CRM_NEXT_I18N-->
+  <script defer src="hooks.js"></script>
+  <script defer src="transport.js"></script>
+  <script defer src="host.js"></script>
+  <script defer src="assets.js"></script>
+  <script defer src="vendor/jquery.js"></script>
+  <script defer src="vendor/moment.js"></script>
+  <script defer src="vendor/daterangepicker.js"></script>
+  <script>var currentUser = String(window.TriplanNextConfig.user.id); var currentUserPrefs = window.TriplanNextConfig.prefs || {}; try { currentUserPrefs = Object.assign(JSON.parse(sessionStorage.getItem("triplan-next-table-"+currentUser) || "null") || {}, currentUserPrefs); } catch {}</script>
+  <script defer src="vendor/reservation-dropdown.js"></script>
+  <script defer src="vendor/pipeline-dropdown.js"></script>
+  <script defer src="calendar.js"></script>
+  <script defer src="controls.js"></script>
+  <script defer src="vendor/motion.js"></script>
+  <script defer src="format.js"></script>
+  <script defer src="ui.js"></script>
+  <script defer src="vendor/segments.js"></script>
+  <script defer src="segments.js"></script>
+  <script defer src="vendor/contact-phone.js"></script>
+  <script defer src="records.js"></script>
+  <script defer src="tabs.js"></script>
+  <script defer src="table-reorder.js"></script>
+  <script defer src="shell.js"></script>
+  <script defer src="layout.js"></script>
+  <script defer src="collection-table.js"></script>
+  <script defer src="record-actions.js"></script>
+  <script defer src="record-editor.js"></script>
+  <script defer src="workspace-actions.js"></script>
+  <script defer src="account-menu.js"></script>
+  <script defer src="workspace-preferences.js"></script>
+  <script defer src="responsive-workspace.js"></script>
+  <script defer src="vendor/confirmations.js"></script>
+  <script defer src="confirmation.js"></script>
+  <script defer src="create-wizards.js"></script>
+  <script defer src="row-context-menu.js"></script>
+  <script defer src="menu-nav.js"></script>
+  <script defer src="workspace-host.js"></script>
+<style>#app[data-layout-pending] #split-layout{visibility:hidden}</style></head>
+<body>
+  <a class="skip-link" href="#workspace">Aller au contenu</a>
+  <div class="app" id="app" data-layout-pending>
+    <aside class="sidebar" id="sidebar" aria-label="Navigation principale">
+      <div class="brand-row"><a href="./" class="brand" aria-label="<!--TRIPLAN_NEXT_BRAND_HOME_LABEL-->"><span class="brand-symbol" aria-hidden="true"></span><span class="brand-name"><!--TRIPLAN_NEXT_BRAND_NAME--></span></a><button class="icon-button nav-toggle" data-action="toggle-nav" aria-controls="sidebar" aria-expanded="true" aria-label="Réduire le menu" title="Réduire le menu"><span class="sidebar-toggle-icon" aria-hidden="true"></span></button></div>
+      <button class="team-switch" data-action="about"><span class="team-logo"><!--TRIPLAN_NEXT_BRAND_TEAM_INITIAL--></span><span><!--TRIPLAN_NEXT_BRAND_TEAM--><small><!--TRIPLAN_NEXT_BRAND_SPACE--></small></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+      <nav class="expanded-nav" aria-label="Menu CRM">
+      </nav>
+      <nav class="rail-nav" aria-label="Raccourcis CRM" hidden>
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="prototype-mark"><span></span> <!--TRIPLAN_NEXT_ENVIRONMENT--></span>
+        <button class="profile" type="button" data-action="about" aria-label="Compte <!--TRIPLAN_NEXT_USER_NAME-->"><span class="avatar small"><!--TRIPLAN_NEXT_USER_INITIALS--></span><span class="profile-copy"><!--TRIPLAN_NEXT_USER_NAME--><small><!--TRIPLAN_NEXT_BRAND_SPACE--></small></span></button>
+      </div>
+    </aside>
+    <button class="nav-backdrop" data-action="toggle-nav" aria-label="Fermer la navigation" hidden></button>
+    <div class="main-shell">
+    <header class="crm-header">
+      <button class="icon-button mobile-nav-toggle" data-action="toggle-nav" aria-label="Ouvrir le menu" aria-controls="sidebar" aria-expanded="false"><span class="sidebar-toggle-icon" aria-hidden="true"></span></button>
+      <h1 class="page-title"></h1>
+      <label class="global-search search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="global-search" type="search" autocomplete="off" aria-label="Rechercher dans le CRM" aria-controls="global-results" aria-expanded="false" placeholder="Rechercher dans le CRM…"><span class="search-key" aria-hidden="true">Ctrl K</span></label>
+      <div class="header-actions"><button class="button primary global-create" data-action="create"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Créer</span></button><button class="header-profile" data-action="about" aria-label="Compte <!--TRIPLAN_NEXT_USER_NAME-->"><span class="avatar small"><!--TRIPLAN_NEXT_USER_INITIALS--></span></button></div>
+    </header>
+    <main id="dashboards-page" class="dashboards-page" tabindex="-1" aria-label="Contenu" hidden></main>
+    <div class="split-layout" id="split-layout">
+    <section class="list-pane" aria-label="Liste des fiches">
+    </section>
+    <div class="pane-divider"><button class="icon-button swap-panes" data-action="swap-panes" aria-label="Inverser la liste et la fiche" title="Inverser les panneaux"><i class="fa-solid fa-right-left" aria-hidden="true"></i></button><div id="pane-resizer" class="pane-resizer" role="separator" tabindex="0" aria-label="Largeur de la liste des fiches" aria-orientation="vertical" aria-valuemin="300" aria-valuemax="900" aria-valuenow="326" title="Glisser pour redimensionner · flèches pour ajuster"></div></div>
+    <main class="workspace" id="workspace" aria-label="Fiche">
+      <div class="mobile-workspace-head"></div>
+      <div class="workspace-bar">
+        <button class="icon-button back-button" data-action="back" aria-label="Retour à la liste"><i class="fa" aria-hidden="true">&#xf060;</i></button>
+        <div class="record-tabs" id="record-tabs" aria-label="Fiches ouvertes"></div>
+        <div class="record-navigation"><span id="position"></span><button class="icon-button" data-action="previous" aria-label="Fiche ouverte précédente"><i class="fa" aria-hidden="true">&#xf053;</i></button><button class="icon-button" data-action="next" aria-label="Fiche ouverte suivante"><i class="fa" aria-hidden="true">&#xf054;</i></button><button class="text-button close-all" data-action="close-all">Tout fermer</button></div>
+        <div class="pane-actions"><button class="pane-expand" data-action="record-view" aria-label="Agrandir la fiche" title="Agrandir la fiche"><i class="fa-solid fa-expand" aria-hidden="true"></i><span>Agrandir</span></button></div>
+      </div>
+      <div class="record-scroll" id="record-scroll"><div id="record-content"></div></div>
+      <footer class="save-bar">
+        <span class="save-state" id="save-state" role="status"></span>
+        <div class="save-actions"><button class="button" data-action="cancel" id="cancel-edit" hidden>Annuler</button><button class="button" data-action="save">Enregistrer</button><button class="button primary" data-action="save-close">Enregistrer et fermer <i class="fa" aria-hidden="true">&#xf00c;</i></button></div>
+      </footer>
+    </main>
+    </div>
+    </div>
+  </div>
+  <nav class="mobile-dock" aria-label="Navigation mobile" hidden>
+  </nav>
+  <div id="rail-menu" class="rail-menu" popover="auto" role="dialog" aria-label="Navigation"></div>
+  <div id="global-results" class="global-results" popover="manual" role="region" aria-label="Résultats de recherche"></div>
+  <dialog id="modal" aria-labelledby="modal-title"><div class="dialog-header"><h2 id="modal-title"></h2><button class="icon-button" data-action="close-modal" aria-label="Fermer la fenêtre"><i class="fa" aria-hidden="true">&#xf00d;</i></button></div><div id="modal-body"></div></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

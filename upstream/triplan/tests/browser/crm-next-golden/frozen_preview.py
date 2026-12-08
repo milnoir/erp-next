@@ -1,6 +1,8 @@
 """Run scripts/preview-crm-next.py with a frozen wall clock.
 
-Usage: python frozen_preview.py --epoch SECONDS --port-file PATH [--root CHECKOUT]
+Usage: python frozen_preview.py --epoch SECONDS --port-file PATH [--root CHECKOUT] [--server SCRIPT] [-- PREVIEW OPTIONS]
+--server runs another preview script (default: scripts/preview-crm-next.py of --root); the options after --
+reach the preview (for example --bundle DIR --app FILE, #1096).
 The synthetic fixtures read date.today(), datetime.now() and time.time(); freezing them
 makes every golden capture see the same data whatever day it runs. A longer listen
 backlog stops Windows from refusing a page's burst of parallel asset requests (the
@@ -19,9 +21,12 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def main():
     args = sys.argv[1:]
+    extra = args[args.index('--') + 1:] if '--' in args else []
+    args = args[:args.index('--')] if '--' in args else args
     epoch = float(args[args.index('--epoch') + 1])
     port_file = Path(args[args.index('--port-file') + 1])
     root = Path(args[args.index('--root') + 1]) if '--root' in args else ROOT
+    server = Path(args[args.index('--server') + 1]) if '--server' in args else root / 'scripts/preview-crm-next.py'
     real_date, real_datetime = datetime_module.date, datetime_module.datetime
     frozen = real_datetime.fromtimestamp(epoch, datetime_module.timezone.utc)
 
@@ -52,8 +57,8 @@ def main():
     datetime_module.date = FrozenDate
     datetime_module.datetime = FrozenDateTime
     time.time = lambda: epoch
-    sys.argv = ['preview-crm-next.py', '--port', '0']
-    runpy.run_path(str(root / 'scripts/preview-crm-next.py'), run_name='__main__')
+    sys.argv = [server.name, '--port', '0', *extra]
+    runpy.run_path(str(server), run_name='__main__')
 
 
 if __name__ == '__main__':

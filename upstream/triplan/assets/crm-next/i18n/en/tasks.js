@@ -257,5 +257,14 @@ CrmNextI18n.add('en', {
   "Normale": "Normal",
   "Haute": "High",
   "Urgente": "Urgent",
-  "Tâche générale": "General task"
+  "Tâche générale": "General task",
+  "Mes tâches": "My tasks",
+  "tâches": "tasks",
+  "tâche": "task",
+  "Aller aux tâches": "Go to tasks",
+  "Rechercher une tâche…": "Search for a task…",
+  "Rechercher dans les tâches": "Search tasks",
+  "Tâches indisponibles": "Tasks unavailable",
+  "Leads": "Leads",
+  "Agrandir la liste": "Enlarge the list"
 });

@@ -4,6 +4,8 @@
     python tests/browser/crm-next-golden/capture.py --record      # rewrite reference/
     python tests/browser/crm-next-golden/capture.py --only lead    # scenarios whose name contains "lead"
     python tests/browser/crm-next-golden/capture.py --baseline origin/develop   # compare with a Git ref
+    python tests/browser/crm-next-golden/capture.py --generic --server PATH --server-arg=--bundle=DIR --record --out DIR
+        # another CRM Next application (#1096): the generic modules' scenarios on its own preview
 
 Each scenario starts its own synthetic preview (scripts/preview-crm-next.py, frozen clock)
 and its own browser context. Each capture writes a normalised DOM dump, a per-element
@@ -169,6 +171,11 @@ SCENARIOS = [
 ]
 
 
+# Scenarios that use only the generic modules (tasks, users and roles, personal pages, menus, dashboards): another
+# CRM Next application records them with --generic (#1096).
+GENERIC_SCENARIOS = ('tasks', 'task-record', 'users', 'user-record', 'roles', 'role-record', 'profile', 'calendar', 'menu-builder', 'dashboard')
+
+
 def seed_for(name, tab):
     return zlib.crc32(f'{name}:{tab}'.encode())
 
@@ -303,12 +310,19 @@ def compare(reference, current, report, complete):
 
 def source(root):
     def git(*args):
-        return subprocess.run(['git', '-C', str(root), *args], capture_output=True, text=True).stdout.strip()
-    manifest = json.loads((root / 'assets/crm-next/bundle-manifest.json').read_text(encoding='utf-8'))
+        try:
+            return subprocess.run(['git', '-C', str(root), *args], capture_output=True, text=True).stdout.strip()
+        except OSError:  # No Git: an assembled application tree (#1096).
+            return ''
+    bundle = root / 'assets/crm-next'
+    for index, option in enumerate(harness.SERVER_ARGS):
+        if option.startswith('--bundle'):
+            bundle = Path(option.split('=', 1)[1] if '=' in option else harness.SERVER_ARGS[index + 1])
+    manifest = bundle / 'bundle-manifest.json'
     # The last commit that changed what the preview runs: stable when a branch is rebased or squashed.
     return {'commit': git('log', '-1', '--format=%H', '--', 'assets/crm-next', 'scripts'),
             'localChanges': bool(git('status', '--porcelain', '--', 'assets/crm-next', 'scripts')),
-            'assetVersion': manifest.get('assetVersion')}
+            'assetVersion': json.loads(manifest.read_text(encoding='utf-8')).get('assetVersion') if manifest.is_file() else None}
 
 
 def record(selected, out, root, merge=False):
@@ -354,9 +368,17 @@ def main():
     parser.add_argument('--baseline', help='record the reference from this Git ref in a temporary worktree, then compare')
     parser.add_argument('--reference', help='compare against this capture directory instead of reference/')
     parser.add_argument('--compare', nargs=2, metavar=('REFERENCE', 'CURRENT'), help='only compare two existing capture directories')
+    parser.add_argument('--generic', action='store_true', help='only the scenarios of the generic modules (another CRM Next application)')
+    parser.add_argument('--server', help='preview script to run (default: scripts/preview-crm-next.py of the checkout)')
+    parser.add_argument('--server-arg', action='append', default=[], metavar='OPTION',
+                        help='option passed to the preview, for example --server-arg=--bundle=DIR (repeatable)')
+    parser.add_argument('--ready', default=harness.READY, help='page that answers once the preview is up (default: %(default)s)')
     parser.add_argument('--locale', help='record the scenarios in this interface language (?locale=en) for review; '
                                          'never compared with the French reference')
     args = parser.parse_args()
+    harness.SERVER = Path(args.server).resolve() if args.server else None
+    harness.SERVER_ARGS = args.server_arg
+    harness.READY = args.ready
     if args.compare:
         reference, current = (Path(value) for value in args.compare)
         report = []
@@ -368,6 +390,8 @@ def main():
         print(f'Golden reference: {len(failures)} capture(s) differ.' if failures else 'Golden reference: all captures identical.')
         sys.exit(1 if failures else 0)
     selected = [scenario for scenario in SCENARIOS if not args.only or any(part in scenario[0] for part in args.only.split(','))]
+    if args.generic:
+        selected = [scenario for scenario in selected if scenario[0] in GENERIC_SCENARIOS]
     if not selected:
         raise SystemExit('No scenario matches --only')
     if args.locale:

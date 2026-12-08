@@ -2,6 +2,7 @@
  * CRM Next public holidays (#1047): the core engine (holidays.js) with the Moroccan dataset (holidays/morocco.js)
  * gives the classic CRM's dates, names each holiday in the user's language, and an application that chooses no
  * dataset shows no holiday and no switch. See docs/crm-next-core.md#public-holidays.
+ * Portable (#1096): the comparison with Triplan's classic CRM is in crm-next-triplan.test.js.
  */
 const fs = require('fs');
 const path = require('path');
@@ -10,7 +11,6 @@ const read = rel => fs.readFileSync(path.resolve(__dirname, '../..', rel), 'utf8
 const i18n = read('assets/crm-next/i18n.js');
 const engine = read('assets/crm-next/holidays.js');
 const morocco = read('assets/crm-next/holidays/morocco.js');
-const classic = read('assets/js/admin/editions/morocco-holidays.js');
 const fields = list => list.map(({ date, name, provisional, kind }) => ({ date, name, provisional, kind }));
 
 function load(i18nSettings) {
@@ -26,14 +26,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test('the Moroccan dataset gives the classic CRM dates and French names', () => {
-  window.eval(classic);
+test('the Moroccan dataset gives the holidays of a year with French names', () => {
   load({ holidays: ['morocco'] });
   window.eval(morocco);
-  for (let year = 2023; year <= 2029; year++) {
-    expect(fields(window.CrmNextHolidays.forYear(year))).toEqual(fields(window.TriplanMoroccoHolidays.forYear(year)));
-  }
-  expect(window.CrmNextHolidays.forYear(2026)).toHaveLength(18);
+  const year = window.CrmNextHolidays.forYear(2026);
+  expect(year).toHaveLength(18);
+  expect(year.find(holiday => holiday.date === '2026-01-01').name).toBe('Nouvel An');
 });
 
 test('names and notes follow the user\'s language', () => {

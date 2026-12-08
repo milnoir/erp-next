@@ -176,5 +176,11 @@ CrmNextI18n.add('en', {
   "icône\u0004Configuration": "Settings",
   "icône\u0004Étoile": "Star",
   "icône\u0004Mission": "Mission",
-  "icône\u0004Site web": "Website"
+  "icône\u0004Site web": "Website",
+  "types de tâches": "task types",
+  "type de tâche": "task type",
+  "Aller aux types de tâches": "Go to task types",
+  "Rechercher un type de tâche…": "Search for a task type…",
+  "Rechercher dans les types de tâches": "Search task types",
+  "Types de tâches indisponibles": "Task types unavailable"
 });

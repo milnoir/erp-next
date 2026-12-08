@@ -53,7 +53,7 @@
     // What the team ticked is not an office change (#832).
     const plan=rows=>(rows||[]).map(({consignes,...row})=>({...row,consignes:(consignes||[]).map(({fait,fait_at,...item})=>item)}));
     if(!same(plan(before.programme),plan(after.programme)))changes.push('Programme modifié');
-    // A provider called is the field's own (#836); what is left to pay the driver has its own line (#511).
+    // A provider called is the field's own (#836); what is left to pay a provider has its own line (#511, 2026-12-08).
     const providers=rows=>new Map((rows||[]).map(({check_appel,prestataire_id,deja_paye,reste_a_payer,...row})=>[String(row.engage_id),row]));
     const lines=rows=>new Map((rows||[]).map(row=>[String(row.engage_id),row]));
     const oldProviders=providers(before.prestataires),newProviders=providers(after.prestataires),oldLines=lines(before.prestataires),newLines=lines(after.prestataires);
@@ -63,7 +63,8 @@
       if(!same(oldProviders.get(id),row))changes.push('Prestataire modifié : '+row.nom);
       // A packet saved before #511 has no balance: no change to report.
       const was=oldLines.get(id),now=newLines.get(id);
-      if(row.role==='transport'&&'reste_a_payer' in was&&'reste_a_payer' in now&&!same(was.reste_a_payer,now.reste_a_payer))changes.push('Reste à payer à '+row.nom+' : '+left(was.reste_a_payer)+' → '+left(now.reste_a_payer));
+      // The hotel and the guide got theirs on 2026-12-08: their first amount is not an office change.
+      if((row.role==='transport'||was.reste_a_payer!=null)&&'reste_a_payer' in was&&'reste_a_payer' in now&&!same(was.reste_a_payer,now.reste_a_payer))changes.push('Reste à payer à '+row.nom+' : '+left(was.reste_a_payer)+' → '+left(now.reste_a_payer));
     }
     for(const [id,row] of oldProviders)if(!newProviders.has(id))changes.push('Prestataire retiré : '+row.nom);
     if(!same(before.chambres,after.chambres))changes.push('Chambres modifiées');
@@ -156,13 +157,15 @@
     /**
      * Accepted checks, providers called (#836), consignes (#832), cash entries (#833), activities (#834),
      * expenses (#835) with their cancellations, kit ticks (#1057), traveller states and departure places (#1059) also update this device's copy of the trip, so it never shows the old state until the next
-     * download. Totals stay the server's: the paid, reste dû and amount spent change with that download.
+     * download. The paid, reste dû and amount spent move as the server moves them (2026-12-08), so an entry once sent
+     * keeps its effect on the screen; the next download replaces them with the server's.
      */
     function project(rows){
       const editions=new Map();
       for(const row of rows){if(!CHECKS[row.type]&&!['check_appel','consigne','encaissement','activite','charge','annulation','check_materiel','etat','ville_depart'].includes(row.type))continue;if(!editions.has(row.editionId))editions.set(row.editionId,[]);editions.get(row.editionId).push(row);}
       for(const [id,changes] of editions){
         const entry=cachedPacket(id);if(!entry?.packet)continue;
+        const edition=entry.packet.edition||{},people=entry.packet.participants||[];
         for(const row of changes){
           const payload=row.payload||{},field=CHECKS[row.type];
           if(field){for(const person of entry.packet.participants||[])if(Number(person.lead_id)===Number(payload.lead_id))person[field]=!!payload.value;continue;}
@@ -170,28 +173,50 @@
           if(row.type==='check_appel'){for(const line of entry.packet.prestataires||[])if(line.role===payload.role&&Number(line.prestataire_id)===Number(payload.prestataire_id))line.check_appel=!!payload.value;continue;}
           if(row.type==='encaissement'){
             const person=(entry.packet.participants||[]).find(item=>Number(item.lead_id)===Number(payload.lead_id));
-            if(Array.isArray(person?.encaissements)&&!person.encaissements.some(item=>item.id===row.uuid))person.encaissements.push({id:row.uuid,source:'terrain',type:payload.type||'reliquat',montant:Number(payload.montant),mode:payload.mode||'espece',note:payload.note||null,recorded_at:row.recorded_at,annule:false,raison_annulation:null});
+            if(Array.isArray(person?.encaissements)&&!person.encaissements.some(item=>item.id===row.uuid)){person.encaissements.push({id:row.uuid,source:'terrain',type:payload.type||'reliquat',montant:Number(payload.montant),mode:payload.mode||'espece',compte:payload.compte||null,note:payload.note||null,recorded_at:row.recorded_at,annule:false,raison_annulation:null});moveCash(person,payload.type||'reliquat',Number(payload.montant));}
             continue;
           }
           if(row.type==='activite'){
             const person=(entry.packet.participants||[]).find(item=>Number(item.lead_id)===Number(payload.lead_id));
-            if(Array.isArray(person?.activites)&&!person.activites.some(item=>item.id===row.uuid))person.activites.push({id:row.uuid,activite:String(payload.activite||''),prix:Number(payload.prix),engage_id:payload.engage_id||null,lot:payload.lot||null,recorded_at:row.recorded_at,annule:false,raison_annulation:null});
+            if(Array.isArray(person?.activites)&&!person.activites.some(item=>item.id===row.uuid)){person.activites.push({id:row.uuid,activite:String(payload.activite||''),prix:Number(payload.prix),prix_achat:payload.prix_achat==null?null:Number(payload.prix_achat),engage_id:payload.engage_id||null,lot:payload.lot||null,recorded_at:row.recorded_at,annule:false,raison_annulation:null});moveActivity(person,Number(payload.prix));}
             continue;
           }
           if(row.type==='charge'){
-            if(Array.isArray(entry.packet.charges)&&!entry.packet.charges.some(item=>item.id===row.uuid))entry.packet.charges.push({id:row.uuid,categorie:String(payload.categorie||'autre'),libelle:String(payload.libelle||''),montant:Number(payload.montant),engage_id:payload.engage_id||null,note:payload.note||null,recu:null,recorded_at:row.recorded_at,annule:false,raison_annulation:null});
+            if(Array.isArray(entry.packet.charges)&&!entry.packet.charges.some(item=>item.id===row.uuid)){entry.packet.charges.push({id:row.uuid,categorie:String(payload.categorie||'autre'),libelle:String(payload.libelle||''),montant:Number(payload.montant),engage_id:payload.engage_id||null,note:payload.note||null,recu:null,recorded_at:row.recorded_at,annule:false,raison_annulation:null});moveCharges(edition,Number(payload.montant));}
             continue;
           }
           if(row.type==='check_materiel'){for(const item of entry.packet.preparation?.materiel||[])if(item.id===String(payload.materiel_id)){item.fait=!!payload.value;item.fait_at=payload.value?row.recorded_at:null;}continue;}
           if(row.type==='etat'){for(const person of entry.packet.participants||[])if(Number(person.lead_id)===Number(payload.lead_id))person.etat=String(payload.value||'');continue;}
           // The departure place is the field's own change: the office-change baseline moves with it.
           if(row.type==='ville_depart'){for(const person of [...(entry.packet.participants||[]),...(entry.seen?.participants||[])])if(Number(person.lead_id)===Number(payload.lead_id))person.ville_depart=String(payload.value||'');continue;}
-          if(row.type==='annulation'){for(const item of [...(entry.packet.participants||[]).flatMap(person=>[...(person.encaissements||[]),...(person.activites||[])]),...(entry.packet.charges||[])])if(item.id===String(payload.target_uuid)&&!item.annule){item.annule=true;item.raison_annulation=payload.raison||null;}continue;}
+          if(row.type==='annulation'){
+            const target=String(payload.target_uuid),cancel=item=>{if(item.id!==target||item.annule)return false;item.annule=true;item.raison_annulation=payload.raison||null;return true;};
+            for(const person of people){for(const item of person.encaissements||[])if(cancel(item))moveCash(person,item.type,-Number(item.montant));for(const item of person.activites||[])if(cancel(item))moveActivity(person,-Number(item.prix));}
+            for(const item of entry.packet.charges||[])if(cancel(item))moveCharges(edition,-Number(item.montant));
+            continue;
+          }
           for(const step of entry.packet.programme||[])for(const item of step.consignes||[])if(item.id&&item.id===String(payload.consigne_id)){item.fait=!!payload.value;item.fait_at=payload.value?row.recorded_at:null;}
         }
         write('packet:'+id,entry);
       }
     }
+    const round=value=>Math.round(Number(value||0)*100)/100;
+    /** A payment moves the traveller's balances as MoneyService does: an activity payment the activities, an extra nothing, anything else the trip. */
+    function moveCash(person,type,amount){
+      if(!Number.isFinite(amount)||!('reliquat_du' in person))return;
+      const staff=person.type==='staff';
+      if(type==='activite'){person.activites_paye=round(Number(person.activites_paye||0)+amount);if(!staff)person.activites_du=round(Number(person.activites_du||0)-amount);}
+      else if(type!=='extra'){person.total_paye=round(Number(person.total_paye||0)+amount);if(!staff)person.reliquat_du=round(Number(person.reliquat_du||0)-amount);}
+      person.reste_total=round(Number(person.reliquat_du||0)+Number(person.activites_du||0));
+    }
+    /** An activity noted (or cancelled) adds its price to what the traveller owes for activities. */
+    function moveActivity(person,price){
+      if(!Number.isFinite(price)||!('activites_du' in person))return;
+      person.activites_total=round(Number(person.activites_total||0)+price);
+      if(person.type!=='staff')person.activites_du=round(Number(person.activites_du||0)+price);
+      person.reste_total=round(Number(person.reliquat_du||0)+Number(person.activites_du||0));
+    }
+    function moveCharges(edition,amount){if(Number.isFinite(amount)&&'total_charges' in edition)edition.total_charges=round(Number(edition.total_charges||0)+amount);}
     /** Re-reads the outbox before each write, so entries recorded meanwhile (or in another tab) stay. */
     function settle(batch,result,fallback){
       const done=new Set([...(result?.accepted||[]),...(result?.duplicates||[])].map(String)),reasons=new Map((result?.rejected||[]).filter(row=>row?.uuid).map(row=>[String(row.uuid),String(row.reason||fallback||'refusé')]));

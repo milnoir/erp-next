@@ -1,5 +1,6 @@
 // « Doublons clients » (#638) in the CRM Next shell: /CRM/client-duplicates mounts its full-width page instead of the placeholder.
 const fs=require('fs'),path=require('path');
+const { loadApp } = require('./helpers/crm-next-entry');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8');
 const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
 const originalLocation=Object.getOwnPropertyDescriptor(window,'location');
@@ -29,7 +30,7 @@ beforeEach(()=>{
 async function boot(){
   window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,allowedPages:['leads','client-duplicates'],baseUrl:'http://localhost/CRM/',route:{page:'client-duplicates',pipeline:'groupTrip',query:{},title:'Doublons clients'},navigation:{desktop:[]},creationTypes:{}};
   for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
-  window.eval(read('app.js'));await flush();
+  loadApp();await flush();
 }
 afterEach(()=>{window.PrototypeTabs?.destroy?.();listeners.forEach(([target,type,callback,options])=>target.removeEventListener(type,callback,options));jest.clearAllTimers();jest.restoreAllMocks();jest.useRealTimers();Object.defineProperty(window,'location',originalLocation);delete window.CrmCreate;delete window.TriplanRowContextMenu;delete window.TriplanNextClientDuplicates;document.head.querySelectorAll('script,link').forEach(node=>node.remove());document.body.replaceChildren();});
 

@@ -1,5 +1,6 @@
 // Activities catalogue (#643): deep link, lazy assets, lease, record context actions and section saves in the CRM Next shell.
 const fs=require('fs'),path=require('path');
+const { loadApp } = require('./helpers/crm-next-entry');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
@@ -44,7 +45,7 @@ async function boot(query={activity_id:4001}){
   window.TriplanNextConfig.creationTypes=Object.fromEntries(['lead','contact','edition','destination','activity'].map(kind=>[kind,{label:kind}]));
   for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
   const create=window.TriplanNextEditor.create;window.TriplanNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
-  window.eval(read('app.js'));await flush();
+  loadApp();await flush();
 }
 afterEach(async()=>{await Promise.all(sessions.map(session=>session.release()));window.PrototypeTabs?.destroy?.();listeners.forEach(([target,type,callback,options])=>target.removeEventListener(type,callback,options));jest.clearAllTimers();jest.restoreAllMocks();jest.useRealTimers();Object.defineProperty(window,'location',originalLocation);delete window.CrmCreate;delete window.TriplanRowContextMenu;document.head.querySelectorAll('script,link').forEach(node=>node.remove());document.body.replaceChildren();});
 const answer=async value=>{const dialog=document.querySelector('.crm-confirm');expect(dialog).not.toBeNull();dialog.querySelector(value==='confirm'?'[data-confirm-yes]':'[data-confirm-no]').click();await flush();};

@@ -1,4 +1,5 @@
 const fs=require('fs'),path=require('path');
+const { APP_ENTRY } = require('./helpers/crm-next-entry');
 const read=name=>fs.readFileSync(path.join(__dirname,'../../assets/crm-next',name),'utf8');
 const settle=async()=>{for(let index=0;index<12;index++)await Promise.resolve();};
 const clone=value=>JSON.parse(JSON.stringify(value));
@@ -28,7 +29,7 @@ beforeEach(()=>{
   window.TriplanResponsiveWorkspace={attach:jest.fn(),detach:jest.fn()};
   HTMLDialogElement.prototype.showModal=function(){this.open=true;};HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new Event('close'));};
   delete window.TriplanConfirm;window.eval(fs.readFileSync(path.join(__dirname,'../../assets/js/admin/confirmations.js'),'utf8'));window.eval(read('confirmation.js'));
-  for(const name of ['vendor/motion.js','ui.js','records.js','lead-details.js','tabs.js','format.js','app.js'])window.eval(read(name));
+  for(const name of ['vendor/motion.js','ui.js','records.js','lead-details.js','tabs.js','format.js',...APP_ENTRY])window.eval(read(name));
 });
 afterEach(()=>{window.PrototypeTabs.destroy();window.TriplanUiMotion.stop();listeners.forEach(([target,type,callback,options])=>target.removeEventListener(type,callback,options));jest.restoreAllMocks();jest.useRealTimers();delete HTMLElement.prototype.animate;});
 

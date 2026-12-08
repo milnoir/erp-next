@@ -1,5 +1,5 @@
 {
-  "description": "CRM Next PHP core (#1048). Core/ and the module folders below may be copied byte for byte into another CRM Next application (ERP Next), together with the front-end core of assets/crm-next/core-manifest.json (same module names). Core files reference only CrmNext\\Core; a module references the core, itself and the modules listed in its uses. Nothing here references Triplan code (TriplanCRM\\, Models\\, triplan_*() functions, TRIPLAN_* constants); 'triplan'/'tp_' strings must be fixed identifiers of docs/crm-next-protocol.md. Checked by scripts/check-crm-next-php.js and tests/jest/crm-next-php-core.test.js. See docs/crm-next-core.md.",
+  "description": "CRM Next PHP core (#1048). Core/ and the module folders below may be copied byte for byte into another CRM Next application (ERP Next), together with the front-end core of assets/crm-next/core-manifest.json (same module names). Core files reference only CrmNext\\Core; a module references the core, itself and the modules listed in its uses. Nothing here references Triplan code (TriplanCRM\\, Models\\, triplan_*() functions, TRIPLAN_* constants); 'triplan'/'tp_' strings must be fixed identifiers of docs/crm-next-protocol.md. A module's files lists the files outside includes/CrmNext/ it reads, which an application copies with it (paths from the plugin root, #1096). Checked by scripts/check-crm-next-php.js and tests/jest/crm-next-php-core.test.js. See docs/crm-next-core.md.",
   "core": "Core/",
   "modules": {
     "rich-editor": {"folder": "Modules/RichEditor/", "uses": []},
@@ -7,8 +7,9 @@
     "comments": {"folder": "Modules/Comments/", "uses": ["rich-editor"]},
     "tasks": {"folder": "Modules/Tasks/", "uses": ["comments", "rich-editor"]},
     "users": {"folder": "Modules/Users/", "uses": ["menus"]},
-    "menus": {"folder": "Modules/Menus/", "uses": []},
-    "personal-pages": {"folder": "Modules/PersonalPages/", "uses": ["users"]}
+    "menus": {"folder": "Modules/Menus/", "uses": [], "files": ["assets/data/menu-icons.json"]},
+    "personal-pages": {"folder": "Modules/PersonalPages/", "uses": ["users"]},
+    "dashboards": {"folder": "Modules/Dashboards/", "uses": []}
   },
   "vocabulary": {
     "description": "Ratchet: Triplan words still inside each PHP core file (labels, comments). A count may only go down; lower it here when it does. Code references to Triplan are never allowed.",

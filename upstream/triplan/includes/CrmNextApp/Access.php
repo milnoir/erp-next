@@ -173,6 +173,8 @@ final class Access
         if (in_array($action, ['triplan_rich_members','triplan_rich_profile','triplan_rich_image'], true)) return []; // Services check admission, scope and nonce.
         if ($action === 'triplan_team_evaluation_resend') return ['organisation.editions','analytics.team-evaluations'];
         if ($action === 'triplan_edition_team_planning') return ['organisation.editions'];
+        // MarketingGate checks the exact right of each operation (settings, send or emergency stop).
+        if ($action === 'triplan_marketing_settings') return ['marketing.marketing-settings', 'marketing.campaigns'];
         // The request's own tab (YouVIP or Business); the service also requires edition creation rights.
         if ($action === 'triplan_private_trip_source') return self::recordPermissions(absint($request['lead_id'] ?? 0));
         if (in_array($action,['triplan_wa_group_read','triplan_wa_group_action','triplan_wa_group_organiser'],true)) return self::recordPermissions(absint($request['record_id'] ?? 0));

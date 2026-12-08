@@ -8,7 +8,7 @@ const settle=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
 let host,workspace,callbacks,initial;
 beforeAll(()=>{window.eval(segmentSource);window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/device-preview.js'),'utf8'));});
 beforeEach(()=>{window.structuredClone=value=>JSON.parse(JSON.stringify(value));window.matchMedia=()=>({matches:true});window.eval(previewSource);window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/destination-photos.js'),'utf8'));window.eval(source);window.eval(editorSource);initial=record();host=document.createElement('div');host.innerHTML=window.PrototypeDestinations.render(initial);document.body.replaceChildren(host);callbacks={data:{catalogue:jest.fn(async()=>({departures:[{value:'Rabat',label:'Rabat'},{value:'Casablanca',label:'Casablanca'}],activities:[{value:'Marche',label:'Marche'}],faq:[],taxonomies:{},version:'global-1'})),saveSection:jest.fn(async()=>record({version:'v2'})),destination:jest.fn(async()=>record())},guardedAction:jest.fn(async(id,callback)=>callback({7:{token:'claim',revision:3}})),onSaved:jest.fn(),onChange:jest.fn(),confirm:jest.fn(async()=>true),reconcile:jest.fn(),notify:jest.fn()};workspace=window.PrototypeDestinations.mount(host,initial,callbacks);});
-afterEach(()=>{workspace.destroy();document.body.replaceChildren();delete window.PrototypeDestinations;delete window.TriplanRichEditor;delete window.CrmDestinationPhotos;delete window.CrmMediaLibrary;delete window.CrmMediaCrop;});
+afterEach(()=>{workspace.destroy();document.body.replaceChildren();delete window.PrototypeDestinations;delete window.TriplanRichEditor;delete window.CrmDestinationPhotos;delete window.CrmMediaLibrary;delete window.CrmMediaCrop;delete window.TriplanNextEditionProgramme;delete window.CrmNextHost;});
 const click=selector=>host.querySelector(selector).click();
 const input=(name,value)=>{const node=host.querySelector('[name="'+name+'"]');node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}));return node;};
 const submit=()=>host.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
@@ -160,4 +160,101 @@ test('transport budget: empty and read-only states, unchanged draft saves nothin
   workspace.sync(record({version:'v2',transportBudget:{17:'6000'},transportCapacities:[17]}));
   expect(host.querySelector('[data-destination-error]').hidden).toBe(false);expect(host.querySelector('[name="transport_budget_17"]').value).toBe('5500');
   submit();await settle();expect(callbacks.guardedAction).not.toHaveBeenCalled();
+});
+// Field mode « Terrain » (#1057): programme template edited with the edition step editor, activity catalogue with prices.
+const programmeSource=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/edition-field-programme.js'),'utf8');
+const terrain=extra=>record({fieldProgramme:[
+  {id:'s-1',jour:'1',heure:'06:30',etape:'Départ de Rabat',remarque:'Parking de la gare',lien_maps:'https://maps.example.test/rabat',consignes:[{id:'c-1',texte:'Vérifier les passeports'}]},
+  {id:'s-2',jour:'1',heure:'',etape:'Déjeuner <b>libre</b>',remarque:'',lien_maps:'',consignes:[]},
+  {id:'s-3',jour:'2',heure:'09:00',etape:'Kayak',remarque:'',lien_maps:'',consignes:[]}],
+  fieldActivities:[{nom:'Kayak',prix:150.5,prix_achat:90},{nom:'Quad',prix:1200,prix_achat:800}],fieldKit:['Trousse de secours'],fieldWelcome:'Bienvenue {accompagnateur}',...extra});
+const unsafeMaps=()=>terrain({fieldProgramme:terrain().fieldProgramme.map(step=>step.id==='s-2'?{...step,lien_maps:'javascript:alert(1)'}:step)});
+const remount=next=>{workspace.destroy();initial=next;host.innerHTML=window.PrototypeDestinations.render(initial);workspace=window.PrototypeDestinations.mount(host,initial,callbacks);return host.querySelector('[data-destination-block="field"]');};
+const openTerrain=async(next=terrain())=>{window.eval(programmeSource);const section=remount(next);section.querySelector('[data-destination-edit="field"]').click();await settle();return section;};
+const type=(node,value)=>{node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}));return node;};
+const activityRows=section=>[...section.querySelectorAll('[data-sort-item="activities"]')];
+test('Terrain read view: programme by day with only web Maps links, activities with both prices, then empty states',()=>{
+  const section=remount(unsafeMaps());
+  expect([...section.querySelectorAll('dt')].map(node=>node.textContent)).toEqual(['Programme terrain','Activités et tarifs','Matériel accompagnateur','Message de bienvenue WhatsApp']);
+  expect([...section.querySelectorAll('.destination-field-programme h4')].map(node=>node.textContent)).toEqual(['Jour 1','Jour 2']);
+  expect([...section.querySelectorAll('.destination-field-programme > section:first-child > ol > li strong')].map(node=>node.textContent)).toEqual(['Départ de Rabat','Déjeuner <b>libre</b>']);
+  expect(section.querySelector('.destination-field-programme b')).toBeNull();expect(section.querySelector('.destination-field-time').textContent).toBe('06:30');
+  const links=section.querySelectorAll('.destination-field-programme a');expect(links).toHaveLength(1);
+  expect(links[0].getAttribute('href')).toBe('https://maps.example.test/rabat');expect(links[0].getAttribute('aria-label')).toBe('Ouvrir dans Maps : Départ de Rabat (nouvel onglet)');
+  expect(section.querySelector('[aria-label="Consignes"]').textContent).toBe('Vérifier les passeports');
+  const prices=[...section.querySelectorAll('.destination-field-activities li')].map(node=>node.textContent);
+  expect(prices[0]).toMatch(/^Kayak · vente 150,5\sMAD · achat 90\sMAD$/);expect(prices[1]).toMatch(/^Quad · vente 1.200\sMAD · achat 800\sMAD$/);
+  const empty=remount(record());
+  expect([...empty.querySelectorAll('dd')].map(node=>node.textContent)).toEqual(['Aucun programme','Aucune activité','Aucun élément','Non renseigné']);
+  const locked=document.createElement('div');locked.innerHTML=window.PrototypeDestinations.render(terrain({readOnly:true}));expect(locked.querySelector('[data-destination-edit="field"]')).toBeNull();
+});
+test('Terrain editor reuses the step editor, keeps step ids and saves only the catalogue and programme that changed',async()=>{
+  const section=await openTerrain();
+  expect([...section.querySelectorAll('.destination-list-editor > legend')].map(node=>node.textContent)).toEqual(['Programme terrain','Activités et tarifs','Matériel accompagnateur']);
+  expect([...section.querySelectorAll('[data-epg-step]')].map(node=>node.dataset.epgStep)).toEqual(['s-1','s-2','s-3']);
+  expect([...section.querySelectorAll('[data-activity]')].map(node=>node.value)).toEqual(['Kayak','150,50','90','Quad','1200','800']);
+  expect(document.activeElement).toBe(section.querySelector('[name="jour"]'));
+  section.querySelector('[data-author-action="add-activity"]').click();await settle();
+  const row=activityRows(section)[2];expect(document.activeElement).toBe(row.querySelector('[data-activity="nom"]'));
+  type(row.querySelector('[data-activity="nom"]'),' Tyrolienne ');type(row.querySelector('[data-activity="prix"]'),'200');type(row.querySelector('[data-activity="prix_achat"]'),'120,5');
+  type(section.querySelectorAll('[name="etape"]')[2],'Kayak de mer');
+  callbacks.data.saveSection.mockResolvedValueOnce(terrain({version:'v2',fieldActivities:[...terrain().fieldActivities,{nom:'Tyrolienne',prix:200,prix_achat:120.5}]}));
+  submit();await settle();
+  expect(callbacks.data.saveSection).toHaveBeenCalledWith(7,'field',{
+    fieldActivities:[{nom:'Kayak',prix:'150,50',prix_achat:'90'},{nom:'Quad',prix:'1200',prix_achat:'800'},{nom:'Tyrolienne',prix:'200',prix_achat:'120,5'}],
+    fieldProgramme:[
+      {id:'s-1',jour:'1',heure:'06:30',etape:'Départ de Rabat',remarque:'Parking de la gare',lien_maps:'https://maps.example.test/rabat',consignes:[{id:'c-1',texte:'Vérifier les passeports'}]},
+      {id:'s-2',jour:'1',heure:'',etape:'Déjeuner <b>libre</b>',remarque:'',lien_maps:'',consignes:[]},
+      {id:'s-3',jour:'2',heure:'09:00',etape:'Kayak de mer',remarque:'',lien_maps:'',consignes:[]}]},
+    {version:'v1',claims:{7:{token:'claim',revision:3}}});
+  expect(workspace.hasDraft()).toBe(false);
+  expect(section.querySelectorAll('.destination-field-activities li')[2].textContent).toMatch(/^Tyrolienne · vente 200\sMAD · achat 120,5\sMAD$/);
+});
+test('Terrain save is blocked by an invalid step or price, the step editor naming the step at fault',async()=>{
+  const section=await openTerrain(unsafeMaps());
+  type(section.querySelector('[data-activity="prix"]'),'12,345');
+  submit();await settle();
+  expect(section.querySelector('[data-epg-error]').textContent).toMatch(/^Étape 2 : /);
+  expect(document.activeElement).toBe(section.querySelectorAll('[name="lien_maps"]')[1]);
+  type(document.activeElement,'https://maps.example.test/dejeuner');
+  submit();await settle();
+  expect(section.querySelector('[data-epg-error]').hidden).toBe(true);expect(section.querySelector('[data-activity="prix"]').validity.patternMismatch).toBe(true);
+  expect(callbacks.guardedAction).not.toHaveBeenCalled();
+  type(section.querySelector('[data-activity="prix"]'),'150,5');submit();await settle();
+  expect(callbacks.data.saveSection.mock.calls[0][2].fieldActivities[0]).toEqual({nom:'Kayak',prix:'150,5',prix_achat:'90'});
+});
+test('removing an activity asks first, then hands focus to the next row or to « Ajouter une activité »',async()=>{
+  const section=await openTerrain();
+  callbacks.confirm.mockResolvedValueOnce(false);
+  activityRows(section)[0].querySelector('[data-author-action="remove"]').click();await settle();
+  expect(activityRows(section)).toHaveLength(2);
+  activityRows(section)[0].querySelector('[data-author-action="remove"]').click();await settle();
+  expect(callbacks.confirm).toHaveBeenLastCalledWith('Supprimer cet élément ?','Il sera retiré après l’enregistrement de la section.');
+  expect(activityRows(section).map(row=>row.querySelector('[data-activity="nom"]').value)).toEqual(['Quad']);
+  expect(document.activeElement).toBe(activityRows(section)[0].querySelector('[data-activity="nom"]'));
+  activityRows(section)[0].querySelector('[data-author-action="remove"]').click();await settle();
+  expect(activityRows(section)).toHaveLength(0);expect(document.activeElement).toBe(section.querySelector('[data-author-action="add-activity"]'));
+  submit();await settle();
+  expect(callbacks.data.saveSection).toHaveBeenCalledWith(7,'field',{fieldActivities:[]},expect.any(Object));
+});
+test('the catalogue stops at 50 activities after the section lock pass, and frees a place when one is removed',async()=>{
+  const section=await openTerrain(terrain({fieldActivities:Array.from({length:50},(_,index)=>({nom:'Activité '+index,prix:index,prix_achat:0}))}));
+  const add=section.querySelector('[data-author-action="add-activity"]');
+  expect(add.disabled).toBe(true);
+  add.disabled=false;add.click();await settle();expect(activityRows(section)).toHaveLength(50);
+  activityRows(section)[0].querySelector('[data-author-action="remove"]').click();await settle();
+  expect(activityRows(section)).toHaveLength(49);expect(add.disabled).toBe(false);
+});
+test('the step editor is loaded once on first use; a failed load is shown and a new attempt loads it',async()=>{
+  const load=jest.fn().mockRejectedValueOnce(Error('L’éditeur du programme est indisponible. Réessayez.')).mockImplementation(async()=>{window.eval(programmeSource);});
+  window.CrmNextHost={scriptLoader:jest.fn(()=>load)};
+  const section=remount(terrain());
+  section.querySelector('[data-destination-edit="field"]').click();await settle();
+  expect(window.CrmNextHost.scriptLoader).toHaveBeenCalledWith({error:'L’éditeur du programme est indisponible. Réessayez.'});expect(load).toHaveBeenCalledWith('edition-field-programme.js');
+  expect(section.querySelector('[data-destination-error] span').textContent).toBe('L’éditeur du programme est indisponible. Réessayez.');
+  expect(section.querySelector('[data-destination-save]').disabled).toBe(true);
+  section.querySelector('[data-destination-cancel]').click();await settle();
+  section.querySelector('[data-destination-edit="field"]').click();await settle();
+  expect(window.CrmNextHost.scriptLoader).toHaveBeenCalledTimes(1);expect(load).toHaveBeenCalledTimes(2);
+  expect(section.querySelectorAll('[data-epg-step]')).toHaveLength(3);expect(section.querySelector('[data-destination-save]').disabled).toBe(false);
 });

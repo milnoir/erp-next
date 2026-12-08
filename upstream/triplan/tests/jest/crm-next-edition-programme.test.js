@@ -176,3 +176,103 @@ test('a saved programme returns to the read view with the server result',async()
   host.querySelector('[data-epg-action="edit"]').click();await controller.refresh();
   expect(data.programmeContext).toHaveBeenCalledTimes(2);
 });
+
+// An edition without steps of its own follows its destination's programme (#1057).
+const inherited=(extra={})=>context({source:'destination',destination_template:true,...extra});
+const own=(extra={})=>context({source:'edition',destination_template:true,...extra});
+const submit=()=>host.querySelector('[data-epg-form] [type="submit"]').click();
+
+test('an inherited programme shows where it comes from, and personalising it keeps the destination ids',async()=>{
+  data.programmeContext.mockResolvedValue(inherited());
+  data.saveProgramme.mockImplementation(async(_id,steps)=>({context:own({version:'v-2',steps:steps.map(step=>({...step,consignes:step.consignes.map(item=>({...item,fait:item.id==='c-1',fait_at:null,fait_par:null}))}))}),editions:[]}));
+  await mount();
+  expect(host.querySelector('.edition-programme-source').textContent).toBe('Programme de la destination'+'Personnaliser pour cette édition');
+  // The ticks recorded on the edition still count for the destination's consignes.
+  expect(host.querySelector('[data-epg-heading] .badge').textContent).toBe('2 / 3 consignes faites');
+  expect(host.querySelector('[data-epg-heading] [data-epg-action="edit"]')).toBeNull();
+  host.querySelector('[data-epg-action="customise"]').click();
+  expect(host.querySelector('[data-epg-form] > .field-hint').textContent).toMatch(/^Une fois enregistré, ce programme remplace celui de la destination pour cette édition\./);
+  expect([...host.querySelectorAll('[data-epg-step]')].map(node=>node.dataset.epgStep)).toEqual(['s-1','s-2']);
+  input(host.querySelectorAll('[name="lien_maps"]')[1],'');
+  input(host.querySelectorAll('[name="etape"]')[0],'Départ de Casablanca');
+  submit();await settle();
+  const [id,steps,options]=data.saveProgramme.mock.calls[0];
+  expect(id).toBe(91);expect(options).toEqual({version:'v-1',claims});
+  expect(steps.map(step=>step.id)).toEqual(['s-1','s-2']);
+  expect(steps[0]).toMatchObject({etape:'Départ de Casablanca',consignes:[{id:'c-1',texte:'Vérifier les passeports'},{id:'c-2',texte:'Distribuer les badges'}]});
+  expect(host.querySelector('[data-epg-form]')).toBeNull();
+  expect(host.querySelector('.edition-programme-source').textContent).toBe('Programme propre à cette édition'+'Reprendre le programme de la destination');
+  expect(host.querySelector('[data-epg-feedback]').textContent).toContain('Programme enregistré');
+  expect(document.activeElement).toBe(host.querySelector('[data-epg-heading] [data-epg-action="edit"]'));
+});
+
+test('cancelling a personalisation returns to the destination programme without saving',async()=>{
+  data.programmeContext.mockResolvedValue(inherited());
+  await mount();
+  host.querySelector('[data-epg-action="customise"]').click();
+  host.querySelector('[data-epg-action="cancel"]').click();await settle();
+  expect(data.saveProgramme).not.toHaveBeenCalled();expect(controller.hasDraft()).toBe(false);
+  expect(document.activeElement).toBe(host.querySelector('[data-epg-action="customise"]'));
+});
+
+test('« Reprendre le programme de la destination » confirms, then saves an empty programme',async()=>{
+  data.programmeContext.mockResolvedValue(own());
+  data.saveProgramme.mockImplementation(async()=>({context:inherited({version:'v-3'}),editions:[]}));
+  const confirm=jest.fn(async()=>false);
+  await mount(record(),{confirm});
+  host.querySelector('[data-epg-action="inherit"]').click();await settle();
+  expect(confirm).toHaveBeenCalledWith('Reprendre le programme de la destination ?',expect.stringContaining('Les étapes propres à cette édition seront retirées.'));
+  expect(guarded).not.toHaveBeenCalled();
+  confirm.mockResolvedValue(true);
+  host.querySelector('[data-epg-action="inherit"]').click();await settle();
+  expect(guarded).toHaveBeenCalledTimes(1);
+  expect(data.saveProgramme).toHaveBeenCalledWith(91,[],{version:'v-1',claims});
+  expect(host.querySelector('.edition-programme-source').textContent).toContain('Programme de la destination');
+  expect(host.querySelector('[data-epg-feedback]').textContent).toBe('Programme de la destination repris. Les téléphones le reçoivent à la prochaine connexion.');
+  expect(document.activeElement).toBe(host.querySelector('[data-epg-action="customise"]'));
+  expect(controller.busy()).toBe(false);
+});
+
+test('a refused « Reprendre » says why and re-reads the programme',async()=>{
+  data.programmeContext.mockResolvedValue(own());
+  data.saveProgramme.mockRejectedValueOnce(Object.assign(Error('Le programme a changé. Relisez-le avant de réessayer.'),{status:409}));
+  await mount();
+  host.querySelector('[data-epg-action="inherit"]').click();await settle();
+  expect(host.querySelector('[data-epg-feedback]').textContent).toBe('Le programme a changé. Relisez-le avant de réessayer.');
+  expect(host.querySelector('[data-epg-feedback]').dataset.tone).toBe('error');
+  expect(data.programmeContext).toHaveBeenCalledTimes(2);
+  expect(host.querySelector('[data-epg-action="inherit"]')).not.toBeNull();
+});
+
+test('read-only users see the destination programme without its actions, and no template means no origin line',async()=>{
+  data.programmeContext.mockResolvedValueOnce(inherited());
+  await mount(record({readOnly:true}));
+  expect(host.querySelector('.edition-programme-source').textContent).toBe('Programme de la destination');
+  expect(host.querySelector('[data-epg-action]')).toBeNull();
+  controller.destroy();host.replaceChildren();
+  data.programmeContext.mockResolvedValueOnce(context({source:'edition',destination_template:false}));
+  await mount();
+  expect(host.querySelector('.edition-programme-source')).toBeNull();
+  expect(host.querySelector('[data-epg-action="inherit"]')).toBeNull();
+});
+
+test('the shared step editor collects steps, keeps its limits after a host lock and names the first invalid field',()=>{
+  const onChange=jest.fn();
+  const consignes=Array.from({length:15},(_,index)=>({id:'c-'+index,texte:'Consigne '+index}));
+  const draft=window.TriplanNextEditionProgramme.editor({steps:[{id:'s-1',jour:'1',heure:'06:30',etape:'Départ',remarque:'',lien_maps:'',consignes}],onChange});
+  const other=window.TriplanNextEditionProgramme.editor({steps:[{id:'s-9',jour:'1',heure:'',etape:'Autre',consignes:[]}]});
+  document.body.append(draft.root,other.root);
+  expect(draft.root.querySelector('[data-epg-date]').id).not.toBe(other.root.querySelector('[data-epg-date]').id);
+  const add=draft.root.querySelector('[data-epg-action="add-consigne"]');
+  expect(add.disabled).toBe(true);
+  // A host that unlocks every button (destination section lock) cannot push a 16th consigne.
+  add.disabled=false;add.click();
+  expect(draft.values()[0].consignes).toHaveLength(15);expect(draft.dirty()).toBe(false);
+  draft.root.querySelector('[data-epg-action="add-step"]').click();
+  expect(onChange).toHaveBeenCalled();expect(draft.dirty()).toBe(true);
+  expect(draft.values()[1]).toEqual({id:'',jour:'1',heure:'',etape:'',remarque:'',lien_maps:'',consignes:[]});
+  expect(draft.validate()).toBe(false);
+  expect(draft.root.querySelector('[data-epg-error]').textContent).toMatch(/^Étape 2 : /);
+  draft.lock(true);expect([...draft.root.querySelectorAll('input,button')].every(node=>node.disabled)).toBe(true);
+  draft.lock(false);expect(draft.root.querySelector('[data-epg-action="add-consigne"]').disabled).toBe(true);expect(draft.root.querySelector('[name="etape"]').disabled).toBe(false);
+});

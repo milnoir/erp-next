@@ -17,6 +17,11 @@ test('publication capability and edition counts remain canonical, with missing c
   expect(api.model(row()).canPublish).toBe(false);expect(api.model(row()).editionCounts).toEqual({future:null,onSale:null,all:null});
   expect(api.model(row({canPublish:true,editionCounts:{future:0,onSale:'2',all:15}}))).toMatchObject({canPublish:true,editionCounts:{future:0,onSale:2,all:15}});
 });
+test('field mode catalogue and programme template are always lists (#1057)',()=>{
+  const steps=[{id:'s-1',jour:'1',heure:'',etape:'Départ',remarque:'',lien_maps:'',consignes:[]}],activities=[{nom:'Kayak',prix:150.5,prix_achat:90}];
+  expect(api.model(row({fieldActivities:activities,fieldProgramme:steps}))).toMatchObject({fieldActivities:activities,fieldProgramme:steps});
+  expect(api.model(row({fieldActivities:null,fieldProgramme:'x'}))).toMatchObject({fieldActivities:[],fieldProgramme:[]});
+});
 test('presence uses dedicated nonce and JSON arrays and forwards keepalive',async()=>{
   fetchMock.mockResolvedValue(response({records:{}}));await api.presence('poll',{ids:[7],renew:[7],token:'a-token'},{keepalive:true});
   const request=fetchMock.mock.calls[0][1];expect(request.keepalive).toBe(true);expect(Object.fromEntries(request.body)).toMatchObject({nonce:'presence',ids:'[7]',renew:'[7]',operation:'poll'});

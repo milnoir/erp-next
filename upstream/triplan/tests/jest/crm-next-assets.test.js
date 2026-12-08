@@ -32,23 +32,7 @@ test('every lazy table script uses the current bundle version', async () => {
   expect(urls).toContain(base + 'vendor/export.js?v=abc123');
 });
 
-test('edition editor scripts and styles use the same version', async () => {
-  const urls = [], editor = {destroy: jest.fn(), isEditing: () => false, hasPending: () => false};
-  document.body.innerHTML = '<main id="app"></main>';
-  delete window.TriplanEditionTableEditor; delete window.TriplanConfirm; delete window.TriplanProviderLinkControls;
-  jest.spyOn(document.head, 'append').mockImplementation(node => {
-    urls.push(node.src);
-    if (node.src.includes('vendor/edition-editor.js')) window.TriplanEditionTableEditor = jest.fn(() => editor);
-    node.onload();
-  });
-  window.eval(read('edition-editor.js')); window.PrototypeEditionEditor.mount({get: jest.fn()});
-  await window.PrototypeEditionEditor.ensure();
-  expect(urls).toHaveLength(3);
-  expect(urls.every(url => new URL(url).searchParams.get('v') === 'abc123')).toBe(true);
-  expect([...document.querySelectorAll('[data-edition-style]')].map(node => node.href)).toEqual([base + 'vendor/edition-editor.css?v=abc123']);
-  expect(document.querySelector('link[href*="vendor/confirmations.css"]')).toBeNull();
-  window.PrototypeEditionEditor.destroy();
-});
+// Triplan's edition editor test is in crm-next-triplan.test.js (#1096).
 
 test('rich editor versions its engine, content CSS and nested TinyMCE dependencies', async () => {
   window.eval(read('live-rich-editor.js'));

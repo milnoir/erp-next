@@ -1,5 +1,6 @@
-/* « Dupliquer » and « Annuler l’édition » from a CRM Next edition record (#642): the classic panel's checks and copy, sent to the
-   unchanged triplan_create_object (with the creation dialog's request key) and triplan_cancel_edition (preview, then cancel). */
+/* « Dupliquer », « Annuler l’édition » and « Renvoyer l’évaluation équipe » from a CRM Next edition record (#642): the classic
+   panel's checks and copy, sent to the unchanged triplan_create_object (with the creation dialog's request key),
+   triplan_cancel_edition (preview, then cancel) and triplan_team_evaluation_resend (preview, then one send per member). */
 const fs=require('fs'),path=require('path');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8');
 const flush=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
@@ -37,9 +38,9 @@ test('duplicate reads the saved source, asks for a different departure date and 
   expect(text).toContain('À partir de : Test — Atlas · 24/11/2026');
   expect(text).toContain('Les réservations, paiements, dépenses et historiques restent sur l’original. L’original reste l’édition phare.');
   expect(document.querySelector('.next-create-body .field > span').textContent).toBe('Nouvelle date de départ *');
-  // The date control hides its native input, so the dialog names a missing date itself.
-  expect(document.querySelector('.next-create-body [name="date"]').required).toBe(false);
-  await submit();expect(error()).toBe('Choisissez une date de départ.');
+  // The date control hides its native input: the creation dialog names the missing date in its error box.
+  expect(document.querySelector('.next-create-body [name="date"]').required).toBe(true);
+  await submit();expect(error()).toBe('Complétez « Nouvelle date de départ ».');expect(creates()).toHaveLength(0);
   pick('2026-11-24');await submit();expect(error()).toBe('Choisissez une date différente de celle de l’original.');expect(creates()).toHaveLength(0);
   answers.push(reply({type:'edition',id:120,ids:[120],url:'/CRM/editions?edition_id=120',message:'Fiche enregistrée.',duplicated_from:91}));
   pick('2027-01-09');await submit();
@@ -119,4 +120,67 @@ test('a changed edition or reservation set surfaces the server refusal without a
   const done=actions.cancel(91,{guardedAction,notify});await flush();await answer('confirm');
   await expect(done).rejects.toThrow('L’édition ou ses réservations ont changé. Rouvrez l’action pour vérifier.');
   expect(requests.filter(row=>row.operation==='cancel')).toHaveLength(1);
+});
+
+// « Renvoyer l’évaluation équipe » (#642): the classic triplan_team_evaluation_resend preview, then one send per member.
+const RESEND={edition:'Test — Atlas 01/10',template:'team_manual',payload:'{"operation":"op-1"}',signature:'sig-1',
+  items:[{user_id:7,name:'Membre 7',phone:'212612345678',evaluation_id:80},{user_id:8,name:'Membre 8',phone:'212698765432',evaluation_id:0}],
+  excluded:[{user_id:9,name:'Membre 9',phone:'',evaluation_id:81,reason:'Évaluation déjà remplie'}]};
+const sends=()=>requests.filter(row=>row.operation==='send');
+const lines=()=>[...document.querySelectorAll('.crm-confirm .edition-bulk-preview li')].map(node=>node.textContent);
+
+test('resend previews the eligible and excluded members, sends nothing on « Retour », then one send per member',async()=>{
+  answers.push(reply(RESEND));
+  let done=actions.resendEvaluation(91,{notify});await flush();
+  expect(requests[0]).toMatchObject({action:'triplan_team_evaluation_resend',operation:'preview',edition_id:'91',nonce:'n'});
+  const dialog=document.querySelector('.crm-confirm');
+  expect(dialog.querySelector('h2').textContent).toBe('Renvoyer l’évaluation équipe ?');
+  expect(dialog.querySelector(':scope > .crm-confirm__note').textContent).toBe('Test — Atlas 01/10 · Modèle : team_manual');
+  expect(dialog.querySelector('.edition-bulk-preview > p').textContent).toBe('2 messages à envoyer · 1 exclu');
+  expect(lines()).toEqual(['Membre 7+212612345678À envoyer','Membre 8+212698765432À envoyer','Membre 9Sans téléphoneÉvaluation déjà remplie']);
+  expect([...dialog.querySelectorAll('.crm-confirm__actions button')].map(node=>node.textContent)).toEqual(['Retour','Envoyer']);
+  await answer('cancel');await expect(done).resolves.toBe(false);expect(sends()).toHaveLength(0);
+
+  answers.push(reply(RESEND),reply({phase:'accepted',message:'Accepté par WhatsApp.'}),reply({phase:'accepted',message:'Accepté par WhatsApp.'}));
+  done=actions.resendEvaluation(91,{notify});await flush();await answer('confirm');
+  await expect(done).resolves.toBe(true);
+  expect(sends()).toEqual([7,8].map(user=>expect.objectContaining({action:'triplan_team_evaluation_resend',payload:RESEND.payload,signature:'sig-1',user_id:String(user)})));
+  expect(notify).toHaveBeenCalledWith('WhatsApp : 2/2…');
+  expect(notify).toHaveBeenLastCalledWith('Évaluation équipe : 2 envois acceptés.');
+  expect(document.querySelector('.crm-confirm')).toBeNull();
+});
+
+test('a refusal is that member’s result; a lost answer stops and « Reprendre » replays the same preview for the rest',async()=>{
+  const items=[...RESEND.items,{user_id:10,name:'Membre 10',phone:'212600000010',evaluation_id:0}];
+  answers.push(reply({...RESEND,items}),reply({message:'Le téléphone a changé. Rouvrez l’action.'},409),()=>{throw new TypeError('Failed to fetch');});
+  const done=actions.resendEvaluation(91,{notify});await flush();await answer('confirm');
+  let dialog=document.querySelector('.crm-confirm');
+  expect(dialog.querySelector('h2').textContent).toBe('Renvoi interrompu');
+  expect(dialog.querySelector(':scope > .crm-confirm__note').textContent).toBe('Aucun envoi confirmé. 1 échec. Connexion interrompue après 1/3. Reprenez : les messages déjà traités ne seront pas renvoyés.');
+  expect(lines().slice(0,3)).toEqual(['Membre 7+212612345678Le téléphone a changé. Rouvrez l’action.','Membre 8+212698765432Non traité','Membre 10+212600000010Non traité']);
+  expect([...dialog.querySelectorAll('.crm-confirm__actions button')].map(node=>node.textContent)).toEqual(['Fermer','Reprendre']);
+
+  answers.push(reply({phase:'sending',message:'Résultat incertain. Vérifiez les journaux WhatsApp avant un nouveau renvoi.'}),reply({phase:'skipped',message:'Évaluation déjà remplie ou indisponible.'}));
+  await answer('confirm');
+  // The interrupted member is sent again with the same signed preview: the server answers with the attempt it stored.
+  expect(sends().map(row=>[row.user_id,row.payload,row.signature])).toEqual([['7',RESEND.payload,'sig-1'],['8',RESEND.payload,'sig-1'],['8',RESEND.payload,'sig-1'],['10',RESEND.payload,'sig-1']]);
+  dialog=document.querySelector('.crm-confirm');
+  expect(dialog.querySelector('h2').textContent).toBe('Résultat du renvoi');
+  expect(dialog.querySelector(':scope > .crm-confirm__note').textContent).toBe('Aucun envoi confirmé. 1 ignoré. 1 envoi à vérifier dans les journaux WhatsApp. 1 échec.');
+  expect([...dialog.querySelectorAll('.crm-confirm__actions button')].map(node=>node.textContent)).toEqual(['Fermer']);
+  dialog.querySelector('[data-confirm-no]').click();await expect(done).resolves.toBe(true);
+});
+
+test('no eligible member shows the exclusions with « Fermer » only; a refused preview surfaces the server message',async()=>{
+  answers.push(reply({...RESEND,items:[]}));
+  const done=actions.resendEvaluation(91,{notify});await flush();
+  const dialog=document.querySelector('.crm-confirm');
+  expect(dialog.querySelector('h2').textContent).toBe('Aucun membre à relancer');
+  expect(lines()).toEqual(['Membre 9Sans téléphoneÉvaluation déjà remplie']);
+  expect([...dialog.querySelectorAll('.crm-confirm__actions button')].map(node=>node.textContent)).toEqual(['Fermer']);
+  await answer('cancel');await expect(done).resolves.toBe(false);expect(sends()).toHaveLength(0);
+
+  answers.push(reply({message:'Publiez le planning équipe avant de renvoyer une évaluation.'},409));
+  await expect(actions.resendEvaluation(91,{notify})).rejects.toThrow('Publiez le planning équipe avant de renvoyer une évaluation.');
+  expect(sends()).toHaveLength(0);
 });

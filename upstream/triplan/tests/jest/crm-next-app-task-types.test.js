@@ -1,5 +1,6 @@
 /* CRM Next « Types de tâches » page (#656): ?type_id= opens the type in a tab without a record lease; its sections save through `type_save`. */
 const fs=require('fs'),path=require('path');
+const { loadApp } = require('./helpers/crm-next-entry');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8');
 const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
 const originalLocation=Object.getOwnPropertyDescriptor(window,'location');
@@ -36,7 +37,7 @@ async function boot(query={type_id:'custom_0a1b2c3d4e5f'}){
   for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
   const create=window.TriplanNextEditor.create;window.TriplanNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
   jest.spyOn(window.PrototypeShell,'setSearchProvider');
-  window.eval(read('app.js'));await flush();
+  loadApp();await flush();
 }
 afterEach(async()=>{await Promise.all(sessions.map(session=>session.release()));window.PrototypeTabs?.destroy?.();listeners.forEach(([target,type,callback,options])=>target.removeEventListener(type,callback,options));jest.clearAllTimers();jest.restoreAllMocks();jest.useRealTimers();Object.defineProperty(window,'location',originalLocation);delete window.CrmCreate;document.head.querySelectorAll('script,link').forEach(node=>node.remove());document.body.replaceChildren();});
 

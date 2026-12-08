@@ -30,6 +30,8 @@
     "record-editor.js",
     "create-wizards.js",
     "workspace-actions.js",
+    "workspace-host.js",
+    "shell.html",
     "styles.css",
     "controls-extra.css",
     "actions.css",
@@ -115,6 +117,7 @@
     },
     "tasks": {
       "files": [
+        "task-host.js",
         "task-center.js",
         "task-center.css",
         "task-data.js",
@@ -137,6 +140,7 @@
     },
     "users": {
       "files": [
+        "user-host.js",
         "user-data.js",
         "users.js",
         "users-page.js",
@@ -150,6 +154,7 @@
     },
     "menus": {
       "files": [
+        "menu-host.js",
         "menu-data.js",
         "menu-editor.js",
         "menu-editor.css",
@@ -159,6 +164,7 @@
     },
     "personal-pages": {
       "files": [
+        "personal-host.js",
         "personal-pages.js",
         "personal-pages.css",
         "i18n/en/personal-pages.js",
@@ -170,7 +176,9 @@
     },
     "dashboards": {
       "files": [
+        "dashboard-host.js",
         "dashboards.js",
+        "dashboard-transport.js",
         "dashboards.css",
         "dashboard-charts.js",
         "dashboard-layout.js",
@@ -203,7 +211,7 @@
       "assets.js": 0,
       "format.js": 0,
       "shell.js": 14,
-      "layout.js": 42,
+      "layout.js": 0,
       "menu-nav.js": 1,
       "account-menu.js": 0,
       "tabs.js": 5,
@@ -223,6 +231,8 @@
       "record-editor.js": 98,
       "create-wizards.js": 124,
       "workspace-actions.js": 29,
+      "workspace-host.js": 0,
+      "shell.html": 0,
       "styles.css": 325,
       "controls-extra.css": 0,
       "actions.css": 0,

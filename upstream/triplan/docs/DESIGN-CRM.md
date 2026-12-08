@@ -497,7 +497,8 @@ using the shared CRM date picker. Catalogue actions use a labelled copy icon;
 edition panels and mobile swipe actions use icon plus text. Creation permissions
 control visibility. Source configuration stays server-side; successful copies
 open automatically in the existing record workspace. See [duplication contract](CRM-CREATION.md#duplicate-saved-objects-2026-10-14).
-In CRM Next, « Dupliquer » and « Annuler l’édition » sit in the edition record's « Autres actions » (#642); see
+In CRM Next, « Renvoyer l’évaluation équipe », « Dupliquer » and « Annuler l’édition » sit in the edition record's
+« Autres actions », and the rooming board is the record's « Rooming » section (#642); see
 [CRM-NEXT-EDITION-ACTIONS.md](CRM-NEXT-EDITION-ACTIONS.md).
 
 Saved desktop navigation joins the 44 px primary rail and navy secondary menu into

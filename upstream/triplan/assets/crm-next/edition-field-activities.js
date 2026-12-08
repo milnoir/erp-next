@@ -24,7 +24,8 @@
     const body = host.querySelector('[data-eac-body]');
 
     function line(row) {
-      const text = [row.activite+' · '+money(row.prix), row.prestataire, row.par, stamp(row.recorded_at)].filter(Boolean).join(' · ');
+      // What Triplan pays for it (2026-12-08), when the destination or the accompagnateur gave it.
+      const text = [row.activite+' · '+money(row.prix)+(row.prix_achat != null ? ' (achat '+money(row.prix_achat)+')' : ''), row.prestataire, row.par, stamp(row.recorded_at)].filter(Boolean).join(' · ');
       if (!row.annule) return '<small>'+esc(text)+'</small>';
       const cancelled = [row.raison, row.annule_par, stamp(row.annule_at)].filter(Boolean).join(' · ');
       return '<small class="edition-cash-void edition-activity-void">'+icon('ban')+'<span><span class="sr-only">Annulée : </span><s>'+esc(row.activite+' · '+money(row.prix))+'</s> annulée'+(cancelled ? ' : '+esc(cancelled) : '')+'</span></small>';

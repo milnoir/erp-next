@@ -1,4 +1,5 @@
 const fs=require('fs'),path=require('path');
+const { loadApp } = require('./helpers/crm-next-entry');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
@@ -58,14 +59,14 @@ beforeEach(()=>{
 });
 async function boot({page='evaluations',canManage=true,initial=true,query}={}){
   edition.canManage=canManage;edition.canEdit=canManage;evaluation.canManage=canManage;evaluation.canEdit=canManage;
-  window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,canCreateEditions:canManage,allowedPages:['dashboard','dashboard-lead','dashboard-sales','dashboard-marketing','evaluations','leads'],baseUrl:'http://localhost/CRM/',route:{page,pipeline:'group',query:initial?(page==='evaluations'?{evaluation_id:120001}:page==='editions'?{edition_id:99}:page==='destination'?{destination_id:501}:{lead_id:41}):{},title:page==='editions'?'Éditions':page==='destination'?'Destinations':'Leads'},navigation:{desktop:[]}};
+  window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},dashboards:{pages:[['overview','dashboard','Vue d’ensemble'],['lead','dashboard-lead','Leads'],['sales','dashboard-sales','Ventes'],['marketing','dashboard-marketing','Marketing']].map(([key,page,label])=>({key,page,label})),context:['destinations','years']},canManageRecords:true,canCreateEditions:canManage,allowedPages:['dashboard','dashboard-lead','dashboard-sales','dashboard-marketing','evaluations','leads'],baseUrl:'http://localhost/CRM/',route:{page,pipeline:'group',query:initial?(page==='evaluations'?{evaluation_id:120001}:page==='editions'?{edition_id:99}:page==='destination'?{destination_id:501}:{lead_id:41}):{},title:page==='editions'?'Éditions':page==='destination'?'Destinations':'Leads'},navigation:{desktop:[]}};
   if(query)window.TriplanNextConfig.route.query=query;
   window.TriplanNextConfig.creationTypes=Object.fromEntries(['lead','contact','edition','destination'].map(kind=>[kind,{label:kind}]));
   for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
   const create=window.TriplanNextEditor.create;window.TriplanNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
   const watch=window.TriplanNextEditor.watchHeartbeat;window.TriplanNextEditor.watchHeartbeat=callback=>{collectionHeartbeats.push(callback);return watch(callback);};
   jest.spyOn(window.PrototypeShell,'setSearchProvider');
-  window.eval(read('app.js'));await flush();
+  loadApp();await flush();
 }
 afterEach(async()=>{await Promise.all(sessions.map(session=>session.release()));window.PrototypeTabs?.destroy?.();listeners.forEach(([target,type,callback,options])=>target.removeEventListener(type,callback,options));jest.clearAllTimers();jest.restoreAllMocks();jest.useRealTimers();Object.defineProperty(window,'location',originalLocation);delete window.CrmCreate;document.head.querySelectorAll('script,[data-next-edition-style]').forEach(node=>node.remove());document.body.replaceChildren();});
 const click=selector=>document.querySelector(selector).click();
@@ -116,7 +117,7 @@ test('read-only evaluation never acquires ownership or offers correction control
 
 test.each([['dashboard','overview'],['dashboard-lead','lead'],['dashboard-sales','sales'],['dashboard-marketing','marketing']])('%s isolates the lazy dashboard runtime from record collections',async(page,key)=>{
   await boot({page,initial:false});
-  expect(loadedScripts).toEqual(['vendor/dashboard-layout.js','vendor/dashboard-motion.js','dashboard-layout.js','dashboard-motion.js','dashboard-charts.js','dashboard-live-data.js','dashboards.js']);
+  expect(loadedScripts).toEqual(['vendor/dashboard-layout.js','vendor/dashboard-motion.js','dashboard-layout.js','dashboard-motion.js','dashboard-charts.js','dashboard-transport.js','dashboards.js']);
   expect(dashboardMount).toHaveBeenCalledTimes(1);expect(dashboardActivate).toHaveBeenCalledWith(key);
   expect(document.querySelector('#split-layout').hidden).toBe(true);expect(document.querySelector('#dashboards-page').hidden).toBe(false);
   expect(leadApi.list).not.toHaveBeenCalled();expect(leadApi.presence).not.toHaveBeenCalled();expect(sessions).toHaveLength(0);

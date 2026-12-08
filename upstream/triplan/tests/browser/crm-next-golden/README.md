@@ -28,7 +28,16 @@ python tests/browser/crm-next-golden/capture.py --compare <reference-dir> <curre
 # Record every scenario in English for review (?locale=en, browser locale en-GB). Never compared:
 # French stays the reference (#1047).
 python tests/browser/crm-next-golden/capture.py --locale en --out <dir>
+
+# Another CRM Next application (#1096): record the generic modules' scenarios (tasks, users, roles,
+# profile, calendar, menu builder, dashboard) on its own preview, then compare two such captures.
+python tests/browser/crm-next-golden/capture.py --generic --server <preview.py> --server-arg=--bundle=<dir> --ready /CRM/ --record --out <dir>
 ```
+
+`--server` runs another preview script (default: this checkout's `scripts/preview-crm-next.py`, which loads
+Triplan's application module); each `--server-arg` is passed to it, and `--ready` is the page that answers
+once it is up (default `/CRM/leads/`). `index.json` then records the `assetVersion` of the `--bundle` folder;
+outside a Git checkout its commit fields stay empty.
 
 One recording takes about five minutes, so `--baseline` takes about ten. The comparison prints `DIFF` lines and writes
 `report.md` (unified diffs) and `<capture>.diff.png` (changed pixels in red) in its output

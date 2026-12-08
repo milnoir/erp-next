@@ -125,5 +125,12 @@ CrmNextI18n.add('en', {
   "Image illisible. Essayez un autre fichier.": "Unreadable image. Try another file.",
   "Export de l’image impossible.": "Could not export the image.",
   "Enregistrement impossible. Réessayez.": "Could not save. Try again.",
-  "Suppression impossible. Réessayez.": "Could not delete. Try again."
+  "Suppression impossible. Réessayez.": "Could not delete. Try again.",
+  "utilisateurs": "users",
+  "utilisateur": "user",
+  "rôle": "role",
+  "Aller aux utilisateurs": "Go to users",
+  "Utilisateurs indisponibles": "Users unavailable",
+  "Agrandir la liste": "Enlarge the list",
+  "Ouvrir": "Open"
 });

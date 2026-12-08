@@ -94,5 +94,8 @@ CrmNextI18n.add('en', {
   "Chambre single": "Single room",
   "Note": "Note",
   "Voyageurs de cette édition": "Travellers on this edition",
-  "Aucun voyageur.": "No travellers."
+  "Aucun voyageur.": "No travellers.",
+  "Aller à mon profil": "Go to my profile",
+  "Aller à mon calendrier": "Go to my calendar",
+  "Espace personnel indisponible": "Personal space unavailable"
 });

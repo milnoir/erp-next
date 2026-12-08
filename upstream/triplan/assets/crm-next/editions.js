@@ -72,6 +72,7 @@
       // The trip's bilan, validated then closed by the organisation (#837), filled by edition-field-bilan.js.
       (window.TriplanNextConfig?.fieldProgramme===true&&!record.trashed&&!privateTrip?'<section class="card" data-edition-block="bilan" data-next-edition-bilan></section>':'')+
       (privateTrip?'':'<section class="card contact-history" data-edition-block="travelers">'+heading('Voyageurs <span class="count">'+value(travelerTotal)+'</span>')+'<div class="edition-travelers" data-edition-travelers>'+travelers(options.travelers,{loading:options.travelersLoading,error:options.travelersError,total:travelerTotal})+'</div></section>')+
+      (!privateTrip&&record.canEdit===true&&window.TriplanNextConfig?.canManageRecords===true?'<section class="card" data-edition-block="rooming" data-next-edition-rooming></section>':'')+
       (record.canManage===true?'<section data-edition-block="comments" data-next-comments></section>':'')+'</div></div>';
   }
   window.PrototypeEditions={render,travelers};

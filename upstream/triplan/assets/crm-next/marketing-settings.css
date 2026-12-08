@@ -1,0 +1,25 @@
+/* « Marketing › Réglages » (#959): one centred column of shared cards, switch, badges and buttons. */
+.marketing-settings-page { min-width:0; min-height:0; height:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.marketing-settings { display:flex; flex-direction:column; gap:var(--workspace-gap); width:100%; max-width:760px; margin:0 auto; padding-bottom:16px; }
+.marketing-settings-head { display:flex; padding:2px 2px 0; }
+.marketing-settings .badge.is-danger { color:var(--danger); background:var(--danger-surface); }
+.marketing-settings-card { display:flex; align-items:center; justify-content:space-between; gap:12px 18px; padding:18px; border:1px solid transparent; }
+.marketing-settings-card.is-stopped { border-color:var(--danger-border); }
+.marketing-settings-card.is-loading { flex-direction:column; align-items:stretch; gap:10px; min-height:96px; }
+.marketing-settings-card.is-loading .skeleton-bar:last-child { width:60%; }
+.marketing-settings-text { display:grid; gap:6px; min-width:0; }
+.marketing-settings-text h3 { margin:0; font-size:14px; line-height:1.4; }
+.marketing-settings-text p { margin:0; color:var(--muted); font-size:13px; line-height:1.5; }
+.marketing-settings-text .marketing-settings-meta { font-size:var(--type-meta); }
+.marketing-settings-switch { flex:none; min-width:150px; min-height:44px; cursor:pointer; }
+.marketing-settings-switch:has(input:disabled) { cursor:default; }
+.marketing-settings-card > .button { flex:none; min-height:44px; }
+.marketing-settings .button.is-danger { border-color:var(--danger-border); background:var(--danger-surface); color:var(--danger); }
+.marketing-settings .button.is-danger:hover:not(:disabled) { border-color:var(--danger); }
+.marketing-settings .button:disabled { opacity:.55; cursor:default; }
+.marketing-settings-error { display:flex; align-items:flex-start; gap:8px; margin:0; padding:10px 12px; border:1px solid var(--danger-border); border-radius:var(--control-radius); background:var(--danger-surface); color:var(--danger); font-size:var(--type-ui); line-height:1.45; }
+.marketing-settings-error i { margin-top:2px; }
+@media (max-width:560px) {
+  .marketing-settings-card { flex-direction:column; align-items:stretch; }
+  .marketing-settings-card > .button { justify-content:center; }
+}

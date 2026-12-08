@@ -121,6 +121,53 @@
 .destination-welcome-read { white-space:pre-wrap; overflow-wrap:anywhere; }
 .destination-welcome-field { margin-top:12px; }
 .destination-welcome-field textarea { width:100%; min-height:140px; resize:vertical; font:inherit; }
+/* Field programme template and activity catalogue (#1057), read in the « Terrain » section. */
+.destination-field-programme { display:grid; gap:10px; min-width:0; }
+.destination-field-programme h4 { margin:0 0 2px; font-size:13px; }
+.destination-field-programme ol { display:grid; margin:0; padding:0; list-style:none; }
+.destination-field-programme ol > li { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:start; gap:8px; padding:6px 0; border-top:1px solid var(--border); }
+.destination-field-programme ol > li > div { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.destination-field-programme small,.destination-field-time { color:var(--muted); font-size:12px; }
+.destination-field-time { padding-top:1px; font-variant-numeric:tabular-nums; }
+.destination-field-programme ul { margin:4px 0 0; padding-left:16px; }
+.destination-field-activities li { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+/* Activity rows: name then sale and buy price; the prices go under the name in a narrow column. */
+.destination-activity-rows { container-type:inline-size; }
+.destination-author .destination-activity-row { display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,120px) minmax(0,120px) auto; align-items:end; }
+.destination-activity-row > .field { margin:0; }
+.destination-activity-row > [data-author-drag],.destination-activity-row > .destination-row-actions { align-self:end; }
+@container (max-width:480px) {
+  .destination-author .destination-activity-row { grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto; }
+  .destination-activity-row > .destination-activity-name { grid-column:2/4; grid-row:1; }
+  .destination-activity-row > .destination-activity-price { grid-row:2; }
+  .destination-activity-row > .destination-activity-price:nth-of-type(2) { grid-column:2; }
+  .destination-activity-row > .destination-activity-price:nth-of-type(3) { grid-column:3; }
+  .destination-activity-row > [data-author-drag] { grid-column:1; grid-row:1; }
+  .destination-activity-row > .destination-row-actions { grid-column:4; grid-row:1; }
+}
+/* The programme template uses the edition step editor (edition-field-programme.js). Its edition styles
+   live in editions-workspace.css, which this page does not load: keep both copies in step. */
+.destination-author .edition-programme-editor { display:grid; gap:10px; min-width:0; container-type:inline-size; }
+.destination-author .edition-programme-editor [data-epg-steps] { display:grid; gap:10px; }
+.destination-author .edition-programme-field { position:relative; display:grid; gap:10px; min-width:0; margin:0; padding:10px 12px 12px; border:1px solid var(--border); border-radius:var(--control-radius); }
+.destination-author .edition-programme-field legend { margin:0; padding:0 4px; color:var(--text); font-size:13px; font-weight:700; }
+.destination-author .edition-programme-remove { position:absolute; top:-26px; right:8px; color:var(--muted); background:var(--surface); }
+.destination-author .edition-programme-grid { display:grid; grid-template-columns:minmax(0,88px) minmax(0,116px) minmax(0,1fr) minmax(0,1fr); gap:8px 10px; }
+.destination-author .edition-programme-grid .epg-etape { grid-column:3/-1; }
+.destination-author .edition-programme-grid .epg-remarque { grid-column:1/4; }
+.destination-author .edition-programme-grid .field { min-width:0; margin:0; }
+.destination-author .edition-programme-grid .field-hint { min-height:14px; margin:2px 0 0; font-size:11px; }
+.destination-author .edition-programme-consigne-list { display:grid; justify-items:start; gap:6px; }
+.destination-author .edition-programme-label { color:var(--muted); font-size:12px; }
+.destination-author .edition-programme-consigne-list ul { display:grid; gap:6px; width:100%; margin:0; padding:0; list-style:none; }
+.destination-author .edition-programme-consigne-field { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; }
+.destination-author .edition-programme-consigne-field .field { margin:0; }
+.destination-author .edition-programme-error { margin:0; color:var(--danger); font-size:12px; }
+.destination-author .edition-programme-error[hidden] { display:none; }
+@container (max-width:560px) {
+  .destination-author .edition-programme-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .destination-author .edition-programme-grid :is(.epg-etape,.epg-remarque,.epg-maps) { grid-column:1/-1; }
+}
 .destination-read-images { display:flex; flex-wrap:wrap; gap:10px; }
 .destination-read-images:empty { display:none; }
 .destination-live-section figure { margin:12px 0 0; }

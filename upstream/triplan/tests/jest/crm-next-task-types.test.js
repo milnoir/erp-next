@@ -20,7 +20,7 @@ beforeEach(()=>{
   document.body.innerHTML='<div id="host"></div>';
   config={admin:true,field_kinds:FIELD_KINDS,relation_types:RELATIONS,type_icons:ICONS,type_definitions:{capacity_increase:capacity,[quality.id]:quality,[archived.id]:archived}};
   window.TriplanNextTasks={config:jest.fn(async()=>config)};window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};
-  window.eval(read('assets/js/admin/assignments/titles.js'));window.eval(read('assets/crm-next/task-types.js'));
+  window.eval(read('assets/crm-next/vendor/task-titles.js'));window.eval(read('assets/crm-next/task-types.js'));
 });
 async function open(type,options={}){
   const record=await window.TriplanNextTaskTypes.get(type.id),host=document.querySelector('#host');

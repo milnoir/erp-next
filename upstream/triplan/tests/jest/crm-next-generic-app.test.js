@@ -1,0 +1,147 @@
+/**
+ * Another CRM Next application (#1094): the neutral core shell (shell.html), its core scripts, the generic modules'
+ * entry files and a minimal application entry, without any Triplan file. Tasks, users and roles open in tabs
+ * through the shared workspace (workspace-host.js). The application contract is in docs/crm-next-core.md.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const BUNDLE = path.resolve(__dirname, '../../assets/crm-next');
+const read = name => fs.readFileSync(path.join(BUNDLE, name), 'utf8');
+const flush = async () => { for (let i = 0; i < 100; i++) await Promise.resolve(); };
+const manifest = JSON.parse(read('core-manifest.json'));
+const owners = new Map(manifest.core.map(name => [name, 'core']));
+Object.entries(manifest.modules).forEach(([module, spec]) => spec.files.forEach(name => owners.set(name, module)));
+const ownerOf = name => owners.get(name) || [...owners].find(([prefix]) => prefix.endsWith('/') && name.startsWith(prefix))?.[1] || 'triplan';
+const shell = read('shell.html');
+const CORE_SCRIPTS = [...shell.matchAll(/<script defer src="([^"]+)"/g)].map(match => match[1]);
+const MODULE_ENTRIES = ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'menu-host.js'];
+
+// The minimal application entry of docs/crm-next-core.md: one default kind, one collection page, then start().
+const APPLICATION = `(() => {
+  const host = window.CrmNextHost, W = window.CrmNextWorkspace;
+  host.kind('note', {default: true, icon: 'note-sticky', label: 'note', shape: 'workspace',
+    load: id => window.NotesApi.get(Number(id)),
+    render: note => '<header class="identity-top"><h2 id="record-name">' + note.name + '</h2></header>'});
+  host.page('notes', {match: () => true, list: 'notes', mount: () => {
+    W.region('notes', 'notes-page').hidden = false;
+    window.PrototypeLayout.prepare('notes', {hasTabs: false});
+  }});
+  W.extend({header() { window.NotesApi.headers = (window.NotesApi.headers || 0) + 1; }});
+  host.start();
+})();`;
+
+const originalLocation = Object.getOwnPropertyDescriptor(window, 'location');
+let listeners, evaluated, loaded, taskApi, usersApi;
+const task = {id: 41, title: 'Rappeler', type: 'general', status: 'in_progress', priority: 'normal', due_at: 0, updated_at: 2, owner_id: 8, creator_id: 8, reviewer_id: 0,
+  assignee_ids: [9], assignees: [{id: 9, name: 'Agent'}], watcher_ids: [], instructions: '', relations: [], items: [],
+  permissions: {manage: true, work: true, review: false, validate: false}, progress: {resolved: 0, total: 0}, version: 3, overdue: false};
+const user = {id: 12, kind: 'user', name: 'Sara Test', first_name: 'Sara', last_name: 'Test', username: 'sara', email: 'sara@example.test', phone: '', roles: ['commercial'], status: 'team', version: 'v1', canEdit: true};
+const role = {id: 'crm_photo', kind: 'role', name: 'Photographe', system: false, users_count: 0, active_users_count: 0, version: 'r1', canEdit: true, can_delete: true,
+  access: {allowed: true, protected: false}, menu_id: 'staff', menu_revision: 2, edition_team: {enabled: false, color: '#7c3aed', scoutColor: '#2563eb'}, action_permissions: {}};
+const evaluate = name => { evaluated.push(name); window.eval(read(name)); };
+
+beforeEach(() => {
+  Object.defineProperty(window, 'location', {configurable: true, value: {href: 'http://localhost/CRM/notes', origin: 'http://localhost', assign: jest.fn()}});
+  listeners = []; evaluated = []; loaded = []; sessionStorage.clear();
+  document.body.innerHTML = shell.split('<body>')[1].split('</body>')[0];
+  [document, window].forEach(target => { const add = target.addEventListener.bind(target); jest.spyOn(target, 'addEventListener').mockImplementation((type, callback, options) => { listeners.push([target, type, callback, options]); add(type, callback, options); }); });
+  window.matchMedia = () => ({matches: false, addEventListener: () => {}, removeEventListener: () => {}});
+  window.ResizeObserver = class { observe() {} disconnect() {} };
+  window.structuredClone = value => JSON.parse(JSON.stringify(value));
+  window.crypto.randomUUID = () => 'generic-key';
+  for (const name of ['TriplanNextTasks', 'PrototypeTasks', 'PrototypeTaskPage', 'TriplanNextUsers', 'PrototypeUsers', 'PrototypeUsersPage', 'CrmNextWorkspace', 'TriplanNextApp', 'TriplanNextData', 'PrototypeWorkspace']) delete window[name];
+  window.NotesApi = {get: jest.fn(async id => ({id, name: 'Note ' + id}))};
+  taskApi = {config: jest.fn(async () => ({statuses: {in_progress: 'En cours'}, types: {general: 'Tâche générale'}, priorities: {normal: 'Normale'}, members: [{id: 9, name: 'Agent'}, {id: 8, name: 'Responsable'}]})),
+    get: jest.fn(async () => window.TriplanNextTasks.task(task)), history: jest.fn(async () => [])};
+  usersApi = {context: jest.fn(async () => ({roles: {commercial: 'Commercial'}, statuses: {team: 'Team'}, phone_countries: [], can_manage_roles: true, menu_library: {revision: 2, menus: []}, action_catalog: []})),
+    get: jest.fn(async (kind, id) => ({...(kind === 'role' ? role : user), id: kind === 'role' ? String(id) : Number(id)}))};
+  // The modules load their scripts on first use: data adapters are stubbed, record renderers are the real ones.
+  const append = document.head.append.bind(document.head);
+  jest.spyOn(document.head, 'append').mockImplementation(node => {
+    append(node); if (node.tagName !== 'SCRIPT') return;
+    // assets.js (core) turns a file name into its versioned URL.
+    const name = new URL(node.getAttribute('src'), 'http://localhost/').pathname.slice(1); loaded.push(name);
+    if (name === 'task-data.js') { evaluate(name); Object.assign(window.TriplanNextTasks, taskApi); }
+    else if (name === 'tasks.js' || name === 'users.js') evaluate(name);
+    else if (name === 'user-data.js') window.TriplanNextUsers = usersApi;
+    else if (name === 'task-page.js') window.PrototypeTaskPage = {mount: jest.fn(), selected: jest.fn()};
+    else if (name === 'users-page.js') window.PrototypeUsersPage = {mount: jest.fn(), selected: jest.fn(), hasPending: () => false};
+    node.onload();
+  });
+});
+
+afterEach(() => {
+  window.PrototypeTabs?.destroy?.();
+  listeners.forEach(([target, type, callback, options]) => target.removeEventListener(type, callback, options));
+  jest.restoreAllMocks(); Object.defineProperty(window, 'location', originalLocation);
+  document.head.querySelectorAll('script,link').forEach(node => node.remove()); document.body.replaceChildren();
+  delete window.NotesApi;
+});
+
+async function boot() {
+  window.TriplanNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, environment: 'Test', baseUrl: 'http://localhost/CRM/', allowedPages: ['notes'],
+    route: {page: 'notes', query: {}, title: 'Notes'}, navigation: {desktop: []}, creationTypes: {}};
+  CORE_SCRIPTS.forEach(evaluate);
+  MODULE_ENTRIES.forEach(evaluate);
+  window.eval(APPLICATION);
+  await flush();
+}
+
+test('the core shell holds only core files and neutral texts', () => {
+  expect(CORE_SCRIPTS).toContain('workspace-host.js');
+  const files = [...shell.matchAll(/(?:src|href)="([^"?#]+)"/g)].map(match => match[1]).filter(name => !/^(data:|#|\.\/)/.test(name));
+  expect(files.filter(name => ownerOf(name) !== 'core')).toEqual([]);
+  expect(new RegExp(manifest.vocabulary.pattern, 'i').test(shell)).toBe(false);
+  expect(document.querySelector('.page-title').textContent).toBe('');
+  expect(document.querySelector('.expanded-nav').children).toHaveLength(0);
+  expect(document.querySelector('.list-pane').getAttribute('aria-label')).toBe('Liste des fiches');
+});
+
+test('a minimal application opens a task, a user and a role in tabs with core and module files only', async () => {
+  await boot();
+  expect(document.querySelector('.page-title').textContent).toBe('Notes');
+  expect(document.querySelector('#app').hasAttribute('data-layout-pending')).toBe(false);
+  expect(document.querySelector('.list-pane').getAttribute('aria-label')).toBe('Liste des notes');
+  expect(window.NotesApi.headers).toBe(1);
+
+  const W = window.CrmNextWorkspace;
+  await W.open(41, 'task'); await flush();
+  await W.open(12, 'user'); await flush();
+  await W.open('crm_photo', 'role'); await flush();
+  expect(W.opened()).toEqual(['task:41', 'user:12', 'role:crm_photo']);
+  expect(W.selected()).toBe('role:crm_photo');
+  expect([...document.querySelectorAll('#record-tabs .record-tab')].map(tab => tab.dataset.tabId)).toEqual(['task:41', 'user:12', 'role:crm_photo']);
+  expect([...document.querySelectorAll('#record-tabs .record-tab [data-open-key]')].map(button => button.textContent.trim())).toEqual(['Rappeler', 'Sara Test', 'Photographe']);
+  expect(document.querySelector('#workspace').getAttribute('aria-label')).toBe('Fiche rôle');
+  expect(taskApi.get).toHaveBeenCalledWith(41);
+  expect(usersApi.get.mock.calls).toEqual([['user', 12], ['role', 'crm_photo']]);
+  expect(document.querySelector('#record-content .user-workspace')).not.toBeNull();
+
+  // Back to the task: its record renders again from the tab.
+  document.querySelector('#record-tabs [data-open-key="task:41"]').click(); await flush();
+  expect(W.selected()).toBe('task:41');
+  expect(document.querySelector('#record-content .task-workspace')).not.toBeNull();
+
+  // Closing a tab selects the last one still open.
+  document.querySelector('#record-tabs [data-close="task:41"]').click(); await flush();
+  expect(W.opened()).toEqual(['user:12', 'role:crm_photo']);
+
+  // Nothing Triplan ran: every file evaluated or loaded belongs to the core or a generic module.
+  expect([...evaluated, ...loaded].filter(name => ownerOf(name) === 'triplan')).toEqual([]);
+  expect(window.TriplanNextApp).toBeUndefined();
+});
+
+test('the default kind opens bare ids; an unknown page lands on the pending page', async () => {
+  window.TriplanNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: [], route: {page: 'later', query: {}, title: 'Plus tard'}, navigation: {desktop: []}, creationTypes: {}};
+  CORE_SCRIPTS.forEach(evaluate);
+  MODULE_ENTRIES.forEach(evaluate);
+  window.CrmNextHost.kind('note', {default: true, icon: 'note-sticky', label: 'note', load: id => window.NotesApi.get(Number(id)), render: note => '<h2 id="record-name">' + note.name + '</h2>'});
+  expect(window.CrmNextHost.start()).toBeNull();
+  await flush();
+  expect(document.querySelector('#dashboards-page').hidden).toBe(false);
+  expect(document.querySelector('#dashboards-page').textContent).toContain('Ce module sera raccordé');
+  await window.CrmNextWorkspace.open(7); await flush();
+  expect(window.CrmNextWorkspace.opened()).toEqual([7]);
+  expect(document.querySelector('#record-name').textContent).toBe('Note 7');
+});

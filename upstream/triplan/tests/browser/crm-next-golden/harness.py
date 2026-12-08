@@ -18,6 +18,11 @@ ROOT = HERE.parents[2]
 EPOCH = 1796374800
 TIMEZONE = 'UTC'
 LOCALE = 'fr-FR'
+# Portable (#1096): another CRM Next application runs its own preview script (default: the checkout's
+# scripts/preview-crm-next.py) with its own options (for example --bundle and --app), and waits for its own page.
+SERVER = None
+SERVER_ARGS = []
+READY = '/CRM/leads/'
 VIEWPORTS = {
     'desktop': {'width': 1440, 'height': 900, 'mobile': False},
     'laptop': {'width': 1024, 'height': 768, 'mobile': False},
@@ -36,9 +41,10 @@ class Preview:
         os.close(handle)
         self.port_file = Path(name)
         self.port_file.write_text('', encoding='ascii')
-        self.process = subprocess.Popen([sys.executable, str(HERE / 'frozen_preview.py'), '--epoch', str(EPOCH),
-                                         '--port-file', str(self.port_file), '--root', str(root)],
-                                        stdout=subprocess.DEVNULL, stderr=self.log)
+        command = [sys.executable, str(HERE / 'frozen_preview.py'), '--epoch', str(EPOCH), '--port-file', str(self.port_file), '--root', str(root)]
+        command += ['--server', str(SERVER)] if SERVER else []
+        command += ['--', *SERVER_ARGS] if SERVER_ARGS else []
+        self.process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=self.log)
         deadline = time.monotonic() + 30
         while True:
             if self.process.poll() is not None:
@@ -50,7 +56,7 @@ class Preview:
             if text:
                 self.port = int(text)
                 try:
-                    urllib.request.urlopen(self.url('/CRM/leads/'), timeout=2).read()
+                    urllib.request.urlopen(self.url(READY), timeout=2).read()
                     return
                 except (OSError, http.client.HTTPException):
                     pass

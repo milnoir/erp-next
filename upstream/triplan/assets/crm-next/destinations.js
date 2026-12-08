@@ -4,7 +4,7 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
   const titles={identity:'Identité',offer:'Offre et tarifs',classification:'Classement',logistics:'Départs et activités',content:'Contenu',program:'Programme',lists:'Informations pratiques',faq:'Questions fréquentes',providers:'Prestataires',field:'Terrain',editions:'Éditions',form:'Formulaire de réservation'};
-  const fields={identity:{name:'Titre',shortTitle:'Titre court',weekendTitle:'Titre week-end',color:'Couleur',accommodation:'Hébergement',pension:'Pension',imageId:'Image principale',weekendImageId:'Image week-end',imageCrop:'Cadrage principal',weekendImageCrop:'Cadrage week-end'},content:{description:'Description courte',shortDescription:'Description expo / PDF',notes:'Notes internes'},logistics:{departures:'Lieux de départ',activities:'Activités'},lists:{highlights:'Points forts',included:'Inclus',excluded:'Exclus',checklist:'À emporter',goodToKnow:'Bon à savoir'},program:{days:'Programme'},classification:{categoryId:'Catégorie',levelId:'Niveau',tagIds:'Étiquettes',difficulty:'Difficulté'},faq:{qna:'Questions'},offer:{price:'Prix',duration:'Durée',advanceOverride:'Avance',singleOverride:'Single',departureTime:'Départ',paymentConfig:'Paiement'},providers:{transportBudget:'Budget transport'},field:{fieldKit:'Matériel accompagnateur',fieldWelcome:'Message de bienvenue WhatsApp'}};
+  const fields={identity:{name:'Titre',shortTitle:'Titre court',weekendTitle:'Titre week-end',color:'Couleur',accommodation:'Hébergement',pension:'Pension',imageId:'Image principale',weekendImageId:'Image week-end',imageCrop:'Cadrage principal',weekendImageCrop:'Cadrage week-end'},content:{description:'Description courte',shortDescription:'Description expo / PDF',notes:'Notes internes'},logistics:{departures:'Lieux de départ',activities:'Activités'},lists:{highlights:'Points forts',included:'Inclus',excluded:'Exclus',checklist:'À emporter',goodToKnow:'Bon à savoir'},program:{days:'Programme'},classification:{categoryId:'Catégorie',levelId:'Niveau',tagIds:'Étiquettes',difficulty:'Difficulté'},faq:{qna:'Questions'},offer:{price:'Prix',duration:'Durée',advanceOverride:'Avance',singleOverride:'Single',departureTime:'Départ',paymentConfig:'Paiement'},providers:{transportBudget:'Budget transport'},field:{fieldProgramme:'Programme terrain',fieldActivities:'Activités et tarifs',fieldKit:'Matériel accompagnateur',fieldWelcome:'Message de bienvenue WhatsApp'}};
   // Applicability is read-only here: the Prestataires pen edits only the transport budget (#890).
   const subject=key=>key==='providers'?'le budget transport':titles[key].toLowerCase();
   const listFields=new Set(['departures','activities','highlights','included','excluded','checklist']);
@@ -44,6 +44,27 @@
     const rows=Object.entries(record.transportBudget||{}).filter(([,amount])=>known(amount)).sort(([a],[b])=>a-b);
     return '<div class="destination-transport-budget"><h4>Budget transport par véhicule</h4>'+(rows.length?facts(rows.map(([capacity,amount])=>[Number(capacity)+' places',money(amount)])):'<span class="destination-empty">Aucun budget</span>')+'</div>';
   }
+  // Field mode (#1057): the programme template by day, and the activities offered on the spot with their prices.
+  const fieldDay=value=>{const match=/^\s*(?:j(?:our)?\s*)?(\d{1,2})\s*$/i.exec(String(value??''));return match?'Jour '+Number(match[1]):String(value||'Jour non renseigné');};
+  function fieldProgramme(steps){
+    if(!steps?.length)return '<span class="destination-empty">Aucun programme</span>';
+    const days=[];for(const step of steps){const last=days.at(-1);if(last&&last.jour===step.jour)last.steps.push(step);else days.push({jour:step.jour,steps:[step]});}
+    return '<div class="destination-field-programme">'+days.map(day=>'<section><h4>'+esc(fieldDay(day.jour))+'</h4><ol>'+day.steps.map(step=>{
+      const maps=/^https?:/i.test(step.lien_maps||'')?safeUrl(step.lien_maps):'';
+      return '<li><span class="destination-field-time">'+shown(step.heure)+'</span><div><strong>'+esc(step.etape)+'</strong>'+(step.remarque?'<small>'+esc(step.remarque)+'</small>':'')
+        +(step.consignes?.length?'<ul aria-label="Consignes">'+step.consignes.map(item=>'<li>'+esc(item.texte)+'</li>').join('')+'</ul>':'')+'</div>'
+        +(maps?'<a class="icon-button" href="'+esc(maps)+'" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir dans Maps : '+esc(step.etape)+' (nouvel onglet)" title="Ouvrir dans Maps">'+icon('map-location-dot')+'</a>':'')+'</li>';
+    }).join('')+'</ol></section>').join('')+'</div>';
+  }
+  const fieldActivities=rows=>rows?.length?'<ul class="destination-read-list destination-field-activities">'+rows.map(row=>'<li>'+esc(row.nom)+' · vente '+money(row.prix)+' · achat '+money(row.prix_achat)+'</li>').join('')+'</ul>':'<span class="destination-empty">Aucune activité</span>';
+  // The « Terrain » editor reuses the edition « Programme terrain » step editor, loaded on first use.
+  let programmeScript=null;
+  function programmeEditor(){
+    if(window.TriplanNextEditionProgramme?.editor)return Promise.resolve();
+    if(!window.CrmNextHost?.scriptLoader)return Promise.reject(Error('L’éditeur du programme est indisponible. Rechargez la page.'));
+    programmeScript||=window.CrmNextHost.scriptLoader({error:'L’éditeur du programme est indisponible. Réessayez.'});
+    return programmeScript('edition-field-programme.js');
+  }
   // Hike difficulty (#1051): an empty criterion follows the Niveau on the public card.
   function difficulty(record){
     if(!record.hikeTagId||!record.difficultyChoices||!(record.tagIds||[]).map(Number).includes(Number(record.hikeTagId)))return [];
@@ -60,8 +81,8 @@
       case 'lists':return '<dl class="identity-read workspace-facts destination-practical-facts">'+Object.entries(fields.lists).map(([key,label])=>definition(label,list(record[key]))).join('')+'</dl>';
       case 'faq':return (record.qna?.length?record.qna.map(row=>'<details class="destination-program-day"><summary>'+esc(row.question||'Question')+'</summary><div class="destination-rich-read">'+rich(row.answer)+'</div></details>').join(''):'<span class="destination-empty">Aucune question</span>')+(record.customOptions?.length?facts(record.customOptions.map(row=>[row.label,list(row.options)])):'');
       case 'providers':return providers(record)+transportBudget(record);
-      // Field mode « Préparation » (#1057): the destination's items on top of the common kit, and its WhatsApp welcome.
-      case 'field':return '<dl class="identity-read workspace-facts destination-practical-facts">'+definition('Matériel accompagnateur',list(record.fieldKit))+definition('Message de bienvenue WhatsApp',record.fieldWelcome?'<span class="destination-welcome-read">'+esc(record.fieldWelcome)+'</span>':'<span class="destination-empty">Non renseigné</span>')+'</dl>';
+      // Field mode (#1057): the programme template, the activity catalogue, the destination's items on top of the common kit, and its WhatsApp welcome.
+      case 'field':return '<dl class="identity-read workspace-facts destination-practical-facts">'+definition('Programme terrain',fieldProgramme(record.fieldProgramme))+definition('Activités et tarifs',fieldActivities(record.fieldActivities))+definition('Matériel accompagnateur',list(record.fieldKit))+definition('Message de bienvenue WhatsApp',record.fieldWelcome?'<span class="destination-welcome-read">'+esc(record.fieldWelcome)+'</span>':'<span class="destination-empty">Non renseigné</span>')+'</dl>';
       case 'editions':return record.editions?.length?'<div class="destination-editions" aria-label="Éditions disponibles">'+record.editions.map(row=>'<button type="button" data-edition="'+Number(row.id)+'"><span>'+esc(window.TriplanNextFormat?.date(row.date)||row.date)+'</span><span class="count" aria-label="Places disponibles">'+shown(row.available)+'</span>'+icon('arrow-up-right-from-square')+'</button>').join('')+'</div>':'<span class="destination-empty">Aucune édition disponible</span>';
       case 'form':return '<div data-destination-preview><div class="destination-editor-loading" role="status">Chargement de l’aperçu…</div></div>';
       default:return '';
@@ -106,7 +127,7 @@
         element.querySelector('[data-destination-save]')?.toggleAttribute('disabled',Boolean(disabled||pendingMedia));
         element.querySelector('[data-destination-cancel]')?.toggleAttribute('disabled',writing||state.loading||editorBusy);
         if(!form)continue;form.setAttribute('aria-busy',String(writing||state.loading||editorBusy));
-        form.querySelectorAll('input,select,textarea,button').forEach(node=>{node.disabled=node.matches('[data-destination-retry]')?writing||state.loading:Boolean(disabled);});
+        form.querySelectorAll('input,select,textarea,button').forEach(node=>{node.disabled=node.matches('[data-destination-retry]')?writing||state.loading:Boolean(disabled);});state.editor?.lock?.(Boolean(disabled));
         form.querySelectorAll('[data-wys-editor]').forEach(node=>node.contentEditable=String(!disabled));window.PrototypeControls?.enhance(form);
       }
       const publication=host.querySelector('[data-destination-publication]');if(publication)publication.disabled=writing||uncertain||!editable()||record.canPublish!==true;
@@ -139,7 +160,7 @@
     }
     async function save(state,event){
       event?.preventDefault();if(!state||state.loading||writing||uncertain||state.conflict||!editable()||uploading())return;
-      const form=panel(state.section).querySelector('form');if(!form?.reportValidity())return;
+      const form=panel(state.section).querySelector('form');if(state.editor?.validate&&!state.editor.validate()||!form?.reportValidity())return;
       const next=values(state),patch=Object.fromEntries(Object.entries(next).filter(([key,value])=>JSON.stringify(value)!==JSON.stringify(state.original[key])));
       if(!Object.keys(patch).length){finish(state);return;}
       if(!callbacks.guardedAction){error(state,'La protection de la destination est indisponible. Réessayez.');return;}
@@ -166,7 +187,7 @@
       const state={section:key,version:record.version,source:source(record,key),original:{},loading:true,conflict:false};drafts.set(key,state);toolbar(state);lock();emit();
       const element=panel(key);element.dispatchEvent(new CustomEvent('workspace-block-reveal',{bubbles:true}));element.querySelector('[data-destination-body]').innerHTML='<div class="destination-editor-loading" role="status">Chargement…</div>';if(key==='photos')photoController?.sync(record);
       try{
-        const catalogue=['logistics','classification','faq'].includes(key)?await api.catalogue(record.id):null;if(disposed||drafts.get(key)!==state)return;
+        const catalogue=['logistics','classification','faq'].includes(key)?await api.catalogue(record.id):null;if(key==='field')await programmeEditor();if(disposed||drafts.get(key)!==state)return;
         if(!window.TriplanDestinationEditor)throw Error('Éditeur indisponible. Rechargez la page.');
         state.version=record.version;state.source=source(record,key);element.querySelector('[data-destination-body]').innerHTML=formMarkup(key);
         state.editor=window.TriplanDestinationEditor.create(key,record,{catalogue,changed:emit,busy:()=>{if(!disposed){lock();emit();}},error:message=>error(state,message),confirm:callbacks.confirm,manage:(kind,item)=>manageCatalogue(state,kind,item)});

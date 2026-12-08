@@ -1,7 +1,9 @@
-/* « Dupliquer » and « Annuler l’édition » from a CRM Next edition record (#642), as the classic edition panel
-   (assets/js/admin/creation/panels.js and assets/js/admin/editions/cancellation.js). The requests are unchanged:
-   triplan_create_object, where ObjectDuplication keeps the copy rules and CreationService its durable receipt, and
-   triplan_cancel_edition, where EditionCancellation keeps the edition lock, the version check and the lead reorientation. */
+/* « Dupliquer », « Annuler l’édition » and « Renvoyer l’évaluation équipe » from a CRM Next edition record (#642), as the
+   classic edition panel (assets/js/admin/creation/panels.js, assets/js/admin/editions/cancellation.js and
+   team-evaluation-resend.js). The requests are unchanged: triplan_create_object, where ObjectDuplication keeps the copy
+   rules and CreationService its durable receipt; triplan_cancel_edition, where EditionCancellation keeps the edition lock,
+   the version check and the lead reorientation; triplan_team_evaluation_resend, where TeamEvaluationResend keeps the
+   eligibility rules and records each send before calling WhatsApp. */
 (() => {
   'use strict';
   if(window.TriplanNextEditionRecordActions||!window.CrmCreate?.register||!window.TriplanNextEditions)return;
@@ -21,11 +23,10 @@
       body.append(node('p','next-create-lookup-state','À partir de : '+source.title),
         node('p','next-create-lookup-state','Les informations enregistrées et le statut sont conservés. Les réservations, paiements, dépenses et historiques restent sur l’original.'+(source.featured?' L’original reste l’édition phare.':'')));
       const grid=node('div','field-grid');body.append(grid);
-      // The date control hides its native input, where the browser cannot show its own message: payload() names the missing date.
-      field(grid,'Nouvelle date de départ','date',{type:'date',required:true}).required=false;
+      // A missing date is named by the dialog, whose check reaches the native input the date control hides.
+      field(grid,'Nouvelle date de départ','date',{type:'date',required:true});
     },
     payload({values,metadata}){
-      if(!values.date)throw Error('Choisissez une date de départ.');
       if(values.date===metadata.date)throw Error('Choisissez une date différente de celle de l’original.');
       return {duplicate_source:Number(values.duplicate_source),date:values.date};
     },
@@ -58,5 +59,65 @@
     return true;
   }
 
-  window.TriplanNextEditionRecordActions={duplicate,cancel};
+  // The preview is read-only and signed for ten minutes. Each member is then sent separately; the server stores the attempt
+  // before calling WhatsApp and answers a replay of the same preview with it, so « Reprendre » never sends a message twice.
+  const list=value=>Array.isArray(value)?value:[];
+  const phone=value=>value?'+'+value:'Sans téléphone';
+  function recipients(preview,results,fallback){
+    const items=list(preview.items),excluded=list(preview.excluded),box=element('div','edition-bulk-preview'),rows=element('ul');
+    box.append(element('p','',count(items.length,'message à envoyer','messages à envoyer')+(excluded.length?' · '+count(excluded.length,'exclu','exclus'):'')));
+    const row=(item,note,className)=>{const li=element('li',className);li.append(element('strong','',String(item.name||'')),element('span','',phone(item.phone)),element('small','',note));rows.append(li);};
+    items.forEach(item=>row(item,results.get(Number(item.user_id))?.message||fallback,''));
+    excluded.forEach(item=>row(item,String(item.reason||''),'is-skipped'));
+    box.append(rows);return box;
+  }
+  function summary(results,total,interrupted){
+    let accepted=0,skipped=0,uncertain=0,failed=0;
+    for(const result of results.values()){if(result.phase==='accepted')accepted++;else if(result.phase==='skipped')skipped++;else if(result.phase==='sending')uncertain++;else failed++;}
+    const parts=[accepted?count(accepted,'envoi accepté','envois acceptés')+'.':'Aucun envoi confirmé.'];
+    if(skipped)parts.push(count(skipped,'ignoré','ignorés')+'.');
+    if(uncertain)parts.push(count(uncertain,'envoi à vérifier','envois à vérifier')+' dans les journaux WhatsApp.');
+    if(failed)parts.push(count(failed,'échec','échecs')+'.');
+    if(interrupted)parts.push('Connexion interrompue après '+results.size+'/'+total+'. Reprenez : les messages déjà traités ne seront pas renvoyés.');
+    return {text:parts.join(' '),clean:!interrupted&&accepted===total};
+  }
+  const leaving=event=>{event.preventDefault();event.returnValue='';};
+  let sending=false;
+  async function sendAll(preview,results,notify){
+    const items=list(preview.items);
+    window.addEventListener('beforeunload',leaving);
+    try{
+      for(const item of items){
+        const member=Number(item.user_id);if(results.has(member))continue;
+        notify('WhatsApp : '+(results.size+1)+'/'+items.length+'…');
+        try{const result=await data.evaluationResend(preview,member);results.set(member,{phase:String(result.phase||''),message:String(result.message||'')});}
+        catch(error){
+          // A refusal is that member's result. A lost answer stops here: the same preview is replayed by « Reprendre ».
+          if(error.uncertain)return true;
+          results.set(member,{phase:'failed',message:String(error.message||'Envoi refusé.')});
+        }
+      }
+      return false;
+    }finally{window.removeEventListener('beforeunload',leaving);}
+  }
+  async function resendEvaluation(id,{notify}){
+    if(sending){notify('Un renvoi est déjà en cours.');return false;}
+    const preview=await data.evaluationResendPreview(id),total=list(preview.items).length,results=new Map();
+    const message=String(preview.edition||'#'+id)+' · Modèle : '+String(preview.template||'');
+    if(!total){await window.CrmConfirm.open({title:'Aucun membre à relancer',message,content:recipients(preview,results,''),cancelLabel:'Fermer',choices:[]});return false;}
+    const content=element('div');
+    content.append(element('p','edition-resend-note','Le message part maintenant, même si un précédent a déjà été envoyé. Les membres ayant répondu sont exclus.'),recipients(preview,results,'À envoyer'));
+    if(!await window.CrmConfirm.open({title:'Renvoyer l’évaluation équipe ?',message,content,cancelLabel:'Retour',confirmLabel:'Envoyer'}))return false;
+    sending=true;
+    try{
+      for(;;){
+        const interrupted=await sendAll(preview,results,notify),result=summary(results,total,interrupted);
+        if(result.clean){notify('Évaluation équipe : '+result.text);return true;}
+        if(!await window.CrmConfirm.open({title:interrupted?'Renvoi interrompu':'Résultat du renvoi',message:result.text,content:recipients(preview,results,'Non traité'),
+          cancelLabel:'Fermer',...(interrupted?{confirmLabel:'Reprendre'}:{choices:[]})}))return true;
+      }
+    }finally{sending=false;}
+  }
+
+  window.TriplanNextEditionRecordActions={duplicate,cancel,resendEvaluation};
 })();

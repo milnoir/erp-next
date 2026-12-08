@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { loadApp } = require('./helpers/crm-next-entry');
 const read = name => fs.readFileSync(path.join(__dirname, '../../assets/crm-next', name), 'utf8');
 const flush = async () => { for (let i = 0; i < 100; i++) await Promise.resolve(); };
 
@@ -63,7 +64,7 @@ test('workspace edits save real drafts, survive tabs, validate contacts and reta
   const createEditor=window.TriplanNextEditor.create;
   window.TriplanNextEditor.create=(kind,record,...args)=>{const session=createEditor(kind,record,...args);sessions.set(kind+':'+record.id,session);return session;};
   window.eval(read('comments.js'));
-  window.eval(read('format.js'));window.eval(read('app.js'));
+  window.eval(read('format.js'));loadApp();
   const click = selector => document.querySelector(selector).click();
   const input = (name,value,event='input') => { const field=document.querySelector('[name="'+name+'"]');field.value=value;field.dispatchEvent(new Event(event,{bubbles:true})); };
   await flush();

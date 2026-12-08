@@ -183,12 +183,4 @@ test('CRM Next table layouts save changed keys to the account, apart from legacy
   jest.useRealTimers();delete window.fetch;delete window.userPrefs;delete window.TriplanNextConfig;sessionStorage.clear();
 });
 
-test('the page bootstrap lets the account copy win over an older tab copy',()=>{
-  const html=fs.readFileSync(path.join(__dirname,'../../assets/crm-next/index.html'),'utf8');
-  const bootstrap=html.match(/<script>(var currentUser = String\(window\.TriplanNextConfig[^<]+)<\/script>/)[1];
-  window.TriplanNextConfig={user:{id:7},prefs:{nextEditionsCols:[2]}};
-  sessionStorage.setItem('triplan-next-table-7',JSON.stringify({nextEditionsCols:[1],nextEditionsColsSort:{col:'id',dir:'desc'}}));
-  window.eval(bootstrap);
-  expect(window.currentUserPrefs).toEqual({nextEditionsCols:[2],nextEditionsColsSort:{col:'id',dir:'desc'}});
-  delete window.TriplanNextConfig;sessionStorage.clear();
-});
+// The shell page bootstrap (Triplan's index.html) is tested in crm-next-triplan.test.js (#1096).

@@ -1,5 +1,6 @@
 // Team evaluation form (#647): the member's form in CRM Next, answered through the classic submit.
 const fs=require('fs'),path=require('path');
+const { loadApp } = require('./helpers/crm-next-entry');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8');
 const flush=async()=>{for(let i=0;i<50;i++)await Promise.resolve();};
 const survey=extra=>({id:7701,edition:'Test — Agafay · 28/11/2026',state:'pending',preview:false,
@@ -151,7 +152,7 @@ describe('team evaluation route in the CRM Next shell',()=>{
   async function boot(query){
     window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,allowedPages:['team-evaluation','leads'],baseUrl:'http://localhost/CRM/',route:{page:'team-evaluation',pipeline:'group',query,title:'Évaluation équipe'},navigation:{desktop:[]},creationTypes:{}};
     for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
-    window.eval(read('app.js'));for(let i=0;i<100;i++)await Promise.resolve();
+    loadApp();for(let i=0;i<100;i++)await Promise.resolve();
   }
 
   test('opened from a link, the page loads its own module and stylesheet, full width, and guards an unsent draft',async()=>{

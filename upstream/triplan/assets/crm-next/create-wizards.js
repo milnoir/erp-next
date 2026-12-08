@@ -218,9 +218,18 @@
     if(privateKinds[v.kind]){if(v.date&&v.end_date&&v.end_date<v.date)throw new Error(t('La date de fin doit suivre la date de début.'));return {kind:v.kind,place:v.place,date:v.date,end_date:v.end_date,places:v.places,...(v.lead?{lead:Number(v.lead)}:{})};}
     if(!v.destination)throw new Error(t('Choisissez une destination.'));if(!state.calendar)throw new Error(t('Attendez le chargement des départs existants.'));if(v.mode==='multi'&&!v.dates.length)throw new Error(t('Sélectionnez au moins une nouvelle édition.'));return {destination:Number(v.destination),mode:v.mode,places:v.places,price:v.price,...(v.mode==='multi'?{start_date:v.start_date,end_date:v.end_date,dates:v.dates}:{date:v.date})};
   }
+  // The date picker and the choice lists hide the native control they replace, where the browser cannot show its message.
+  // When no rendered field carries it, the dialog names the first invalid field and focuses the control standing for it.
+  function unreported(){
+    const rendered=item=>item.getClientRects().length>0,invalid=[...form.elements].filter(item=>item.willValidate&&!item.validity.valid),first=invalid[0];
+    if(!first||invalid.some(rendered))return;
+    const label=first.getAttribute('aria-label')||first.labels?.[0]?.childNodes[0]?.textContent.replace(/\s*\*$/,'').trim()||first.name;
+    setError(first.validity.valueMissing?t('Complétez « {label} ».',{label}):t('Corrigez « {label} ».',{label}));
+    [...(first.closest('label,.field')||first.parentElement).querySelectorAll('button,input,select,textarea')].find(item=>item!==first&&!item.disabled&&rendered(item))?.focus();
+  }
   async function save(){
     const state=active;if(!state||state.busy||state.loading)return;setError('');
-    if(!state.uncertain){if(!form.reportValidity())return;try{state.payload=clone(payload());}catch(error){setError(error.message);return;}}
+    if(!state.uncertain){if(!form.reportValidity()){unreported();return;}try{state.payload=clone(payload());}catch(error){setError(error.message);return;}}
     setBusy(true);
     try{const result=adapters[state.kind]?await adapters[state.kind].create(clone(state.payload),state.requestId):await request(state.kind,'create',{payload:JSON.stringify(state.payload),request_id:state.requestId});if(!Number.isSafeInteger(Number(result?.id))||Number(result.id)<1)throw Object.assign(new Error(t('Création non confirmée. Réessayez la confirmation.')),{uncertain:true});
       state.busy=false;state.uncertain=false;finish(result);

@@ -14,7 +14,7 @@ npx jest --runInBand tests/jest/crm-next-workspace.test.js
 
 The build copies markup, styles, presentation modules, fonts, icons, and locked vendor dependencies. `bundle-manifest.json` records the source of each shared dependency. Some approved table and form primitives originate under the previous asset directory; the promoted frontend owns copies under `vendor/` and never loads the previous theme or page controllers. The dependency check rejects runtime paths back into the previous asset tree.
 
-`app.js`, `live-data.js`, `edition-data.js`, `workspace.js`, `collection-table.js`, `shell.js`, `controls.js`, `record-editor.js`, `styles.css`, `payments.js`, `comments.js`, `live-rich-editor.js`, `workspace-actions.js`, and `account-menu.js` are runtime adapters. Once present, the build preserves them. The full runtime-owned set, including Editions adapters and promoted wizard changes, is listed in `scripts/build-crm-next.py` and the manifest. Other files, including `index.html`, are regenerated from the workshop. Merge intentional workshop updates into these runtime-owned files; the build will not overwrite their live data, ownership, accessibility, or navigation adaptations. Build dependencies must be installed with the repository's locked package versions. The entry manifest loads the lead interface and shared components. Edition collection/workspace modules and their wizards load on demand; destination, dashboard and loyalty adapters remain dormant. The shared rich editor uses the real comment/media adapter; the fixture media bridge remains excluded.
+`app.js`, `live-data.js`, `edition-data.js`, `workspace.js`, `collection-table.js`, `shell.js`, `controls.js`, `record-editor.js`, `styles.css`, `payments.js`, `comments.js`, `live-rich-editor.js`, `workspace-actions.js`, and `account-menu.js` are runtime adapters. Once present, the build preserves them. The full runtime-owned set, including Editions adapters and promoted wizard changes, is listed in `scripts/build-crm-next.py` and the manifest. Other files are regenerated from the workshop; `index.html` is composed from `shell.html`. Merge intentional workshop updates into these runtime-owned files; the build will not overwrite their live data, ownership, accessibility, or navigation adaptations. Build dependencies must be installed with the repository's locked package versions. The entry manifest loads the lead interface and shared components. Edition collection/workspace modules and their wizards load on demand; destination, dashboard and loyalty adapters remain dormant. The shared rich editor uses the real comment/media adapter; the fixture media bridge remains excluded.
 
 ## Shared core and hooks
 
@@ -35,13 +35,19 @@ before every other script:
   `kind(name, spec)` registers a kind (`default`, `prefix`, `textId`, `icon`, `label`, `shape`,
   `scoped`, `access`); `kindOf(key)`, `idOf(key)`, `keyOf(id, kind)`, `recordId(id, kind)` and
   `spec(kind)` read them. A record of kind K opens in a tab keyed `K:<id>`; the default kind (Triplan:
-  `lead`) uses its bare numeric id. `app.js` registers Triplan's eleven kinds at the top.
-  Pages: `page(name, {match, mount})` in priority order and `start(fallback)`, which mounts the first
-  page whose `match()` holds (`app.js` registers Triplan's seventeen pages, then starts with the
-  pending-page fallback). Services: `notify` (the shell toast), `modal` + `bindModal`, `confirm`,
+  `lead`) uses its bare numeric id. The tasks and users modules register `task`, `task-type`, `user` and
+  `role` in their entry files; `app.js` registers Triplan's seven kinds and their lifecycle.
+  Pages: `page(name, {match, mount, list, width, storageKey, opens})` in priority order and
+  `start(fallback)`, which mounts the first page whose `match()` holds, between the workspace's
+  `before` and `after` steps. Services: `notify` (the shell toast), `modal` + `bindModal`, `confirm`,
   `confirmDiscard`, `safeHref(value, base)`, `scriptLoader({error})` (one cache per loader) and
-  `loadStyle`. `app.js` keeps its local names (`notify`, `modal`, `assetStyle`, `editionScript`…) as
-  thin wrappers.
+  `loadStyle`.
+- `workspace-host.js` (`window.CrmNextWorkspace`, #1094): the record lifecycle driven by the kind specs:
+  tabs, open, render, save, close, guarded actions, the row context menu, navigation, the create menu,
+  the home and pending pages and click delegation. Each generic module registers its kinds and pages in
+  an entry file loaded right after it (`task-host.js`, `user-host.js`, `personal-host.js`,
+  `dashboard-host.js`, `menu-host.js`); `app.js` adds Triplan's with `CrmNextWorkspace.extend()`. The
+  application contract is in [docs/crm-next-core.md](../../docs/crm-next-core.md#application-contract-1094).
 
 | Hook | Read by (core or module) | Provided by (Triplan) |
 |---|---|---|
@@ -49,7 +55,8 @@ before every other script:
 | `rowRecord:<region id>` | `row-context-menu.js` (records behind a table row) | `users-page.js` (`rowRecord:users-page`) |
 | `mediaCropPreview` | `media-crop.js` (public card preview while cropping) | `destination-photos.js` |
 | `calendarPalette` | `personal-pages.js` (edition colours) | `edition-data.js` |
-| `dashboardData` | `dashboards.js` (dashboard data source) | `dashboard-live-data.js` |
+| `dashboardData` | `dashboards.js` (dashboard data source; without it, the module's `dashboard-transport.js`) | none (Triplan uses the module's transport) |
+| `personalPages` | `personal-host.js` (a route shown as a personal page, its extra styles) | `app.js` (the personal edition calendar) |
 
 `styles.css` is the shared sheet. `triplan.css`, linked right after it, holds the rules for markup only
 Triplan code produces (Triplan-named classes such as `.lead-*`, `.edition-*`, `.coupon-*`). Put a new
@@ -60,7 +67,12 @@ The boundary (core files, generic modules, everything else Triplan) is `core-man
 `scripts/build-crm-next.py --check` and `tests/jest/crm-next-core.test.js`; see
 [docs/crm-next-core.md](../../docs/crm-next-core.md).
 
-Jest suites get `i18n.js`, `hooks.js` and `host.js` from `tests/jest/setup.js`, as the page loads them first. The parity oracle
+`index.html` is the neutral core shell `shell.html` with Triplan's parts (menu, heading, leads collection,
+module and Triplan files), composed by `scripts/build-crm-next.py`; edit `shell.html` for the core and the
+build script's `SHELL_AFTER`/`SHELL_REPLACE` for Triplan, then rebuild.
+
+Jest suites get `i18n.js`, `hooks.js` and `host.js` from `tests/jest/setup.js`, as the page loads them first, and
+the application entry (`workspace-host.js` to `app.js`) from `tests/jest/helpers/crm-next-entry.js`. The parity oracle
 for the split is [the golden reference](../../tests/browser/crm-next-golden/README.md).
 
 ## Real data boundary

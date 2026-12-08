@@ -30,6 +30,8 @@ final class Registrations
         Menus::register();
         Users::register();
         Personal::register();
+        Dashboards::register();
         Preferences::register();
+        Marketing::register();
     }
 }

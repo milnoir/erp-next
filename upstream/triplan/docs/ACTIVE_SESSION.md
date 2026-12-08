@@ -1,3 +1,71 @@
+# CRM Next record lifecycle in the shared core (v2) — #1094 — 2026-12-08
+
+- ERP Next phase 5 (owner's decision 2026-12-08). Branch `feature/1094-crm-next-lifecycle-core-20261208` from
+  `develop`; PR to `develop` only. Runs next to #1095 (dashboards) and #1096 (portable checks).
+- The lifecycle moved from `app.js` to the core `workspace-host.js` (`CrmNextWorkspace`): tabs and chrome,
+  open/close/render/save, module mounting, guarded actions, the row context menu, navigation, the create menu,
+  the home and pending pages and click delegation. `CrmNextHost` gained `lifecycle`, `defaultKind`, `pageSpec`
+  and `start()`. Triplan's kinds and pages stay in `app.js` as registrations.
+- Each generic module registers its kinds and pages in its own entry file: `task-host.js`, `user-host.js`,
+  `personal-host.js`, `dashboard-host.js`, `menu-host.js`. The page registry carries the list label, pane width and
+  the route keys that open a tab, so an unlisted page no longer reads « Liste des leads ».
+- `shell.html` is the neutral core shell; `scripts/build-crm-next.py` composes Triplan's `index.html` from it.
+  Triplan's shell texts left the core English dictionary (Triplan is French only, #1047).
+- Contract and minimal example: [crm-next-core.md](crm-next-core.md#application-contract-1094); test
+  `tests/jest/crm-next-generic-app.test.js` opens a task, a user and a role without any Triplan file.
+
+# CRM Next portable checks, tests and preview (v2, ERP Next phase 5) — #1096 — 2026-12-08
+
+- Started by the ERP Next session; owner approved the design on 8 December 2026. Branch
+  `feature/1096-crm-next-portable-20261208` from `develop`; one PR to `develop` only. Siblings #1094 (record
+  lifecycle, neutral core shell) and #1095 (dashboards PHP module) run in parallel.
+- Another CRM Next application copies the files of `tests/crm-next-portable.json` and runs the build and PHP
+  checks, Jest, Python, PHPUnit (`crm-next` suite) and the generic preview on its own tree; see
+  [crm-next-core.md, Portable tooling](crm-next-core.md#portable-tooling) and the
+  [release note](releases/2026-12-08-crm-next-portable-tooling.md).
+- Triplan's preview data and actions are now `scripts/crm_next_application.py`; edit Triplan fixtures there.
+- `python scripts/crm-next-portable-tree.py [--modules tasks]` proves the list on a tree without Triplan files.
+
+# « Remplissage des éditions à venir »: Voir plus, filters, titles — #1100 — 2026-12-08
+
+- Issue #1100 (`v1`). Requested in chat: « Voir plus » with every on-sale upcoming edition in a scrolling list,
+  departure-period and destination filters, and the title display fix. Choice in chat: production first
+  (`hotfix/1100-upcoming-fill-filters-20261208` from `main`, PR to `main`), then a port to `develop` that also
+  brings the features to the CRM Next block.
+- Titles in production showed `&#038;` (texturized `get_the_title()` written as text), were centered by the
+  widget body and cut at ~230 px. [Release note](releases/2026-12-08-upcoming-fill-filters.md).
+- Port `port/1100-upcoming-fill-filters-develop-20261208`: the CRM Next blocks get an optional period
+  (empty defaults, calendar from today), destinations (sales included), and `more`/`total` behind « Voir plus ».
+  See [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md).
+
+# Marketing section, rights, switch and emergency stop (v2) — #959 — 2026-12-08
+
+- First task of the Marketing epic #957 (owner's choice in chat). Branch `feature/959-marketing-section-20261208`
+  from `develop`; PR to `develop` only.
+- « Marketing » section in `CrmMenu` with six pages (`marketing.<page>`): Campagnes, Audiences, Modèles WhatsApp,
+  Emails marketing, Boîte de réception and Réglages marketing. It is reserved for administrators until a role's menu shows these pages.
+  `CrmNextApp\Marketing` adds the group to menus without changing saved menus.
+- « Marketing » rights in the role action catalogue: prepare, approve, send, templates, settings.
+- `TriplanCRM\Marketing\MarketingGate`: module switch (off by default) and emergency stop. The Réglages page uses
+  the AJAX action `triplan_marketing_settings`. Every future sender follows the
+  [sender contract](MARKETING.md#contract-for-every-marketing-sender).
+- Email service for #971: the owner asked about building our own. Answer given in chat: keep campaigns, lists,
+  consents and tracking in Triplan, and deliver through a switchable provider (Amazon SES recommended).
+  To be decided with the owner before #971.
+
+# CRM Next dashboards module in the shared core (v2) — #1095 — 2026-12-08
+
+- ERP Next phase 5 (owner's approval 2026-12-08). Branch `feature/1095-crm-next-dashboards-module-20261208` from
+  `develop`; PR to `develop` only. Runs next to #1094 (record lifecycle) and #1096 (portable checks).
+- The generic half of the dashboards backend is the PHP module `includes/CrmNext/Modules/Dashboards/` (hooks
+  `dashboards.pages`, `dashboards.definitions`, `dashboards.filters`, `dashboards.context`, `dashboards.block`);
+  Triplan's pages and indicators are `TriplanCRM\CrmNextApp\Dashboards`. The request code moved from Triplan's
+  `dashboard-live-data.js` to the module's `dashboard-transport.js`; pages come from `TriplanNextConfig.dashboards`.
+  Action, nonce and stored names unchanged. See [crm-next-core.md](crm-next-core.md#php-hooks) and
+  [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md#code-ownership-1095).
+- Left in the front-end module: `dashboards.js` names the `destinations` and `year` controls and the
+  `edition/?edition_id=` link of upcoming rows.
+
 # Edition record actions in the new CRM (v2) — #642 — 2026-12-07
 
 - Issue #642 (`v2 — 2027`, Parité v2): cancellation and réorientation, duplication, rooming and the team evaluation
@@ -8,8 +76,33 @@
   `create-wizards.js` gains two generic adapter options. See
   [CRM-NEXT-EDITION-ACTIONS.md](CRM-NEXT-EDITION-ACTIONS.md) and the
   [release note](releases/2026-12-07-crm-next-edition-cancel-duplicate.md).
-- Next parts: the team evaluation resend (never send WhatsApp on staging; `TeamEvaluationResend::request()` answers a
-  500 instead of JSON when `edition()` throws its 409) and the rooming board.
+- Part 1 on staging (PR #1087): test trip 208269's cancellation preview was read and closed with « Retour », without
+  any change. Its copy 208324 (10 March 2027) was cancelled, then moved to the trash. The original was unchanged and
+  no message was sent.
+- Part 2, team evaluation resend (8 December 2026): « Renvoyer l’évaluation équipe » in « Autres actions » for an
+  ended, published edition, over the unchanged `triplan_team_evaluation_resend` preview and per-member sends.
+  - `TeamEvaluationResend::request()` now answers 409 instead of a 500 when the team planning is not published.
+  - The record's focus returns to « Autres actions » after the record actions.
+  - Never send WhatsApp on staging: check the preview and close it.
+  - Production fixed the same day by hotfix #1093 (PHP fix only, deployed 0d5d035).
+  - See the [release note](releases/2026-12-08-crm-next-edition-team-evaluation-resend.md).
+- Part 3, rooming board (8 December 2026): the « Rooming » section of a group trip's edition record, loaded on
+  demand, over the unchanged `get_edition_rooming` / `save_edition_rooming`. Both answers gain a `leads` key (name,
+  age, sex). Saves go through the edition lease, one at a time. On staging, check only a test edition: a save writes
+  the room fields of every lead of the edition. See the
+  [release note](releases/2026-12-08-crm-next-edition-rooming.md).
+
+# Field mode v2 in « Terrain » (v2) — 2026-12-08
+
+- Owner change list in chat (8 December 2026), web first, then the mobile app. Branch
+  `feature/field-mode-v2-20261208` from `develop`; PR to `develop` only. Decisions in chat: the trip is paid
+  first, then the activities; an activity's buy price is a cost in « Dépenses »; hotel and guide get « Déjà
+  payé »; the welcome message stays per destination.
+- Thinner header, icon-only tabs, swiped traveller rows, one toast with « Annuler », optimistic totals,
+  programme and activities per destination, payment split and transfers, step-by-step expenses. See
+  [field-module.md](field-module.md#field-mode-v2-2026-12-08-staging-only), the
+  [release note](releases/2026-12-08-field-mode-v2.md) and shared-context branch
+  `docs/field-mode-v2-20261208` (mobile acknowledgment pending). Test trip on staging: edition 208269.
 
 # Field mode for a trip in « Terrain » (v2) — #1056–#1063 — 2026-12-07
 

@@ -2,15 +2,19 @@
    Record kinds: a record of kind K opens in a tab keyed `K:<id>`; the default kind uses its bare
    numeric id. A kind spec may carry: default, prefix, textId (string ids), icon, label, shape
    (loading skeleton), scoped (record-scoped editing rights), access (users and roles).
-   Pages: page(name, {match, mount}) in priority order; start(fallback) mounts the first page whose
-   match() holds, or calls fallback. Registering a name again replaces it and keeps its place.
+   A kind spec also carries its record lifecycle, read by workspace-host.js (#1094).
+   Pages: page(name, {match, mount, list, width, storageKey, opens}) in priority order; start(fallback)
+   mounts the first page whose match() holds, or calls fallback. Registering a name again replaces it
+   and keeps its place. list, width and storageKey describe a collection page's pane (layout.js);
+   opens(query) names the kind the route opens in a tab. lifecycle({before, after, fallback}) wraps
+   start(): before(page) runs first, then the page mounts (or the fallback), then after(name).
    Services: the shell's toast (notify), modal and confirmations, same-origin links, and
    stylesheet/script loading through assets.js. */
 (() => {
   'use strict';
   const {t}=window.CrmNextI18n;
   const kinds = new Map(), pages = new Map();
-  let fallback = null, toastTimer, returnFocus;
+  let fallback = null, lifecycle = {}, toastTimer, returnFocus;
   const $ = selector => document.querySelector(selector);
   const assetUrl = name => window.TriplanNextAssets?.url(name) || name;
   const host = {
@@ -20,6 +24,7 @@
       return host;
     },
     spec: name => kinds.get(name),
+    defaultKind: () => fallback,
     kindOf(key) {
       const text = String(key);
       for (const spec of kinds.values()) if (!spec.default && text.startsWith(spec.prefix)) return spec.name;
@@ -39,10 +44,17 @@
       pages.set(name, {...spec, name});
       return host;
     },
+    pageSpec: name => pages.get(name),
+    lifecycle(spec = {}) {
+      lifecycle = spec;
+      return host;
+    },
     start(otherwise) {
-      for (const page of pages.values()) if (page.match()) { page.mount(); return page.name; }
-      otherwise?.();
-      return null;
+      const page = [...pages.values()].find(entry => entry.match()) || null;
+      lifecycle.before?.(page);
+      if (page) page.mount(); else (otherwise || lifecycle.fallback)?.();
+      lifecycle.after?.(page?.name ?? null);
+      return page?.name ?? null;
     },
     notify(message) {
       clearTimeout(toastTimer);
@@ -78,7 +90,8 @@
         return '';
       }
     },
-    // A loader with its own cache: each script loads once; a failed load can be retried.
+    // A loader with its own cache: each script loads once; a failed load can be retried. The error may be a
+    // function, read when a load fails.
     scriptLoader({error = t('Module indisponible. Réessayez.')} = {}) {
       const scripts = new Map();
       return name => {
@@ -87,7 +100,7 @@
           const node = document.createElement('script');
           node.src = assetUrl(name);
           node.onload = resolve;
-          node.onerror = () => { scripts.delete(name); node.remove(); reject(Error(error)); };
+          node.onerror = () => { scripts.delete(name); node.remove(); reject(Error(typeof error === 'function' ? error() : error)); };
           document.head.append(node);
         });
         scripts.set(name, task);

@@ -1,4 +1,5 @@
 const fs=require('fs'),path=require('path');
+const { APP_ENTRY } = require('./helpers/crm-next-entry');
 const read=name=>fs.readFileSync(path.join(__dirname,'../../assets/crm-next',name),'utf8');
 const settle=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
 const options={trips:[{value:'Atlas',label:'Atlas'},{value:'Nord',label:'Nord'}],departures:[{value:'Rabat',label:'Rabat'}],editions:[{id:99,date:'2026-12-01',left:4,onSale:true}],singleStatuses:[{value:'not_requested',label:'Non demandée'},{value:'requested',label:'Demandée'}]};
@@ -20,7 +21,7 @@ async function boot(mobile=false){
   const picker={hide:()=>{},remove:()=>{},container:{on(){return this;}}};window.jQuery=()=>({daterangepicker(){return this;},data:()=>picker,off(){return this;},on(){return this;}});window.moment=()=> '2026-11-17';
   HTMLDialogElement.prototype.showModal=function(){this.open=true;};HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new Event('close'));};
   delete window.TriplanConfirm;window.eval(fs.readFileSync(path.join(__dirname,'../../assets/js/admin/confirmations.js'),'utf8'));window.eval(read('confirmation.js'));
-  for(const name of ['vendor/reservation-dropdown.js','controls.js','record-editor.js','format.js','app.js'])window.eval(read(name));
+  for(const name of ['vendor/reservation-dropdown.js','controls.js','record-editor.js','format.js',...APP_ENTRY])window.eval(read(name));
   await settle();return {api,requests};
 }
 afterEach(async()=>{window.dispatchEvent(new Event('pagehide'));await settle();window.PrototypeControls?.release(document.body);for(const [target,type,handler,settings] of listeners)target.removeEventListener(type,handler,settings);jest.restoreAllMocks();jest.useRealTimers();document.body.replaceChildren();});

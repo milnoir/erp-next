@@ -1,9 +1,11 @@
 /* « Terrain » (#830): the accompagnateur's trips on a phone, from the field API through field-sync.js. Money stays
    server-computed. Opening a trip enters field mode (#1056): the CRM menu and header give way to the trip's header
-   (short name, dates, phase and « Clôturer ») and five tabs: Préparation (kit, calls and the WhatsApp welcome message,
-   #836, #1057), Présences (#831, #1059), Programme (#832), Activités (#834, #1060) and Paiements (#833, #1062); a
-   floating button opens the expenses (#835). Entries go through the outbox. The closure (#837, #1063) is sent online,
-   once every entry is sent, with what was paid to each provider. */
+   (short name, dates, the sync icon and « Clôturer ») and five icon tabs: Préparation (kit, provider calls and the
+   WhatsApp welcome message, #836, #1057), Présences (#831, #1059), Programme (#832), Activités (#834, #1060) and
+   Paiements (#833, #1062); a floating button opens the expenses (#835). Entries go through the outbox and show at once
+   (2026-12-08): a toast over the tabs offers to undo them. A sideways swipe moves between tabs; a traveller swiped to
+   the left shows their options. The closure (#837, #1063) is sent online, once every entry is sent, with what was
+   paid to each provider. */
 (() => {
   'use strict';
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -11,14 +13,18 @@
   const STATUS={preparation:'Préparation',terrain:'Sur le terrain',soumis:'Clôture à valider',valide:'Validé',cloture:'Clôturé'};
   const ROLES={transport:'Transport',hebergement:'Hébergement',guide:'Guide',activite:'Activité',restaurant:'Restauration',chauffeur:'Chauffeur',autre:'Autre'};
   const ROOMS={double:'Double',triple:'Triple',twin:'Twin',suite:'Suite',double_single:'Double à usage single',autre:'Autre'};
-  const REASONS={edition_cloturee:'voyage clôturé',acces_refuse:'accès retiré',unknown_type:'saisie inconnue',missing_uuid:'saisie invalide',voyageur_hors_voyage:'voyageur retiré du voyage',consigne_inconnue:'consigne retirée par le bureau',montant_invalide:'montant invalide',type_invalide:'type d’encaissement inconnu',mode_invalide:'mode de paiement inconnu',equipe_sans_encaissement:'pas d’encaissement pour l’équipe',raison_manquante:'raison manquante',cible_inconnue:'saisie introuvable',cible_bureau:'paiement du bureau',deja_annulee:'déjà annulée',activite_manquante:'activité sans nom',prix_invalide:'prix invalide',equipe_sans_activite:'pas d’activité pour l’équipe',categorie_invalide:'catégorie inconnue',libelle_manquant:'libellé manquant',prestataire_hors_voyage:'prestataire retiré du voyage',prestataire_invalide:'prestataire invalide',ville_invalide:'point de départ invalide',etat_invalide:'état inconnu',materiel_invalide:'matériel invalide',materiel_inconnu:'matériel retiré par le bureau'};
+  const REASONS={edition_cloturee:'voyage clôturé',acces_refuse:'accès retiré',unknown_type:'saisie inconnue',missing_uuid:'saisie invalide',voyageur_hors_voyage:'voyageur retiré du voyage',consigne_inconnue:'consigne retirée par le bureau',montant_invalide:'montant invalide',type_invalide:'type d’encaissement inconnu',mode_invalide:'mode de paiement inconnu',equipe_sans_encaissement:'pas d’encaissement pour l’équipe',raison_manquante:'raison manquante',cible_inconnue:'saisie introuvable',cible_bureau:'paiement du bureau',deja_annulee:'déjà annulée',activite_manquante:'activité sans nom',prix_invalide:'prix invalide',equipe_sans_activite:'pas d’activité pour l’équipe',categorie_invalide:'catégorie inconnue',libelle_manquant:'libellé manquant',prestataire_hors_voyage:'prestataire retiré du voyage',prestataire_invalide:'prestataire invalide',ville_invalide:'point de départ invalide',compte_invalide:'destinataire inconnu',etat_invalide:'état inconnu',materiel_invalide:'matériel invalide',materiel_inconnu:'matériel retiré par le bureau'};
   const CASH_TYPES={reliquat:'Reste du voyage',acompte:'Acompte',activite:'Activité',extra:'Extra',ecom:'Paiement en ligne',virement:'Virement'};
   const CASH_MODES={espece:'Espèces',virement:'Virement',carte:'Carte',payzone:'En ligne',autre:'Autre'};
-  const FIELD_TYPES=['reliquat','acompte','activite','extra'],FIELD_MODES=['espece','virement','carte','autre'];
+  /** The field takes cash or a bank transfer (2026-12-08); the type follows what is owed, the trip first. */
+  const FIELD_MODES=['espece','virement'];
+  /** The reason sent when « Annuler » on the toast cancels an entry just noted. */
+  const UNDO_REASON='Annulé à la saisie';
   const CANCEL_REASONS=['Doublon','Erreur de montant','Mauvais client'];
   const ACTIVITY_REASONS=['Doublon','Erreur de prix','Mauvais client','Activité non faite'];
   /** Expense categories of shared-context 02 (#835), in display order. */
-  const EXPENSE_CATEGORIES={hebergement:'Hébergement',restauration:'Restauration',transport:'Transport',pourboires:'Pourboires',activites:'Activités',autre:'Autre'};
+  const EXPENSE_CATEGORIES={hebergement:'Hébergement',restauration:'Restauration',transport:'Transport',pourboires:'Pourboires',activites:'Activités',autre:'Charges extra'};
+  const CATEGORY_ICONS={hebergement:'bed',restauration:'utensils',transport:'van-shuttle',pourboires:'hand-holding-heart',activites:'person-swimming',autre:'receipt'};
   const EXPENSE_REASONS=['Doublon','Erreur de montant','Mauvaise catégorie','Dépense non faite'];
   /** Field mode (#1056): where the trip stands by its dates, and its five tabs from left to right. */
   const PHASES={upcoming:'À venir',current:'En cours',past:'Terminé'};
@@ -30,6 +36,9 @@
   const TAB_OF={preparation:'preparation',checkin:'checkin',trip:'trip',activities:'activities',payments:'payments',client:'payments'};
   /** A traveller marked in the field (#1059); the lead's CRM status does not change. */
   const ETATS={ne_repond_pas:'Ne répond pas',abandon:'Abandon'};
+  const ETAT_ICONS={ne_repond_pas:'phone-slash',abandon:'ban'};
+  /** A traveller's gender as a colored icon (2026-12-08), as the CRM shows it. */
+  const GENDERS={F:['venus','Femme','female'],M:['mars','Homme','male']};
   /** The expense category of what was paid to a provider at the closure (#1063). */
   const PROVIDER_CATEGORY={transport:'transport',chauffeur:'transport',hebergement:'hebergement',restaurant:'restauration',activite:'activites'};
   /** Receipts above 10 MB are refused by the server; a photo is shrunk to about 1600 px first. */
@@ -47,7 +56,6 @@
   /** « 690 », « 690,50 » or « 1 200 » → 690, 690.5, 1200; anything else → NaN. */
   const parseAmount=value=>{const text=String(value??'').replace(/[\s\u00a0\u202f]/g,'').replace(',','.');return /^\d{1,7}(\.\d{1,2})?$/.test(text)?Number(text):NaN;};
   const safeId=value=>/^[\w-]+$/.test(String(value||''));
-  const CALL_FILTERS=[['todo','À appeler'],['done','Appelés'],['all','Tous']];
   const fold=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
   const byName=(a,b)=>String(a.nom_complet).localeCompare(String(b.nom_complet),'fr');
   const isStaff=row=>row.type==='staff';
@@ -62,6 +70,8 @@
   const localDay=date=>date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
   const shortDate=value=>{const match=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(value||''));return match?match[3]+'/'+match[2]+'/'+match[1]:'—';};
   const range=(start,end)=>!end||end===start?shortDate(start):shortDate(start)+' → '+shortDate(end);
+  /** « 12/12 → 15/12 » in the trip's header; the year only for a trip in another year. */
+  const briefRange=(start,end)=>{const year=String(new Date().getFullYear()),cut=value=>String(value||'').startsWith(year)?shortDate(value).slice(0,5):shortDate(value);return !end||end===start?cut(start):cut(start)+' → '+cut(end);};
   const stamp=value=>{const date=new Date(value);return Number.isNaN(date.getTime())?'':String(date.getDate()).padStart(2,'0')+'/'+String(date.getMonth()+1).padStart(2,'0')+' à '+String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');};
   const phoneHref=value=>{const digits=String(value||'').replace(/[^\d+]/g,'');return digits.length>=6?'tel:'+digits:'';};
   const webHref=value=>{try{const url=new URL(String(value||''));return ['http:','https:'].includes(url.protocol)?url.href:'';}catch{return '';}};
@@ -99,12 +109,14 @@
     const settings=config.fieldApp||{},events=new AbortController();
     let destroyed=false,sync=provided,view='list',editionId=0,read=null,lastHeartbeat=0,lastPrefetch=0,signature='',unsubscribe=()=>{};
     let shownFailed=false,shownStep='';
-    let placeFilter='',checkQuery='',shownEntry=null,undoTimer=0,rowMenu=0,placeDraft={id:0,value:''},lastTab='trip',autoTab=false;
-    let cashQuery='',clientId=0,clientFrom='payments',cancelling=null,cashPause=0,cashTimer=0;
+    let placeFilter='',checkQuery='',shownEntry=null,swipeOpen=0,noteOpen=0,lastTab='trip',autoTab=false;
+    let cashQuery='',clientId=0,clientFrom='payments',cancelling=null,cashPause=0;
     let activityQuery='',picked=new Set(),activityFrom=0,activityPause=0;
-    let activityMode='activity',activityPerson=0,personQuery='',personOther={name:'',price:''},personError='';const personPicks=new Map();
-    let expenseCategory='',expensePause=0,receiptFile=null,receiptUrl='',receiptFor='';const preparing=new Set();
-    let callFilter='todo';
+    let activityMode='activity',activityPerson=0,personQuery='',personError='';
+    /** Activities ticked in each form, its list open or not, and an activity typed in the field with its prices (2026-12-08). */
+    const optionPicks={activity:new Set(),person:new Set()},pickerOpen={activity:false,person:true},newActivity={activity:null,person:null};let customActivities=[];
+    let expenseStep=null,shownExpenseStep='',expensePause=0,receiptFile=null,receiptUrl='',receiptFor='';const preparing=new Set();
+    let toastTimer=0,toastLeft=0,toastAt=0,undoAction=null,drag=null,swipeQuiet=0;
     let bilanConfirm=false,bilanBusy=false,bilanError='',closureSeeded=0,closureNote='';const closureDraft=new Map(),painted=new WeakMap();
     const tripView=()=>['trip','checkin','payments','client','activities','expenses','preparation','bilan'].includes(view);
     host.classList.add('personal-page','field-page');host.setAttribute('aria-label','Terrain');
@@ -114,24 +126,29 @@
     }
     sync??=window.TriplanFieldSync.create({userId:config.user?.id,restUrl:settings.restUrl,restNonce:settings.restNonce,nonceUrl:settings.nonceUrl,appVersion:'web-'+String(config.assetVersion||'')});
     host.innerHTML='<div class="field-app"><header class="field-bar"><button type="button" class="icon-button field-back" data-field-back aria-label="Retour à mes voyages" hidden>'+icon('arrow-left')+'</button><div class="field-bar-title"><h2 data-field-title tabindex="-1">Mes voyages</h2><span data-field-subtitle></span></div>'
-      // Field mode (#1056): « Clôturer » next to the trip's name (#1063), the expenses button and the trip's tabs.
-      +'<button type="button" class="button compact field-close-trip" data-field-close-open aria-disabled="true" hidden>'+icon('flag-checkered')+'<span data-field-close-label>Clôturer</span></button>'
-      +'<p class="field-sync" data-field-sync role="status" aria-live="polite"></p><button type="button" class="icon-button" data-field-refresh aria-label="Actualiser" title="Actualiser">'+icon('arrows-rotate')+'</button></header><div class="field-body" data-field-body></div>'
-      +'<button type="button" class="field-fab" data-field-fab data-field-expenses-open hidden>'+icon('receipt')+'<span>Dépenses</span></button>'
-      +'<nav class="field-tabs" data-field-tabs aria-label="Mode terrain" hidden>'+TABS.map(([key,label,glyph])=>'<button type="button" class="field-tab" data-field-tab="'+key+'">'+icon(glyph)+'<span>'+esc(label)+'</span></button>').join('')+'</nav></div>';
+      // One thin line (2026-12-08): the sync state as an icon (a tap says it and sends what waits) and « Clôturer » as an icon.
+      +'<button type="button" class="icon-button field-sync" data-field-sync></button>'
+      +'<button type="button" class="icon-button field-close-trip" data-field-close-open aria-disabled="true" hidden>'+icon('flag-checkered')+'</button></header>'
+      +'<p class="visually-hidden" data-field-sync-text role="status" aria-live="polite"></p><div class="field-body" data-field-body></div>'
+      +'<button type="button" class="field-fab" data-field-fab data-field-expenses-open aria-label="Dépenses" title="Dépenses" hidden>'+icon('money-bill-wave')+'</button>'
+      +'<nav class="field-tabs" data-field-tabs aria-label="Mode terrain" hidden><span class="field-tab-indicator" aria-hidden="true"></span>'+TABS.map(([key,label,glyph])=>'<button type="button" class="field-tab" data-field-tab="'+key+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+icon(glyph)+'</button>').join('')+'</nav>'
+      +'<div class="field-toast" data-field-toast role="status" aria-live="polite"></div></div>';
     const q=selector=>host.querySelector(selector),body=q('[data-field-body]');
 
     function syncStatus(state){
       const node=q('[data-field-sync]');if(!node)return;
       const waiting=state.pending?plural(state.pending,'saisie en attente','saisies en attente'):'';
-      let tone='ok',glyph='circle-check',text='À jour'+(state.lastSync?' · '+stamp(state.lastSync):'');
-      if(state.syncing){tone='pending';glyph='arrows-rotate';text='Envoi en cours…';}
-      else if(state.session&&state.pending){tone='danger';glyph='user-lock';text='Reconnectez-vous pour envoyer '+waiting.replace(' en attente','');}
-      else if(!state.online){tone='offline';glyph='wifi';text='Hors ligne'+(waiting?' · '+waiting:'');}
-      else if(state.pending){tone='pending';glyph='clock';text=waiting;}
-      else if(state.rejected){tone='danger';glyph='triangle-exclamation';text=plural(state.rejected,'saisie refusée','saisies refusées');}
-      else if(state.error){tone='danger';glyph='triangle-exclamation';text=state.error;}
-      node.dataset.tone=tone;node.innerHTML=icon(glyph)+'<span>'+esc(text)+'</span>';
+      let tone='ok',glyph='circle-check',text='À jour',when=state.lastSync?' · '+stamp(state.lastSync):'',count=0;
+      if(state.syncing){tone='pending';glyph='arrows-rotate';text='Envoi en cours…';when='';}
+      else if(state.session&&state.pending){tone='danger';glyph='user-lock';text='Reconnectez-vous pour envoyer '+waiting.replace(' en attente','');when='';count=state.pending;}
+      else if(!state.online){tone='offline';glyph='wifi';text='Hors ligne'+(waiting?' · '+waiting:'');when='';count=state.pending;}
+      else if(state.pending){tone='pending';glyph='clock';text=waiting;when='';count=state.pending;}
+      else if(state.rejected){tone='danger';glyph='triangle-exclamation';text=plural(state.rejected,'saisie refusée','saisies refusées');when='';count=state.rejected;}
+      else if(state.error){tone='danger';glyph='triangle-exclamation';text=state.error;when='';}
+      node.dataset.tone=tone;node.innerHTML=icon(tone==='offline'?'wifi':glyph)+(count?'<span class="field-sync-count" aria-hidden="true">'+(count>99?'99+':count)+'</span>':'');
+      node.setAttribute('aria-label',text+when);node.title=text+when;
+      // Screen readers hear the state when it changes, not each time the clock moves.
+      const live=q('[data-field-sync-text]');if(live&&live.textContent!==text)live.textContent=text;
     }
     function header(title,subtitle,back){q('[data-field-title]').textContent=title;q('[data-field-subtitle]').textContent=subtitle||'';const button=q('[data-field-back]');button.hidden=!back;button.setAttribute('aria-label',backLabel());}
     /** Where the back arrow leads: in field mode, a tab goes back to the CRM (#1056). */
@@ -144,10 +161,10 @@
     /** Field mode header (#1056): the destination's short name, then the dates and whether the trip is ahead, under way or over. */
     function tripHeader(edition){
       const when=edition.date_depart?PHASES[phase(edition,localDay(new Date()))]:'';
-      header(edition.destination_court||edition.destination||'Voyage',[edition.date_depart?range(edition.date_depart,edition.date_retour):'',when].filter(Boolean).join(' · '),true);
+      header(edition.destination_court||edition.destination||'Voyage',[edition.date_depart?briefRange(edition.date_depart,edition.date_retour):'',when].filter(Boolean).join(' · '),true);
     }
     /** A screen inside the trip: its own title, the trip under it. */
-    function subHeader(title,edition){header(title,[edition.destination_court||edition.destination||'Voyage',edition.date_depart?range(edition.date_depart,edition.date_retour):''].filter(Boolean).join(' · '),true);}
+    function subHeader(title,edition){header(title,[edition.destination_court||edition.destination||'Voyage',edition.date_depart?briefRange(edition.date_depart,edition.date_retour):''].filter(Boolean).join(' · '),true);}
     /** While a trip not yet on this device loads: its name from the trip list. */
     function loadingHeader(id){const trip=(sync.cachedTrips()?.rows||[]).find(row=>Number(row.id)===id)||{};if(TAB_OF[view]&&view!=='client')tripHeader(trip);else subHeader({client:'Voyageur',expenses:'Dépenses',bilan:'Clôture du voyage'}[view]||'Voyage',trip);}
     function freshness(value,failed){return value&&failed?'<p class="field-freshness">'+icon('cloud-arrow-down')+' Données enregistrées sur cet appareil le '+esc(stamp(value.fetchedAt))+'.</p>':'';}
@@ -190,10 +207,11 @@
     const call=(phone,label)=>{const href=phoneHref(phone);return href?'<a class="icon-button field-call" href="'+esc(href)+'" aria-label="Appeler '+esc(label)+'" title="Appeler">'+icon('phone')+'</a>':'';};
     const maps=(url,label)=>{const href=webHref(url);return href?'<a class="icon-button" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="Itinéraire : '+esc(label)+' (nouvel onglet)" title="Itinéraire">'+icon('map-location-dot')+'</a>':'';};
     const whatsapp=(phone,label)=>{const href=whatsappHref(phone);return href?'<a class="icon-button whatsapp-action" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('WhatsApp '+label)+' (nouvel onglet)" title="WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></a>':'';};
+    /** Entries waiting to be sent show on the header's sync icon (2026-12-08); a refused one stays here until removed. */
     function outboxBlock(id){
-      const rows=sync.pending(id),waiting=rows.filter(row=>row.state==='pending').length,refused=rows.filter(row=>row.state==='rejected');
-      if(!waiting&&!refused.length)return '';
-      return '<section class="field-outbox" aria-label="Saisies de ce voyage">'+(waiting?'<p>'+icon('clock')+' '+esc(plural(waiting,'saisie en attente d’envoi','saisies en attente d’envoi'))+'.</p>':'')+refused.map(row=>'<p class="field-refused">'+icon('triangle-exclamation')+' Saisie refusée ('+esc(REASONS[row.reason]||row.reason||'refusée')+'), '+esc(stamp(row.recorded_at))+' <button type="button" class="text-button" data-field-dismiss="'+esc(row.uuid)+'">Retirer</button></p>').join('')+'</section>';
+      const refused=sync.pending(id).filter(row=>row.state==='rejected');
+      if(!refused.length)return '';
+      return '<section class="field-outbox" aria-label="Saisies refusées">'+refused.map(row=>'<p class="field-refused">'+icon('triangle-exclamation')+' Saisie refusée ('+esc(REASONS[row.reason]||row.reason||'refusée')+'), '+esc(stamp(row.recorded_at))+' <button type="button" class="text-button" data-field-dismiss="'+esc(row.uuid)+'">Retirer</button></p>').join('')+'</section>';
     }
     function changesBlock(changes){
       if(!changes?.length)return '';const shown=changes.slice(0,6);
@@ -212,7 +230,7 @@
       return '<ul class="field-consignes" aria-label="Consignes">'+row.consignes.map(item=>{
         const current=state.get(item.id)||{done:!!item.fait,waiting:false},usable=!!item.id&&!locked;
         return '<li><button type="button" class="field-consigne'+(current.done?' is-done':'')+'" data-field-consigne="'+esc(item.id||'')+'" data-field-scope="'+scope+'" aria-pressed="'+current.done+'"'+(usable?'':' disabled')+'>'
-          +(current.done?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'<span class="field-consigne-text">'+esc(item.texte)+(current.waiting?'<small>'+icon('clock')+' En attente d’envoi</small>':'')+'</span></button></li>';
+          +(current.done?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'<span class="field-consigne-text">'+esc(item.texte)+'</span></button></li>';
       }).join('')+'</ul>';
     }
     function nowCard(packet,now){
@@ -266,25 +284,35 @@
       for(const row of sync.pending(editionId))if(row.state==='pending'&&row.type==='ville_depart'){const id=Number(row.payload?.lead_id);if(state.has(id))state.set(id,String(row.payload.value||'').trim());}
       return state;
     }
-    function checkRow(row,state,marks,places,locked){
-      const id=Number(row.lead_id),mark=state.get(id)||{},arrived=!!mark.arrived,etat=marks.get(id)||{value:''},name=row.nom_complet||'Voyageur',open=rowMenu===id&&!locked,place=places.get(id)||'';
-      const details=[place||'Point de départ non renseigné',row.chambre].filter(Boolean).join(' · ');
-      return '<li class="field-presence-row'+(arrived?' is-arrived':'')+(etat.value==='abandon'?' is-out':'')+'" data-field-row="'+id+'"><div class="field-presence-line"><button type="button" class="field-check" data-field-check="'+id+'" aria-pressed="'+arrived+'" aria-label="'+esc('Présent : '+name)+'"'+(locked?' disabled':'')+'>'+(arrived?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'</button>'
-        +'<span class="field-row-main"><strong>'+esc(name)+(isStaff(row)?' <span class="badge neutral">Équipe</span>':'')+(ETATS[etat.value]?' <span class="badge '+(etat.value==='abandon'?'neutral':'amber')+'">'+esc(ETATS[etat.value])+'</span>':'')+'</strong><span>'+esc(details)+'</span>'+(mark.waiting||etat.waiting?'<span class="field-check-wait">'+icon('clock')+' En attente d’envoi</span>':'')+'</span>'
-        +call(row.telephone,name)+whatsapp(row.telephone,name)
-        +'<button type="button" class="icon-button field-row-more" data-field-row-menu="'+id+'" aria-expanded="'+open+'"'+(open?' aria-controls="field-row-panel-'+id+'"':'')+' aria-label="'+esc('Options : '+name)+'" title="Options"'+(locked?' disabled':'')+'>'+icon('ellipsis-vertical')+'</button></div>'
-        +(open?rowPanel(row,etat.value,place):'')+'</li>';
+    /** A woman's or a man's colored icon and the age on the departure day (2026-12-08), from the reservation, else the contact. */
+    function personTag(row){
+      const gender=GENDERS[row.genre],age=Number.isInteger(row.age)&&row.age>=0?row.age:null;
+      if(!gender&&age==null)return '';
+      return '<span class="field-person-tag'+(gender?' is-'+gender[2]:'')+'">'+(gender?icon(gender[0])+'<span class="visually-hidden">'+gender[1]+(age!=null?', ':'')+'</span>':'')+(age!=null?esc(plural(age,'an','ans')):'')+'</span>';
     }
-    /** Under a traveller: « Ne répond pas », « Abandon » and their departure place (#1059). */
-    function rowPanel(row,etat,place){
-      const id=Number(row.lead_id);
-      return '<div class="field-row-panel" id="field-row-panel-'+id+'">'
-        +(isStaff(row)?'':'<div class="field-reasons" role="group" aria-label="État du voyageur">'+Object.entries(ETATS).map(([key,label])=>'<button type="button" class="chip" data-field-etat="'+key+'" data-field-lead="'+id+'" aria-pressed="'+(etat===key)+'">'+esc(label)+'</button>').join('')+'</div>')
-        +'<form class="field-place-form" data-field-place-form="'+id+'" novalidate><label class="field">Point de départ<input name="ville" type="text" maxlength="100" list="field-places" autocomplete="off" enterkeyhint="done" value="'+esc(placeDraft.id===id?placeDraft.value:place)+'"></label><button type="submit" class="button compact">Enregistrer</button></form>'
-        +'<p class="field-cash-error" data-field-place-error role="alert" hidden></p></div>';
+    /** What the client wrote when booking and the office's remark for the accompagnateur, behind a badge (2026-12-08). */
+    const notesOf=row=>[row.note_client?['Note du client',row.note_client]:null,row.remarques?['Remarque du bureau',row.remarques]:null].filter(Boolean);
+    /** The edition's departure places, then the other places travellers already have; the traveller's own is selected. */
+    function placeSelect(row,place,names,packet){
+      const id=Number(row.lead_id),options=[...new Set([...(packet.edition?.departs_proposes||[]),...names,place].map(value=>String(value||'').replace(/\s+/g,' ').trim()).filter(Boolean))];
+      return '<label class="field-swipe-action field-swipe-place" title="Point de départ">'+icon('location-dot')+'<span class="visually-hidden">'+esc('Point de départ de '+(row.nom_complet||'Voyageur'))+'</span><select data-field-place-select="'+id+'">'
+        +(place?'':'<option value="" selected disabled>Non renseigné</option>')+options.map(value=>'<option value="'+esc(value)+'"'+(value===place?' selected':'')+'>'+esc(value)+'</option>').join('')+'</select></label>';
+    }
+    function checkRow(row,state,marks,places,locked,names,packet){
+      const id=Number(row.lead_id),arrived=!!state.get(id)?.arrived,etat=marks.get(id)?.value||'',name=row.nom_complet||'Voyageur',place=places.get(id)||'',notes=notesOf(row),open=noteOpen===id&&notes.length>0;
+      const details=[place||'Point de départ non renseigné',row.chambre].filter(Boolean).join(' · ');
+      // Swiped to the left (2026-12-08): « Ne répond pas », « Abandon » and the departure place. The keyboard reaches them after the row.
+      const actions=locked?[]:[...(isStaff(row)?[]:Object.entries(ETATS).map(([key,label])=>'<button type="button" class="field-swipe-action is-'+key+'" data-field-etat="'+key+'" data-field-lead="'+id+'" aria-pressed="'+(etat===key)+'" aria-label="'+esc(label+' : '+name)+'" title="'+esc(label)+'">'+icon(ETAT_ICONS[key])+'</button>')),placeSelect(row,place,names,packet)];
+      return '<li class="field-presence-row'+(arrived?' is-arrived':'')+(etat==='abandon'?' is-out':'')+'" data-field-row="'+id+'"><div class="field-swipe'+(swipeOpen===id&&actions.length?' is-open':'')+'" style="--field-swipe:'+(actions.length*52)+'px">'
+        +'<div class="field-presence-line"'+(actions.length?' data-field-swipe="'+id+'"':'')+'><button type="button" class="field-check" data-field-check="'+id+'" aria-pressed="'+arrived+'" aria-label="'+esc('Présent : '+name)+'"'+(locked?' disabled':'')+'>'+(arrived?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'</button>'
+        +'<span class="field-row-main"><strong>'+esc(name)+(isStaff(row)?' <span class="badge neutral">Équipe</span>':'')+(ETATS[etat]?' <span class="badge '+(etat==='abandon'?'neutral':'amber')+'">'+esc(ETATS[etat])+'</span>':'')+'</strong><span class="field-row-meta">'+personTag(row)+'<span>'+esc(details)+'</span></span></span>'
+        +(notes.length?'<button type="button" class="icon-button field-note-badge" data-field-note="'+id+'" aria-expanded="'+open+'"'+(open?' aria-controls="field-note-'+id+'"':'')+' aria-label="'+esc('Note : '+name)+'" title="Note">'+icon('comment-dots')+'</button>':'')
+        +call(row.telephone,name)+whatsapp(row.telephone,name)+'</div>'
+        +(actions.length?'<div class="field-swipe-actions" role="group" aria-label="'+esc('Options : '+name)+'">'+actions.join('')+'</div>':'')+'</div>'
+        +(open?'<div class="field-row-note" id="field-note-'+id+'">'+notes.map(([title,text])=>'<p><b>'+esc(title)+'</b>'+esc(text)+'</p>').join('')+'</div>':'')+'</li>';
     }
     /** To check first, then present, then in abandon (#1059): a check moves the row down, as in a checklist. */
-    function checkList(people,state,marks,places,locked){
+    function checkList(people,state,marks,places,locked,names,packet){
       const query=fold(checkQuery.trim()),digits=checkQuery.replace(/\D/g,'');
       const rows=people.filter(row=>{
         const id=Number(row.lead_id);
@@ -296,14 +324,15 @@
       for(const row of rows){const id=Number(row.lead_id);parts[marks.get(id)?.value==='abandon'?2:state.get(id)?.arrived?1:0].push(row);}
       const titles=['À pointer','Présents','Abandons'],order=(a,b)=>isStaff(a)-isStaff(b)||byName(a,b);
       return (parts[0].length?'':'<p class="field-presence-left is-done">'+icon('circle-check')+' Tout le monde est pointé.</p>')
-        +parts.map((list,index)=>list.length?'<section class="field-check-group" aria-labelledby="field-check-'+index+'"><h3 id="field-check-'+index+'">'+esc(titles[index])+' <span>'+list.length+'</span></h3><ul class="field-rows">'+list.sort(order).map(row=>checkRow(row,state,marks,places,locked)).join('')+'</ul></section>':'').join('');
+        +parts.map((list,index)=>list.length?'<section class="field-check-group" aria-labelledby="field-check-'+index+'"><h3 id="field-check-'+index+'">'+esc(titles[index])+' <span>'+list.length+'</span></h3><ul class="field-rows">'+list.sort(order).map(row=>checkRow(row,state,marks,places,locked,names,packet)).join('')+'</ul></section>':'').join('');
     }
     function renderCheckin(entry,failed){
       tripHeader(entry.packet?.edition||{});
       if(!q('[data-field-checkin]')){
         body.innerHTML='<div data-field-fresh></div><div data-field-outbox></div><section class="field-checkin" data-field-checkin aria-label="Présences"><p class="field-presence" data-field-presence-count></p><div class="field-checkin-tools"><label class="field-search">'+icon('magnifying-glass')+'<span class="visually-hidden">Rechercher un voyageur</span><input type="search" data-field-search placeholder="Nom, téléphone ou point de départ" autocomplete="off" enterkeyhint="search"></label>'
-          +'<div class="field-filters" role="group" aria-label="Point de départ" data-field-places hidden></div></div>'
-          +'<p class="field-locked" data-field-locked hidden>'+icon('lock')+' Voyage clôturé : le pointage est fermé.</p><div class="field-check-list" data-field-checkin-list></div><datalist id="field-places" data-field-place-options></datalist></section><div class="field-undo" data-field-undo-bar role="status" aria-live="polite" hidden></div>';
+          // The departure places as tabs (2026-12-08): the highlight slides to the place chosen.
+          +'<div class="field-place-tabs" data-field-places hidden><span class="field-place-indicator" aria-hidden="true"></span><div class="field-place-buttons" role="group" aria-label="Point de départ" data-field-place-buttons></div></div></div>'
+          +'<p class="field-locked" data-field-locked hidden>'+icon('lock')+' Voyage clôturé : le pointage est fermé.</p><div class="field-check-list" data-field-checkin-list></div></section>';
         q('[data-field-search]').value=checkQuery;
       }
       q('[data-field-fresh]').innerHTML=freshness(entry,failed)+changesBlock(entry.changes);
@@ -320,11 +349,12 @@
         if(Math.abs(shift)>1)row.animate([{transform:'translateY('+shift+'px)'},{transform:'translateY(0)'}],{duration:200,easing:'cubic-bezier(0.23, 1, 0.32, 1)'});
       }
     }
-    /** Updates counts, places and rows in place: the search, the focused control and a half-typed place survive a sync. `moved` slides the rows (a tap, not a key). */
+    /** Updates counts, places and rows in place: the search and the focused control survive a sync. `moved` slides the rows (a tap, not a key). */
     function updateCheckin(moved=false){
       const list=q('[data-field-checkin-list]');if(!list)return;
       const packet=packetNow(),people=packet.participants||[],state=presence(people),marks=etatOf(people),places=placesOf(people),locked=closed(packet.edition);
-      if(rowMenu&&!people.some(row=>Number(row.lead_id)===rowMenu))rowMenu=0;
+      if(swipeOpen&&(locked||!people.some(row=>Number(row.lead_id)===swipeOpen)))swipeOpen=0;
+      if(noteOpen&&!people.some(row=>Number(row.lead_id)===noteOpen))noteOpen=0;
       q('[data-field-outbox]').innerHTML=outboxBlock(editionId);q('[data-field-locked]').hidden=!locked;
       const isOut=row=>marks.get(Number(row.lead_id))?.value==='abandon',isIn=row=>!!state.get(Number(row.lead_id))?.arrived;
       const clients=people.filter(row=>!isStaff(row)),team=people.filter(isStaff),out=clients.filter(isOut).length,present=clients.filter(row=>!isOut(row)&&isIn(row)).length;
@@ -333,18 +363,23 @@
       const names=[...new Set([...places.values()].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
       if(placeFilter&&!names.includes(placeFilter))placeFilter='';
       const left=place=>people.filter(row=>(!place||places.get(Number(row.lead_id))===place)&&!isOut(row)&&!isIn(row)).length;
-      const chips=q('[data-field-places]'),chipFocus=chips.contains(document.activeElement)?document.activeElement.dataset.fieldPlaceFilter:null;
-      chips.hidden=names.length<2;
-      chips.innerHTML=names.length<2?'':['',...names].map(place=>'<button type="button" class="chip" data-field-place-filter="'+esc(place)+'" aria-pressed="'+(place===placeFilter)+'">'+esc(place||'Tous')+' <span>'+left(place)+'<span class="visually-hidden"> à pointer</span></span></button>').join('');
-      if(chipFocus!=null)[...chips.querySelectorAll('[data-field-place-filter]')].find(chip=>chip.dataset.fieldPlaceFilter===chipFocus)?.focus({preventScroll:true});
-      q('[data-field-place-options]').innerHTML=[...new Set([...(packet.edition?.departs_proposes||[]),...names].map(value=>String(value||'').trim()).filter(Boolean))].map(value=>'<option value="'+esc(value)+'"></option>').join('');
-      const active=list.contains(document.activeElement)?document.activeElement:null;
-      const focus=!active?'':active.dataset.fieldCheck?'[data-field-check="'+active.dataset.fieldCheck+'"]':active.dataset.fieldRowMenu?'[data-field-row-menu="'+active.dataset.fieldRowMenu+'"]':active.dataset.fieldEtat?'[data-field-etat="'+active.dataset.fieldEtat+'"][data-field-lead="'+active.dataset.fieldLead+'"]':active.name==='ville'?'[data-field-place-form] [name="ville"]':'';
-      let caret=null;if(active?.name==='ville')try{caret=[active.selectionStart,active.selectionEnd];}catch{}
+      const tabs=q('[data-field-places]'),buttons=q('[data-field-place-buttons]'),chipFocus=buttons.contains(document.activeElement)?document.activeElement.dataset.fieldPlaceFilter:null;
+      tabs.hidden=names.length<2;
+      keep(buttons,names.length<2?'':['',...names].map(place=>'<button type="button" data-field-place-filter="'+esc(place)+'" aria-pressed="'+(place===placeFilter)+'">'+esc(place||'Tous')+' <span>'+left(place)+'<span class="visually-hidden"> à pointer</span></span></button>').join(''));
+      if(chipFocus!=null)[...buttons.querySelectorAll('[data-field-place-filter]')].find(chip=>chip.dataset.fieldPlaceFilter===chipFocus)?.focus({preventScroll:true});
+      placeIndicator();
+      const active=list.contains(document.activeElement)?document.activeElement:null,data=active?.dataset||{};
+      const focus=!active?'':data.fieldCheck?'[data-field-check="'+data.fieldCheck+'"]':data.fieldEtat?'[data-field-etat="'+data.fieldEtat+'"][data-field-lead="'+data.fieldLead+'"]':data.fieldPlaceSelect?'[data-field-place-select="'+data.fieldPlaceSelect+'"]':data.fieldNote?'[data-field-note="'+data.fieldNote+'"]':'';
       const before=moved?rowTops(list):null;
-      list.innerHTML=people.length?checkList(people,state,marks,places,locked):empty('users','Aucun voyageur','');
-      if(focus){const node=q(focus);node?.focus({preventScroll:true});if(node&&caret)try{node.setSelectionRange(...caret);}catch{}}
+      list.innerHTML=people.length?checkList(people,state,marks,places,locked,names,packet):empty('users','Aucun voyageur','');
+      if(focus)q(focus)?.focus({preventScroll:true});
       if(before)slide(list,before);
+    }
+    /** The departure places as tabs (2026-12-08): the indicator slides under the place chosen, as the CRM's segmented controls. */
+    function placeIndicator(){
+      const group=q('[data-field-places]'),selected=group?.querySelector('[aria-pressed="true"]'),indicator=group?.querySelector('.field-place-indicator');
+      if(!selected||!indicator||group.hidden)return;
+      indicator.style.width=selected.offsetWidth+'px';indicator.style.transform='translateX('+selected.offsetLeft+'px)';
     }
     /** Present or not (#831); present also clears « Ne répond pas » and « Abandon »: the traveller came (#1059). */
     function toggleArrival(id,moved){
@@ -357,45 +392,52 @@
       try{sync.recordAll(editionId,entries);}catch(error){notice(error.message);return;}
       updateCheckin(moved);
       if(document.activeElement?.dataset?.fieldCheck===String(id)&&next)q('[data-field-check="'+next+'"]')?.focus({preventScroll:true});
-      offerUndo(id,arrived,person.nom_complet||'Voyageur','check_depart',arrived?was:'');
+      toast((arrived?'Présent : ':'Présence retirée : ')+(person.nom_complet||'Voyageur'),{glyph:arrived?'circle-check':'rotate-left',undo:()=>{
+        const back=[{type:'check_depart',payload:{lead_id:id,value:!arrived}}];
+        // Undoing « présent » also brings back the mark it cleared (#1059).
+        if(arrived&&ETATS[was])back.push({type:'etat',payload:{lead_id:id,value:was}});
+        if(record(back))toast('Pointage annulé.',{glyph:'rotate-left'});
+      }});
     }
     /** « Ne répond pas » or « Abandon », or no mark when the same one is tapped again; abandon also takes the traveller off the present (#1059). */
     function setEtat(id,value,moved){
       const packet=packetNow(),people=packet.participants||[],person=people.find(row=>Number(row.lead_id)===id);
       if(!person||isStaff(person)||closed(packet.edition)||!ETATS[value])return;
-      const next=(etatOf(people).get(id)?.value||'')===value?'':value,entries=[{type:'etat',payload:{lead_id:id,value:next}}];
-      if(next==='abandon'&&presence(people).get(id)?.arrived)entries.push({type:'check_depart',payload:{lead_id:id,value:false}});
+      const was=etatOf(people).get(id)?.value||'',here=!!presence(people).get(id)?.arrived,next=was===value?'':value,entries=[{type:'etat',payload:{lead_id:id,value:next}}];
+      if(next==='abandon'&&here)entries.push({type:'check_depart',payload:{lead_id:id,value:false}});
+      const keyboard=!!document.activeElement?.closest?.('.field-swipe-actions');
       try{sync.recordAll(editionId,entries);}catch(error){notice(error.message);return;}
+      // The focus leaves the options first: put back on them by the repaint, it would open the row again.
+      swipeOpen=0;if(keyboard)q('[data-field-check="'+id+'"]')?.focus({preventScroll:true});
       updateCheckin(moved);
-      cashStatus((next?ETATS[next]+' : ':'Plus de marque : ')+(person.nom_complet||'Voyageur')+'.');
+      toast((next?ETATS[next]+' : ':'Plus de marque : ')+(person.nom_complet||'Voyageur'),{glyph:next?ETAT_ICONS[next]:'rotate-left',undo:()=>{
+        const back=[{type:'etat',payload:{lead_id:id,value:was}}];
+        if(next==='abandon'&&here)back.push({type:'check_depart',payload:{lead_id:id,value:true}});
+        if(record(back))toast('Marque annulée.',{glyph:'rotate-left'});
+      }});
     }
-    function submitPlace(form){
-      const id=Number(form.dataset.fieldPlaceForm),packet=packetNow(),people=packet.participants||[],person=people.find(row=>Number(row.lead_id)===id),input=form.elements.ville,error=form.parentElement?.querySelector('[data-field-place-error]');
+    /** A departure place picked from the edition's places (2026-12-08); the row closes and the choice can be undone. */
+    function changePlace(id,raw){
+      const packet=packetNow(),people=packet.participants||[],person=people.find(row=>Number(row.lead_id)===id);
       if(!person||closed(packet.edition))return;
-      const value=input.value.replace(/\s+/g,' ').trim();
-      if(!value||value.length>100){if(error){error.textContent='Indiquez le point de départ, par exemple Casablanca.';error.hidden=false;}input.setAttribute('aria-invalid','true');input.focus();return;}
-      if(value!==(placesOf(people).get(id)||'')){try{sync.record(editionId,'ville_depart',{lead_id:id,value});}catch(failure){if(error){error.textContent=failure.message;error.hidden=false;}return;}}
-      rowMenu=0;placeDraft={id:0,value:''};
-      updateCheckin();q('[data-field-row-menu="'+id+'"]')?.focus({preventScroll:true});
-      cashStatus('Point de départ de '+(person.nom_complet||'Voyageur')+' : '+value+'.');
-    }
-    function offerUndo(id,arrived,name,type='check_depart',was=''){
-      const bar=q('[data-field-undo-bar]');if(!bar)return;clearTimeout(undoTimer);clearTimeout(cashTimer);
-      const text=type==='check_call'?(arrived?'Appel noté : ':'Appel retiré : '):(arrived?'Présent : ':'Présence retirée : ');
-      bar.innerHTML='<span>'+icon(arrived?'circle-check':'rotate-left')+' '+esc(text+name)+'</span><button type="button" class="text-button" data-field-undo="'+id+'" data-field-undo-type="'+type+'" data-field-value="'+(arrived?'0':'1')+'" data-field-was="'+esc(was)+'">Annuler</button>';
-      bar.hidden=false;undoTimer=setTimeout(()=>{bar.hidden=true;bar.replaceChildren();},6000);
+      const was=placesOf(people).get(id)||'',value=String(raw||'').replace(/\s+/g,' ').trim(),name=person.nom_complet||'Voyageur';
+      if(!value||value.length>100||value===was)return;
+      try{sync.record(editionId,'ville_depart',{lead_id:id,value});}catch(error){notice(error.message);updateCheckin();return;}
+      swipeOpen=0;q('[data-field-check="'+id+'"]')?.focus({preventScroll:true});updateCheckin();
+      // The server needs a place: one that had none cannot go back to none.
+      toast('Point de départ de '+name+' : '+value+'.',{glyph:'location-dot',undo:was?()=>{if(record([{type:'ville_depart',payload:{lead_id:id,value:was}}]))toast('Point de départ rétabli : '+was+'.',{glyph:'rotate-left'});}:null});
     }
     const linePrice=(row,label='')=>Number(row.prix_negocie)>0?'<span class="field-money">'+esc(label+money(row.prix_negocie)+(row.unite_prix?' '+row.unite_prix:''))+'</span>':'';
-    /** What is left to pay the driver on a transport line, as the server computed it from what the office already paid (#511). */
-    function driverDue(row){
-      if(row.role!=='transport'||row.reste_a_payer==null)return '';
+    /** What is left to pay a provider line, as the server computed it from what the office already paid (#511; the hotel and the guide since 2026-12-08). */
+    function providerDue(row){
+      if(row.reste_a_payer==null)return '';
       const left=Number(row.reste_a_payer),paid=Number(row.deja_paye||0);
-      if(left>0)return '<span class="field-money"><b class="is-due">'+esc('Reste à payer au chauffeur : '+money(left))+'</b>'+(paid>0?esc(' · déjà payé '+money(paid)):'')+'</span>';
+      if(left>0)return '<span class="field-money"><b class="is-due">'+esc((row.role==='transport'?'Reste à payer au chauffeur : ':'Reste à payer : ')+money(left))+'</b>'+(paid>0?esc(' · déjà payé '+money(paid)):'')+'</span>';
       return paid>0?'<span class="field-money"><b class="is-settled">'+icon('circle-check')+' Déjà réglé</b></span>':'';
     }
     function providers(rows){
       if(!rows.length)return '<p class="field-none">Aucun prestataire engagé.</p>';
-      return '<ul class="field-rows">'+rows.map(row=>'<li><span class="field-row-main"><strong>'+esc(row.nom)+'</strong><span>'+esc([ROLES[row.role]||row.role,row.contact].filter(Boolean).join(' · '))+'</span>'+linePrice(row)+driverDue(row)+'</span>'+maps(row.lien_maps,row.nom)+call(row.telephone,row.nom)+'</li>').join('')+'</ul>';
+      return '<ul class="field-rows">'+rows.map(row=>'<li><span class="field-row-main"><strong>'+esc(row.nom)+'</strong><span>'+esc([ROLES[row.role]||row.role,row.contact].filter(Boolean).join(' · '))+'</span>'+linePrice(row)+providerDue(row)+'</span>'+maps(row.lien_maps,row.nom)+call(row.telephone,row.nom)+'</li>').join('')+'</ul>';
     }
 
     // ── Calls before the trip (#836) ───────────────────────────────────────
@@ -414,65 +456,41 @@
       for(const row of sync.pending(editionId))if(row.state==='pending'&&row.type==='check_appel'){const firm=firms.get(String(row.payload?.role)+':'+Number(row.payload?.prestataire_id));if(firm){firm.done=!!row.payload.value;firm.waiting=true;}}
       return [...firms.values()];
     }
-    // ── Préparation (#836, #1057): the kit, the calls before the trip and the welcome message ──
+    // ── Préparation (#836, #1057): the kit, the provider calls and the welcome message ──
     function renderPreparation(entry,failed){
       tripHeader(entry.packet?.edition||{});
       if(!q('[data-field-prep]')){
+        // The client calls left this tab on 2026-12-08; the welcome message is written per destination.
         body.innerHTML='<div data-field-fresh></div><div data-field-outbox></div><section class="field-checkin" data-field-prep aria-label="Préparation"><p class="field-locked" data-field-prep-locked hidden>'+icon('lock')+' Voyage clôturé : la préparation est fermée.</p>'
           +'<section class="field-check-group" aria-labelledby="field-prep-kit"><h3 id="field-prep-kit" tabindex="-1">'+icon('suitcase-medical')+' Matériel à emporter <span data-field-kit-count></span></h3><div data-field-kit-list></div></section>'
           +'<section class="field-check-group" aria-labelledby="field-prep-providers"><h3 id="field-prep-providers" tabindex="-1">'+icon('handshake')+' Appels prestataires <span data-field-appel-count></span></h3><div data-field-appel-list></div></section>'
-          +'<section class="field-check-group" aria-labelledby="field-prep-clients"><h3 id="field-prep-clients" tabindex="-1">'+icon('users')+' Appels clients <span data-field-call-count></span></h3>'
-          +'<div class="field-filters" role="group" aria-label="Clients affichés">'+CALL_FILTERS.map(([key,label])=>'<button type="button" class="chip" data-field-call-filter="'+key+'" aria-pressed="false">'+esc(label)+' <span data-field-count></span></button>').join('')+'</div><div data-field-call-list></div></section>'
           +'<section class="field-check-group" aria-labelledby="field-prep-welcome"><h3 id="field-prep-welcome">'+icon('comment-dots')+' Message de bienvenue</h3><div data-field-welcome></div></section>'
-          +'</section><div class="field-undo" data-field-undo-bar role="status" aria-live="polite" hidden></div>';
+          +'</section>';
       }
       q('[data-field-fresh]').innerHTML=freshness(entry,failed)+changesBlock(entry.changes);
       updatePreparation();
-    }
-    function callRow(row,state,locked){
-      const id=Number(row.lead_id),mark=state.get(id)||{},done=!!mark.arrived,name=row.nom_complet||'Client',details=[row.telephone,row.ville_depart].filter(Boolean).join(' · ');
-      return '<li class="field-check-row"><button type="button" class="field-check" data-field-call="'+id+'" aria-pressed="'+done+'" aria-label="'+esc('Client appelé : '+name)+'"'+(locked?' disabled':'')+'>'+(done?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'</button>'
-        +'<span class="field-row-main"><strong>'+esc(name)+'</strong><span>'+esc(details||'Pas de téléphone')+'</span>'+(mark.waiting?'<span class="field-check-wait">'+icon('clock')+' En attente d’envoi</span>':'')+'</span>'
-        +call(row.telephone,name)+whatsapp(row.telephone,name)+'</li>';
     }
     function firmRow(firm,locked){
       const several=firm.lines.length>1;
       return '<li class="field-check-row"><button type="button" class="field-check" data-field-appel="'+esc(firm.key)+'" aria-pressed="'+firm.done+'" aria-label="'+esc('Prestataire appelé : '+firm.nom)+'"'+(firm.id&&!locked?'':' disabled')+'>'+(firm.done?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'</button>'
         +'<span class="field-row-main"><strong>'+esc(firm.nom)+'</strong><span>'+esc([ROLES[firm.role]||firm.role,firm.contact].filter(Boolean).join(' · '))+'</span>'
-        +firm.lines.map((row,index)=>linePrice(row,several?'Ligne '+(index+1)+' : ':'')+driverDue(row)).join('')
-        +(firm.waiting?'<span class="field-check-wait">'+icon('clock')+' En attente d’envoi</span>':'')+'</span>'
+        +firm.lines.map((row,index)=>linePrice(row,several?'Ligne '+(index+1)+' : ':'')+providerDue(row)).join('')+'</span>'
         +maps(firm.lien_maps,firm.nom)+call(firm.telephone,firm.nom)+'</li>';
     }
     /** Updates the kit, the calls and the welcome message in place, so the focused row keeps its focus. */
     function updatePreparation(){
-      const list=q('[data-field-call-list]');if(!list)return;
-      const packet=packetNow(),clients=clientsOf(packet),state=presence(clients,'check_call'),firms=providerCalls(packet),locked=closed(packet.edition),kit=kitState(packet);
-      const done=clients.filter(row=>state.get(Number(row.lead_id))?.arrived).length,counts={todo:clients.length-done,done,all:clients.length};
+      const list=q('[data-field-kit-list]');if(!list)return;
+      const packet=packetNow(),firms=providerCalls(packet),locked=closed(packet.edition),kit=kitState(packet);
       q('[data-field-outbox]').innerHTML=outboxBlock(editionId);q('[data-field-prep-locked]').hidden=!locked;
-      for(const chip of host.querySelectorAll('[data-field-call-filter]')){chip.setAttribute('aria-pressed',String(chip.dataset.fieldCallFilter===callFilter));chip.querySelector('[data-field-count]').textContent=counts[chip.dataset.fieldCallFilter];}
-      q('[data-field-call-count]').textContent=done+' / '+clients.length;
       q('[data-field-appel-count]').textContent=firms.filter(firm=>firm.done).length+' / '+firms.length;
       q('[data-field-kit-count]').textContent=kit.length?kit.filter(item=>item.done).length+' / '+kit.length:'';
-      const active=host.contains(document.activeElement)?document.activeElement.dataset:{},focused=active.fieldCall?'[data-field-call="'+active.fieldCall+'"]':active.fieldAppel?'[data-field-appel="'+active.fieldAppel+'"]':active.fieldKit?'[data-field-kit="'+active.fieldKit+'"]':'';
-      const rows=clients.filter(row=>callFilter==='all'||(callFilter==='done')===!!state.get(Number(row.lead_id))?.arrived).sort(byName);
-      list.innerHTML=rows.length?'<ul class="field-rows">'+rows.map(row=>callRow(row,state,locked)).join('')+'</ul>':'<p class="field-none">'+(!clients.length?'Aucun client.':callFilter==='todo'?icon('circle-check')+' Tous les clients ont été appelés.':'Aucun client appelé pour l’instant.')+'</p>';
+      const active=host.contains(document.activeElement)?document.activeElement.dataset:{},focused=active.fieldAppel?'[data-field-appel="'+active.fieldAppel+'"]':active.fieldKit?'[data-field-kit="'+active.fieldKit+'"]':'';
       q('[data-field-appel-list]').innerHTML=firms.length?'<ul class="field-rows">'+firms.map(firm=>firmRow(firm,locked)).join('')+'</ul>':'<p class="field-none">Aucun prestataire engagé.</p>';
       // The kit (#1057): one tap per item, as the consignes of the programme.
-      q('[data-field-kit-list]').innerHTML=kit.length?'<ul class="field-consignes field-kit">'+kit.map(item=>'<li><button type="button" class="field-consigne'+(item.done?' is-done':'')+'" data-field-kit="'+esc(item.id)+'" aria-pressed="'+item.done+'"'+(locked?' disabled':'')+'>'+(item.done?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'<span class="field-consigne-text">'+esc(item.texte)+(item.waiting?'<small>'+icon('clock')+' En attente d’envoi</small>':'')+'</span></button></li>').join('')+'</ul>'
+      list.innerHTML=kit.length?'<ul class="field-consignes field-kit">'+kit.map(item=>'<li><button type="button" class="field-consigne'+(item.done?' is-done':'')+'" data-field-kit="'+esc(item.id)+'" aria-pressed="'+item.done+'"'+(locked?' disabled':'')+'>'+(item.done?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'<span class="field-consigne-text">'+esc(item.texte)+'</span></button></li>').join('')+'</ul>'
         :'<p class="field-none">'+(packet.preparation?'Aucun matériel listé pour ce voyage.':'Actualisez ce voyage avec du réseau pour voir le matériel.')+'</p>';
       keep(q('[data-field-welcome]'),welcomeBlock(packet));
       if(focused)q(focused)?.focus({preventScroll:true});
-    }
-    function toggleCall(id){
-      const packet=packetNow(),clients=clientsOf(packet),person=clients.find(row=>Number(row.lead_id)===id);
-      if(!person||closed(packet.edition))return;
-      const before=[...host.querySelectorAll('[data-field-call]')],index=before.findIndex(button=>Number(button.dataset.fieldCall)===id),done=!presence(clients,'check_call').get(id)?.arrived;
-      try{sync.record(editionId,'check_call',{lead_id:id,value:done});}catch(error){notice(error.message);return;}
-      updatePreparation();
-      // The row may leave the current filter: focus moves to the row that took its place.
-      const after=[...host.querySelectorAll('[data-field-call]')];
-      (q('[data-field-call="'+id+'"]')||after[Math.min(Math.max(index,0),after.length-1)]||q('#field-prep-clients'))?.focus({preventScroll:true});
-      offerUndo(id,done,person.nom_complet||'Client','check_call');
     }
     function toggleFirm(key){
       const packet=packetNow(),firm=providerCalls(packet).find(row=>row.key===key);
@@ -515,7 +533,7 @@
         try{done=document.execCommand('copy');}catch{}
         area.remove();q('[data-field-welcome-copy]')?.focus({preventScroll:true});
       }
-      if(!destroyed&&view==='preparation')cashStatus(done?'Message copié.':'Copie impossible : sélectionnez le texte du message.');
+      if(!destroyed&&view==='preparation')toast(done?'Message copié.':'Copie impossible : sélectionnez le texte du message.',{glyph:done?'copy':'triangle-exclamation'});
     }
     // ── Closure (#837, #1063) ──────────────────────────────────────────────
     const SENT={soumis:'Clôture envoyée au bureau',valide:'Validé par le bureau',cloture:'Voyage clôturé'};
@@ -527,8 +545,10 @@
       document.documentElement.classList.toggle('field-mode',inTrip);
       q('[data-field-tabs]').hidden=!inTrip;q('[data-field-fab]').hidden=!inTrip||view==='expenses'||view==='bilan';q('[data-field-close-open]').hidden=!inTrip;
       if(!inTrip)return;
-      const active=TAB_OF[view]||'';if(active)lastTab=active;
+      const active=TAB_OF[view]||'',index=TABS.findIndex(([key])=>key===active),bar=q('[data-field-tabs]');if(active)lastTab=active;
       for(const tab of host.querySelectorAll('[data-field-tab]')){if(tab.dataset.fieldTab===active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');}
+      // The highlight slides to the tab opened, as the CRM's segmented controls (2026-12-08).
+      bar.style.setProperty('--field-tab',String(Math.max(index,0)));bar.classList.toggle('has-current',index>=0);
       closeButton();
     }
     /** Who still blocks the closure: clients neither present nor in abandon, and clients not in abandon who still owe (#1063). */
@@ -542,8 +562,9 @@
     function closeButton(){
       const button=q('[data-field-close-open]');if(!button||button.hidden)return;
       const packet=packetNow(),statut=packet.edition?.statut,state=closureState(packet),open=!!SENT[statut]||state.ready;
+      const label={soumis:'Clôture envoyée',valide:'Validé par le bureau',cloture:'Voyage clôturé'}[statut]||'Clôturer le voyage';
       button.setAttribute('aria-disabled',String(!open));button.classList.toggle('is-ready',state.ready&&!SENT[statut]);
-      q('[data-field-close-label]').textContent={soumis:'Clôture envoyée',valide:'Validé',cloture:'Clôturé'}[statut]||'Clôturer';
+      button.setAttribute('aria-label',label);button.title=label;
       if(view==='bilan')button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
     }
     /** Where the closure stands: sent, validated or closed by the office, with when. */
@@ -558,19 +579,31 @@
       closureSeeded=editionId;closureDraft.clear();closureNote=String(packet.bilan?.commentaire||'');
       for(const row of packet.bilan?.confirmations||[])closureDraft.set(String(row.engage_id),{montant:String(row.montant).replace('.',','),commentaire:String(row.commentaire||'')});
     }
+    /** Travellers present: neither in abandon nor still to check. */
+    function presentCount(packet){
+      const clients=clientsOf(packet),here=presence(clients),marks=etatOf(clients);
+      return clients.filter(row=>marks.get(Number(row.lead_id))?.value!=='abandon'&&here.get(Number(row.lead_id))?.arrived).length;
+    }
+    /**
+     * What is left to pay a provider line on site: the server's balance (#511, 2026-12-08), else its price per person
+     * × the travellers present, less what the office already paid; null when it cannot be known.
+     */
+    function lineDue(line,present){
+      if(line.reste_a_payer!=null)return cents(line.reste_a_payer);
+      const price=Number(line.prix_negocie||0),paid=Number(line.deja_paye||0);if(!(price>0))return null;
+      return Math.max(0,cents((/personne/i.test(String(line.unite_prix||''))?price*present:price)-paid));
+    }
     /** Each provider line of the trip (#1063): what was agreed, what the expenses already say, and what the accompagnateur enters. */
     function closureLines(packet){
-      const charges=expenseRows(packet).filter(row=>!row.annule),clients=clientsOf(packet),here=presence(clients),marks=etatOf(clients);
-      const present=clients.filter(row=>marks.get(Number(row.lead_id))?.value!=='abandon'&&here.get(Number(row.lead_id))?.arrived).length;
+      const charges=expenseRows(packet).filter(row=>!row.annule),present=presentCount(packet);
       return (packet.prestataires||[]).map(line=>{
         const key=String(line.engage_id),noted=cents(charges.filter(row=>String(row.engage_id||'')===key).reduce((sum,row)=>sum+Number(row.montant||0),0));
-        const price=Number(line.prix_negocie||0),perPerson=/personne/i.test(String(line.unite_prix||''));
-        const expected=line.role==='transport'&&line.reste_a_payer!=null?cents(line.reste_a_payer):price>0?cents(perPerson?price*present:price):null;
-        return {line,key,noted,expected,perPerson,present,draft:closureDraft.get(key)||{montant:noted>0?String(noted).replace('.',','):'',commentaire:''}};
+        const perPerson=/personne/i.test(String(line.unite_prix||''));
+        return {line,key,noted,expected:lineDue(line,present),perPerson,present,draft:closureDraft.get(key)||{montant:noted>0?String(noted).replace('.',','):'',commentaire:''}};
       });
     }
     function closureLine({line,key,noted,expected,perPerson,present,draft}){
-      const agreed=line.role==='transport'&&line.reste_a_payer!=null?'reste à payer au chauffeur '+money(line.reste_a_payer):Number(line.prix_negocie)>0?money(line.prix_negocie)+(line.unite_prix?' '+line.unite_prix:'')+(perPerson?' × '+plural(present,'présent','présents'):''):'';
+      const agreed=line.reste_a_payer!=null?(line.role==='transport'?'reste à payer au chauffeur ':'reste à payer ')+money(line.reste_a_payer):Number(line.prix_negocie)>0?money(line.prix_negocie)+(line.unite_prix?' '+line.unite_prix:'')+(perPerson?' × '+plural(present,'présent','présents'):''):'';
       return '<li class="field-closure-line"><span class="field-row-main"><strong>'+esc(line.nom)+'</strong><span>'+esc([ROLES[line.role]||line.role,agreed].filter(Boolean).join(' · '))+'</span>'+(noted>0?'<span>'+icon('receipt')+' '+esc('Déjà noté en dépenses : '+money(noted))+'</span>':'')+'</span>'
         +'<div class="field-closure-inputs"><label class="field">Payé sur place (MAD)<input type="text" inputmode="decimal" autocomplete="off" data-field-closure-amount="'+esc(key)+'" value="'+esc(draft.montant)+'"></label>'
         +(expected!=null?'<button type="button" class="chip field-fill" data-field-closure-fill="'+esc(key)+'" data-amount="'+expected+'">'+esc('Prévu : '+money(expected))+'</button>':'')
@@ -741,11 +774,10 @@
     const packetNow=()=>(sync.cached(editionId)||shownEntry)?.packet||{};
     const clientsOf=packet=>(packet.participants||[]).filter(row=>!isStaff(row));
     const personOf=packet=>(packet.participants||[]).find(row=>Number(row.lead_id)===clientId);
-    const waitingCash=id=>sync.pending(editionId).filter(row=>row.state==='pending'&&row.type==='encaissement'&&Number(row.payload?.lead_id)===Number(id)).length;
     /** A client's payments: the trip as downloaded, then this device's entries still waiting (cancellations applied), newest first. */
     function cashRows(person){
       const rows=(person.encaissements||[]).map(row=>({...row})),waiting=sync.pending(editionId).filter(row=>row.state==='pending');
-      for(const row of waiting)if(row.type==='encaissement'&&Number(row.payload?.lead_id)===Number(person.lead_id))rows.push({id:row.uuid,source:'terrain',type:row.payload.type||'reliquat',montant:Number(row.payload.montant),mode:row.payload.mode||'espece',note:row.payload.note||null,recorded_at:row.recorded_at,annule:false,raison_annulation:null,waiting:true});
+      for(const row of waiting)if(row.type==='encaissement'&&Number(row.payload?.lead_id)===Number(person.lead_id))rows.push({id:row.uuid,source:'terrain',type:row.payload.type||'reliquat',montant:Number(row.payload.montant),mode:row.payload.mode||'espece',compte:row.payload.compte||null,note:row.payload.note||null,recorded_at:row.recorded_at,annule:false,raison_annulation:null,waiting:true});
       for(const row of waiting)if(row.type==='annulation'){const target=rows.find(item=>item.id===String(row.payload?.target_uuid||''));if(target&&!target.annule)Object.assign(target,{annule:true,raison_annulation:row.payload.raison||null,cancelWaiting:true});}
       const time=row=>Date.parse(row.recorded_at||'')||0;
       return rows.sort((a,b)=>time(b)-time(a));
@@ -776,28 +808,42 @@
     /** Who still owes first, then who paid everything (#1062); the search and the focused row survive a sync. */
     function updatePayments(){
       const list=q('[data-field-cash-list]');if(!list)return;
-      const packet=packetNow(),clients=clientsOf(packet),dues=balancesOf(packet),marks=etatOf(clients),query=fold(cashQuery.trim()),digits=cashQuery.replace(/\D/g,'');
+      const packet=packetNow(),clients=clientsOf(packet),dues=balancesOf(packet),marks=etatOf(clients),locked=closed(packet.edition),query=fold(cashQuery.trim()),digits=cashQuery.replace(/\D/g,'');
       q('[data-field-outbox]').innerHTML=outboxBlock(editionId);
       const owed=row=>dues.get(Number(row.lead_id)).total,owing=clients.filter(row=>owed(row)>0),left=cents(owing.reduce((sum,row)=>sum+owed(row),0));
       q('[data-field-cash-total]').innerHTML=owing.length?'<strong>'+esc(money(left))+'</strong> à encaisser · '+esc(plural(owing.length,'voyageur','voyageurs')):icon('circle-check')+' Tout le monde a tout payé.';
       const match=row=>!query||fold(row.nom_complet).includes(query)||digits.length>=3&&String(row.telephone||'').replace(/\D/g,'').includes(digits);
       const line=person=>{
-        const id=Number(person.lead_id),value=dues.get(id),waiting=waitingCash(id),out=marks.get(id)?.value==='abandon';
+        const id=Number(person.lead_id),value=dues.get(id),out=marks.get(id)?.value==='abandon',name=person.nom_complet||'Voyageur';
         const detail=value.total>0?'<b class="is-due">Reste '+esc(money(value.total))+'</b>'+(value.trip>0&&value.activities>0?esc(' · voyage '+money(value.trip)+' · activités '+money(value.activities)):value.activities>0?' · activités':''):value.total<0?'<b>Payé en trop '+esc(money(-value.total))+'</b>':'<b class="is-settled">'+icon('circle-check')+' Tout payé</b>';
-        return '<li><button type="button" class="field-row-open" data-field-client="'+id+'"><span class="field-row-main"><strong>'+esc(person.nom_complet)+(out?' <span class="badge neutral">Abandon</span>':'')+'</strong><span class="field-money">'+detail+'</span>'+(waiting?'<span class="field-check-wait">'+icon('clock')+' '+esc(plural(waiting,'encaissement en attente d’envoi','encaissements en attente d’envoi'))+'</span>':'')+'</span>'+icon('chevron-right')+'</button>'+call(person.telephone,person.nom_complet)+'</li>';
+        // A WhatsApp reminder and « Tout payé » in one tap, without opening the traveller (2026-12-08).
+        const actions=value.total>0?whatsappReminder(person,value.total,packet)+(locked||out?'':'<button type="button" class="icon-button field-paid-all" data-field-paid-all="'+id+'" aria-label="'+esc('Tout payé en espèces : '+name+' ('+money(value.total)+')')+'" title="Tout payé">'+icon('check-double')+'</button>'):call(person.telephone,name);
+        return '<li><button type="button" class="field-row-open" data-field-client="'+id+'"><span class="field-row-main"><strong>'+esc(name)+(out?' <span class="badge neutral">Abandon</span>':'')+'</strong><span class="field-money">'+detail+'</span></span>'+icon('chevron-right')+'</button>'+actions+'</li>';
       };
       const section=(key,title,rows)=>rows.length?'<section class="field-check-group" aria-labelledby="field-cash-'+key+'"><h3 id="field-cash-'+key+'">'+esc(title)+' <span>'+rows.length+'</span></h3><ul class="field-rows">'+rows.sort(byName).map(line).join('')+'</ul></section>':'';
       const due=clients.filter(row=>match(row)&&owed(row)>0),paid=clients.filter(row=>match(row)&&!(owed(row)>0));
-      const focused=list.contains(document.activeElement)?document.activeElement.dataset.fieldClient:'';
+      const active=list.contains(document.activeElement)?document.activeElement.dataset:{},focused=active.fieldClient?'[data-field-client="'+active.fieldClient+'"]':active.fieldPaidAll?'[data-field-client="'+active.fieldPaidAll+'"]':'';
       list.innerHTML=due.length||paid.length?section('due','À encaisser',due)+section('paid','Tout payé',paid):query?empty('magnifying-glass','Aucun voyageur trouvé','Aucun résultat pour « '+cashQuery.trim()+' ».'):empty('users','Aucun voyageur','');
-      if(focused)q('[data-field-client="'+focused+'"]')?.focus({preventScroll:true});
+      if(focused)q(focused)?.focus({preventScroll:true});
+    }
+    /** The traveller's WhatsApp with a reminder of what is left to pay, in French. */
+    function whatsappReminder(person,amount,packet){
+      const href=whatsappHref(person.telephone);if(!href)return '';
+      const first=String(person.nom_complet||'').trim().split(/\s+/)[0]||'',edition=packet.edition||{},trip=edition.destination_court||edition.destination||'';
+      const text='Bonjour'+(first?' '+first:'')+', il reste '+money(amount)+' à régler pour votre voyage'+(trip?' '+trip:'')+'. Vous pouvez le régler auprès de votre accompagnateur. Merci !';
+      return '<a class="icon-button whatsapp-action" href="'+esc(href+'?text='+encodeURIComponent(text))+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('Rappel WhatsApp : '+(person.nom_complet||'Voyageur'))+' (nouvel onglet)" title="Rappel WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></a>';
     }
     const choice=(name,legend,values,labels,checked)=>'<fieldset class="field-choice"><legend>'+legend+'</legend><div>'+values.map(value=>'<label class="field-option"><input type="radio" name="'+name+'" value="'+value+'"'+(value===checked?' checked':'')+'><span>'+esc(labels[value])+'</span></label>').join('')+'</div></fieldset>';
-    function cashForm(){
+    /** The office's payment destinations a transfer can go to (2026-12-08), as for a lead's payments. */
+    const accountsOf=packet=>(Array.isArray(packet.comptes)?packet.comptes:[]).filter(row=>safeId(row?.id)&&String(row?.nom||'').trim());
+    const accountName=id=>String(accountsOf(packetNow()).find(row=>row.id===id)?.nom||id||'');
+    /** The amount only (2026-12-08): cash or a transfer with its destination; the trip is paid first, then the activities. */
+    function cashForm(accounts){
       return '<form class="field-cash-form" data-field-cash novalidate><label class="field">Montant (MAD)<input name="montant" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" required aria-describedby="field-cash-error"></label>'
-        +'<div class="field-fills" role="group" aria-label="Montants dus" data-field-fills></div>'
-        +choice('type','Type',FIELD_TYPES,CASH_TYPES,'reliquat')+'<p class="field-hint">Encaissez en plusieurs fois si besoin. « Activité » réduit le reste des activités, « Extra » aucun reste.</p>'
+        +'<div class="field-fills" role="group" aria-label="Montant dû" data-field-fills></div>'
         +choice('mode','Mode de paiement',FIELD_MODES,CASH_MODES,'espece')
+        +(accounts.length?'<label class="field" data-field-account hidden>Destinataire<select name="compte"><option value="">Choisir le destinataire</option>'+accounts.map(row=>'<option value="'+esc(row.id)+'">'+esc(row.nom)+'</option>').join('')+'</select></label>':'')
+        +'<p class="field-hint">Le reste du voyage est réglé d’abord, puis les activités.</p>'
         +'<label class="field">Note (facultatif)<input name="note" type="text" maxlength="300" autocomplete="off"></label>'
         +'<p class="field-cash-error" id="field-cash-error" role="alert" hidden></p>'
         +'<button type="submit" class="button primary full">'+icon('check')+' Enregistrer l’encaissement</button></form>';
@@ -818,12 +864,11 @@
       else if(cancel)node.querySelector('[data-field-cancel="'+cancel+'"]')?.focus({preventScroll:true});
     }
     function paymentRow(row,locked){
-      const office=row.source!=='terrain',meta=[CASH_TYPES[row.type]||row.type,CASH_MODES[row.mode]||row.mode,office?'Bureau':'Terrain',row.recorded_at?stamp(row.recorded_at):''].filter(Boolean).join(' · ');
+      const office=row.source!=='terrain',mode=CASH_MODES[row.mode]||row.mode,meta=[CASH_TYPES[row.type]||row.type,row.mode==='virement'&&row.compte?mode+' → '+accountName(row.compte):mode,office?'Bureau':'Terrain',row.recorded_at?stamp(row.recorded_at):''].filter(Boolean).join(' · ');
       const cancellable=!office&&!row.annule&&!locked&&safeId(row.id),open=cancellable&&cancelling?.kind==='cash'&&cancelling.id===row.id;
       return '<li class="field-payment'+(row.annule?' is-void':'')+'"><div class="field-payment-line"><span class="field-row-main"><strong>'+(row.annule?'<span class="visually-hidden">Annulé : </span>':'')+esc(money(row.montant))+'</strong><span>'+esc(meta)+'</span>'
         +(row.note?'<span>'+esc(row.note)+'</span>':'')
-        +(row.annule?'<span class="field-void-reason">'+icon('ban')+' Annulé'+(row.raison_annulation?' : '+esc(row.raison_annulation):'')+(row.cancelWaiting?' · en attente d’envoi':'')+'</span>':'')
-        +(row.waiting?'<span class="field-check-wait">'+icon('clock')+' En attente d’envoi</span>':'')+'</span>'
+        +(row.annule?'<span class="field-void-reason">'+icon('ban')+' Annulé'+(row.raison_annulation?' : '+esc(row.raison_annulation):'')+'</span>':'')+'</span>'
         +(cancellable&&!open?'<button type="button" class="button compact" data-field-cancel="'+esc(row.id)+'" data-field-cancel-kind="cash" aria-label="'+esc('Annuler l’encaissement de '+money(row.montant))+'">Annuler</button>':'')+'</div>'
         +(open?cancelForm(row.id,'cash','Annuler l’encaissement'):'')+'</li>';
     }
@@ -833,11 +878,11 @@
       subHeader(person.nom_complet||'Voyageur',edition);
       if(q('[data-field-client-sheet]')?.dataset.fieldClientSheet!==String(clientId)){
         body.innerHTML='<div data-field-fresh></div><div data-field-outbox></div><div class="field-client" data-field-client-sheet="'+clientId+'"><section class="card field-card" data-field-client-summary aria-label="Paiements du client"></section>'
-          +(isStaff(person)?'':'<section class="card field-card" aria-labelledby="field-cash-title"><h3 id="field-cash-title">Nouvel encaissement</h3><p class="field-locked" data-field-cash-locked hidden>'+icon('lock')+' Voyage clôturé : les encaissements sont fermés.</p>'+cashForm()+'</section>')
+          +(isStaff(person)?'':'<section class="card field-card" aria-labelledby="field-cash-title"><h3 id="field-cash-title">Nouvel encaissement</h3><p class="field-locked" data-field-cash-locked hidden>'+icon('lock')+' Voyage clôturé : les encaissements sont fermés.</p>'+cashForm(accountsOf(entry.packet||{}))+'</section>')
           +'<section class="card field-card" aria-labelledby="field-cash-history"><h3 id="field-cash-history" tabindex="-1">Paiements <span data-field-cash-count></span></h3><div data-field-cash-history></div></section>'
           // The client's activities (#834): their price is information, not a payment.
           +(isStaff(person)?'':'<section class="card field-card" aria-labelledby="field-activity-history"><h3 id="field-activity-history" tabindex="-1">Activités <span data-field-activity-count></span></h3><div data-field-client-activities></div><button type="button" class="button full field-activity-add" data-field-activities-open data-field-for="'+clientId+'">'+icon('plus')+' Noter une activité</button></section>')
-          +'</div><p class="field-undo" data-field-cash-status role="status" aria-live="polite" hidden></p>';
+          +'</div>';
       }
       q('[data-field-fresh]').innerHTML=freshness(entry,failed)+changesBlock(entry.changes);
       updateClient();
@@ -846,24 +891,21 @@
     function updateClient(){
       if(!q('[data-field-client-sheet]'))return;
       const packet=packetNow(),person=personOf(packet);if(!person)return;
-      const locked=closed(packet.edition),staff=isStaff(person),rows=cashRows(person),waiting=rows.filter(row=>row.waiting).length,name=person.nom_complet||'Client';
+      const locked=closed(packet.edition),staff=isStaff(person),rows=cashRows(person),name=person.nom_complet||'Client';
       const acts=activityRows(packet),activities=acts.filter(row=>row.lead_id===Number(person.lead_id)),value=staff?null:balances(person,acts);
-      const moving=waiting>0||rows.some(row=>row.cancelWaiting)||activities.some(row=>row.waiting||row.cancelWaiting);
       if(cancelling&&!(cancelling.kind==='activity'?activities:rows.filter(row=>row.source==='terrain')).some(row=>row.id===cancelling.id&&!row.annule))cancelling=null;
       q('[data-field-outbox]').innerHTML=outboxBlock(editionId);
       // What is owed for the trip and for the activities, then the total (#1062).
       const fact=(label,amount)=>'<div><dt>'+esc(amount<0?label+' · payé en trop':label)+'</dt><dd'+(amount>0?' class="is-due"':'')+'>'+esc(money(Math.abs(amount)))+'</dd></div>';
       q('[data-field-client-summary]').innerHTML=(staff?'<p class="field-none">'+icon('user-tie')+' Membre de l’équipe : pas d’encaissement.</p>'
         :'<dl class="workspace-facts field-cash-facts">'+fact('Reste voyage',value.trip)+fact('Reste activités',value.activities)+fact('Total dû',value.total)+'</dl>'
-          +'<p class="field-cash-detail">'+esc('Voyage payé : '+money(person.total_paye)+' · Activités : '+money(person.activites_total)+', payé '+money(person.activites_paye))+'</p>'
-          +(moving?'<p class="field-cash-wait">'+icon('clock')+' Restes calculés avec les saisies en attente d’envoi.</p>':''))
+          +'<p class="field-cash-detail">'+esc('Voyage payé : '+money(person.total_paye)+' · Activités : '+money(person.activites_total)+', payé '+money(person.activites_paye))+'</p>')
         +'<div class="field-client-contact">'+call(person.telephone,name)+whatsapp(person.telephone,name)+'</div>';
       const form=q('[data-field-cash]');
       if(form&&value){
         form.hidden=locked;q('[data-field-cash-locked]').hidden=!locked;
-        // Each reste fills the amount with its type: the trip and the activities can be paid separately.
-        const fills=[value.trip>0?['reliquat','Reste voyage : '+money(value.trip),value.trip]:null,value.activities>0?['activite','Reste activités : '+money(value.activities),value.activities]:null].filter(Boolean);
-        keep(q('[data-field-fills]'),fills.map(([type,label,amount])=>'<button type="button" class="chip field-fill" data-field-fill data-field-fill-type="'+type+'" data-amount="'+amount+'">'+esc(label)+'</button>').join(''));
+        // What is owed fills the amount; the trip is paid first, then the activities (2026-12-08).
+        keep(q('[data-field-fills]'),value.total>0?'<button type="button" class="chip field-fill" data-field-fill data-amount="'+value.total+'">'+esc('Reste dû : '+money(value.total))+'</button>':'');
       }
       q('[data-field-cash-count]').textContent=rows.length||'';
       repaint(q('[data-field-cash-history]'),rows.length?'<ul class="field-payments">'+rows.map(row=>paymentRow(row,locked)).join('')+'</ul>':'<p class="field-none">Aucun paiement enregistré.</p>');
@@ -874,22 +916,42 @@
         repaint(list,(live.length?'<p class="field-activity-total">Total des activités : <strong>'+esc(money(total))+'</strong></p>':'')+(activities.length?'<ul class="field-payments">'+activities.map(row=>activityRow(row,locked,packet)).join('')+'</ul>':'<p class="field-none">Aucune activité notée.</p>'));
       }
     }
-    function cashStatus(text){
-      const bar=q('[data-field-cash-status],[data-field-activity-status],[data-field-expense-status],[data-field-undo-bar]');if(!bar)return;clearTimeout(cashTimer);clearTimeout(undoTimer);
-      bar.innerHTML='<span>'+icon('circle-check')+' '+esc(text)+'</span>';bar.hidden=false;cashTimer=setTimeout(()=>{bar.hidden=true;bar.replaceChildren();},6000);
+    /**
+     * Records a payment split as decided on 2026-12-08: the trip's balance first, then the activities, anything beyond
+     * on the trip (paid in excess). Each part is its own encaissement; « Annuler » on the toast cancels them all.
+     */
+    function collect(person,amount,mode,compte='',note='',value=balances(person)){
+      const first=cents(Math.min(amount,Math.max(0,value.trip))),second=cents(Math.min(amount-first,Math.max(0,value.activities))),rest=cents(amount-first-second);
+      const base={lead_id:Number(person.lead_id),mode,...(mode==='virement'&&compte?{compte}:{}),...(note?{note}:{})};
+      const parts=[['reliquat',cents(first+rest)],['activite',second]].filter(([,montant])=>montant>0).map(([type,montant])=>({type:'encaissement',payload:{...base,type,montant}}));
+      const events=sync.recordAll(editionId,parts);
+      // A second tap right after the first is not a second payment.
+      cashPause=Date.now()+1200;
+      toast((person.nom_complet||'Voyageur')+' : '+money(amount)+' encaissé · '+CASH_MODES[mode]+(mode==='virement'&&compte?' → '+accountName(compte):'')+'.',{undo:()=>cancelEntries(events.map(event=>event.uuid),'Encaissement annulé.')});
+      return events;
+    }
+    /** « Tout payé » (2026-12-08): what the traveller still owes, received in cash. */
+    function paidAll(id){
+      const packet=packetNow(),person=clientsOf(packet).find(row=>Number(row.lead_id)===id);
+      if(!person||closed(packet.edition)||Date.now()<cashPause)return;
+      const value=balances(person);if(!(value.total>0))return;
+      const focus=document.activeElement?.dataset?.fieldPaidAll===String(id);
+      try{collect(person,value.total,'espece','','',value);}catch(error){notice(error.message);return;}
+      refreshAny();
+      if(focus)q('[data-field-client="'+id+'"]')?.focus({preventScroll:true});
     }
     function submitCash(form){
-      const packet=packetNow(),person=personOf(packet),error=form.querySelector('.field-cash-error'),input=form.elements.montant;
+      const packet=packetNow(),person=personOf(packet),error=form.querySelector('.field-cash-error'),input=form.elements.montant,select=form.elements.compte;
       if(!person||isStaff(person)||closed(packet.edition)||Date.now()<cashPause)return;
       const amount=parseAmount(input.value);
+      for(const node of [input,select])node?.removeAttribute('aria-invalid');
       if(!(amount>0&&amount<=1000000)){error.textContent='Saisissez un montant en MAD, par exemple 690 ou 690,50.';error.hidden=false;input.setAttribute('aria-invalid','true');input.focus();return;}
-      error.hidden=true;input.removeAttribute('aria-invalid');
-      const type=form.querySelector('[name="type"]:checked')?.value||'reliquat',mode=form.querySelector('[name="mode"]:checked')?.value||'espece',note=form.elements.note.value.trim();
-      try{sync.record(editionId,'encaissement',{lead_id:clientId,montant:amount,type,mode,...(note?{note}:{})});}catch(failure){error.textContent=failure.message;error.hidden=false;return;}
-      // A second tap on « Enregistrer » right after the first is not a second payment.
-      cashPause=Date.now()+1200;
-      input.value='';form.elements.note.value='';form.querySelector('[name="type"][value="reliquat"]').checked=true;form.querySelector('[name="mode"][value="espece"]').checked=true;
-      updateClient();cashStatus('Encaissement noté : '+money(amount)+' · '+CASH_MODES[mode]+'.');
+      const mode=form.querySelector('[name="mode"]:checked')?.value==='virement'?'virement':'espece',compte=mode==='virement'&&select?select.value:'',note=form.elements.note.value.trim();
+      if(mode==='virement'&&select&&!compte){error.textContent='Choisissez le destinataire du virement.';error.hidden=false;select.setAttribute('aria-invalid','true');select.focus();return;}
+      error.hidden=true;
+      try{collect(person,amount,mode,compte,note);}catch(failure){error.textContent=failure.message;error.hidden=false;return;}
+      input.value='';form.elements.note.value='';form.querySelector('[name="mode"][value="espece"]').checked=true;if(select){select.value='';q('[data-field-account]').hidden=true;}
+      updateClient();
     }
     function submitCancel(form){
       const id=form.dataset.fieldCancelForm,input=form.elements.raison,reason=input.value.trim(),error=form.querySelector('[data-field-cancel-error]');
@@ -900,7 +962,7 @@
       if(!row||row.annule||row.source!=='terrain'||closed(packet.edition)){cancelling=null;updateClient();return;}
       try{sync.record(editionId,'annulation',{target_uuid:id,raison:reason});}catch(failure){error.textContent=failure.message;error.hidden=false;return;}
       cancelling=null;updateClient();q('#field-cash-history')?.focus({preventScroll:true});
-      cashStatus('Encaissement de '+money(row.montant)+' annulé.');
+      toast('Encaissement de '+money(row.montant)+' annulé.',{glyph:'rotate-left'});
     }
 
     // ── Activities of each client (#834) ──────────────────────────────────
@@ -910,7 +972,7 @@
     function activityRows(packet){
       const people=new Map(clientsOf(packet).map(row=>[Number(row.lead_id),row])),rows=[],waiting=sync.pending(editionId).filter(row=>row.state==='pending');
       for(const person of people.values())for(const row of person.activites||[])rows.push({...row,lead_id:Number(person.lead_id),nom:person.nom_complet});
-      for(const row of waiting){const person=people.get(Number(row.payload?.lead_id));if(row.type==='activite'&&person&&!rows.some(item=>item.id===row.uuid))rows.push({id:row.uuid,lead_id:Number(person.lead_id),nom:person.nom_complet,activite:String(row.payload.activite||''),prix:Number(row.payload.prix),engage_id:row.payload.engage_id||null,lot:row.payload.lot||null,recorded_at:row.recorded_at,annule:false,raison_annulation:null,waiting:true});}
+      for(const row of waiting){const person=people.get(Number(row.payload?.lead_id));if(row.type==='activite'&&person&&!rows.some(item=>item.id===row.uuid))rows.push({id:row.uuid,lead_id:Number(person.lead_id),nom:person.nom_complet,activite:String(row.payload.activite||''),prix:Number(row.payload.prix),prix_achat:row.payload.prix_achat==null?null:Number(row.payload.prix_achat),engage_id:row.payload.engage_id||null,lot:row.payload.lot||null,recorded_at:row.recorded_at,annule:false,raison_annulation:null,waiting:true});}
       for(const row of waiting)if(row.type==='annulation'){const target=rows.find(item=>item.id===String(row.payload?.target_uuid||''));if(target&&!target.annule)Object.assign(target,{annule:true,raison_annulation:row.payload.raison||null,cancelWaiting:true});}
       const time=row=>Date.parse(row.recorded_at||'')||0;
       return rows.sort((a,b)=>time(b)-time(a));
@@ -921,11 +983,11 @@
       for(const row of rows){const key=String(row.lot||row.id);if(!groups.has(key))groups.set(key,{key,rows:[]});groups.get(key).rows.push(row);}
       return [...groups.values()];
     }
-    const voidNote=(row,label)=>row.annule?'<span class="field-void-reason">'+icon('ban')+' '+label+(row.raison_annulation?' : '+esc(row.raison_annulation):'')+(row.cancelWaiting?' · en attente d’envoi':'')+'</span>':'';
+    const voidNote=(row,label)=>row.annule?'<span class="field-void-reason">'+icon('ban')+' '+label+(row.raison_annulation?' : '+esc(row.raison_annulation):'')+'</span>':'';
     function activityRow(row,locked,packet){
       const cancellable=!row.annule&&!locked&&safeId(row.id),open=cancellable&&cancelling?.kind==='activity'&&cancelling.id===row.id,meta=[providerName(packet,row.engage_id),row.recorded_at?stamp(row.recorded_at):''].filter(Boolean).join(' · ');
       return '<li class="field-payment'+(row.annule?' is-void':'')+'"><div class="field-payment-line"><span class="field-row-main"><strong>'+(row.annule?'<span class="visually-hidden">Annulée : </span>':'')+esc(row.activite+' · '+money(row.prix))+'</strong>'+(meta?'<span>'+esc(meta)+'</span>':'')
-        +voidNote(row,'Annulée')+(row.waiting?'<span class="field-check-wait">'+icon('clock')+' En attente d’envoi</span>':'')+'</span>'
+        +voidNote(row,'Annulée')+'</span>'
         +(cancellable&&!open?'<button type="button" class="button compact" data-field-cancel="'+esc(row.id)+'" data-field-cancel-kind="activity" aria-label="'+esc('Annuler '+row.activite+' ('+money(row.prix)+')')+'">Annuler</button>':'')+'</div>'
         +(open?cancelForm(row.id,'activity','Annuler l’activité'):'')+'</li>';
     }
@@ -935,16 +997,55 @@
       const meta=[plural(live.length||lot.rows.length,'client','clients'),providerName(packet,first.engage_id),first.recorded_at?stamp(first.recorded_at):''].filter(Boolean).join(' · ');
       return '<li class="field-payment'+(live.length?'':' is-void')+'"><div class="field-payment-line"><span class="field-row-main"><strong>'+(live.length?'':'<span class="visually-hidden">Annulée : </span>')+esc(label)+'</strong><span>'+esc(meta)+'</span>'
         +(shown.length?'<span>'+esc(shown.join(', ')+(names.length>shown.length?' et '+(names.length-shown.length)+' autres':''))+'</span>':'')
-        +(live.length?(voided?'<span class="field-void-reason">'+icon('ban')+' '+esc('Annulée pour '+plural(voided,'client','clients'))+'</span>':''):voidNote(first,'Annulée'))
-        +(lot.rows.some(row=>row.waiting)?'<span class="field-check-wait">'+icon('clock')+' En attente d’envoi</span>':'')+'</span>'
+        +(live.length?(voided?'<span class="field-void-reason">'+icon('ban')+' '+esc('Annulée pour '+plural(voided,'client','clients'))+'</span>':''):voidNote(first,'Annulée'))+'</span>'
         +(cancellable&&!open?'<button type="button" class="button compact" data-field-cancel="'+esc(lot.key)+'" data-field-cancel-kind="lot" aria-label="'+esc('Annuler '+label+' pour '+plural(live.length,'client','clients'))+'">Annuler</button>':'')+'</div>'
         +(open?cancelForm(lot.key,'lot',live.length>1?'Annuler pour '+live.length+' clients':'Annuler l’activité'):'')+'</li>';
     }
-    /** Names to tap: this trip's activities first, then the destination's (Quad, Surf…). */
-    function suggestionsOf(packet,rows){
-      const seen=new Set(),names=[];
-      for(const name of [...rows.filter(row=>!row.annule).map(row=>row.activite),...(packet.edition?.activites_proposees||[])]){const text=String(name||'').trim(),key=fold(text);if(text&&!seen.has(key)){seen.add(key);names.push(text);}}
-      return names.slice(0,12);
+    // ── The activities to pick (2026-12-08) ───────────────────────────────
+    const optionKey=name=>fold(String(name||'').replace(/\s+/g,' ').trim());
+    /**
+     * The destination's activities with their sale and buy prices per traveller, then those this trip noted that the
+     * destination does not have, then those typed here and not noted yet. Without a known price, a name is not offered.
+     */
+    function activityOptions(packet,rows=activityRows(packet)){
+      const options=new Map(),known=value=>value!==''&&value!=null&&Number(value)>=0;
+      const add=(nom,prix,achat)=>{const name=String(nom||'').replace(/\s+/g,' ').trim(),key=optionKey(name);if(!name||options.has(key)||!known(prix))return;options.set(key,{key,nom:name,prix:cents(prix),prix_achat:known(achat)?cents(achat):null});};
+      for(const item of Array.isArray(packet.edition?.activites_catalogue)?packet.edition.activites_catalogue:[])add(item?.nom,item?.prix,item?.prix_achat);
+      for(const row of rows)if(!row.annule)add(row.activite,row.prix,row.prix_achat);
+      for(const item of customActivities)add(item.nom,item.prix,item.prix_achat);
+      return [...options.values()];
+    }
+    const activityPayload=(person,item,lot)=>({lead_id:Number(person.lead_id),activite:item.nom,prix:item.prix,...(item.prix_achat!=null?{prix_achat:item.prix_achat}:{}),...(lot?{lot}:{})});
+    /** A list that opens to tick several activities, with another one to add; `noted` counts what the traveller already has. */
+    function picker(scope,options,noted=null){
+      const picks=optionPicks[scope],open=pickerOpen[scope],chosen=options.filter(item=>picks.has(item.key)),draft=newActivity[scope];
+      return '<div class="field-dropdown'+(open?' is-open':'')+'"><button type="button" class="field-dropdown-button" data-field-picker="'+scope+'" aria-expanded="'+open+'" aria-controls="field-picker-'+scope+'"><span class="field-row-main"><strong>Activités'+(chosen.length?' · '+chosen.length:'')+'</strong><span>'+esc(chosen.length?chosen.map(item=>item.nom).join(', '):'Choisir une ou plusieurs activités')+'</span></span>'+icon(open?'chevron-up':'chevron-down')+'</button>'
+        +'<div class="field-dropdown-panel" id="field-picker-'+scope+'"'+(open?'':' hidden')+'>'
+        +(options.length?'<ul class="field-rows field-pick-list">'+options.map(item=>{const count=noted?.get(item.key)||0;return '<li><label class="field-pick-row"><input type="checkbox" data-field-option="'+scope+'" data-field-option-key="'+esc(item.key)+'" value="'+esc(item.key)+'"'+(picks.has(item.key)?' checked':'')+'><span class="field-row-main"><strong>'+esc(item.nom)+'</strong><span>'+esc([money(item.prix)+' par voyageur',count?(count>1?'déjà notée '+count+' fois':'déjà notée'):''].filter(Boolean).join(' · '))+'</span></span></label></li>';}).join('')+'</ul>'
+          :'<p class="field-none">Aucune activité prévue pour cette destination.</p>')
+        +(draft?newActivityForm(scope,draft):'<button type="button" class="button full field-new-open" data-field-new-open="'+scope+'">'+icon('plus')+' Autre activité</button>')
+        +'</div></div>';
+    }
+    /** « Autre activité »: one the destination does not have, with what the traveller pays and what Triplan pays. */
+    function newActivityForm(scope,draft){
+      const input=(part,label,extra)=>'<label class="field">'+label+'<input type="text" autocomplete="off" data-field-new="'+scope+'" data-field-new-part="'+part+'" value="'+esc(draft[part])+'"'+(draft.invalid===part?' aria-invalid="true"':'')+extra+'></label>';
+      return '<div class="field-new-activity" role="group" aria-label="Autre activité">'+input('name','Activité',' maxlength="100" enterkeyhint="next"')
+        +'<div class="field-new-prices">'+input('prix','Prix de vente (MAD)',' inputmode="decimal" enterkeyhint="next"')+input('achat','Prix d’achat (MAD)',' inputmode="decimal" enterkeyhint="done"')+'</div>'
+        +(draft.error?'<p class="field-cash-error" role="alert">'+esc(draft.error)+'</p>':'')
+        +'<div class="field-cancel-actions"><button type="button" class="button" data-field-new-close="'+scope+'">Fermer</button><button type="button" class="button primary" data-field-new-add="'+scope+'">'+icon('plus')+' Ajouter</button></div></div>';
+    }
+    /** Checks « Autre activité »; it is then ticked, and offered for the rest of the trip once noted. */
+    function addCustom(scope){
+      const draft=newActivity[scope];if(!draft)return;
+      const name=draft.name.replace(/\s+/g,' ').trim(),price=parseAmount(draft.prix),cost=parseAmount(draft.achat);
+      const fail=(text,part)=>{draft.error=text;draft.invalid=part;updateActivities();host.querySelector('[data-field-new="'+scope+'"][data-field-new-part="'+part+'"]')?.focus();};
+      if(!name)return fail('Indiquez l’activité, par exemple Quad.','name');
+      if(!(price>=0&&price<=1000000))return fail('Saisissez le prix de vente par voyageur, par exemple 150.','prix');
+      if(!(cost>=0&&cost<=1000000))return fail('Saisissez le prix d’achat par voyageur, par exemple 100 ou 0.','achat');
+      const key=optionKey(name);
+      if(!activityOptions(packetNow()).some(item=>item.key===key))customActivities.push({nom:name,prix:price,prix_achat:cost});
+      optionPicks[scope].add(key);newActivity[scope]=null;
+      updateActivities();q('[data-field-new-open="'+scope+'"]')?.focus({preventScroll:true});
     }
     function renderActivities(entry,failed){
       const edition=entry.packet?.edition||{};
@@ -954,44 +1055,32 @@
           // Activités (#1060): one activity for several travellers, or one traveller and each activity they do.
           +'<div class="field-segment" role="group" aria-label="Saisie des activités"><button type="button" data-field-activity-mode="activity" aria-pressed="true">'+icon('person-swimming')+' Par activité</button><button type="button" data-field-activity-mode="person" aria-pressed="false">'+icon('user')+' Par voyageur</button></div>'
           +'<section class="card field-card" aria-labelledby="field-activity-title" data-field-activity-by="activity"><h3 id="field-activity-title">Nouvelle activité</h3><p class="field-locked" data-field-activity-locked hidden>'+icon('lock')+' Voyage clôturé : les activités sont fermées.</p>'
-          +'<form class="field-cash-form field-activity-form" data-field-activity novalidate><label class="field">Activité<input name="activite" type="text" maxlength="100" autocomplete="off" enterkeyhint="next" required aria-describedby="field-activity-error"></label>'
-          +'<div class="field-reasons" role="group" aria-label="Activités du voyage" data-field-suggestions></div>'
-          +'<label class="field">Prix par client (MAD)<input name="prix" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" required aria-describedby="field-activity-error"></label>'
-          +'<label class="field" data-field-provider-wrap>Prestataire (facultatif)<select name="engage_id" data-field-provider></select></label>'
-          +'<button type="button" class="chip field-fill" data-field-price hidden></button>'
-          +'<fieldset class="field-choice field-pick"><legend>Clients <span data-field-pick-count></span></legend><div class="field-pick-tools"><label class="field-search">'+icon('magnifying-glass')+'<span class="visually-hidden">Rechercher un client</span><input type="search" data-field-pick-search placeholder="Nom ou téléphone" autocomplete="off" enterkeyhint="search"></label><button type="button" class="button compact" data-field-pick-all></button></div><ul class="field-rows field-pick-list" data-field-pick-list></ul></fieldset>'
+          // The destination sets each activity's prices (2026-12-08): pick the activities, then the travellers.
+          +'<form class="field-cash-form field-activity-form" data-field-activity novalidate><div data-field-picker-box="activity"></div>'
+          +'<fieldset class="field-choice field-pick"><legend>Voyageurs <span data-field-pick-count></span></legend><div class="field-pick-tools"><label class="field-search">'+icon('magnifying-glass')+'<span class="visually-hidden">Rechercher un voyageur</span><input type="search" data-field-pick-search placeholder="Nom ou téléphone" autocomplete="off" enterkeyhint="search"></label><button type="button" class="button compact" data-field-pick-all></button></div><ul class="field-rows field-pick-list" data-field-pick-list></ul></fieldset>'
           +'<p class="field-cash-error" id="field-activity-error" role="alert" hidden></p><button type="submit" class="button primary full" data-field-activity-submit></button></form></section>'
           +'<section class="card field-card" aria-labelledby="field-person-title" data-field-activity-by="person" hidden><h3 id="field-person-title" tabindex="-1">Activités d’un voyageur</h3><p class="field-locked" data-field-person-locked hidden>'+icon('lock')+' Voyage clôturé : les activités sont fermées.</p><div data-field-person></div></section>'
-          +'<section class="card field-card" aria-labelledby="field-activity-lots"><h3 id="field-activity-lots" tabindex="-1">Activités notées <span data-field-lot-count></span></h3><div data-field-lots></div></section></div>'
-          +'<p class="field-undo" data-field-activity-status role="status" aria-live="polite" hidden></p>';
+          +'<section class="card field-card" aria-labelledby="field-activity-lots"><h3 id="field-activity-lots" tabindex="-1">Activités notées <span data-field-lot-count></span></h3><div data-field-lots></div></section></div>';
         q('[data-field-pick-search]').value=activityQuery;
       }
       q('[data-field-fresh]').innerHTML=freshness(entry,failed)+changesBlock(entry.changes);
       updateActivities();
     }
-    /** Updates suggestions, providers, clients and the activities noted in place: a half-filled entry survives a sync. */
+    /** Updates the activities to pick, the travellers and the activities noted in place: a half-filled entry survives a sync. */
     function updateActivities(){
       const form=q('[data-field-activity]');if(!form)return;
-      const packet=packetNow(),locked=closed(packet.edition),rows=activityRows(packet),lots=lotGroups(rows);
+      const packet=packetNow(),locked=closed(packet.edition),rows=activityRows(packet),lots=lotGroups(rows),options=activityOptions(packet,rows);
       if(cancelling&&!lots.some(lot=>lot.key===cancelling.id&&lot.rows.some(row=>!row.annule)))cancelling=null;
+      for(const scope of ['activity','person'])for(const key of [...optionPicks[scope]])if(!options.some(item=>item.key===key))optionPicks[scope].delete(key);
       q('[data-field-outbox]').innerHTML=outboxBlock(editionId);
       form.hidden=locked;q('[data-field-activity-locked]').hidden=!locked;
       for(const button of host.querySelectorAll('[data-field-activity-mode]'))button.setAttribute('aria-pressed',String(button.dataset.fieldActivityMode===activityMode));
       for(const part of host.querySelectorAll('[data-field-activity-by]'))part.hidden=part.dataset.fieldActivityBy!==activityMode;
       q('[data-field-person-locked]').hidden=!locked;q('[data-field-person]').hidden=locked;
-      const box=q('[data-field-suggestions]'),names=suggestionsOf(packet,rows),focused=box.contains(document.activeElement)?document.activeElement.dataset.fieldSuggest:null;
-      box.innerHTML=names.map(name=>'<button type="button" class="chip" data-field-suggest="'+esc(name)+'">'+esc(name)+'</button>').join('');box.hidden=!names.length;
-      if(focused!=null)[...box.querySelectorAll('[data-field-suggest]')].find(button=>button.dataset.fieldSuggest===focused)?.focus({preventScroll:true});
-      fillProviders(packet,q('[data-field-provider]'),q('[data-field-provider-wrap]'));
-      priceHint();updatePick();updatePerson();
+      keep(q('[data-field-picker-box="activity"]'),picker('activity',options));
+      updatePick();updatePerson(options,rows);
       q('[data-field-lot-count]').textContent=lots.length||'';
       repaint(q('[data-field-lots]'),lots.length?'<ul class="field-payments">'+lots.map(lot=>lotRow(lot,locked,packet)).join('')+'</ul>':'<p class="field-none">Aucune activité notée sur ce voyage.</p>');
-    }
-    /** The trip's engaged providers to choose from; the choice survives a sync. */
-    function fillProviders(packet,select,wrap){
-      const providers=packet.prestataires||[],signature=JSON.stringify(providers.map(row=>[row.engage_id,row.nom,row.role]));
-      if(select.dataset.signature!==signature){const value=select.value;select.innerHTML='<option value="">Aucun</option>'+providers.map(row=>'<option value="'+esc(row.engage_id)+'">'+esc(row.nom+(ROLES[row.role]?' · '+ROLES[row.role]:''))+'</option>').join('');select.value=providers.some(row=>String(row.engage_id)===value)?value:'';select.dataset.signature=signature;}
-      wrap.hidden=!providers.length;
     }
     /** The clients to tick, filtered by the search; the ticks survive a search or a sync. */
     function updatePick(){
@@ -1002,7 +1091,7 @@
       const shown=clients.filter(row=>!query||fold(row.nom_complet).includes(query)||digits.length>=3&&String(row.telephone||'').replace(/\D/g,'').includes(digits)).sort(byName);
       const focused=list.contains(document.activeElement)?document.activeElement.value:'';
       list.innerHTML=shown.length?shown.map(row=>{const id=Number(row.lead_id),count=done.get(id)||0,details=[row.ville_depart,count?plural(count,'activité','activités'):''].filter(Boolean).join(' · ');return '<li><label class="field-pick-row"><input type="checkbox" value="'+id+'" data-field-pick'+(picked.has(id)?' checked':'')+'><span class="field-row-main"><strong>'+esc(row.nom_complet)+'</strong>'+(details?'<span>'+esc(details)+'</span>':'')+'</span></label></li>';}).join('')
-        :'<li class="field-none">'+esc(query?'Aucun client pour « '+activityQuery.trim()+' ».':'Aucun client sur ce voyage.')+'</li>';
+        :'<li class="field-none">'+esc(query?'Aucun voyageur pour « '+activityQuery.trim()+' ».':'Aucun voyageur sur ce voyage.')+'</li>';
       if(focused)list.querySelector('[data-field-pick][value="'+Number(focused)+'"]')?.focus({preventScroll:true});
       pickCounts();
     }
@@ -1010,30 +1099,25 @@
       const boxes=[...host.querySelectorAll('[data-field-pick]')],all=boxes.length>0&&boxes.every(box=>box.checked),toggle=q('[data-field-pick-all]');if(!toggle)return;
       toggle.textContent=all?'Tout désélectionner':'Tout sélectionner';toggle.hidden=!boxes.length;
       q('[data-field-pick-count]').textContent=picked.size?'· '+plural(picked.size,'sélectionné','sélectionnés'):'';
-      q('[data-field-activity-submit]').innerHTML=icon('check')+' '+esc(picked.size>1?'Noter pour '+picked.size+' clients':'Noter l’activité');
+      const count=optionPicks.activity.size;
+      q('[data-field-activity-submit]').innerHTML=icon('check')+' '+esc(count>1||picked.size>1?'Noter '+plural(Math.max(count,1),'activité','activités')+' pour '+plural(Math.max(picked.size,1),'voyageur','voyageurs'):'Noter l’activité');
     }
-    /** A provider priced per person offers its price; a package price is not a price per client. */
-    function priceHint(){
-      const button=q('[data-field-price]'),select=q('[data-field-provider]');if(!button||!select)return;
-      const row=(packetNow().prestataires||[]).find(item=>String(item.engage_id)===select.value),price=Number(row?.prix_negocie||0),usable=price>0&&/personne/i.test(String(row?.unite_prix||''));
-      button.hidden=!usable;button.textContent=usable?'Prix du prestataire : '+money(price)+' '+row.unite_prix:'';button.dataset.amount=usable?String(price):'';
-    }
+    /** One entry per activity and traveller, at the destination's prices; the activities noted together share a lot. */
     function submitActivity(form){
-      const packet=packetNow(),error=form.querySelector('.field-cash-error'),nameInput=form.elements.activite,priceInput=form.elements.prix;
+      const packet=packetNow(),error=form.querySelector('#field-activity-error');
       if(closed(packet.edition)||Date.now()<activityPause)return;
-      const name=nameInput.value.replace(/\s+/g,' ').trim(),price=parseAmount(priceInput.value),clients=clientsOf(packet).filter(row=>picked.has(Number(row.lead_id)));
-      for(const input of [nameInput,priceInput])input.removeAttribute('aria-invalid');
-      const fail=(text,input)=>{error.textContent=text;error.hidden=false;if(input){input.setAttribute('aria-invalid','true');input.focus();}else q('[data-field-pick-search]')?.focus();};
-      if(!name)return fail('Indiquez l’activité, par exemple Quad ou Surf.',nameInput);
-      if(!(price>=0&&price<=1000000))return fail('Saisissez le prix par client en MAD, par exemple 150 ou 0.',priceInput);
-      if(!clients.length)return fail('Cochez au moins un client.');
+      const options=activityOptions(packet).filter(item=>optionPicks.activity.has(item.key)),clients=clientsOf(packet).filter(row=>picked.has(Number(row.lead_id)));
+      const fail=(text,target)=>{error.textContent=text;error.hidden=false;target?.focus();};
+      if(!options.length)return fail('Choisissez au moins une activité.',q('[data-field-picker="activity"]'));
+      if(!clients.length)return fail('Cochez au moins un voyageur.',q('[data-field-pick-search]'));
       error.hidden=true;
-      const engage=form.elements.engage_id.value,lot=sync.newId();
-      try{sync.recordAll(editionId,clients.map(row=>({type:'activite',payload:{lead_id:Number(row.lead_id),activite:name,prix:price,...(engage?{engage_id:engage}:{}),lot}})));}catch(failure){fail(failure.message);return;}
+      let events;
+      try{events=sync.recordAll(editionId,options.flatMap(item=>{const lot=sync.newId();return clients.map(row=>({type:'activite',payload:activityPayload(row,item,lot)}));}));}catch(failure){return fail(failure.message);}
       // A second tap on « Noter » right after the first is not a second activity.
       activityPause=Date.now()+1200;
-      form.reset();picked.clear();activityQuery='';
-      updateActivities();cashStatus(name+' noté pour '+plural(clients.length,'client','clients')+'.');
+      picked.clear();optionPicks.activity.clear();pickerOpen.activity=false;activityQuery='';const search=q('[data-field-pick-search]');if(search)search.value='';
+      updateActivities();
+      toast(plural(options.length,'activité notée','activités notées')+' pour '+plural(clients.length,'voyageur','voyageurs')+' : '+options.map(item=>item.nom).join(', ')+'.',{undo:()=>cancelEntries(events.map(event=>event.uuid),'Activités annulées.')});
     }
     /** One cancellation per client still in force: a client's activity, or every client of an entry (`lot`). */
     function cancelActivities(form,id,reason,error){
@@ -1042,16 +1126,11 @@
       if(!targets.length||closed(packet.edition)){cancelling=null;refreshView();return;}
       try{sync.recordAll(editionId,targets.map(row=>({type:'annulation',payload:{target_uuid:row.id,raison:reason}})));}catch(failure){error.textContent=failure.message;error.hidden=false;return;}
       cancelling=null;refreshView();q(view==='activities'?'#field-activity-lots':'#field-activity-history')?.focus({preventScroll:true});
-      cashStatus(targets[0].activite+' annulée'+(targets.length>1?' pour '+plural(targets.length,'client','clients'):'')+'.');
+      toast(targets[0].activite+' annulée'+(targets.length>1?' pour '+plural(targets.length,'client','clients'):'')+'.',{glyph:'rotate-left'});
     }
 
     // ── Activities of one traveller (#1060) ───────────────────────────────
-    function resetPerson(){personPicks.clear();personOther={name:'',price:''};personError='';const box=q('[data-field-person]');if(box){box.replaceChildren();painted.delete(box);}}
-    /** What was ticked and typed, by activity name, so a repaint keeps it. */
-    function readPerson(box){
-      for(const row of box.querySelectorAll('[data-field-person-activity]'))personPicks.set(row.dataset.fieldPersonActivity,{checked:!!row.querySelector('input[type="checkbox"]')?.checked,price:row.querySelector('.field-person-price')?.value??''});
-      const other=box.querySelector('[name="autre"]');if(other)personOther={name:other.value,price:box.querySelector('[name="autre_prix"]')?.value??''};
-    }
+    function resetPerson(){optionPicks.person.clear();newActivity.person=null;pickerOpen.person=true;personError='';const box=q('[data-field-person]');if(box){box.replaceChildren();painted.delete(box);}}
     function personChooser(clients,rows){
       const query=fold(personQuery.trim()),digits=personQuery.replace(/\D/g,''),done=new Map();
       for(const row of rows)if(!row.annule)done.set(row.lead_id,(done.get(row.lead_id)||0)+1);
@@ -1060,57 +1139,36 @@
         +(shown.length?'<ul class="field-rows">'+shown.map(row=>{const id=Number(row.lead_id),count=done.get(id)||0;return '<li><button type="button" class="field-row-open" data-field-person-choose="'+id+'" data-field-person-key="choose:'+id+'"><span class="field-row-main"><strong>'+esc(row.nom_complet)+'</strong><span>'+esc(count?plural(count,'activité notée','activités notées'):'Aucune activité')+'</span></span>'+icon('chevron-right')+'</button></li>';}).join('')+'</ul>'
           :'<p class="field-none">'+esc(query?'Aucun voyageur pour « '+personQuery.trim()+' ».':'Aucun voyageur sur ce voyage.')+'</p>');
     }
-    /** The trip's activities to tick for one traveller, each with its last price on this trip, and another one to type. */
-    function personForm(packet,person,rows){
-      const mine=rows.filter(row=>row.lead_id===activityPerson&&!row.annule),names=suggestionsOf(packet,rows);
-      const lastPrice=name=>{const row=rows.find(item=>!item.annule&&fold(item.activite)===fold(name));return row?String(row.prix).replace('.',','):'';};
-      const times=name=>mine.filter(row=>fold(row.activite)===fold(name)).length;
+    /** The traveller, the activities to tick at the destination's prices (2026-12-08), then « Noter ». */
+    function personForm(person,rows){
+      const mine=rows.filter(row=>row.lead_id===activityPerson&&!row.annule);
       return '<div class="field-person-head"><span class="field-row-main"><strong>'+esc(person.nom_complet)+'</strong><span>'+esc(mine.length?plural(mine.length,'activité notée','activités notées'):'Aucune activité notée')+'</span></span><button type="button" class="button compact" data-field-person-choose="0" data-field-person-key="change">Changer</button></div>'
-        +'<form class="field-cash-form" data-field-person-form novalidate>'
-        +(names.length?'<fieldset class="field-choice"><legend>Activités faites</legend><ul class="field-rows field-person-list">'+names.map(name=>{const pick=personPicks.get(name)||{checked:false,price:lastPrice(name)},count=times(name);return '<li data-field-person-activity="'+esc(name)+'"><label class="field-pick-row"><input type="checkbox" data-field-person-key="'+esc('pick:'+name)+'"'+(pick.checked?' checked':'')+'><span class="field-row-main"><strong>'+esc(name)+'</strong>'+(count?'<span>'+esc(count>1?'Déjà notée '+count+' fois':'Déjà notée')+'</span>':'')+'</span></label><input class="field-person-price" type="text" inputmode="decimal" autocomplete="off" placeholder="Prix" data-field-person-key="'+esc('price:'+name)+'" value="'+esc(pick.price)+'" aria-label="'+esc('Prix de '+name+' en MAD')+'"></li>';}).join('')+'</ul></fieldset>':'')
-        +'<div class="field-person-other"><label class="field">Autre activité<input name="autre" type="text" maxlength="100" autocomplete="off" data-field-person-key="autre" value="'+esc(personOther.name)+'"></label><label class="field">Prix (MAD)<input name="autre_prix" type="text" inputmode="decimal" autocomplete="off" data-field-person-key="autre_prix" value="'+esc(personOther.price)+'"></label></div>'
+        +'<form class="field-cash-form" data-field-person-form novalidate><div data-field-picker-box="person"></div>'
         +'<p class="field-cash-error" role="alert"'+(personError?'':' hidden')+'>'+esc(personError)+'</p><button type="submit" class="button primary full" data-field-person-key="submit">'+icon('check')+' '+esc('Noter pour '+person.nom_complet)+'</button></form>';
     }
-    /** Repaints « Par voyageur » in place: the ticks, the prices typed and the focused field survive a sync. */
-    function updatePerson(){
+    /** Repaints « Par voyageur » in place: the ticks, an activity being typed and the focused field survive a sync. */
+    function updatePerson(options,rows){
       const box=q('[data-field-person]');if(!box)return;
-      const packet=packetNow(),clients=clientsOf(packet),rows=activityRows(packet);
+      const packet=packetNow(),clients=clientsOf(packet);rows??=activityRows(packet);options??=activityOptions(packet,rows);
       if(activityPerson&&!clients.some(row=>Number(row.lead_id)===activityPerson))activityPerson=0;
-      readPerson(box);
-      const person=clients.find(row=>Number(row.lead_id)===activityPerson),html=person?personForm(packet,person,rows):personChooser(clients,rows);
-      if(painted.get(box)===html)return;
-      const active=box.contains(document.activeElement)?document.activeElement:null,key=active?.dataset?.fieldPersonKey||'';
-      let caret=null;if(active&&active.type!=='checkbox')try{caret=[active.selectionStart,active.selectionEnd];}catch{}
-      box.innerHTML=html;painted.set(box,html);
-      if(key){const node=[...box.querySelectorAll('[data-field-person-key]')].find(item=>item.dataset.fieldPersonKey===key);if(node){node.focus({preventScroll:true});if(caret)try{node.setSelectionRange(...caret);}catch{}}}
+      const person=clients.find(row=>Number(row.lead_id)===activityPerson);
+      keep(box,person?personForm(person,rows):personChooser(clients,rows));
+      const holder=box.querySelector('[data-field-picker-box="person"]');
+      if(holder){const noted=new Map();for(const row of rows)if(row.lead_id===activityPerson&&!row.annule)noted.set(optionKey(row.activite),(noted.get(optionKey(row.activite))||0)+1);keep(holder,picker('person',options,noted));}
     }
     function submitPerson(form){
-      const packet=packetNow(),person=clientsOf(packet).find(row=>Number(row.lead_id)===activityPerson),box=q('[data-field-person]');
-      if(!person||!box||closed(packet.edition)||Date.now()<activityPause)return;
-      readPerson(box);
-      const error=form.querySelector('.field-cash-error');
-      for(const node of form.querySelectorAll('[aria-invalid]'))node.removeAttribute('aria-invalid');
-      const fail=(text,key)=>{personError=text;error.textContent=text;error.hidden=false;const node=key?[...form.querySelectorAll('[data-field-person-key]')].find(item=>item.dataset.fieldPersonKey===key):null;if(node){node.setAttribute('aria-invalid','true');node.focus();}};
-      const entries=[];
-      for(const [name,pick] of personPicks){
-        if(!pick.checked)continue;
-        const price=parseAmount(pick.price);
-        if(!(price>=0&&price<=1000000))return fail('Saisissez le prix de '+name+' en MAD, par exemple 150 ou 0.','price:'+name);
-        entries.push({name,price});
-      }
-      const other=personOther.name.replace(/\s+/g,' ').trim();
-      if(other||personOther.price.trim()){
-        if(!other)return fail('Indiquez l’autre activité, par exemple Quad.','autre');
-        const price=parseAmount(personOther.price);
-        if(!(price>=0&&price<=1000000))return fail('Saisissez le prix de '+other+' en MAD, par exemple 150 ou 0.','autre_prix');
-        entries.push({name:other,price});
-      }
-      if(!entries.length)return fail('Cochez au moins une activité.');
-      try{sync.recordAll(editionId,entries.map(item=>({type:'activite',payload:{lead_id:activityPerson,activite:item.name,prix:item.price}})));}catch(failure){return fail(failure.message);}
+      const packet=packetNow(),person=clientsOf(packet).find(row=>Number(row.lead_id)===activityPerson);
+      if(!person||closed(packet.edition)||Date.now()<activityPause)return;
+      const options=activityOptions(packet).filter(item=>optionPicks.person.has(item.key));
+      // Painted with the form, the message goes away with the next tick.
+      const fail=text=>{personError=text;updatePerson();q('[data-field-picker="person"]')?.focus();};
+      if(!options.length)return fail('Cochez au moins une activité.');
+      let events;
+      try{events=sync.recordAll(editionId,options.map(item=>({type:'activite',payload:activityPayload(person,item,'')})));}catch(failure){return fail(failure.message);}
       // A second tap on « Noter » right after the first is not a second set of activities.
       activityPause=Date.now()+1200;resetPerson();
       updateActivities();q('[data-field-person-key="change"]')?.focus({preventScroll:true});
-      cashStatus(plural(entries.length,'activité notée','activités notées')+' pour '+person.nom_complet+'.');
+      toast(plural(options.length,'activité notée','activités notées')+' pour '+person.nom_complet+' : '+options.map(item=>item.nom).join(', ')+'.',{undo:()=>cancelEntries(events.map(event=>event.uuid),'Activités annulées.')});
     }
 
     // ── Expenses with their receipts (#835) ───────────────────────────────
@@ -1122,11 +1180,15 @@
       const time=row=>Date.parse(row.recorded_at||'')||0;
       return rows.sort((a,b)=>time(b)-time(a));
     }
-    /** Spent as the server computed it, plus what still waits on this device; per category from the server's rows. */
+    /** Spent, at once (2026-12-08): the server's total moved by this device's entries still waiting; per category from every expense in force. */
     function expenseTotals(packet,rows){
-      const categories=new Map(),edition=packet.edition||{};let waiting=0,waitingCount=0;
-      for(const row of rows){if(row.annule)continue;if(row.waiting){waiting+=Number(row.montant||0);waitingCount++;continue;}const key=EXPENSE_CATEGORIES[row.categorie]?row.categorie:'autre';categories.set(key,(categories.get(key)||0)+Number(row.montant||0));}
-      return {spent:Number(edition.total_charges||0),budget:Number(edition.budget_charges||0),waiting,waitingCount,categories:Object.keys(EXPENSE_CATEGORIES).filter(key=>categories.has(key)).map(key=>[key,categories.get(key)])};
+      const categories=new Map(),edition=packet.edition||{};let spent=Number(edition.total_charges||0);
+      for(const row of rows){
+        if(row.waiting&&!row.annule)spent+=Number(row.montant||0);else if(!row.waiting&&row.cancelWaiting)spent-=Number(row.montant||0);
+        if(row.annule)continue;
+        const key=EXPENSE_CATEGORIES[row.categorie]?row.categorie:'autre';categories.set(key,(categories.get(key)||0)+Number(row.montant||0));
+      }
+      return {spent:cents(spent),budget:Number(edition.budget_charges||0),categories:Object.keys(EXPENSE_CATEGORIES).filter(key=>categories.has(key)).map(key=>[key,categories.get(key)])};
     }
     /** The amount spent against the organiser's budget, with a bar that turns amber near the budget and red above it. */
     function budgetLine(total){
@@ -1134,20 +1196,63 @@
       const ratio=total.spent/total.budget,left=total.budget-total.spent,tone=ratio>1?'over':ratio>=0.9?'near':'ok';
       return '<div class="field-budget" data-tone="'+tone+'"><span class="field-budget-bar" aria-hidden="true"><span style="width:'+Math.min(100,Math.round(ratio*100))+'%"></span></span><p>'+(left<0?'<b>Budget dépassé de '+esc(money(-left))+'</b>':'Reste <b>'+esc(money(left))+'</b>')+' sur '+esc(money(total.budget))+'</p></div>';
     }
+    /**
+     * What is still to pay on site (2026-12-08): each provider line with something left once the office's payments and
+     * the expenses already noted for it are counted (a transport Triplan prepaid is not there), then each activity done
+     * at its buy price × the travellers, less the expenses « Activités » already noted under its name.
+     */
+    function linesToPay(packet){
+      const charges=expenseRows(packet).filter(row=>!row.annule),present=presentCount(packet),out=[];
+      for(const line of packet.prestataires||[]){
+        const key=String(line.engage_id||''),due=lineDue(line,present);if(!key||due==null)continue;
+        const noted=charges.filter(row=>String(row.engage_id||'')===key).reduce((sum,row)=>sum+Number(row.montant||0),0),left=cents(due-noted);
+        if(left>0.005)out.push({key:'line:'+key,engage:key,nom:String(line.nom||'Prestataire'),categorie:PROVIDER_CATEGORY[line.role]||'autre',left,what:[ROLES[line.role]||line.role,Number(line.deja_paye)>0?'déjà payé '+money(line.deja_paye):''].filter(Boolean).join(' · ')});
+      }
+      const activities=new Map();
+      for(const row of activityRows(packet)){if(row.annule||!(Number(row.prix_achat)>0))continue;const key=optionKey(row.activite),item=activities.get(key)||{nom:String(row.activite||'').trim(),total:0,count:0};item.total+=Number(row.prix_achat);item.count++;activities.set(key,item);}
+      for(const [key,item] of activities){
+        const noted=charges.filter(row=>row.categorie==='activites'&&optionKey(row.libelle)===key).reduce((sum,row)=>sum+Number(row.montant||0),0),left=cents(item.total-noted);
+        if(left>0.005)out.push({key:'activite:'+key,engage:'',nom:item.nom,categorie:'activites',left,what:'Activité · '+plural(item.count,'voyageur','voyageurs')});
+      }
+      return out;
+    }
+    const steps=current=>'<ol class="field-steps" aria-label="Étapes">'+['Choisir','Payer'].map((label,index)=>'<li'+(index===current?' aria-current="step"':'')+(index<current?' class="is-done"':'')+'><span>'+(index+1)+'</span>'+esc(label)+'</li>').join('')+'</ol>';
+    /** Step 1: what is still to pay, then another expense by category. */
+    function expenseChoices(lines){
+      return steps(0)+'<section class="card field-card" aria-labelledby="field-expense-due"><h3 id="field-expense-due" tabindex="-1">À payer <span>'+(lines.length||'')+'</span></h3>'
+        +(lines.length?'<ul class="field-rows">'+lines.map(line=>'<li><button type="button" class="field-row-open" data-field-pay-line="'+esc(line.key)+'"><span class="field-row-main"><strong>'+esc(line.nom)+'</strong><span>'+esc(line.what)+'</span></span><span class="field-bilan-amount is-due">'+esc(money(line.left))+'</span>'+icon('chevron-right')+'</button></li>').join('')+'</ul>'
+          :'<p class="field-none">'+icon('circle-check')+' Rien à payer aux prestataires pour l’instant.</p>')
+        +'</section><section class="card field-card" aria-labelledby="field-expense-other"><h3 id="field-expense-other">Autre dépense</h3><div class="field-expense-kinds">'
+        +Object.entries(EXPENSE_CATEGORIES).map(([key,label])=>'<button type="button" class="field-expense-kind" data-field-expense-category="'+key+'">'+icon(CATEGORY_ICONS[key])+'<span>'+esc(label)+'</span></button>').join('')+'</div></section>';
+    }
+    /** Step 2: the amount (what is left, for a line to pay), the receipt and a note. */
+    function expenseForm(step){
+      const line=step.kind==='line'?step.line:null,title=line?line.nom:EXPENSE_CATEGORIES[step.category];
+      return steps(1)+'<section class="card field-card" aria-labelledby="field-expense-title"><div class="field-step-head"><button type="button" class="icon-button" data-field-expense-back aria-label="Retour au choix de la dépense" title="Retour">'+icon('arrow-left')+'</button><span class="field-row-main"><h3 id="field-expense-title" tabindex="-1">'+esc(title)+'</h3>'
+        +'<span>'+esc(line?line.what+' · reste '+money(line.left):'Catégorie : '+EXPENSE_CATEGORIES[step.category])+'</span></span></div>'
+        +'<form class="field-cash-form field-expense-form" data-field-expense novalidate>'
+        +(line?'':'<label class="field">Libellé<input name="libelle" type="text" maxlength="100" autocomplete="off" enterkeyhint="next" required aria-describedby="field-expense-error"></label>')
+        +'<label class="field">Montant (MAD)<input name="montant" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" required aria-describedby="field-expense-error" value="'+(line?esc(String(line.left).replace('.',',')):'')+'"></label>'
+        +'<div class="field-receipt-box"><label class="button full field-receipt-pick" data-field-receipt-pick>'+icon('camera')+' <span>Photo du reçu (facultatif)</span><input type="file" accept="image/*" class="visually-hidden" data-field-receipt></label>'
+        +'<div class="field-receipt-preview" data-field-receipt-preview hidden><img alt="Reçu choisi" data-field-receipt-image><span data-field-receipt-name></span><button type="button" class="button compact" data-field-receipt-clear>Retirer la photo</button></div></div>'
+        +'<label class="field">Note (facultatif)<input name="note" type="text" maxlength="300" autocomplete="off"></label>'
+        +'<p class="field-cash-error" id="field-expense-error" role="alert" hidden></p><button type="submit" class="button primary full">'+icon('check')+' Enregistrer la dépense</button></form></section>';
+    }
     function receiptPart(row,locked,local){
       const href=webHref(row.recu?.url),thumb=webHref(row.recu?.miniature)||href;
       if(href)return '<a class="field-receipt-link" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('Reçu : '+row.libelle+' (nouvel onglet)')+'"><img src="'+esc(thumb)+'" alt="" width="40" height="40" loading="lazy"><span>Voir le reçu</span></a>';
       if(row.annule)return '';
-      if(preparing.has(row.id)||local?.state==='waiting')return '<span class="field-check-wait">'+icon('camera')+' Reçu en attente d’envoi</span>';
+      // The photo lives in this page until it is sent: it says so, as leaving the page would lose it.
+      if(preparing.has(row.id)||local?.state==='waiting')return '<span class="field-receipt-wait">'+icon('camera')+' Reçu en cours d’envoi</span>';
       const failed=local?.state==='failed'?'<span class="field-void-reason">'+icon('triangle-exclamation')+' Reçu non envoyé : '+esc(local.error||'photo refusée')+'</span>':'';
       return failed+(locked||!safeId(row.id)?'<span class="field-receipt-none">Sans reçu</span>':'<button type="button" class="button compact field-receipt-add" data-field-receipt-add="'+esc(row.id)+'" aria-label="'+esc('Ajouter le reçu : '+row.libelle)+'">'+icon('camera')+' '+(failed?'Autre photo':'Ajouter le reçu')+'</button>');
     }
     function expenseRow(row,locked,packet,local){
       const cancellable=!row.annule&&!locked&&safeId(row.id),open=cancellable&&cancelling?.kind==='expense'&&cancelling.id===row.id;
-      const meta=[EXPENSE_CATEGORIES[row.categorie]||'Autre',providerName(packet,row.engage_id),row.recorded_at?stamp(row.recorded_at):''].filter(Boolean).join(' · ');
+      const meta=[EXPENSE_CATEGORIES[row.categorie]||EXPENSE_CATEGORIES.autre,providerName(packet,row.engage_id),row.recorded_at?stamp(row.recorded_at):''].filter(Boolean).join(' · ');
       return '<li class="field-payment'+(row.annule?' is-void':'')+'"><div class="field-payment-line"><span class="field-row-main"><strong>'+(row.annule?'<span class="visually-hidden">Annulée : </span>':'')+esc(row.libelle+' · '+money(row.montant))+'</strong><span>'+esc(meta)+'</span>'
         +(row.note?'<span>'+esc(row.note)+'</span>':'')
-        +voidNote(row,'Annulée')+(row.waiting?'<span class="field-check-wait">'+icon('clock')+' En attente d’envoi</span>':'')+'<span class="field-receipt">'+receiptPart(row,locked,local)+'</span></span>'
+        +voidNote(row,'Annulée')+'<span class="field-receipt">'+receiptPart(row,locked,local)+'</span></span>'
         +(cancellable&&!open?'<button type="button" class="button compact" data-field-cancel="'+esc(row.id)+'" data-field-cancel-kind="expense" aria-label="'+esc('Annuler la dépense '+row.libelle+' ('+money(row.montant)+')')+'">Annuler</button>':'')+'</div>'
         +(open?cancelForm(row.id,'expense','Annuler la dépense'):'')+'</li>';
     }
@@ -1157,36 +1262,38 @@
       if(!q('[data-field-expenses]')){
         body.innerHTML='<div data-field-fresh></div><div data-field-outbox></div><div class="field-client" data-field-expenses>'
           +'<section class="card field-card" aria-labelledby="field-expense-total"><h3 id="field-expense-total">Dépensé</h3><div data-field-expense-summary></div></section>'
-          +'<section class="card field-card" aria-labelledby="field-expense-title"><h3 id="field-expense-title">Nouvelle dépense</h3><p class="field-locked" data-field-expense-locked hidden>'+icon('lock')+' Voyage clôturé : les dépenses sont fermées.</p>'
-          +'<form class="field-cash-form field-expense-form" data-field-expense novalidate>'+choice('categorie','Catégorie',Object.keys(EXPENSE_CATEGORIES),EXPENSE_CATEGORIES,expenseCategory)
-          +'<label class="field">Libellé<input name="libelle" type="text" maxlength="100" autocomplete="off" enterkeyhint="next" required aria-describedby="field-expense-error"></label>'
-          +'<label class="field">Montant (MAD)<input name="montant" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" required aria-describedby="field-expense-error"></label>'
-          +'<label class="field" data-field-expense-provider-wrap>Prestataire (facultatif)<select name="engage_id" data-field-expense-provider></select></label>'
-          +'<div class="field-receipt-box"><label class="button full field-receipt-pick" data-field-receipt-pick>'+icon('camera')+' <span>Photo du reçu (facultatif)</span><input type="file" accept="image/*" class="visually-hidden" data-field-receipt></label>'
-          +'<div class="field-receipt-preview" data-field-receipt-preview hidden><img alt="Reçu choisi" data-field-receipt-image><span data-field-receipt-name></span><button type="button" class="button compact" data-field-receipt-clear>Retirer la photo</button></div></div>'
-          +'<label class="field">Note (facultatif)<input name="note" type="text" maxlength="300" autocomplete="off"></label>'
-          +'<p class="field-cash-error" id="field-expense-error" role="alert" hidden></p><button type="submit" class="button primary full">'+icon('check')+' Enregistrer la dépense</button></form></section>'
+          +'<p class="field-locked" data-field-expense-locked hidden>'+icon('lock')+' Voyage clôturé : les dépenses sont fermées.</p>'
+          // Step by step (2026-12-08): what to pay, then its amount and receipt.
+          +'<div class="field-expense-step" data-field-expense-step></div>'
           +'<section class="card field-card" aria-labelledby="field-expense-list"><h3 id="field-expense-list" tabindex="-1">Dépenses notées <span data-field-expense-count></span></h3><div data-field-expense-rows></div></section></div>'
-          +'<input type="file" accept="image/*" hidden data-field-receipt-later>'
-          +'<p class="field-undo" data-field-expense-status role="status" aria-live="polite" hidden></p>';
+          +'<input type="file" accept="image/*" hidden data-field-receipt-later>';
+        shownExpenseStep='';
       }
       q('[data-field-fresh]').innerHTML=freshness(entry,failed)+changesBlock(entry.changes);
       updateExpenses();
     }
-    /** Updates the totals, the providers and the expenses noted in place: a half-filled expense survives a sync. */
+    /** Updates the totals, the lines to pay and the expenses noted in place: an expense being entered survives a sync. */
     function updateExpenses(){
-      const form=q('[data-field-expense]');if(!form)return;
+      const holder=q('[data-field-expense-step]');if(!holder)return;
       const packet=packetNow(),locked=closed(packet.edition),rows=expenseRows(packet),total=expenseTotals(packet,rows),local=new Map(sync.receipts(editionId).map(row=>[row.charge,row]));
       if(cancelling&&!rows.some(row=>row.id===cancelling.id&&!row.annule))cancelling=null;
       q('[data-field-outbox]').innerHTML=outboxBlock(editionId);
-      form.hidden=locked;q('[data-field-expense-locked]').hidden=!locked;
-      fillProviders(packet,q('[data-field-expense-provider]'),q('[data-field-expense-provider-wrap]'));
+      q('[data-field-expense-locked]').hidden=!locked;
+      if(locked&&expenseStep){expenseStep=null;clearReceipt();}
+      if(locked){shownExpenseStep='';keep(holder,'');}
+      else if(!expenseStep){shownExpenseStep='';keep(holder,expenseChoices(linesToPay(packet)));}
+      else{const id=expenseStep.kind+':'+(expenseStep.key||expenseStep.category);if(shownExpenseStep!==id){shownExpenseStep=id;holder.innerHTML=expenseForm(expenseStep);painted.delete(holder);}}
       q('[data-field-expense-summary]').innerHTML='<p class="field-expense-spent"><strong>'+esc(money(total.spent))+'</strong></p>'+budgetLine(total)
-        +(total.waitingCount?'<p class="field-cash-wait">'+icon('clock')+' '+esc(plural(total.waitingCount,'dépense','dépenses')+' en attente d’envoi ('+money(total.waiting)+') : les totaux se mettent à jour après l’envoi.')+'</p>':'')
         +(total.categories.length?'<ul class="field-expense-categories" aria-label="Par catégorie">'+total.categories.map(([key,amount])=>'<li><span>'+esc(EXPENSE_CATEGORIES[key])+'</span><b>'+esc(money(amount))+'</b></li>').join('')+'</ul>':'');
       q('[data-field-expense-count]').textContent=rows.length||'';
       repaint(q('[data-field-expense-rows]'),rows.length?'<ul class="field-payments">'+rows.map(row=>expenseRow(row,locked,packet,local.get(row.id))).join('')+'</ul>':'<p class="field-none">Aucune dépense notée sur ce voyage.</p>');
     }
+    /** Opens step 2 for a line to pay or a category. */
+    function openExpense(step){
+      if(closed(packetNow().edition))return;
+      expenseStep=step;clearReceipt();updateExpenses();q('#field-expense-title')?.focus();
+    }
+    function closeExpense(){expenseStep=null;clearReceipt();updateExpenses();q('#field-expense-due')?.focus({preventScroll:true});}
     /** The photo chosen in the form, shown before the expense is saved. */
     function pickReceipt(file){
       clearReceipt();
@@ -1213,23 +1320,24 @@
       }finally{preparing.delete(id);if(!destroyed&&view==='expenses'&&trip===editionId)updateExpenses();}
     }
     function submitExpense(form){
-      const packet=packetNow(),error=form.querySelector('.field-cash-error'),labelInput=form.elements.libelle,amountInput=form.elements.montant;
-      if(closed(packet.edition)||Date.now()<expensePause)return;
-      const category=form.querySelector('[name="categorie"]:checked')?.value||'',label=labelInput.value.replace(/\s+/g,' ').trim(),amount=parseAmount(amountInput.value);
-      for(const input of [labelInput,amountInput])input.removeAttribute('aria-invalid');
+      const packet=packetNow(),step=expenseStep,error=form.querySelector('.field-cash-error'),labelInput=form.elements.libelle,amountInput=form.elements.montant;
+      if(!step||closed(packet.edition)||Date.now()<expensePause)return;
+      const line=step.kind==='line'?step.line:null,category=line?line.categorie:step.category,label=(line?line.nom:labelInput.value).replace(/\s+/g,' ').trim().slice(0,100),amount=parseAmount(amountInput.value);
+      for(const input of [labelInput,amountInput])input?.removeAttribute('aria-invalid');
       const fail=(text,input)=>{error.textContent=text;error.hidden=false;if(input){input.setAttribute('aria-invalid','true');input.focus();}};
-      if(!EXPENSE_CATEGORIES[category])return fail('Choisissez une catégorie.',form.querySelector('[name="categorie"]'));
+      if(!EXPENSE_CATEGORIES[category])return fail('Choisissez une catégorie.');
       if(!label)return fail('Indiquez ce qui a été payé, par exemple Déjeuner du groupe.',labelInput);
       if(!(amount>0&&amount<=1000000))return fail('Saisissez un montant en MAD, par exemple 450 ou 450,50.',amountInput);
       error.hidden=true;
-      const engage=form.elements.engage_id.value,note=form.elements.note.value.trim(),photo=receiptFile;
+      const note=form.elements.note.value.trim(),photo=receiptFile;
       let event;
-      try{event=sync.record(editionId,'charge',{categorie:category,libelle:label,montant:amount,...(engage?{engage_id:engage}:{}),...(note?{note}:{})});}catch(failure){fail(failure.message);return;}
+      // A line to pay names its provider, so the closure counts it (#1063); an activity's cost goes by its name.
+      try{event=sync.record(editionId,'charge',{categorie:category,libelle:label,montant:amount,...(line?.engage?{engage_id:line.engage}:{}),...(note?{note}:{})});}catch(failure){fail(failure.message);return;}
       // A second tap on « Enregistrer » right after the first is not a second expense.
-      expensePause=Date.now()+1200;expenseCategory=category;
-      labelInput.value='';amountInput.value='';form.elements.note.value='';form.elements.engage_id.value='';clearReceipt();
+      expensePause=Date.now()+1200;receiptFile=null;
       if(photo)void queueReceipt(event.uuid,photo);
-      updateExpenses();cashStatus(label+' : '+money(amount)+' noté'+(photo?', avec le reçu':'')+'.');
+      closeExpense();
+      toast(label+' : '+money(amount)+' noté'+(photo?', avec le reçu':'')+'.',{undo:()=>cancelEntries([event.uuid],'Dépense annulée.')});
     }
     function cancelExpense(id,reason,error){
       const packet=packetNow(),row=expenseRows(packet).find(item=>item.id===id);
@@ -1237,8 +1345,63 @@
       try{sync.record(editionId,'annulation',{target_uuid:id,raison:reason});}catch(failure){error.textContent=failure.message;error.hidden=false;return;}
       sync.dropReceipt(id);
       cancelling=null;updateExpenses();q('#field-expense-list')?.focus({preventScroll:true});
-      cashStatus('Dépense de '+money(row.montant)+' annulée.');
+      toast('Dépense de '+money(row.montant)+' annulée.',{glyph:'rotate-left'});
     }
+
+    // ── Toast (2026-12-08): what was just done, over the tabs, with « Annuler » and a ring that empties until it goes ──
+    function toast(text,{undo=null,glyph='circle-check',ms=undo?6000:3500}={}){
+      const node=q('[data-field-toast]');if(!node||destroyed)return;
+      clearTimeout(toastTimer);undoAction=undo;toastLeft=ms;toastAt=Date.now();
+      node.classList.remove('is-held');
+      node.innerHTML='<span class="field-toast-text">'+icon(glyph)+'<span>'+esc(text)+'</span></span>'
+        +(undo?'<button type="button" class="field-toast-undo" data-field-toast-undo>Annuler</button>':'')
+        +'<svg class="field-toast-timer" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"></circle><circle class="field-toast-ring" cx="10" cy="10" r="8" pathLength="100" style="animation-duration:'+ms+'ms"></circle></svg>';
+      node.classList.add('is-open');
+      toastTimer=setTimeout(closeToast,ms);
+    }
+    function closeToast(){clearTimeout(toastTimer);toastTimer=0;undoAction=null;const node=q('[data-field-toast]');if(node){node.classList.remove('is-open','is-held');node.replaceChildren();}}
+    /** The toast waits while a finger, the pointer or the keyboard is on it, then takes up where it was. */
+    function holdToast(hold){
+      const node=q('[data-field-toast]');if(!node?.classList.contains('is-open'))return;
+      if(hold){if(!toastTimer)return;clearTimeout(toastTimer);toastTimer=0;toastLeft=Math.max(0,toastLeft-(Date.now()-toastAt));node.classList.add('is-held');}
+      else if(!toastTimer&&!node.contains(document.activeElement)){toastAt=Date.now();node.classList.remove('is-held');toastTimer=setTimeout(closeToast,Math.max(toastLeft,1500));}
+    }
+    /** Records entries for this trip and repaints the screen; false, with the reason shown, when they cannot be kept. */
+    function record(entries){
+      if(closed(packetNow().edition))return false;
+      try{sync.recordAll(editionId,entries);}catch(error){notice(error.message);return false;}
+      refreshAny();return true;
+    }
+    /** « Annuler » on the toast: the entries just noted are cancelled, sent or not; the office sees both. */
+    function cancelEntries(ids,message){
+      const targets=ids.filter(safeId);
+      if(!targets.length||!record(targets.map(id=>({type:'annulation',payload:{target_uuid:id,raison:UNDO_REASON}}))))return;
+      for(const id of targets)sync.dropReceipt(id);
+      toast(message,{glyph:'rotate-left'});
+    }
+    function refreshAny(){
+      ({checkin:updateCheckin,payments:updatePayments,client:updateClient,activities:updateActivities,expenses:updateExpenses,preparation:updatePreparation,bilan:updateBilan}[view]||(()=>{}))();
+      closeButton();
+    }
+    // ── Pages that slide (2026-12-08) ─────────────────────────────────────
+    const depth=key=>key==='list'?0:['client','expenses','bilan'].includes(key)?2:1;
+    /** 1 when the page comes from the right (the next tab, a deeper screen), −1 from the left. */
+    function direction(from,to){
+      const a=depth(from),b=depth(to);if(a!==b)return b>a?1:-1;
+      const i=TABS.findIndex(([key])=>key===TAB_OF[from]),j=TABS.findIndex(([key])=>key===TAB_OF[to]);return j>i?1:j<i?-1:0;
+    }
+    /** A page arrives from the side it was swiped from; nothing with reduced motion. */
+    function slideIn(side){
+      body.style.transform='';
+      if(!side||calm()||typeof body.animate!=='function')return;
+      body.animate([{transform:'translateX('+(side*32)+'px)',opacity:.35},{transform:'translateX(0)',opacity:1}],{duration:200,easing:'cubic-bezier(0.23, 1, 0.32, 1)'});
+    }
+    /** A traveller's options open or close without repainting the list. */
+    function setSwipe(id,open){
+      const box=q('[data-field-row="'+id+'"] .field-swipe');if(!box)return;
+      box.classList.toggle('is-open',open);box.classList.remove('is-dragging');box.querySelector('.field-presence-line').style.transform='';
+    }
+    const swipeWidth=line=>line?.parentElement?.querySelector('.field-swipe-actions')?.offsetWidth||0;
 
     // ── Navigation ─────────────────────────────────────────────────────────
     /**
@@ -1248,12 +1411,14 @@
      */
     function show(id,{push=true,quiet=false,vue='',client=0,focus=true}={}){
       id=Number(id)||0;client=Number(client)||0;
-      if(id!==editionId){shownEntry=null;placeFilter='';checkQuery='';cashQuery='';callFilter='todo';activityMode='activity';activityPerson=0;personQuery='';resetPerson();lastTab='trip';}
+      const from=view;
+      if(id!==editionId){shownEntry=null;placeFilter='';checkQuery='';cashQuery='';activityMode='activity';activityPerson=0;personQuery='';resetPerson();optionPicks.activity.clear();newActivity.activity=null;pickerOpen.activity=false;customActivities=[];lastTab='trip';closeToast();}
       const guess=id&&!client&&!VIEW_OF[vue]?defaultTab(id):'';
       view=!id?'list':client?'client':VIEW_OF[vue]||guess||'trip';
       // A trip opened by its link before this device knows its dates takes its tab once it loads.
       autoTab=!!id&&!client&&!VIEW_OF[vue]&&!guess;
-      editionId=id;clientId=view==='client'?client:0;cancelling=null;bilanConfirm=false;bilanError='';rowMenu=0;placeDraft={id:0,value:''};clearTimeout(undoTimer);clearTimeout(cashTimer);clearReceipt();
+      editionId=id;clientId=view==='client'?client:0;cancelling=null;bilanConfirm=false;bilanError='';swipeOpen=0;noteOpen=0;drag=null;
+      if(view!=='expenses'){expenseStep=null;clearReceipt();}
       if(push){
         const url=new URL(location.href);
         if(id)url.searchParams.set('edition_id',String(id));else url.searchParams.delete('edition_id');
@@ -1264,6 +1429,8 @@
       if(!quiet)host.scrollTop=0;
       fieldChrome();
       const ready=id?loadTrip():loadList();
+      // The page slides in from the side of where it is (2026-12-08): the next tab from the right.
+      if(!quiet)slideIn(from===view?0:direction(from,view));
       // The button that opened this screen is gone: keyboard and screen reader users start from the new title.
       if(focus)titleFocus();
       return ready;
@@ -1275,10 +1442,16 @@
     }
     const titleFocus=()=>q('[data-field-title]')?.focus({preventScroll:true});
     host.addEventListener('click',event=>{
-      const target=event.target.closest('button');if(!target||!host.contains(target))return;
+      // A swipe ends without a tap on what was under the finger (2026-12-08).
+      if(Date.now()<swipeQuiet){event.preventDefault();event.stopPropagation();return;}
+      const target=event.target.closest('button');
+      // A tap outside an open traveller's options closes them; in the list, that tap does nothing else.
+      if(swipeOpen&&!event.target.closest?.('.field-swipe-actions')){const id=swipeOpen;swipeOpen=0;setSwipe(id,false);if(!target||target.closest('[data-field-checkin-list]'))return;}
+      if(!target||!host.contains(target))return;
       // A tap slides the checked row down; a key does not move it under the reader (#1059).
       const tapped=event.detail>0;
-      if(target.dataset.fieldOpen){void show(target.dataset.fieldOpen);}
+      if(target.hasAttribute('data-field-toast-undo')){const action=undoAction;closeToast();action?.();}
+      else if(target.dataset.fieldOpen){void show(target.dataset.fieldOpen);}
       else if(target.hasAttribute('data-field-back')){
         if(view==='client')void show(editionId,{vue:clientFrom==='bilan'?'cloture':'paiements'});
         else if(view==='activities'&&activityFrom)void show(editionId,{client:activityFrom});
@@ -1296,6 +1469,10 @@
         if(target.getAttribute('aria-disabled')==='true'){notice('Clôture impossible : '+closureWhy(closureState(packetNow()))+'.');return;}
         if(view!=='bilan')void show(editionId,{vue:'cloture'});
       }
+      else if(target.hasAttribute('data-field-sync')){
+        // The sync icon says where the entries stand and sends what waits.
+        toast(target.getAttribute('aria-label')||'',{glyph:'arrows-rotate'});void sync.flush();void (tripView()?loadTrip(true):loadList(true));
+      }
       else if(target.hasAttribute('data-field-activities-open')){
         activityFrom=view==='client'?Number(target.dataset.fieldFor)||0:0;picked=new Set(activityFrom?[activityFrom]:[]);activityQuery='';
         // From a traveller's sheet, their activities are noted one by one (#1060).
@@ -1303,25 +1480,21 @@
         void show(editionId,{vue:'activites'});
       }
       else if(target.dataset.fieldActivityMode){activityMode=target.dataset.fieldActivityMode==='person'?'person':'activity';updateActivities();}
-      else if('fieldPersonChoose' in target.dataset){activityPerson=Number(target.dataset.fieldPersonChoose)||0;resetPerson();updatePerson();q(activityPerson?'[data-field-person] input[type="checkbox"], [data-field-person] [name="autre"]':'[data-field-person-search]')?.focus({preventScroll:true});}
+      else if('fieldPersonChoose' in target.dataset){activityPerson=Number(target.dataset.fieldPersonChoose)||0;resetPerson();updateActivities();q(activityPerson?'[data-field-picker="person"]':'[data-field-person-search]')?.focus({preventScroll:true});}
       else if(target.hasAttribute('data-field-pick-all')){const boxes=[...host.querySelectorAll('[data-field-pick]')],all=boxes.every(box=>box.checked);for(const box of boxes){box.checked=!all;if(all)picked.delete(Number(box.value));else picked.add(Number(box.value));}pickCounts();}
-      else if(target.dataset.fieldSuggest!=null){
-        // A name already noted on this trip brings its last price when none is typed yet.
-        const form=q('[data-field-activity]');if(!form)return;const name=target.dataset.fieldSuggest,price=form.elements.prix;
-        form.elements.activite.value=name;form.elements.activite.removeAttribute('aria-invalid');
-        if(!price.value.trim()){const last=activityRows(packetNow()).find(row=>!row.annule&&fold(row.activite)===fold(name));if(last)price.value=String(last.prix).replace('.',',');}
-        price.focus();
-      }
-      else if(target.hasAttribute('data-field-price')){const input=q('[data-field-activity] [name="prix"]');if(input){input.value=String(target.dataset.amount||'').replace('.',',');input.removeAttribute('aria-invalid');input.focus();}}
+      else if(target.dataset.fieldPicker){const scope=target.dataset.fieldPicker;pickerOpen[scope]=!pickerOpen[scope];updateActivities();}
+      else if(target.dataset.fieldNewOpen){const scope=target.dataset.fieldNewOpen;newActivity[scope]={name:'',prix:'',achat:'',error:'',invalid:''};updateActivities();q('[data-field-new="'+scope+'"][data-field-new-part="name"]')?.focus({preventScroll:true});}
+      else if(target.dataset.fieldNewClose){const scope=target.dataset.fieldNewClose;newActivity[scope]=null;updateActivities();q('[data-field-new-open="'+scope+'"]')?.focus({preventScroll:true});}
+      else if(target.dataset.fieldNewAdd){addCustom(target.dataset.fieldNewAdd);}
       else if(target.hasAttribute('data-field-expenses-open')){void show(editionId,{vue:'depenses'});}
+      else if(target.dataset.fieldPayLine){const line=linesToPay(packetNow()).find(item=>item.key===target.dataset.fieldPayLine);if(line)openExpense({kind:'line',key:line.key,line});}
+      else if(target.dataset.fieldExpenseCategory){if(EXPENSE_CATEGORIES[target.dataset.fieldExpenseCategory])openExpense({kind:'category',category:target.dataset.fieldExpenseCategory});}
+      else if(target.hasAttribute('data-field-expense-back')){closeExpense();}
       else if(target.dataset.fieldReceiptAdd){if(!safeId(target.dataset.fieldReceiptAdd))return;receiptFor=target.dataset.fieldReceiptAdd;q('[data-field-receipt-later]')?.click();}
       else if(target.hasAttribute('data-field-receipt-clear')){clearReceipt();q('[data-field-receipt]')?.focus();}
       else if(target.dataset.fieldClient){clientFrom=view==='bilan'?'bilan':'payments';void show(editionId,{client:target.dataset.fieldClient});}
-      else if(target.hasAttribute('data-field-fill')){
-        // Each reste fills the amount with its type: the trip and the activities are paid separately (#1062).
-        const form=q('[data-field-cash]'),input=form?.elements.montant;
-        if(input){input.value=String(target.dataset.amount||'').replace('.',',');const type=form.querySelector('[name="type"][value="'+(target.dataset.fieldFillType==='activite'?'activite':'reliquat')+'"]');if(type)type.checked=true;input.focus();}
-      }
+      else if(target.dataset.fieldPaidAll){paidAll(Number(target.dataset.fieldPaidAll));}
+      else if(target.hasAttribute('data-field-fill')){const input=q('[data-field-cash] [name="montant"]');if(input){input.value=String(target.dataset.amount||'').replace('.',',');input.removeAttribute('aria-invalid');input.focus();}}
       else if(target.dataset.fieldClosureFill){const key=target.dataset.fieldClosureFill,row=closureLines(packetNow()).find(item=>item.key===key);if(row){closureDraft.set(key,{...row.draft,montant:String(target.dataset.amount||'').replace('.',',')});updateBilan();q('[data-field-closure-amount="'+key+'"]')?.focus({preventScroll:true});}}
       else if(target.dataset.fieldCancel){if(!safeId(target.dataset.fieldCancel))return;cancelling={id:target.dataset.fieldCancel,kind:target.dataset.fieldCancelKind||'cash',reason:''};refreshView();q('[data-field-cancel-form]')?.scrollIntoView?.({block:'nearest'});q('[data-field-cancel-form] [name="raison"]')?.focus({preventScroll:true});}
       else if(target.dataset.fieldReason){const input=q('[data-field-cancel-form] [name="raison"]');if(input&&cancelling){input.value=target.dataset.fieldReason;cancelling.reason=input.value;input.focus();}}
@@ -1331,23 +1504,13 @@
       else if(target.hasAttribute('data-field-bilan-confirm')){void submitBilan();}
       else if(target.hasAttribute('data-field-welcome-copy')){void copyWelcome();}
       else if(target.dataset.fieldKit){toggleKit(target.dataset.fieldKit);}
-      else if(target.dataset.fieldCall){toggleCall(Number(target.dataset.fieldCall));}
       else if(target.dataset.fieldAppel){toggleFirm(target.dataset.fieldAppel);}
-      else if(target.dataset.fieldCallFilter){callFilter=target.dataset.fieldCallFilter;updatePreparation();}
       else if(target.dataset.fieldCheck){toggleArrival(Number(target.dataset.fieldCheck),tapped);}
       else if(target.dataset.fieldEtat){setEtat(Number(target.dataset.fieldLead),target.dataset.fieldEtat,tapped);}
-      else if(target.dataset.fieldRowMenu){const id=Number(target.dataset.fieldRowMenu);rowMenu=rowMenu===id?0:id;placeDraft={id:0,value:''};updateCheckin();if(rowMenu)q('#field-row-panel-'+id+' button, #field-row-panel-'+id+' input')?.focus({preventScroll:true});}
-      else if('fieldPlaceFilter' in target.dataset){placeFilter=target.dataset.fieldPlaceFilter;updateCheckin();}
+      else if(target.dataset.fieldNote){const id=Number(target.dataset.fieldNote);noteOpen=noteOpen===id?0:id;updateCheckin();}
+      else if('fieldPlaceFilter' in target.dataset){placeFilter=target.dataset.fieldPlaceFilter;updateCheckin();q('[data-field-places] [aria-pressed="true"]')?.scrollIntoView?.({block:'nearest',inline:'nearest'});}
       else if(target.dataset.fieldConsigne){toggleConsigne(target.dataset.fieldConsigne,target.dataset.fieldScope||'programme');}
-      else if(target.dataset.fieldUndo){
-        clearTimeout(undoTimer);const bar=q('[data-field-undo-bar]'),calls=target.dataset.fieldUndoType==='check_call',id=Number(target.dataset.fieldUndo),entries=[{type:calls?'check_call':'check_depart',payload:{lead_id:id,value:target.dataset.fieldValue==='1'}}];
-        // Undoing « présent » also brings back the mark it cleared (#1059).
-        if(!calls&&ETATS[target.dataset.fieldWas])entries.push({type:'etat',payload:{lead_id:id,value:target.dataset.fieldWas}});
-        try{sync.recordAll(editionId,entries);}catch(error){notice(error.message);return;}
-        if(calls)updatePreparation();else updateCheckin(tapped);
-        if(bar){bar.innerHTML='<span>'+icon('rotate-left')+' '+(calls?'Appel annulé.':'Pointage annulé.')+'</span>';undoTimer=setTimeout(()=>{bar.hidden=true;bar.replaceChildren();},2000);}
-      }
-      else if(target.hasAttribute('data-field-refresh')||target.hasAttribute('data-field-retry')){void sync.flush();void (tripView()?loadTrip():loadList());if(target.hasAttribute('data-field-retry'))titleFocus();}
+      else if(target.hasAttribute('data-field-retry')){void sync.flush();void (tripView()?loadTrip():loadList());titleFocus();}
       else if(target.hasAttribute('data-field-seen')){sync.acknowledge(editionId);const cached=sync.cached(editionId);if(cached){signature=JSON.stringify(cached.packet)+JSON.stringify(cached.changes);paint(cached,false);}}
       else if(target.dataset.fieldDismiss){try{sync.dismiss(target.dataset.fieldDismiss);}catch(error){notice(error.message);}const cached=sync.cached(editionId);if(cached)paint(cached,false);}
     },{signal:events.signal});
@@ -1357,7 +1520,7 @@
       else if(target.matches?.('[data-field-cash-search]')){cashQuery=target.value;updatePayments();}
       else if(target.matches?.('[data-field-pick-search]')){activityQuery=target.value;updatePick();}
       else if(target.matches?.('[data-field-person-search]')){personQuery=target.value;updatePerson();}
-      else if(target.matches?.('[data-field-place-form] [name="ville"]')){placeDraft={id:Number(target.form?.dataset.fieldPlaceForm)||0,value:target.value};target.removeAttribute('aria-invalid');}
+      else if(target.matches?.('[data-field-new]')){const draft=newActivity[target.dataset.fieldNew];if(draft&&['name','prix','achat'].includes(target.dataset.fieldNewPart)){draft[target.dataset.fieldNewPart]=target.value;if(draft.invalid===target.dataset.fieldNewPart){draft.invalid='';target.removeAttribute('aria-invalid');}}}
       else if(target.matches?.('[data-field-closure-amount],[data-field-closure-comment]')){
         // The closure keeps what is typed per provider line (#1063), so a sync repaints it as it is.
         const amount='fieldClosureAmount' in target.dataset,key=amount?target.dataset.fieldClosureAmount:target.dataset.fieldClosureComment,row=closureLines(packetNow()).find(item=>item.key===key);
@@ -1372,30 +1535,85 @@
       else if(form.matches?.('[data-field-cancel-form]')){event.preventDefault();submitCancel(form);}
       else if(form.matches?.('[data-field-activity]')){event.preventDefault();submitActivity(form);}
       else if(form.matches?.('[data-field-expense]')){event.preventDefault();submitExpense(form);}
-      else if(form.matches?.('[data-field-place-form]')){event.preventDefault();submitPlace(form);}
       else if(form.matches?.('[data-field-person-form]')){event.preventDefault();submitPerson(form);}
     },{signal:events.signal});
     host.addEventListener('change',event=>{
-      if(event.target.matches?.('[data-field-pick]')){const id=Number(event.target.value);if(event.target.checked)picked.add(id);else picked.delete(id);pickCounts();}
-      else if(event.target.matches?.('[data-field-provider]'))priceHint();
-      else if(event.target.matches?.('[data-field-receipt]'))pickReceipt(event.target.files?.[0]||null);
-      else if(event.target.matches?.('[data-field-receipt-later]')){
+      const target=event.target;
+      if(target.matches?.('[data-field-pick]')){const id=Number(target.value);if(target.checked)picked.add(id);else picked.delete(id);pickCounts();}
+      else if(target.matches?.('[data-field-option]')){const picks=optionPicks[target.dataset.fieldOption];if(picks){if(target.checked)picks.add(target.value);else picks.delete(target.value);personError='';updateActivities();}}
+      else if(target.matches?.('[data-field-place-select]'))changePlace(Number(target.dataset.fieldPlaceSelect),target.value);
+      else if(target.matches?.('[data-field-cash] [name="mode"]')){const wrap=q('[data-field-account]');if(wrap){wrap.hidden=target.value!=='virement';if(target.value==='virement')wrap.querySelector('select')?.focus();}}
+      else if(target.matches?.('[data-field-receipt]'))pickReceipt(target.files?.[0]||null);
+      else if(target.matches?.('[data-field-receipt-later]')){
         // « Ajouter le reçu » on an expense already noted.
-        const file=event.target.files?.[0],id=receiptFor;event.target.value='';receiptFor='';
-        if(file&&id&&expenseRows(packetNow()).some(row=>row.id===id&&!row.annule)){void queueReceipt(id,file);updateExpenses();cashStatus('Reçu ajouté : il part dès que la dépense est envoyée.');}
+        const file=target.files?.[0],id=receiptFor;target.value='';receiptFor='';
+        if(file&&id&&expenseRows(packetNow()).some(row=>row.id===id&&!row.annule)){void queueReceipt(id,file);updateExpenses();toast('Reçu ajouté : il part dès que la dépense est envoyée.',{glyph:'camera'});}
       }
     },{signal:events.signal});
     host.addEventListener('keydown',event=>{
-      // Escape closes a traveller's options and gives the focus back to their button (#1059).
-      if(event.key==='Escape'&&rowMenu&&event.target.closest?.('.field-row-panel')){const id=rowMenu;rowMenu=0;placeDraft={id:0,value:''};updateCheckin();q('[data-field-row-menu="'+id+'"]')?.focus({preventScroll:true});return;}
+      const target=event.target;
+      if(event.key==='Escape'){
+        // Escape closes a traveller's options, then a list of activities, and gives the focus back.
+        if(swipeOpen&&target.closest?.('[data-field-row="'+swipeOpen+'"]')){const id=swipeOpen;swipeOpen=0;setSwipe(id,false);q('[data-field-check="'+id+'"]')?.focus({preventScroll:true});return;}
+        const panel=target.closest?.('.field-dropdown-panel');
+        if(panel){const scope=panel.id.replace('field-picker-','');if(pickerOpen[scope]){pickerOpen[scope]=false;updateActivities();q('[data-field-picker="'+scope+'"]')?.focus({preventScroll:true});}}
+        return;
+      }
       if(event.key!=='Enter')return;
-      // One traveller's activities (#1060): Enter leaves a price instead of sending a half-ticked list.
-      if(event.target.closest?.('[data-field-person-form]')&&event.target.matches?.('input[type="text"]')){event.preventDefault();event.target.blur();return;}
-      // Enter in the activity and expense forms moves on instead of sending a half-filled entry.
-      if(!event.target.closest?.('[data-field-activity],[data-field-expense]')||!['activite','prix','libelle','montant'].includes(event.target.name))return;
+      // « Autre activité »: Enter moves to the next price, then adds it.
+      if(target.matches?.('[data-field-new]')){event.preventDefault();const next={name:'prix',prix:'achat'}[target.dataset.fieldNewPart];if(next)q('[data-field-new="'+target.dataset.fieldNew+'"][data-field-new-part="'+next+'"]')?.focus();else addCustom(target.dataset.fieldNew);return;}
+      // A search inside a form filters; it does not send the form.
+      if(target.matches?.('[data-field-pick-search]')){event.preventDefault();return;}
+      // Enter in the expense form moves on instead of sending a half-filled entry.
+      if(!target.closest?.('[data-field-expense]')||!['libelle','montant'].includes(target.name))return;
       event.preventDefault();
-      if(event.target.name==='activite')event.target.form.elements.prix.focus();else if(event.target.name==='libelle')event.target.form.elements.montant.focus();else event.target.blur();
+      if(target.name==='libelle')target.form.elements.montant.focus();else target.blur();
     },{signal:events.signal});
+    // Keyboard and screen reader users reach a traveller's options after the row: focusing one opens them.
+    host.addEventListener('focusin',event=>{
+      const actions=event.target.closest?.('.field-swipe-actions'),id=actions?Number(actions.closest('[data-field-row]')?.dataset.fieldRow)||0:0;
+      if(id&&swipeOpen!==id){if(swipeOpen)setSwipe(swipeOpen,false);swipeOpen=id;setSwipe(id,true);}
+      else if(!id&&swipeOpen&&!event.target.closest?.('[data-field-row="'+swipeOpen+'"]')){setSwipe(swipeOpen,false);swipeOpen=0;}
+      if(event.target.closest?.('[data-field-toast]'))holdToast(true);
+    },{signal:events.signal});
+    host.addEventListener('focusout',event=>{if(event.target.closest?.('[data-field-toast]')&&!event.relatedTarget?.closest?.('[data-field-toast]'))setTimeout(()=>holdToast(false));},{signal:events.signal});
+    const toastNode=q('[data-field-toast]');
+    toastNode.addEventListener('pointerenter',()=>holdToast(true),{signal:events.signal});toastNode.addEventListener('pointerleave',()=>holdToast(false),{signal:events.signal});
+    // ── Gestures (2026-12-08): a traveller swiped to the left shows their options; the page swiped sideways goes to the next tab. ──
+    host.addEventListener('pointerdown',event=>{
+      drag=null;
+      if(!tripView()||event.pointerType==='mouse'&&event.button!==0)return;
+      if(event.target.closest?.('input,select,textarea,label.field-swipe-action,.field-swipe-actions,.field-place-tabs,.field-tabs,.field-bar,.field-toast,.field-fab'))return;
+      const line=event.target.closest?.('[data-field-swipe]');
+      // The page follows a finger only, on a tab: a mouse drags a traveller's row, never the page.
+      if(!line&&(event.pointerType!=='touch'||!TAB_OF[view]||view==='client'))return;
+      const id=line?Number(line.dataset.fieldSwipe):0;
+      drag={id,x:event.clientX,y:event.clientY,at:Date.now(),axis:'',dx:0,base:id&&swipeOpen===id?-swipeWidth(line):0,pointer:event.pointerId};
+    },{signal:events.signal});
+    host.addEventListener('pointermove',event=>{
+      if(!drag)return;
+      const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+      if(!drag.axis){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;drag.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';if(drag.axis==='y'){drag=null;return;}try{event.target.setPointerCapture?.(drag.pointer);}catch{}}
+      drag.dx=dx;
+      if(drag.id){const line=q('[data-field-swipe="'+drag.id+'"]');if(!line)return;line.parentElement.classList.add('is-dragging');line.style.transform='translateX('+Math.min(0,Math.max(-swipeWidth(line)-24,drag.base+dx))+'px)';}
+      else if(!calm())body.style.transform='translateX('+Math.round(dx*.25)+'px)';
+    },{signal:events.signal});
+    const endDrag=event=>{
+      if(!drag)return;const current=drag;drag=null;
+      if(current.axis!=='x')return;
+      // The click that follows a swipe is not a tap.
+      swipeQuiet=Date.now()+350;
+      const cancelled=event.type==='pointercancel';
+      if(current.id){
+        const line=q('[data-field-swipe="'+current.id+'"]'),open=!cancelled&&!!line&&current.base+current.dx<-swipeWidth(line)/2;
+        if(swipeOpen&&swipeOpen!==current.id)setSwipe(swipeOpen,false);
+        swipeOpen=open?current.id:0;setSwipe(current.id,open);return;
+      }
+      const index=TABS.findIndex(([key])=>key===TAB_OF[view]),next=index>=0?TABS[index+(current.dx<0?1:-1)]:null;
+      if(!cancelled&&next&&Math.abs(current.dx)>=70&&Date.now()-current.at<900){activityFrom=0;void show(editionId,{vue:VUES[next[0]],focus:false});}
+      else slideIn(0);
+    };
+    host.addEventListener('pointerup',endDrag,{signal:events.signal});host.addEventListener('pointercancel',endDrag,{signal:events.signal});
     // A receipt photo lives in this page only: leaving before it is sent would lose it.
     window.addEventListener('beforeunload',event=>{if(sync.receipts().some(row=>row.state==='waiting')||preparing.size){event.preventDefault();event.returnValue='';}},{signal:events.signal});
     const route=()=>{const url=new URL(location.href);return {id:Number(url.searchParams.get('edition_id'))||0,vue:url.searchParams.get('vue')||'',client:Number(url.searchParams.get('voyageur'))||0};};
@@ -1413,8 +1631,6 @@
       closeButton();
       if(state.synced?.includes(editionId))void loadTrip(true);
       else if(view==='trip'){const node=q('[data-field-outbox]');if(node)node.innerHTML=outboxBlock(editionId);}
-      // A tick that left the outbox (sent or refused) no longer waits: repaint from this device's copy.
-      if(view==='trip'&&q('.field-consigne-text small')){const waiting=new Set(sync.pending(editionId).filter(row=>row.state==='pending'&&row.type==='consigne').map(row=>String(row.payload?.consigne_id)));if([...host.querySelectorAll('.field-consigne-text small')].some(node=>!waiting.has(node.closest('[data-field-consigne]').dataset.fieldConsigne)))refreshTrip();}
     });
     const initial=Number(config.route?.query?.edition_id)||0;
     const ready=show(initial,{push:false,vue:initial?route().vue:'',client:initial?route().client:0,focus:false});
@@ -1427,7 +1643,7 @@
         const packet=view==='trip'?sync.cached(editionId)?.packet:null,now=packet&&stepNow(packet.programme||[],packet.edition,new Date());
         if(packet&&(now?now.index+now.state:'')!==shownStep)refreshTrip();
       },
-      destroy(){destroyed=true;document.documentElement.classList.remove('field-mode');events.abort();read?.abort();clearTimeout(undoTimer);clearTimeout(cashTimer);clearReceipt();unsubscribe();if(!provided)sync.destroy();host.classList.remove('field-page');host.replaceChildren();}
+      destroy(){destroyed=true;document.documentElement.classList.remove('field-mode');events.abort();read?.abort();clearTimeout(toastTimer);clearReceipt();unsubscribe();if(!provided)sync.destroy();host.classList.remove('field-page');host.replaceChildren();}
     };
   }
   window.TriplanNextFieldApp={mount};
