@@ -1,86 +1,105 @@
 {
-  "$comment": "ERP Next module catalog. The kickoff asks the owner which modules a new project uses. status: planned = not yet extracted from Triplan (ROADMAP phases 2-5); new = does not exist in Triplan yet (phase 6); available = synced from Triplan with parity verified. Update this file whenever a phase lands.",
+  "$comment": "ERP Next module catalog. The kickoff asks the owner which modules a new project uses. status: available = in Triplan's CRM Next core and copied byte for byte by the plugin starter (kit/scripts/crm-next.mjs); planned = not yet generic in Triplan; new = does not exist in Triplan yet (phase 6). crmNext: the module names of Triplan's manifests (assets/crm-next/core-manifest.json, includes/CrmNext/manifest.json). dependsOn: the modules each one uses there, copied with it. Update this file whenever a phase lands.",
   "modules": [
     {
       "id": "core",
       "name": { "fr": "Socle CRM", "en": "CRM core" },
-      "summary": "Shell and navigation, tabs, collection tables, record editor with drafts and conflict recovery, record actions, controls, confirmations, creation wizards, preferences, account menu, history and revisions, record presence (locking).",
+      "summary": "Shell and navigation, tabs, collection tables, record editor with drafts and conflict recovery, record actions, controls, confirmations, creation wizards, preferences, account menu, interface language, history and revisions, record presence (locking), sign-in, access and roles.",
       "required": true,
-      "status": "planned",
-      "dependsOn": [],
+      "status": "available",
+      "dependsOn": ["menus"],
+      "crmNext": [],
       "triplan": {
-        "frontend": ["shell.js", "layout.js", "tabs.js", "account-menu.js", "assets.js", "responsive-workspace.js", "workspace-preferences.js", "row-context-menu.js", "ui.js", "format.js", "controls.js", "calendar.js (date picker)", "confirmation.js", "create-wizards.js", "collection-table.js", "table-reorder.js", "record-editor.js", "record-actions.js", "records.js", "workspace-actions.js", "segments.js", "styles.css (core part)", "vendor/ (table engine, jQuery, moment, daterangepicker, DataTables)"],
-        "backend": ["record presence, leases and revisions", "object history and restore", "table and workspace preferences", "CRM Next page renderer and sign-in pages", "access and roles"]
+        "frontend": ["core-manifest.json « core »: i18n, hooks, transport, host, shell, layout, tabs, account menu, tables, record editor, controls, confirmation, create wizards, styles and vendor/"],
+        "backend": ["includes/CrmNext/Core/: renderer and sign-in, access and roles, history, presence, preferences, interface language"]
       },
-      "notes": "app.js and styles.css mix core and Triplan code today: phase 2 splits them."
+      "notes": "Copied with the menus module (the core draws navigation from it). The application entry (app.js), its shell (index.html) and the record lifecycle are still Triplan's: Triplan issue #1094 moves them into the core."
+    },
+    {
+      "id": "menus",
+      "name": { "fr": "Menus", "en": "Menus" },
+      "summary": "Navigation and menu editor per role.",
+      "required": true,
+      "status": "available",
+      "dependsOn": ["core"],
+      "crmNext": ["menus"],
+      "triplan": { "frontend": ["menu-data.js", "menu-editor.js", "menu-editor.css"], "backend": ["includes/CrmNext/Modules/Menus/ (crm_menus_*)", "assets/data/menu-icons.json"] }
     },
     {
       "id": "tasks",
       "name": { "fr": "Tâches", "en": "Tasks" },
-      "summary": "Task management with assignments, statuses and history, plus the task center (bell and inbox).",
-      "status": "planned",
-      "dependsOn": ["core", "users"],
-      "triplan": { "frontend": ["tasks.js", "task-data.js", "task-page.js", "task-center.js", "tasks.css", "task-center.css"], "backend": ["assignments (triplan_assignments)", "task inbox"] },
-      "notes": "Task editing is being extended in Triplan (feature/655)."
+      "summary": "Tasks with assignments, statuses, history and task types, plus the task center (bell and inbox).",
+      "status": "available",
+      "dependsOn": ["core", "comments", "rich-editor"],
+      "crmNext": ["tasks"],
+      "triplan": { "frontend": ["tasks.js", "task-data.js", "task-page.js", "task-create.js", "task-center.js", "task-types.js", "task-type-editor.js", "task-types-page.js"], "backend": ["includes/CrmNext/Modules/Tasks/ (triplan_assignments, task inbox, job log)"] }
     },
     {
       "id": "comments",
       "name": { "fr": "Commentaires", "en": "Comments" },
       "summary": "Discussion threads on any record, with mentions and images.",
-      "status": "planned",
+      "status": "available",
       "dependsOn": ["core", "rich-editor"],
-      "triplan": { "frontend": ["comments.js", "comments.css"], "backend": ["comment threads per record kind"] }
+      "crmNext": ["comments"],
+      "triplan": { "frontend": ["comments.js", "comments.css"], "backend": ["includes/CrmNext/Modules/Comments/ (ObjectComments: each record kind adds an adapter)"] }
     },
     {
       "id": "rich-editor",
       "name": { "fr": "Éditeur riche", "en": "Rich editor" },
       "summary": "Rich text with images and team mentions.",
-      "status": "planned",
-      "dependsOn": ["core"],
-      "triplan": { "frontend": ["rich-editor.js", "live-rich-editor.js", "assets/tinymce"], "backend": ["rich-editor images, members and profiles"] },
+      "status": "available",
+      "dependsOn": ["core", "media"],
+      "crmNext": ["rich-editor"],
+      "triplan": { "frontend": ["rich-editor.js", "live-rich-editor.js", "vendor/rich-editor.js", "assets/tinymce/"], "backend": ["includes/CrmNext/Modules/RichEditor/ (images, members, profiles)"] },
       "notes": "Uses TinyMCE 4.9 (LGPL-2.1, end of life): review before reuse."
     },
     {
       "id": "media",
       "name": { "fr": "Médiathèque", "en": "Media library" },
       "summary": "Folders, upload, crop and Google Drive import.",
-      "status": "planned",
-      "dependsOn": ["core"],
-      "triplan": { "frontend": ["media-library.js", "media-library.css", "media-crop.js", "media-crop.css"], "backend": ["media library and Drive configuration"] },
-      "notes": "media-crop.js calls Triplan destination photos today: phase 2 replaces that with a hook."
+      "status": "available",
+      "dependsOn": ["core", "rich-editor"],
+      "crmNext": ["media"],
+      "triplan": { "frontend": ["media-library.js", "media-library.css", "media-crop.js", "media-crop.css"], "backend": ["includes/CrmNext/Modules/Media/ (triplan_next_media, Drive)"] }
     },
     {
       "id": "users",
       "name": { "fr": "Utilisateurs et rôles", "en": "Users and roles" },
-      "summary": "Users, roles, avatars, invitations and access.",
-      "status": "planned",
-      "dependsOn": ["core"],
-      "triplan": { "frontend": ["users.js", "user-data.js", "users-page.js", "users.css", "profile-avatar.js", "user-phone.js", "user-phone.css"], "backend": ["users context, read and save", "invitations"] }
-    },
-    {
-      "id": "menus",
-      "name": { "fr": "Menus", "en": "Menus" },
-      "summary": "Navigation editor per role.",
-      "status": "planned",
-      "dependsOn": ["core", "users"],
-      "triplan": { "frontend": ["menu-data.js", "menu-editor.js", "menu-editor.css", "menu-nav.js"], "backend": ["menus list, save, delete and conflicts"] }
+      "summary": "Users, roles, avatars, invitations, passwords and access.",
+      "status": "available",
+      "dependsOn": ["core", "menus"],
+      "crmNext": ["users"],
+      "triplan": { "frontend": ["users.js", "user-data.js", "users-page.js", "users.css", "profile-avatar.js", "user-phone.js", "user-phone.css"], "backend": ["includes/CrmNext/Modules/Users/ (users and roles, invitations, password page)"] }
     },
     {
       "id": "personal",
       "name": { "fr": "Pages personnelles", "en": "Personal pages" },
       "summary": "My profile and my calendar.",
-      "status": "planned",
+      "status": "available",
       "dependsOn": ["core", "users"],
-      "triplan": { "frontend": ["personal-pages.js", "personal-pages.css"], "backend": ["personal profile and calendar"] },
-      "notes": "The personal calendar shows Triplan trips (editions) and Moroccan holidays today: phase 2 adds hooks."
+      "crmNext": ["personal-pages"],
+      "triplan": { "frontend": ["personal-pages.js", "personal-pages.css", "assets/fullcalendar/"], "backend": ["includes/CrmNext/Modules/PersonalPages/ (profile, avatar, email confirmation)"] },
+      "notes": "The calendar shows what the project registers (hook personal.operations); Triplan registers its trips. A generic calendar is the « calendar » module."
     },
     {
       "id": "dashboards",
       "name": { "fr": "Tableaux de bord", "en": "Dashboards" },
       "summary": "Dashboard canvas, layout, motion and charts; each project supplies its own indicators from the server.",
-      "status": "planned",
+      "status": "available",
       "dependsOn": ["core"],
-      "triplan": { "frontend": ["dashboards.js", "dashboard-layout.js", "dashboard-motion.js", "dashboard-charts.js", "dashboard-live-data.js", "dashboards.css", "vendor Chart.js"], "backend": ["dashboard pages and preferences (indicators are project-specific)"] }
+      "crmNext": ["dashboards"],
+      "triplan": { "frontend": ["dashboards.js", "dashboard-layout.js", "dashboard-motion.js", "dashboard-charts.js", "dashboards.css", "vendor/chartjs.min.js"], "backend": [] },
+      "notes": "Front end only: the data adapter and the PHP endpoint (preferences, indicators) are still Triplan's; Triplan issue #1095 moves their generic part into the core."
+    },
+    {
+      "id": "holidays-morocco",
+      "name": { "fr": "Jours fériés marocains", "en": "Moroccan public holidays" },
+      "summary": "Moroccan public holidays on calendars and date pickers.",
+      "status": "available",
+      "dependsOn": ["core"],
+      "crmNext": ["holidays-morocco"],
+      "triplan": { "frontend": ["holidays/morocco.js"], "backend": [] },
+      "notes": "Shown as soon as it is copied (the starter's Shell lists every dataset in assets/crm-next/holidays/)."
     },
     {
       "id": "contacts",
@@ -88,8 +107,9 @@
       "summary": "Contact records with channels and history.",
       "status": "planned",
       "dependsOn": ["core"],
+      "crmNext": [],
       "triplan": { "frontend": ["contacts-page.js", "contacts.css", "contact-channels.js", "contact-channels.css"], "backend": ["contacts and contact channels"] },
-      "notes": "Built on Triplan's contact model: must be generalized before reuse."
+      "notes": "Built on Triplan's contact model: generalized in Triplan as a phase 6 module, with the calendar."
     },
     {
       "id": "calendar",
@@ -97,6 +117,7 @@
       "summary": "A shared calendar of events, tasks and assignments.",
       "status": "new",
       "dependsOn": ["core"],
+      "crmNext": [],
       "triplan": { "frontend": [], "backend": [] },
       "notes": "Triplan has no generic calendar (its calendars show trips). Built in Triplan's core first (phase 6), with FullCalendar 6 like the editions calendar."
     }

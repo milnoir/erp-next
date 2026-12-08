@@ -34,7 +34,8 @@ Ask in the chat for anything missing. Never invent business facts.
   - project name and slug (lower-case words with hyphens);
   - GitHub owner and repository name;
   - local folder (default: next to `<erp-next>`);
-  - plugin folder and main file (default: the slug, e.g. `acme-erp` and `acme-erp.php`).
+  - plugin folder and main file (default: the slug, e.g. `acme-erp` and `acme-erp.php`);
+  - PHP namespace of the project's own code (default: the slug in PascalCase, e.g. `AcmeErp`).
 
 The owner may paste documents or give file paths: read them fully.
 
@@ -61,14 +62,16 @@ Run `node scripts/sync-from-triplan.mjs --check` in `<erp-next>`.
 
 Read `modules.json`.
 
-- `core` is always included: say so, do not ask.
+- `core` and `menus` are always included (the core draws navigation from `menus`): say so, do
+  not ask.
 - Ask about the other modules with `AskUserQuestion`:
   - multiple selection;
   - up to 4 modules per question, in catalog order;
   - each option's description gives the summary and the status.
 - Status meanings:
-  - `available`: ready to copy;
-  - `planned`: still being extracted from Triplan (ROADMAP phases 2–5);
+  - `available`: in Triplan's CRM Next core; the plugin starter copies it (read its `notes`:
+    `dashboards` has no backend yet);
+  - `planned`: not yet generic in Triplan;
   - `new`: not built yet.
 - Add the dependencies of the chosen modules (`dependsOn`) and tell the owner which ones were
   added.
@@ -117,11 +120,17 @@ Every later push follows the project's normal rules.
      "modules": ["core", "..."],
      "values": { "PROJECT_NAME": "...", "PROJECT_SLUG": "...", "GITHUB_OWNER": "...", "GITHUB_REPO": "...",
                  "BOARD_TITLE": "...", "BOARD_NUMBER": "...", "PLUGIN_DIR": "...", "PLUGIN_MAIN_FILE": "...",
-                 "PRODUCTION_HOST": "...", "STAGING_HOST": "...", "KICKOFF_DATE": "...", "ERP_NEXT_COMMIT": "..." } }
+                 "PHP_NAMESPACE": "...", "PRODUCTION_HOST": "...", "STAGING_HOST": "...", "KICKOFF_DATE": "...",
+                 "ERP_NEXT_COMMIT": "..." } }
    ```
+   `modules` holds the ids of `modules.json` the owner chose, `planned` and `new` ones included.
 5. **Apply the kit.** Run
    `node scripts/apply-kit.mjs --target <folder> --values <folder>/erp-next.json` from
    `<erp-next>`.
+   - It writes the plugin starter (main file, `includes/App/`, tests, Composer and npm files)
+     and the way-of-work files, then copies the CRM Next core and the `available` modules with
+     `scripts/crm-next.mjs`, which writes `crm-next.lock.json`. It names the modules it skipped
+     (`planned`, `new`).
    - It refuses to overwrite existing files.
    - In an existing project, review each conflict with the owner instead of using `--force`.
 6. **Fill the documents.**
@@ -139,11 +148,17 @@ Every later push follows the project's normal rules.
        `kit/` with the project and apply the changes;
      - the rule that synced core files are never edited in the project.
 7. **Code foundation.**
-   - Copy the module files listed for each `available` module.
-   - While modules are `planned` (before ROADMAP phase 5), there is no plugin starter yet:
-     - say so plainly;
-     - create one issue per chosen module, "Module <name> : intégrer depuis ERP Next", and
-       leave it in Nouveau until the module is available.
+   - Check the starter in the project: `node scripts/crm-next.mjs check`, then `npm install` and
+     `npm test` (Jest), and `composer install` and `vendor/bin/phpunit --testsuite field` when PHP
+     is available.
+   - Adapt `includes/App/` to the specifications: roles (`Access`), menu sections
+     (`Navigation::tree()`, keeping the keys the core fixes), currency and languages (`Shell`).
+   - For each chosen module that is `planned` or `new`, and for `dashboards` while it has no
+     backend: create one issue "Module <name> : intégrer depuis ERP Next" and leave it in Nouveau
+     until the module is available.
+   - Until Triplan issue #1094 lands, the starter has no CRM Next shell (`index.html`) or
+     application entry (`app.js`): `/CRM/` pages do not open yet. Say so plainly and create the
+     issue "Coquille et entrée CRM Next : reprendre depuis ERP Next".
 8. **Issues from the specifications.**
    - Break the context and specifications into issues: one deliverable per issue, with the
      milestone set, in the issue-form language (French titles for business requests).
