@@ -53,14 +53,16 @@ phase 5 its shared CRM core, are taken from there by `npm run sync`.
 
 ## Demo
 
-`demo/` serves the mirrored CRM Next unchanged with a neutral look (`npm start`; see
-`demo/README.md`).
+`npm start` assembles the plugin starter like a kickoff (`.starter/demo/`) and serves it with its
+own preview (see `demo/README.md`). The demo shows what the kit produces; nothing is restyled on
+the way out.
 
-- Restyle and relabel only in `demo/`; never patch the mirror to make the demo work.
+- Change the look or the sample data in the kit (`kit/assets/crm-next/app.css`,
+  `kit/scripts/crm_next_application.py`), never in the mirror or a copied file.
 - After a sync that touches `upstream/triplan/assets/crm-next/` or the preview scripts, open the
-  demo and read the server output: a `demo: …` warning means a markup pattern needs updating.
-- Check demo changes at 375, 768, 1024 and 1440 px in light and dark mode, with no Triplan colour,
-  logo or name left on the generic pages.
+  demo and read the server output and the browser console.
+- Check demo changes at 375, 768, 1024 and 1440 px in light and dark mode, in French and with
+  `?locale=en`, with no Triplan colour, logo or name left on the generic pages.
 
 ## Checks before committing
 

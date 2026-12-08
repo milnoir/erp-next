@@ -3,48 +3,54 @@
 Short note on where ERP Next stands, for the next session. Update it at the end of each working
 session; history belongs in Git and ROADMAP.md, not here.
 
-## 2026-12-08: phase 5, plugin starter
+## 2026-12-08: phase 5 done
 
 ### Done
 
-- Synced from Triplan `eb5425d`, then resynced at the same commit to mirror every CRM Next Jest
-  suite and Triplan's `.htaccess`.
-- The kit carries the WordPress plugin starter: main file, autoloader, `includes/App/`
-  (registrations on the CRM Next PHP core), `scripts/crm-next.mjs` (copies the core and the
-  chosen modules from the mirror and writes `crm-next.lock.json`), PHPUnit test with WordPress
-  stubs, Composer and npm files with lockfiles, `.htaccess`, and a deploy list for the starter.
-  `apply-kit` runs `crm-next.mjs` and asks for a `PHP_NAMESPACE`.
-- `npm run test:starter` passes: every module, 34 Jest suites (420 tests), PHP lint, PHPUnit; core
-  alone, 14 suites (226 tests), PHP lint, PHPUnit. Not tried in a real WordPress: the owner
-  installs and checks it directly in the projects, not on an ERP Next staging site.
-- `modules.json`, the kickoff skill, README, ADOPTING, `docs/BACKEND.md`, AGENTS and ROADMAP
-  updated. The interim front end and its documents were removed (last in `4704bbc`).
-- Gaps found and handled: the core fixes three permission keys (`organisation.tasks`,
-  `configuration.users`, `configuration.menu-builder`), so the starter's menu tree keeps them;
-  menus is always copied with the core; the kit's `.gitignore` keeps `assets/crm-next/vendor/`;
-  the kit no longer promises a generic `docs/DESIGN-CRM.md` (open point in ROADMAP).
+- Synced from Triplan `e13a528` (owner's OK): #1094 (shell and record lifecycle in the core),
+  #1095 (dashboards backend) and #1096 (portable preview and tests).
+- The plugin starter now has:
+  - the project's shell `assets/crm-next/index.html`, composed by `kit/scripts/crm-next.mjs` from
+    the core's `shell.html` and the chosen modules' lines (placed as in Triplan's own shell), with
+    the project's `app.js` (entry) and `app.css` (neutral brand);
+  - the dashboards module with an example dashboard (`includes/App/Modules.php`, menu item
+    `organisation.dashboard`);
+  - Triplan's portable preview with the project's `scripts/crm_next_application.py` (name, page
+    titles, neutral example dashboard data);
+  - Triplan's portable Python and PHPUnit tests; the kit's PHPUnit bootstrap now loads Triplan's
+    generic `crm-next-bootstrap.php` first; suite `crm-next` added, also inside `field`;
+  - the PHP boundary check's class baseline, written by `crm-next.mjs` for the classes of
+    modules a project did not copy.
+- `npm run test:starter` passes: every module, 45 Jest suites (522 tests), 6 Python files, core
+  bundle check, PHP boundary, 47 PHPUnit tests; core alone, 18 suites (260 tests), 2 Python
+  files, both checks, 33 PHPUnit tests.
+- `npm start` assembles the starter into `.starter/demo/` and serves its preview; `demo/serve.py`
+  and `demo/neutral.css` were removed. Checked at 375, 768, 1024 and 1440 px, light and dark,
+  French and `?locale=en`: no overflow, no Triplan colour or name, no console errors; tasks and
+  users open in workspace tabs.
+- `kit/docs/TECHNICAL.md` and `kit/docs/ACTIVE_SESSION.md` reconciled. README, ROADMAP,
+  `docs/BACKEND.md`, ADOPTING, the kickoff skill, AGENTS and `modules.json` updated.
+- Not tried in a real WordPress: the owner installs and checks it in the projects.
 - Local commits wait for the owner's OK to push.
 
-### Waiting
+### Open points for Triplan (ROADMAP, "Risks and open points")
 
-- Triplan #1095 (dashboards backend) is merged into Triplan `develop` as `c32b3cb` (verified in
-  the local clone); it reaches ERP Next with the next sync, which the owner decides.
-- Triplan #1094 (shell, `app.js`, record lifecycle into the core) is in progress in its own
-  Triplan session; #1096 (portable preview server and suites, PHPUnit plan) has not reported.
-  Their notes go to the shared session-notes folders. After each lands: verify, ask the owner
-  before syncing, then finish phase 5 (ROADMAP, "Phase 5").
+- Hard-coded teal and navy in the core: the dashboard chart palette (not fixable from a project)
+  and three `styles.css` rules (covered by the kit's `app.css`).
+- The portable list does not say which modules each PHPUnit test needs (`LocaleTest.php` needs
+  tasks); `crm-next.mjs` infers it.
+- Module shell lines could be declared in the core manifest instead of read from Triplan's
+  `index.html`.
+- Page headings and the preview's default menu groups are not translated in English.
+- Module fixtures still mention Triplan's leads and trip editions.
 
 ### Environment
 
 - PHP 8.3 and Composer are portable in `C:\Users\ikissane\tools\php` (not on the `PATH`); see
   AGENTS.md, "Environment".
 - npm hangs with the user-level `.npmrc`; add `--userconfig=/dev/null`.
-
-## 2026-12-07
-
-- The phone dock floats over the page with a glass background in the mirrored CRM Next and the
-  demo (Triplan #1053). Synced from Triplan `eb7f666`; the demo's page builder asks the handler
-  for its loopback origin (`base_url`).
+- Triplan `develop` has moved past `e13a528` (Triplan-only marketing and docs changes):
+  `npm run sync:check` reports it, which is normal between syncs.
 
 ## Related projects
 
@@ -53,8 +59,8 @@ session; history belongs in Git and ROADMAP.md, not here.
   `sync/triplan.json`); Triplan stays read-only from ERP Next sessions.
 - DEC’ART kickoff was prepared on 2026-12-04 in `C:\Users\ikissane\Documents\ChatGPT\DEC’ART`
   (modules: core, comments, rich-editor, media, users, personal, dashboards, contacts, calendar),
-  waiting for the owner's setup approval. The starter now exists, without a shell until #1094;
-  contacts and calendar are not available yet.
+  waiting for the owner's setup approval. The starter now has its shell and dashboards; contacts
+  and calendar are not available yet.
 - Aventura (`my_workspace\Aventura`, `milnoir/aventura-erp`) copied the interim front end from
   ERP Next `ef38967`. Moving it to the plugin starter follows [ADOPTING.md](../ADOPTING.md), in
   an Aventura session with the owner.

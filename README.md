@@ -12,7 +12,7 @@ gets:
   - how the owner and Claude work together;
 - the same components and behaviors as Triplan CRM v2 ("CRM Next"): its shared core and reusable
   modules (tasks, comments, media library, users and more), copied byte for byte into a WordPress
-  plugin starter. See [Status](#status) for what is still missing.
+  plugin starter.
 
 Triplan CRM stays the main project. When its stack or workflow improves, ERP Next picks it up with
 one command, and every later project starts from the improved version.
@@ -23,10 +23,11 @@ one command, and every later project starts from the improved version.
 npm start
 ```
 
-Then open <http://127.0.0.1:5190/>. It is the real CRM Next interface from Triplan CRM v2, with
-synthetic data and a neutral look (no Triplan colours, logo or name): tasks, dashboard, contacts,
-users, menus, profile and calendar, in light and dark mode, on desktop and mobile. It needs
-Python 3. Details and limits: [demo/README.md](demo/README.md).
+Then open <http://127.0.0.1:5190/>. It is the plugin starter's CRM exactly as a kickoff builds it,
+served by its own local preview with synthetic data and the starter's neutral look (no Triplan
+colours, logo or name): dashboard, tasks, users, menus, profile and calendar, in French and English,
+light and dark mode, on desktop and mobile. It needs Python 3. Details and limits:
+[demo/README.md](demo/README.md).
 
 ## Start a new project
 
@@ -64,8 +65,14 @@ A kickoff writes a WordPress plugin that is ready to install:
 - the CRM Next core and the chosen modules, front end and PHP, copied from the mirror by the
   project's `scripts/crm-next.mjs`, which records them with their checksums in
   `crm-next.lock.json`;
-- Triplan's Jest suites for those files, a PHPUnit test of the starter, Composer and npm files
-  with their lockfiles, the `.htaccess` allow-list and the deployment and server-test scripts.
+- the CRM page: the project's shell (`assets/crm-next/index.html`, composed by `crm-next.mjs`
+  from the core's shell and the chosen modules), its entry `app.js` (where the project registers
+  its record kinds and pages) and its brand `app.css`;
+- the local preview (`scripts/preview-crm-next.py`) with the project's application module, and an
+  example dashboard;
+- Triplan's portable Jest, Python and PHPUnit tests for those files, a PHPUnit test of the
+  starter, Composer and npm files with their lockfiles, the `.htaccess` allow-list and the
+  deployment and server-test scripts.
 
 How the PHP side fits together: [docs/BACKEND.md](docs/BACKEND.md).
 
@@ -80,7 +87,8 @@ npm run test:starter
 ```
 
 It builds two test projects in `.starter/` (every module, and the core alone) the way a kickoff
-does, then checks their CRM Next files, runs their Jest suites, lints their PHP and runs PHPUnit.
+does, then checks their CRM Next files, runs their Jest suites, the core bundle check, their
+Python tests and the PHP boundary check, lints their PHP and runs PHPUnit.
 Set `PHP_BINARY` and `COMPOSER_PHAR` when PHP or Composer are not on the `PATH`.
 
 ## Modules
@@ -95,7 +103,7 @@ Set `PHP_BINARY` and `COMPOSER_PHAR` when PHP or Composer are not on the `PATH`.
 | Media library | Folders, upload, crop, Google Drive | Available |
 | Users and roles | Users, roles, avatars, invitations | Available |
 | Personal pages | My profile, my calendar | Available |
-| Dashboards | Dashboard canvas and charts | Front end only until the next sync (backend merged in Triplan #1095) |
+| Dashboards | Dashboard canvas and charts; each project supplies its indicators | Available |
 | Moroccan public holidays | Holidays on calendars and date pickers | Available |
 | Contacts | Contacts and channels | To generalize |
 | Calendar | Shared calendar of events and tasks | New, to build |
@@ -126,26 +134,20 @@ runs the check every time; run the sync yourself after an important change in Tr
 | 2 | Split CRM Next's shared core from Triplan-specific code | Triplan `develop` | Done (#1022, #1026, #1028) |
 | 3 | French and English in CRM Next | Triplan `develop` | Done (#1047) |
 | 4 | Split the PHP services behind the core and modules | Triplan `develop` | Done (#1048) |
-| 5 | WordPress plugin starter assembled from the synced core | ERP Next | In progress |
+| 5 | WordPress plugin starter assembled from the synced core | ERP Next | Done (2026-12-08) |
 | 6 | New modules, starting with the calendar | Triplan, then ERP Next | After 2 |
 
-Phase 5 depends on three Triplan issues:
-
-- **#1094**: the CRM Next shell (`index.html`), application entry (`app.js`) and record lifecycle
-  move into the core. Until then, a starter installs and has what its sign-in page at
-  `/CRM/login` needs, but its workspace pages do not open.
-- **#1095**: the dashboards' data adapter and endpoint move into the core. Merged into Triplan
-  `develop` (`c32b3cb`); ERP Next gets it with the next sync.
-- **#1096**: the preview server and the remaining Jest suites become portable.
-
-Decisions, risks and details are in [ROADMAP.md](ROADMAP.md).
+Phase 5 used three Triplan issues, synced at Triplan `e13a528`: #1094 (shell, application entry
+and record lifecycle in the core), #1095 (dashboards backend) and #1096 (portable preview and
+tests). The starter has been checked locally, not yet in a real WordPress: each project installs
+it on its own staging site. Decisions, risks and open points are in [ROADMAP.md](ROADMAP.md).
 
 ## Repository layout
 
 ```text
 kit/                     Files copied into each new project: rules, skills, workflow docs, issue forms, scripts, and the plugin starter (main file, includes/App/, tests)
 upstream/triplan/        Verbatim mirror of the Triplan files the kit, the starter and the demo come from (written by the sync)
-demo/                    Unbranded demo of the real CRM Next (npm start)
+demo/                    What the demo is (npm start serves the assembled starter)
 sync/                    What is synced from Triplan and how (triplan.json), last sync (triplan.lock.json)
 modules.json             Module catalog
 tests/starter/           Values of the test project built by npm run test:starter

@@ -35,7 +35,7 @@ change.
     host registry (#1028), then the core manifest and isolation check;
   - phase 3, French and English (#1047);
   - phase 4, the PHP core services (#1048).
-- Phase 5 is in progress (2026-12-08). The kit now carries a WordPress plugin starter:
+- Phase 5 is done (2026-12-08). The kit carries a WordPress plugin starter:
   - the main file, `includes/autoloader.php` and the project's registrations in `includes/App/`
     (brand, languages, roles, access map, menu sections, the modules' hooks, the `/CRM/` route);
   - `kit/scripts/crm-next.mjs`, which copies the core and the chosen modules (front end and PHP)
@@ -43,15 +43,21 @@ change.
     version and writes the project's `crm-next.lock.json`;
   - a PHPUnit test of the starter with WordPress stubs, Composer and npm files with their
     lockfiles, an `.htaccess` allow-list and the deployment list;
+  - after the sync of Triplan `e13a528` (#1094, #1095, #1096): the project's shell composed from
+    the core's `shell.html`, its entry `app.js` and brand `app.css`, the dashboards module with an
+    example dashboard, the portable preview with the project's application module, and Triplan's
+    portable Python and PHPUnit tests;
   - `npm run test:starter`, which builds two test projects and checks them: with every module,
-    34 Jest suites (420 tests) and PHPUnit pass; with the core alone, 14 suites and PHPUnit pass.
+    45 Jest suites (522 tests), 6 Python test files, the core bundle and PHP boundary checks and
+    47 PHPUnit tests pass; with the core alone, 18 suites (260 tests), 2 Python files, both checks
+    and 33 PHPUnit tests pass.
   The interim front end (`index.html`, `src/`, `modules/` and their documents) was removed; it is
-  still in Git history up to `4704bbc`, and Aventura copied it from `ef38967`.
-- Since 2026-12-04, `demo/` shows the real CRM Next with synthetic data and a neutral look
-  (`npm start`). It runs Triplan's preview server from the mirror unchanged and only restyles and
-  relabels on the way out. Of the four points it raised, three landed in Triplan (the menu editor's
-  brand, the preview's `base_url`, the `--on-accent` token); the fourth, Triplan's menu and
-  « Leads » heading hard-coded in `index.html`, goes with #1094.
+  still in Git history up to `4704bbc`, and Aventura copied it from `ef38967`. The starter has not
+  been installed in a real WordPress from ERP Next: each project checks it on its own staging site.
+- `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
+  own preview: the demo shows exactly what a new project gets. The earlier demo server
+  (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
+  history up to `9c7ca23`.
 
 ## Phases
 
@@ -61,7 +67,7 @@ change.
 | 2 | Split CRM Next's shared core (front end) | triplan-crm `develop` | — | Done (#1022, #1026, #1028) |
 | 3 | French/English translation layer for the core and generic modules | triplan-crm `develop` | 2 | Done (#1047) |
 | 4 | Split the PHP services behind the core and generic modules | triplan-crm `develop` | 2 (boundary) | Done (#1048) |
-| 5 | Assemble the ERP Next plugin starter from the synced core | erp-next | 2, 3, 4 | In progress |
+| 5 | Assemble the ERP Next plugin starter from the synced core | erp-next | 2, 3, 4 | Done 2026-12-08 |
 | 6 | New generic modules, starting with a calendar | triplan-crm, then erp-next | 2 | Not started |
 
 All Triplan-side work is v2 work: it stays on `develop` (staging) like the rest of CRM Next and
@@ -153,25 +159,19 @@ operation, nonce, `{success, data}` envelope, uncertain-outcome rule) as a contr
 - Remove the interim front end; rewrite README, ADOPTING and the backend documents.
 - Synced files are never edited in ERP Next or in projects: changes go to Triplan first.
 
-Done: the skeleton, the copy of the core and modules, the Jest suites that already run outside
-Triplan, a PHPUnit test of the starter, the removal of the interim front end and the rewritten
-documents ([README](README.md), [ADOPTING.md](ADOPTING.md), [docs/BACKEND.md](docs/BACKEND.md)).
+Done on 2026-12-08, in two parts:
 
-Waiting on Triplan (one issue each, worked in Triplan sessions):
+- the skeleton, the copy of the core and modules, the Jest suites that already ran outside
+  Triplan, a PHPUnit test of the starter, the removal of the interim front end and the rewritten
+  documents ([README](README.md), [ADOPTING.md](ADOPTING.md), [docs/BACKEND.md](docs/BACKEND.md));
+- after Triplan #1094 (shell and record lifecycle in the core, PR #1106), #1095 (dashboards
+  backend, PR #1098) and #1096 (portable preview and tests, PR #1102), synced at `e13a528`: the
+  project's shell, `app.js` and `app.css`, the dashboards module with an example dashboard, the
+  preview with the project's application module, the portable Python and PHPUnit tests, `npm
+  start` on the assembled starter, and the UI checks (375, 768, 1024 and 1440 px, light and dark,
+  French and English).
 
-- **#1094**: move the shell (`index.html`), the application entry (`app.js`) and the record
-  lifecycle into the core. Until then a starter's workspace pages do not open, and a project
-  cannot register its record pages. Then: the starter's shell and brand stylesheet, its preview,
-  `npm start` on the assembled starter, and the UI checks (375, 768, 1024 and 1440 px, light and
-  dark, French and English).
-- **#1095**: move the dashboards' data adapter and endpoint into the core. Merged into Triplan
-  `develop` on 2026-12-08 (`c32b3cb`, PR #1098). After the next sync: boot
-  `CrmNextDashboards` in the starter, register a neutral dashboard in `includes/App/`, and mark
-  the module available in `modules.json`.
-- **#1096**: make the preview server and the remaining Jest suites portable, and agree the
-  PHPUnit plan for the core's own tests.
-
-Each lands in ERP Next through a sync the owner asks for.
+What phase 5 left to Triplan is in [Risks and open points](#risks-and-open-points).
 
 ### Phase 6: new generic modules
 
@@ -220,6 +220,19 @@ Triplan-specific (never in ERP Next):
   the owner decides whether Triplan splits it (like `crm-next-core.md`) or ERP Next derives one.
 - Triplan's `.gitignore` ignores `vendor/`, which also hides new files under
   `assets/crm-next/vendor/`; the kit adds an exception. Triplan may want the same exception.
+- Found while finishing phase 5 (2026-12-08), to raise in Triplan:
+  - the core still writes Triplan's teal and navy in places instead of tokens: the dashboard chart
+    palette (`dashboard-charts.js`, which the starter cannot change), and in `styles.css` the
+    account avatar, checked toggles and a dragged tab (the starter's `app.css` covers these);
+  - `tests/crm-next-portable.json` names the modules each Jest and Python suite needs, but not
+    each PHPUnit test: `crm-next.mjs` infers them from the classes a test uses, plus one known
+    case (`LocaleTest.php` needs the tasks module's English labels);
+  - the composed shell follows Triplan's own `index.html` for the module lines; a list of each
+    module's shell lines in the core manifest would remove that dependency;
+  - page headings (`config.route.title`) and the preview's default menu groups are not translated
+    in English;
+  - the module fixtures (tasks, users, calendar, dashboards) are Triplan's synthetic data and
+    mention leads and trip editions; the starter replaces only the dashboards'.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;
