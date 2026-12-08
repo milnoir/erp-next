@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /* Assembles the plugin starter like a kickoff (scripts/apply-kit.mjs with tests/starter/values.json) into the
    Git-ignored .starter/, then runs a new project's checks on it: CRM Next files against their lock, the Jest
-   suites, PHP syntax of every PHP file and the PHPUnit field suite, with every generic module and with the core
-   alone.
+   suites, the core bundle check and Python tests (Triplan's build-crm-next.py and tests/python/), the PHP
+   boundary check (check-crm-next-php.js), PHP syntax of every PHP file and the PHPUnit field suite (the project's
+   tests and CRM Next's portable ones), with every generic module and with the core alone.
 
    npm run test:starter
 
-   Jest: ERP Next's own node_modules (npm install).
+   Jest: ERP Next's own node_modules (npm install). Python: $PYTHON, else « python » (Windows) or « python3 ».
    PHP: $PHP_BINARY, else « php » on the PATH. Composer: $COMPOSER_PHAR (run with that PHP), else « composer » on
    the PATH. Without them the PHP checks are skipped (reported). */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -20,6 +21,7 @@ const php = process.env.PHP_BINARY || 'php';
 const composer = process.env.COMPOSER_PHAR ? [php, process.env.COMPOSER_PHAR] : ['composer'];
 const runs = (command) => spawnSync(command[0], [...command.slice(1), '--version'], { stdio: 'ignore', shell: process.platform === 'win32' && command[0] === 'composer' }).status === 0;
 const hasPhp = runs([php]) && runs(composer);
+const python = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 const jest = join(root, 'node_modules', 'jest', 'bin', 'jest.js');
 if (!existsSync(jest)) { console.error('✗ Jest is missing: run « npm install » in ERP Next.'); process.exit(1); }
 const node = (...args) => execFileSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
@@ -48,6 +50,16 @@ for (const [name, modules] of [['all-modules', record.modules], ['core-only', ['
   const summary = output.split('\n').filter((line) => /^(Test Suites|Tests):/.test(line)).join('; ');
   step(suites.status === 0, `Jest: ${summary || 'no summary'}`, suites.status === 0 ? '' : tail(output, 120));
 
+  const bundle = spawnSync(python, [join('scripts', 'build-crm-next.py'), '--check-core'], { cwd: project, encoding: 'utf8' });
+  step(bundle.status === 0, 'CRM Next core bundle check', bundle.status === 0 ? '' : tail(`${bundle.stdout}${bundle.stderr}`, 30));
+  const pythonTests = readdirSync(join(project, 'tests', 'python')).filter((name) => /^test_.*\.py$/.test(name)).map((name) => `tests/python/${name}`);
+  const unit = spawnSync(python, ['-m', 'unittest', ...pythonTests], { cwd: project, encoding: 'utf8' });
+  step(unit.status === 0, `Python: ${pythonTests.length} files, ${tail(unit.stderr, 1)}`, unit.status === 0 ? '' : tail(`${unit.stdout}${unit.stderr}`, 60));
+  const { PLUGIN_MAIN_FILE: main, PHP_NAMESPACE: namespace } = record.values;
+  const boundary = spawnSync(process.execPath, [join('scripts', 'check-crm-next-php.js'), '--scan', `includes,${main}`, '--prefixes', `${namespace}\\,CrmNext\\`],
+    { cwd: project, encoding: 'utf8' });
+  step(boundary.status === 0, 'PHP boundary (check-crm-next-php.js)', tail(`${boundary.stdout}${boundary.stderr}`, 30));
+
   if (!hasPhp) continue;
   const files = walk(project).filter((file) => file.endsWith('.php') && !file.includes(`${join(project, 'vendor')}`));
   const lint = files.filter((file) => spawnSync(php, ['-l', file], { encoding: 'utf8' }).status !== 0);
@@ -55,7 +67,7 @@ for (const [name, modules] of [['all-modules', record.modules], ['core-only', ['
   const install = spawnSync(composer[0], [...composer.slice(1), 'install', '--no-interaction', '--no-progress', '-q'],
     { cwd: project, encoding: 'utf8', shell: process.platform === 'win32' && composer[0] === 'composer' });
   if (install.status !== 0) { step(false, 'composer install', tail(`${install.stdout}${install.stderr}`, 20)); continue; }
-  const phpunit = spawnSync(php, ['vendor/bin/phpunit', '--testsuite', 'field'], { cwd: project, encoding: 'utf8' });
+  const phpunit = spawnSync(php, ['vendor/bin/phpunit', '--colors=never', '--testsuite', 'field'], { cwd: project, encoding: 'utf8' });
   step(phpunit.status === 0, `PHPUnit field: ${tail(phpunit.stdout, 1)}`, phpunit.status === 0 ? '' : tail(`${phpunit.stdout}${phpunit.stderr}`, 60));
 }
 if (!hasPhp) console.log('\n! PHP or Composer not found: PHP syntax and PHPUnit skipped.');

@@ -21,6 +21,7 @@ final class Plugin
         \CrmNext\Core\Access\CrmNextActionAccess::class,
         \CrmNext\Modules\Users\CrmNextUsers::class,
         \CrmNext\Modules\PersonalPages\CrmNextPersonal::class,     // also starts CrmAvatar
+        \CrmNext\Modules\Dashboards\CrmNextDashboards::class,
         \CrmNext\Core\Preferences\CrmNextWorkspacePreferences::class,
         \CrmNext\Core\Preferences\CrmNextTablePreferences::class,
         \CrmNext\Modules\Media\CrmNextMedia::class,

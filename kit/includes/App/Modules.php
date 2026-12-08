@@ -12,6 +12,7 @@ final class Modules
         if (class_exists(\CrmNext\Modules\Tasks\TaskModule::class)) self::tasks();
         if (class_exists(\CrmNext\Modules\Users\CrmUsers::class)) self::users();
         if (class_exists(\CrmNext\Modules\PersonalPages\CrmNextPersonal::class)) self::personalPages();
+        if (class_exists(\CrmNext\Modules\Dashboards\CrmNextDashboards::class)) self::dashboards();
     }
 
     private static function richEditor(): void
@@ -59,5 +60,35 @@ final class Modules
         Hooks::provide('renderer.avatar_url', [\CrmNext\Modules\PersonalPages\CrmAvatar::class, 'url']);
         // The email change confirmation, on the sign-in card.
         Hooks::add('renderer.sign_in_pages', ['profile-verify' => [\CrmNext\Modules\PersonalPages\CrmProfile::class, 'verifyPage']]);
+    }
+
+    private static function dashboards(): void
+    {
+        // KICKOFF: one example dashboard on the « dashboard » page; replace its blocks and indicators with the
+        // project's own (hooks dashboards.* in docs/crm-next-core.md, « PHP hooks »). Each indicator stays in the
+        // project's services.
+        Hooks::add('dashboards.pages', ['overview' => ['page' => 'dashboard', 'label' => 'Vue d’ensemble']]);
+        Hooks::provide('dashboards.definitions', [self::class, 'dashboardBlocks']);
+        Hooks::provide('dashboards.block', [self::class, 'dashboardBlock']);
+    }
+
+    /** The example dashboard's blocks: a period's figures and their trend (hook dashboards.definitions). */
+    public static function dashboardBlocks(string $page): array
+    {
+        $today = current_time('Y-m-d');
+        $range = ['start' => substr($today, 0, 8) . '01', 'end' => $today];
+        return [
+            ['id' => 'activity', 'title' => 'Activité', 'kind' => 'metrics', 'cols' => 4, 'rows' => 6,
+             'controls' => ['range'], 'defaults' => $range, 'options' => []],
+            ['id' => 'trend', 'title' => 'Créés et terminés', 'kind' => 'chart', 'cols' => 8, 'rows' => 9,
+             'controls' => ['range', 'type'], 'defaults' => $range + ['type' => 'line'],
+             'options' => ['type' => ['line' => 'Courbe', 'bar' => 'Histogramme']]],
+        ];
+    }
+
+    /** The example's indicators: none yet, and the block says so (hook dashboards.block). */
+    public static function dashboardBlock(string $page, string $id, array $filters, array $definition): array
+    {
+        return ['notices' => ['Exemple : les indicateurs du projet restent à brancher.']];
     }
 }

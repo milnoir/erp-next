@@ -21,6 +21,13 @@ final class StarterTest extends TestCase
         return in_array($module, self::modules(), true);
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The crm-next suite resets the stub state between its tests.
+        $GLOBALS['_wp_stubs']['home_url'] = 'https://site.test';
+    }
+
     private static function hooked(string $hook, $callback): bool
     {
         foreach ($GLOBALS['wp_test']['hooks'][$hook] ?? [] as [$registered]) if ($registered === $callback) return true;
@@ -32,7 +39,7 @@ final class StarterTest extends TestCase
         $root = (Hooks::get('app.root'))();
         $this->assertSame(Shell::NAME, Hooks::get('app.name'));
         $this->assertSame(realpath(dirname(__DIR__, 3)), realpath($root['path']));
-        $this->assertSame('https://site.test/wp-content/plugins/' . basename(dirname(__DIR__, 3)) . '/', $root['url']);
+        $this->assertSame(plugin_dir_url(dirname(__DIR__, 3) . '/{{PLUGIN_MAIN_FILE}}'), $root['url']);
         $brand = CrmNext::brand();
         $this->assertSame(Shell::NAME, $brand['name']);
         $this->assertSame(Shell::NAME, $brand['team']);
@@ -61,6 +68,7 @@ final class StarterTest extends TestCase
             'personal-pages' => ['wp_ajax_crm_profile_request', ['CrmNext\Modules\PersonalPages\CrmProfile', 'request']],
             'rich-editor' => ['wp_ajax_triplan_rich_image', ['CrmNext\Modules\RichEditor\CrmRichContent', 'uploadRequest']],
             'media' => ['wp_ajax_triplan_next_media', ['CrmNext\Modules\Media\CrmNextMedia', 'request']],
+            'dashboards' => ['wp_ajax_triplan_next_dashboards', ['CrmNext\Modules\Dashboards\CrmNextDashboards', 'request']],
         ];
         foreach ($services as $module => [$hook, $callback]) $this->assertSame(self::has($module), self::hooked($hook, $callback), $module);
     }
@@ -80,6 +88,7 @@ final class StarterTest extends TestCase
         $this->assertSame(self::has('tasks') ? 'organisation.tasks' : '', CrmAccess::treePermission('tasks'));
         $this->assertSame(self::has('tasks') ? 'configuration.task-types' : '', CrmAccess::treePermission('task-types'));
         $this->assertSame(self::has('users') ? 'configuration.users' : '', CrmAccess::treePermission('users'));
+        $this->assertSame(self::has('dashboards') ? 'organisation.dashboard' : '', CrmAccess::treePermission('dashboard'));
         if (self::has('tasks')) $this->assertSame(\CrmNext\Modules\Tasks\TaskAccess::PERMISSION, CrmAccess::treePermission('tasks'));
         $keys = (Hooks::get('access.permission_keys'))();
         $this->assertContains('configuration', $keys);
@@ -94,7 +103,7 @@ final class StarterTest extends TestCase
         $this->assertSame([], CrmAjaxAccess::permissions('triplan_record_presence', []));
         $this->assertSame(['configuration.object-history'], CrmAjaxAccess::permissions('triplan_object_history', []));
         $this->assertNull(CrmAjaxAccess::permissions('heartbeat', []));
-        $GLOBALS['wp_test']['post_types'] = [7 => 'tp_task'];
+        $GLOBALS['_wp_stubs']['post_types'] = [7 => 'tp_task'];
         $this->assertSame('organisation.tasks', CrmAjaxAccess::recordPermission(7));
         $this->assertSame('', CrmAjaxAccess::recordPermission(8));
     }
@@ -110,6 +119,23 @@ final class StarterTest extends TestCase
         foreach ($cases as $url => $path) $this->assertSame($path, $normalize($url, 'team'), $url);
         $this->assertSame('', $normalize('/CRM/tasks', 'public'));
         $this->assertContains(['title' => 'Accueil', 'url' => '/CRM/home'], (Hooks::get('menus.pages'))());
+    }
+
+    public function testExampleDashboard(): void
+    {
+        if (!self::has('dashboards')) {
+            $this->assertNull(Hooks::get('dashboards.definitions'));
+            return;
+        }
+        $dashboards = \CrmNext\Modules\Dashboards\CrmNextDashboards::class;
+        $config = $dashboards::config([])['dashboards'];
+        $this->assertSame([['key' => 'overview', 'page' => 'dashboard', 'label' => 'Vue d’ensemble']], $config['pages']);
+        $this->assertSame('organisation.dashboard', $dashboards::permission('overview'));
+        $this->assertSame(['activity', 'trend'], array_column($dashboards::definitions('overview'), 'id'));
+        $filters = $dashboards::filters('overview', 'trend', ['type' => 'bar', 'start' => '2026-01-01', 'end' => '2026-01-31']);
+        $this->assertSame(['start' => '2026-01-01', 'end' => '2026-01-31', 'type' => 'bar'], $filters);
+        $this->expectException(\InvalidArgumentException::class);
+        $dashboards::filters('overview', 'trend', ['type' => 'pie']);
     }
 
     public function testSignInPagesAndLanguage(): void

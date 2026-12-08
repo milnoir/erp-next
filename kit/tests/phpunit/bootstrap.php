@@ -1,27 +1,38 @@
 <?php
 /**
- * PHPUnit bootstrap: minimal WordPress stubs, then the plugin itself ({{PLUGIN_MAIN_FILE}}).
- * Hooks, rewrite rules and activation callbacks are recorded in $GLOBALS['wp_test'] for the tests.
- * The site lives at https://site.test/; no user is signed in.
+ * PHPUnit bootstrap: CRM Next's generic WordPress stubs (crm-next-bootstrap.php, copied with the core by
+ * scripts/crm-next.mjs), the few more the plugin's own loading needs, then the plugin itself
+ * ({{PLUGIN_MAIN_FILE}}). The site lives at https://site.test/ ($GLOBALS['_wp_stubs']['home_url']; the crm-next
+ * suite resets the stub state between its tests). What the plugin registered while loading (hooks, rewrite rules,
+ * activation callbacks) is kept in $GLOBALS['wp_test'] for the project's tests.
  */
 
-define('ABSPATH', dirname(__DIR__, 2) . '/');
+if (!defined('ABSPATH')) define('ABSPATH', dirname(__DIR__, 2) . '/');
 
-$GLOBALS['wp_test'] = ['hooks' => [], 'rewrites' => [], 'activation' => [], 'options' => ['home' => 'https://site.test']];
+require __DIR__ . '/crm-next-bootstrap.php';
 
-function add_action($hook, $callback, $priority = 10, $args = 1) { $GLOBALS['wp_test']['hooks'][$hook][] = [$callback, $priority]; return true; }
-function add_filter($hook, $callback, $priority = 10, $args = 1) { return add_action($hook, $callback, $priority, $args); }
-function apply_filters($hook, $value, ...$args) { return $value; }
-function register_activation_hook($file, $callback) { $GLOBALS['wp_test']['activation'][] = [$file, $callback]; }
-function register_deactivation_hook($file, $callback) {}
-function add_rewrite_rule($regex, $query, $after = 'bottom') { $GLOBALS['wp_test']['rewrites'][$regex] = $query; }
-function get_option($name, $default = false) { return $GLOBALS['wp_test']['options'][$name] ?? $default; }
-function home_url($path = '') { return 'https://site.test' . $path; }
-function plugin_dir_url($file) { return 'https://site.test/wp-content/plugins/' . basename(dirname($file)) . '/'; }
-function wp_logout_url($redirect = '') { return home_url('/wp-login.php?action=logout&redirect_to=' . rawurlencode($redirect)); }
-function get_post_type($id) { return $GLOBALS['wp_test']['post_types'][$id] ?? false; }
-function get_current_user_id() { return 0; }
-function get_user_meta($user, $key = '', $single = false) { return $single ? '' : []; }
-function sanitize_key($key) { return preg_replace('/[^a-z0-9_\-]/', '', strtolower((string) $key)); }
+$GLOBALS['wp_test'] = ['hooks' => [], 'rewrites' => [], 'activation' => []];
+$GLOBALS['_wp_stubs']['home_url'] = 'https://site.test';
+
+if (!function_exists('register_activation_hook')) {
+    function register_activation_hook($file, $callback) { $GLOBALS['wp_test']['activation'][] = [$file, $callback]; }
+}
+if (!function_exists('register_deactivation_hook')) {
+    function register_deactivation_hook($file, $callback) {}
+}
+if (!function_exists('add_rewrite_rule')) {
+    function add_rewrite_rule($regex, $query, $after = 'bottom') { $GLOBALS['wp_test']['rewrites'][$regex] = $query; }
+}
+if (!function_exists('flush_rewrite_rules')) {
+    function flush_rewrite_rules($hard = true) {}
+}
+if (!function_exists('wp_logout_url')) {
+    function wp_logout_url($redirect = '') { return home_url('/wp-login.php?action=logout&redirect_to=' . rawurlencode($redirect)); }
+}
 
 require dirname(__DIR__, 2) . '/{{PLUGIN_MAIN_FILE}}';
+
+// The actions the plugin added while loading, as [callback, priority] per hook.
+foreach ($GLOBALS['_wp_stubs']['registered_actions'] ?? [] as $hook => $actions) {
+    foreach ($actions as $action) $GLOBALS['wp_test']['hooks'][$hook][] = [$action['callback'], $action['priority']];
+}

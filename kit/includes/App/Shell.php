@@ -23,6 +23,7 @@ NAME;
         'tasks' => 'Tâches',
         'task-types' => 'Types de tâches',
         'users' => 'Utilisateurs',
+        'roles' => 'Rôles',
         'menu-builder' => 'Menus',
         'dashboard' => 'Tableaux de bord',
     ];

@@ -69,8 +69,7 @@ Read `modules.json`.
   - up to 4 modules per question, in catalog order;
   - each option's description gives the summary and the status.
 - Status meanings:
-  - `available`: in Triplan's CRM Next core; the plugin starter copies it (read its `notes`:
-    `dashboards` has no backend yet);
+  - `available`: in Triplan's CRM Next core; the plugin starter copies it (read its `notes`);
   - `planned`: not yet generic in Triplan;
   - `new`: not built yet.
 - Add the dependencies of the chosen modules (`dependsOn`) and tell the owner which ones were
@@ -149,16 +148,18 @@ Every later push follows the project's normal rules.
      - the rule that synced core files are never edited in the project.
 7. **Code foundation.**
    - Check the starter in the project: `node scripts/crm-next.mjs check`, then `npm install` and
-     `npm test` (Jest), and `composer install` and `vendor/bin/phpunit --testsuite field` when PHP
-     is available.
+     `npm test` (Jest), `python scripts/build-crm-next.py --check-core` and the copied
+     `tests/python/` suites when Python is available, and `composer install` and
+     `vendor/bin/phpunit --testsuite field` when PHP is available.
    - Adapt `includes/App/` to the specifications: roles (`Access`), menu sections
      (`Navigation::tree()`, keeping the keys the core fixes), currency and languages (`Shell`).
-   - For each chosen module that is `planned` or `new`, and for `dashboards` while it has no
-     backend: create one issue "Module <name> : intégrer depuis ERP Next" and leave it in Nouveau
-     until the module is available.
-   - Until Triplan issue #1094 lands, the starter has no CRM Next shell (`index.html`) or
-     application entry (`app.js`): `/CRM/` pages do not open yet. Say so plainly and create the
-     issue "Coquille et entrée CRM Next : reprendre depuis ERP Next".
+   - Set the project's colours and mark in `assets/crm-next/app.css` when the specifications give
+     them (check contrast in light and dark mode), then `node scripts/crm-next.mjs stamp`.
+   - The project's record kinds and pages go in `assets/crm-next/app.js`, its dashboards and
+     indicators in `includes/App/Modules.php` (the starter's example dashboard has none): write
+     them as issues from the specifications, not at kickoff.
+   - For each chosen module that is `planned` or `new`: create one issue "Module <name> : intégrer
+     depuis ERP Next" and leave it in Nouveau until the module is available.
 8. **Issues from the specifications.**
    - Break the context and specifications into issues: one deliverable per issue, with the
      milestone set, in the issue-form language (French titles for business requests).

@@ -1,0 +1,66 @@
+/* {{PROJECT_NAME}}: brand of the CRM Next interface. Loaded right after the core's styles.css (the place of
+   Triplan's own stylesheet). "html:root" outranks the core's ":root" and "html[data-theme=dark]" rules, including
+   stylesheets loaded later on demand. Colours, the mark and nothing else: layout, components and behaviour are
+   CRM Next's own. The values below are ERP Next's neutral palette.
+   KICKOFF: set the project's accent colours (check contrast in light and dark mode) and its mark. */
+
+html:root {
+  --nav: #25282c;
+  --nav-hover: #32363b;
+  --accent: #4b5058;
+  --accent-hover: #3b3f45;
+  --accent-soft: #eceef0;
+  --accent-ink: #2b2f34;
+  --canvas: #f1f2f4;
+  --surface: #fff;
+  --field: #f3f4f6;
+  --border: #e1e3e6;
+  --control-border: #858a91;
+  --text: #1f2226;
+  --muted: #5c6269;
+  --crm-primary: #4b5058;
+  --crm-primary-dark: #3b3f45;
+  --crm-primary-ring: #4b505840;
+  --crm-300: #b3b7bd;
+  --crm-400: #92979e;
+  --crm-500: #737980;
+  --crm-700: #43484e;
+  /* Text on the accent colour: white on a dark accent (the core falls back to dark text). */
+  --on-accent: #fff;
+}
+
+html[data-theme="dark"]:root {
+  --canvas: #151719;
+  --surface: #1f2124;
+  --field: #282b2f;
+  --border: #373b40;
+  --control-border: #7d838a;
+  --text: #e6e8ea;
+  --muted: #a7acb2;
+  --accent: #b9bec4;
+  --accent-hover: #cdd1d5;
+  --accent-ink: #dfe2e5;
+  --accent-soft: #2e3237;
+  --nav: #2c3034;
+  --nav-hover: #383c41;
+  --on-accent: #1f2226;
+}
+
+/* The mark beside the name in the menu: a plain rounded square until the project has its own. */
+html .brand-symbol {
+  display: inline-block;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #6b7078, #3d4147);
+}
+html .nav-collapsed .brand-symbol { width: 28px; height: 28px; }
+html[data-theme="dark"] .brand-symbol { background: linear-gradient(135deg, #9aa0a7, #6b7078); }
+
+/* Colours the core's styles.css still writes in Triplan's teal and navy instead of tokens: the account avatar in
+   the menu, checked toggles, a dragged tab. Until CRM Next reads them from tokens, they take the project's accent.
+   (The dashboard chart palette, in dashboard-charts.js, cannot be changed from here.) */
+html .profile .avatar { background: var(--accent); color: var(--on-accent); }
+html:root input.crm-toggle:checked { background: var(--accent); }
+html .tab-carry { border-color: var(--control-border); }

@@ -4,18 +4,24 @@
    change goes to Triplan CRM first, then reaches ERP Next by its sync and this project by `assemble`.
 
    node scripts/crm-next.mjs assemble --source <erp-next checkout> [--modules a,b] [--target .] [--dry-run] [--force]
-       Copies the core, the chosen modules and the modules they use, with Triplan's Jest suites that test only
-       those files, then stamps the bundle and writes crm-next.lock.json. Without --modules: the modules of the existing lock. Files the lock owned and the new
-       selection drops are removed. « menus » is always included (the core draws navigation from it).
+       Copies the core, the chosen modules and the modules they use, with the portable tooling, fixtures and tests
+       of Triplan's tests/crm-next-portable.json whose modules are all copied. Writes the project's shell
+       (assets/crm-next/index.html: Triplan's core shell.html with the chosen modules' lines, placed as in
+       Triplan's own shell, and the project's app.css and app.js), stamps the bundle, writes the PHP boundary
+       check's class baseline (module classes the project's code names but did not copy) and crm-next.lock.json.
+       Without --modules: the modules of the existing lock. Files the lock owned and the new selection drops are
+       removed. « menus » is always included (the core draws navigation from it).
    node scripts/crm-next.mjs stamp [--target .]
-       Writes assets/crm-next/bundle-manifest.json {assetVersion}, after any change under assets/crm-next/.
+       Writes assets/crm-next/bundle-manifest.json {assetVersion}, after any change under assets/crm-next/
+       (app.js, app.css or the project's own files there).
    node scripts/crm-next.mjs check [--target .]
-       Every locked file is unchanged and the bundle stamp is current.
+       Every locked file and the shell are unchanged and the bundle stamp is current.
    node scripts/crm-next.mjs modules --source <erp-next checkout>
        Lists the modules and what each uses. */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const LOCK = 'crm-next.lock.json';
@@ -23,24 +29,19 @@ const BUNDLE = 'assets/crm-next/';
 const PHP = 'includes/CrmNext/';
 const FRONT_MANIFEST = `${BUNDLE}core-manifest.json`;
 const PHP_MANIFEST = `${PHP}manifest.json`;
-/** Copied whatever the selection. */
-const ALWAYS_FILES = [FRONT_MANIFEST, PHP_MANIFEST, 'docs/crm-next-core.md', 'docs/crm-next-protocol.md'];
+/** What another CRM Next application copies besides the core and modules (Triplan #1096). */
+const PORTABLE = 'tests/crm-next-portable.json';
 const ALWAYS_MODULES = ['menus'];
-/** Files a module needs outside its manifest entry. */
-const MODULE_FILES = { menus: ['assets/data/menu-icons.json'] };
 /** ERP Next catalogue ids (modules.json) that differ from the manifests' names; « core » is always copied. */
 const ALIASES = { personal: 'personal-pages' };
-/**
- * Triplan's CRM Next Jest suites that load only core and module files (ERP Next phase 5 review of Triplan
- * eb5425d). A suite is copied when every module whose files it names is copied. The other CRM Next suites read
- * Triplan files; Triplan issue #1096 makes more of them portable.
- */
-const PORTABLE_TESTS = ['account-menu', 'comments', 'controls', 'create-wizards', 'dashboard-charts', 'dashboard-layout',
-  'dashboard-motion', 'device-preview', 'format', 'layout', 'live-rich-editor', 'media-crop', 'media-library', 'menu-editor',
-  'menu-nav', 'personal-pages', 'profile-avatar', 'record-editor', 'responsive-workspace', 'rich-editor-start',
-  'rich-image-policy', 'row-context-menu', 'tabs', 'task-capacity', 'task-center', 'task-create', 'task-editing', 'task-page',
-  'task-types-page', 'tasks', 'users', 'users-page', 'workspace-actions', 'workspace-preferences']
-  .map((name) => `tests/jest/crm-next-${name}.test.js`);
+/** The project's shell, composed from the core shell; Triplan's own lines there map to the project's files. */
+const SHELL = `${BUNDLE}index.html`;
+const CORE_SHELL = 'shell.html';
+const PROJECT_LINES = { 'triplan.css': 'app.css', 'app.js': 'app.js' };
+/** PHPUnit tests that need modules their code does not name, until Triplan's portable list names them. */
+const PHPUNIT_NEEDS = { 'tests/phpunit/CrmNext/LocaleTest.php': ['tasks'] };
+/** Where Triplan's PHP boundary check (scripts/check-crm-next-php.js and its Jest test) reads its class baseline. */
+const CLASS_BASELINE = 'tests/jest/fixtures/crm-next-php-class-baseline.json';
 /** Text files are hashed with LF line endings, as Triplan's build-crm-next.py does. */
 const TEXT = new Set(['.js', '.css', '.html', '.json', '.svg', '.txt', '.md', '.map']);
 /** The ERP Next mirror keeps Git control files under a « .mirror » suffix (scripts/sync-from-triplan.mjs). */
@@ -61,6 +62,7 @@ const baseName = (path) => path.split('/').pop();
 const mirrorName = (path) => CONTROL_FILES.has(baseName(path)) ? path + MIRROR_SUFFIX : path;
 const sourceName = (path) => path.endsWith(MIRROR_SUFFIX) && CONTROL_FILES.has(baseName(path.slice(0, -MIRROR_SUFFIX.length)))
   ? path.slice(0, -MIRROR_SUFFIX.length) : path;
+const lf = (text) => text.replace(/\r\n/g, '\n');
 
 function source() {
   const dir = option('--source');
@@ -70,20 +72,25 @@ function source() {
   if (!existsSync(join(mirror, FRONT_MANIFEST)) || !existsSync(join(mirror, PHP_MANIFEST))) {
     fail(`${root} is not an ERP Next checkout with CRM Next in upstream/triplan/.`);
   }
+  if (!existsSync(join(mirror, PORTABLE))) fail(`${root} has no ${PORTABLE} in its mirror: update ERP Next.`);
   const sync = readJson(join(root, 'sync', 'triplan.lock.json'));
   let commit = 'unknown';
   try { commit = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* not a Git checkout */ }
-  return { root, mirror, sync, commit, front: readJson(join(mirror, FRONT_MANIFEST)), php: readJson(join(mirror, PHP_MANIFEST)) };
+  return {
+    root, mirror, sync, commit,
+    front: readJson(join(mirror, FRONT_MANIFEST)), php: readJson(join(mirror, PHP_MANIFEST)), portable: readJson(join(mirror, PORTABLE)),
+  };
 }
 
 /** Module names of both manifests with what each uses (front end and PHP together). */
 function catalogue({ front, php }) {
   const modules = {};
-  for (const [name, entry] of Object.entries(front.modules)) modules[name] = { uses: new Set(entry.uses), front: entry.files, php: null };
+  for (const [name, entry] of Object.entries(front.modules)) modules[name] = { uses: new Set(entry.uses), front: entry.files, php: null, files: [] };
   for (const [name, entry] of Object.entries(php.modules)) {
-    modules[name] ??= { uses: new Set(), front: [], php: null };
+    modules[name] ??= { uses: new Set(), front: [], php: null, files: [] };
     entry.uses.forEach((use) => modules[name].uses.add(use));
     modules[name].php = entry.folder;
+    modules[name].files = entry.files ?? [];
   }
   return modules;
 }
@@ -105,11 +112,12 @@ function resolveModules(requested, modules) {
 }
 
 function files(src, chosen, modules) {
-  const list = new Set(ALWAYS_FILES);
+  const { portable } = src;
+  const list = new Set([FRONT_MANIFEST, PHP_MANIFEST]);
   const addPath = (path) => {
     if (!path.endsWith('/')) return list.add(path);
     const dir = join(src.mirror, path);
-    if (!existsSync(dir)) fail(`${path} is listed in a manifest but missing from the mirror.`);
+    if (!existsSync(dir)) fail(`${path} is listed by Triplan but missing from the mirror.`);
     walk(dir).forEach((file) => list.add(sourceName(posix(relative(src.mirror, file)))));
   };
   src.front.core.forEach((file) => addPath(BUNDLE + file));
@@ -117,18 +125,86 @@ function files(src, chosen, modules) {
   for (const name of chosen) {
     modules[name].front.forEach((file) => addPath(BUNDLE + file));
     if (modules[name].php) addPath(PHP + modules[name].php);
-    (MODULE_FILES[name] ?? []).forEach(addPath);
+    modules[name].files.forEach(addPath);
   }
-  // A suite names a module file as a quoted path ending ('tasks.js', '…/vendor/rich-editor.js').
-  const named = (text, file) => new RegExp(`['"\`/]${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`).test(text);
-  for (const suite of PORTABLE_TESTS) {
-    const text = readFileSync(join(src.mirror, suite), 'utf8');
-    const needs = Object.entries(modules)
-      .filter(([, entry]) => entry.front.some((file) => !file.endsWith('/') && named(text, file)))
-      .map(([name]) => name);
-    if (needs.every((name) => chosen.includes(name))) list.add(suite);
+  // Portable tooling and tests (Triplan #1096): each test names the modules it needs beyond the core.
+  [...portable.docs, ...portable.tooling, portable.jest.setup, ...portable.phpunit].forEach(addPath);
+  for (const [module, fixtures] of Object.entries(portable.fixtures)) if (chosen.includes(module)) fixtures.forEach(addPath);
+  for (const [test, needs] of [...Object.entries(portable.jest.suites), ...Object.entries(portable.python)]) {
+    if (needs.every((name) => chosen.includes(name))) addPath(test);
+  }
+  // The PHPUnit list names no modules: a test that uses a module's classes (CrmNext\Modules\<Folder>\) needs it.
+  const byNamespace = Object.fromEntries(Object.entries(modules)
+    .map(([name, entry]) => [entry.php?.match(/^Modules\/(\w+)\/$/)?.[1], name]).filter(([folder]) => folder));
+  for (const file of [...list]) {
+    if (!file.endsWith('.php') || !portable.phpunit.some((path) => path.endsWith('/') && file.startsWith(path))) continue;
+    const used = [...readFileSync(join(src.mirror, file), 'utf8').matchAll(/CrmNext\\Modules\\(\w+)\\/g)].map((match) => byNamespace[match[1]]);
+    if ([...used, ...(PHPUNIT_NEEDS[file] ?? [])].some((name) => !name || !chosen.includes(name))) list.delete(file);
   }
   return [...list].sort();
+}
+
+/**
+ * The project's own code names some module classes behind class_exists() (includes/App/). Classes of generic
+ * modules it did not copy go to the PHP boundary check's baseline; any other unknown class stays an error.
+ */
+function classBaseline(chosen, modules) {
+  const checker = join(target, 'scripts', 'check-crm-next-php.js');
+  const path = join(target, CLASS_BASELINE);
+  if (!existsSync(checker)) return 0;
+  const absent = Object.entries(modules).filter(([name, entry]) => entry.php && !chosen.includes(name))
+    .map(([, entry]) => `CrmNext\\${entry.php.replaceAll('/', '\\')}`);
+  const { problems } = createRequire(import.meta.url)(checker).run({ root: target, baseline: '' });
+  const unresolved = [...new Set(problems.map((line) => line.match(/^(.+?):\d+: unknown class (\S+)/))
+    .filter((match) => match && absent.some((prefix) => match[2].startsWith(prefix))).map((match) => `${match[1]}: ${match[2]}`))].sort();
+  if (unresolved.length) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `${JSON.stringify({
+      $comment: 'Written by scripts/crm-next.mjs assemble: classes of generic CRM Next modules this project did not copy, named by its own code behind class_exists(). Run assemble again after changing that code or the modules.',
+      unresolved,
+    }, null, 2)}\n`);
+  } else rmSync(path, { force: true });
+  return unresolved.length;
+}
+
+/** The module (or 'core') owning a bundle file of the front-end manifest; null for Triplan's own files. */
+function owner(front, file) {
+  if (front.core.includes(file)) return 'core';
+  for (const [name, entry] of Object.entries(front.modules)) {
+    if (entry.files.some((owned) => owned === file || (owned.endsWith('/') && file.startsWith(owned)))) return name;
+  }
+  return null;
+}
+
+/**
+ * Triplan composes its index.html as the core shell.html with lines added after core lines of its head
+ * (docs/crm-next-core.md, « Application contract »). The project's shell adds the same lines for the chosen modules
+ * only; Triplan's stylesheet becomes the project's app.css and app.js stays the application's entry. The rest of
+ * the core shell (body, renderer tokens, core lines) is unchanged.
+ */
+function composeShell(src, chosen) {
+  const shellLines = lf(readFileSync(join(src.mirror, BUNDLE, CORE_SHELL), 'utf8')).split('\n');
+  const triplan = lf(readFileSync(join(src.mirror, BUNDLE, 'index.html'), 'utf8'));
+  const after = new Map();
+  let anchor = null;
+  for (const line of triplan.slice(0, triplan.indexOf('</head>')).split('\n')) {
+    if (shellLines.includes(line)) { anchor = line; continue; }
+    const file = line.match(/^\s*<(?:script defer src|link rel="stylesheet" href)="([^"]+)"/)?.[1];
+    if (!file || !anchor) continue;
+    const module = owner(src.front, file);
+    let added = null;
+    if (PROJECT_LINES[file]) added = line.replace(`"${file}"`, `"${PROJECT_LINES[file]}"`);
+    else if (module && module !== 'core' && chosen.includes(module)) added = line;
+    if (added) after.set(anchor, [...(after.get(anchor) ?? []), added]);
+  }
+  for (const line of after.keys()) {
+    if (shellLines.filter((candidate) => candidate === line).length !== 1) fail(`The core shell line « ${line.trim()} » is not unique: update scripts/crm-next.mjs.`);
+  }
+  const added = [...after.values()].flat();
+  for (const name of Object.values(PROJECT_LINES)) {
+    if (!added.some((line) => line.includes(`"${name}"`))) fail(`Triplan's shell no longer has the line that ${name} takes: update scripts/crm-next.mjs.`);
+  }
+  return shellLines.flatMap((line) => [line, ...(after.get(line) ?? [])]).join('\n');
 }
 
 function bundleVersion(root) {
@@ -184,11 +260,20 @@ function assemble() {
     const path = join(target, rel);
     if (existsSync(path) && sha256(readFileSync(path)) !== previous.files[rel] && !force) problems.push(`${rel}: no longer selected but changed in this project (--force removes it).`);
   }
+  const shell = Buffer.from(composeShell(src, chosen));
+  const shellPath = join(target, SHELL);
+  if (existsSync(shellPath) && !force) {
+    const current = sha256(readFileSync(shellPath));
+    if (current !== sha256(shell) && current !== previous?.generated?.[SHELL]) problems.push(`${SHELL}: changed in this project (--force replaces it).`);
+  }
   if (problems.length) fail(`Nothing written:\n  - ${problems.join('\n  - ')}`);
 
   if (unknown.length) console.warn(`! Not in CRM Next yet, skipped: ${unknown.join(', ')}.`);
+  for (const name of Object.values(PROJECT_LINES)) {
+    if (!existsSync(join(target, BUNDLE, name))) console.warn(`! ${BUNDLE}${name} is missing: the shell loads it (the ERP Next kit has one).`);
+  }
   if (args.includes('--dry-run')) {
-    console.log(`Would copy ${copies.length} files (modules: ${chosen.join(', ')}) and remove ${dropped.length} to ${target}.`);
+    console.log(`Would copy ${copies.length} files (modules: ${chosen.join(', ')}), write ${SHELL} and remove ${dropped.length} in ${target}.`);
     return;
   }
   for (const { rel, buffer } of copies) {
@@ -197,18 +282,23 @@ function assemble() {
     writeFileSync(path, buffer);
   }
   for (const rel of dropped) rmSync(join(target, rel), { force: true });
+  mkdirSync(dirname(shellPath), { recursive: true });
+  writeFileSync(shellPath, shell);
   const version = stamp(target);
+  const baseline = classBaseline(chosen, modules);
+  if (baseline) console.log(`✓ ${CLASS_BASELINE}: ${baseline} references to modules not copied.`);
   const lock = {
-    $comment: 'Written by scripts/crm-next.mjs. CRM Next files copied byte for byte from Triplan CRM through ERP Next: never edit them here.',
+    $comment: 'Written by scripts/crm-next.mjs. CRM Next files copied byte for byte from Triplan CRM through ERP Next, and the shell composed from them: never edit them here.',
     erpNext: { commit: src.commit },
     triplan: { repository: src.sync.repository, commit: src.sync.commit },
     requested,
     modules: chosen,
     assetVersion: version,
     files: Object.fromEntries(copies.map(({ rel, hash }) => [rel, hash])),
+    generated: { [SHELL]: sha256(shell) },
   };
   writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
-  console.log(`✓ CRM Next: ${copies.length} files, modules ${chosen.join(', ')}${dropped.length ? `, ${dropped.length} removed` : ''}; Triplan ${src.sync.commit.slice(0, 7)}.`);
+  console.log(`✓ CRM Next: ${copies.length} files and the shell, modules ${chosen.join(', ')}${dropped.length ? `, ${dropped.length} removed` : ''}; Triplan ${src.sync.commit.slice(0, 7)}.`);
 }
 
 function check() {
@@ -216,7 +306,7 @@ function check() {
   if (!existsSync(lockPath)) fail(`${LOCK} is missing: run « node scripts/crm-next.mjs assemble ».`);
   const lock = readJson(lockPath);
   const problems = [];
-  for (const [rel, hash] of Object.entries(lock.files)) {
+  for (const [rel, hash] of Object.entries({ ...lock.files, ...lock.generated })) {
     const path = join(target, rel);
     if (!existsSync(path)) problems.push(`${rel}: missing`);
     else if (sha256(readFileSync(path)) !== hash) problems.push(`${rel}: changed (CRM Next files are never edited in the project)`);
@@ -225,7 +315,7 @@ function check() {
   try { stamped = readJson(join(target, BUNDLE, 'bundle-manifest.json')).assetVersion; } catch { /* reported below */ }
   if (stamped !== bundleVersion(target)) problems.push(`${BUNDLE}bundle-manifest.json: stale; run « node scripts/crm-next.mjs stamp »`);
   if (problems.length) fail(`CRM Next check:\n  - ${problems.join('\n  - ')}`);
-  console.log(`✓ CRM Next: ${Object.keys(lock.files).length} files unchanged (modules ${lock.modules.join(', ')}), bundle stamp current.`);
+  console.log(`✓ CRM Next: ${Object.keys(lock.files).length} files and the shell unchanged (modules ${lock.modules.join(', ')}), bundle stamp current.`);
 }
 
 if (command === 'assemble') assemble();

@@ -34,7 +34,7 @@ Everything in `includes/App/` belongs to the project. The starter's version is a
 | `Shell.php` | Brand text (name, team initial, a « Staging » label on the staging host), page titles, interface languages and currency, public holidays (every dataset copied under `assets/crm-next/holidays/`) | Currency, languages offered, titles of the project's pages |
 | `Access.php` | Built-in roles, admin-only pages, the permission each record type and each AJAX action needs (`access.object_permission`, `access.ajax_permissions`) | The project's roles; one entry per record type and per AJAX action group |
 | `Navigation.php` | Menu sections and their permission keys (`tree()`), the pages the menu editor offers, the safe-link rule for menus (`normalize()`) | The project's sections and pages, and any query key its pages use |
-| `Modules.php` | The generic modules' hooks: which records the rich editor may attach images to, the task pages, the password and email-confirmation pages, avatars | One `rich.scopes` answer per record type that has comments or rich text |
+| `Modules.php` | The generic modules' hooks: which records the rich editor may attach images to, the task pages, the password and email-confirmation pages, avatars, and an example dashboard (page `dashboard`, two blocks, no indicators yet) | One `rich.scopes` answer per record type that has comments or rich text; the project's dashboards, blocks and indicators |
 | `Plugin.php` | The services booted and the `/CRM/` route | Rarely: the services of the project's own modules |
 
 Rules the core fixes:
@@ -52,22 +52,49 @@ Rules the core fixes:
 
 Business records, services and their AJAX handlers go in the project's own folders under
 `includes/` (for example `includes/Orders/`), in the project's namespace, and register themselves
-from `includes/App/`. Their front end goes beside `assets/crm-next/`, never inside it. Until
-Triplan issue #1094 brings the CRM Next shell and application entry into the core, record pages
-cannot be registered in the front end yet: the kickoff records this as an issue.
+from `includes/App/`.
+
+## The front end
+
+The CRM page is CRM Next's application contract (Triplan #1094, « Application contract » in
+`docs/crm-next-core.md`):
+
+- `assets/crm-next/index.html`, the project's shell, is written by `scripts/crm-next.mjs`: the
+  core's `shell.html` with the chosen modules' stylesheets and scripts, in the order Triplan's own
+  shell loads them, then the project's `app.css` and `app.js`. It is recorded in the lock and never
+  edited by hand.
+- `assets/crm-next/app.css` (the project's file) sets the brand colours and mark over the core's
+  tokens. The starter's version is ERP Next's neutral palette.
+- `assets/crm-next/app.js` (the project's file) registers the project's record kinds
+  (`CrmNextHost.kind`) and pages (`CrmNextHost.page`), extends the shared workspace
+  (`CrmNextWorkspace.extend`), then calls `host.start()`. The generic modules register their own
+  kinds and pages from their entry files. The project's other front-end files go beside them in
+  `assets/crm-next/`, never in a copied file.
+- After any change in that folder, `node scripts/crm-next.mjs stamp` updates the bundle version.
+
+`python scripts/preview-crm-next.py --port 5182` serves the CRM locally with synthetic data and no
+WordPress. `scripts/crm_next_application.py` (the project's file) gives it the project's name,
+page titles and example data; the generic modules bring their own fixtures.
 
 ## Tests
 
-- `tests/phpunit/`: WordPress stubs (`bootstrap.php`) and a test of the starter
-  (`App/StarterTest.php`) that checks the registrations, the services booted for the copied
-  modules, the route, the permission tree, the AJAX map and the link rule. Suites in `phpunit.xml`:
-  `field` (blocking) and `legacy` (non-blocking).
-- `tests/jest/crm-next-*.test.js`: Triplan's suites for the copied CRM Next files, copied with
-  them.
-- `node scripts/crm-next.mjs check`: the CRM Next files match `crm-next.lock.json` and the bundle
-  version is current.
+- `tests/phpunit/`: `bootstrap.php` loads CRM Next's generic WordPress stubs
+  (`crm-next-bootstrap.php`), adds the few the plugin needs, then loads the plugin.
+  `App/StarterTest.php` checks the registrations, the services booted for the copied modules, the
+  route, the permission tree, the AJAX map, the link rule and the example dashboard.
+  `CrmNext/` holds CRM Next's own portable tests. Suites in `phpunit.xml`: `field` (both, blocking),
+  `crm-next` (CRM Next's alone) and `legacy` (non-blocking).
+- `tests/jest/crm-next-*.test.js` and `tests/python/test_crm_next_*.py`: Triplan's suites for the
+  copied files, copied with them when every module they need is copied.
+- `python scripts/build-crm-next.py --check-core`: the core bundle's own checks.
+- `node scripts/check-crm-next-php.js --scan includes,<main file> --prefixes '<Namespace>\,CrmNext\'`:
+  the PHP core boundary and every class the plugin names. Classes of generic modules the project
+  did not copy, named behind `class_exists()` in `includes/App/`, are listed in
+  `tests/jest/fixtures/crm-next-php-class-baseline.json`, which `crm-next.mjs assemble` writes.
+- `node scripts/crm-next.mjs check`: the CRM Next files and the shell match `crm-next.lock.json`
+  and the bundle version is current.
 
-In ERP Next, `npm run test:starter` builds two test projects and runs all three (see the
+In ERP Next, `npm run test:starter` builds two test projects and runs all of them (see the
 [README](../README.md#the-plugin-starter)).
 
 ## Changing CRM Next files

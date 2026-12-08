@@ -9,6 +9,11 @@
         <!-- The project's tests: must stay green (blocking in scripts/server-test.sh). -->
         <testsuite name="field">
             <directory>tests/phpunit/App</directory>
+            <directory>tests/phpunit/CrmNext</directory>
+        </testsuite>
+        <!-- CRM Next's portable tests, copied with the core by scripts/crm-next.mjs (Triplan runs the same suite). -->
+        <testsuite name="crm-next">
+            <directory>tests/phpunit/CrmNext</directory>
         </testsuite>
         <!-- Allow-listed older tests (non-blocking). A new project has none: it reruns the project's tests. -->
         <testsuite name="legacy">

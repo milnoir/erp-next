@@ -13,7 +13,7 @@
         "frontend": ["core-manifest.json « core »: i18n, hooks, transport, host, shell, layout, tabs, account menu, tables, record editor, controls, confirmation, create wizards, styles and vendor/"],
         "backend": ["includes/CrmNext/Core/: renderer and sign-in, access and roles, history, presence, preferences, interface language"]
       },
-      "notes": "Copied with the menus module (the core draws navigation from it). The application entry (app.js), its shell (index.html) and the record lifecycle are still Triplan's: Triplan issue #1094 moves them into the core."
+      "notes": "Copied with the menus module (the core draws navigation from it). The record lifecycle (workspace-host.js) and the neutral shell (shell.html) are in the core since Triplan #1094; the starter composes the project's shell from it and brings its own entry (app.js) and brand (app.css)."
     },
     {
       "id": "menus",
@@ -88,8 +88,8 @@
       "status": "available",
       "dependsOn": ["core"],
       "crmNext": ["dashboards"],
-      "triplan": { "frontend": ["dashboards.js", "dashboard-layout.js", "dashboard-motion.js", "dashboard-charts.js", "dashboards.css", "vendor/chartjs.min.js"], "backend": [] },
-      "notes": "Front end only in the current mirror: the data adapter and the PHP endpoint (preferences, indicators) are still Triplan's. Triplan #1095 moved their generic part into the core (develop c32b3cb, module CrmNext\\Modules\\Dashboards); it arrives with the next sync."
+      "triplan": { "frontend": ["dashboard-host.js", "dashboards.js", "dashboard-transport.js", "dashboard-layout.js", "dashboard-motion.js", "dashboard-charts.js", "dashboards.css", "vendor/chartjs.min.js"], "backend": ["includes/CrmNext/Modules/Dashboards/ (access, filters, layouts and per-account preferences, the triplan_next_dashboards endpoint)"] },
+      "notes": "In the core since Triplan #1095. The project registers its dashboards, blocks and indicators (hooks dashboards.*); the starter registers one example dashboard on the page « dashboard » (includes/App/Modules.php). The chart colours are fixed in dashboard-charts.js and start with Triplan's teal."
     },
     {
       "id": "holidays-morocco",

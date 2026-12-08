@@ -26,8 +26,8 @@ Check the test workflow and the lockfiles when changing dependency requirements.
 | `assets/` (other folders) | CSS, JavaScript, fonts and images served to browsers (the only web-reachable folder) |
 | `crm-next.lock.json` | The copied CRM Next files with their checksums, modules and source commits |
 | `public/` | Public pages and components, if the project has a public site |
-| `tests/phpunit/`, `tests/jest/` | PHP and JavaScript checks; the `tests/jest/crm-next-*` suites are copied with CRM Next |
-| `scripts/` | Deployment, server tests, the CRM Next copy (`crm-next.mjs`) and maintenance scripts; never deployed |
+| `tests/phpunit/`, `tests/jest/`, `tests/python/` | PHP, JavaScript and Python checks; `tests/phpunit/CrmNext/`, `tests/phpunit/crm-next-bootstrap.php`, the `tests/jest/crm-next-*` and `tests/python/test_crm_next_*` suites are copied with CRM Next |
+| `scripts/` | Deployment, server tests, the CRM Next copy (`crm-next.mjs`), CRM Next's checks and local preview (copied) with the preview's application module (`crm_next_application.py`), and maintenance scripts; never deployed |
 
 CRM Next files (the `crm-next.lock.json` list) change only through
 `node scripts/crm-next.mjs assemble --source <erp-next checkout>`, after the change reached Triplan CRM and
@@ -37,6 +37,13 @@ the permission keys the core fixes (`organisation.tasks`, `configuration.users`,
 `configuration.menu-builder`). CRM Next text goes through `CrmNextI18n.t()` with French as the source
 language; the languages offered and the currency are set in `includes/App/Shell.php`
 ([crm-next-core.md, Interface language](crm-next-core.md#interface-language)).
+The project's record kinds and pages are registered in `assets/crm-next/app.js`
+([crm-next-core.md, Application contract](crm-next-core.md#application-contract-1094)).
+
+The local preview serves the CRM with synthetic data and no WordPress:
+`python scripts/preview-crm-next.py --port 5182`, then open `http://127.0.0.1:5182/CRM/home/`. The generic
+modules bring their fixtures; the project's name, page titles and example data are in
+`scripts/crm_next_application.py`.
 
 <!-- KICKOFF: extend this table with the project's modules and adapters and where each
 business entity lives. -->
@@ -56,11 +63,18 @@ Run checks appropriate to the affected behavior:
 vendor/bin/phpunit --testsuite <suite>
 npm test -- --runInBand
 node scripts/crm-next.mjs check
+python scripts/build-crm-next.py --check-core
+python -m unittest tests/python/test_crm_next_*.py
 git diff --check
 ```
 
-PHPUnit suites (`phpunit.xml`): `field`, the project's tests, blocking; `legacy`, allow-listed older
-tests, non-blocking (a new project has none and reruns its own tests there).
+PHPUnit suites (`phpunit.xml`): `field`, the project's tests and CRM Next's (`tests/phpunit/CrmNext/`),
+blocking; `crm-next`, CRM Next's alone, on the generic stubs `tests/phpunit/crm-next-bootstrap.php` that the
+project's `bootstrap.php` loads first; `legacy`, allow-listed older tests, non-blocking (a new project has none
+and reruns its own tests there). The Jest suite `crm-next-php-core.test.js` checks the PHP core boundary and
+every class the plugin names (`node scripts/check-crm-next-php.js` alone); classes of generic modules the
+project did not copy are listed in `tests/jest/fixtures/crm-next-php-class-baseline.json`, which
+`crm-next.mjs assemble` writes.
 
 The PHP unit harness uses WordPress stubs, not a live WordPress database. Report missing
 tools or failed checks rather than claiming a pass. `scripts/server-test.sh` (the routine

@@ -42,7 +42,7 @@ project is not a WordPress plugin and cannot become one, stop after step 1: the 
 | Earlier ERP Next | An `ERP-NEXT.md` naming an ERP Next commit from before ROADMAP phase 5: the project copied the interim front end (`index.html`, `src/`, `modules/`, `app.config.js`) | That front end is replaced, not merged |
 | Routes | Existing `/CRM/` pages, rewrite rules, the query var `triplan_crm_page` | Conflicts with the CRM Next route |
 | Sign-in and roles | Roles, capabilities, who sees which page | `includes/App/Access.php` and the menu sections |
-| Records | Entities, where they are stored, their AJAX or REST endpoints | Access map; record pages after Triplan #1094 |
+| Records | Entities, where they are stored, their AJAX or REST endpoints | Access map; record kinds and pages in `assets/crm-next/app.js` |
 | Server-computed values | Money, totals, stock | Stay on the server |
 | Way of working | `AGENTS.md`, skills, workflow docs, `.htaccess`, deploy and test scripts, CI | Which kit files to take and which to merge |
 | Languages and currency | Interface languages, currency, date formats | `includes/App/Shell.php` |
@@ -70,8 +70,10 @@ project is not a WordPress plugin and cannot become one, stop after step 1: the 
 
 ## 3. Apply
 
-- Copy the agreed files from the built folder, with `includes/CrmNext/`, `assets/crm-next/`,
-  the `tests/jest/crm-next-*` suites and `crm-next.lock.json` exactly as built.
+- Copy the agreed files from the built folder, with `includes/CrmNext/`, `assets/crm-next/`
+  (including the composed shell `index.html`), the copied tests (`tests/jest/crm-next-*`,
+  `tests/python/`, `tests/phpunit/CrmNext/` and `crm-next-bootstrap.php`), the copied
+  `scripts/` tools and `crm-next.lock.json` exactly as built.
 - In an existing main file, keep the project's code and add the starter's three lines: the
   autoloader, `App\Registrations::boot()` and `App\Plugin::boot(__FILE__)`. If the project has
   its own autoloader, map `CrmNext\` to `includes/CrmNext/` there instead.
@@ -79,17 +81,19 @@ project is not a WordPress plugin and cannot become one, stop after step 1: the 
 - Adapt `includes/App/` (see [docs/BACKEND.md](docs/BACKEND.md#what-a-project-adapts)): roles,
   menu sections, the access map of the project's AJAX actions, languages and currency.
 
-Until Triplan issue #1094 lands, CRM Next has no shell and application entry in its core: the
-sign-in page has what it needs, but workspace pages do not open, and the project's record pages
-cannot be registered yet. Tell the user, and record it as an issue.
+- Set the project's brand in `assets/crm-next/app.css`; register the project's record kinds and
+  pages in `assets/crm-next/app.js` (see [docs/BACKEND.md](docs/BACKEND.md#the-front-end)).
 
 ## 4. Verify
 
 - `node scripts/crm-next.mjs check`, `npm ci` then `npm test`, `composer install` then
-  `vendor/bin/phpunit --testsuite field`, and a PHP lint of the plugin.
+  `vendor/bin/phpunit --testsuite field`, `python scripts/build-crm-next.py --check-core` and a
+  PHP lint of the plugin.
+- `python scripts/preview-crm-next.py --port 5182` shows the CRM locally with synthetic data.
 - The project's own tests still pass.
-- On staging, after deployment: the plugin activates, `/CRM/login` opens, the project's existing
-  pages still work, and `.htaccess` answers 403 for `AGENTS.md`.
+- On staging, after deployment: the plugin activates, `/CRM/login` opens, `/CRM/` pages open
+  after sign-in, the project's existing pages still work, and `.htaccess` answers 403 for
+  `AGENTS.md`.
 
 Report what passed, what failed and what could not be run.
 

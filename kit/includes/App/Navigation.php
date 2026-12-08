@@ -36,6 +36,8 @@ final class Navigation
                 'label' => 'Organisation',
                 'icon' => 'fa-solid fa-sitemap',
                 'items' => [
+                    class_exists(\CrmNext\Modules\Dashboards\CrmNextDashboards::class)
+                        ? ['id' => 'dashboard', 'label' => 'Tableau de bord', 'icon' => 'fa-solid fa-chart-line'] : null,
                     $tasks ? ['id' => 'tasks', 'label' => 'Tâches', 'icon' => 'fa-solid fa-list-check'] : null,
                 ],
             ],
