@@ -20,7 +20,8 @@
     "personal-pages": ["scripts/crm_next_personal_fixtures.py"],
     "dashboards": ["scripts/crm_next_dashboard_fixtures.py"],
     "media": ["scripts/crm_next_media_fixtures.py"],
-    "calendar": ["scripts/crm_next_calendar_fixtures.py"]
+    "calendar": ["scripts/crm_next_calendar_fixtures.py"],
+    "contacts": ["scripts/crm_next_contacts_module_fixtures.py"]
   },
   "jest": {
     "setup": "tests/jest/setup.js",
@@ -42,7 +43,7 @@
       "tests/jest/crm-next-dashboards-live.test.js": ["dashboards"],
       "tests/jest/crm-next-device-preview.test.js": [],
       "tests/jest/crm-next-format.test.js": [],
-      "tests/jest/crm-next-generic-app.test.js": ["tasks", "users", "personal-pages", "dashboards", "calendar", "menus"],
+      "tests/jest/crm-next-generic-app.test.js": ["tasks", "users", "personal-pages", "dashboards", "calendar", "contacts", "menus"],
       "tests/jest/crm-next-holidays.test.js": ["holidays-morocco"],
       "tests/jest/crm-next-layout.test.js": [],
       "tests/jest/crm-next-live-rich-editor.test.js": ["rich-editor"],
@@ -81,7 +82,8 @@
     "tests/python/test_crm_next_user_fixtures.py": ["users"],
     "tests/python/test_crm_next_menu_fixtures.py": ["menus"],
     "tests/python/test_crm_next_personal_fixtures.py": ["personal-pages"],
-    "tests/python/test_crm_next_calendar_fixtures.py": ["calendar"]
+    "tests/python/test_crm_next_calendar_fixtures.py": ["calendar"],
+    "tests/python/test_crm_next_contacts_module_fixtures.py": ["contacts"]
   },
   "phpunit": ["tests/phpunit/crm-next-bootstrap.php", "tests/phpunit/CrmNext/"]
 }

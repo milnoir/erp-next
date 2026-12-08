@@ -17,6 +17,8 @@ use CrmNext\Core\Renderer\CrmNext;
 final class ContactChannels
 {
     private const CHANNEL_FIELDS = ['phones','emails','phone','country_code','formatted_phone','email'];
+    /** The flag that marks each list's selected row. */
+    private const FLAG = ['phones'=>'whatsapp','emails'=>'primary'];
 
     /** The contacts' post type (hook contacts.post_type). */
     public static function postType(): string
@@ -143,7 +145,7 @@ final class ContactChannels
         $result=[];$codes=self::countries();
         foreach(['phones'=>$phones,'emails'=>$emails] as $kind=>$rows){
             if(!array_is_list($rows)||count($rows)>20)throw new \InvalidArgumentException('Vous pouvez enregistrer jusqu’à 20 coordonnées de chaque type.');
-            $ids=[];$values=[];$selected=0;$clean=[];$flag=$kind==='phones'?'whatsapp':'primary';
+            $ids=[];$values=[];$selected=0;$clean=[];$flag=self::FLAG[$kind];
             foreach($rows as $row){
                 $keys=$kind==='phones'?['id','label','country_code','number','whatsapp']:['id','label','email','primary'];
                 if(!is_array($row)||array_diff(array_keys($row),$keys)||array_diff($keys,array_keys($row))||!is_string($row['id'])||!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$row['id'])||isset($ids[$row['id']])||!is_string($row['label'])||mb_strlen($row['label'])>80||!is_bool($row[$flag]))throw new \InvalidArgumentException('Coordonnée ou libellé invalide.');
@@ -164,6 +166,14 @@ final class ContactChannels
             $result['contact_'.$kind]=$clean;
         }
         return $result;
+    }
+
+    /** The checked channels of a new contact: its phone and e-mail address, each the selected row, when given. */
+    public static function first(string $countryCode,string $number,string $email): array
+    {
+        $phones=$number===''?[]:[['id'=>'phone-1','label'=>'','country_code'=>$countryCode,'number'=>$number,self::FLAG['phones']=>true]];
+        $emails=$email===''?[]:[['id'=>'email-1','label'=>'','email'=>$email,self::FLAG['emails']=>true]];
+        return self::validate($phones,$emails);
     }
 
     private static function snapshot(int $id,array $roots): array

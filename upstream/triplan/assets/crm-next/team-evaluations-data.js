@@ -27,16 +27,18 @@
     const message=object(row.messages).reminder||object(row.messages).first;
     return message?PHASES[message.phase]||'En attente':'En attente du modèle ou de l’heure d’envoi';
   }
+  // WordPress titles arrive with HTML entities (« Atlas &#8211; … »); the views escape plain text.
+  const plain=value=>{const node=document.createElement('textarea');node.innerHTML=String(value??'');return node.value;};
   function model(raw,canModerate=false){
     const id=validId(raw?.id);
     if(!['pending','submitted'].includes(raw.state)||typeof raw.version!=='string'||!raw.version)throw fail('Une évaluation reçue est invalide.');
-    const row={id,kind:'team-evaluation',edition_id:Math.max(0,Number(raw.edition_id)||0),edition:String(raw.edition||''),member:String(raw.member||'Ancien membre'),user_id:Math.max(0,Number(raw.user_id)||0),
+    const row={id,kind:'team-evaluation',edition_id:Math.max(0,Number(raw.edition_id)||0),edition:plain(raw.edition||''),member:plain(raw.member||'Ancien membre'),user_id:Math.max(0,Number(raw.user_id)||0),
       version:raw.version,url:String(raw.url||''),state:raw.state,
       // The classic panel shows the enabled questions only.
       questions:array(object(raw.form).questions).filter(question=>question?.enabled&&question.name).map(question=>({name:String(question.name),label:String(question.label||question.name),type:String(question.type||'text'),scope:String(question.scope||'general')})),
       answers:object(raw.answers),provider_answers:object(raw.provider_answers),driver_answers:object(raw.driver_answers),scores:object(raw.scores),driver_scores:object(raw.driver_scores),
-      providers:array(raw.providers).map(item=>({id:Number(item?.id)||0,name:String(item?.name||'')})).filter(item=>Number.isSafeInteger(item.id)&&item.id>0),
-      drivers:array(raw.drivers).map(item=>({key:String(item?.key||''),name:String(item?.name||''),provider:String(item?.provider||'')})).filter(item=>item.key),
+      providers:array(raw.providers).map(item=>({id:Number(item?.id)||0,name:plain(item?.name||'')})).filter(item=>Number.isSafeInteger(item.id)&&item.id>0),
+      drivers:array(raw.drivers).map(item=>({key:String(item?.key||''),name:plain(item?.name||''),provider:plain(item?.provider||'')})).filter(item=>item.key),
       ignored:raw.ignored===true,ignored_providers:array(raw.ignored_providers).map(Number).filter(value=>Number.isSafeInteger(value)&&value>0),ignored_drivers:array(raw.ignored_drivers).map(String),
       submitted_at:Math.max(0,Number(raw.submitted_at)||0),messages:object(raw.messages),canModerate:canModerate===true};
     return {...row,name:row.member,delivery:delivery(row),detailsLoaded:true};

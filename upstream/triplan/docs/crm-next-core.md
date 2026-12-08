@@ -13,11 +13,13 @@ The source of truth for the boundary is [`assets/crm-next/core-manifest.json`](.
 |---|---|---|
 | Core | The neutral shell (`shell.html`), the record workspace (`workspace-host.js`), layout, tabs, tables, record editor, presentation helpers, the three host files, shared styles, vendor libraries, fonts and icons | Reaches only core files |
 | Modules | `rich-editor`, `media`, `comments`, `tasks`, `users`, `menus`, `personal-pages`, `dashboards`, `calendar`, `contacts` | Reach the core, their own files and the modules listed in `uses` |
-| Triplan | Everything not listed: `app.js` (Triplan's kinds, pages and workspace part), its parts of `index.html` (in `scripts/build-crm-next.py`), lead list (`workspace.js`), lead/contact data (`live-data.js`), editions, destinations, activities, providers, evaluations, contacts, wishlists, booking forms, field app, payments, loyalty, `triplan.css`, `triplan-mark.svg` | May use anything |
+| Triplan | Everything not listed: `app.js` (Triplan's kinds, pages and workspace part), its parts of `index.html` (in `scripts/build-crm-next.py`), lead list (`workspace.js`), lead/contact data (`live-data.js`), editions, destinations, activities, providers, evaluations, its contact kind and contacts page (`app.js`) and list columns (`contact-segments.js`), wishlists, booking forms, field app, payments, loyalty, `triplan.css`, `triplan-mark.svg` | May use anything |
 
 "Reach" means naming a global another file defines (`window.X =`, `globalThis.X ||=`, …) or loading
-another bundle file by name (`'vendor/x.js'`). Contacts and the lead list stay Triplan in this phase:
-they are built on Triplan's contact and lead models.
+another bundle file by name (`'vendor/x.js'`). The lead list stays Triplan in this phase: it is built on
+Triplan's lead model. Triplan's contact kind and contacts page, built on Triplan's contact model, replace the
+`contacts` module's own; the module's list (`contacts-page.js`) shows Triplan's columns through the hook
+`contactsPage`.
 
 ## Extension points
 
@@ -26,7 +28,7 @@ load before every other script:
 
 - `hooks.js` → `window.CrmNextHooks`: `provide(name, value)` and `get(name)`. A core file reads a hook
   when it needs it and keeps today's fallback when nothing is provided. Triplan provides `tone`,
-  `mediaCropPreview`, `calendarPalette` and `rowRecord:<region>`; `dashboardData` replaces the dashboards
+  `mediaCropPreview`, `calendarPalette`, `contactsPage` and `rowRecord:<region>`; `dashboardData` replaces the dashboards
   module's own transport (`dashboard-transport.js`, used by Triplan); the
   table in [`assets/crm-next/README.md`](../assets/crm-next/README.md) lists who reads and who provides each.
 - `transport.js` → `window.CrmNextTransport`: `read(action, values, signal, method, options)` (the
@@ -63,7 +65,7 @@ the core dictionary's shell entries. An application's shell is this file with it
 
 - after a core line, the module and application styles and scripts that follow it in the cascade or load order;
   the generic modules' entry files (`task-host.js`, `user-host.js`, `personal-host.js`, `dashboard-host.js`,
-  `menu-host.js`) and the application's entry file come right after `workspace-host.js`;
+  `calendar-host.js`, `contact-host.js`, `menu-host.js`) and the application's entry file come right after `workspace-host.js`;
 - in place of a neutral part, its menu, heading, collection markup and region labels.
 
 `scripts/build-crm-next.py` writes Triplan's `index.html` this way (`SHELL_AFTER`, `SHELL_REPLACE`); each anchor
@@ -419,7 +421,8 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `contacts.post_type` | post type | `ContactChannels::postType()`: the contacts' post type (the channels' ACF group, the save's record check) | `crm_next_contact` |
 | `contacts.field_keys` | string | `ContactChannels::schema()`, `boot()`: the ACF key stem (`field_<stem>_phones`, `group_<stem>_channels`) | `crm_next_contact` |
 | `contacts.field_store` | `{get(key, id), update(key, value, id): bool}` | `ContactChannels`: reads and writes the contact's fields | ACF `get_field`/`update_field`, else post meta |
-| `contacts.phone_countries` | callable(): rows with `code` | `ContactChannels::validate()`: the accepted country codes | any `+1` to `+9999` |
+| `contacts.phone_countries` | callable(): rows with `code` (and `country`, `label`) | `ContactChannels::validate()`: the accepted country codes; `CrmNextContacts::shellConfig()`: `TriplanNextConfig.phoneCountries` when the application sets none | any `+1` to `+9999`; no choices |
+| `contacts.statuses` | callable(): `[[value, French label, #rrggbb]]` | `CrmNextContacts::statuses()`: the module's own contacts' statuses in order (the first is a new contact's), labels translated | `new` Nouveau, `active` Actif, `inactive` Inactif |
 | `contacts.phone_number` | callable(value): string (throws `\InvalidArgumentException`) | `ContactChannels::validate()`: the national number without separators, '' when empty | 9 or 10 digits, a 10-digit number's leading 0 dropped |
 | `contacts.phone_parts` | callable(id): {country_code, phone} | `ContactChannels::read()`: the selected phone as the single fields hold it | `contact_country_code`, and `contact_phone` (or `contact_formatted_phone`) without that code |
 | `contacts.status_taxonomy` | taxonomy | `ContactChannels::begin()`, `rollback()`: the contact's status terms, restored with its fields | none |
@@ -566,7 +569,8 @@ save in `AdminAjaxHandler` and the old class name `TriplanCRM\Support\Contacts\C
 unchanged. The ratchet records the stored flag `whatsapp`. The front-end module's card (`contact-channels.js`,
 `contact-channels.css`; `window.CrmNextContactChannels` with `mount(host, record, options)`, `validate(record)` and
 `rowsView(record)`) shows and edits them in a record. A contact's own card edits them in the open record's session
-(`options.getSession`). A linked card (`options.linked`) shows the contact of another record (`record.contactId`),
+(`options.getSession`; `options.readOnly()` locks it) and keeps its open editor through a record re-render unless
+its channels changed. A linked card (`options.linked`) shows the contact of another record (`record.contactId`),
 opens that contact's own session through `options.api` (`contact(id)`, with the core record editor's kind `contact`)
 and also edits its first and last names, birthday and gender. `options.openContact(id)` adds « Ouvrir le contact »;
 `options.linked.link(card)` adds « Changer le contact lié », whose picker gets `card.record()`, `locked()`, `dirty()`,
@@ -574,6 +578,33 @@ and also edits its first and last names, birthday and gender. `options.openConta
 `TriplanNextConfig.phoneCountries`. Triplan's `lead-contact-link.js` keeps `window.TriplanContactChannels`: the
 contact's own card, or a lead's « Contact lié » with Triplan's transport and the picker that searches, creates and
 links another contact.
+
+`CrmNextContacts` (#1117) gives an application without contacts of its own the « Contacts » page (route `contacts`)
+and the `crm_next_contacts` request: `config`, `list` (search, status, trash, column filters and sort), `counts` and
+`read`, and the writes `save`, `create`, `trash` and `restore` (POST only). A contact is a post of
+`ContactChannels::postType()`, registered here when it is the default `crm_next_contact`: first and last names,
+gender, birthday, city, address, notes and status as meta (`CrmNextContacts::FIELDS`), its full name and search text
+in `_crm_next_contact_name` and `_crm_next_contact_search`. Access is the permission of the CRM page `contacts`. A
+save checks and writes its fields and, when sent, its channels (`ContactChannels::begin()`, then `commit()`; on
+failure the fields are restored and the channels rolled back). Save, trash and restore run under the record's lease
+(`presence.actions`; a read sends the revision); a trashed contact is read only until it is restored, published. A
+creation (first and last names, e-mail address and phone, through `ContactChannels::first()`) runs once per request
+key under a named lock and takes the first status. The front-end module (`contact-host.js`, `contact-data.js`,
+`contact-record.js`, `contacts-page.js`, `contacts.css`, with the channel card) registers the kind `contact` (blocks
+« Identité », « Contact » and « Notes », each edited in place; « Autres actions » trashes or restores), the page
+`contacts` (the list of `contacts-page.js` with the hook `contactsPage`'s description: statuses, the columns ID,
+name, phone, e-mail, city and creation date, the trash) and the creation form `contact`. To use it, an application:
+
+- lists `crm_next_contact` in `records.types`, maps the page `contacts` to a permission (`access.page_permission`)
+  and returns it for the contact posts in `access.record_permission` (the channels' check) and admits its staff in
+  `presence.roles`;
+- calls `ContactChannels::boot()` and `CrmNextContacts::boot()` before `RecordPresence::boot()`;
+- provides `contacts.phone_countries` and, if it wants, `contacts.statuses` and `creationTypes.contact` (the create
+  menu);
+- loads `contact-host.js` with the modules' entry files.
+
+Triplan does not boot it: its contacts keep their own model, request, kind and page, which replace the module's;
+Triplan's `contact-segments.js` describes its list in `contactsPage`.
 
 ## Portable tooling
 

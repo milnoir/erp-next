@@ -389,7 +389,7 @@ def bundle_modules():
 MODULES = bundle_modules()
 MODULE_FIXTURE_FILES = {'tasks': 'crm_next_task_fixtures', 'users': 'crm_next_user_fixtures', 'menus': 'crm_next_menu_fixtures',
                         'personal-pages': 'crm_next_personal_fixtures', 'dashboards': 'crm_next_dashboard_fixtures',
-                        'media': 'crm_next_media_fixtures', 'calendar': 'crm_next_calendar_fixtures'}
+                        'media': 'crm_next_media_fixtures', 'calendar': 'crm_next_calendar_fixtures', 'contacts': 'crm_next_contacts_module_fixtures'}
 MODULE_FIXTURES = {module: fixture_module(name) for module, name in MODULE_FIXTURE_FILES.items() if module in MODULES}
 TASK_FIXTURE = MODULE_FIXTURES.get('tasks')
 USER_FIXTURE = MODULE_FIXTURES.get('users')
@@ -398,7 +398,8 @@ PERSONAL_FIXTURE = MODULE_FIXTURES.get('personal-pages')
 DASHBOARD_FIXTURE = MODULE_FIXTURES.get('dashboards')
 MEDIA_FIXTURE = MODULE_FIXTURES.get('media')
 CALENDAR_FIXTURE = MODULE_FIXTURES.get('calendar')
-for fixture in (TASK_FIXTURE, USER_FIXTURE, MENU_FIXTURE, CALENDAR_FIXTURE):
+CONTACTS_FIXTURE = MODULE_FIXTURES.get('contacts')
+for fixture in (TASK_FIXTURE, USER_FIXTURE, MENU_FIXTURE, CALENDAR_FIXTURE, CONTACTS_FIXTURE):
     if fixture:
         fixture.t = server_t  # Their built-in server labels follow the served language; alone they stay French.
 # Pages each generic module adds to the neutral application: (title, page, icon); hidden pages after.
@@ -406,7 +407,7 @@ MODULE_PAGES = {'dashboards': [('Tableau de bord', 'dashboard', 'chart-line')],
                 'tasks': [('Tâches', 'tasks', 'list-check'), ('Types de tâches', 'task-types', 'sliders')],
                 'users': [('Utilisateurs', 'users', 'users')], 'menus': [('Menus', 'menu-builder', 'bars')],
                 'personal-pages': [('Mon profil', 'profile', 'user'), ('Mon calendrier', 'calendar', 'calendar-days')],
-                'calendar': [('Agenda', 'agenda', 'calendar-week')]}
+                'calendar': [('Agenda', 'agenda', 'calendar-week')], 'contacts': [('Contacts', 'contacts', 'address-book')]}
 MODULE_HIDDEN_PAGES = {'users': ['roles']}
 
 if TASK_FIXTURE:
@@ -445,6 +446,13 @@ if CALENDAR_FIXTURE:
         # TaskCalendar (hook calendar.sources): the tasks module's source in the agenda.
         CALENDAR_FIXTURE.SOURCES.append(dict(TASK_FIXTURE.CALENDAR_SOURCE,
                                              items=lambda start, end, filters: TASK_FIXTURE.calendar_items(start, end, filters, globals())))
+if CONTACTS_FIXTURE:
+    def contacts_action(handler, params):
+        data, revisions = CONTACTS_FIXTURE.handle_contacts(params, globals())
+        handler.send_json(data, revisions=revisions)
+
+    register_action('crm_next_contacts', contacts_action, post=lambda params: params.get('operation') in {'save', 'create', 'trash', 'restore'})
+    register_records(ids=CONTACTS_FIXTURE.IDS)
 if 'rich-editor' in MODULES:
     register_action('triplan_rich_members', lambda handler, params: handler.send_json({'members': []}))
 
@@ -461,7 +469,7 @@ def nav_action(title, target, icon, show_title=True):
 
 def default_navigation():
     """The neutral application's menu: one entry per page of the generic modules in the bundle."""
-    groups = [('Tableaux de bord', 'chart-column', ['dashboards']), ('Organisation', 'calendar-week', ['calendar']),
+    groups = [('Tableaux de bord', 'chart-column', ['dashboards']), ('Relations', 'address-book', ['contacts']), ('Organisation', 'calendar-week', ['calendar']),
               ('Configuration', 'gear', ['tasks', 'users', 'menus', 'personal-pages'])]
     desktop = []
     for title, icon, modules in groups:

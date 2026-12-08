@@ -202,8 +202,13 @@
     },
     "contacts": {
       "files": [
+        "contact-host.js",
+        "contact-data.js",
+        "contact-record.js",
         "contact-channels.js",
+        "contacts-page.js",
         "contact-channels.css",
+        "contacts.css",
         "i18n/en/contacts.js"
       ],
       "uses": []

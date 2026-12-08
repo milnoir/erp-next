@@ -15,7 +15,7 @@ Object.entries(manifest.modules).forEach(([module, spec]) => spec.files.forEach(
 const ownerOf = name => owners.get(name) || [...owners].find(([prefix]) => prefix.endsWith('/') && name.startsWith(prefix))?.[1] || 'triplan';
 const shell = read('shell.html');
 const CORE_SCRIPTS = [...shell.matchAll(/<script defer src="([^"]+)"/g)].map(match => match[1]);
-const MODULE_ENTRIES = ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'menu-host.js'];
+const MODULE_ENTRIES = ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'contact-host.js', 'menu-host.js'];
 
 // The minimal application entry of docs/crm-next-core.md: one default kind, one collection page, then start().
 const APPLICATION = `(() => {
@@ -155,6 +155,56 @@ test('the calendar module mounts « Agenda » full width from its own files (#11
   expect([...evaluated, ...loaded].map(ownerOf).filter(owner => owner === 'triplan')).toEqual([]);
   expect(loaded.map(ownerOf)).toEqual(['calendar', 'calendar']);
   delete window.CrmNextCalendar;
+});
+
+test('the contacts module lists its own contacts and opens one with its blocks, from its own files (#1117)', async () => {
+  window.TriplanNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: ['contacts'], route: {page: 'contacts', query: {}, title: 'Contacts'},
+    navigation: {desktop: []}, creationTypes: {}, phoneCountries: [{code: '+33', country: 'France'}]};
+  const row = {id: 60001, first_name: 'Amina', last_name: 'Test', gender: 'F', birthday: '', city: 'Lyon', address: '', notes: 'Rappeler', status: 'new', status_label: 'Nouveau', trashed: false,
+    created: '2026-12-01', contact_phones: [], contact_emails: [{id: 'e1', label: '', email: 'amina@example.test', primary: true}], channels_version: 'v1', email: 'amina@example.test', phone: '', country_code: ''};
+  const page = {mount: jest.fn(), activate: jest.fn(async () => {}), selected: jest.fn(), reload: jest.fn(async () => {}), search: jest.fn(async () => [])};
+  const config = jest.fn(async () => ({statuses: [{value: 'new', label: 'Nouveau', color: '#586a78'}], canCreate: true}));
+  const contact = jest.fn(async id => window.CrmNextContactData.model({...row, id}, {[id]: 1}));
+  const presence = jest.fn(async () => ({records: {}}));
+  const append = document.head.append;
+  document.head.append = node => {
+    append.call(document.head, node);
+    if (node.tagName !== 'SCRIPT') return;
+    const name = new URL(node.src).pathname.slice(1);
+    if (name === 'contact-data.js') { evaluate(name); Object.assign(window.CrmNextContactData, {config, contact, presence}); }
+    else if (name === 'contacts-page.js') window.PrototypeContactsPage = page;
+    else if (name === 'contact-record.js' || name === 'contact-channels.js') evaluate(name);
+  };
+  CORE_SCRIPTS.forEach(evaluate);
+  MODULE_ENTRIES.forEach(evaluate);
+  window.CrmNextHost.kind('note', {default: true, icon: 'note-sticky', label: 'note', load: id => window.NotesApi.get(Number(id)), render: note => '<h2 id="record-name">' + note.name + '</h2>'});
+  window.CrmNextHost.start();
+  await flush();
+  expect(document.querySelector('#contacts-page').hidden).toBe(false);
+  expect(loaded).toEqual(['contact-data.js', 'contact-channels.js', 'contact-record.js', 'contacts-page.js']);
+  expect(loaded.map(ownerOf)).toEqual(['contacts', 'contacts', 'contacts', 'contacts']);
+  expect([...document.head.querySelectorAll('link')].map(link => new URL(link.getAttribute('href'), 'http://localhost/').pathname.slice(1))).toEqual(expect.arrayContaining(['contacts.css', 'contact-channels.css']));
+  expect(page.mount).toHaveBeenCalledWith(expect.objectContaining({open: expect.any(Function), modal: expect.any(Function), notice: expect.any(Function)}));
+  expect(page.activate).toHaveBeenCalled();
+  // Without the application's description (hook contactsPage), the list is the module's own.
+  const spec = window.CrmNextHooks.get('contactsPage');
+  expect([spec.noun, spec.key, spec.statusField, spec.statuses, spec.export]).toEqual(['contact', 'crm-next-contacts', 'status', [['new', 'Nouveau', '#586a78']], false]);
+  const column = (name, title, extra = {}) => ({name, title, ...extra}), text = column;
+  expect(spec.columns({column, text, status: {name: 'status'}, name: {name: 'full_name'}, city: {name: 'city'}}).map(col => col.name)).toEqual(['status', 'id', 'full_name', 'phone', 'email', 'city', 'created']);
+  expect(spec.canCreate()).toBe(true);
+
+  // A name in the list (data-contact) opens its record.
+  const link = document.createElement('button');
+  link.type = 'button'; link.dataset.contact = '60001'; document.querySelector('#contacts-page').append(link);
+  link.click(); await flush();
+  expect(contact).toHaveBeenCalledWith(60001);
+  expect(document.querySelector('#record-name').textContent).toBe('Amina Test');
+  expect(document.querySelector('#record-content [data-contact-identity] h3').textContent).toBe('Identité');
+  expect(document.querySelector('#record-content [data-contact-channels] h3').textContent).toBe('Contact');
+  expect(document.querySelector('#record-content [data-contact-notes] .crm-contact-notes').textContent).toBe('Rappeler');
+  expect([...evaluated, ...loaded].map(ownerOf).filter(owner => owner === 'triplan')).toEqual([]);
+  ['CrmNextContactData', 'CrmNextContactRecord', 'CrmNextContactChannels', 'PrototypeContactsPage'].forEach(name => delete window[name]);
+  window.CrmNextHooks.provide('contactsPage', undefined);
 });
 
 test('the default kind opens bare ids; an unknown page lands on the pending page', async () => {

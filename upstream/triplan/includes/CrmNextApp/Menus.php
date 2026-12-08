@@ -45,7 +45,8 @@ final class Menus
 
     /**
      * « Terrain » joins the saved menus where it was shown at render time until 2026-12-08: the Administrateur
-     * menu and the menus of the Accompagnateur role, first (after Accueil when it leads), on computer and mobile.
+     * menu and the menus of the Accompagnateur role, first (after Accueil when it leads), on computer and mobile
+     * (icon only there, so the two menus agree and the builder shows no conflict for users with both roles).
      * From then on the menu builder moves or removes it like any other page.
      */
     public static function addFieldPage(array &$menu): void
@@ -63,7 +64,8 @@ final class Menus
             if ($taken($items, static fn($row) => ($row['target'] ?? '') === $item['target'])) continue;
             // A top-level « Terrain » of another kind keeps its place: titles are unique per level.
             if (in_array('terrain', array_map(static fn($row) => mb_strtolower(trim((string) ($row['title'] ?? ''))), $items), true)) continue;
-            $row = $item;
+            // The mobile bar shows icons only, like its other top-level items (owner choice, 2026-12-08).
+            $row = $item; $row['show_title'] = $surface === 'desktop';
             if ($taken($items, static fn($other) => ($other['id'] ?? '') === $row['id'])) $row['id'] = 'field-' . $row['id'];
             array_splice($items, ($items[0]['target'] ?? '') === '/CRM/home' ? 1 : 0, 0, [$row]);
             $menu['surfaces'][$surface] = $items;

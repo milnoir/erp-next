@@ -135,6 +135,10 @@ ENTRY_SCRIPTS.add('calendar-host.js')
 # Contacts module (#1117): the channel card is the module's; Triplan's lead « Contact lié » picker wraps it.
 OWNED.add('lead-contact-link.js')
 ENTRY_SCRIPTS.add('lead-contact-link.js')
+# Contacts module (#1117): the contact kind and « Contacts » page (contact-host.js), its data and record; Triplan
+# describes its B2C, B2B and provider lists in contact-segments.js, loaded right before contacts-page.js.
+OWNED.update({'contact-host.js', 'contact-data.js', 'contact-record.js', 'contact-segments.js'})
+ENTRY_SCRIPTS.add('contact-host.js')
 
 
 def _link(name):
@@ -161,7 +165,7 @@ SHELL_AFTER = [
     (_script('create-wizards.js'), _script('media-library.js')),
     (_script('menu-nav.js'), ''.join(map(_script, ['task-center.js', 'lead-coupon.js', 'lead-whatsapp-group.js', 'contact-duplicates.js', 'contact-loyalty.js', 'contact-consent.js', 'lead-bulk-actions.js']))),
     # The application's entry: the generic modules' kinds and pages, then app.js (docs/crm-next-core.md).
-    (_script('workspace-host.js'), ''.join(map(_script, ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'menu-host.js', 'app.js']))),
+    (_script('workspace-host.js'), ''.join(map(_script, ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'contact-host.js', 'menu-host.js', 'app.js']))),
 ]
 # Triplan's static shell: its menu, heading, leads collection and region labels in place of the neutral ones.
 SHELL_REPLACE = [

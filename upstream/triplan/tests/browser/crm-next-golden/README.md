@@ -30,7 +30,8 @@ python tests/browser/crm-next-golden/capture.py --compare <reference-dir> <curre
 python tests/browser/crm-next-golden/capture.py --locale en --out <dir>
 
 # Another CRM Next application (#1096): record the generic modules' scenarios (tasks, users, roles,
-# profile, calendar, agenda, menu builder, dashboard) on its own preview, then compare two such captures.
+# profile, calendar, agenda, contacts, menu builder, dashboard) on its own preview, then compare two such captures.
+# The module's own contacts (contacts-module) are recorded only there: Triplan replaces them.
 python tests/browser/crm-next-golden/capture.py --generic --server <preview.py> --server-arg=--bundle=<dir> --ready /CRM/ --record --out <dir>
 ```
 

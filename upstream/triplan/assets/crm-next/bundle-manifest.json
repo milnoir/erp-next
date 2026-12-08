@@ -1,6 +1,6 @@
 {
   "reference": "prototypes/crm-leads",
-  "assetVersion": "4228b5fbbbb31861ade6",
+  "assetVersion": "703f282f11f94a329fbf",
   "runtimeOwned": [
     "accordion.css",
     "account-menu.js",
@@ -32,9 +32,13 @@
     "contact-channels.css",
     "contact-channels.js",
     "contact-consent.js",
+    "contact-data.js",
     "contact-duplicates.js",
     "contact-extras.css",
+    "contact-host.js",
     "contact-loyalty.js",
+    "contact-record.js",
+    "contact-segments.js",
     "contacts-page.js",
     "contacts.css",
     "controls-extra.css",

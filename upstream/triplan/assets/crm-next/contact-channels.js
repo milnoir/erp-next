@@ -1,8 +1,8 @@
 /* Contacts module (#1117): a contact's labeled phones and e-mail addresses in a record card. The contact's own card
-   edits them in the open record's session (options.getSession). A linked card (options.linked) shows the contact of
-   another record (record.contactId): it opens that contact's own session through options.api and also edits its
-   identity; the application may add a picker that links another contact (options.linked.link). See
-   docs/crm-next-core.md. */
+   edits them in the open record's session (options.getSession); options.readOnly() locks it (a trashed contact).
+   A linked card (options.linked) shows the contact of another record (record.contactId): it opens that contact's own
+   session through options.api and also edits its identity; the application may add a picker that links another
+   contact (options.linked.link). See docs/crm-next-core.md. */
 (() => {
   'use strict';
   const {t}=window.CrmNextI18n;
@@ -30,7 +30,7 @@
     const phone=type==='phones',heading=phone?t('Téléphones'):t('Emails'),selection=phone?'whatsapp':'primary';
     return '<fieldset class="contact-channel-group"><legend>'+heading+'<span class="channel-selection-hint">'+(phone?'<i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp':t('Principal'))+'</span></legend><div class="contact-channel-rows">'+rows.map((row,index)=>{
       const n=index+1,prefix=heading+' '+n,options=countries.some(item=>item.code===row.country_code)?countries:[{code:row.country_code,country:''},...countries];
-      return '<div class="contact-channel-edit" data-channel-type="'+type+'" data-channel-id="'+esc(row.id)+'"><label class="contact-channel-select" title="'+(phone?t('Utiliser pour WhatsApp'):t('Utiliser pour les emails'))+'"><input type="radio" name="'+uid+'-'+type+'" data-channel-field="'+selection+'" '+(row[selection]?'checked':'')+' aria-label="'+(phone?t('Numéro WhatsApp {n}',{n}):t('Email principal {n}',{n}))+'"><span class="sr-only">'+(phone?'WhatsApp':t('Principal'))+'</span></label><div class="contact-channel-inputs"><label class="field channel-label"><span class="sr-only">'+t('Libellé {row}',{row:prefix})+'</span><input data-channel-field="label" value="'+esc(row.label)+'" maxlength="80" placeholder="'+t('Libellé (personnel, travail…)')+'" aria-label="'+t('Libellé {row}',{row:prefix})+'"></label>'+(phone?'<div class="contact-phone-pair"><label class="field"><span class="sr-only">'+t('Indicatif {row}',{row:prefix})+'</span><select data-channel-field="country_code" aria-label="'+t('Indicatif {row}',{row:prefix})+'">'+options.map(item=>'<option value="'+esc(item.code)+'"'+(item.code===row.country_code?' selected':'')+'>'+esc([item.country,item.code].filter(Boolean).join(' · '))+'</option>').join('')+'</select></label><label class="field"><span class="sr-only">'+t('Numéro {n}',{n})+'</span><input type="tel" data-channel-field="number" value="'+esc(row.number)+'" autocomplete="tel-national" inputmode="tel" required maxlength="24" pattern="[0-9 ()-]{9,24}" aria-label="'+t('Numéro {n}',{n})+'" placeholder="6 00 00 00 00"></label></div>':'<label class="field"><span class="sr-only">'+t('Email {n}',{n})+'</span><input type="email" data-channel-field="email" value="'+esc(row.email)+'" autocomplete="email" required aria-label="'+t('Email {n}',{n})+'" placeholder="'+t('nom@exemple.ma')+'"></label>')+'</div><button type="button" class="icon-button channel-remove" data-contact-remove="'+esc(row.id)+'" aria-label="'+t('Supprimer {row}',{row:prefix})+'">'+icon('minus')+'</button></div>';
+      return '<div class="contact-channel-edit" data-channel-type="'+type+'" data-channel-id="'+esc(row.id)+'"><label class="contact-channel-select" title="'+(phone?t('Utiliser pour WhatsApp'):t('Utiliser pour les emails'))+'"><input type="radio" name="'+uid+'-'+type+'" data-channel-field="'+selection+'" '+(row[selection]?'checked':'')+' aria-label="'+(phone?t('Numéro WhatsApp {n}',{n}):t('Email principal {n}',{n}))+'"><span class="sr-only">'+(phone?'WhatsApp':t('Principal'))+'</span></label><div class="contact-channel-inputs"><label class="field channel-label"><span class="sr-only">'+t('Libellé {row}',{row:prefix})+'</span><input data-channel-field="label" value="'+esc(row.label)+'" maxlength="80" placeholder="'+t('Libellé (personnel, travail…)')+'" aria-label="'+t('Libellé {row}',{row:prefix})+'"></label>'+(phone?'<div class="contact-phone-pair"><label class="field"><span class="sr-only">'+t('Indicatif {row}',{row:prefix})+'</span><select data-channel-field="country_code" aria-label="'+t('Indicatif {row}',{row:prefix})+'">'+options.map(item=>'<option value="'+esc(item.code)+'"'+(item.code===row.country_code?' selected':'')+'>'+esc([item.country,item.code].filter(Boolean).join(' · '))+'</option>').join('')+'</select></label><label class="field"><span class="sr-only">'+t('Numéro {n}',{n})+'</span><input type="tel" data-channel-field="number" value="'+esc(row.number)+'" autocomplete="tel-national" inputmode="tel" required maxlength="24" pattern="[0-9 \\(\\)\\-]{9,24}" aria-label="'+t('Numéro {n}',{n})+'" placeholder="6 00 00 00 00"></label></div>':'<label class="field"><span class="sr-only">'+t('Email {n}',{n})+'</span><input type="email" data-channel-field="email" value="'+esc(row.email)+'" autocomplete="email" required aria-label="'+t('Email {n}',{n})+'" placeholder="'+t('nom@exemple.ma')+'"></label>')+'</div><button type="button" class="icon-button channel-remove" data-contact-remove="'+esc(row.id)+'" aria-label="'+t('Supprimer {row}',{row:prefix})+'">'+icon('minus')+'</button></div>';
     }).join('')+'</div><button type="button" class="text-button contact-channel-add" data-contact-add="'+type+'" '+(rows.length>=20?'disabled':'')+'>'+icon('plus')+' '+(phone?t('Ajouter un numéro'):t('Ajouter un email'))+'</button></fieldset>';
   }
   function validate(record) {
@@ -51,11 +51,14 @@
   }
   function mount(host,initial,options={}) {
     const linked=!!options.linked,api=options.api,uid='channels-'+(++sequence);
-    let record=initial,session=linked?null:options.getSession?.(),editing=false,loading=false,working=false,dead=false,generation=0,failure='';
+    let record=initial,session=linked?null:options.getSession?.(),editing=false,loading=false,working=false,dead=false,generation=0,failure='',shown='';
     const get=()=>session?.draft;
-    const locked=()=>!session||session.readOnly||loading||working||(linked&&!(options.canEditContact||options.canEdit)?.());
+    const locked=()=>!session||session.readOnly||loading||working||!!options.readOnly?.()||(linked&&!(options.canEditContact||options.canEdit)?.());
     const linkLocked=()=>locked()||(linked&&!options.canEdit?.());
     const scope=linked?['firstName','lastName','birthday','genderCode','contactPhones','contactEmails']:['contactPhones','contactEmails'];
+    // What the open editor shows: a record re-render redraws it only when that changed (a cancel, an error), so a
+    // button pressed while the focused field blurs keeps its node and its click.
+    const snapshot=()=>JSON.stringify([scope.map(name=>get()?.[name]??null),session?.error||'']);
     const editLabel=()=>editing?(linked?t('Enregistrer le contact lié'):t('Enregistrer les coordonnées')):(linked?t('Modifier le contact lié'):t('Modifier les coordonnées'));
     host.classList.add('card','contact-channels-card');
     host.innerHTML='<div class="card-heading"><h3>'+(linked?t('Contact lié'):t('Contact'))+'</h3><div class="contact-block-actions workspace-edit-actions">'+(linked&&options.linked.link?'<button type="button" class="icon-button" data-contact-link aria-label="'+t('Changer le contact lié')+'">'+icon('link')+'</button>':'')+(linked&&options.openContact?'<button type="button" class="icon-button" data-contact-open aria-label="'+t('Ouvrir le contact')+'">'+icon('arrow-up-right-from-square')+'</button>':'')+'<button type="button" class="icon-button" data-contact-edit aria-label="'+editLabel()+'" aria-pressed="false">'+icon('pen')+'</button><button type="button" class="icon-button" data-contact-cancel hidden aria-label="'+t('Annuler la modification du contact')+'" title="'+t('Annuler')+'">'+icon('xmark')+'</button></div></div><div class="contact-editor-body"></div>';
@@ -72,11 +75,11 @@
     function render() {
       if(dead)return;
       const draft=get();window.PrototypeControls?.release?.(body);
-      if(loading||!draft){body.innerHTML='<div class="contact-channels-skeleton" role="status" aria-label="'+t('Chargement du contact')+'"><span></span><span></span><span></span></div>'+(failure?'<p class="contact-inline-error" role="status">'+esc(failure)+'</p><button type="button" class="button" data-contact-recover>'+t('Réessayer')+'</button>':'');syncLock();return;}
+      if(loading||!draft){shown='';body.innerHTML='<div class="contact-channels-skeleton" role="status" aria-label="'+t('Chargement du contact')+'"><span></span><span></span><span></span></div>'+(failure?'<p class="contact-inline-error" role="status">'+esc(failure)+'</p><button type="button" class="button" data-contact-recover>'+t('Réessayer')+'</button>':'');syncLock();return;}
       const identity=linked?(editing?'<div class="field-grid contact-quick-identity" data-resize-group>'+field(t('Prénom'),'firstName',draft.firstName,'text','required maxlength="80" autocomplete="given-name"')+field(t('Nom'),'lastName',draft.lastName,'text','maxlength="80" autocomplete="family-name"')+field(t('Date de naissance'),'birthday',draft.birthday,'date','data-calendar')+'<label class="field">'+t('Genre')+'<select data-contact-identity="genderCode"><option value="">'+t('Non renseigné')+'</option><option value="M"'+(draft.genderCode==='M'?' selected':'')+'>'+t('Homme')+'</option><option value="F"'+(draft.genderCode==='F'?' selected':'')+'>'+t('Femme')+'</option></select></label></div>':identityView(draft)):'';
       const labels={contactPhones:t('Téléphones'),contactEmails:t('Emails'),firstName:t('Prénom'),lastName:t('Nom'),birthday:t('Date de naissance'),genderCode:t('Genre')};
       body.innerHTML=identity+(editing?'<div class="contact-channel-editor" data-resize-group>'+rowsEdit(draft.contactPhones||[],'phones',uid)+rowsEdit(draft.contactEmails||[],'emails',uid)+'</div>':rowsView(draft))+'<div class="contact-inline-status" role="status">'+esc(failure||session.error||'')+'</div>'+(linked&&session.readOnly&&!working?'<button type="button" class="button" data-contact-recover>'+t('Reprendre le contact')+'</button>':'')+(linked&&session.conflicts?.length?'<div class="contact-inline-conflicts">'+session.conflicts.map(conflict=>'<div><span>'+esc(labels[conflict.field]||conflict.field)+'</span><button type="button" data-contact-resolve="'+esc(conflict.field)+'" data-choice="server">'+t('Garder la version enregistrée')+'</button><button type="button" data-contact-resolve="'+esc(conflict.field)+'" data-choice="local">'+t('Garder mon brouillon')+'</button></div>').join('')+'</div>':'');
-      syncLock();window.PrototypeControls?.enhance?.(body);
+      shown=snapshot();syncLock();window.PrototypeControls?.enhance?.(body);
     }
     async function connect(id) {
       const ticket=++generation;loading=true;failure='';render();
@@ -91,10 +94,10 @@
     function change(event) {
       const input=event.target;if(!input.matches('[data-channel-field],[data-contact-identity]')||locked())return;
       try {
-        if(input.dataset.contactIdentity){session.set(input.dataset.contactIdentity,input.value);syncLock();return;}
+        if(input.dataset.contactIdentity){session.set(input.dataset.contactIdentity,input.value);shown=snapshot();syncLock();return;}
         const row=input.closest('[data-channel-type]'),key=row.dataset.channelType==='phones'?'contactPhones':'contactEmails',name=input.dataset.channelField,rows=copy(get()[key]||[]);
         for(const item of rows)if(name==='whatsapp'||name==='primary')item[name]=item.id===row.dataset.channelId;else if(item.id===row.dataset.channelId)item[name]=input.value;
-        session.set(key,rows);syncLock();
+        session.set(key,rows);shown=snapshot();syncLock();
       }catch(error){options.notify?.(error.message);}
     }
     async function save() {
@@ -143,7 +146,7 @@
     host.addEventListener('input',change);host.addEventListener('change',change);host.addEventListener('click',click);
     if(linked)void connect(Number(initial.contactId));else render();
     return {
-      sync(next){record=next;if(!linked)session=options.getSession?.();if(linked&&session&&Number(next.contactId)!==Number(session.record.id)){editing=false;void connect(Number(next.contactId));return;}if(!loading&&(!linked||!editing))render();else syncLock();},
+      sync(next){record=next;if(!linked)session=options.getSession?.();if(linked&&session&&Number(next.contactId)!==Number(session.record.id)){editing=false;void connect(Number(next.contactId));return;}if(!loading&&(!editing||!linked&&snapshot()!==shown))render();else syncLock();},
       syncLock,hasDraft:()=>linked&&!!session?.dirty(),busy:()=>loading||working||!!(linked&&session?.busy),
       validate:()=>{if(!session)return true;validate(get());return true;},
       refresh:async()=>{if(linked&&session&&!session.busy&&!working&&!body.contains(document.activeElement))await session.refresh();},

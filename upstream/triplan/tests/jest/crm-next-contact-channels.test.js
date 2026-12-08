@@ -69,6 +69,18 @@ test('channel row edits stay attached to their IDs after reordering and removing
   expect(host.querySelector('[data-channel-id=p2] [data-channel-field=label]').value).toBe('Bureau');expect(host.querySelector('[data-channel-id=p2] [data-channel-field=number]').value).toBe('622222222');expect(host.querySelector('[data-channel-id=p2] [data-channel-field=country_code]').value).toBe('+33');expect(host.querySelector('[data-channel-id=p2] [type=radio]').checked).toBe(true);expect(session.save).not.toHaveBeenCalled();
 });
 
+test('a record re-render keeps the open editor and its buttons until its channels change',()=>{
+  mount();click('[data-contact-edit]');input('[data-channel-id=p2] [data-channel-field=label]','Bureau');
+  const add=host.querySelector('[data-contact-add=emails]');controller.sync(record);
+  expect(host.querySelector('[data-contact-add=emails]')).toBe(add);expect(host.querySelector('[data-channel-id=p2] [data-channel-field=label]').value).toBe('Bureau');
+  session.cancel();controller.sync(record);
+  expect(host.querySelector('[data-contact-add=emails]')).not.toBe(add);expect(host.querySelector('[data-channel-id=p2] [data-channel-field=label]').value).toBe('Travail');
+});
+test('the application locks the card (options.readOnly, a trashed contact)',()=>{
+  let trashed=true;options.readOnly=()=>trashed;mount();
+  expect(host.querySelector('[data-contact-edit]').disabled).toBe(true);
+  trashed=false;controller.syncLock();expect(host.querySelector('[data-contact-edit]').disabled).toBe(false);
+});
 test('contact header saves and cancels channel fields only, retaining unrelated parent drafts',async()=>{
   const fields=['contactPhones','contactEmails'];session.set('firstName','Unrelated draft');
   session.saveFields.mockImplementation(async scope=>{const fresh=clone(session.record);for(const key of scope)fresh[key]=clone(session.draft[key]);session.record=fresh;return fresh;});

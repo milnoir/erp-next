@@ -227,3 +227,8 @@ dialog.crm-edition-cell-popup.is-dialog { width:min(560px,calc(100vw - 32px)); m
 .coupon-amounts div:last-child dd { font-weight:700; }
 /* Brand mark (#1017): the shell's .brand-symbol takes Triplan's mark and colours. */
 .brand-symbol { background:linear-gradient(135deg,#058094,#1bb9c9); -webkit-mask:url('assets/triplan-mark.svg') center/contain no-repeat; mask:url('assets/triplan-mark.svg') center/contain no-repeat; }
+/* Triplan's contact columns and B2C status (contact-segments.js). */
+.contact-company { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.contact-company .table-secondary { color:var(--muted); }
+.status-cell.client_fidele { background:#e8efff; color:#254fab; }
+html[data-theme="dark"] .status-cell.client_fidele { background:#263653; color:#b9cdff; }

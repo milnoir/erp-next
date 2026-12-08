@@ -1,5 +1,6 @@
 const fs=require('fs'),path=require('path');
-const source=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/contacts-page.js'),'utf8');
+// Triplan describes its segments (contact-segments.js) right before the contacts module's list, as app.js loads them.
+const source=['contact-segments.js','contacts-page.js'].map(name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8')).join(';');
 const dropdown=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/vendor/pipeline-dropdown.js'),'utf8');
 const settle=async()=>{for(let i=0;i<18;i++)await Promise.resolve();};
 const row=(id,extra={})=>({id,first_name:'Salma',last_name:'Idrissi '+id,full_name:'Salma Idrissi '+id,phone:'+212600000000',email:'s'+id+'@example.test',gender:'F',age:36,birthday:'1990-03-15',booking_count:3,trip_count:2,revenue:12500.5,reward_points:1200,source:'instagram',client_status:'client_fidele',client_status_label:'Client fidèle',...extra});

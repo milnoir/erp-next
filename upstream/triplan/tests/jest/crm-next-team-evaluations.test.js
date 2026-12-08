@@ -30,6 +30,12 @@ describe('team evaluations source',()=>{
     fetchMock.mockResolvedValueOnce(response({message:'Accès refusé.'},403));await expect(api.list()).rejects.toMatchObject({message:'Accès refusé.',status:403});
   });
 
+  test('WordPress titles arrive with HTML entities and are shown as text',()=>{
+    const row=api.model(raw(7711,'pending',{edition:'Test Atlas &#8211; Imlil &#038; Tizi &lt;b&gt;',member:'Test O&#8217;Neil',
+      providers:[{id:8101,name:'Test &#8211; Transport'}],drivers:[{key:'8101_5101',name:'Test Chauffeur',provider:'Test &#8211; Transport'}]}));
+    expect([row.edition,row.member,row.providers[0].name,row.drivers[0].provider]).toEqual(['Test Atlas – Imlil & Tizi <b>','Test O’Neil','Test – Transport','Test – Transport']);
+  });
+
   test('a record reads the list again after ten seconds; one no longer listed is not found',async()=>{
     jest.useFakeTimers({now:new Date('2026-12-08T10:00:00Z')});
     fetchMock.mockResolvedValue(response({rows:[answered()],can_moderate:false}));

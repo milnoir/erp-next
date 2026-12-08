@@ -431,7 +431,7 @@
     if(await window.TriplanNextEditionRecordActions.resendEvaluation(row.edition_id,{notify,member:row.user_id}))await window.PrototypeTeamEvaluationsPage?.reload({quiet:false});
   }
   function ensureContacts(){
-    return contactsTask ||= (async()=>{assetStyle('contacts.css');await editionScript('contacts-page.js');window.PrototypeContactsPage.mount({open:id=>openRecord(id,'contact'),modal,notice:notify});})().catch(error=>{contactsTask=null;throw error;});
+    return contactsTask ||= (async()=>{assetStyle('contacts.css');await editionScript('contact-segments.js');await editionScript('contacts-page.js');window.PrototypeContactsPage.mount({open:id=>openRecord(id,'contact'),modal,notice:notify});})().catch(error=>{contactsTask=null;throw error;});
   }
   // An edition bulk action (#640) waits for open editions to be saved or discarded, like the lead bar.
   function editionBulkBlocked(ids){

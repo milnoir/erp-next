@@ -1,3 +1,18 @@
+# Contacts module: the list, record and request (v2) — #1117 part 2 — 2026-12-08
+
+- ERP Next phase 6, part 4 of 4. Branch `feature/1117-crm-next-contacts-list-20261208` from `develop`; PR to
+  `develop` only.
+- The `contacts` module gets its own « Contacts » page, record and request for an application without contacts:
+  `CrmNext\Modules\Contacts\CrmNextContacts` (`crm_next_contacts`, post type `crm_next_contact`, hook
+  `contacts.statuses`) and `contact-host.js`, `contact-data.js`, `contact-record.js`; the list `contacts-page.js`
+  moves to the module and Triplan's columns to `contact-segments.js` (hook `contactsPage`). Triplan does not boot it
+  and replaces its kind and page; its contacts pages are unchanged. Application duties: see
+  [crm-next-core.md](crm-next-core.md) (contacts module).
+- Shared card fixes (Triplan too): the first click in an open channel editor is no longer lost to a record
+  re-render; the phone pattern is valid under the `v` flag. Preview: module fixtures `contacts`; golden scenario
+  `contacts-module` (generic capture only).
+- Next: the ERP Next sync of phase 6, in an ERP Next session with the owner's OK.
+
 # Team evaluations in the new CRM (v2) — #648 — 2026-12-08
 
 - Issue #648 (`v2 — 2027`, Parité v2): « Évaluations équipe » list and record in CRM Next. Branch

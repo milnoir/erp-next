@@ -5,7 +5,8 @@
   const titles={lead:t('Créer un lead'),contact:t('Créer un contact'),edition:t('Créer une édition'),destination:t('Créer une destination'),activity:t('Créer une activité'),provider:t('Créer un prestataire')};
   // A module loaded on demand (the task composer, #655) brings its own form, metadata and create request
   // and keeps this dialog's abandon, busy and same-key retry behaviour. load(signal, values) reads the
-  // opening values; an optional submit label replaces « Créer ».
+  // opening values; an optional submit label replaces « Créer ». A registered form replaces a built-in one of
+  // the same kind (the contacts module's own contacts, #1117).
   const adapters={};
   const config=()=>window.TriplanNextConfig||{},node=(tag,className,text)=>{const item=document.createElement(tag);if(className)item.className=className;if(text!==undefined)item.textContent=text;return item;};
   const id=()=>window.crypto?.randomUUID?.()||'crm-create-'+Date.now()+'-'+Math.random().toString(36).slice(2);
@@ -80,8 +81,8 @@
   function render(keepMode=false){
     teardown();const state=active,mode=keepMode?state.modeGroup:null;
     for(const child of [...body.children])if(child!==mode)child.remove();if(!mode)state.modeGroup=null;setError('');
-    if(state.kind==='lead')lead();else if(state.kind==='contact')contact();else if(state.kind==='edition')edition();else if(state.kind==='provider')provider();
-    else if(adapters[state.kind])adapters[state.kind].render({state,body,dialog,node,button,iconButton,disposable,setError,field:(...args)=>field(...args),render:()=>{if(active===state&&!state.busy)render();}});
+    if(adapters[state.kind])adapters[state.kind].render({state,body,dialog,node,button,iconButton,disposable,setError,field:(...args)=>field(...args),render:()=>{if(active===state&&!state.busy)render();}});
+    else if(state.kind==='lead')lead();else if(state.kind==='contact')contact();else if(state.kind==='edition')edition();else if(state.kind==='provider')provider();
     else if(duplicateOf(state)){body.append(node('p','next-create-lookup-state',t('À partir de : {title}',{title:state.values.source_title})),node('p','next-create-lookup-state',t('Les informations enregistrées et le statut sont conservés. La fiche originale reste inchangée.')));field(body,t('Nouveau titre'),'title',{required:true,maxlength:200,wide:true});}
     else field(body,t('Titre'),'title',{required:true,maxlength:200,wide:true});
     window.PrototypeControls?.enhance(body);setBusy(false);
@@ -249,5 +250,5 @@
     finish(null);return true;
   }
   const unload=event=>{if(active&&(active.dirty||active.busy||active.uncertain)){event.preventDefault();event.returnValue='';}};window.addEventListener('beforeunload',unload);
-  window.CrmCreate={open,close,configure:options=>{settings={...settings,...options};},register:(kind,adapter)=>{if(!titles[kind])adapters[kind]=adapter;},hasPending:()=>!!active?.busy,hasDraft:()=>!!active&&(active.dirty||active.uncertain),isOpen:()=>!!active,weekly,destroy(){if(active){teardown();active.resolve?.(null);active=null;}rich?.disconnect();rich=null;dialog?.remove();dialog=null;window.removeEventListener('beforeunload',unload);}};
+  window.CrmCreate={open,close,configure:options=>{settings={...settings,...options};},register:(kind,adapter)=>{adapters[kind]=adapter;},hasPending:()=>!!active?.busy,hasDraft:()=>!!active&&(active.dirty||active.uncertain),isOpen:()=>!!active,weekly,destroy(){if(active){teardown();active.resolve?.(null);active=null;}rich?.disconnect();rich=null;dialog?.remove();dialog=null;window.removeEventListener('beforeunload',unload);}};
 })();

@@ -57,6 +57,7 @@ before every other script:
 | `calendarPalette` | `personal-pages.js` (edition colours) | `edition-data.js` |
 | `dashboardData` | `dashboards.js` (dashboard data source; without it, the module's `dashboard-transport.js`) | none (Triplan uses the module's transport) |
 | `personalPages` | `personal-host.js` (a route shown as a personal page, its extra styles) | `app.js` (the personal edition calendar) |
+| `contactsPage` | `contacts-page.js` (the contacts list: its collection, statuses, columns, transport and creation; without it, the contacts module's own list from `contact-host.js`) | `contact-segments.js` (B2C, B2B and provider contacts) |
 
 `styles.css` is the shared sheet. `triplan.css`, linked right after it, holds the rules for markup only
 Triplan code produces (Triplan-named classes such as `.lead-*`, `.edition-*`, `.coupon-*`). Put a new

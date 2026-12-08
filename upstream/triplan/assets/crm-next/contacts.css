@@ -1,4 +1,4 @@
-/* Contact collections per segment (contacts-page.js). */
+/* Contacts module (#1117): the contacts list (contacts-page.js) and the module's own record notes (contact-record.js). */
 #contacts-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
 .contact-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .contact-pipeline { display:flex; align-items:center; min-width:0; }
@@ -20,9 +20,7 @@
 .contact-list-open > span { font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
 .contact-list-open:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; border-radius:4px; }
 .contact-list-status { display:flex; align-items:flex-start; }
-.contact-company { display:flex; flex-direction:column; gap:2px; min-width:0; }
-.contact-company .table-secondary { color:var(--muted); }
-.status-cell.client_fidele { background:#e8efff; color:#254fab; }
-html[data-theme="dark"] .status-cell.client_fidele { background:#263653; color:#b9cdff; }
 @media(max-width:767px) { .contact-list-header .pane-expand { display:none; } }
 @container list-pane (max-width:619px) { .contact-list-header .pane-expand span,.contact-list-header .collection-filter-button span { display:none; } }
+.crm-contact-notes { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.crm-contact-notes.is-empty { color:var(--muted); }

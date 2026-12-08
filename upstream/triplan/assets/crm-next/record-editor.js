@@ -10,7 +10,7 @@
     activity: [],
     evaluation: [],
     provider: [],
-    contact: ['firstName','lastName','contactPhones','contactEmails','email','phone_national','phone_country_code','genderCode','birthday','city','address','cin','zip','statusSlug','types','company','position','preferredNote','commercialNote','marketing','verified','blacklisted','blacklistReason']
+    contact: ['firstName','lastName','contactPhones','contactEmails','email','phone_national','phone_country_code','genderCode','birthday','city','address','cin','zip','statusSlug','types','company','position','preferredNote','commercialNote','marketing','verified','blacklisted','blacklistReason','notes']
   };
   const copy = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);

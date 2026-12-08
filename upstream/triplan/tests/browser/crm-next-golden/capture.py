@@ -154,6 +154,8 @@ SCENARIOS = [
     ('profile', '/CRM/profile', 'desktop', 'light', []),
     ('calendar', '/CRM/calendar', 'desktop', 'light', []),
     ('agenda', '/CRM/agenda', 'desktop', 'light', [js(CLICK('[data-agenda-create]')), capture('event-form')]),
+    # The contacts module's own page and record; Triplan replaces both with its own (generic runs only).
+    ('contacts-module', '/CRM/contacts?contact_id=970001', 'desktop', 'light', []),
     ('menu-builder', '/CRM/menu-builder', 'desktop', 'light', []),
     ('booking-forms', '/CRM/destination-form', 'desktop', 'light', []),
     ('team-evaluation', '/CRM/team-evaluation', 'desktop', 'light', []),
@@ -172,9 +174,12 @@ SCENARIOS = [
 ]
 
 
-# Scenarios that use only the generic modules (tasks, users and roles, personal pages, calendar, menus, dashboards):
+# Scenarios that use only the generic modules (tasks, users and roles, personal pages, calendar, contacts, menus, dashboards):
 # another CRM Next application records them with --generic (#1096).
-GENERIC_SCENARIOS = ('tasks', 'task-record', 'users', 'user-record', 'roles', 'role-record', 'profile', 'calendar', 'agenda', 'menu-builder', 'dashboard')
+GENERIC_SCENARIOS = ('tasks', 'task-record', 'users', 'user-record', 'roles', 'role-record', 'profile', 'calendar', 'agenda', 'contacts-module', 'menu-builder',
+                     'dashboard')
+# Generic module pages an application with its own replaces: recorded only with --generic.
+GENERIC_ONLY = ('contacts-module',)
 
 
 def seed_for(name, tab):
@@ -393,6 +398,8 @@ def main():
     selected = [scenario for scenario in SCENARIOS if not args.only or any(part in scenario[0] for part in args.only.split(','))]
     if args.generic:
         selected = [scenario for scenario in selected if scenario[0] in GENERIC_SCENARIOS]
+    else:
+        selected = [scenario for scenario in selected if scenario[0] not in GENERIC_ONLY]
     if not selected:
         raise SystemExit('No scenario matches --only')
     if args.locale:
