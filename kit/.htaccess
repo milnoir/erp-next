@@ -1,0 +1,22 @@
+# {{PROJECT_NAME}}: the only plugin files the web may request.
+# Allowed: static files under assets/ (CSS, JS, images, fonts, the CRM Next bundle)
+# and the PHP entry points reached by URL. Everything else answers 403: docs, tests,
+# scripts, Composer packages, notes, config, data files and every other PHP file,
+# which WordPress includes itself and must never run on its own.
+# WordPress, WP-CLI and the host's cron read the files from disk and are not affected.
+# Before adding a file a browser or provider must reach, read
+# docs/TECHNICAL.md « Web access to the plugin folder ».
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # PHP entry points reached by URL: none yet. Add each exact path here, for example
+    # RewriteRule ^includes/Payments/callback\.php$ - [L]
+
+    # No other PHP, even behind a static-looking suffix (file.php/x.css).
+    RewriteRule \.(php[0-9]?|phtml|phar)(/|$) - [NC,F]
+
+    # Static assets.
+    RewriteRule ^assets/.+\.(css|js|mjs|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|eot|mp4|webm)$ - [NC,L]
+
+    RewriteRule ^ - [F]
+</IfModule>

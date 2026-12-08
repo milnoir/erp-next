@@ -34,7 +34,7 @@
       "docs/CONTEXT.md": "1e0adcbba600097c8b4c15b2752b195ec6bea63ba071316618e5059537123365"
     },
     "kit/docs/TECHNICAL.md": {
-      "docs/TECHNICAL.md": "fcae6030580a417bc25dbf1df4c0be270c0507028ae57b5aac18ba021d235e9a"
+      "docs/TECHNICAL.md": "1432830c32d1a582fda9051789b4509396ff28ec32456bd81d392496217cbe6a"
     },
     "kit/docs/ACTIVE_SESSION.md": {
       "docs/ACTIVE_SESSION.md": "9ad1980c1c2c45112a6740d3b79b24bea437f41881d7bcfe6105a753f9e60352"
@@ -70,6 +70,15 @@
     },
     "kit/.agents/skills/{{PROJECT_SLUG}}-task-followup/SKILL.md": {
       ".agents/skills/triplan-task-followup/SKILL.md": "03a7404c7c4544c53c7919a7116728c091104d018b5df26c5b6426716ef2aaab"
+    },
+    "kit/jest.config.js": {
+      "jest.config.js": "c524207c4113ebd84fbaa6b9833ac977d3c53e287c79e6ac9ffdd5d826f0c461"
+    },
+    "kit/tests/jest/setup.js": {
+      "tests/jest/setup.js": "e458153f767b905ff86ab5c447568e5067026586e757f188731c54f1a28813fa"
+    },
+    "kit/.htaccess": {
+      ".htaccess": "153bf28ee565a29f2a37a05ccdd21a825ac1ff572476674ee2bb9345f62046a8"
     }
   },
   "generated": [
@@ -167,7 +176,7 @@
   "repository": "milnoir/triplan-crm",
   "branch": "develop",
   "commit": "eb5425d4239dfc8a87050f1f33398e154f1f4e1a",
-  "syncedAt": "2026-12-08T15:19:52.077Z",
+  "syncedAt": "2026-12-08T15:37:02.208Z",
   "mirror": {
     ".agents/skills/triplan-caveman/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     ".agents/skills/triplan-caveman/LICENSE-MIT": "5eb826cd03151bcc7cce3f80d40e87733237fedfc6c36d6908aca5fd650a0bdb",
@@ -263,6 +272,7 @@
     ".github/workflows/test.yml": "79103f62b2d3cbc95fa5c35b75626f8a7f44633d0102833a920725ad2c289182",
     ".gitignore": "122bea6d0dd4d2b7328371eb5c1c4fd85643a0ddc2f54b64170eafb63e83cc7e",
     ".graphifyignore": "51fe2a9664e928b74379387fafd4345e5a7eb76abfef4fd132cdd512a772d22f",
+    ".htaccess": "153bf28ee565a29f2a37a05ccdd21a825ac1ff572476674ee2bb9345f62046a8",
     "AGENTS.md": "6b685ada28614acc393439e7646b2aaa584ed2324498585f3aedc1f9c0dbe984",
     "CLAUDE.md": "4aa641df4ff65beeba2e000adc2ec7242a893b56669cead5c20da99f0d7c0c55",
     "CREDENTIALS.example": "3e9edb273ab4beceb8de074f20840554a27ee9c4c576e0d68b83539e41db44e5",

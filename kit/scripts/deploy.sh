@@ -16,7 +16,7 @@
 # Policy: docs/DEVELOPMENT-WORKFLOW.md « Deployment ».
 set -euo pipefail
 
-DEPLOY_PATHS="admin assets includes public ops config/constants.php {{PLUGIN_MAIN_FILE}} composer.json composer.lock .htaccess"
+DEPLOY_PATHS="assets includes {{PLUGIN_MAIN_FILE}} composer.json composer.lock .htaccess"
 
 usage() { sed -n '4,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 

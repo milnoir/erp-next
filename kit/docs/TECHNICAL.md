@@ -17,17 +17,29 @@ Check the test workflow and the lockfiles when changing dependency requirements.
 
 | Path | Purpose |
 |---|---|
-| `{{PLUGIN_MAIN_FILE}}` | Plugin bootstrap and module wiring |
-| `includes/` | PHP code: models, services (business logic), REST/AJAX handlers, support classes |
-| `admin/` | Internal CRM presentation and entry points |
+| `{{PLUGIN_MAIN_FILE}}` | Plugin bootstrap: autoloader, the project's registrations, CRM Next services and the `/CRM/` route |
+| `includes/autoloader.php` | Class loading (PSR-4): `CrmNext\` from `includes/CrmNext/`, `{{PHP_NAMESPACE}}\` from `includes/`; Composer only installs test tools |
+| `includes/App/` | The project's registrations on the CRM Next PHP core (`Registrations::boot()`, called right after the autoloader): brand, page titles and interface language (`Shell`), roles and the AJAX module map (`Access`), menu sections and permission keys (`Navigation`), the generic modules' hooks (`Modules`), services and route (`Plugin`) |
+| `includes/CrmNext/` | CRM Next PHP core and generic modules (`CrmNext\`), copied from Triplan CRM through ERP Next; never edited here; see [crm-next-core.md](crm-next-core.md#php-core-1048) and the [protocol](crm-next-protocol.md) |
+| `includes/` (other folders) | The project's own PHP: models, services (business logic), REST/AJAX handlers |
+| `assets/crm-next/` | CRM Next front end: the core and the chosen modules (copied, never edited here) with the project's shell (`index.html`), entry (`app.js`) and brand (`app.css`); `bundle-manifest.json` carries the bundle version |
+| `assets/` (other folders) | CSS, JavaScript, fonts and images served to browsers (the only web-reachable folder) |
+| `crm-next.lock.json` | The copied CRM Next files with their checksums, modules and source commits |
 | `public/` | Public pages and components, if the project has a public site |
-| `assets/` | CSS, JavaScript, fonts and images served to browsers (the only web-reachable folder) |
-| `tests/phpunit/`, `tests/jest/` | PHP and JavaScript checks; see the test configuration for discovery |
-| `scripts/` | Deployment, server tests and maintenance scripts; never deployed |
+| `tests/phpunit/`, `tests/jest/` | PHP and JavaScript checks; the `tests/jest/crm-next-*` suites are copied with CRM Next |
+| `scripts/` | Deployment, server tests, the CRM Next copy (`crm-next.mjs`) and maintenance scripts; never deployed |
 
-<!-- KICKOFF: replace or extend this table with the real layout once the plugin starter is
-in place: ERP Next core files (synced, never edited here), project modules and adapters,
-and where each business entity lives. -->
+CRM Next files (the `crm-next.lock.json` list) change only through
+`node scripts/crm-next.mjs assemble --source <erp-next checkout>`, after the change reached Triplan CRM and
+ERP Next. After any change under `assets/crm-next/`, run `node scripts/crm-next.mjs stamp` (the browser
+cache follows the bundle version); `node scripts/crm-next.mjs check` verifies both. Menu sections must keep
+the permission keys the core fixes (`organisation.tasks`, `configuration.users`,
+`configuration.menu-builder`). CRM Next text goes through `CrmNextI18n.t()` with French as the source
+language; the languages offered and the currency are set in `includes/App/Shell.php`
+([crm-next-core.md, Interface language](crm-next-core.md#interface-language)).
+
+<!-- KICKOFF: extend this table with the project's modules and adapters and where each
+business entity lives. -->
 
 ## Main behavior references
 
@@ -43,10 +55,12 @@ Run checks appropriate to the affected behavior:
 ```sh
 vendor/bin/phpunit --testsuite <suite>
 npm test -- --runInBand
+node scripts/crm-next.mjs check
 git diff --check
 ```
 
-<!-- KICKOFF: list the PHPUnit suites defined in phpunit.xml and which are blocking. -->
+PHPUnit suites (`phpunit.xml`): `field`, the project's tests, blocking; `legacy`, allow-listed older
+tests, non-blocking (a new project has none and reruns its own tests there).
 
 The PHP unit harness uses WordPress stubs, not a live WordPress database. Report missing
 tools or failed checks rather than claiming a pass. `scripts/server-test.sh` (the routine

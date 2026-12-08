@@ -1,0 +1,15 @@
+{
+    "name": "project/wordpress-plugin",
+    "description": "WordPress plugin built on CRM Next (ERP Next starter). The plugin loads its classes with includes/autoloader.php; Composer only installs the test tools.",
+    "license": "proprietary",
+    "type": "wordpress-plugin",
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.0"
+    },
+    "config": {
+        "optimize-autoloader": true
+    }
+}

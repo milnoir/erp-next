@@ -1,0 +1,127 @@
+<?php
+namespace {{PHP_NAMESPACE}}\Tests\App;
+
+use CrmNext\Core\Access\{CrmAccess, CrmAjaxAccess};
+use CrmNext\Core\Hooks;
+use CrmNext\Core\I18n\CrmNextLocale;
+use CrmNext\Core\Renderer\CrmNext;
+use PHPUnit\Framework\TestCase;
+use {{PHP_NAMESPACE}}\App\{Plugin, Shell};
+
+/** The plugin starts CRM Next with the project's registrations (includes/App/) and the copied modules. */
+final class StarterTest extends TestCase
+{
+    private static function modules(): array
+    {
+        return json_decode(file_get_contents(dirname(__DIR__, 3) . '/crm-next.lock.json'), true)['modules'];
+    }
+
+    private static function has(string $module): bool
+    {
+        return in_array($module, self::modules(), true);
+    }
+
+    private static function hooked(string $hook, $callback): bool
+    {
+        foreach ($GLOBALS['wp_test']['hooks'][$hook] ?? [] as [$registered]) if ($registered === $callback) return true;
+        return false;
+    }
+
+    public function testProjectNameRootAndBrand(): void
+    {
+        $root = (Hooks::get('app.root'))();
+        $this->assertSame(Shell::NAME, Hooks::get('app.name'));
+        $this->assertSame(realpath(dirname(__DIR__, 3)), realpath($root['path']));
+        $this->assertSame('https://site.test/wp-content/plugins/' . basename(dirname(__DIR__, 3)) . '/', $root['url']);
+        $brand = CrmNext::brand();
+        $this->assertSame(Shell::NAME, $brand['name']);
+        $this->assertSame(Shell::NAME, $brand['team']);
+        $this->assertSame(mb_strtoupper(mb_substr(Shell::NAME, 0, 1)), $brand['teamInitial']);
+        $this->assertSame('', $brand['environment']);
+    }
+
+    public function testCoreServicesStart(): void
+    {
+        $this->assertTrue(self::hooked('template_redirect', [\CrmNext\Core\Auth\CrmLoginFlow::class, 'handleCrmLoginRequest']));
+        $this->assertTrue(self::hooked('template_redirect', [CrmAccess::class, 'guardPage']));
+        $this->assertTrue(self::hooked('template_redirect', [Plugin::class, 'render']));
+        $this->assertTrue(self::hooked('admin_init', [CrmAjaxAccess::class, 'guard']));
+        $this->assertTrue(self::hooked('wp_ajax_triplan_record_presence', [\CrmNext\Core\Presence\RecordPresence::class, 'handle']));
+        $this->assertTrue(self::hooked('wp_ajax_triplan_object_history', [\CrmNext\Core\History\HistoryAdmin::class, 'handle']));
+        $this->assertTrue(self::hooked('wp_ajax_triplan_next_workspace_preferences', [\CrmNext\Core\Preferences\CrmNextWorkspacePreferences::class, 'request']));
+    }
+
+    public function testModuleServicesStartOnlyWhenCopied(): void
+    {
+        $this->assertTrue(self::has('menus'), 'menus is always copied: the core draws navigation from it');
+        $this->assertArrayHasKey('wp_ajax_crm_menus_list', $GLOBALS['wp_test']['hooks']);
+        $services = [
+            'tasks' => ['wp_ajax_triplan_assignments', ['CrmNext\Modules\Tasks\TaskModule', 'ajax']],
+            'users' => ['wp_ajax_crm_invite_user', ['CrmNext\Modules\Users\CrmUsers', 'inviteRequest']],
+            'personal-pages' => ['wp_ajax_crm_profile_request', ['CrmNext\Modules\PersonalPages\CrmProfile', 'request']],
+            'rich-editor' => ['wp_ajax_triplan_rich_image', ['CrmNext\Modules\RichEditor\CrmRichContent', 'uploadRequest']],
+            'media' => ['wp_ajax_triplan_next_media', ['CrmNext\Modules\Media\CrmNextMedia', 'request']],
+        ];
+        foreach ($services as $module => [$hook, $callback]) $this->assertSame(self::has($module), self::hooked($hook, $callback), $module);
+    }
+
+    public function testCrmRoute(): void
+    {
+        Plugin::routes();
+        $this->assertSame('index.php?triplan_crm_page=home', $GLOBALS['wp_test']['rewrites']['^CRM/?$']);
+        $this->assertSame('index.php?triplan_crm_page=$matches[1]', $GLOBALS['wp_test']['rewrites']['^CRM/([^/]+)/?$']);
+        $this->assertSame([Plugin::class, 'activate'], $GLOBALS['wp_test']['activation'][0][1]);
+        $this->assertSame(['x', Plugin::PAGE_VAR], Plugin::queryVars(['x']));
+    }
+
+    public function testPermissionTree(): void
+    {
+        $this->assertSame('configuration.menu-builder', CrmAccess::treePermission('menu-builder'));
+        $this->assertSame(self::has('tasks') ? 'organisation.tasks' : '', CrmAccess::treePermission('tasks'));
+        $this->assertSame(self::has('tasks') ? 'configuration.task-types' : '', CrmAccess::treePermission('task-types'));
+        $this->assertSame(self::has('users') ? 'configuration.users' : '', CrmAccess::treePermission('users'));
+        if (self::has('tasks')) $this->assertSame(\CrmNext\Modules\Tasks\TaskAccess::PERMISSION, CrmAccess::treePermission('tasks'));
+        $keys = (Hooks::get('access.permission_keys'))();
+        $this->assertContains('configuration', $keys);
+        $this->assertContains('configuration.menu-builder', $keys);
+    }
+
+    public function testAjaxModuleMap(): void
+    {
+        $this->assertSame(['configuration.menu-builder'], CrmAjaxAccess::permissions('crm_menus_save', []));
+        $this->assertSame(['configuration.users'], CrmAjaxAccess::permissions('crm_archive_user', []));
+        $this->assertSame([], CrmAjaxAccess::permissions('triplan_assignments', []));
+        $this->assertSame([], CrmAjaxAccess::permissions('triplan_record_presence', []));
+        $this->assertSame(['configuration.object-history'], CrmAjaxAccess::permissions('triplan_object_history', []));
+        $this->assertNull(CrmAjaxAccess::permissions('heartbeat', []));
+        $GLOBALS['wp_test']['post_types'] = [7 => 'tp_task'];
+        $this->assertSame('organisation.tasks', CrmAjaxAccess::recordPermission(7));
+        $this->assertSame('', CrmAjaxAccess::recordPermission(8));
+    }
+
+    public function testMenuTargetsBecomeLocalCrmPaths(): void
+    {
+        $normalize = Hooks::get('navigation.normalize');
+        $cases = [
+            '/CRM/tasks' => '/tasks', 'https://site.test/CRM/users?role_id=3&x=1' => '/users?role_id=3', '/CRM/' => '/home',
+            '/CRM/tasks#list' => '/tasks#list', 'https://evil.test/CRM/tasks' => '', '//evil.test/CRM/tasks' => '',
+            '/CRM/login' => '', '/CRM/../wp-admin' => '', '/wp-admin/' => '', 'javascript:alert(1)' => '',
+        ];
+        foreach ($cases as $url => $path) $this->assertSame($path, $normalize($url, 'team'), $url);
+        $this->assertSame('', $normalize('/CRM/tasks', 'public'));
+        $this->assertContains(['title' => 'Accueil', 'url' => '/CRM/home'], (Hooks::get('menus.pages'))());
+    }
+
+    public function testSignInPagesAndLanguage(): void
+    {
+        $pages = CrmNext::signInPages();
+        $this->assertArrayHasKey('login', $pages);
+        $this->assertSame(self::has('users'), isset($pages['password']));
+        $this->assertSame(self::has('personal-pages'), isset($pages['profile-verify']));
+        $i18n = CrmNextLocale::settings();
+        $this->assertSame('fr', $i18n['default']);
+        $this->assertSame(['fr', 'en'], $i18n['locales']);
+        $this->assertSame('EUR', $i18n['currency']);
+        $this->assertSame(self::has('holidays-morocco') ? ['morocco'] : [], $i18n['holidays']);
+    }
+}

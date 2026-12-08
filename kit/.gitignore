@@ -28,6 +28,8 @@ log/
 
 # ── WordPress & vendor ──────────────────────────────────────
 vendor/
+# CRM Next's own third-party files are part of the plugin (scripts/crm-next.mjs copies them).
+!assets/crm-next/vendor/
 node_modules/
 
 # ── OS & editor junk ────────────────────────────────────────

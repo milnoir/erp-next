@@ -4,8 +4,8 @@
    change goes to Triplan CRM first, then reaches ERP Next by its sync and this project by `assemble`.
 
    node scripts/crm-next.mjs assemble --source <erp-next checkout> [--modules a,b] [--target .] [--dry-run] [--force]
-       Copies the core, the chosen modules and the modules they use, then stamps the bundle and writes
-       crm-next.lock.json. Without --modules: the modules of the existing lock. Files the lock owned and the new
+       Copies the core, the chosen modules and the modules they use, with Triplan's Jest suites that test only
+       those files, then stamps the bundle and writes crm-next.lock.json. Without --modules: the modules of the existing lock. Files the lock owned and the new
        selection drops are removed. « menus » is always included (the core draws navigation from it).
    node scripts/crm-next.mjs stamp [--target .]
        Writes assets/crm-next/bundle-manifest.json {assetVersion}, after any change under assets/crm-next/.
@@ -30,6 +30,17 @@ const ALWAYS_MODULES = ['menus'];
 const MODULE_FILES = { menus: ['assets/data/menu-icons.json'] };
 /** ERP Next catalogue ids (modules.json) that differ from the manifests' names; « core » is always copied. */
 const ALIASES = { personal: 'personal-pages' };
+/**
+ * Triplan's CRM Next Jest suites that load only core and module files (ERP Next phase 5 review of Triplan
+ * eb5425d). A suite is copied when every module whose files it names is copied. The other CRM Next suites read
+ * Triplan files; Triplan issue #1096 makes more of them portable.
+ */
+const PORTABLE_TESTS = ['account-menu', 'comments', 'controls', 'create-wizards', 'dashboard-charts', 'dashboard-layout',
+  'dashboard-motion', 'device-preview', 'format', 'layout', 'live-rich-editor', 'media-crop', 'media-library', 'menu-editor',
+  'menu-nav', 'personal-pages', 'profile-avatar', 'record-editor', 'responsive-workspace', 'rich-editor-start',
+  'rich-image-policy', 'row-context-menu', 'tabs', 'task-capacity', 'task-center', 'task-create', 'task-editing', 'task-page',
+  'task-types-page', 'tasks', 'users', 'users-page', 'workspace-actions', 'workspace-preferences']
+  .map((name) => `tests/jest/crm-next-${name}.test.js`);
 /** Text files are hashed with LF line endings, as Triplan's build-crm-next.py does. */
 const TEXT = new Set(['.js', '.css', '.html', '.json', '.svg', '.txt', '.md', '.map']);
 /** The ERP Next mirror keeps Git control files under a « .mirror » suffix (scripts/sync-from-triplan.mjs). */
@@ -107,6 +118,15 @@ function files(src, chosen, modules) {
     modules[name].front.forEach((file) => addPath(BUNDLE + file));
     if (modules[name].php) addPath(PHP + modules[name].php);
     (MODULE_FILES[name] ?? []).forEach(addPath);
+  }
+  // A suite names a module file as a quoted path ending ('tasks.js', '…/vendor/rich-editor.js').
+  const named = (text, file) => new RegExp(`['"\`/]${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`).test(text);
+  for (const suite of PORTABLE_TESTS) {
+    const text = readFileSync(join(src.mirror, suite), 'utf8');
+    const needs = Object.entries(modules)
+      .filter(([, entry]) => entry.front.some((file) => !file.endsWith('/') && named(text, file)))
+      .map(([name]) => name);
+    if (needs.every((name) => chosen.includes(name))) list.add(suite);
   }
   return [...list].sort();
 }

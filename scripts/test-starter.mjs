@@ -1,49 +1,63 @@
 #!/usr/bin/env node
-/* Assembles the plugin starter like a kickoff (scripts/apply-kit.mjs with tests/starter/values.json), then
-   checks it: CRM Next files against their lock, PHP syntax of every file and the PHP smoke test
-   (tests/starter/smoke.php), with every generic module and with the core alone.
+/* Assembles the plugin starter like a kickoff (scripts/apply-kit.mjs with tests/starter/values.json) into the
+   Git-ignored .starter/, then runs a new project's checks on it: CRM Next files against their lock, the Jest
+   suites, PHP syntax of every PHP file and the PHPUnit field suite, with every generic module and with the core
+   alone.
 
-   npm run test:starter [-- --keep]
+   npm run test:starter
 
-   PHP: $PHP_BINARY, else « php » on the PATH; without PHP the PHP checks are skipped (reported). */
+   Jest: ERP Next's own node_modules (npm install).
+   PHP: $PHP_BINARY, else « php » on the PATH. Composer: $COMPOSER_PHAR (run with that PHP), else « composer » on
+   the PATH. Without them the PHP checks are skipped (reported). */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const keep = process.argv.includes('--keep');
 const record = JSON.parse(readFileSync(join(root, 'tests', 'starter', 'values.json'), 'utf8'));
-const { PLUGIN_MAIN_FILE: mainFile, PROJECT_NAME: projectName } = record.values;
 const php = process.env.PHP_BINARY || 'php';
-const hasPhp = spawnSync(php, ['-v'], { stdio: 'ignore' }).status === 0;
+const composer = process.env.COMPOSER_PHAR ? [php, process.env.COMPOSER_PHAR] : ['composer'];
+const runs = (command) => spawnSync(command[0], [...command.slice(1), '--version'], { stdio: 'ignore', shell: process.platform === 'win32' && command[0] === 'composer' }).status === 0;
+const hasPhp = runs([php]) && runs(composer);
+const jest = join(root, 'node_modules', 'jest', 'bin', 'jest.js');
+if (!existsSync(jest)) { console.error('✗ Jest is missing: run « npm install » in ERP Next.'); process.exit(1); }
 const node = (...args) => execFileSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
 const walk = (dir) => readdirSync(dir, { withFileTypes: true })
   .flatMap((entry) => entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
+const tail = (text, lines) => text.trim().split('\n').slice(-lines).join('\n');
 
 let failed = false;
-const work = mkdtempSync(join(tmpdir(), 'erp-next-starter-'));
-try {
-  for (const [label, modules] of [['every generic module', record.modules], ['core alone', ['core']]]) {
-    console.log(`\n— Starter with ${label}`);
-    const project = join(work, label.replace(/\W+/g, '-'));
-    const values = join(work, `${label.replace(/\W+/g, '-')}.json`);
-    writeFileSync(values, JSON.stringify({ ...record, modules }));
-    node(join(root, 'scripts', 'apply-kit.mjs'), '--target', project, '--values', values);
-    node(join(project, 'scripts', 'crm-next.mjs'), 'check', '--target', project);
-    if (!hasPhp) continue;
-    const files = walk(join(project, 'includes')).filter((file) => file.endsWith('.php')).concat(join(project, mainFile));
-    const lint = files.filter((file) => spawnSync(php, ['-l', file], { encoding: 'utf8' }).status !== 0);
-    if (lint.length) { failed = true; console.error(`✗ PHP syntax errors:\n  - ${lint.join('\n  - ')}`); }
-    else console.log(`✓ PHP syntax: ${files.length} files`);
-    const smoke = spawnSync(php, [join(root, 'tests', 'starter', 'smoke.php'), project, mainFile, projectName], { encoding: 'utf8' });
-    process.stdout.write(smoke.stdout);
-    process.stderr.write(smoke.stderr);
-    if (smoke.status !== 0) failed = true;
-  }
-  if (!hasPhp) console.log('\n! PHP not found ($PHP_BINARY or php on the PATH): PHP syntax and smoke test skipped.');
-} finally {
-  if (keep) console.log(`\nKept: ${work}`); else rmSync(work, { recursive: true, force: true });
+const step = (ok, label, detail = '') => {
+  if (!ok) failed = true;
+  console.log(`${ok ? '✓' : '✗'} ${label}${detail ? `\n${detail}` : ''}`);
+};
+const work = join(root, '.starter');
+mkdirSync(work, { recursive: true });
+for (const [name, modules] of [['all-modules', record.modules], ['core-only', ['core']]]) {
+  console.log(`\n— Starter ${name} (.starter/${name})`);
+  const project = join(work, name);
+  const values = join(work, `${name}.json`);
+  rmSync(project, { recursive: true, force: true });
+  writeFileSync(values, JSON.stringify({ ...record, modules }));
+  node(join(root, 'scripts', 'apply-kit.mjs'), '--target', project, '--values', values);
+  node(join(project, 'scripts', 'crm-next.mjs'), 'check', '--target', project);
+
+  const suites = spawnSync(process.execPath, [jest, '--ci', '--silent', '--runInBand'], { cwd: project, encoding: 'utf8' });
+  const output = `${suites.stdout}${suites.stderr}`;
+  const summary = output.split('\n').filter((line) => /^(Test Suites|Tests):/.test(line)).join('; ');
+  step(suites.status === 0, `Jest: ${summary || 'no summary'}`, suites.status === 0 ? '' : tail(output, 120));
+
+  if (!hasPhp) continue;
+  const files = walk(project).filter((file) => file.endsWith('.php') && !file.includes(`${join(project, 'vendor')}`));
+  const lint = files.filter((file) => spawnSync(php, ['-l', file], { encoding: 'utf8' }).status !== 0);
+  step(!lint.length, `PHP syntax: ${files.length} files`, lint.join('\n'));
+  const install = spawnSync(composer[0], [...composer.slice(1), 'install', '--no-interaction', '--no-progress', '-q'],
+    { cwd: project, encoding: 'utf8', shell: process.platform === 'win32' && composer[0] === 'composer' });
+  if (install.status !== 0) { step(false, 'composer install', tail(`${install.stdout}${install.stderr}`, 20)); continue; }
+  const phpunit = spawnSync(php, ['vendor/bin/phpunit', '--testsuite', 'field'], { cwd: project, encoding: 'utf8' });
+  step(phpunit.status === 0, `PHPUnit field: ${tail(phpunit.stdout, 1)}`, phpunit.status === 0 ? '' : tail(`${phpunit.stdout}${phpunit.stderr}`, 60));
 }
+if (!hasPhp) console.log('\n! PHP or Composer not found: PHP syntax and PHPUnit skipped.');
+console.log(failed ? '\n✗ Starter checks failed.' : '\n✓ Starter checks passed.');
 process.exit(failed ? 1 : 0);

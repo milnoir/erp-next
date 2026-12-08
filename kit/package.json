@@ -1,0 +1,18 @@
+{
+    "name": "{{PROJECT_SLUG}}",
+    "version": "0.1.0",
+    "description": "WordPress plugin built on CRM Next (ERP Next starter)",
+    "private": true,
+    "scripts": {
+        "test": "jest",
+        "test:coverage": "jest --coverage",
+        "crm-next:check": "node scripts/crm-next.mjs check"
+    },
+    "devDependencies": {
+        "daterangepicker": "3.1.0",
+        "jest": "29.7.0",
+        "jest-environment-jsdom": "29.7.0",
+        "jquery": "3.6.0",
+        "moment": "2.30.1"
+    }
+}
