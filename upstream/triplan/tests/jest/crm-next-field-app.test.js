@@ -1,0 +1,1164 @@
+/** « Terrain » (#830): offline outbox, nonce renewal, office change detection and trip screens. */
+const fs=require('fs'),path=require('path');
+const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8');
+const settle=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
+const json=(status,body)=>({ok:status>=200&&status<300,status,json:async()=>body,text:async()=>typeof body==='string'?body:JSON.stringify(body)});
+const packet=(overrides={})=>({packet_version:3,
+  edition:{id:318,destination:'Imsouane',date_depart:'2026-08-07',date_retour:'2026-08-09',prix:1190,statut:'terrain',budget_charges:15000,notes_orga:'Confirmer le surf'},
+  participants:[{lead_id:9911,nom_complet:'Sara <b>Chihab</b>',type:'client',telephone:'+212701232787',ville_depart:'Casablanca',chambre:'Chambre 4',total_paye:500,reliquat_du:690,check_call:true,check_depart:false},
+    {lead_id:9912,nom_complet:'Omar Guide',type:'staff',telephone:'',ville_depart:'Rabat',chambre:'',total_paye:0,reliquat_du:0,check_call:false,check_depart:false}],
+  chambres:[{nom:'Chambre 4',type:'triple',capacite:3}],
+  prestataires:[{engage_id:'318:edition_transport_list:0',role:'transport',nom:'Atlas Bus',contact:'Kamal',telephone:'0671012153',prix_negocie:900,unite_prix:'forfait',check_appel:false,lien_maps:null}],
+  programme:[{jour:'Vendredi',heure:'17h30',etape:'Départ Rabat',remarque:null,lien_maps:'https://maps.example.test/rabat'},{jour:'Samedi',heure:'09h00',etape:'Surf',remarque:'Combinaisons fournies',lien_maps:'javascript:alert(1)'}],
+  ...overrides});
+
+/** A dated programme (#832): day 2 has a step with consignes, a legacy « 12h30 » time and a step without time. */
+const dated=()=>[
+  {id:'s1',jour:'1',date:'2026-08-07',heure:'17:30',etape:'Départ Rabat',remarque:null,lien_maps:null,consignes:[{id:'c0',texte:'Compter les bagages',fait:false,fait_at:null}]},
+  {id:'s2',jour:'2',date:'2026-08-08',heure:'09:00',etape:'Surf',remarque:'Combinaisons fournies',lien_maps:'https://maps.example.test/surf',consignes:[
+    {id:'c1',texte:'Compter les combinaisons',fait:false,fait_at:null},{id:'c2',texte:'Crème solaire',fait:true,fait_at:'2026-08-08T08:40:00+01:00'}]},
+  {id:'s3',jour:'2',date:'2026-08-08',heure:'12h30',etape:'Pique-nique',remarque:null,lien_maps:null,consignes:[]},
+  {id:'s4',jour:'2',date:'2026-08-08',heure:'',etape:'Sieste',remarque:null,lien_maps:null,consignes:[]},
+];
+/** Payments in the packet (#833): Sara paid 500 online and 50 for drinks on the trip; Nâdia paid everything. */
+const cashPacket=(overrides={})=>{
+  const base=packet(overrides);
+  base.participants[0].encaissements=[
+    {id:'sys-tx-1',source:'systeme',type:'acompte',montant:500,mode:'payzone',note:null,recorded_at:'2026-07-01T10:00:00+01:00',annule:false,raison_annulation:null},
+    {id:'e-old',source:'terrain',type:'extra',montant:50,mode:'espece',note:'Boissons',recorded_at:'2026-08-07T18:00:00+01:00',annule:false,raison_annulation:null}];
+  base.participants[1].encaissements=[];
+  base.participants.push({lead_id:9913,nom_complet:'Nâdia Alaoui',type:'client',telephone:'0612345678',ville_depart:'Casablanca',chambre:'',total_paye:1190,reliquat_du:0,check_call:false,check_depart:false,encaissements:[]});
+  return base;
+};
+/** Activities (#834): Sara and Nâdia surfed together (one entry), Sara also did a quad; the guide prices per person. */
+const activityPacket=(overrides={})=>{
+  const base=cashPacket(overrides),row=(id,activite,prix,lot,at)=>({id,activite,prix,engage_id:null,lot,recorded_at:at,annule:false,raison_annulation:null});
+  base.edition={...base.edition,activites_proposees:['Quad single','Surf','Balade à cheval']};
+  base.prestataires=[...base.prestataires,{engage_id:'318:edition_guide_list:0',role:'guide',nom:'Imsouane Surf',contact:'Kamal',telephone:'',prix_negocie:120,unite_prix:'par personne',check_appel:false,lien_maps:null}];
+  base.participants[0].activites=[row('a1','Surf',150,'lot-1','2026-08-08T10:00:00+01:00'),row('a3','Quad single',200,null,'2026-08-08T15:00:00+01:00')];
+  base.participants[2].activites=[row('a2','Surf',150,'lot-1','2026-08-08T10:00:00+01:00')];
+  return base;
+};
+/** Expenses (#835): a lunch with its receipt and a hotel night; the server totals them in `total_charges`. */
+const expensePacket=(overrides={},rows)=>{
+  const base=packet(overrides),row=(id,categorie,libelle,montant,extra={})=>({id,categorie,libelle,montant,engage_id:null,note:null,recu:null,recorded_at:'2026-08-07T13:00:00+01:00',annule:false,raison_annulation:null,...extra});
+  base.charges=rows||[row('c-old','restauration','Déjeuner',450,{recu:{url:'https://staging.example/wp-content/uploads/recu-318-a.jpg',miniature:'https://staging.example/wp-content/uploads/recu-318-a-300x225.jpg'}})];
+  base.edition={...base.edition,total_charges:base.charges.filter(item=>!item.annule).reduce((sum,item)=>sum+item.montant,0),...overrides.edition};
+  return base;
+};
+/** Calls before the trip (#836): two buses of one transporteur (the second paid in full, #511) and a guide already called; Sara was called, Nâdia not yet. */
+const prepPacket=(overrides={})=>{
+  const base=cashPacket(overrides),bus=(index,deja_paye,reste_a_payer)=>({engage_id:'318:edition_transport_list:'+index,prestataire_id:900,role:'transport',nom:'Atlas Bus',contact:'Kamal',telephone:'0671012153',prix_negocie:4600,unite_prix:'forfait',check_appel:false,lien_maps:'https://maps.example.test/atlas',deja_paye,reste_a_payer});
+  base.prestataires=[bus(0,1500,3100),bus(1,4600,0),{engage_id:'318:edition_guide_list:0',prestataire_id:901,role:'guide',nom:'Imsouane Surf',contact:'',telephone:'',prix_negocie:120,unite_prix:'par personne',check_appel:true,lien_maps:null,deja_paye:null,reste_a_payer:null}];
+  return base;
+};
+/** The bilan in the packet (#837): Sara paid 500 and still owes 690; a lunch of 450 MAD was spent. */
+const bilanPacket=(overrides={})=>{
+  const base=expensePacket(overrides);
+  base.bilan={statut:base.edition.statut,entrees:500,depenses:450,difference:50,nombre_depenses:1,categories:[{categorie:'restauration',libelle:'Restauration',montant:450,nombre:1}],
+    reste_a_encaisser:690,clients_a_encaisser:1,clients:[{lead_id:9911,nom:'Sara <b>Chihab</b>',reste_du:690}],alertes:['reliquat_non_encaisse:9911'],soumis_at:'',decide_at:'',...overrides.bilan};
+  return base;
+};
+const expenseRow=(id,categorie,libelle,montant,extra={})=>({id,categorie,libelle,montant,engage_id:null,note:null,recu:null,recorded_at:'2026-08-07T13:00:00+01:00',annule:false,raison_annulation:null,...extra});
+const photo=(name='IMG_1.jpg')=>new File(['photo'],name,{type:'image/jpeg'});
+const choose=(input,file)=>{Object.defineProperty(input,'files',{value:file?[file]:[],configurable:true});input.dispatchEvent(new Event('change',{bubbles:true}));};
+let server,calls,online,uuids;
+function sync(options={}){
+  return window.TriplanFieldSync.create({userId:17,restUrl:location.origin+'/wp-json/triplan/v1/',restNonce:'aaaaaaaaaa',nonceUrl:location.origin+'/wp-admin/admin-ajax.php?action=rest-nonce',
+    fetch:async(url,init={})=>{calls.push({url:String(url),init});return server(String(url),init);},online:()=>online,locks:null,uuid:()=>'uuid-'+(++uuids),now:()=>new Date('2026-08-07T19:02:11'),...options});
+}
+beforeEach(()=>{
+  localStorage.clear();calls=[];online=true;uuids=0;jest.useFakeTimers({doNotFake:['queueMicrotask']});
+  window.eval(read('field-sync.js'));window.eval(read('field-app.js'));
+  server=async()=>json(500,{});
+});
+afterEach(()=>{jest.useRealTimers();document.body.replaceChildren();});
+
+describe('field sync',()=>{
+  test('an entry stays on the device while offline, then is sent once with its uuid and device time',async()=>{
+    const data=sync();online=false;
+    const event=data.record(318,'check_depart',{lead_id:9911,value:true});await settle();
+    expect(calls).toHaveLength(0);expect(data.state()).toMatchObject({pending:1,online:false});
+    expect(event.recorded_at).toMatch(/^2026-08-07T19:02:11[+-]\d{2}:\d{2}$/);
+    expect(JSON.parse(localStorage.getItem('triplan-field:v1:17:outbox'))[0]).toMatchObject({uuid:'uuid-1',editionId:318,state:'pending'});
+    online=true;server=async(url,init)=>{const body=JSON.parse(init.body);return json(200,{accepted:body.events.map(row=>row.uuid),duplicates:[],rejected:[],packet_version:4});};
+    const states=[];data.subscribe(state=>states.push(state));
+    window.dispatchEvent(new Event('online'));await settle();
+    expect(calls).toHaveLength(1);
+    const sent=JSON.parse(calls[0].init.body);
+    expect(calls[0].url).toBe(location.origin+'/wp-json/triplan/v1/field/editions/318/events');
+    expect(calls[0].init.headers['X-WP-Nonce']).toBe('aaaaaaaaaa');expect(calls[0].init.credentials).toBe('same-origin');
+    expect(sent).toMatchObject({device_id:'uuid-2',app_version:'web',events:[{uuid:'uuid-1',type:'check_depart',payload:{lead_id:9911,value:true}}]});
+    expect(data.state().pending).toBe(0);expect(states.at(-1).synced).toEqual([318]);
+    data.destroy();
+  });
+  test('a lost response resends the same uuid; the server duplicate counts as sent',async()=>{
+    const data=sync();server=async()=>{throw TypeError('Failed to fetch');};
+    data.record(318,'check_depart',{lead_id:9911,value:true});await settle();
+    expect(data.state()).toMatchObject({pending:1,online:false});
+    server=async(url,init)=>json(200,{accepted:[],duplicates:JSON.parse(init.body).events.map(row=>row.uuid),rejected:[]});
+    jest.advanceTimersByTime(5000);await settle();
+    expect(calls.map(call=>JSON.parse(call.init.body).events[0].uuid)).toEqual(['uuid-1','uuid-1']);
+    expect(data.state().pending).toBe(0);data.destroy();
+  });
+  test('an expired nonce is renewed once; a closed trip or rejected entry stays visible until dismissed',async()=>{
+    let posts=0;
+    server=async(url,init)=>{
+      if(url.includes('rest-nonce'))return json(200,'bbbbbbbbbb');
+      posts++;if(init.headers['X-WP-Nonce']==='aaaaaaaaaa')return json(403,{code:'rest_cookie_invalid_nonce'});
+      return url.includes('/318/')?json(409,{error:'edition_cloturee',accepted:[],duplicates:[],rejected:[]}):json(200,{accepted:[],duplicates:[],rejected:[{uuid:'uuid-2',reason:'unknown_type'}]});
+    };
+    const data=sync();online=false;data.record(318,'check_depart',{lead_id:1,value:true});data.record(319,'mystery',{});online=true;
+    await data.flush();
+    expect(posts).toBe(3);expect(calls[2].init.headers['X-WP-Nonce']).toBe('bbbbbbbbbb');
+    expect(data.pending(318)[0]).toMatchObject({state:'rejected',reason:'edition_cloturee'});
+    expect(data.pending(319)[0]).toMatchObject({state:'rejected',reason:'unknown_type'});
+    expect(data.state()).toMatchObject({pending:0,rejected:2});
+    data.dismiss('uuid-1');expect(data.state().rejected).toBe(1);data.destroy();
+  });
+  test('a signed-out session keeps entries and reports it',async()=>{
+    server=async url=>url.includes('rest-nonce')?json(400,'0'):json(403,{code:'rest_cookie_invalid_nonce'});
+    const data=sync();data.record(318,'check_depart',{lead_id:1,value:true});await settle();
+    expect(data.state()).toMatchObject({pending:1,session:true,error:''});data.destroy();
+  });
+  test('office changes ignore the accompagnateur\'s own checks and describe what moved',()=>{
+    const before=packet(),after=packet();
+    after.participants[0]={...after.participants[0],check_depart:true,check_call:false,chambre:'Chambre 1',reliquat_du:0};
+    after.participants.push({lead_id:9913,nom_complet:'Nadia',type:'client'});after.participants.splice(1,1);
+    after.prestataires[0]={...after.prestataires[0],check_appel:true};
+    expect(window.TriplanFieldSync.diff(before,{...before,participants:before.participants.map(row=>({...row,check_depart:true})),prestataires:before.prestataires.map(row=>({...row,check_appel:true}))})).toEqual([]);
+    expect(window.TriplanFieldSync.diff(before,after)).toEqual(['Chambre de Sara <b>Chihab</b> : Chambre 4 → Chambre 1',expect.stringMatching(/^Reste dû de Sara <b>Chihab<\/b> : 690 MAD → 0 MAD$/),'Voyageur ajouté : Nadia','Voyageur retiré : Omar Guide']);
+    expect(window.TriplanFieldSync.diff(before,{...before,programme:[],edition:{...before.edition,notes_orga:'Nouveau'}})).toEqual(['Notes de l’organisateur mises à jour','Programme modifié']);
+  });
+  test('a download marks the device up to date, even with nothing to send',async()=>{
+    let clock=new Date('2026-08-07T19:02:11');
+    server=async url=>url.endsWith('/packet')?json(200,packet()):json(200,[{id:318}]);
+    const data=sync({now:()=>clock}),seen=jest.fn();data.subscribe(seen);
+    expect(data.state().lastSync).toBeNull();
+    await data.trips();expect(data.state().lastSync).toBe(clock.toISOString());
+    clock=new Date('2026-08-07T20:15:00');await data.packet(318);
+    expect(data.state().lastSync).toBe(clock.toISOString());expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({lastSync:clock.toISOString()}));
+    // A failed download keeps the last good time.
+    server=async()=>json(500,{});clock=new Date('2026-08-07T21:00:00');await expect(data.packet(318)).rejects.toThrow();
+    expect(data.state().lastSync).toBe(new Date('2026-08-07T20:15:00').toISOString());data.destroy();
+  });
+  test('an accepted check updates the saved trip until the next download (#831)',async()=>{
+    server=async(url,init)=>url.endsWith('/packet')?json(200,packet()):json(200,{accepted:JSON.parse(init.body).events.map(row=>row.uuid),duplicates:[],rejected:[]});
+    const data=sync();await data.packet(318);
+    data.record(318,'check_depart',{lead_id:9911,value:true});data.record(318,'check_call',{lead_id:9912,value:true});await data.flush();
+    const people=data.cached(318).packet.participants;
+    expect([people[0].check_depart,people[1].check_call]).toEqual([true,true]);expect(data.cached(318).changes).toEqual([]);data.destroy();
+  });
+  test('a tick is not an office change, and an accepted tick updates the saved trip (#832)',async()=>{
+    const before=packet({programme:dated()}),after=packet({programme:dated()});
+    after.programme[1].consignes[0]={...after.programme[1].consignes[0],fait:true,fait_at:'2026-08-08T09:05:00+01:00'};
+    expect(window.TriplanFieldSync.diff(before,after)).toEqual([]);
+    after.programme[1].consignes[0].texte='Compter et rincer';
+    expect(window.TriplanFieldSync.diff(before,after)).toEqual(['Programme modifié']);
+    server=async(url,init)=>url.endsWith('/packet')?json(200,packet({programme:dated()})):json(200,{accepted:JSON.parse(init.body).events.map(row=>row.uuid),duplicates:[],rejected:[]});
+    const data=sync();await data.packet(318);
+    const event=data.record(318,'consigne',{consigne_id:'c1',value:true});data.record(318,'consigne',{consigne_id:'c2',value:false});await data.flush();
+    const [c1,c2]=data.cached(318).packet.programme[1].consignes;
+    expect(c1).toMatchObject({fait:true,fait_at:event.recorded_at});expect(c2).toMatchObject({fait:false,fait_at:null});
+    expect(data.cached(318).changes).toEqual([]);data.destroy();
+  });
+  test('field cash is not an office change; an accepted entry and its cancellation update the saved trip (#833)',async()=>{
+    const before=cashPacket(),field=cashPacket(),office=cashPacket();
+    field.participants[0]={...field.participants[0],total_paye:1190,reliquat_du:0,encaissements:[...field.participants[0].encaissements,{id:'e1',source:'terrain',type:'reliquat',montant:690,mode:'espece',note:null,recorded_at:'2026-08-08T09:00:00+01:00',annule:false,raison_annulation:null}]};
+    expect(window.TriplanFieldSync.diff(before,field)).toEqual([]);
+    office.participants[0]={...office.participants[0],total_paye:1000,reliquat_du:190,encaissements:[...office.participants[0].encaissements,{id:'sys-tx-2',source:'systeme',type:'acompte',montant:500,mode:'virement',note:null,recorded_at:null,annule:false,raison_annulation:null}]};
+    expect(window.TriplanFieldSync.diff(before,office)).toEqual([expect.stringMatching(/^Reste dû de Sara <b>Chihab<\/b> : 690 MAD → 190 MAD$/)]);
+    server=async(url,init)=>url.endsWith('/packet')?json(200,cashPacket()):json(200,{accepted:JSON.parse(init.body).events.map(row=>row.uuid),duplicates:[],rejected:[]});
+    const data=sync();await data.packet(318);
+    const entry=data.record(318,'encaissement',{lead_id:9911,montant:300,type:'reliquat',mode:'carte'});data.record(318,'annulation',{target_uuid:'e-old',raison:'Doublon'});await data.flush();
+    const sara=data.cached(318).packet.participants[0];
+    expect(sara.encaissements.find(row=>row.id===entry.uuid)).toMatchObject({source:'terrain',montant:300,mode:'carte',annule:false,recorded_at:entry.recorded_at});
+    expect(sara.encaissements.find(row=>row.id==='e-old')).toMatchObject({annule:true,raison_annulation:'Doublon'});
+    // Totals stay the server's until the next download.
+    expect([sara.total_paye,sara.reliquat_du]).toEqual([500,690]);expect(data.cached(318).changes).toEqual([]);data.destroy();
+  });
+  test('activities are not an office change; several entries are kept at once and update the saved trip once accepted (#834)',async()=>{
+    const before=activityPacket(),field=activityPacket();
+    field.participants[0].activites=[...field.participants[0].activites,{id:'a9',activite:'Jet Sky',prix:300,engage_id:null,lot:'l9',recorded_at:'2026-08-08T16:00:00+01:00',annule:false,raison_annulation:null}];
+    expect(window.TriplanFieldSync.diff(before,field)).toEqual([]);
+    server=async(url,init)=>url.endsWith('/packet')?json(200,activityPacket()):json(200,{accepted:JSON.parse(init.body).events.map(row=>row.uuid),duplicates:[],rejected:[]});
+    const data=sync();await data.packet(318);online=false;
+    const events=data.recordAll(318,[{type:'activite',payload:{lead_id:9911,activite:'Quad single',prix:200,lot:'l1'}},{type:'activite',payload:{lead_id:9913,activite:'Quad single',prix:200,lot:'l1'}}]);
+    expect(events.map(row=>[row.type,row.state,row.recorded_at])).toEqual([['activite','pending',events[0].recorded_at],['activite','pending',events[0].recorded_at]]);
+    expect(data.state().pending).toBe(2);expect(data.recordAll(318,[])).toEqual([]);
+    data.record(318,'annulation',{target_uuid:'a1',raison:'Erreur de prix'});
+    online=true;await data.flush();
+    const people=data.cached(318).packet.participants,sara=people[0],nadia=people[2];
+    expect(sara.activites.find(row=>row.id===events[0].uuid)).toMatchObject({activite:'Quad single',prix:200,lot:'l1',annule:false,recorded_at:events[0].recorded_at});
+    expect(nadia.activites.find(row=>row.id===events[1].uuid)).toMatchObject({activite:'Quad single',prix:200});
+    expect(sara.activites.find(row=>row.id==='a1')).toMatchObject({annule:true,raison_annulation:'Erreur de prix'});
+    expect(data.cached(318).changes).toEqual([]);data.destroy();
+  });
+  test('expenses are not an office change; an accepted expense, its cancellation and its receipt update the saved trip (#835)',async()=>{
+    const before=expensePacket(),field=expensePacket({},[...expensePacket().charges,expenseRow('c9','transport','Taxi',120)]);
+    field.edition.total_charges=570;
+    expect(window.TriplanFieldSync.diff(before,field)).toEqual([]);
+    expect(window.TriplanFieldSync.diff(before,expensePacket({edition:{...packet().edition,budget_charges:18000}})).map(text=>text.replace(/\s/g,' '))).toEqual(['Budget des dépenses : 15 000 MAD → 18 000 MAD']);
+    const recu={url:'https://staging.example/wp-content/uploads/recu-318-b.jpg',miniature:'https://staging.example/wp-content/uploads/recu-318-b-300x225.jpg'};
+    server=async(url,init)=>url.endsWith('/packet')?json(200,expensePacket()):url.endsWith('/charge-photo')?json(200,{attachment_id:71,charge_uuid:init.body.get('charge_uuid'),recu}):json(200,{accepted:JSON.parse(init.body).events.map(row=>row.uuid),duplicates:[],rejected:[]});
+    const data=sync();await data.packet(318);online=false;calls.length=0;
+    const entry=data.record(318,'charge',{categorie:'transport',libelle:'Taxi',montant:120});
+    data.attachReceipt(318,entry.uuid,photo(),'IMG_1.jpg');data.record(318,'annulation',{target_uuid:'c-old',raison:'Doublon'});await settle();
+    // The photo waits in this page with its expense; it counts as an entry waiting to be sent.
+    expect(calls).toHaveLength(0);expect(data.state().pending).toBe(3);
+    expect(data.receipts(318)).toEqual([{editionId:318,charge:entry.uuid,name:'IMG_1.jpg',state:'waiting',error:''}]);expect(data.receipts(319)).toEqual([]);
+    online=true;await data.flush();
+    // The expense goes first; its receipt follows as a form upload with the nonce and no JSON type.
+    expect(calls.map(call=>call.url.split('/').pop())).toEqual(['events','charge-photo']);
+    const upload=calls[1].init;
+    expect(upload.method).toBe('POST');expect(upload.body).toBeInstanceOf(FormData);expect(upload.headers).toEqual({'X-WP-Nonce':'aaaaaaaaaa'});
+    expect(upload.body.get('charge_uuid')).toBe(entry.uuid);expect(upload.body.get('photo').name).toBe('IMG_1.jpg');
+    const saved=data.cached(318).packet;
+    expect(saved.charges.find(row=>row.id===entry.uuid)).toMatchObject({categorie:'transport',libelle:'Taxi',montant:120,recu,annule:false,recorded_at:entry.recorded_at});
+    expect(saved.charges.find(row=>row.id==='c-old')).toMatchObject({annule:true,raison_annulation:'Doublon'});
+    // The amount spent stays the server's until the next download.
+    expect(saved.edition.total_charges).toBe(450);expect(data.cached(318).changes).toEqual([]);
+    expect(data.receipts()).toEqual([]);expect(data.state().pending).toBe(0);data.destroy();
+  });
+  test('a receipt follows its expense: dropped when the expense is refused or cancelled, kept when the network fails, replaceable when refused (#835)',async()=>{
+    let photoReply=()=>json(200,{recu:null});
+    server=async(url,init)=>{
+      if(url.endsWith('/charge-photo'))return photoReply(init.body.get('charge_uuid'));
+      const events=JSON.parse(init.body).events;
+      return json(200,{accepted:events.filter(row=>row.payload.montant>0).map(row=>row.uuid),duplicates:[],rejected:events.filter(row=>!(row.payload.montant>0)).map(row=>({uuid:row.uuid,reason:'montant_invalide'}))});
+    };
+    const data=sync();online=false;
+    const refused=data.record(318,'charge',{categorie:'autre',libelle:'Erreur',montant:0});data.attachReceipt(318,refused.uuid,photo());
+    online=true;await data.flush();
+    expect(calls.map(call=>call.url.split('/').pop())).toEqual(['events']);expect(data.receipts(318)).toEqual([]);
+    data.dismiss(refused.uuid);calls.length=0;
+
+    photoReply=()=>{throw TypeError('Failed to fetch');};
+    const lunch=data.record(318,'charge',{categorie:'restauration',libelle:'Déjeuner',montant:300});data.attachReceipt(318,lunch.uuid,photo());await data.flush();await settle();
+    expect(data.receipts(318)).toMatchObject([{charge:lunch.uuid,state:'waiting'}]);expect(data.state().pending).toBe(1);
+    photoReply=()=>json(413,{code:'recu_trop_lourd',message:'Le reçu dépasse 10 Mo.'});
+    jest.advanceTimersByTime(5000);await settle();await data.flush();
+    expect(data.receipts(318)).toMatchObject([{charge:lunch.uuid,state:'failed',error:'Le reçu dépasse 10 Mo.'}]);expect(data.state().pending).toBe(0);
+    photoReply=uuid=>json(200,{recu:{url:'https://staging.example/r.jpg',miniature:'https://staging.example/r.jpg'},charge_uuid:uuid});
+    data.attachReceipt(318,lunch.uuid,photo('autre.jpg'));await data.flush();
+    expect(data.receipts(318)).toEqual([]);expect(calls.at(-1).init.body.get('photo').name).toBe('autre.jpg');
+
+    photoReply=()=>json(409,{code:'charge_annulee',message:'Cette dépense est annulée.'});
+    data.attachReceipt(318,lunch.uuid,photo());await data.flush();
+    expect(data.receipts(318)).toEqual([]);
+    online=false;data.attachReceipt(318,'c-old',photo());data.dropReceipt('c-old');
+    expect(data.receipts()).toEqual([]);data.destroy();
+  });
+  test('a provider called is not an office change and ticks every line of that provider; a new reste à payer is one (#836, #511)',async()=>{
+    const before=prepPacket(),after=prepPacket();
+    after.prestataires=after.prestataires.map(row=>({...row,check_appel:!row.check_appel}));
+    expect(window.TriplanFieldSync.diff(before,after)).toEqual([]);
+    // A trip saved on the device before #836 and #511 has no provider id nor balance: nothing to report.
+    const saved=prepPacket();saved.prestataires=saved.prestataires.map(({prestataire_id,deja_paye,reste_a_payer,...row})=>row);
+    expect(window.TriplanFieldSync.diff(saved,before)).toEqual([]);
+    after.prestataires[0]={...after.prestataires[0],deja_paye:4600,reste_a_payer:0};
+    expect(window.TriplanFieldSync.diff(before,after)).toEqual([expect.stringMatching(/^Reste à payer à Atlas Bus : 3\s100 MAD → 0 MAD$/)]);
+
+    server=async(url,init)=>url.endsWith('/packet')?json(200,prepPacket()):json(200,{accepted:JSON.parse(init.body).events.map(row=>row.uuid),duplicates:[],rejected:[]});
+    const data=sync();await data.packet(318);
+    data.record(318,'check_appel',{prestataire_id:900,role:'transport',value:true});data.record(318,'check_appel',{prestataire_id:901,role:'guide',value:false});await data.flush();
+    expect(data.cached(318).packet.prestataires.map(row=>row.check_appel)).toEqual([true,true,false]);expect(data.cached(318).changes).toEqual([]);data.destroy();
+  });
+  test('a download with nothing to report moves the baseline, so a later office change shows (#836)',async()=>{
+    // The trip was saved on the device before #836: its baseline has no provider balance.
+    let reply=prepPacket();reply.prestataires=reply.prestataires.map(({prestataire_id,deja_paye,reste_a_payer,...row})=>row);
+    server=async()=>json(200,reply);
+    const data=sync();await data.packet(318);
+    reply=prepPacket();expect((await data.packet(318)).changes).toEqual([]);
+    expect(data.cached(318).seen.prestataires[0].reste_a_payer).toBe(3100);
+    reply=prepPacket();reply.prestataires[0]={...reply.prestataires[0],deja_paye:4600,reste_a_payer:0};
+    const paid=/^Reste à payer à Atlas Bus : 3\s100 MAD → 0 MAD$/;
+    expect((await data.packet(318)).changes).toEqual([expect.stringMatching(paid)]);
+    // A change not yet acknowledged keeps its baseline across downloads.
+    expect((await data.packet(318)).changes).toEqual([expect.stringMatching(paid)]);
+    data.acknowledge(318);expect((await data.packet(318)).changes).toEqual([]);data.destroy();
+  });
+  test('the bilan is submitted online once every entry of the trip is sent; only the office decisions are office changes (#837)',async()=>{
+    const before=packet(),moved=statut=>({...before,edition:{...before.edition,statut}});
+    expect(window.TriplanFieldSync.diff(before,moved('soumis'))).toEqual([]);
+    expect(window.TriplanFieldSync.diff(moved('soumis'),moved('valide'))).toEqual(['Bilan validé par le bureau']);
+    expect(window.TriplanFieldSync.diff(moved('valide'),moved('cloture'))).toEqual(['Voyage clôturé par le bureau : plus aucune saisie']);
+    let refuse=false;
+    server=async(url,init)=>url.endsWith('/soumettre')
+      ?(refuse?json(409,{ok:false,error:'edition_validee',code:'edition_validee',message:'Le bureau a déjà validé ce bilan.',warnings:[]}):json(200,{ok:true,warnings:['reliquat_non_encaisse:9911']}))
+      :json(200,{accepted:JSON.parse(init.body).events.map(row=>row.uuid),duplicates:[],rejected:[]});
+    const data=sync();online=false;
+    data.record(318,'charge',{categorie:'transport',libelle:'Taxi',montant:120});await settle();
+    // An entry still on the phone would be missing from the bilan the office reads.
+    await expect(data.submit(318)).rejects.toMatchObject({code:'saisies_en_attente',message:'Des saisies de ce voyage attendent encore l’envoi.'});
+    expect(calls).toHaveLength(0);
+    online=true;await data.flush();calls.length=0;
+    await expect(data.submit(318)).resolves.toEqual({ok:true,warnings:['reliquat_non_encaisse:9911']});
+    expect(calls.map(call=>[call.url.replace(location.origin,''),call.init.method,call.init.body])).toEqual([['/wp-json/triplan/v1/field/editions/318/soumettre','POST','{}']]);
+    refuse=true;
+    await expect(data.submit(318)).rejects.toMatchObject({status:409,code:'edition_validee',message:'Le bureau a déjà validé ce bilan.'});
+    data.destroy();
+  });
+  test('kit ticks, traveller marks and departure places update the saved trip; the closure sends its amounts (#1057, #1059, #1063)',async()=>{
+    const base=()=>{const value=packet();value.preparation={materiel:[{id:'m-aaaaaaaaaaaa',texte:'Trousse',source:'commun',fait:false,fait_at:null}],message_bienvenue:''};return value;};
+    server=async(url,init)=>url.endsWith('/packet')?json(200,base()):url.endsWith('/soumettre')?json(200,{ok:true,warnings:[]}):json(200,{accepted:JSON.parse(init.body).events.map(row=>row.uuid),duplicates:[],rejected:[]});
+    const data=sync();await data.packet(318);
+    data.record(318,'check_materiel',{materiel_id:'m-aaaaaaaaaaaa',value:true});
+    data.record(318,'etat',{lead_id:9911,value:'abandon'});
+    data.record(318,'ville_depart',{lead_id:9911,value:'Rabat'});
+    await data.flush();
+    const copy=data.cached(318);
+    expect(data.state().pending).toBe(0);
+    expect(copy.packet.preparation.materiel[0]).toMatchObject({fait:true,fait_at:expect.any(String)});
+    expect(copy.packet.participants[0]).toMatchObject({etat:'abandon',ville_depart:'Rabat'});
+    // The field's own departure place is not an office change.
+    expect(copy.changes).toEqual([]);
+    calls.length=0;
+    const body={prestataires:[{engage_id:'318:edition_transport_list:0',montant:900,commentaire:''}],commentaire:'RAS'};
+    await expect(data.submit(318,body)).resolves.toEqual({ok:true,warnings:[]});
+    expect(JSON.parse(calls.at(-1).init.body)).toEqual(body);
+    data.destroy();
+  });
+  test('trips no longer assigned leave the device unless entries for them still wait',async()=>{
+    server=async url=>url.endsWith('/packet')?json(200,packet()):json(200,[{id:318},{id:319}]);
+    const data=sync();await data.trips();await data.packet(318);await data.packet(319);await data.packet(320);
+    online=false;data.record(319,'check_depart',{lead_id:1,value:true});online=true;
+    server=async()=>json(200,[]);await data.trips();
+    expect(data.cached(318)).toBeNull();expect(data.cached(319)).not.toBeNull();expect(data.cached(320)).toBeNull();data.destroy();
+  });
+});
+
+describe('field app screens',()=>{
+  let host,controller,pushState,notices=[];
+  const config=(query={})=>({user:{id:17,name:'Youssef Amrani'},assetVersion:'abc',route:{query},fieldApp:{enabled:true,restUrl:location.origin+'/wp-json/triplan/v1/',restNonce:'aaaaaaaaaa',nonceUrl:''}});
+  async function mount(query,data=sync()){
+    document.body.innerHTML='<main id="host"></main>';host=document.querySelector('main');pushState=jest.fn();
+    notices=[];controller=window.TriplanNextFieldApp.mount(host,{sync:data,config:config(query),history:{pushState},notice:message=>notices.push(message)});await controller.ready;await settle();return data;
+  }
+  afterEach(()=>{controller?.destroy();window.history.replaceState(null,'','/');});
+  test('the module switched off shows an explicit state and calls nothing',async()=>{
+    document.body.innerHTML='<main></main>';host=document.querySelector('main');
+    controller=window.TriplanNextFieldApp.mount(host,{config:{user:{id:17},fieldApp:{enabled:false}}});
+    expect(host.textContent).toContain('Module terrain désactivé');expect(calls).toHaveLength(0);
+  });
+  const submit=form=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+  const outbox=()=>JSON.parse(localStorage.getItem('triplan-field:v1:17:outbox')||'[]');
+  const text=node=>node.textContent.replace(/\s/g,' ');
+  const type=(node,value)=>{node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}));};
+  const fieldMode=()=>document.documentElement.classList.contains('field-mode');
+  test('trips are grouped by their dates and open into field mode: the trip’s header, five tabs and back to the CRM (#1056)',async()=>{
+    jest.setSystemTime(new Date('2026-08-08T10:00:00'));
+    server=async url=>url.endsWith('/packet')?json(200,packet()):json(200,[
+      {id:318,destination:'Imsouane',date_depart:'2026-08-07',date_retour:'2026-08-09',statut:'terrain',nb_participants:2},
+      {id:400,destination:'Toubkal <script>',date_depart:'2026-09-20',date_retour:'2026-09-22',statut:'preparation',nb_participants:12},
+      {id:200,destination:'Merzouga',date_depart:'2026-05-01',date_retour:'2026-05-03',statut:'cloture',nb_participants:20}]);
+    await mount();
+    const sections=[...host.querySelectorAll('.field-section h3')].map(node=>node.textContent);
+    expect(sections).toEqual(['En cours 1','À venir 1','Terminés 1']);
+    expect(host.querySelector('script')).toBeNull();expect(host.textContent).toContain('Toubkal <script>');
+    expect([fieldMode(),host.querySelector('[data-field-tabs]').hidden,host.querySelector('[data-field-fab]').hidden,host.querySelector('[data-field-close-open]').hidden]).toEqual([false,true,true,true]);
+    host.querySelector('[data-field-open="318"]').click();await settle();
+    const url=pushState.mock.calls[0][2];
+    expect(url).toContain('edition_id=318');expect(url).toContain('vue=programme');
+    // During the trip, field mode opens on the programme, under the trip's own header.
+    expect(fieldMode()).toBe(true);
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Imsouane');
+    expect(host.querySelector('[data-field-subtitle]').textContent).toMatch(/ · En cours$/);
+    expect(host.querySelector('[data-field-back]').getAttribute('aria-label')).toBe('Retour au CRM');
+    const tabs=[...host.querySelectorAll('[data-field-tab]')];
+    expect(tabs.map(node=>node.textContent)).toEqual(['Préparation','Présences','Programme','Activités','Paiements']);
+    expect(tabs.map(node=>node.getAttribute('aria-current'))).toEqual([null,null,'page',null,null]);
+    expect([host.querySelector('[data-field-tabs]').hidden,host.querySelector('[data-field-fab]').hidden,host.querySelector('[data-field-close-open]').hidden]).toEqual([false,false,false]);
+    expect([...host.querySelectorAll('b')].some(node=>node.textContent==='Chihab')).toBe(false);
+    const links=[...host.querySelectorAll('[data-field-block="programme"] a')].map(node=>node.getAttribute('href'));
+    expect(links).toEqual(['https://maps.example.test/rabat']);
+    expect(host.querySelector('[data-field-block="chambres"]').textContent).toContain('Sara <b>Chihab</b>');
+    expect(host.querySelector('[data-field-changes]')).toBeNull();
+    // A tab keeps the trip's header; each traveller can be called.
+    host.querySelector('[data-field-tab="checkin"]').click();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).toContain('vue=presences');
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Imsouane');
+    expect(host.querySelector('[data-field-tab="checkin"]').getAttribute('aria-current')).toBe('page');
+    expect(host.querySelector('a[href="tel:+212701232787"]').getAttribute('aria-label')).toBe('Appeler Sara <b>Chihab</b>');
+    expect(host.querySelector('[data-field-row="9912"]').textContent).toContain('Équipe');
+    // The arrow goes back to the CRM: the trip list, with the CRM menu and header.
+    host.querySelector('[data-field-back]').click();await settle();
+    expect([fieldMode(),host.querySelector('[data-field-tabs]').hidden,host.querySelector('[data-field-title]').textContent]).toEqual([false,true,'Mes voyages']);
+  });
+  test('offline, the saved trip opens with its date; office changes wait for « J’ai vu »',async()=>{
+    window.history.replaceState(null,'','/?edition_id=318&vue=programme');
+    server=async()=>json(200,packet());const data=await mount({edition_id:'318'});
+    expect(host.querySelector('.field-changes')).toBeNull();
+    server=async()=>json(200,packet({programme:[]}));await controller.heartbeat();await settle();
+    expect(host.querySelector('.field-changes').textContent).toContain('Programme modifié');
+    host.querySelector('[data-field-seen]').click();expect(host.querySelector('.field-changes')).toBeNull();
+    controller.destroy();server=async()=>{throw TypeError('offline');};online=false;
+    await mount({edition_id:'318'},data);
+    expect(host.querySelector('.field-freshness').textContent).toContain('Données enregistrées sur cet appareil');
+    expect(host.querySelector('[data-field-block="programme"]').textContent).toContain('Programme non renseigné');
+    expect(host.querySelector('[data-field-sync]').textContent).toContain('Hors ligne');
+    window.history.replaceState(null,'','/');
+  });
+  test('a trip never opened online explains how to make it available',async()=>{
+    server=async()=>{throw TypeError('offline');};online=false;await mount({edition_id:'999'});
+    expect(host.textContent).toContain('Voyage non enregistré sur cet appareil');expect(host.querySelector('[data-field-retry]')).not.toBeNull();
+  });
+  test('a tab keeps its focus; each screen opened from the page takes the focus on its title; « Réessayer » keeps it in the app',async()=>{
+    server=async url=>url.endsWith('/packet')?json(200,cashPacket()):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=paiements');
+    await mount({edition_id:'318'});
+    const title=host.querySelector('[data-field-title]');
+    expect(title.getAttribute('tabindex')).toBe('-1');expect(document.activeElement).not.toBe(title);
+    const tab=host.querySelector('[data-field-tab="checkin"]');tab.focus();tab.click();await settle();
+    expect(document.activeElement).toBe(tab);
+    host.querySelector('[data-field-tab="payments"]').click();await settle();
+    const row=host.querySelector('[data-field-cash-list] [data-field-client="9911"]');row.focus();row.click();await settle();
+    expect([document.activeElement,title.textContent]).toEqual([title,'Sara <b>Chihab</b>']);
+    expect(host.querySelector('[data-field-back]').getAttribute('aria-label')).toBe('Retour aux paiements');
+    host.querySelector('[data-field-back]').focus();host.querySelector('[data-field-back]').click();await settle();
+    expect([document.activeElement,title.textContent]).toEqual([title,'Imsouane']);
+    expect(pushState.mock.calls.at(-1)[2]).toContain('vue=paiements');
+    title.blur();expect(document.activeElement).not.toBe(title);window.dispatchEvent(new PopStateEvent('popstate'));await settle();
+    expect(document.activeElement).toBe(title);
+    controller.destroy();window.history.replaceState(null,'','/');
+    server=async()=>{throw TypeError('offline');};online=false;await mount({edition_id:'999'});
+    const retry=host.querySelector('[data-field-retry]');retry.focus();retry.click();await settle();
+    expect(document.activeElement).toBe(host.querySelector('[data-field-title]'));
+  });
+  test('waiting and refused entries show on their trip and in the status',async()=>{
+    server=async()=>json(200,packet());const data=await mount({edition_id:'318'});
+    online=false;data.record(318,'check_depart',{lead_id:9911,value:true});await settle();
+    expect(host.querySelector('[data-field-outbox]').textContent).toContain('1 saisie en attente d’envoi');
+    expect(host.querySelector('[data-field-sync]').textContent).toContain('Hors ligne · 1 saisie en attente');
+    online=true;server=async url=>url.endsWith('/events')?json(409,{accepted:[],duplicates:[],rejected:[]}):json(200,packet());
+    await data.flush();await settle();
+    expect(host.querySelector('.field-refused').textContent).toContain('voyage clôturé');
+    host.querySelector('[data-field-dismiss]').click();
+    expect(host.querySelector('.field-refused')).toBeNull();expect(data.state().rejected).toBe(0);
+  });
+  test('présences: a tap without network moves the traveller down, undo, departure place filters and search (#831, #1059)',async()=>{
+    const base=packet();base.participants.push({lead_id:9913,nom_complet:'Nâdia Alaoui',type:'client',telephone:'0612345678',ville_depart:'Rabat',chambre:'',total_paye:0,reliquat_du:0,check_call:false,check_depart:true});
+    server=async url=>url.endsWith('/packet')?json(200,base):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=presences');
+    const data=await mount({edition_id:'318'});
+    const count=()=>host.querySelector('[data-field-presence-count]').textContent;
+    const groups=()=>[...host.querySelectorAll('.field-check-group h3')].map(node=>node.textContent.trim());
+    const order=()=>[...host.querySelectorAll('[data-field-check]')].map(node=>node.dataset.fieldCheck);
+    expect(count()).toBe('1 / 2 présents · équipe 0 / 1');
+    // To check first (the team after the clients), then present.
+    expect(groups()).toEqual(['À pointer 2','Présents 1']);expect(order()).toEqual(['9911','9912','9913']);
+    expect([...host.querySelectorAll('[data-field-place-filter]')].map(node=>node.textContent.trim())).toEqual(['Tous 2 à pointer','Casablanca 1 à pointer','Rabat 1 à pointer']);
+    expect(host.querySelector('.whatsapp-action').getAttribute('href')).toBe('https://wa.me/212701232787');
+    expect(host.querySelector('[data-field-check="9911"] .field-check-ring')).not.toBeNull();
+
+    online=false;const check=host.querySelector('[data-field-check="9911"]');check.focus();check.click();await settle();
+    expect(outbox()).toEqual([expect.objectContaining({type:'check_depart',payload:{lead_id:9911,value:true},state:'pending'})]);
+    expect(groups()).toEqual(['À pointer 1','Présents 2']);expect(order()).toEqual(['9912','9913','9911']);
+    // The checked row went down: the focus goes on to the next traveller to check.
+    expect(document.activeElement.dataset.fieldCheck).toBe('9912');
+    expect(host.querySelector('[data-field-check="9911"]').getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('[data-field-row="9911"]').classList.contains('is-arrived')).toBe(true);
+    expect(host.querySelector('[data-field-row="9911"]').textContent).toContain('En attente d’envoi');
+    expect(host.querySelector('[data-field-undo-bar]').textContent).toContain('Présent : Sara <b>Chihab</b>');
+    expect(count()).toBe('2 / 2 présents · équipe 0 / 1');
+    host.querySelector('[data-field-undo]').click();
+    expect(data.pending(318).map(entry=>entry.payload.value)).toEqual([true,false]);expect(order()).toEqual(['9911','9912','9913']);
+
+    const search=host.querySelector('[data-field-search]'),find=value=>{type(search,value);return order();};
+    expect(find('NADIA')).toEqual(['9913']);expect(find('0612 34')).toEqual(['9913']);expect(find('casa')).toEqual(['9911']);
+    expect(find('zzz')).toEqual([]);expect(host.textContent).toContain('Aucun voyageur trouvé');
+    find('');
+    host.querySelector('[data-field-place-filter="Rabat"]').click();
+    expect(order()).toEqual(['9912','9913']);expect(host.querySelector('[data-field-place-filter="Rabat"]').getAttribute('aria-pressed')).toBe('true');
+    host.querySelector('[data-field-place-filter=""]').click();expect(order()).toHaveLength(3);
+
+    online=true;server=async(url,init)=>url.endsWith('/events')?json(200,{accepted:JSON.parse(init.body).events.map(entry=>entry.uuid),duplicates:[],rejected:[]}):json(200,base);
+    await data.flush();await settle();
+    expect(data.state().pending).toBe(0);expect(data.cached(318).packet.participants.find(person=>person.lead_id===9911).check_depart).toBe(false);
+    window.history.replaceState(null,'','/');
+  });
+  test('présences: « Ne répond pas », « Abandon » and the departure place from a traveller’s options, without network (#1059)',async()=>{
+    const base=packet();base.edition.departs_proposes=['Casablanca','Rabat'];
+    server=async url=>url.endsWith('/packet')?json(200,base):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=presences');
+    const data=await mount({edition_id:'318'});
+    const menu=()=>host.querySelector('[data-field-row-menu="9911"]'),row=()=>host.querySelector('[data-field-row="9911"]');
+    expect(menu().getAttribute('aria-expanded')).toBe('false');
+    menu().click();
+    const panel=host.querySelector('#field-row-panel-9911');
+    expect(menu().getAttribute('aria-expanded')).toBe('true');expect(menu().getAttribute('aria-controls')).toBe('field-row-panel-9911');
+    expect([...panel.querySelectorAll('[data-field-etat]')].map(node=>node.textContent)).toEqual(['Ne répond pas','Abandon']);
+    expect(document.activeElement).toBe(panel.querySelector('[data-field-etat="ne_repond_pas"]'));
+    expect([...host.querySelectorAll('[data-field-place-options] option')].map(node=>node.value)).toEqual(['Casablanca','Rabat']);
+
+    const chip=panel.querySelector('[data-field-etat="abandon"]');chip.focus();online=false;chip.click();await settle();
+    expect(outbox().map(entry=>[entry.type,entry.payload])).toEqual([['etat',{lead_id:9911,value:'abandon'}]]);
+    expect(row().classList.contains('is-out')).toBe(true);expect(row().textContent).toContain('Abandon');
+    expect([...host.querySelectorAll('.field-check-group h3')].map(node=>node.textContent.trim())).toEqual(['À pointer 1','Abandons 1']);
+    expect(host.querySelector('[data-field-presence-count]').textContent).toBe('0 / 0 présents · 1 abandon · équipe 0 / 1');
+    expect([document.activeElement.dataset.fieldEtat,document.activeElement.getAttribute('aria-pressed')]).toEqual(['abandon','true']);
+    expect(host.querySelector('[data-field-undo-bar]').textContent).toContain('Abandon : Sara <b>Chihab</b>.');
+    // Present clears the mark: the traveller came. Undo brings the mark back.
+    host.querySelector('[data-field-check="9911"]').click();await settle();
+    expect(outbox().slice(1).map(entry=>[entry.type,entry.payload])).toEqual([['check_depart',{lead_id:9911,value:true}],['etat',{lead_id:9911,value:''}]]);
+    expect(row().classList.contains('is-out')).toBe(false);
+    host.querySelector('[data-field-undo]').click();
+    expect(outbox().slice(3).map(entry=>[entry.type,entry.payload])).toEqual([['check_depart',{lead_id:9911,value:false}],['etat',{lead_id:9911,value:'abandon'}]]);
+    expect(row().classList.contains('is-out')).toBe(true);
+
+    const form=()=>host.querySelector('[data-field-place-form="9911"]');
+    expect(form().elements.ville.value).toBe('Casablanca');
+    type(form().elements.ville,'  ');submit(form());
+    expect(host.querySelector('[data-field-place-error]').textContent).toBe('Indiquez le point de départ, par exemple Casablanca.');
+    expect(form().elements.ville.getAttribute('aria-invalid')).toBe('true');
+    type(form().elements.ville,'Rabat');
+    // A sync meanwhile keeps the place being typed.
+    data.record(318,'check_depart',{lead_id:9912,value:true});await settle();
+    expect(form().elements.ville.value).toBe('Rabat');
+    submit(form());await settle();
+    expect(outbox().at(-1)).toMatchObject({type:'ville_depart',payload:{lead_id:9911,value:'Rabat'}});
+    expect(form()).toBeNull();expect(document.activeElement).toBe(menu());
+    expect(row().textContent).toContain('Rabat');
+    expect(host.querySelector('[data-field-undo-bar]').textContent).toContain('Point de départ de Sara <b>Chihab</b> : Rabat.');
+    // The team has no mark; Escape closes the options and gives the focus back.
+    host.querySelector('[data-field-row-menu="9912"]').click();
+    expect(host.querySelector('#field-row-panel-9912 [data-field-etat]')).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('#field-row-panel-9912 input'));
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    expect(host.querySelector('#field-row-panel-9912')).toBeNull();expect(document.activeElement).toBe(host.querySelector('[data-field-row-menu="9912"]'));
+    window.history.replaceState(null,'','/');
+  });
+  test('the step under way comes first with its consignes; a tick works without network (#832)',async()=>{
+    jest.setSystemTime(new Date('2026-08-08T10:15:00'));
+    let programme=dated();
+    server=async url=>url.endsWith('/packet')?json(200,packet({programme})):json(500,{});
+    const data=await mount({edition_id:'318'});
+    const now=host.querySelector('[data-field-block="maintenant"]');
+    expect(host.querySelector('.field-card').dataset.fieldBlock).toBe('maintenant');
+    expect(now.querySelector('h3').textContent).toBe('Étape en cours');
+    expect(now.querySelector('.field-now-step').textContent).toBe('Surf');
+    expect(now.querySelector('.field-now-when').textContent).toMatch(/^09:00 · Jour 2 · /);
+    expect(now.querySelector('.field-now-maps').getAttribute('href')).toBe('https://maps.example.test/surf');
+    expect(now.querySelector('.field-now-next').textContent).toBe('Ensuite à 12h30 : Pique-nique');
+    const current=host.querySelector('[data-field-block="programme"] [aria-current="step"]');
+    expect(current.textContent).toContain('Surf');expect(current.querySelector('.field-now-badge').textContent).toBe('En cours');
+    expect([...now.querySelectorAll('[data-field-consigne]')].map(node=>node.getAttribute('aria-pressed'))).toEqual(['false','true']);
+
+    online=false;now.querySelector('[data-field-consigne="c1"]').click();await settle();
+    expect(JSON.parse(localStorage.getItem('triplan-field:v1:17:outbox'))).toEqual([expect.objectContaining({type:'consigne',payload:{consigne_id:'c1',value:true},state:'pending'})]);
+    const ticked=host.querySelector('[data-field-block="maintenant"] [data-field-consigne="c1"]');
+    expect(document.activeElement).toBe(ticked);expect(ticked.getAttribute('aria-pressed')).toBe('true');expect(ticked.textContent).toContain('En attente d’envoi');
+    expect(host.querySelector('[data-field-block="programme"] [data-field-consigne="c1"]').getAttribute('aria-pressed')).toBe('true');
+
+    online=true;server=async(url,init)=>url.endsWith('/events')?json(200,{accepted:JSON.parse(init.body).events.map(entry=>entry.uuid),duplicates:[],rejected:[]}):json(200,packet({programme}));
+    programme=dated();programme[1].consignes[0]={...programme[1].consignes[0],fait:true,fait_at:'2026-08-08T10:15:00+01:00'};
+    await data.flush();await settle();
+    expect(data.state().pending).toBe(0);expect(host.textContent).not.toContain('En attente d’envoi');
+    expect(host.querySelector('[data-field-block="maintenant"] [data-field-consigne="c1"]').getAttribute('aria-pressed')).toBe('true');
+
+    // The clock moves the highlight even when the trip itself did not change.
+    jest.setSystemTime(new Date('2026-08-08T12:45:00'));await controller.heartbeat();await settle();
+    expect(host.querySelector('[data-field-block="maintenant"] .field-now-step').textContent).toBe('Pique-nique');
+    expect(host.querySelector('[data-field-block="maintenant"] .field-now-next').textContent).toBe('Ensuite : Sieste');
+  });
+  test('before the first step the departure day shows the next step; outside the trip nothing is highlighted (#832)',async()=>{
+    window.history.replaceState(null,'','/?edition_id=318&vue=programme');
+    jest.setSystemTime(new Date('2026-08-07T16:00:00'));
+    server=async()=>json(200,packet({programme:dated()}));await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-block="maintenant"] h3').textContent).toBe('Prochaine étape');
+    expect(host.querySelector('[aria-current="step"] .field-now-badge').textContent).toBe('Prochaine');
+    controller.destroy();
+    jest.setSystemTime(new Date('2026-08-10T09:00:00'));
+    server=async()=>json(200,packet({programme:dated(),edition:{...packet().edition,statut:'cloture'}}));await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-block="maintenant"]')).toBeNull();expect(host.querySelector('[aria-current="step"]')).toBeNull();
+    expect([...host.querySelectorAll('[data-field-consigne]')].every(node=>node.disabled)).toBe(true);
+    expect([...host.querySelectorAll('.field-day h4')].map(node=>node.textContent)).toEqual([expect.stringMatching(/^Jour 1 · /),expect.stringMatching(/^Jour 2 · /)]);
+    expect(host.querySelector('[data-field-subtitle]').textContent).toMatch(/ · Terminé$/);
+    window.history.replaceState(null,'','/');
+  });
+  test('a closed trip shows its check-in read-only',async()=>{
+    window.history.replaceState(null,'','/?edition_id=318&vue=presences');
+    server=async()=>json(200,packet({edition:{...packet().edition,statut:'cloture'}}));await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-locked]').hidden).toBe(false);
+    expect([...host.querySelectorAll('[data-field-check],[data-field-row-menu]')].every(node=>node.disabled)).toBe(true);
+    expect(host.querySelector('[data-field-close-open]').textContent).toBe('Clôturé');
+    window.history.replaceState(null,'','/');
+  });
+  test('paiements: who still owes first, then who paid everything; the search and a client sheet (#833, #1062)',async()=>{
+    server=async url=>url.endsWith('/packet')?json(200,cashPacket()):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=paiements');
+    await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Imsouane');
+    expect(host.querySelector('[data-field-tab="payments"]').getAttribute('aria-current')).toBe('page');
+    expect(text(host.querySelector('[data-field-cash-total]'))).toBe('690 MAD à encaisser · 1 voyageur');
+    // The team never appears: it does not pay.
+    const shown=()=>[...host.querySelectorAll('[data-field-cash-list] [data-field-client]')].map(node=>node.dataset.fieldClient);
+    expect(shown()).toEqual(['9911','9913']);
+    expect([...host.querySelectorAll('[data-field-cash-list] h3')].map(node=>node.textContent.trim())).toEqual(['À encaisser 1','Tout payé 1']);
+    expect(text(host.querySelector('[data-field-client="9911"]'))).toContain('Reste 690 MAD');
+    expect(text(host.querySelector('[data-field-client="9913"]'))).toContain('Tout payé');
+    const search=host.querySelector('[data-field-cash-search]');type(search,'sara');
+    expect(shown()).toEqual(['9911']);
+    host.querySelector('[data-field-client="9911"]').click();await settle();
+    const url=pushState.mock.calls.at(-1)[2];
+    expect(url).toContain('voyageur=9911');expect(url).not.toContain('vue=');
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Sara <b>Chihab</b>');
+    expect(host.querySelector('[data-field-tab="payments"]').getAttribute('aria-current')).toBe('page');
+    host.querySelector('[data-field-back]').click();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).toContain('vue=paiements');
+    expect(host.querySelector('[data-field-cash-search]').value).toBe('sara');
+    window.history.replaceState(null,'','/');
+  });
+  test('paiements: a client sheet splits the trip and the activities, refuses an invalid amount and records a payment without network (#833, #1062)',async()=>{
+    let fresh=cashPacket();fresh.participants[0]={...fresh.participants[0],activites_total:350,activites_paye:150,activites_du:200};
+    server=async url=>url.endsWith('/packet')?json(200,fresh):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&voyageur=9911');
+    const data=await mount({edition_id:'318'});
+    const summary=host.querySelector('[data-field-client-summary]'),facts=()=>[...summary.querySelectorAll('dd')].map(text);
+    expect([...summary.querySelectorAll('dt')].map(node=>node.textContent)).toEqual(['Reste voyage','Reste activités','Total dû']);
+    expect(facts()).toEqual(['690 MAD','200 MAD','890 MAD']);
+    expect(text(summary.querySelector('.field-cash-detail'))).toBe('Voyage payé : 500 MAD · Activités : 350 MAD, payé 150 MAD');
+    // Newest first; an office payment cannot be cancelled from the field.
+    const rows=()=>[...host.querySelectorAll('.field-payment')];
+    expect(rows().map(row=>row.querySelector('strong').textContent)).toEqual(['50 MAD','500 MAD']);
+    expect(rows()[0].textContent).toContain('Extra · Espèces · Terrain');expect(rows()[1].textContent).toContain('Acompte · En ligne · Bureau');
+    expect(rows()[0].querySelector('[data-field-cancel]')).not.toBeNull();expect(rows()[1].querySelector('[data-field-cancel]')).toBeNull();
+
+    const form=host.querySelector('[data-field-cash]'),amount=form.elements.montant,error=form.querySelector('.field-cash-error');
+    amount.value='12 MAD';submit(form);
+    expect(error.hidden).toBe(false);expect(error.textContent).toContain('Saisissez un montant');
+    expect(amount.getAttribute('aria-invalid')).toBe('true');expect(document.activeElement).toBe(amount);expect(outbox()).toEqual([]);
+
+    // Each reste fills the amount with its type: the trip and the activities are paid apart.
+    const fills=()=>[...host.querySelectorAll('[data-field-fill]')].map(text);
+    expect(fills()).toEqual(['Reste voyage : 690 MAD','Reste activités : 200 MAD']);
+    host.querySelector('[data-field-fill-type="activite"]').click();
+    expect([amount.value,form.querySelector('[name="type"]:checked').value]).toEqual(['200','activite']);
+    host.querySelector('[data-field-fill-type="reliquat"]').click();
+    expect([amount.value,form.querySelector('[name="type"]:checked').value]).toEqual(['690','reliquat']);
+    form.querySelector('[name="mode"][value="carte"]').click();form.elements.note.value='  Payé au bus ';
+    online=false;submit(form);await settle();
+    expect(outbox()).toEqual([expect.objectContaining({type:'encaissement',payload:{lead_id:9911,montant:690,type:'reliquat',mode:'carte',note:'Payé au bus'},state:'pending'})]);
+    expect(error.hidden).toBe(true);expect(amount.hasAttribute('aria-invalid')).toBe(false);
+    expect([amount.value,form.elements.note.value,form.querySelector('[name="mode"]:checked').value]).toEqual(['','','espece']);
+    expect(host.querySelector('[data-field-cash-status]').textContent).toContain('Encaissement noté : 690 MAD · Carte.');
+    expect(rows()[0].textContent).toContain('En attente d’envoi');
+    // The restes count the payment still waiting: the trip is settled, the activities are not.
+    expect(facts()).toEqual(['0 MAD','200 MAD','200 MAD']);
+    expect(summary.textContent).toContain('Restes calculés avec les saisies en attente d’envoi.');
+    expect(fills()).toEqual(['Reste activités : 200 MAD']);
+
+    // A second tap right away is not a second payment; a later one is.
+    amount.value='100';submit(form);expect(outbox()).toHaveLength(1);
+    jest.advanceTimersByTime(1300);amount.value='1 200,5';form.querySelector('[name="type"][value="activite"]').click();submit(form);
+    expect(outbox().at(-1).payload).toEqual({lead_id:9911,montant:1200.5,type:'activite',mode:'espece'});
+
+    fresh=cashPacket();fresh.participants[0]={...fresh.participants[0],total_paye:1190,reliquat_du:0,activites_total:350,activites_paye:350,activites_du:0};
+    online=true;server=async(url,init)=>url.endsWith('/events')?json(200,{accepted:JSON.parse(init.body).events.map(entry=>entry.uuid),duplicates:[],rejected:[]}):json(200,fresh);
+    await data.flush();await settle();
+    expect(data.state().pending).toBe(0);
+    expect(facts()).toEqual(['0 MAD','0 MAD','0 MAD']);
+    expect(host.querySelector('[data-field-client-summary]').textContent).not.toContain('en attente');
+    window.history.replaceState(null,'','/');
+  });
+  test('cash: a field entry is cancelled with a reason that survives a sync; closed trips and the team cannot (#833)',async()=>{
+    server=async url=>url.endsWith('/packet')?json(200,cashPacket()):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&voyageur=9911');
+    const data=await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Sara <b>Chihab</b>');
+    // The whole form comes into view (its buttons can sit under the phone dock), focus on the reason.
+    const scrolled=[];Element.prototype.scrollIntoView=function(options){scrolled.push([this,options]);};
+    host.querySelector('[data-field-cancel="e-old"]').click();
+    const form=()=>host.querySelector('[data-field-cancel-form="e-old"]'),reason=()=>form().elements.raison;
+    expect(document.activeElement).toBe(reason());
+    expect(scrolled).toEqual([[form(),{block:'nearest'}]]);delete Element.prototype.scrollIntoView;
+    submit(form());
+    expect(form().querySelector('[data-field-cancel-error]').textContent).toBe('Indiquez la raison de l’annulation.');expect(outbox()).toEqual([]);
+    form().querySelector('[data-field-reason="Doublon"]').click();expect(reason().value).toBe('Doublon');
+    reason().value='Doublon (bus)';reason().dispatchEvent(new Event('input',{bubbles:true}));
+    // Another entry recorded meanwhile repaints the payments: the typed reason and the focus stay.
+    online=false;data.record(318,'check_depart',{lead_id:9913,value:true});await settle();
+    expect(reason().value).toBe('Doublon (bus)');expect(document.activeElement).toBe(reason());
+    submit(form());await settle();
+    expect(outbox().at(-1)).toMatchObject({type:'annulation',payload:{target_uuid:'e-old',raison:'Doublon (bus)'}});
+    const row=host.querySelector('.field-payment.is-void');
+    expect(row.textContent).toContain('Annulé : Doublon (bus) · en attente d’envoi');
+    expect(host.querySelector('[data-field-cancel]')).toBeNull();expect(document.activeElement.id).toBe('field-cash-history');
+    controller.destroy();localStorage.clear();
+
+    server=async()=>json(200,cashPacket({edition:{...packet().edition,statut:'cloture'}}));
+    await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-cash]').hidden).toBe(true);expect(host.querySelector('[data-field-cash-locked]').hidden).toBe(false);
+    expect(host.querySelector('[data-field-cancel]')).toBeNull();
+    controller.destroy();
+
+    window.history.replaceState(null,'','/?edition_id=318&voyageur=9912');
+    server=async()=>json(200,cashPacket());
+    await mount({edition_id:'318'});
+    expect(host.textContent).toContain('Membre de l’équipe : pas d’encaissement.');expect(host.querySelector('[data-field-cash]')).toBeNull();
+    window.history.replaceState(null,'','/');
+  });
+  test('activities: one entry for several clients without network, with names to tap and the provider price; the balances count it (#834, #1062)',async()=>{
+    const fresh=activityPacket();fresh.participants[0].activites=[];fresh.participants[2].activites=[];
+    server=async url=>url.endsWith('/packet')?json(200,fresh):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=activites');
+    await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Imsouane');
+    expect(host.querySelector('[data-field-tab="activities"]').getAttribute('aria-current')).toBe('page');
+    expect(host.querySelector('[data-field-activity-mode="activity"]').getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('[data-field-activity-by="person"]').hidden).toBe(true);
+    expect([...host.querySelectorAll('[data-field-suggest]')].map(node=>node.textContent)).toEqual(['Quad single','Surf','Balade à cheval']);
+    // The team does not pay for activities: only clients can be ticked.
+    const picks=()=>[...host.querySelectorAll('[data-field-pick]')];
+    expect(picks().map(box=>box.value)).toEqual(['9913','9911']);
+    const form=host.querySelector('[data-field-activity]'),error=form.querySelector('.field-cash-error');
+    submit(form);
+    expect(error.textContent).toBe('Indiquez l’activité, par exemple Quad ou Surf.');expect(document.activeElement).toBe(form.elements.activite);
+    host.querySelector('[data-field-suggest="Surf"]').click();
+    expect(form.elements.activite.value).toBe('Surf');expect(document.activeElement).toBe(form.elements.prix);
+    submit(form);
+    expect(error.textContent).toContain('Saisissez le prix par client');expect(form.elements.prix.getAttribute('aria-invalid')).toBe('true');
+    // A package price is not a price per client; a price per person is offered.
+    const provider=form.elements.engage_id,price=host.querySelector('[data-field-price]');
+    expect([...provider.options].map(option=>option.textContent)).toEqual(['Aucun','Atlas Bus · Transport','Imsouane Surf · Guide']);
+    provider.value='318:edition_transport_list:0';provider.dispatchEvent(new Event('change',{bubbles:true}));expect(price.hidden).toBe(true);
+    provider.value='318:edition_guide_list:0';provider.dispatchEvent(new Event('change',{bubbles:true}));
+    expect(price.hidden).toBe(false);expect(price.textContent).toBe('Prix du prestataire : 120 MAD par personne');
+    price.click();expect(form.elements.prix.value).toBe('120');
+    submit(form);
+    expect(error.textContent).toBe('Cochez au moins un client.');expect(outbox()).toEqual([]);
+    const search=host.querySelector('[data-field-pick-search]');type(search,'nad');
+    expect(picks().map(box=>box.value)).toEqual(['9913']);
+    picks()[0].click();
+    expect(host.querySelector('[data-field-pick-count]').textContent).toBe('· 1 sélectionné');
+    type(search,'');
+    expect(picks().map(box=>box.checked)).toEqual([true,false]);
+    const all=host.querySelector('[data-field-pick-all]');expect(all.textContent).toBe('Tout sélectionner');
+    all.click();expect(picks().every(box=>box.checked)).toBe(true);expect(all.textContent).toBe('Tout désélectionner');
+    expect(host.querySelector('[data-field-activity-submit]').textContent.trim()).toBe('Noter pour 2 clients');
+    // Enter in the price field does not send a half-filled entry.
+    form.elements.prix.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));expect(outbox()).toEqual([]);
+    online=false;submit(form);await settle();
+    const sent=outbox(),lot=sent[0]?.payload.lot;
+    expect(lot).toMatch(/^uuid-\d+$/);
+    expect(sent.map(row=>[row.type,row.payload])).toEqual([
+      ['activite',{lead_id:9911,activite:'Surf',prix:120,engage_id:'318:edition_guide_list:0',lot}],
+      ['activite',{lead_id:9913,activite:'Surf',prix:120,engage_id:'318:edition_guide_list:0',lot}]]);
+    expect(host.querySelector('[data-field-activity-status]').textContent).toContain('Surf noté pour 2 clients.');
+    expect([form.elements.activite.value,form.elements.prix.value,provider.value,picks().some(box=>box.checked)]).toEqual(['','','',false]);
+    const entry=host.querySelector('[data-field-lots] .field-payment');
+    expect(entry.querySelector('strong').textContent).toBe('Surf · 120 MAD');
+    expect(entry.textContent).toContain('2 clients · Imsouane Surf');expect(entry.textContent).toContain('Nâdia Alaoui, Sara <b>Chihab</b>');expect(entry.textContent).toContain('En attente d’envoi');
+    // A second tap right away is not a second activity.
+    form.elements.activite.value='Surf';form.elements.prix.value='120';picks()[0].click();submit(form);expect(outbox()).toHaveLength(2);
+    // The payments count the activities still waiting in what each client owes (#1062).
+    host.querySelector('[data-field-tab="payments"]').click();await settle();
+    expect(text(host.querySelector('[data-field-client="9911"]'))).toContain('Reste 810 MAD · voyage 690 MAD · activités 120 MAD');
+    expect(text(host.querySelector('[data-field-client="9913"]'))).toContain('Reste 120 MAD · activités');
+    expect(text(host.querySelector('[data-field-cash-total]'))).toBe('930 MAD à encaisser · 2 voyageurs');
+    window.history.replaceState(null,'','/');
+  });
+  test('activities by traveller: tick what one traveller did, each with its price, and another one, without network (#1060)',async()=>{
+    server=async url=>url.endsWith('/packet')?json(200,activityPacket()):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=activites');
+    const data=await mount({edition_id:'318'});
+    host.querySelector('[data-field-activity-mode="person"]').click();
+    expect(host.querySelector('[data-field-activity-mode="person"]').getAttribute('aria-pressed')).toBe('true');
+    expect([host.querySelector('[data-field-activity-by="person"]').hidden,host.querySelector('[data-field-activity-by="activity"]').hidden]).toEqual([false,true]);
+    const people=()=>[...host.querySelectorAll('[data-field-person-choose]')];
+    expect(people().map(node=>node.dataset.fieldPersonChoose)).toEqual(['9913','9911']);
+    expect(text(people()[1])).toContain('2 activités notées');expect(text(people()[0])).toContain('1 activité notée');
+    type(host.querySelector('[data-field-person-search]'),'sara');
+    expect(people().map(node=>node.dataset.fieldPersonChoose)).toEqual(['9911']);
+    people()[0].click();
+    const rows=()=>[...host.querySelectorAll('[data-field-person-activity]')],row=name=>rows().find(node=>node.dataset.fieldPersonActivity===name);
+    expect(host.querySelector('.field-person-head strong').textContent).toBe('Sara <b>Chihab</b>');
+    // The trip's activities, each with its last price on this trip.
+    expect(rows().map(node=>[node.dataset.fieldPersonActivity,node.querySelector('.field-person-price').value])).toEqual([['Quad single','200'],['Surf','150'],['Balade à cheval','']]);
+    expect(text(row('Surf'))).toContain('Déjà notée');
+    expect(document.activeElement).toBe(rows()[0].querySelector('input[type="checkbox"]'));
+    const form=()=>host.querySelector('[data-field-person-form]'),error=()=>form().querySelector('.field-cash-error');
+    submit(form());expect(error().textContent).toBe('Cochez au moins une activité.');expect(outbox()).toEqual([]);
+    row('Surf').querySelector('input[type="checkbox"]').click();row('Balade à cheval').querySelector('input[type="checkbox"]').click();
+    submit(form());
+    expect(error().textContent).toBe('Saisissez le prix de Balade à cheval en MAD, par exemple 150 ou 0.');
+    expect(document.activeElement).toBe(row('Balade à cheval').querySelector('.field-person-price'));
+    row('Balade à cheval').querySelector('.field-person-price').value='250';
+    form().elements.autre.value='Jet ski';form().elements.autre_prix.value='300,5';
+    // A sync meanwhile keeps the ticks and prices.
+    online=false;data.record(318,'check_depart',{lead_id:9913,value:true});await settle();
+    expect(rows().filter(node=>node.querySelector('input[type="checkbox"]').checked).map(node=>node.dataset.fieldPersonActivity)).toEqual(['Surf','Balade à cheval']);
+    expect([row('Balade à cheval').querySelector('.field-person-price').value,form().elements.autre.value]).toEqual(['250','Jet ski']);
+    submit(form());await settle();
+    expect(outbox().filter(entry=>entry.type==='activite').map(entry=>entry.payload)).toEqual([
+      {lead_id:9911,activite:'Surf',prix:150},{lead_id:9911,activite:'Balade à cheval',prix:250},{lead_id:9911,activite:'Jet ski',prix:300.5}]);
+    expect(host.querySelector('[data-field-activity-status]').textContent).toContain('3 activités notées pour Sara <b>Chihab</b>.');
+    expect(rows().some(node=>node.querySelector('input[type="checkbox"]').checked)).toBe(false);expect(form().elements.autre.value).toBe('');
+    expect(document.activeElement.dataset.fieldPersonKey).toBe('change');
+    expect(text(host.querySelector('.field-person-head'))).toContain('5 activités notées');
+    // A second tap right away is not a second set of activities.
+    row('Surf').querySelector('input[type="checkbox"]').click();submit(form());expect(outbox().filter(entry=>entry.type==='activite')).toHaveLength(3);
+    host.querySelector('[data-field-person-choose="0"]').click();
+    expect(document.activeElement).toBe(host.querySelector('[data-field-person-search]'));
+    window.history.replaceState(null,'','/');
+  });
+  test('activities: an entry is cancelled for all its clients or for one, with a reason; a client sheet notes theirs one by one; closed trips cannot (#834, #1060)',async()=>{
+    server=async url=>url.endsWith('/packet')?json(200,activityPacket()):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=activites');
+    const data=await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Imsouane');
+    const lots=()=>[...host.querySelectorAll('[data-field-lots] .field-payment')];
+    expect(lots().map(row=>row.querySelector('strong').textContent)).toEqual(['Quad single · 200 MAD','Surf · 150 MAD']);
+    expect(lots()[1].textContent).toContain('Nâdia Alaoui, Sara <b>Chihab</b>');
+    // A name already noted on the trip brings its price.
+    host.querySelector('[data-field-suggest="Surf"]').click();expect(host.querySelector('[data-field-activity]').elements.prix.value).toBe('150');
+    lots()[1].querySelector('[data-field-cancel]').click();
+    const form=()=>host.querySelector('[data-field-cancel-form="lot-1"]');
+    expect(document.activeElement).toBe(form().elements.raison);
+    expect([...form().querySelectorAll('[data-field-reason]')].map(node=>node.textContent)).toEqual(['Doublon','Erreur de prix','Mauvais client','Activité non faite']);
+    expect(form().querySelector('[type="submit"]').textContent).toBe('Annuler pour 2 clients');
+    submit(form());expect(outbox()).toEqual([]);
+    form().querySelector('[data-field-reason="Erreur de prix"]').click();
+    online=false;submit(form());await settle();
+    expect(outbox().map(row=>[row.type,row.payload.target_uuid,row.payload.raison])).toEqual([['annulation','a1','Erreur de prix'],['annulation','a2','Erreur de prix']]);
+    expect(lots()[1].classList.contains('is-void')).toBe(true);
+    expect(lots()[1].textContent).toContain('Annulée : Erreur de prix · en attente d’envoi');expect(lots()[1].querySelector('[data-field-cancel]')).toBeNull();
+    expect(host.querySelector('[data-field-activity-status]').textContent).toContain('Surf annulée pour 2 clients.');
+    expect(document.activeElement.id).toBe('field-activity-lots');
+    controller.destroy();
+
+    window.history.replaceState(null,'','/?edition_id=318&voyageur=9911');
+    await mount({edition_id:'318'},data);
+    const items=()=>[...host.querySelectorAll('[data-field-client-activities] .field-payment')];
+    expect(items().map(row=>row.querySelector('strong').textContent)).toEqual(['Quad single · 200 MAD','Annulée : Surf · 150 MAD']);
+    expect(host.querySelector('.field-activity-total').textContent).toBe('Total des activités : 200 MAD');
+    items()[0].querySelector('[data-field-cancel]').click();
+    const one=host.querySelector('[data-field-cancel-form="a3"]');
+    expect(one.querySelector('[type="submit"]').textContent).toBe('Annuler l’activité');
+    one.elements.raison.value='Pas faite';submit(one);await settle();
+    expect(outbox().at(-1)).toMatchObject({type:'annulation',payload:{target_uuid:'a3',raison:'Pas faite'}});
+    expect(host.querySelector('[data-field-cash-status]').textContent).toContain('Quad single annulée.');
+    expect(document.activeElement.id).toBe('field-activity-history');expect(host.querySelector('.field-activity-total')).toBeNull();
+    // « Noter une activité » from the sheet notes this client's activities one by one; back returns to the sheet.
+    host.querySelector('[data-field-activities-open]').click();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).toContain('vue=activites');
+    expect(host.querySelector('[data-field-activity-mode="person"]').getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('[data-field-activity-by="activity"]').hidden).toBe(true);
+    expect(host.querySelector('.field-person-head strong').textContent).toBe('Sara <b>Chihab</b>');
+    expect(host.querySelector('[data-field-back]').getAttribute('aria-label')).toBe('Retour au voyageur');
+    host.querySelector('[data-field-back]').click();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).toContain('voyageur=9911');
+    controller.destroy();localStorage.clear();
+
+    server=async()=>json(200,activityPacket({edition:{...packet().edition,statut:'cloture'}}));
+    window.history.replaceState(null,'','/?edition_id=318&vue=activites');
+    await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-activity]').hidden).toBe(true);expect(host.querySelector('[data-field-activity-locked]').hidden).toBe(false);
+    host.querySelector('[data-field-activity-mode="person"]').click();
+    expect([host.querySelector('[data-field-person-locked]').hidden,host.querySelector('[data-field-person]').hidden]).toEqual([false,true]);
+    expect(lots()).toHaveLength(2);expect(host.querySelector('[data-field-cancel]')).toBeNull();
+    window.history.replaceState(null,'','/');
+  });
+  test('expenses: the floating button opens them; the amount spent against the budget; a quick entry with provider and receipt works without network (#835, #1056)',async()=>{
+    server=async url=>url.endsWith('/packet')?json(200,expensePacket()):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=programme');
+    const data=await mount({edition_id:'318'});
+    const fab=host.querySelector('[data-field-fab]');
+    expect([fab.hidden,fab.textContent]).toEqual([false,'Dépenses']);
+    fab.click();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).toContain('vue=depenses');
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Dépenses');expect(document.activeElement).toBe(host.querySelector('[data-field-title]'));
+    expect(host.querySelector('[data-field-subtitle]').textContent).toMatch(/^Imsouane · /);
+    expect(host.querySelector('[data-field-back]').getAttribute('aria-label')).toBe('Retour au voyage');
+    // On the expenses, the floating button and the tab marks step aside.
+    expect(fab.hidden).toBe(true);expect(host.querySelector('[data-field-tab][aria-current]')).toBeNull();
+    const summary=host.querySelector('[data-field-expense-summary]');
+    expect(text(summary)).toContain('450 MAD');expect(text(summary)).toContain('Reste 14 550 MAD sur 15 000 MAD');
+    expect(summary.querySelector('.field-budget').dataset.tone).toBe('ok');expect(summary.querySelector('.field-budget-bar span').style.width).toBe('3%');
+    expect([...host.querySelectorAll('.field-expense-categories li')].map(text)).toEqual(['Restauration450 MAD']);
+    const form=host.querySelector('[data-field-expense]'),error=form.querySelector('.field-cash-error');
+    expect([...form.querySelectorAll('[name="categorie"]')].map(input=>input.closest('label').textContent)).toEqual(['Hébergement','Restauration','Transport','Pourboires','Activités','Autre']);
+    expect(form.querySelector('[name="categorie"]:checked')).toBeNull();
+    submit(form);expect(error.textContent).toBe('Choisissez une catégorie.');
+    form.querySelector('[name="categorie"][value="transport"]').click();
+    submit(form);expect(error.textContent).toBe('Indiquez ce qui a été payé, par exemple Déjeuner du groupe.');expect(document.activeElement).toBe(form.elements.libelle);
+    form.elements.libelle.value='Taxi  aéroport ';
+    form.elements.libelle.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));expect(document.activeElement).toBe(form.elements.montant);
+    form.elements.montant.value='douze';submit(form);
+    expect(error.textContent).toContain('Saisissez un montant en MAD');expect(form.elements.montant.getAttribute('aria-invalid')).toBe('true');
+    form.elements.montant.value='120,50';
+    expect([...form.elements.engage_id.options].map(option=>option.textContent)).toEqual(['Aucun','Atlas Bus · Transport']);
+    form.elements.engage_id.value='318:edition_transport_list:0';
+    // The photo is shown before saving; « Retirer la photo » takes it back.
+    const pick=host.querySelector('[data-field-receipt]'),preview=host.querySelector('[data-field-receipt-preview]');
+    choose(pick,photo());
+    expect(preview.hidden).toBe(false);expect(host.querySelector('[data-field-receipt-name]').textContent).toBe('IMG_1.jpg');expect(host.querySelector('[data-field-receipt-pick] span').textContent).toBe('Changer la photo');
+    host.querySelector('[data-field-receipt-clear]').click();
+    expect(preview.hidden).toBe(true);expect(host.querySelector('[data-field-receipt-pick] span').textContent).toBe('Photo du reçu (facultatif)');expect(document.activeElement).toBe(pick);
+    choose(pick,photo('ticket.jpg'));form.elements.note.value='Aller simple';
+    online=false;submit(form);await settle();
+    expect(outbox().map(row=>[row.type,row.payload])).toEqual([['charge',{categorie:'transport',libelle:'Taxi aéroport',montant:120.5,engage_id:'318:edition_transport_list:0',note:'Aller simple'}]]);
+    expect(text(host.querySelector('[data-field-expense-status]'))).toContain('Taxi aéroport : 120,5 MAD noté, avec le reçu.');
+    expect(data.receipts(318)).toMatchObject([{charge:outbox()[0].uuid,name:'ticket.jpg',state:'waiting'}]);
+    // The form is ready for the next expense in the same category.
+    expect([form.elements.libelle.value,form.elements.montant.value,form.elements.note.value,form.elements.engage_id.value,preview.hidden]).toEqual(['','','','',true]);
+    expect(form.querySelector('[name="categorie"]:checked').value).toBe('transport');
+    const rows=()=>[...host.querySelectorAll('[data-field-expense-rows] .field-payment')];
+    expect(text(rows()[0].querySelector('strong'))).toBe('Taxi aéroport · 120,5 MAD');
+    expect(rows()[0].textContent).toContain('Transport · Atlas Bus');expect(rows()[0].textContent).toContain('En attente d’envoi');expect(rows()[0].textContent).toContain('Reçu en attente d’envoi');
+    const link=rows()[1].querySelector('.field-receipt-link');
+    expect(link.getAttribute('href')).toBe('https://staging.example/wp-content/uploads/recu-318-a.jpg');expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.querySelector('img').getAttribute('src')).toContain('300x225');
+    expect(text(host.querySelector('[data-field-expense-summary]'))).toContain('1 dépense en attente d’envoi (120,5 MAD)');
+    // A receipt still on the page keeps the accompagnateur from leaving by mistake.
+    const leave=new Event('beforeunload',{cancelable:true});window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(true);expect(controller.dirty()).toBe(true);
+    // A second tap right away is not a second expense.
+    form.elements.libelle.value='Taxi';form.elements.montant.value='120';submit(form);expect(outbox()).toHaveLength(1);
+    // Back returns to the tab the expenses were opened from.
+    host.querySelector('[data-field-back]').click();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).toContain('vue=programme');expect(fab.hidden).toBe(false);
+    window.history.replaceState(null,'','/');
+  });
+  test('expenses: a receipt added later, a cancellation with its reason, a budget overspent and a closed trip (#835)',async()=>{
+    const rows=[expenseRow('c-old','restauration','Déjeuner',450),expenseRow('c-2','hebergement','Hôtel',15000,{recorded_at:'2026-08-08T09:00:00+01:00'})];
+    server=async url=>url.endsWith('/packet')?json(200,expensePacket({},rows)):url.endsWith('/charge-photo')?json(413,{code:'recu_trop_lourd',message:'Le reçu dépasse 10 Mo.'}):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=depenses');
+    const data=await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Dépenses');
+    const summary=host.querySelector('[data-field-expense-summary]');
+    expect(summary.querySelector('.field-budget').dataset.tone).toBe('over');expect(text(summary)).toContain('Budget dépassé de 450 MAD sur 15 000 MAD');
+    expect([...summary.querySelectorAll('.field-expense-categories li')].map(text)).toEqual(['Hébergement15 000 MAD','Restauration450 MAD']);
+    const items=()=>[...host.querySelectorAll('[data-field-expense-rows] .field-payment')];
+    expect(items().map(row=>text(row.querySelector('strong')))).toEqual(['Hôtel · 15 000 MAD','Déjeuner · 450 MAD']);
+    const add=items()[1].querySelector('[data-field-receipt-add]');
+    expect(add.getAttribute('aria-label')).toBe('Ajouter le reçu : Déjeuner');
+    add.click();choose(host.querySelector('[data-field-receipt-later]'),photo());await settle();await data.flush();await settle();
+    // The server refused the photo: the reason shows, another photo can be chosen.
+    expect(items()[1].textContent).toContain('Reçu non envoyé : Le reçu dépasse 10 Mo.');
+    expect(items()[1].querySelector('[data-field-receipt-add]').textContent.trim()).toBe('Autre photo');
+    items()[1].querySelector('[data-field-cancel]').click();
+    const form=()=>host.querySelector('[data-field-cancel-form="c-old"]');
+    expect(document.activeElement).toBe(form().elements.raison);
+    expect([...form().querySelectorAll('[data-field-reason]')].map(node=>node.textContent)).toEqual(['Doublon','Erreur de montant','Mauvaise catégorie','Dépense non faite']);
+    expect(form().querySelector('[type="submit"]').textContent).toBe('Annuler la dépense');
+    submit(form());expect(outbox()).toEqual([]);
+    form().querySelector('[data-field-reason="Doublon"]').click();
+    online=false;submit(form());await settle();
+    expect(outbox().map(row=>[row.type,row.payload])).toEqual([['annulation',{target_uuid:'c-old',raison:'Doublon'}]]);
+    expect(data.receipts(318)).toEqual([]);
+    expect(items()[1].classList.contains('is-void')).toBe(true);expect(items()[1].textContent).toContain('Annulée : Doublon · en attente d’envoi');
+    expect(items()[1].querySelector('[data-field-cancel],[data-field-receipt-add]')).toBeNull();
+    expect(text(host.querySelector('[data-field-expense-status]'))).toContain('Dépense de 450 MAD annulée.');
+    expect(document.activeElement.id).toBe('field-expense-list');
+    controller.destroy();localStorage.clear();
+
+    server=async()=>json(200,expensePacket({edition:{...packet().edition,statut:'cloture',budget_charges:0}},rows));
+    await mount({edition_id:'318'});
+    expect(host.querySelector('[data-field-expense]').hidden).toBe(true);expect(host.querySelector('[data-field-expense-locked]').hidden).toBe(false);
+    expect(text(host.querySelector('[data-field-expense-summary]'))).toContain('Pas de budget fixé par le bureau.');
+    expect(host.querySelector('[data-field-cancel],[data-field-receipt-add]')).toBeNull();expect(items()[1].textContent).toContain('Sans reçu');
+    host.querySelector('[data-field-back]').click();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).toContain('vue=programme');expect(host.querySelector('[data-field-fab]').hidden).toBe(false);
+    window.history.replaceState(null,'','/');
+  });
+  test('préparation before the trip: opens first, providers with what is left to pay the driver, a client call ticked without network (#836, #511)',async()=>{
+    jest.setSystemTime(new Date('2026-08-01T10:00:00'));
+    server=async url=>url.endsWith('/packet')?json(200,prepPacket()):json(500,{});
+    const data=await mount({edition_id:'318'});
+    // Opened by its link before the trip: field mode takes the preparation once the trip is known.
+    expect(host.querySelector('[data-field-tab="preparation"]').getAttribute('aria-current')).toBe('page');
+    expect(host.querySelector('[data-field-subtitle]').textContent).toMatch(/ · À venir$/);
+    expect([host.querySelector('[data-field-call-count]').textContent,host.querySelector('[data-field-appel-count]').textContent]).toEqual(['1 / 2','1 / 2']);
+    // One row per provider: the two buses share one call.
+    const firms=[...host.querySelectorAll('[data-field-appel]')];
+    expect(firms.map(node=>[node.dataset.fieldAppel,node.getAttribute('aria-pressed')])).toEqual([['transport:900','false'],['guide:901','true']]);
+    const atlas=firms[0].closest('li');
+    expect(atlas.textContent).toMatch(/Ligne 1 : 4\s600 MAD forfait.*Reste à payer au chauffeur : 3\s100 MAD.*Ligne 2 : 4\s600 MAD forfait.*Déjà réglé/);
+    expect(atlas.querySelector('a[href="tel:0671012153"]')).not.toBeNull();expect(atlas.querySelector('a[href="https://maps.example.test/atlas"]')).not.toBeNull();
+
+    // The clients to call, without the team; Sara was already called.
+    expect([...host.querySelectorAll('[data-field-call-filter]')].map(node=>node.textContent.trim())).toEqual(['À appeler 1','Appelés 1','Tous 2']);
+    expect([...host.querySelectorAll('[data-field-call]')].map(node=>node.dataset.fieldCall)).toEqual(['9913']);
+    const row=host.querySelector('[data-field-call="9913"]').closest('li');
+    expect(row.querySelector('.whatsapp-action').getAttribute('href')).toBe('https://wa.me/212612345678');expect(row.querySelector('a[href="tel:0612345678"]')).not.toBeNull();
+
+    online=false;host.querySelector('[data-field-call="9913"]').click();await settle();
+    expect(outbox()).toEqual([expect.objectContaining({type:'check_call',payload:{lead_id:9913,value:true},state:'pending'})]);
+    expect(host.querySelector('[data-field-call-list]').textContent).toContain('Tous les clients ont été appelés.');
+    expect(host.querySelector('[data-field-undo-bar]').textContent).toContain('Appel noté : Nâdia Alaoui');
+    host.querySelector('[data-field-undo]').click();
+    expect(data.pending(318).map(entry=>[entry.type,entry.payload.value])).toEqual([['check_call',true],['check_call',false]]);
+    expect(host.querySelector('[data-field-call="9913"]').getAttribute('aria-pressed')).toBe('false');
+    host.querySelector('[data-field-call-filter="done"]').click();
+    expect([...host.querySelectorAll('[data-field-call]')].map(node=>node.dataset.fieldCall)).toEqual(['9911']);
+
+    host.querySelector('[data-field-appel="transport:900"]').click();
+    expect(data.pending(318).at(-1)).toEqual(expect.objectContaining({type:'check_appel',payload:{prestataire_id:900,role:'transport',value:true}}));
+    const tick=host.querySelector('[data-field-appel="transport:900"]');
+    expect(tick.getAttribute('aria-pressed')).toBe('true');expect(document.activeElement).toBe(tick);expect(tick.closest('li').textContent).toContain('En attente d’envoi');
+    expect(host.querySelector('[data-field-appel-count]').textContent).toBe('2 / 2');
+    // A trip saved before #1057 has no kit yet: it says how to get it.
+    expect(host.querySelector('[data-field-kit-list]').textContent).toBe('Actualisez ce voyage avec du réseau pour voir le matériel.');
+
+    // The programme lists each transport line with what is left to pay the driver, as the server computed it.
+    host.querySelector('[data-field-tab="trip"]').click();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).toContain('vue=programme');
+    const lines=[...host.querySelectorAll('[data-field-block="prestataires"] li')].map(node=>node.textContent);
+    expect(lines[0]).toMatch(/Reste à payer au chauffeur : 3\s100 MAD · déjà payé 1\s500 MAD/);
+    expect(lines[1]).toContain('Déjà réglé');expect(lines[2]).not.toMatch(/Reste à payer|Déjà réglé/);
+  });
+  test('préparation: the kit to take ticks without network; the welcome message fills in the trip and copies (#1057)',async()=>{
+    jest.setSystemTime(new Date('2026-08-01T10:00:00'));
+    const base=prepPacket({programme:dated()});
+    base.edition.destination_court='Imsouane';
+    base.preparation={materiel:[{id:'m-aaaaaaaaaaaa',texte:'Trousse de secours',source:'commun',fait:false,fait_at:null},{id:'m-bbbbbbbbbbbb',texte:'Combinaisons <b>',source:'destination',fait:true,fait_at:'2026-07-31T10:00:00+01:00'}],
+      message_bienvenue:'Bienvenue pour {destination} du {date_depart} au {date_retour} ! Je suis {accompagnateur}. RDV : {premier_rdv}. {inconnu}'};
+    server=async url=>url.endsWith('/packet')?json(200,base):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=preparation');
+    await mount({edition_id:'318'});
+    const kit=()=>[...host.querySelectorAll('[data-field-kit]')];
+    expect(kit().map(node=>[node.textContent,node.getAttribute('aria-pressed')])).toEqual([['Trousse de secours','false'],['Combinaisons <b>','true']]);
+    expect(host.querySelector('[data-field-kit-count]').textContent).toBe('1 / 2');
+    online=false;kit()[0].click();await settle();
+    expect(outbox()).toEqual([expect.objectContaining({type:'check_materiel',payload:{materiel_id:'m-aaaaaaaaaaaa',value:true},state:'pending'})]);
+    expect(document.activeElement).toBe(host.querySelector('[data-field-kit="m-aaaaaaaaaaaa"]'));
+    expect(kit()[0].getAttribute('aria-pressed')).toBe('true');expect(kit()[0].textContent).toContain('En attente d’envoi');
+    expect(host.querySelector('[data-field-kit-count]').textContent).toBe('2 / 2');
+    // The destination's message with this trip's details; an unknown variable stays as typed.
+    const welcome=host.querySelector('.field-welcome-text');
+    expect(welcome.textContent).toBe('Bienvenue pour Imsouane du vendredi 7 août au dimanche 9 août ! Je suis Youssef. RDV : vendredi 7 août · 17:30 · Départ Rabat. {inconnu}');
+    const open=host.querySelector('[data-field-welcome] a');
+    expect(open.getAttribute('href')).toBe('https://wa.me/?text='+encodeURIComponent(welcome.textContent));expect(open.getAttribute('target')).toBe('_blank');
+    const clipboard=navigator.clipboard,writeText=jest.fn(async()=>{});navigator.clipboard={writeText};
+    host.querySelector('[data-field-welcome-copy]').click();await settle();
+    expect(writeText).toHaveBeenCalledWith(welcome.textContent);
+    expect(host.querySelector('[data-field-undo-bar]').textContent).toContain('Message copié.');
+    navigator.clipboard=clipboard;
+    controller.destroy();localStorage.clear();online=true;
+    base.preparation={materiel:[],message_bienvenue:''};
+    await mount({edition_id:'318'});
+    expect(host.querySelector('.field-welcome-text')).toBeNull();
+    expect(host.querySelector('[data-field-welcome]').textContent).toBe('Pas de message de bienvenue pour cette destination.');
+    expect(host.querySelector('[data-field-kit-list]').textContent).toBe('Aucun matériel listé pour ce voyage.');
+    window.history.replaceState(null,'','/');
+  });
+  test('préparation: a refused provider tick says why; a closed trip shows the calls read-only (#836)',async()=>{
+    server=async(url,init)=>url.endsWith('/events')?json(200,{accepted:[],duplicates:[],rejected:JSON.parse(init.body).events.map(entry=>({uuid:entry.uuid,reason:'prestataire_hors_voyage'}))}):json(200,prepPacket());
+    window.history.replaceState(null,'','/?edition_id=318&vue=preparation');
+    const data=await mount({edition_id:'318'});
+    host.querySelector('[data-field-appel="guide:901"]').click();await data.flush();await settle();
+    expect(host.querySelector('[data-field-outbox]').textContent).toContain('Saisie refusée (prestataire retiré du voyage)');
+    expect(host.querySelector('[data-field-appel="guide:901"]').getAttribute('aria-pressed')).toBe('true');
+    controller.destroy();
+
+    server=async()=>json(200,prepPacket({edition:{...packet().edition,statut:'cloture'}}));await mount({edition_id:'318'},sync());
+    expect(host.querySelector('[data-field-prep-locked]').hidden).toBe(false);
+    expect([...host.querySelectorAll('[data-field-call],[data-field-appel]')].every(node=>node.disabled)).toBe(true);
+    window.history.replaceState(null,'','/');
+  });
+  test('closure: « Clôturer » opens once every traveller is present or in abandon and everything is collected, then sends what each provider was paid (#837, #1063)',async()=>{
+    jest.setSystemTime(new Date('2026-08-10T09:00:00'));
+    const posted=[];let submitted=null,soumettre=()=>json(503,{ok:false,code:'edition_occupee',message:'Saisies en cours d’enregistrement.',warnings:[]});
+    const current=()=>{
+      const base=bilanPacket(),sara=base.participants[0];sara.encaissements=[];
+      for(const row of posted){
+        if(row.type==='check_depart')sara.check_depart=!!row.payload.value;
+        if(row.type==='encaissement'){sara.total_paye+=row.payload.montant;sara.reliquat_du-=row.payload.montant;sara.encaissements.push({id:row.uuid,source:'terrain',...row.payload,recorded_at:row.recorded_at,annule:false,raison_annulation:null});}
+        if(row.type==='charge')base.charges.push({id:row.uuid,...row.payload,recu:null,recorded_at:row.recorded_at,annule:false,raison_annulation:null});
+      }
+      if(submitted){base.edition={...base.edition,statut:'soumis'};base.bilan={...base.bilan,statut:'soumis',soumis_at:'2026-08-10T09:05:00+01:00',confirmations:submitted.prestataires.map(row=>({...row,nom:'Atlas Bus'})),commentaire:submitted.commentaire};}
+      return base;
+    };
+    server=async(url,init)=>{
+      if(url.endsWith('/packet'))return json(200,current());
+      if(url.endsWith('/soumettre'))return soumettre(JSON.parse(init.body));
+      const events=JSON.parse(init.body).events;posted.push(...events);return json(200,{accepted:events.map(row=>row.uuid),duplicates:[],rejected:[]});
+    };
+    const data=await mount({edition_id:'318'}),close=()=>host.querySelector('[data-field-close-open]');
+    // After the trip, field mode opens on the payments.
+    expect(host.querySelector('[data-field-tab="payments"]').getAttribute('aria-current')).toBe('page');
+    expect([close().hidden,close().getAttribute('aria-disabled'),close().textContent]).toEqual([false,'true','Clôturer']);
+    close().click();await settle();
+    expect(notices).toEqual(['Clôture impossible : 1 voyageur ni présent ni en abandon · 1 voyageur doit encore de l’argent.']);
+    expect(pushState.mock.calls.some(call=>call[2].includes('vue=cloture'))).toBe(false);
+
+    // Sara arrives and pays what she owes: the button opens the closure.
+    host.querySelector('[data-field-tab="checkin"]').click();await settle();
+    host.querySelector('[data-field-check="9911"]').click();await data.flush();await settle();await settle();
+    expect(close().getAttribute('aria-disabled')).toBe('true');
+    host.querySelector('[data-field-tab="payments"]').click();await settle();
+    host.querySelector('[data-field-client="9911"]').click();await settle();
+    host.querySelector('[data-field-fill-type="reliquat"]').click();submit(host.querySelector('[data-field-cash]'));await data.flush();await settle();await settle();
+    expect([close().getAttribute('aria-disabled'),close().classList.contains('is-ready')]).toEqual(['false',true]);
+    close().click();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).toContain('vue=cloture');
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Clôture du voyage');
+    expect([host.querySelector('[data-field-fab]').hidden,close().getAttribute('aria-current')]).toEqual([true,'page']);
+    expect([...host.querySelectorAll('.field-closure-checks li')].map(node=>node.textContent.trim())).toEqual(['Chaque voyageur est présent ou en abandon.','Tout est encaissé.','Toutes les saisies sont envoyées.']);
+    expect([...host.querySelectorAll('[data-field-bilan-totals] dd')].map(text)).toEqual(['500 MAD','450 MAD','+50 MAD','690 MAD']);
+
+    // One line per provider: what was paid on site, with a comment when it is 0.
+    const key='318:edition_transport_list:0',amount=()=>host.querySelector('[data-field-closure-amount="'+key+'"]'),comment=()=>host.querySelector('[data-field-closure-comment="'+key+'"]');
+    expect(text(host.querySelector('.field-closure-line'))).toContain('Atlas Bus');expect(text(host.querySelector('.field-closure-line'))).toContain('Transport · 900 MAD forfait');
+    expect(amount().value).toBe('');
+    const ask=()=>host.querySelector('[data-field-bilan-submit]'),error=()=>host.querySelector('[data-field-bilan-error]');
+    ask().click();
+    expect(error().textContent).toBe('Indiquez ce qui a été payé à Atlas Bus sur place, 0 si rien.');
+    expect(document.activeElement).toBe(amount());expect(amount().getAttribute('aria-invalid')).toBe('true');
+    type(amount(),'0');ask().click();
+    expect(error().textContent).toBe('Expliquez en commentaire pourquoi rien n’a été payé à Atlas Bus.');expect(document.activeElement).toBe(comment());
+    // « Prévu » fills the agreed price; what is typed survives a repaint.
+    host.querySelector('[data-field-closure-fill="'+key+'"]').click();
+    expect(amount().value).toBe('900');expect(document.activeElement).toBe(amount());
+    type(comment(),'Payé au chauffeur');
+    const note=host.querySelector('[data-field-closure-note]');type(note,'Retard de 30 min au retour.');
+    online=false;window.dispatchEvent(new Event('offline'));await settle();
+    expect([amount().value,comment().value,note.value]).toEqual(['900','Payé au chauffeur','Retard de 30 min au retour.']);
+    expect(ask().disabled).toBe(true);expect(host.querySelector('#field-bilan-why').textContent.trim()).toBe('Hors ligne : la clôture demande le réseau.');
+    online=true;window.dispatchEvent(new Event('online'));await settle();
+    ask().click();await settle();
+    const confirm=()=>host.querySelector('[data-field-bilan-confirm]');
+    expect(host.querySelector('#field-bilan-ask').textContent).toContain('Clôturer ce voyage ?');expect(document.activeElement).toBe(confirm());
+    host.querySelector('[data-field-bilan-cancel]').click();await settle();
+    expect(confirm()).toBeNull();expect(document.activeElement).toBe(ask());
+    ask().click();await settle();
+    // The server is busy: the message shows and the accompagnateur tries again.
+    confirm().click();await settle();await settle();
+    expect(error().textContent).toBe('Service indisponible. Réessayez dans un instant.');expect(document.activeElement).toBe(confirm());
+    soumettre=body=>{submitted=body;return json(200,{ok:true,warnings:[]});};
+    confirm().click();await settle();await settle();await settle();
+    // What was paid beyond the expenses already noted became that provider's expense, once.
+    expect(posted.filter(row=>row.type==='charge').map(row=>row.payload)).toEqual([{categorie:'transport',libelle:'Atlas Bus',montant:900,engage_id:key,note:'Clôture : Payé au chauffeur'}]);
+    expect(submitted).toEqual({prestataires:[{engage_id:key,montant:900,commentaire:'Payé au chauffeur'}],commentaire:'Retard de 30 min au retour.'});
+    expect(text(host.querySelector('[data-field-bilan-status]'))).toBe(' Voyage clôturé : le bureau va vérifier.');
+    expect(error().hidden).toBe(true);
+    expect(close().textContent).toBe('Clôture envoyée');
+    expect(host.querySelector('[data-field-bilan-send] .field-presence-left').textContent.trim()).toMatch(/^Clôture envoyée au bureau le \d{2}\/\d{2} à \d{2}:\d{2}$/);
+    expect(ask().textContent.trim()).toBe('Clôturer à nouveau');expect(document.activeElement.id).toBe('field-bilan-send');
+    // Closing is the accompagnateur's own act, not an office change.
+    expect(data.cached(318).changes).toEqual([]);
+    // Back returns to the tab the closure was opened from.
+    host.querySelector('[data-field-back]').click();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).toContain('vue=paiements');
+    window.history.replaceState(null,'','/');
+  });
+  test('closure decided by the office: read-only, with what was paid to each provider and the comment (#837, #1063)',async()=>{
+    jest.setSystemTime(new Date('2026-08-08T10:00:00'));
+    server=async()=>json(200,bilanPacket({edition:{...packet().edition,statut:'valide'},bilan:{statut:'valide',entrees:300,depenses:450,difference:-150,reste_a_encaisser:0,clients_a_encaisser:0,clients:[],alertes:[],soumis_at:'2026-08-08T08:00:00+01:00',decide_at:'2026-08-08T09:30:00+01:00',
+      confirmations:[{engage_id:'318:edition_transport_list:0',nom:'Atlas <b>Bus</b>',montant:900,commentaire:'Payé au chauffeur'}],commentaire:'RAS'}}));
+    window.history.replaceState(null,'','/?edition_id=318&vue=cloture');
+    await mount({edition_id:'318'});
+    const close=host.querySelector('[data-field-close-open]');
+    expect([close.textContent,close.getAttribute('aria-disabled')]).toEqual(['Validé','false']);
+    expect(host.querySelector('[data-field-bilan-totals] dd.is-due').textContent.replace(/\s/g,' ')).toBe('−150 MAD');
+    expect(host.querySelector('[data-field-bilan-submit],[data-field-bilan-confirm]')).toBeNull();
+    expect(host.querySelector('.field-bilan-alerts')).toBeNull();
+    expect(host.querySelector('#field-bilan-why').textContent.trim()).toBe('Le bureau a validé ce voyage.');
+    expect(host.querySelector('[data-field-bilan-part="checks"]').hidden).toBe(true);
+    const providers=host.querySelector('[data-field-bilan-providers]');
+    expect(providers.querySelector('input')).toBeNull();expect(text(providers)).toContain('Atlas <b>Bus</b>');expect(text(providers)).toContain('Payé au chauffeur');expect(text(providers)).toContain('900 MAD');
+    expect(host.querySelector('[data-field-closure-note-wrap]').hidden).toBe(true);expect(host.querySelector('[data-field-bilan-note-read]').textContent).toBe('RAS');
+    window.history.replaceState(null,'','/');
+  });
+});

@@ -1,0 +1,62 @@
+const fs=require('fs'),path=require('path');
+const source=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/destination-data.js'),'utf8');
+const row=extra=>({id:7,name:'Test destination',version:'version-1',revisions:{7:3},canManage:true,canEdit:true,status:'publish',price:'1200',advance:0,days:[],...extra});
+const response=(data,status=200)=>({ok:status<400,status,json:async()=>({success:status<400,data})});
+let api,fetchMock;
+beforeEach(()=>{fetchMock=jest.fn();window.fetch=fetchMock;window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'normal',presenceNonce:'presence'};window.eval(source);api=window.TriplanNextDestinations;});
+afterEach(()=>{delete window.TriplanNextDestinations;delete window.TriplanNextConfig;});
+test('reads actual fields, zero amounts and unknowns without a fixture fallback',async()=>{
+  fetchMock.mockResolvedValue(response({destination:row({price:'',notes:'Actual note',payment:{methods:['transfer']}})}));
+  expect(await api.destination(7)).toMatchObject({price:null,advance:0,notes:'Actual note',payment:{methods:['transfer']},revisions:{7:3}});
+  expect(Object.fromEntries(fetchMock.mock.calls[0][1].body)).toEqual({action:'triplan_next_destination',nonce:'normal',operation:'read',id:'7'});
+});
+test('invalid or unversioned records fail closed',()=>{
+  for(const value of [null,{},row({id:0}),row({version:''}),row({revisions:{}})])expect(()=>api.model(value)).toThrow();
+});
+test('publication capability and edition counts remain canonical, with missing counts unknown',()=>{
+  expect(api.model(row()).canPublish).toBe(false);expect(api.model(row()).editionCounts).toEqual({future:null,onSale:null,all:null});
+  expect(api.model(row({canPublish:true,editionCounts:{future:0,onSale:'2',all:15}}))).toMatchObject({canPublish:true,editionCounts:{future:0,onSale:2,all:15}});
+});
+test('presence uses dedicated nonce and JSON arrays and forwards keepalive',async()=>{
+  fetchMock.mockResolvedValue(response({records:{}}));await api.presence('poll',{ids:[7],renew:[7],token:'a-token'},{keepalive:true});
+  const request=fetchMock.mock.calls[0][1];expect(request.keepalive).toBe(true);expect(Object.fromEntries(request.body)).toMatchObject({nonce:'presence',ids:'[7]',renew:'[7]',operation:'poll'});
+});
+test('scoped save includes only target claim and patch, returning actual saved revision',async()=>{
+  fetchMock.mockResolvedValue(response({destination:row({version:'version-2',revisions:{7:4},shortTitle:'Changed'})}));
+  const saved=await api.saveSection(7,'identity',{shortTitle:'Changed'},{version:'version-1',claims:{7:{token:'valid-token',revision:3},9:{token:'other',revision:2}}});
+  const body=Object.fromEntries(fetchMock.mock.calls[0][1].body);expect(JSON.parse(body.patch)).toEqual({shortTitle:'Changed'});expect(JSON.parse(body._crm_presence)).toEqual({7:{token:'valid-token',revision:3}});expect(saved.revisions).toEqual({7:4});expect(body.version).toBe('version-1');
+});
+test('save cannot start without proof and never retries an ambiguous response',async()=>{
+  await expect(api.saveSection(7,'content',{notes:'x'},{version:'v'})).rejects.toThrow();expect(fetchMock).not.toHaveBeenCalled();
+  fetchMock.mockRejectedValue(Error('connection lost'));
+  await expect(api.saveSection(7,'content',{notes:'x'},{version:'v',claims:{7:{token:'a',revision:0}}})).rejects.toMatchObject({saved:true,uncertain:true});expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+test('accepted but incomplete write stays uncertain; stale and authorization errors retain status',async()=>{
+  const options={version:'v',claims:{7:{token:'a',revision:0}}};fetchMock.mockResolvedValueOnce(response({}));await expect(api.saveSection(7,'content',{notes:'x'},options)).rejects.toMatchObject({saved:true,uncertain:true});
+  fetchMock.mockResolvedValueOnce(response({message:'Changed',code:'record_presence_conflict'},409));await expect(api.saveSection(7,'content',{notes:'x'},options)).rejects.toMatchObject({status:409,code:'record_presence_conflict'});
+  fetchMock.mockResolvedValueOnce(response({message:'Denied'},403));await expect(api.destination(7)).rejects.toMatchObject({status:403,message:'Denied'});
+});
+test('environment boundary rejects an external API and aborted read is not a fake empty result',async()=>{
+  window.TriplanNextConfig.ajaxUrl='https://foreign.example/ajax';await expect(api.destination(7)).rejects.toThrow();expect(fetchMock).not.toHaveBeenCalled();
+  window.TriplanNextConfig.ajaxUrl='/wp-admin/admin-ajax.php';const error=Object.assign(Error('cancelled'),{name:'AbortError'});fetchMock.mockRejectedValue(error);await expect(api.destination(7)).rejects.toBe(error);
+});
+test('catalogue reads and usage are separate from guarded shared changes',async()=>{
+  fetchMock.mockResolvedValueOnce(response({catalogue:{version:'cat-1',departures:[]}}));expect(await api.catalogue(7)).toEqual({version:'cat-1',departures:[]});
+  fetchMock.mockResolvedValueOnce(response({count:2,items:[{id:8,title:'Other'}]}));expect((await api.catalogueUsage(7,'departures','Rabat')).count).toBe(2);
+  const input={kind:'departures',operation:'update',key:'Rabat',label:'Rabat centre',version:'cat-1'};
+  await expect(api.mutateCatalogue(7,input)).rejects.toThrow();expect(fetchMock).toHaveBeenCalledTimes(2);
+  fetchMock.mockResolvedValueOnce(response({catalogue:{version:'cat-2',revisions:{7:4}}}));expect(await api.mutateCatalogue(7,input,{claims:{7:{token:'claim',revision:3},8:{token:'foreign',revision:1}}})).toEqual({version:'cat-2',revisions:{7:4}});
+  const body=Object.fromEntries(fetchMock.mock.calls[2][1].body);expect(body.operation).toBe('catalogue_mutate');expect(JSON.parse(body.input)).toEqual(input);expect(JSON.parse(body._crm_presence)).toEqual({7:{token:'claim',revision:3}});
+});
+test('shared write ambiguity is not replayed; forbidden edits stay ordinary errors',async()=>{
+  const input={kind:'faq',operation:'create',question:'Q',answer:'A',version:'cat'},options={claims:{7:{token:'claim',revision:0}}};
+  fetchMock.mockResolvedValueOnce(response({message:'Read back required',uncertain:true},500));await expect(api.mutateCatalogue(7,input,options)).rejects.toMatchObject({uncertain:true,saved:true});
+  fetchMock.mockResolvedValueOnce(response({message:'Admin only'},403));await expect(api.mutateCatalogue(7,input,options)).rejects.toMatchObject({status:403});expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+test('accepted shared writes require a new revision receipt before another action is allowed',async()=>{
+  const options={claims:{7:{token:'claim',revision:2}}};
+  for(const catalogue of [undefined,{version:'v2'},{version:'v2',revisions:{7:2}}]){
+    fetchMock.mockResolvedValueOnce(response({catalogue}));await expect(api.mutateCatalogue(7,{kind:'faq',operation:'create'},options)).rejects.toMatchObject({saved:true,uncertain:true});
+  }
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});

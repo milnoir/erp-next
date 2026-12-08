@@ -1,0 +1,153 @@
+const fs=require('fs'),path=require('path');
+const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/'+name),'utf8');
+const source=read('dashboards.js'),copy=value=>JSON.parse(JSON.stringify(value)),tick=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
+let root,D,contexts,definitionRows,chart,motion,notice,observers,formatValue;
+const definition=(id,kind='metrics',controls=[],defaults={},options={})=>({id,title:id,kind,cols:6,rows:6,controls,defaults,options});
+const trend=()=>definition('leads_trend','chart',['range','destinations','granularity','type'],{start:'2026-11-01',end:'2026-11-23',destinations:[],granularity:'auto',type:'line'},{granularity:{auto:'Auto',day:'Jours'},type:{line:'Courbe',bar:'Histogramme'}});
+const context=page=>({page,today:'2026-11-23',timezone:'Africa/Casablanca',userId:42,definitions:copy(definitionRows),defaults:{layout:definitionRows.map(({id,cols,rows})=>({id,cols,rows})),filters:Object.fromEntries(definitionRows.map(row=>[row.id,copy(row.defaults)]))},preferences:{layout:definitionRows.map(({id,cols,rows})=>({id,cols,rows})),filters:Object.fromEntries(definitionRows.map(row=>[row.id,copy(row.defaults)]))},version:'v1',destinations:[{value:9001,label:'Test Atlas'},{value:9002,label:'Test Mer'}],years:[2026,2025,2024]});
+const payload=id=>id==='sales_product_statuses'?{kind:'pipeline',metrics:[],groups:[],rows:[{type:'group_trip',label:'Voyages de groupe',total:12,counts:{new:9,pending:3}}],statuses:[{key:'new',label:'Nouveaux',short:'Nouveaux'},{key:'pending',label:'En cours',short:'En cours'}],notices:[]}:id==='leads_trend'?{kind:'chart',metrics:[],groups:[],chart:{type:'line',labels:['Lundi','Mardi'],datasets:[{label:'Reçus',data:[4,6]},{label:'Départ',data:[1,3]}],format:'number',currency:null},notices:[]}:{kind:'metrics',metrics:[{key:'rate',label:'Taux',value:null,format:'percent'}],groups:[],notices:[]};
+const click=selector=>{const button=root.querySelector(selector);if(!button)throw Error('Missing '+selector);button.click();};
+const keyboard=(node,key)=>node.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+beforeAll(()=>{window.eval(read('vendor/segments.js'));window.matchMedia=()=>({matches:false,addEventListener(){}});window.eval(read('dashboard-charts.js'));formatValue=window.PrototypeDashboardCharts.format;});
+beforeEach(()=>{
+  delete window.jQuery;delete window.$;delete window.moment;
+  document.body.innerHTML='<section id="dashboards-page"></section>';root=document.querySelector('section');observers=[];
+  Object.defineProperty(document,'hidden',{configurable:true,value:false});
+  window.ResizeObserver=class{constructor(callback){this.callback=callback;this.nodes=[];observers.push(this);}observe(node){this.nodes.push(node);}disconnect(){}};
+  window.TriplanNextConfig={baseUrl:'/CRM/',allowedPages:['dashboard','dashboard-lead','dashboard-sales','dashboard-marketing'],user:{id:42}};
+  window.PrototypeSegments=window.TriplanSegments;window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.TriplanNextFormat={date:value=>value};
+  window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/js/admin/ui/dashboard-layout.js'),'utf8'));window.PrototypeDashboardLayout=window.TriplanDashboardLayout;
+  chart=window.PrototypeDashboardCharts={render:jest.fn(),clear:jest.fn(),format:formatValue};motion=window.PrototypeDashboardMotion={count:jest.fn(),enter:jest.fn(()=>()=>{})};
+  definitionRows=[trend(),definition('sales_product_statuses','pipeline'),definition('leads_loyalty_rate','metrics',['year'],{year:2026})];contexts={};notice=jest.fn();
+  D=window.TriplanNextDashboards={context:jest.fn(async page=>copy(contexts[page]||(contexts[page]=context(page)))),block:jest.fn(async(page,id)=>payload(id)),save:jest.fn(async(page,patch,version)=>{const current=contexts[page];if(version!==current.version)throw Object.assign(Error('Conflict'),{status:409});current.preferences={...current.preferences,...copy(patch)};current.version='v'+(Number(version.slice(1))+1);return {version:current.version,preferences:copy(current.preferences)};})};
+  window.CrmNextHooks.provide('dashboardData',D);window.eval(source);window.PrototypeDashboards.mount({notice,modal(title,html){const dialog=document.createElement('dialog');dialog.innerHTML=html;dialog.setAttribute('aria-label',title);document.body.append(dialog);dialog.showModal();}});
+});
+afterEach(async()=>{root?.querySelector('[data-dashboard-config=cancel]')?.click();await tick();window.PrototypeDashboards.deactivate();document.body.replaceChildren();delete window.PrototypeDashboards;delete window.TriplanNextDashboards;});
+const activate=async(page='lead')=>{await window.PrototypeDashboards.activate(page);await tick();};
+test.each(['overview','lead','sales','marketing'])('activates %s from live context and renders real-shaped pipeline, chart and unknown metric',async page=>{
+  await activate(page);expect(D.context).toHaveBeenCalledWith(page);expect(root.querySelectorAll('[data-dashboard-block]')).toHaveLength(3);
+  expect(chart.render).toHaveBeenCalledWith(expect.any(HTMLElement),expect.objectContaining({type:'line',labels:['Lundi','Mardi']}));
+  const pipeline=root.querySelector('[data-dashboard-block=sales_product_statuses]');expect(pipeline.textContent).toContain('Voyages de groupe');expect(pipeline.textContent).toContain('Nouveaux');expect(pipeline.textContent).toContain('9');
+  expect(root.querySelector('[data-dashboard-block=leads_loyalty_rate] .dashboard-metric strong').textContent).toBe('—');
+  expect(root.querySelector('[data-dashboard-data]')).toBeNull();
+});
+test('context loading immediately shows a noninteractive dashboard skeleton then replaces it with actual definitions',async()=>{
+  let finish;D.context.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));const pending=window.PrototypeDashboards.activate('overview');
+  expect(D.context).toHaveBeenCalledWith('overview');const placeholder=root.querySelector('.dashboard-page-skeleton');expect(placeholder.getAttribute('role')).toBe('status');expect(placeholder.querySelector('.dashboard-toolbar')).not.toBeNull();expect(placeholder.querySelectorAll('.dashboard-block')).toHaveLength(4);expect(placeholder.querySelector('button,input,select,a')).toBeNull();expect(placeholder.textContent.trim()).toBe('');expect(D.block).not.toHaveBeenCalled();
+  finish(context('overview'));await pending;await tick();expect(root.querySelector('.dashboard-page-skeleton')).toBeNull();expect(D.block).toHaveBeenCalledTimes(3);
+});
+test('failed context replaces the skeleton with an actionable error and retry',async()=>{
+  D.context.mockRejectedValueOnce(Error('Accès indisponible'));await activate();expect(root.querySelector('.dashboard-page-skeleton')).toBeNull();expect(root.querySelector('[role=alert]').textContent).toContain('Accès indisponible');click('[data-dashboard-retry-page]');await tick();expect(root.querySelectorAll('[data-dashboard-block]')).toHaveLength(3);
+});
+test('real datepicker retains the inline calendar, refuses incomplete ranges and applies the selected dates',async()=>{
+  for(const name of ['vendor/jquery.js','vendor/moment.js','vendor/daterangepicker.js'])window.eval(read(name));
+  await activate();click('[data-dashboard-filter=leads_trend]');const form=document.querySelector('.dashboard-filter-form'),dialog=form.closest('dialog'),input=form.querySelector('[name=range]'),picker=window.jQuery(input).data('daterangepicker');
+  const day=value=>[...picker.container[0].querySelectorAll('.drp-calendar.left td.available:not(.off)')].find(node=>node.textContent===String(value));
+  day(5).dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));expect(picker.endDate).toBeNull();form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();
+  expect(dialog.open).toBe(true);expect(input.getAttribute('aria-invalid')).toBe('true');expect(notice).toHaveBeenCalledWith('Choisissez une date de fin.');expect(D.save).not.toHaveBeenCalled();
+  day(8).dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));expect(picker.isShowing).toBe(true);expect(input.getAttribute('aria-invalid')).toBeNull();expect(input.value).toBe('2026-11-05 — 2026-11-08');
+  form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();expect(dialog.open).toBe(false);expect(D.save.mock.calls.at(-1)[1].filters.leads_trend).toEqual({...trend().defaults,start:'2026-11-05',end:'2026-11-08'});
+});
+test('inline filter rebuild restores the actual shared dropdown query, open state and focused trigger',async()=>{
+  const NativeObserver=window.MutationObserver;window.MutationObserver=class{observe(){}disconnect(){}};
+  try{
+    window.eval(read('vendor/reservation-dropdown.js'));window.eval(read('controls.js'));definitionRows[0].options.granularity={auto:'Auto',day:'Jours',week:'Semaines',month:'Mois',quarter:'Trimestres',year:'Années'};await activate();
+    const card=root.querySelector('[data-dashboard-block=leads_trend]');Object.defineProperty(card,'clientWidth',{configurable:true,value:720});observers.find(observer=>observer.nodes.includes(card)).callback([{target:card}]);
+    const host=card.querySelector('.dashboard-inline-filters');let select=host.querySelector('[name=granularity]'),choice=select.nextElementSibling,trigger=choice.querySelector('.dropdown-toggle');
+    trigger.focus();select.value='day';select.dispatchEvent(new Event('change',{bubbles:true}));await tick();select=host.querySelector('[name=granularity]');choice=select.nextElementSibling;expect(document.activeElement).toBe(choice.querySelector('.dropdown-toggle'));
+    choice.querySelector('.dropdown-toggle').click();const search=choice.querySelector('input[type=search]');search.value='Jour';search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();
+    select.value='auto';select.dispatchEvent(new Event('change',{bubbles:true}));await tick();const replacement=host.querySelector('[name=granularity]').nextElementSibling;expect(replacement.querySelector('.dropdown-toggle').getAttribute('aria-expanded')).toBe('true');expect(replacement.querySelector('input[type=search]').value).toBe('Jour');expect(document.activeElement).toBe(replacement.querySelector('input[type=search]'));
+  }finally{window.PrototypeControls.release(document.body);window.MutationObserver=NativeObserver;}
+});
+test('layout edits are drafts; keyboard reorder and quarter widths save once and neighbour heights stay independent',async()=>{
+  await activate();click('[data-dashboard-config=start]');
+  const first=root.querySelector('[data-dashboard-block=leads_trend]'),second=root.querySelector('[data-dashboard-block=sales_product_statuses]');
+  keyboard(first.querySelector('[data-drag-block]'),'End');expect(root.querySelector('.dashboard-grid').lastElementChild).toBe(first);expect(D.save).not.toHaveBeenCalled();
+  const resize=second.querySelector('[data-resize=e]');for(let i=0;i<3;i++)keyboard(resize,'ArrowLeft');expect(second.style.getPropertyValue('--block-cols')).toBe('3');
+  keyboard(second.querySelector('[data-resize=s]'),'ArrowDown');const neighbor=root.querySelector('[data-dashboard-block=leads_loyalty_rate]');expect(second.style.getPropertyValue('--block-rows')).toBe('7');expect(neighbor.style.getPropertyValue('--block-rows')).toBe('6');
+  expect(window.PrototypeDashboards.deactivate()).toBe(false);click('[data-dashboard-config=save]');await tick();
+  expect(D.save).toHaveBeenCalledTimes(1);expect(D.save.mock.calls[0][1].layout[0]).toEqual({id:'sales_product_statuses',cols:3,rows:7});expect(window.PrototypeDashboards.isEditing()).toBe(false);expect(notice).toHaveBeenCalledWith('Disposition enregistrée');
+});
+test('cancel restores the saved layout and leaves no preference mutation',async()=>{
+  await activate();click('[data-dashboard-config=start]');keyboard(root.querySelector('[data-dashboard-block=leads_trend] [data-drag-block]'),'End');click('[data-dashboard-config=cancel]');
+  expect(root.querySelector('.dashboard-grid').firstElementChild.dataset.dashboardBlock).toBe('leads_trend');expect(D.save).not.toHaveBeenCalled();expect(window.PrototypeDashboards.isEditing()).toBe(false);
+});
+test('desktop and mobile configurations keep separate drafts, save together and cancel together',async()=>{
+  await activate();expect(root.querySelector('.dashboard-device-switch').hidden).toBe(true);click('[data-dashboard-config=start]');expect(root.querySelector('.dashboard-device-switch').hidden).toBe(false);
+  const first=root.querySelector('[data-dashboard-block=leads_trend]');keyboard(first.querySelector('[data-drag-block]'),'End');
+  click('.dashboard-device-switch [data-segment-value=mobile]');expect(root.dataset.dashboardDevice).toBe('mobile');expect(root.querySelector('.dashboard-grid').firstElementChild).toBe(first);
+  keyboard(first.querySelector('[data-drag-block]'),'ArrowDown');const mobileOrder=[...root.querySelector('.dashboard-grid').children].map(node=>node.dataset.dashboardBlock);
+  click('.dashboard-device-switch [data-segment-value=desktop]');expect(root.querySelector('.dashboard-grid').lastElementChild).toBe(first);expect(D.save).not.toHaveBeenCalled();
+  click('[data-dashboard-config=save]');await tick();const patch=D.save.mock.calls.at(-1)[1];expect(patch.layout.at(-1).id).toBe('leads_trend');expect(patch.mobileLayout.map(row=>row.id)).toEqual(mobileOrder);expect(patch.mobileLayout.every(row=>row.cols===12)).toBe(true);expect(root.querySelector('.dashboard-device-switch').hidden).toBe(true);
+  click('[data-dashboard-config=start]');click('.dashboard-device-switch [data-segment-value=mobile]');keyboard(first.querySelector('[data-drag-block]'),'Home');click('[data-dashboard-config=cancel]');click('[data-dashboard-config=start]');click('.dashboard-device-switch [data-segment-value=mobile]');expect([...root.querySelector('.dashboard-grid').children].map(node=>node.dataset.dashboardBlock)).toEqual(mobileOrder);expect(D.save).toHaveBeenCalledTimes(1);
+});
+test('wide headers replace the filter icon with the complete filter controls and narrow headers restore it',async()=>{
+  await activate();const card=root.querySelector('[data-dashboard-block=leads_trend]'),button=card.querySelector('[data-dashboard-filter]'),host=card.querySelector('.dashboard-inline-filters'),observer=observers.find(item=>item.nodes.includes(card));let width=720;Object.defineProperty(card,'clientWidth',{configurable:true,get:()=>width});observer.callback([{target:card}]);
+  expect(button.hidden).toBe(true);expect(host.hidden).toBe(false);expect(host.closest('header')).not.toBeNull();expect(host.querySelector('[name=destinations]')).not.toBeNull();expect(host.querySelector('[name=range]')).not.toBeNull();
+  width=300;observer.callback([{target:card}]);expect(button.hidden).toBe(false);expect(host.hidden).toBe(true);expect(host.childElementCount).toBe(0);
+});
+test('intrinsic content growth raises the rendered minimum without changing saved dimensions',async()=>{
+  await activate();const card=root.querySelector('[data-dashboard-block=leads_loyalty_rate]'),metrics=card.querySelector('.dashboard-metrics'),observer=observers.find(item=>item.nodes.includes(metrics));
+  expect(observer).toBeDefined();Object.defineProperty(metrics,'offsetHeight',{configurable:true,value:1000});Object.defineProperty(card.querySelector('header'),'offsetHeight',{configurable:true,value:40});
+  let frame;const raf=jest.spyOn(window,'requestAnimationFrame').mockImplementation(callback=>{frame=callback;return 1;});try{observer.callback([{target:metrics}]);frame();}finally{raf.mockRestore();}
+  expect(card.style.getPropertyValue('--block-rows')).toBe('30');click('[data-dashboard-config=start]');click('[data-dashboard-config=save]');await tick();expect(D.save.mock.calls.at(-1)[1].layout.find(row=>row.id==='leads_loyalty_rate').rows).toBe(6);
+});
+test('modal dropdowns normalize year and destination numeric filters before saving and reading',async()=>{
+  await activate();click('[data-dashboard-filter=leads_loyalty_rate]');let form=document.querySelector('.dashboard-filter-form'),select=form.querySelector('[name=year]');select.value='2025';select.dispatchEvent(new Event('change',{bubbles:true}));form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();
+  expect(D.block).toHaveBeenLastCalledWith('lead','leads_loyalty_rate',{year:2025},expect.any(Object));expect(D.save.mock.calls.at(-1)[1].filters.leads_loyalty_rate.year).toBe(2025);
+  document.querySelectorAll('dialog').forEach(node=>node.remove());click('[data-dashboard-filter=leads_trend]');form=document.querySelector('.dashboard-filter-form');select=form.querySelector('[name=destinations]');select.options[0].selected=true;select.dispatchEvent(new Event('change',{bubbles:true}));form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();
+  expect(D.block.mock.calls.at(-1)[2].destinations).toEqual([9001]);expect(D.save.mock.calls.at(-1)[1].filters.leads_trend.destinations).toEqual([9001]);
+});
+test('shared dropdown internal checkbox events never become dashboard filters',async()=>{
+  await activate();click('[data-dashboard-filter=leads_trend]');const form=document.querySelector('.dashboard-filter-form'),select=form.querySelector('[name=destinations]');
+  // The reusable choice control emits its own checkbox change before notifying
+  // the original select. Only that canonical select belongs to this form API.
+  const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.name='crm-choice-generated-21';checkbox.value='9002';checkbox.checked=true;form.querySelector('.field-grid').append(checkbox);checkbox.dispatchEvent(new Event('change',{bubbles:true}));
+  select.options[1].selected=true;select.dispatchEvent(new Event('change',{bubbles:true}));form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();
+  const filters=D.save.mock.calls.at(-1)[1].filters.leads_trend;expect(filters).toEqual({...trend().defaults,destinations:[9002]});expect(D.block.mock.calls.at(-1)[2]).toEqual(filters);
+  document.querySelectorAll('dialog').forEach(node=>node.remove());const card=root.querySelector('[data-dashboard-block=leads_trend]');Object.defineProperty(card,'clientWidth',{configurable:true,value:720});observers.find(observer=>observer.nodes.includes(card)).callback([{target:card}]);
+  const inline=card.querySelector('.dashboard-inline-filters'),internal=document.createElement('input');internal.type='checkbox';internal.name='crm-choice-generated-22';inline.append(internal);const writes=D.save.mock.calls.length,reads=D.block.mock.calls.length;
+  internal.dispatchEvent(new Event('change',{bubbles:true}));await tick();expect(D.save).toHaveBeenCalledTimes(writes);expect(D.block).toHaveBeenCalledTimes(reads);
+  const granularity=inline.querySelector('[name=granularity]');granularity.value='day';granularity.dispatchEvent(new Event('change',{bubbles:true}));await tick();expect(D.save.mock.calls.at(-1)[1].filters.leads_trend).toEqual({...trend().defaults,destinations:[9002],granularity:'day'});
+});
+test('filter writes serialize versions and latest block response wins',async()=>{
+  await activate();const pending=[];D.block.mockImplementation((page,id,filters,options)=>new Promise(resolve=>pending.push({resolve,filters,options})));let finishSave;const actualSave=D.save.getMockImplementation();D.save.mockImplementationOnce((...args)=>new Promise(resolve=>{finishSave=async()=>resolve(await actualSave(...args));}));
+  click('[data-dashboard-block=leads_trend] [data-segment-value=bar]');await tick();click('[data-dashboard-block=leads_trend] [data-segment-value=line]');await tick();expect(D.save).toHaveBeenCalledTimes(1);expect(pending[0].options.signal.aborted).toBe(true);
+  pending[1].resolve({...payload('leads_trend'),chart:{...payload('leads_trend').chart,labels:['Newest']}});await tick();pending[0].resolve({...payload('leads_trend'),chart:{...payload('leads_trend').chart,labels:['Old']}});await tick();expect(chart.render.mock.calls.at(-1)[1].labels).toEqual(['Newest']);
+  await finishSave();await tick();expect(D.save).toHaveBeenCalledTimes(2);expect(D.save.mock.calls[1][2]).toBe('v2');
+});
+test('unconfirmed layout save retains draft and cannot repeat until explicit preference reconciliation',async()=>{
+  await activate();click('[data-dashboard-config=start]');keyboard(root.querySelector('[data-dashboard-block=leads_trend] [data-drag-block]'),'End');D.save.mockRejectedValueOnce(Object.assign(Error('Résultat non confirmé'),{uncertain:true}));click('[data-dashboard-config=save]');await tick();
+  expect(root.querySelector('.dashboard-grid').lastElementChild.dataset.dashboardBlock).toBe('leads_trend');expect(window.PrototypeDashboards.isEditing()).toBe(true);expect(root.querySelector('[data-dashboard-config=save]').disabled).toBe(true);expect(notice).not.toHaveBeenCalledWith('Disposition enregistrée');
+  click('[data-dashboard-config=save]');await tick();expect(D.save).toHaveBeenCalledTimes(1);contexts.lead.version='v8';click('[data-dashboard-reconcile]');await tick();expect(root.querySelector('[data-dashboard-config=save]').disabled).toBe(false);expect(root.querySelector('.dashboard-grid').lastElementChild.dataset.dashboardBlock).toBe('leads_trend');click('[data-dashboard-config=save]');await tick();expect(D.save.mock.calls.at(-1)[2]).toBe('v8');
+});
+test('failed filter persistence reconciles displayed values to canonical filters while retaining only the active layout draft',async()=>{
+  await activate();D.save.mockRejectedValueOnce(Object.assign(Error('Conflit de préférences'),{status:409}));
+  click('[data-dashboard-filter=leads_loyalty_rate]');const form=document.querySelector('.dashboard-filter-form'),year=form.querySelector('[name=year]');year.value='2025';year.dispatchEvent(new Event('change',{bubbles:true}));form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();
+  expect(root.querySelector('[data-dashboard-block=leads_loyalty_rate] [data-dashboard-period]').textContent).toBe('2025');
+  click('[data-dashboard-config=start]');keyboard(root.querySelector('[data-dashboard-block=leads_trend] [data-drag-block]'),'End');const draftOrder=[...root.querySelector('.dashboard-grid').children].map(node=>node.dataset.dashboardBlock);
+  contexts.lead.preferences.filters.leads_loyalty_rate={year:2024};contexts.lead.version='v9';const savedLayout=[contexts.lead.preferences.layout[2],contexts.lead.preferences.layout[0],contexts.lead.preferences.layout[1]];contexts.lead.preferences.layout=savedLayout;
+  click('[data-dashboard-reconcile]');await tick();
+  expect(root.querySelector('[data-dashboard-block=leads_loyalty_rate] [data-dashboard-period]').textContent).toBe('2024');
+  expect(D.block.mock.calls.at(-1)[2]).toEqual({year:2024});expect(D.save).toHaveBeenCalledTimes(1);
+  expect(root.querySelector('[data-dashboard-preference-error]').hidden).toBe(true);expect([...root.querySelector('.dashboard-grid').children].map(node=>node.dataset.dashboardBlock)).toEqual(draftOrder);
+  click('[data-dashboard-config=cancel]');expect([...root.querySelector('.dashboard-grid').children].map(node=>node.dataset.dashboardBlock)).toEqual(savedLayout.map(row=>row.id));
+});
+test('accessible chart values and metric values retain currency precision and unknown data',async()=>{
+  const actual=D.block.getMockImplementation();D.block.mockImplementation(async(page,id,...args)=>id==='leads_trend'?{...payload(id),chart:{...payload(id).chart,format:'money',currency:'EUR',datasets:[{label:'Coût / lead',data:[5.25,null]}]}}:id==='leads_loyalty_rate'?{kind:'metrics',groups:[],metrics:[{label:'Coût',value:0.05,format:'money',currency:'EUR'}]}:actual(page,id,...args));
+  await activate();expect(root.querySelector('[data-dashboard-block=leads_loyalty_rate] .dashboard-metric strong').textContent).toBe('0,05 EUR');
+  const rows=[...root.querySelectorAll('#dashboard-values-leads_trend tbody tr')];expect(rows[0].cells[1].textContent).toBe('5,25 EUR');expect(rows[1].cells[1].textContent).toBe('—');
+});
+test('quiet heartbeat preserves unchanged chart DOM and skips while editing or a dialog is open',async()=>{
+  await activate();const node=root.querySelector('.dashboard-chart'),renders=chart.render.mock.calls.length,counts=motion.count.mock.calls.length,initial=D.block.mock.calls.length;
+  await window.PrototypeDashboards.heartbeat();await tick();expect(D.block.mock.calls.length).toBe(initial+3);expect(root.querySelector('.dashboard-chart')).toBe(node);expect(chart.render).toHaveBeenCalledTimes(renders);expect(motion.count).toHaveBeenCalledTimes(counts);
+  click('[data-dashboard-config=start]');await window.PrototypeDashboards.heartbeat();expect(D.block.mock.calls.length).toBe(initial+3);click('[data-dashboard-config=cancel]');click('[data-dashboard-filter=leads_trend]');await window.PrototypeDashboards.heartbeat();expect(D.block.mock.calls.length).toBe(initial+3);
+});
+test('page switch rejects stale context and block requests without flashing another dashboard',async()=>{
+  let finish;D.context.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));const first=window.PrototypeDashboards.activate('lead');await window.PrototypeDashboards.activate('sales');await tick();finish({...context('lead'),definitions:[definition('old','metrics')]});await first;await tick();expect(root.getAttribute('aria-label')).toBe('Ventes');expect(root.querySelector('[data-dashboard-block=old]')).toBeNull();
+  const pending=[];D.block.mockImplementation((page,id,filters,options)=>new Promise(resolve=>pending.push({resolve,options})));click('[data-dashboard-block=leads_trend] [data-segment-value=bar]');await tick();expect(window.PrototypeDashboards.deactivate()).toBe(true);expect(pending[0].options.signal.aborted).toBe(true);pending[0].resolve(payload('leads_trend'));await tick();expect(root.hidden).toBe(true);
+});
+test('one failed block has a scoped retry and does not prevent other blocks rendering',async()=>{
+  const actual=D.block.getMockImplementation();D.block.mockImplementation(async(...args)=>{if(args[1]==='leads_trend')throw Error('Analytique indisponible');return actual(...args);});await activate();
+  expect(root.querySelector('[data-dashboard-block=leads_trend] [role=alert]').textContent).toContain('Analytique indisponible');expect(root.querySelector('[data-dashboard-block=leads_loyalty_rate] .dashboard-metric')).not.toBeNull();D.block.mockImplementation(actual);click('[data-dashboard-retry=leads_trend]');await tick();expect(root.querySelector('[data-dashboard-block=leads_trend] .dashboard-chart')).not.toBeNull();
+});
