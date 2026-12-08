@@ -12,7 +12,7 @@ final class RecordActions
             'lead'=>['Leads',['email'=>'Envoyer un email','whatsapp'=>'Envoyer un WhatsApp','sheet'=>'Récupérer la ligne Google Sheets','revisions'=>'Consulter les révisions','trash'=>'Mettre à la corbeille','restore'=>'Restaurer']],
             'contact'=>['Contacts',['revisions'=>'Consulter les révisions','trash'=>'Mettre à la corbeille','restore'=>'Restaurer']],
             'edition'=>['Éditions',['trash'=>'Mettre à la corbeille','restore'=>'Restaurer']],
-            'destination'=>['Destinations',['trash'=>'Mettre à la corbeille']],
+            'destination'=>['Destinations',['trash'=>'Mettre à la corbeille','restore'=>'Restaurer']],
             'activity'=>['Activités',['trash'=>'Mettre à la corbeille']],
             'provider'=>['Prestataires',['trash'=>'Mettre à la corbeille']],
             'evaluation'=>['Évaluations',['revisions'=>'Consulter les révisions','edit'=>'Modifier une évaluation']],
@@ -31,6 +31,7 @@ final class RecordActions
         if($action==='queue_lead_trash_job'&&in_array($operation,['trash','restore'],true))return 'lead.'.$operation;
         if($action==='crm_trash_catalogue'&&is_string($input['kind']??null)&&in_array(sanitize_key($input['kind']),['destination','activity'],true))return sanitize_key($input['kind']).'.trash';
         if($action==='triplan_next_edition'&&in_array($operation,['trash','restore'],true))return 'edition.'.$operation;
+        if($action==='triplan_next_destination'&&$operation==='restore')return 'destination.restore';
         if($action==='triplan_next_evaluations'&&$operation==='save')return 'evaluation.edit';
         if($action==='retry_crm_user_task'){
             $task=\TriplanCRM\Services\Tasks\TaskStore::get(get_current_user_id(),absint(is_scalar($input['task_id']??null)?$input['task_id']:0));

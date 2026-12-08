@@ -499,7 +499,9 @@ control visibility. Source configuration stays server-side; successful copies
 open automatically in the existing record workspace. See [duplication contract](CRM-CREATION.md#duplicate-saved-objects-2026-10-14).
 In CRM Next, « Renvoyer l’évaluation équipe », « Dupliquer » and « Annuler l’édition » sit in the edition record's
 « Autres actions », and the rooming board is the record's « Rooming » section (#642); see
-[CRM-NEXT-EDITION-ACTIONS.md](CRM-NEXT-EDITION-ACTIONS.md).
+[CRM-NEXT-EDITION-ACTIONS.md](CRM-NEXT-EDITION-ACTIONS.md). A destination record's « Autres actions » offers
+« Dupliquer » and, in the trash, « Restaurer »; the destinations list has « Corbeille » and the « Visibilité » selection
+action (#644); see [CRM-NEXT-DESTINATION-ACTIONS.md](CRM-NEXT-DESTINATION-ACTIONS.md).
 
 Saved desktop navigation joins the 44 px primary rail and navy secondary menu into
 one sidebar, with 15 px rail icons, 12 px secondary icons and 30 px rows.

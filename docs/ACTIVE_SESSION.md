@@ -3,6 +3,14 @@
 Short note on where ERP Next stands, for the next session. Update it at the end of each working
 session; history belongs in Git and ROADMAP.md, not here.
 
+## 2026-12-08: DEC’ART kickoff sync
+
+- The DEC’ART kickoff requested the sync, with its commit and push already authorized in the owner’s chat. Synced the inspected Triplan `origin/develop` snapshot `9a4593f` (19 mirror files).
+- Reviewed the only stale derived file, `kit/docs/ACTIVE_SESSION.md`: the source adds Triplan destination, email-delivery and field-operation handoffs. None belongs in a generic new-project handoff; the kit text stays unchanged and is marked reconciled.
+- No module status or shared runtime file changes in this sync. DEC’ART’s separately generated candidate uses core, menus, comments, rich editor, media, users, personal pages and dashboards; Contacts and Calendar remain unavailable.
+- DEC’ART’s existing project files require reconciliation under the kickoff guide. Its current repository and WordPress environments are not replaced by this ERP Next sync.
+- Checks passed: `npm run check` (139 links, 40 documents, 7 scripts, 12 catalog modules), `sync-from-triplan.mjs --check --offline --ref 9a4593f`, and `git diff --check`. The check is pinned to the remote snapshot fetched for this kickoff; it does not claim that Triplan stops evolving afterward. No kit runtime change requires another starter regression run.
+
 ## 2026-12-08: phase 5 done
 
 ### Done
@@ -31,7 +39,7 @@ session; history belongs in Git and ROADMAP.md, not here.
 - `kit/docs/TECHNICAL.md` and `kit/docs/ACTIVE_SESSION.md` reconciled. README, ROADMAP,
   `docs/BACKEND.md`, ADOPTING, the kickoff skill, AGENTS and `modules.json` updated.
 - Not tried in a real WordPress: the owner installs and checks it in the projects.
-- Local commits wait for the owner's OK to push.
+- Phase 5 is published at ERP Next `fa9840b`; the subsequent DEC’ART kickoff sync is tracked above.
 
 ### Open points for Triplan (ROADMAP, "Risks and open points")
 

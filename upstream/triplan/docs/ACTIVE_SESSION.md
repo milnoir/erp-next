@@ -1,3 +1,34 @@
+# Destination actions in the new CRM (v2) — #644 — 2026-12-08
+
+- Issue #644 (`v2 — 2027`, Parité v2): restore, duplicate, PDF export, provider applicability and bulk visibility
+  for destinations in CRM Next. Branch `feature/644-crm-next-destination-actions-20261208` from `develop`; PR to
+  `develop` only. The card stays « En cours » until the last part.
+- Part 1, restore, duplicate and bulk visibility: « Dupliquer » and « Restaurer » in the record's « Autres actions »,
+  the « Corbeille » filter and « Visibilité » in the list selection. New `operation=restore` in `CrmNextDestinations`
+  (lease, version, the status recorded at trash time) and role action key `destination.restore`. Duplicate uses the
+  unchanged `triplan_create_object`; bulk visibility saves each destination's publication under its lease. See
+  [CRM-NEXT-DESTINATION-ACTIONS.md](CRM-NEXT-DESTINATION-ACTIONS.md) and the
+  [release note](releases/2026-12-08-crm-next-destination-actions.md).
+- Staging checks use test destinations only (« Test — » or a copy made for the check), trashed afterwards.
+- Next: part 2, PDF export; part 3, provider applicability over the unchanged `triplan_prestataire_applicability`.
+
+# Email delivery through Amazon SES, slice 1 (v2) — #971 — 2026-12-08
+
+- Owner decision in chat (2026-12-08): « our system + Amazon SES ». Triplan keeps campaigns, lists, consents
+  and tracking. SES only delivers, behind a switchable provider. Branch `feature/971-ses-delivery-20261208` from
+  `develop`; PR to `develop` only.
+- `TriplanCRM\Messaging\Email\EmailRouting` routes every `wp_mail()`:
+  - the site's server by default (no change until configured), or Amazon SES over SMTP;
+  - two streams (automatic, marketing) with their own senders and configuration sets;
+  - a fallback to the site's server for automatic messages only;
+  - marketing refused at the pipe when the module is off, stopped, or without SES;
+  - health lines on the card.
+- Card « Service d’envoi des emails » in Réglages marketing, for administrators. See
+  [MARKETING.md](MARKETING.md#email-delivery-service-971).
+- Owner's part: the AWS account, SES production access for production, the DNS for #972, and the CNDP check.
+  Staging stays in the SES sandbox.
+- Next slice: SES events (SNS) with the email journal (#962).
+
 # CRM Next record lifecycle in the shared core (v2) — #1094 — 2026-12-08
 
 - ERP Next phase 5 (owner's decision 2026-12-08). Branch `feature/1094-crm-next-lifecycle-core-20261208` from
@@ -51,7 +82,7 @@
   [sender contract](MARKETING.md#contract-for-every-marketing-sender).
 - Email service for #971: the owner asked about building our own. Answer given in chat: keep campaigns, lists,
   consents and tracking in Triplan, and deliver through a switchable provider (Amazon SES recommended).
-  To be decided with the owner before #971.
+  Decided 2026-12-08: Amazon SES (see the #971 entry).
 
 # CRM Next dashboards module in the shared core (v2) — #1095 — 2026-12-08
 
@@ -103,6 +134,10 @@
   [field-module.md](field-module.md#field-mode-v2-2026-12-08-staging-only), the
   [release note](releases/2026-12-08-field-mode-v2.md) and shared-context branch
   `docs/field-mode-v2-20261208` (mobile acknowledgment pending). Test trip on staging: edition 208269.
+- On staging since PR #1107 (8 December), checked with real data (money in a rolled-back transaction, screens
+  at four widths). Follow-ups: an age under 1 (a booking-form default) is no longer shown; the field module
+  writes its repeaters and groups by ACF key, so a destination's own `activites` field read earlier in a
+  request can no longer turn a traveller's first activity into junk.
 
 # Field mode for a trip in « Terrain » (v2) — #1056–#1063 — 2026-12-07
 

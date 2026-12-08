@@ -1,6 +1,7 @@
-/* « Marketing › Réglages » (#959): the module's general switch (off by default) and the emergency stop of every
-   marketing send, over triplan_marketing_settings (MarketingGate). The server decides each right and answers with
-   the saved state: nothing shows as changed before it confirms. Automatic messages never depend on this page. */
+/* « Marketing › Réglages marketing »: the module's general switch (off by default) and the emergency stop of every
+   marketing send (#959, MarketingGate), then, for administrators, the email delivery service (#971, EmailRouting):
+   the site's own server or Amazon SES, with one sender per stream. All over triplan_marketing_settings. The server
+   decides each right and answers with the saved state: nothing shows as changed before it confirms. */
 (() => {
   'use strict';
   const ACTION = 'triplan_marketing_settings';
@@ -9,12 +10,12 @@
   const when = value => { const date = new Date(value); return value && !Number.isNaN(date.getTime()) ? date.toLocaleString('fr-FR', {dateStyle:'medium', timeStyle:'short'}) : ''; };
   const trace = (prefix, at, name) => { const time = when(at); return time ? prefix+' le '+time+(name ? ' par '+name : '') : ''; };
 
-  async function call(operation, signal) {
+  async function call(operation, signal, fields = {}) {
     const config = window.TriplanNextConfig || {}, url = new URL(config.ajaxUrl || '', location.href);
     if (!config.ajaxUrl || !config.nonce || url.origin !== location.origin) throw Error('Session indisponible. Reconnectez-vous.');
     let response, result;
     try {
-      response = await fetch(url.href, {method:'POST', credentials:'same-origin', cache:'no-store', signal, body:new URLSearchParams({action:ACTION, nonce:config.nonce, operation})});
+      response = await fetch(url.href, {method:'POST', credentials:'same-origin', cache:'no-store', signal, body:new URLSearchParams({...fields, action:ACTION, nonce:config.nonce, operation})});
       result = await response.json();
     } catch (error) {
       if (error.name === 'AbortError') throw error;
@@ -28,20 +29,33 @@
     return {enabled:data.enabled === true, paused:data.paused === true, sending:data.sending === true,
       enabledAt:String(data.enabled_at || ''), enabledBy:String(data.enabled_by || ''),
       pausedAt:String(data.paused_at || ''), pausedBy:String(data.paused_by || ''),
-      canManage:data.can_manage === true, canStop:data.can_stop === true};
+      canManage:data.can_manage === true, canStop:data.can_stop === true, canConfigureDelivery:data.can_configure_delivery === true};
   }
+
+  const STREAMS = [['transactional', 'Messages automatiques', 'Confirmations, paiements, rappels et évaluations.'], ['marketing', 'Marketing', 'Campagnes et newsletter, depuis un autre sous-domaine.']];
+  const FIELDS = [['from_email', 'Adresse d’expédition', 'email'], ['from_name', 'Nom affiché', 'text'], ['reply_to', 'Adresse de réponse', 'email'], ['configuration_set', 'Configuration set SES', 'text']];
+  const BLOCKED = {marketing_stopped:'envois marketing désactivés ou arrêtés', marketing_without_ses:'Amazon SES n’est pas configuré'};
+  const VIA = {
+    ses:() => 'Test envoyé par Amazon SES à votre adresse.',
+    site:() => 'Test envoyé par le serveur actuel du site.',
+    fallback:error => 'Amazon SES a refusé le test'+(error ? ' ('+error+')' : '')+' ; il est parti par le serveur actuel.',
+    blocked:error => 'Test bloqué : '+(BLOCKED[error] || error)+'.',
+    failed:error => 'Échec de l’envoi'+(error ? ' : '+error : '')+'.',
+  };
 
   function mount(host, options = {}) {
     const notice = options.notice || (() => {});
     const confirm = options.confirm || (spec => window.CrmConfirm.open(spec));
     const request = options.request || call;
     const events = new AbortController(), signal = events.signal;
-    let state = null, busy = '', error = '';
+    let state = null, busy = '', error = '', delivery = null, deliveryBusy = '', deliveryError = '', deliveryResult = '';
 
-    host.innerHTML = '<div class="marketing-settings-page"><div class="marketing-settings" aria-busy="true">'
+    // Two parts: the delivery form is never redrawn by the switch or the stop, so a draft survives them.
+    host.innerHTML = '<div class="marketing-settings-page"><div class="marketing-settings" aria-busy="true"><div class="marketing-settings-part" data-part="module">'
       +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>'
-      +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></div></div>';
-    const root = host.querySelector('.marketing-settings');
+      +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></div>'
+      +'<div class="marketing-settings-part" data-part="delivery"></div></div></div>';
+    const page = host.querySelector('.marketing-settings'), root = page.querySelector('[data-part="module"]'), deliveryRoot = page.querySelector('[data-part="delivery"]');
 
     function status() {
       if (state.paused) return '<span class="badge is-danger">'+icon('circle-stop')+'Envois arrêtés</span>';
@@ -57,7 +71,7 @@
         : '<button type="button" class="button is-danger" data-marketing="pause"'+(busy || !state.canStop ? ' disabled' : '')+'>'+icon('circle-stop')+'<span>'+(busy === 'pause' ? 'Arrêt…' : 'Arrêter tous les envois')+'</span></button>';
       const stopNote = state.paused && !state.canManage ? 'Seule une personne qui gère les réglages marketing peut reprendre les envois.'
         : !state.paused && !state.canStop ? 'Réservé aux personnes qui envoient les campagnes ou gèrent les réglages marketing.' : '';
-      root.removeAttribute('aria-busy');
+      page.removeAttribute('aria-busy');
       // The shell header already shows the page title (h1): this line only says whether marketing messages leave.
       root.innerHTML = '<div class="marketing-settings-head" role="status">'+status()+'</div>'
         +(error ? '<p class="marketing-settings-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(error)+'</span></p>' : '')
@@ -104,11 +118,107 @@
     host.addEventListener('click', event => {
       const button = event.target.closest('button[data-marketing]');
       if (button && !button.disabled) void run(button.dataset.marketing);
+      if (event.target.closest('[data-delivery-test]:not(:disabled)')) void testDelivery();
+      if (event.target.closest('[data-delivery-retry]')) void loadDelivery();
     }, {signal});
+    host.addEventListener('submit', event => {
+      if (!event.target.closest('[data-delivery-form]')) return;
+      event.preventDefault();
+      void saveDelivery();
+    }, {signal});
+
+    /* Email delivery service (#971), administrators only. */
+    function deliveryHealth() {
+      const health = delivery.health || {}, lines = [], count = Number(health.fallback_count) || 0;
+      if (delivery.provider !== 'ses' || !delivery.ready) lines.push('Les emails partent par le serveur actuel du site.');
+      else if (health.ses_ok_at) lines.push('Dernier envoi par Amazon SES le '+when(health.ses_ok_at)+'.');
+      if (health.ses_failed_at) lines.push('Dernière panne d’Amazon SES le '+when(health.ses_failed_at)+(health.ses_error ? ' : '+health.ses_error : '')+'.');
+      if (count > 0) lines.push(count.toLocaleString('fr-FR')+' envoi'+(count > 1 ? 's' : '')+' de secours par le serveur actuel, le dernier le '+when(health.fallback_at)+'.');
+      if (health.blocked_at) lines.push('Dernier email marketing bloqué le '+when(health.blocked_at)+' ('+(BLOCKED[health.blocked_reason] || health.blocked_reason)+').');
+      return lines.map(line => '<p class="marketing-settings-meta">'+esc(line)+'</p>').join('');
+    }
+    // Redraws keep what is typed (draft): a test or a refused save never wipes the form.
+    function renderDelivery(draft = null) {
+      if (!delivery) {
+        deliveryRoot.innerHTML = deliveryError ? '<section class="card marketing-settings-card" aria-labelledby="marketing-delivery-title"><div class="marketing-settings-text"><h3 id="marketing-delivery-title">Service d’envoi des emails</h3>'
+          +'<p class="marketing-settings-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(deliveryError)+'</span></p></div>'
+          +'<button type="button" class="button" data-delivery-retry>'+icon('rotate-right')+'<span>Réessayer</span></button></section>' : '';
+        return;
+      }
+      const lock = deliveryBusy ? ' disabled' : '';
+      const option = (value, label, current) => '<option value="'+esc(value)+'"'+(value === current ? ' selected' : '')+'>'+esc(label)+'</option>';
+      const streams = STREAMS.map(([key, label, hint]) => '<fieldset class="marketing-delivery-group"><legend>'+esc(label)+'</legend><p class="marketing-settings-meta">'+esc(hint)+'</p><div class="marketing-delivery-fields">'
+        +FIELDS.map(([field, name, type]) => '<label class="field">'+esc(name)+'<input type="'+type+'" name="'+key+'.'+field+'" value="'+esc(delivery.streams?.[key]?.[field] || '')+'" autocomplete="off"'+lock+'></label>').join('')
+        +'</div></fieldset>').join('');
+      deliveryRoot.innerHTML = '<section class="card marketing-settings-card marketing-delivery" aria-labelledby="marketing-delivery-title"><div class="marketing-settings-text">'
+        +'<h3 id="marketing-delivery-title">Service d’envoi des emails</h3>'
+        +'<p>Tous les emails du site passent par ce service. Le marketing ne part que par Amazon SES, depuis son propre sous-domaine.</p>'+deliveryHealth()+'</div>'
+        +(deliveryError ? '<p class="marketing-settings-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(deliveryError)+'</span></p>' : '')
+        +'<form class="marketing-delivery-form" data-delivery-form novalidate><fieldset class="marketing-delivery-group"><legend>Service</legend><div class="marketing-delivery-fields">'
+        +'<label class="field">Envoi par<select name="provider"'+lock+'>'+option('site', 'Serveur actuel du site', delivery.provider)+option('ses', 'Amazon SES', delivery.provider)+'</select></label>'
+        +'<label class="field">Région SES<select name="region"'+lock+'>'+Object.entries(delivery.regions || {}).map(([value, label]) => option(value, label+' — '+value, delivery.region)).join('')+'</select></label>'
+        +'<label class="field">Identifiant SMTP<input name="username" value="'+esc(delivery.username || '')+'" autocomplete="off"'+lock+'></label>'
+        +'<label class="field">Mot de passe SMTP<input type="password" name="password" value="" autocomplete="new-password" placeholder="'+(delivery.password_set ? 'Enregistré, laisser vide pour le garder' : 'Non renseigné')+'"'+lock+'></label>'
+        +'</div><label class="marketing-delivery-check"><input type="checkbox" class="crm-checkbox" name="fallback"'+(delivery.fallback ? ' checked' : '')+lock+'><span>Si Amazon SES est en panne, envoyer les messages automatiques par le serveur actuel (jamais le marketing)</span></label></fieldset>'
+        +streams
+        +'<div class="marketing-delivery-actions"><button type="submit" class="button primary"'+lock+'>'+(deliveryBusy === 'save' ? 'Enregistrement…' : 'Enregistrer')+'</button>'
+        +'<span class="marketing-delivery-test"><select name="test_stream" aria-label="Flux du test"'+lock+'>'+option('transactional', 'Messages automatiques', '')+option('marketing', 'Marketing', '')+'</select>'
+        +'<button type="button" class="button" data-delivery-test'+lock+'>'+icon('paper-plane')+'<span>'+(deliveryBusy === 'test' ? 'Envoi…' : 'M’envoyer un test')+'</span></button></span></div>'
+        +'<p class="marketing-settings-meta">Le test part avec les réglages enregistrés, par Amazon SES dès qu’ils sont complets.</p>'
+        +'<p class="marketing-delivery-result" role="status">'+esc(deliveryResult)+'</p></form></section>';
+      fill(draft);
+    }
+    function fill(draft) {
+      const form = deliveryRoot.querySelector('[data-delivery-form]');
+      if (!form || !draft) return;
+      const set = (name, value) => { const input = form.elements[name]; if (input && value !== undefined) input.value = value; };
+      ['provider', 'region', 'username', 'password'].forEach(name => set(name, draft[name]));
+      set('test_stream', draft.testStream || 'transactional');
+      if (draft.fallback !== undefined && form.elements.fallback) form.elements.fallback.checked = draft.fallback === '1';
+      const streams = draft.streams ? JSON.parse(draft.streams) : {};
+      STREAMS.forEach(([key]) => FIELDS.forEach(([field]) => set(key+'.'+field, streams[key]?.[field])));
+    }
+    function deliveryForm() {
+      const form = deliveryRoot.querySelector('[data-delivery-form]'), value = name => String(form.elements[name]?.value || '').trim();
+      const streams = Object.fromEntries(STREAMS.map(([key]) => [key, Object.fromEntries(FIELDS.map(([field]) => [field, value(key+'.'+field)]))]));
+      return {provider:value('provider'), region:value('region'), username:value('username'), password:form.elements.password?.value || '',
+        fallback:form.elements.fallback?.checked ? '1' : '0', streams:JSON.stringify(streams), testStream:value('test_stream')};
+    }
+    async function loadDelivery() {
+      deliveryError = '';
+      try { delivery = await request('delivery', signal); }
+      catch (failure) { if (failure.name === 'AbortError') return; deliveryError = failure.message; }
+      renderDelivery();
+    }
+    async function saveDelivery() {
+      if (deliveryBusy || !delivery) return;
+      const draft = deliveryForm(), {testStream, ...fields} = draft;
+      // Moving every email of the site to Amazon SES asks first.
+      if (fields.provider === 'ses' && delivery.provider !== 'ses' && !(await confirm({signal, title:'Faire partir tous les emails par Amazon SES ?',
+        message:'Confirmations, paiements, rappels et évaluations partiront par Amazon SES. Envoyez-vous d’abord un test.', confirmLabel:'Utiliser Amazon SES'}))) return;
+      if (signal.aborted) return;
+      deliveryBusy = 'save'; deliveryError = ''; deliveryResult = ''; renderDelivery(draft);
+      let saved = false;
+      try { delivery = await request('delivery_save', signal, fields); saved = true; notice('Service d’envoi enregistré.'); }
+      catch (failure) { if (failure.name === 'AbortError') return; deliveryError = failure.message; }
+      deliveryBusy = '';
+      // After a refusal, keep what was typed (never the password) so it can be corrected.
+      renderDelivery(saved ? {testStream} : {...draft, password:''});
+    }
+    async function testDelivery() {
+      if (deliveryBusy || !delivery) return;
+      const draft = deliveryForm(), stream = draft.testStream || 'transactional';
+      deliveryBusy = 'test'; deliveryError = ''; deliveryResult = ''; renderDelivery(draft);
+      try { const result = await request('delivery_test', signal, {stream}); deliveryResult = (VIA[result.via] || VIA.failed)(String(result.error || '')); }
+      catch (failure) { if (failure.name === 'AbortError') return; deliveryError = failure.message; }
+      deliveryBusy = ''; renderDelivery(draft);
+      deliveryRoot.querySelector('[data-delivery-test]')?.focus();
+    }
 
     const ready = (async () => {
       try { state = model(await request('read', signal)); render(); }
-      catch (failure) { if (failure.name !== 'AbortError') throw failure; }
+      catch (failure) { if (failure.name !== 'AbortError') throw failure; return; }
+      if (state.canConfigureDelivery) await loadDelivery();
     })();
     return {ready, destroy() { events.abort(); }};
   }

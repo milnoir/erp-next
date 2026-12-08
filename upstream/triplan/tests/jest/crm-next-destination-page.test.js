@@ -106,3 +106,43 @@ test('the real DataTables engine accepts all catalogue columns, sparse values an
     expect(element.textContent).not.toContain('null');
   }finally{actual?.destroy();element.remove();$.fn.dataTable.ext.errMode=originalMode;window.$=previousDollar;window.jQuery=previousJQuery;}
 });
+
+// #644: « Corbeille » and the bulk « Visibilité ».
+const choose=async(ids)=>{for(const id of ids){const box=document.querySelector('[data-destination-select="'+id+'"]');box.checked=true;box.dispatchEvent(new Event('change',{bubbles:true}));}await flush();};
+test('trashed destinations stay hidden until « Corbeille » is chosen, then open read-only without a preview',async()=>{
+  adapter.list.mockResolvedValue({rows:[row(1,{can_change_visibility:true}),row(3,{post_status:'trash',can_edit:false,can_change_visibility:false,preview_url:''})],total:2,canCreate:true});
+  await page.activate();width=360;resize();
+  expect(dt.data.map(row=>row.id)).toEqual([1]);expect(document.querySelector('[data-destination-status] option[value="trash"]').dataset.count).toBe('1');
+  const select=document.querySelector('[data-destination-status]');select.querySelector('[value="trash"]').selected=true;select.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(dt.data.map(row=>row.id)).toEqual([3]);const list=document.querySelector('#destination-list');
+  expect(list.textContent).toContain('Corbeille');expect(list.innerHTML).not.toContain('triplan_next_destination_preview');expect(list.querySelector('.destination-row-actions [data-destination-open="3"]').getAttribute('aria-label')).toBe('Ouvrir Destination 3');
+  adapter.visibility=jest.fn();await choose([3]);expect(document.querySelector('[data-destination-visibility]').hidden).toBe(true);
+});
+test('« Visibilité » keeps the classic rules, saves each destination in turn and stops on a lost answer',async()=>{
+  const rows=[row(1),row(2),row(3,{post_status:'private'}),row(4,{post_status:'draft'}),row(5,{can_change_visibility:false}),row(6,{post_status:'private'})].map(item=>({can_change_visibility:true,...item}));
+  adapter.list.mockResolvedValue({rows,total:6,canCreate:true});window.PrototypeRecords.openMenu=jest.fn();
+  adapter.visibility=jest.fn(async()=>({}));adapter.confirm=jest.fn(async()=>true);adapter.blocked=jest.fn(()=>'');
+  await page.activate();width=360;resize();await choose([1,2,3,4,5,6]);
+  const button=document.querySelector('[data-destination-visibility]');expect(button.hidden).toBe(false);
+  const menu=()=>{button.click();const [trigger,items,run]=window.PrototypeRecords.openMenu.mock.calls.at(-1);expect(trigger).toBe(button);expect(items.map(item=>item.label)).toEqual(['Rendre public','Rendre non public']);return run;};
+  // Hidden: published ones become non-public, a draft stays a draft; the others are counted as ignored.
+  const first=pending();adapter.visibility.mockImplementationOnce(()=>first.promise);menu()('private');await flush();
+  expect(adapter.confirm).toHaveBeenLastCalledWith('Rendre 2 destinations non publiques ?','Les destinations seront masquées du site public. Un brouillon reste un brouillon. Les réservations existantes sont conservées. 4 ignorées : déjà dans cet état ou non modifiables.');
+  expect(adapter.visibility.mock.calls).toEqual([[1,false]]);expect(page.hasPending()).toBe(true);expect(page.deactivate()).toBe(false);
+  expect(document.querySelector('.destination-selection span').textContent).toBe('Enregistrement 1/2…');expect(button.disabled).toBe(true);
+  first.resolve({});await flush();
+  expect(adapter.visibility.mock.calls).toEqual([[1,false],[2,false]]);expect(page.hasPending()).toBe(false);expect([...dt._triplanSelectedIds].sort()).toEqual(['3','4','5','6']);
+  expect(adapter.notice).toHaveBeenLastCalledWith('2 destinations rendues non publiques.');expect(adapter.onIdle).toHaveBeenCalled();expect(adapter.list).toHaveBeenCalledTimes(2);
+  // A refusal is that destination's result; a lost answer stops the run before the next one.
+  adapter.visibility.mockClear();adapter.visibility.mockRejectedValueOnce(Object.assign(Error('Refusée'),{status:403})).mockRejectedValueOnce(Object.assign(Error('Enregistrement non confirmé.'),{saved:true,uncertain:true}));
+  menu()('publish');await flush();
+  expect(adapter.confirm).toHaveBeenLastCalledWith('Rendre 3 destinations publiques ?','Les destinations et leur contenu seront accessibles sur le site. 1 ignorée : déjà dans cet état ou non modifiable.');
+  expect(adapter.visibility.mock.calls).toEqual([[3,true],[4,true]]);expect([...dt._triplanSelectedIds].sort()).toEqual(['3','4','5','6']);
+  expect(adapter.notice).toHaveBeenLastCalledWith('Connexion interrompue après 2/3 : relisez la liste avant de reprendre. Destination 3 : Refusée');
+  // An open destination with unsaved changes blocks the run; a cancelled confirmation changes nothing.
+  adapter.visibility.mockClear();adapter.blocked.mockReturnValueOnce('Enregistrez ou annulez les modifications de la destination #3 avant de changer leur visibilité.');menu()('publish');await flush();
+  expect(adapter.notice).toHaveBeenLastCalledWith('Enregistrez ou annulez les modifications de la destination #3 avant de changer leur visibilité.');expect(adapter.blocked).toHaveBeenLastCalledWith([3,4,6]);
+  adapter.confirm.mockResolvedValueOnce(false);menu()('publish');await flush();expect(adapter.visibility).not.toHaveBeenCalled();
+  await choose([]);dt._triplanSelectedIds=new Set(['1']);menu()('publish');await flush();expect(adapter.notice).toHaveBeenLastCalledWith('Les destinations sélectionnées sont déjà publiques.');
+  dt._triplanSelectedIds=new Set(['1']);menu()('private');await flush();expect(adapter.confirm).toHaveBeenLastCalledWith('Rendre 1 destination non publique ?','La destination sera masquée du site public. Un brouillon reste un brouillon. Les réservations existantes sont conservées.');
+});

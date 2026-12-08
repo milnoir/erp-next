@@ -35,6 +35,21 @@ function triplan_is_excluded_tracking_user() {
     return !empty($GLOBALS['_wp_stubs']['excluded_tracking_user']);
 }
 
+// ACF field groups shown on a post, from $GLOBALS['_wp_stubs']['acf_field_groups'] = [['post_type' => 'lead',
+// 'fields' => [...]]]; none by default, so services keep writing by name.
+if (!function_exists('acf_get_field_groups')) {
+    function acf_get_field_groups($filter = []) {
+        $type = isset($filter['post_id']) ? get_post_type((int) $filter['post_id']) : ($filter['post_type'] ?? null);
+        return array_values(array_filter(
+            $GLOBALS['_wp_stubs']['acf_field_groups'] ?? [],
+            static fn(array $group): bool => $type === null || ($group['post_type'] ?? '') === $type
+        ));
+    }
+}
+if (!function_exists('acf_get_fields')) {
+    function acf_get_fields($group) { return is_array($group) ? ($group['fields'] ?? []) : []; }
+}
+
 if (!defined('GOOGLE_SHEETS_URL'))      define('GOOGLE_SHEETS_URL', 'https://script.google.com/macros/s/test');
 if (!defined('GOOGLE_ANALYTICS_MEASUREMENT_ID')) define('GOOGLE_ANALYTICS_MEASUREMENT_ID', 'G-SERVER123');
 if (!defined('META_PIXEL_ID'))           define('META_PIXEL_ID', 'test_pixel');

@@ -24,7 +24,7 @@
     const record=JSON.parse(JSON.stringify(raw)),key=id(record.id),revision=record.revisions?.[key];
     if(typeof record.version!=='string'||!record.version||revision==null||!Number.isSafeInteger(Number(revision)))throw Error('Version de la destination indisponible.');
     return {...record,id:key,name:String(record.name||record.shortTitle||'Destination n° '+key),published:record.status==='publish',
-      canTrash:record.canTrash===true,canManage:record.canManage===true,canEdit:record.canEdit===true,canPublish:record.canPublish===true,editionCounts:Object.fromEntries(['future','onSale','all'].map(key=>[key,numeric(record.editionCounts?.[key])])),price:numeric(record.price),advance:numeric(record.advance),duration:numeric(record.duration),
+      canTrash:record.canTrash===true,canDuplicate:record.canDuplicate===true,canRestore:record.canRestore===true,restoreStatus:['publish','private','draft'].includes(record.restoreStatus)?record.restoreStatus:'',canManage:record.canManage===true,canEdit:record.canEdit===true,canPublish:record.canPublish===true,editionCounts:Object.fromEntries(['future','onSale','all'].map(key=>[key,numeric(record.editionCounts?.[key])])),price:numeric(record.price),advance:numeric(record.advance),duration:numeric(record.duration),
       days:array(record.days),qna:array(record.qna),customOptions:array(record.customOptions),classifications:array(record.classifications),providers:array(record.providers),transportBudget:object(record.transportBudget),transportCapacities:array(record.transportCapacities),editions:array(record.editions),
       departures:array(record.departures),activities:array(record.activities),highlights:array(record.highlights),included:array(record.included),excluded:array(record.excluded),checklist:array(record.checklist),goodToKnow:array(record.goodToKnow),fieldKit:array(record.fieldKit),fieldWelcome:String(record.fieldWelcome||''),fieldActivities:array(record.fieldActivities),fieldProgramme:array(record.fieldProgramme),tagIds:array(record.tagIds),
       difficulty:object(record.difficulty),difficultyChoices:object(record.difficultyChoices),hikeTagId:numeric(record.hikeTagId)||0,
@@ -41,6 +41,22 @@
     const result=await request('triplan_next_destination',{operation:'save',id:key,section,patch,version,_crm_presence:{[key]:claim}},{signal,write:true});
     try{return model(result.destination);}catch(error){throw failure('Enregistrement reçu, mais la destination doit être relue.',{saved:true,uncertain:true,cause:error});}
   }
+  // #644: restore a trashed destination under its lease, with the version read before the confirmation.
+  async function restore(key,{version,claims,signal}={}){
+    key=id(key);const claim=claims?.[key];
+    if(!claim?.token||claim.revision==null||!Number.isSafeInteger(Number(claim.revision))||!version)throw failure('Reprenez la modification de cette destination.',{status:409});
+    const result=await request('triplan_next_destination',{operation:'restore',id:key,version,_crm_presence:{[key]:claim}},{signal,write:true});
+    try{return model(result.destination);}catch(error){throw failure('Restauration reçue, mais la destination doit être relue.',{saved:true,uncertain:true,cause:error});}
+  }
+  // #644: « Dupliquer » sends the classic dialog's requests: the source, then triplan_create_object, where
+  // ObjectDuplication keeps the copy rules and CreationService its durable receipt.
+  const duplicateSource=(key,options={})=>request('triplan_creation_source',{type:'destination',source:id(key)},options);
+  async function duplicate(payload,{requestId,signal}={}){
+    if(!/^[a-zA-Z0-9-]{20,80}$/.test(requestId||''))throw failure('Conservez un identifiant unique pour cette création.');
+    try{return await request('triplan_create_object',{type:'destination',payload,request_id:requestId},{signal,write:true});}
+    // A refusal changed nothing, except a 409: the creation lock was busy or a receipt needs checking. Keep the key.
+    catch(error){if(error.name==='AbortError')throw error;throw Object.assign(error,{uncertain:error.uncertain===true||error.status===409},error.status?{}:{message:'Duplication non confirmée. Réessayez la confirmation.'});}
+  }
   const preview=(key,options={})=>request('triplan_next_destination',{operation:'preview',id:id(key)},options);
   const photosPreview=(key,options={})=>request('triplan_next_destination',{operation:'photos_preview',id:id(key)},options);
   const catalogue=async(key,options={})=>(await request('triplan_next_destination',{operation:'catalogue',id:id(key)},options)).catalogue;
@@ -51,5 +67,5 @@
     if(!saved||!['string','number'].includes(typeof saved.version)||!String(saved.version)||!Number.isSafeInteger(Number(saved.revisions?.[key]))||Number(saved.revisions[key])<=Number(claim.revision))throw failure('Modification reçue, mais la bibliothèque doit être relue.',{saved:true,uncertain:true});
     return saved;
   }
-  window.TriplanNextDestinations={destination,read:destination,presence,saveSection,model,preview,photosPreview,catalogue,catalogueUsage,mutateCatalogue};
+  window.TriplanNextDestinations={destination,read:destination,presence,saveSection,restore,duplicateSource,duplicate,model,preview,photosPreview,catalogue,catalogueUsage,mutateCatalogue};
 })();

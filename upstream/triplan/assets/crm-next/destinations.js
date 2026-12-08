@@ -226,4 +226,29 @@
     return {sync,hasDraft:()=>drafts.size>0,busy,resume(){previewController?.resume();photoController?.sync(record);for(const state of drafts.values())window.TriplanRichEditor?.init(panel(state.section));lock();},destroy(){if(busy())return false;disposed=true;previewController?.destroy();photoController?.destroy();drafts.forEach(state=>state.editor?.destroy());controller.abort();return true;}};
   }
   window.PrototypeDestinations={render,mount,rich,providers};
+  // #644: « Dupliquer la destination », as the classic dialog (assets/js/admin/creation/panels.js): a new title and
+  // short title, both different from the original. The creation dialog keeps the busy state, the abandon confirmation
+  // and the request key, so an unconfirmed answer is retried with the same key and returns the first copy.
+  const data=window.TriplanNextDestinations;
+  if(window.CrmCreate?.register&&data)window.CrmCreate.register('destination-duplicate',{
+    title:'Dupliquer la destination',submit:'Dupliquer',
+    defaults:()=>({duplicate_source:0,title:'',short_title:''}),
+    async load(signal,values){
+      const source=await data.duplicateSource(values.duplicate_source,{signal});
+      if(!values.title)values.title=String(source.title||'')+' (copie)';
+      if(!values.short_title)values.short_title=String(source.short_title||'')+' (copie)';
+      return source;
+    },
+    render({state,body,node,field}){
+      body.append(node('p','next-create-lookup-state','À partir de : '+state.metadata.title),node('p','next-create-lookup-state','Les informations enregistrées et le statut sont conservés. La fiche originale reste inchangée.'));
+      field(body,'Nouveau titre','title',{required:true,maxlength:200,wide:true});
+      field(body,'Nouveau titre court','short_title',{required:true,maxlength:200,wide:true});
+    },
+    payload({values,metadata}){
+      if(values.title.trim()===String(metadata.title||'').trim())throw Error('Le nouveau titre doit être différent de l’original.');
+      if(values.short_title.trim()===String(metadata.short_title||'').trim())throw Error('Le nouveau titre court doit être différent de l’original.');
+      return {duplicate_source:Number(values.duplicate_source),title:values.title,short_title:values.short_title};
+    },
+    async create(payload,key){return {...await data.duplicate(payload,{requestId:key}),message:'Destination dupliquée.'};}
+  });
 })();

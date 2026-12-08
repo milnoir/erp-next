@@ -59,7 +59,7 @@ async function boot({page='editions',canManage=true,initial=true}={}){
   jest.spyOn(window.PrototypeShell,'setSearchProvider');
   loadApp();await flush();
 }
-afterEach(async()=>{await Promise.all(sessions.map(session=>session.release()));window.PrototypeTabs?.destroy?.();listeners.forEach(([target,type,callback,options])=>target.removeEventListener(type,callback,options));jest.clearAllTimers();jest.restoreAllMocks();jest.useRealTimers();document.head.querySelectorAll('script,[data-next-edition-style]').forEach(node=>node.remove());document.body.replaceChildren();});
+afterEach(async()=>{delete window.CrmCreate;await Promise.all(sessions.map(session=>session.release()));window.PrototypeTabs?.destroy?.();listeners.forEach(([target,type,callback,options])=>target.removeEventListener(type,callback,options));jest.clearAllTimers();jest.restoreAllMocks();jest.useRealTimers();document.head.querySelectorAll('script,[data-next-edition-style]').forEach(node=>node.remove());document.body.replaceChildren();});
 const click=selector=>document.querySelector(selector).click();
 const answer=async value=>{const dialog=document.querySelector('.crm-confirm');expect(dialog).not.toBeNull();dialog.querySelector(value==='confirm'?'[data-confirm-yes]':'[data-confirm-no]').click();await flush();};
 
@@ -243,6 +243,50 @@ test('destination creation with no tabs protects unload and collection heartbeat
   const clear=new Event('beforeunload',{cancelable:true});window.dispatchEvent(clear);expect(clear.defaultPrevented).toBe(false);
   Object.defineProperty(document,'hidden',{configurable:true,value:false});for(const heartbeat of collectionHeartbeats)await heartbeat();
   expect(window.PrototypeDestinationPage.reload).toHaveBeenCalledWith({quiet:true});
+});
+
+// #644: « Dupliquer » and « Restaurer » in the destination's « Autres actions », and the bulk « Visibilité » saved
+// through each destination's record lease.
+const destinationRef=(id=501)=>({kind:'destination',id,row:document.createElement('tr')});
+test('destination actions: duplicate a live destination, restore a trashed one to the status it had',async()=>{
+  window.CrmCreate={configure:jest.fn(),open:jest.fn(async()=>({id:502}))};
+  destinationApi.destination.mockImplementation(async id=>({...clone(destination),id:Number(id),revisions:{[id]:1}}));
+  destination={...destination,canDuplicate:true,canTrash:true};await boot({page:'destination'});
+  expect((await contextMenu.items(destinationRef())).map(item=>item.action)).toEqual(['open','copy','duplicate','trash']);
+  await contextMenu.run(destinationRef(),'duplicate');await flush();
+  expect(window.CrmCreate.open).toHaveBeenCalledWith('destination-duplicate',expect.objectContaining({defaults:{duplicate_source:501}}));
+  expect(document.querySelector('[data-tab-id="destination:502"]')).not.toBeNull();expect(window.PrototypeDestinationPage.reload).toHaveBeenCalledWith({quiet:true});
+  destination={...destination,status:'trash',canDuplicate:true,canTrash:true,canRestore:true,restoreStatus:'private',canEdit:false};
+  expect((await contextMenu.items(destinationRef())).map(item=>item.action)).toEqual(['open','copy','restore']);
+  destinationApi.restore=jest.fn(async()=>({...clone(destination),status:'private',canRestore:false,restoreStatus:'',revisions:{501:2}}));window.PrototypeDestinationPage.reload.mockClear();
+  let done=contextMenu.run(destinationRef(),'restore');await flush();
+  expect(document.querySelector('.crm-confirm').textContent).toContain('Restaurer cette destination ?');expect(document.querySelector('.crm-confirm').textContent).toContain('Elle redeviendra non publique.');
+  await answer('cancel');await done;expect(destinationApi.restore).not.toHaveBeenCalled();
+  done=contextMenu.run(destinationRef(),'restore');await flush();await answer('confirm');await done;await flush();
+  expect(destinationApi.restore).toHaveBeenCalledWith(501,{version:'destination-v1',claims:{501:{token:'integration-edition-token',revision:1}}});
+  expect(document.querySelector('[data-tab-id="destination:501"]')).toBeNull();expect(window.PrototypeDestinationPage.reload).toHaveBeenCalledWith({quiet:true});
+});
+
+test('bulk visibility saves the publication under the open record lease, or a temporary one released afterwards',async()=>{
+  destination={...destination,canPublish:true};destinationApi.destination.mockImplementation(async id=>({...clone(destination),id:Number(id),revisions:{[id]:1}}));
+  destinationApi.saveSection.mockImplementation(async(id,_section,patch)=>{destination={...destination,...patch};return {...clone(destination),id,version:'destination-v2',revisions:{[id]:2}};});
+  await boot({page:'destination'});const session=sessions.find(row=>row.kind==='destination');
+  await destinationPageAdapter.visibility(501,false);
+  expect(destinationApi.saveSection).toHaveBeenLastCalledWith(501,'publication',{status:'private'},{version:'destination-v1',claims:{501:{token:'integration-edition-token',revision:1}}});
+  expect(session.record.status).toBe('private');expect(document.querySelector('[data-tab-id="destination:501"]')).not.toBeNull();
+  // A closed destination is read, leased, saved and released without opening a tab; a draft stays a draft.
+  destination={...destination,status:'draft'};destinationApi.presence.mockClear();
+  await destinationPageAdapter.visibility(503,false);expect(destinationApi.saveSection).toHaveBeenCalledTimes(1);
+  await destinationPageAdapter.visibility(503,true);
+  expect(destinationApi.saveSection).toHaveBeenLastCalledWith(503,'publication',{status:'publish'},expect.objectContaining({version:'destination-v1'}));
+  expect(new Set(destinationApi.presence.mock.calls.filter(([operation])=>operation==='acquire').map(([,input])=>input.object_id))).toEqual(new Set([503]));
+  expect(destinationApi.presence.mock.calls.filter(([operation])=>operation==='release').length).toBeGreaterThan(0);
+  expect(document.querySelector('[data-tab-id="destination:503"]')).toBeNull();
+  destination={...destination,canPublish:false};await expect(destinationPageAdapter.visibility(504,true)).rejects.toThrow('La visibilité de cette destination ne peut pas être modifiée.');
+  // An open destination with unsaved changes blocks the run until it is saved or cancelled.
+  expect(destinationPageAdapter.blocked([501,503])).toBe('');
+  click('[data-destination-edit="identity"]');await flush();const input=document.querySelector('.destination-edit-form [name=name]');input.value='Brouillon';input.dispatchEvent(new Event('input',{bubbles:true}));
+  expect(destinationPageAdapter.blocked([503,501])).toBe('Enregistrez ou annulez les modifications de la destination #501 avant de changer leur visibilité.');
 });
 
 // #642: « Renvoyer l’évaluation équipe », « Dupliquer » and « Annuler l’édition » in the record's « Autres actions », as the classic edition panel.

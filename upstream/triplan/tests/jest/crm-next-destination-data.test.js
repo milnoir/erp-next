@@ -65,3 +65,28 @@ test('accepted shared writes require a new revision receipt before another actio
   }
   expect(fetchMock).toHaveBeenCalledTimes(3);
 });
+// #644: restore under the lease and version; duplicate through the classic creation requests.
+test('restore needs the lease and the version, sends only its claim and reads back the restored destination',async()=>{
+  await expect(api.restore(7,{version:'version-1'})).rejects.toMatchObject({status:409});await expect(api.restore(7,{claims:{7:{token:'claim',revision:3}}})).rejects.toMatchObject({status:409});expect(fetchMock).not.toHaveBeenCalled();
+  fetchMock.mockResolvedValueOnce(response({destination:row({status:'private',version:'version-2',revisions:{7:4}})}));
+  const restored=await api.restore(7,{version:'version-1',claims:{7:{token:'claim',revision:3},8:{token:'other',revision:1}}});
+  const body=Object.fromEntries(fetchMock.mock.calls[0][1].body);expect(body).toMatchObject({action:'triplan_next_destination',operation:'restore',id:'7',version:'version-1'});expect(JSON.parse(body._crm_presence)).toEqual({7:{token:'claim',revision:3}});
+  expect(restored).toMatchObject({status:'private',revisions:{7:4}});
+  fetchMock.mockResolvedValueOnce(response({}));await expect(api.restore(7,{version:'version-2',claims:{7:{token:'claim',revision:4}}})).rejects.toMatchObject({saved:true,uncertain:true,message:'Restauration reçue, mais la destination doit être relue.'});
+  fetchMock.mockResolvedValueOnce(response({message:'Déjà restaurée',code:'record_presence_conflict'},409));await expect(api.restore(7,{version:'version-2',claims:{7:{token:'claim',revision:4}}})).rejects.toMatchObject({status:409,code:'record_presence_conflict'});
+});
+test('the model keeps the duplicate and restore capabilities and only a status a restore can return to',()=>{
+  expect(api.model(row({status:'trash',canRestore:true,restoreStatus:'private',canDuplicate:'yes'}))).toMatchObject({canRestore:true,restoreStatus:'private',canDuplicate:false});
+  expect(api.model(row({canDuplicate:true,restoreStatus:'future'}))).toMatchObject({canDuplicate:true,canRestore:false,restoreStatus:''});
+});
+test('duplicate reads its source, keeps one request key and marks only a lost answer or a busy lock uncertain',async()=>{
+  const payload={duplicate_source:7,title:'Copie',short_title:'Copie courte'},key='next-create-dup-1234567890';
+  fetchMock.mockResolvedValueOnce(response({id:7,title:'Atlas',short_title:'A'}));expect((await api.duplicateSource(7)).title).toBe('Atlas');
+  expect(Object.fromEntries(fetchMock.mock.calls[0][1].body)).toEqual({action:'triplan_creation_source',nonce:'normal',type:'destination',source:'7'});
+  await expect(api.duplicate(payload,{requestId:'short'})).rejects.toThrow('identifiant');expect(fetchMock).toHaveBeenCalledTimes(1);
+  fetchMock.mockResolvedValueOnce(response({id:12,type:'destination'}));expect(await api.duplicate(payload,{requestId:key})).toEqual({id:12,type:'destination'});
+  const body=Object.fromEntries(fetchMock.mock.calls[1][1].body);expect(body).toMatchObject({action:'triplan_create_object',type:'destination',request_id:key});expect(JSON.parse(body.payload)).toEqual(payload);
+  fetchMock.mockResolvedValueOnce(response({message:'Création en cours'},409));await expect(api.duplicate(payload,{requestId:key})).rejects.toMatchObject({status:409,uncertain:true});
+  fetchMock.mockResolvedValueOnce(response({message:'Titre requis'},422));await expect(api.duplicate(payload,{requestId:key})).rejects.toMatchObject({status:422,uncertain:false,message:'Titre requis'});
+  fetchMock.mockRejectedValueOnce(Error('connection lost'));await expect(api.duplicate(payload,{requestId:key})).rejects.toMatchObject({uncertain:true,message:'Duplication non confirmée. Réessayez la confirmation.'});
+});

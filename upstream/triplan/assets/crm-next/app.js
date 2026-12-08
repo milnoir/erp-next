@@ -370,7 +370,26 @@
     return providerPageTask ||= (async()=>{await ensureProviders();assetStyle('destination-page.css');await editionScript('provider-page.js');window.PrototypeProviderPage.mount({list:options=>window.TriplanNextProviders.list(options),open:id=>openRecord(id,'provider'),modal,notice:notify,onView:view=>prestatairesView?.(view),onIdle:()=>{W.idle();}});})().catch(error=>{providerPageTask=null;throw error;});
   }
   function ensureDestinationPage(){
-    return destinationPageTask ||= (async()=>{await ensureDestinations();assetStyle('destination-page.css');await editionScript('destination-page.js');window.PrototypeDestinationPage.mount({open:id=>openRecord(id,'destination'),modal,notice:notify,onIdle:()=>{W.idle();}});})().catch(error=>{destinationPageTask=null;throw error;});
+    return destinationPageTask ||= (async()=>{await ensureDestinations();assetStyle('destination-page.css');await editionScript('destination-page.js');window.PrototypeDestinationPage.mount({open:id=>openRecord(id,'destination'),modal,notice:notify,confirm:confirmAction,visibility:destinationVisibility,blocked:destinationBulkBlocked,onIdle:()=>{W.idle();}});})().catch(error=>{destinationPageTask=null;throw error;});
+  }
+  // #644: a destination written from the list, under its lease: the open record's session, or a temporary one.
+  async function destinationGuardedAction(id,callback){
+    const key='destination:'+Number(id);let editor=editors.get(key),temporary=false;
+    if(!editor){editor=attachEditor(key,await window.TriplanNextDestinations.destination(id));temporary=true;await editor.load();}
+    try{return await editor.runAction(claims=>callback(claims,editor.record),{refresh:!temporary});}
+    finally{if(temporary&&!W.opened().includes(key)){await editor.release();if(editors.get(key)===editor)editors.delete(key);}}
+  }
+  // The classic rules (DestinationVisibility): public, or hidden with a draft kept as a draft.
+  function destinationVisibility(id,publish){
+    return destinationGuardedAction(id,(claims,record)=>{
+      if(record.status==='trash'||record.canPublish!==true)throw Error('La visibilité de cette destination ne peut pas être modifiée.');
+      const status=publish?'publish':record.status==='draft'?'draft':'private';
+      return status===record.status?record:window.TriplanNextDestinations.saveSection(id,'publication',{status},{version:record.version,claims});
+    });
+  }
+  function destinationBulkBlocked(ids){
+    const held=ids.map(id=>'destination:'+Number(id)).filter(key=>W.opened().includes(key)&&(moduleDirty(key)||moduleBusy(key)||editors.get(key)?.busy));
+    return held.length?'Enregistrez ou annulez les modifications '+(held.length>1?'des destinations ':'de la destination ')+held.map(key=>'#'+idOf(key)).join(', ')+' avant de changer leur visibilité.':'';
   }
   function ensureEvaluations(){
     return evaluationTask ||= (async()=>{assetStyle('evaluations.css');for(const name of ['evaluation-data.js','evaluations.js','evaluations-page.js'])await editionScript(name);window.PrototypeEvaluationPage.mount({open:id=>openRecord(id,'evaluation'),modal,notice:notify});})().catch(error=>{evaluationTask=null;throw error;});
@@ -520,7 +539,10 @@
       if(config.canDeleteEditions&&record.canManage!==false&&!record.trashed&&record.statusCategory!=='draft'&&record.lifecycle_status!=='canceled')items.push({action:'cancel',label:'Annuler l’édition',icon:'calendar-xmark',tone:'danger'});
       if(config.canDeleteEditions&&record.canManage!==false){const action=record.trashed?'restore':'trash';items.push({action,label:record.trashed?'Restaurer':'Mettre à la corbeille',icon:record.trashed?'trash-arrow-up':'trash-can',tone:record.trashed?'default':'danger'});}
     }else if(ref.kind==='destination'){
-      if(record.previewUrl){ref.previewUrl=record.previewUrl;items.push({action:'preview',label:'Aperçu du site',icon:'arrow-up-right-from-square'});}
+      if(record.previewUrl&&record.status!=='trash'){ref.previewUrl=record.previewUrl;items.push({action:'preview',label:'Aperçu du site',icon:'arrow-up-right-from-square'});}
+      // #644: duplicate a saved destination; restore a trashed one.
+      if(record.canDuplicate&&record.status!=='trash')items.push({action:'duplicate',label:'Dupliquer',icon:'clone'});
+      if(record.canRestore&&record.status==='trash')items.push({action:'restore',label:'Restaurer',icon:'trash-arrow-up'});
       if(record.canTrash&&!record.trashed&&record.status!=='trash')items.push({action:'trash',label:'Mettre à la corbeille',icon:'trash-can',tone:'danger'});
     }else if(ref.kind==='activity'){
       // As the classic catalogue: public page, duplicate and trash (#643).
@@ -543,11 +565,17 @@
     if(!available.some(item=>item.action===action))throw Error('Cette action n’est plus disponible.');
     if(action==='destination'){await openRecord(fresh.destinationId,'destination');return;}
     if(ref.kind==='edition'&&['duplicate','cancel','evaluation-resend'].includes(action)){await editionRecordAction(ref.id,action,key);return;}
-    if(action==='duplicate'){const result=await window.CrmCreate.open('activity',{defaults:{duplicate_source:ref.id,source_title:fresh.name},returnFocus:document.activeElement});if(result){await openRecord(Number(result.id),'activity');void window.PrototypeActivityPage?.reload({quiet:true});}return;}
+    if(action==='duplicate'){
+      // Destinations register their own dialog in destinations.js (#644); activities use the core one (#643).
+      const destination=ref.kind==='destination',result=await window.CrmCreate.open(destination?'destination-duplicate':'activity',{defaults:destination?{duplicate_source:ref.id}:{duplicate_source:ref.id,source_title:fresh.name},returnFocus:document.activeElement});
+      if(result){await openRecord(Number(result.id),ref.kind);void(destination?window.PrototypeDestinationPage:window.PrototypeActivityPage)?.reload({quiet:true});}return;
+    }
     if(moduleDirty(key))throw Error('Terminez les modifications de cette fiche avant de la retirer.');
-    if(!await confirmAction(action==='restore'?'Restaurer cette fiche ?':'Mettre cette fiche à la corbeille ?','Cette action est réversible.'))return;
+    // A restored destination takes back the status it had when it was trashed (#644).
+    const restoreNote={publish:'Elle redeviendra publique sur le site.',private:'Elle redeviendra non publique.',draft:'Elle redeviendra un brouillon.'}[ref.kind==='destination'&&action==='restore'?fresh.restoreStatus:''];
+    if(!await confirmAction(action==='restore'?(ref.kind==='destination'?'Restaurer cette destination ?':'Restaurer cette fiche ?'):'Mettre cette fiche à la corbeille ?',restoreNote||'Cette action est réversible.'))return;
     if(ref.kind==='edition'){await editionTrash(ref.id,action==='restore');await refreshEditions({quiet:true});}
-    else if(ref.kind==='destination'){await guardedAction(key,claims=>window.TriplanNextActions.request('crm_trash_catalogue',{kind:'destination',id:ref.id},claims),{refresh:false});await window.PrototypeDestinationPage?.reload({quiet:true});}
+    else if(ref.kind==='destination'){await guardedAction(key,claims=>action==='restore'?window.TriplanNextDestinations.restore(ref.id,{version:fresh.version,claims}):window.TriplanNextActions.request('crm_trash_catalogue',{kind:'destination',id:ref.id},claims),{refresh:false});await window.PrototypeDestinationPage?.reload({quiet:true});}
     else if(ref.kind==='activity'){await guardedAction(key,claims=>window.TriplanNextActions.request('crm_trash_catalogue',{kind:'activity',id:ref.id},claims),{refresh:false});await window.PrototypeActivityPage?.reload({quiet:true});}
     else if(ref.kind==='provider'){await guardedAction(key,claims=>window.TriplanNextActions.request('delete_prestataire',{id:ref.id},claims),{refresh:false});await window.PrototypeProviderPage?.reload({quiet:true});}
     closeRecord(key,true);notify(action==='restore'?'Fiche restaurée.':'Fiche mise à la corbeille.');
