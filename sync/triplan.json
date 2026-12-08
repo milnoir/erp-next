@@ -134,6 +134,7 @@
     "BOARD_NUMBER": "Number of the GitHub project board",
     "PLUGIN_DIR": "Plugin folder name under wp-content/plugins on the server",
     "PLUGIN_MAIN_FILE": "Main plugin PHP file, e.g. acme-erp.php",
+    "PHP_NAMESPACE": "PHP namespace of the project's own code (PascalCase, letters and digits), e.g. AcmeErp",
     "PRODUCTION_HOST": "Production host name, e.g. erp.acme.ma",
     "STAGING_HOST": "Staging host name, e.g. staging.erp.acme.ma",
     "KICKOFF_DATE": "Date of the kickoff, YYYY-MM-DD",

@@ -1,0 +1,57 @@
+<?php
+namespace {{PHP_NAMESPACE}}\App;
+
+use CrmNext\Core\App;
+use CrmNext\Core\Hooks;
+
+/** The project's parts of the CRM Next page and sign-in: brand, page titles, interface language. */
+final class Shell
+{
+    /** The project's name in the CRM, the sign-in card and server logs. */
+    public const NAME = <<<'NAME'
+{{PROJECT_NAME}}
+NAME;
+
+    /** Staging host: the brand shows « Staging » there. */
+    private const STAGING_HOST = '{{STAGING_HOST}}';
+
+    /** Titles of the generic module pages; menu items name the others. */
+    private const TITLES = [
+        'home' => 'Accueil',
+        'profile' => 'Mon profil',
+        'calendar' => 'Mon calendrier',
+        'tasks' => 'Tâches',
+        'task-types' => 'Types de tâches',
+        'users' => 'Utilisateurs',
+        'menu-builder' => 'Menus',
+        'dashboard' => 'Tableaux de bord',
+    ];
+
+    public static function register(): void
+    {
+        Hooks::provide('renderer.brand', self::brand());
+        Hooks::add('renderer.titles', self::TITLES);
+        // Interface language (#1047 in Triplan CRM): French by default, English on request; amounts in euros;
+        // the public-holiday datasets copied with the project (assets/crm-next/holidays/).
+        Hooks::provide('i18n.defaults', [
+            'default' => 'fr',
+            'locales' => ['fr', 'en'],
+            'currency' => 'EUR',
+            'holidays' => array_map(static fn($file) => basename($file, '.js'), glob(App::path('assets/crm-next/holidays/*.js')) ?: []),
+        ]);
+    }
+
+    /** Shell texts (CrmNext::brand()); the core keeps its own home label, translated. */
+    private static function brand(): array
+    {
+        $staging = strtolower((string) parse_url((string) get_option('home', ''), PHP_URL_HOST)) === self::STAGING_HOST;
+        $initial = function_exists('mb_substr') ? mb_substr(self::NAME, 0, 1) : substr(self::NAME, 0, 1);
+        return [
+            'title' => self::NAME . ($staging ? ' · Staging' : ''),
+            'name' => self::NAME,
+            'team' => self::NAME,
+            'teamInitial' => function_exists('mb_strtoupper') ? mb_strtoupper($initial) : strtoupper($initial),
+            'environment' => $staging ? 'Staging' : '',
+        ];
+    }
+}

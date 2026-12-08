@@ -1,0 +1,19 @@
+{
+  "$comment": "Test project for scripts/test-starter.mjs: an apostrophe in the name, every generic module.",
+  "modules": ["core", "tasks", "comments", "rich-editor", "media", "users", "menus", "personal", "dashboards", "holidays-morocco"],
+  "values": {
+    "PROJECT_NAME": "L'Atelier ERP",
+    "PROJECT_SLUG": "atelier-erp",
+    "GITHUB_OWNER": "example",
+    "GITHUB_REPO": "example/atelier-erp",
+    "BOARD_TITLE": "L'Atelier ERP — Développement",
+    "BOARD_NUMBER": "1",
+    "PLUGIN_DIR": "Atelier-ERP",
+    "PLUGIN_MAIN_FILE": "atelier-erp.php",
+    "PHP_NAMESPACE": "AtelierErp",
+    "PRODUCTION_HOST": "erp.atelier.test",
+    "STAGING_HOST": "staging.erp.atelier.test",
+    "KICKOFF_DATE": "2026-12-08",
+    "ERP_NEXT_COMMIT": "0000000"
+  }
+}

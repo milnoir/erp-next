@@ -9,7 +9,8 @@
     "check": "node scripts/check.mjs",
     "sync": "node scripts/sync-from-triplan.mjs",
     "sync:check": "node scripts/sync-from-triplan.mjs --check",
-    "kickoff:install": "node scripts/install-kickoff.mjs"
+    "kickoff:install": "node scripts/install-kickoff.mjs",
+    "test:starter": "node scripts/test-starter.mjs"
   },
   "engines": {
     "node": ">=18"

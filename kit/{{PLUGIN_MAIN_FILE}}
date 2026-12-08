@@ -1,0 +1,18 @@
+<?php
+/**
+ * Plugin Name: {{PROJECT_NAME}}
+ * Description: {{PROJECT_NAME}} CRM, built on CRM Next (ERP Next starter).
+ * Version: 0.1.0
+ * Requires PHP: 8.2
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+require_once __DIR__ . '/includes/autoloader.php';
+
+// The project's registrations on the CRM Next PHP core, before any core service runs (docs/crm-next-core.md).
+\{{PHP_NAMESPACE}}\App\Registrations::boot();
+// CRM Next services, the /CRM/ route and the page renderer.
+\{{PHP_NAMESPACE}}\App\Plugin::boot(__FILE__);
