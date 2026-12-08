@@ -46,7 +46,10 @@ phase 5 its shared CRM core, are taken from there by `npm run sync`.
   Bash rewrites the path.
 - `gh` (GitHub CLI) is logged in as `milnoir`, which owns `milnoir/erp-next` and
   `milnoir/triplan-crm`.
-- Node 18+ and Python 3 are installed; PHP is not (Triplan runs PHP tests on its server).
+- Node 18+ and Python 3 are installed. PHP 8.3 and Composer are portable, not on the `PATH`:
+  `PHP_BINARY=/c/Users/ikissane/tools/php/php.exe COMPOSER_PHAR=/c/Users/ikissane/tools/php/composer.phar npm run test:starter`.
+- npm hangs with the user-level `.npmrc` (its `cafile`). Add `--userconfig=/dev/null` to npm
+  commands instead of changing that file.
 
 ## Demo
 
@@ -61,12 +64,13 @@ phase 5 its shared CRM core, are taken from there by `npm run sync`.
 
 ## Checks before committing
 
-- `npm run check` (interim front end and file references).
+- `npm run check` (document links, scripts, module catalog).
 - `npm run sync:check`.
   - It fails when Triplan moved on, which is normal between syncs. Sync only at a kickoff or when
     the owner asks; then run `npm run sync`, review, and commit the sync on its own.
-- For kit changes: `node scripts/apply-kit.mjs --target <empty temp folder> --values <test values>`
-  must succeed with no leftover placeholder.
+- For kit changes: `npm run test:starter` (it runs `apply-kit` into `.starter/` with
+  `tests/starter/values.json`, then the starter's own checks) must pass with no leftover
+  placeholder.
 
 ## Git
 
@@ -74,15 +78,14 @@ phase 5 its shared CRM core, are taken from there by `npm run sync`.
 - Commit completed work with its documentation.
 - Push only after the owner's OK in the session.
 
-## Interim front end
+## Plugin starter
 
-`index.html`, `src/`, `modules/`, `app.config.js`, `deploy/`, `ADOPTING.md` and the docs other
-than the roadmap and sync documents belong to the interim re-implementation that phase 5 replaces.
+The kit carries a WordPress plugin starter: the main file, `includes/autoloader.php`, the
+project's registrations in `includes/App/` and its tests. A kickoff copies the CRM Next core and
+the chosen modules into it from the mirror with `kit/scripts/crm-next.mjs` (see
+`docs/BACKEND.md`).
 
-- Fix bugs in it if asked, but do not extend it.
-- Its rules:
-  - entity work goes in `modules/`;
-  - colours come from tokens;
-  - data goes through providers;
-  - text goes through `Crm.i18n`;
-  - check pages at 375, 768, 1024 and 1440 px in light and dark mode.
+- Keep `includes/App/` generic: no Triplan record, role or page.
+- Never copy CRM Next files into `kit/`: `crm-next.mjs` takes them from `upstream/triplan/`.
+- When a module's status changes in Triplan, update `modules.json`, the README table and, if a
+  module adds services or hooks, `includes/App/` and its PHPUnit test.

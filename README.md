@@ -10,9 +10,9 @@ gets:
   - branches, staging and production;
   - issues and board;
   - how the owner and Claude work together;
-- the same components and behaviors as Triplan CRM v2 ("CRM Next"), including its reusable
-  modules: tasks, comments, media library, users and more. This part is being extracted from
-  Triplan; see [Status](#status).
+- the same components and behaviors as Triplan CRM v2 ("CRM Next"): its shared core and reusable
+  modules (tasks, comments, media library, users and more), copied byte for byte into a WordPress
+  plugin starter. See [Status](#status) for what is still missing.
 
 Triplan CRM stays the main project. When its stack or workflow improves, ERP Next picks it up with
 one command, and every later project starts from the improved version.
@@ -48,24 +48,55 @@ Python 3. Details and limits: [demo/README.md](demo/README.md).
    2. reads this README and the [module catalog](modules.json);
    3. **asks which modules you want**;
    4. shows you one summary to approve;
-   5. creates the private repository, the board, the milestones, the documents and the first
-      issues, then starts the first one with you.
+   5. creates the private repository with the plugin starter, the board, the milestones, the
+      documents and the first issues, then starts the first one with you.
 
-The steps are in the [kickoff skill](.agents/skills/erp-next-kickoff/SKILL.md).
+The steps are in the [kickoff skill](.agents/skills/erp-next-kickoff/SKILL.md). To bring an
+existing project onto ERP Next, see [ADOPTING.md](ADOPTING.md).
+
+## The plugin starter
+
+A kickoff writes a WordPress plugin that is ready to install:
+
+- the main file and `includes/autoloader.php`;
+- `includes/App/`: the project's own registrations on the CRM Next PHP core (name and brand,
+  languages and currency, roles and access, menu sections, the modules' hooks, the `/CRM/` route);
+- the CRM Next core and the chosen modules, front end and PHP, copied from the mirror by the
+  project's `scripts/crm-next.mjs`, which records them with their checksums in
+  `crm-next.lock.json`;
+- Triplan's Jest suites for those files, a PHPUnit test of the starter, Composer and npm files
+  with their lockfiles, the `.htaccess` allow-list and the deployment and server-test scripts.
+
+How the PHP side fits together: [docs/BACKEND.md](docs/BACKEND.md).
+
+To check the starter itself (Node 18+; PHP 8.2+ and Composer for the PHP part):
+
+```powershell
+npm install
+```
+
+```powershell
+npm run test:starter
+```
+
+It builds two test projects in `.starter/` (every module, and the core alone) the way a kickoff
+does, then checks their CRM Next files, runs their Jest suites, lints their PHP and runs PHPUnit.
+Set `PHP_BINARY` and `COMPOSER_PHAR` when PHP or Composer are not on the `PATH`.
 
 ## Modules
 
 | Module | What it does | Status |
 |---|---|---|
-| CRM core (always) | Shell, tabs, tables, record editor with drafts and conflict recovery, history, record locking, preferences | Being extracted |
-| Tasks | Tasks, assignments, task center | Being extracted |
-| Comments | Threads on any record | Being extracted |
-| Rich editor | Rich text, images, mentions | Being extracted |
-| Media library | Folders, upload, crop, Google Drive | Being extracted |
-| Users and roles | Users, roles, avatars, invitations | Being extracted |
-| Menus | Navigation editor per role | Being extracted |
-| Personal pages | My profile, my calendar | Being extracted |
-| Dashboards | Dashboard canvas and charts | Being extracted |
+| CRM core (always) | Shell, tabs, tables, record editor with drafts and conflict recovery, history, record locking, preferences, sign-in, access, French and English | Available |
+| Menus (always) | Navigation and menu editor per role | Available |
+| Tasks | Tasks, assignments, task center | Available |
+| Comments | Threads on any record | Available |
+| Rich editor | Rich text, images, mentions | Available |
+| Media library | Folders, upload, crop, Google Drive | Available |
+| Users and roles | Users, roles, avatars, invitations | Available |
+| Personal pages | My profile, my calendar | Available |
+| Dashboards | Dashboard canvas and charts | Front end only until the next sync (backend merged in Triplan #1095) |
+| Moroccan public holidays | Holidays on calendars and date pickers | Available |
 | Contacts | Contacts and channels | To generalize |
 | Calendar | Shared calendar of events and tasks | New, to build |
 
@@ -92,41 +123,38 @@ runs the check every time; run the sync yourself after an important change in Tr
 | Phase | What | Where | Status |
 |---|---|---|---|
 | 1 | Project kit, Triplan sync, kickoff, module catalog | ERP Next | Done, except the board automation, which is untested |
-| 2 | Split CRM Next's shared core from Triplan-specific code | Triplan `develop` | In progress (#1017) |
-| 3 | French and English in CRM Next | Triplan `develop` | After 2 |
-| 4 | Split the PHP services behind the core and modules | Triplan `develop` | After 2 |
-| 5 | WordPress plugin starter assembled from the synced core | ERP Next | After 2–4 |
+| 2 | Split CRM Next's shared core from Triplan-specific code | Triplan `develop` | Done (#1022, #1026, #1028) |
+| 3 | French and English in CRM Next | Triplan `develop` | Done (#1047) |
+| 4 | Split the PHP services behind the core and modules | Triplan `develop` | Done (#1048) |
+| 5 | WordPress plugin starter assembled from the synced core | ERP Next | In progress |
 | 6 | New modules, starting with the calendar | Triplan, then ERP Next | After 2 |
 
-Until phase 5, a kickoff sets up the way of working, the documents and the board, and records the
-chosen modules as issues waiting for ERP Next. Decisions, risks and details are in
-[ROADMAP.md](ROADMAP.md).
+Phase 5 depends on three Triplan issues:
+
+- **#1094**: the CRM Next shell (`index.html`), application entry (`app.js`) and record lifecycle
+  move into the core. Until then, a starter installs and has what its sign-in page at
+  `/CRM/login` needs, but its workspace pages do not open.
+- **#1095**: the dashboards' data adapter and endpoint move into the core. Merged into Triplan
+  `develop` (`c32b3cb`); ERP Next gets it with the next sync.
+- **#1096**: the preview server and the remaining Jest suites become portable.
+
+Decisions, risks and details are in [ROADMAP.md](ROADMAP.md).
 
 ## Repository layout
 
 ```text
-kit/                     Files copied into each new project (rules, skills, workflow docs, scripts, issue forms)
-upstream/triplan/        Verbatim mirror of the Triplan files the kit and the demo come from (written by the sync)
+kit/                     Files copied into each new project: rules, skills, workflow docs, issue forms, scripts, and the plugin starter (main file, includes/App/, tests)
+upstream/triplan/        Verbatim mirror of the Triplan files the kit, the starter and the demo come from (written by the sync)
 demo/                    Unbranded demo of the real CRM Next (npm start)
 sync/                    What is synced from Triplan and how (triplan.json), last sync (triplan.lock.json)
 modules.json             Module catalog
+tests/starter/           Values of the test project built by npm run test:starter
 .agents/skills/          The erp-next-kickoff skill (.claude/skills/ holds its entry point)
-scripts/                 sync-from-triplan.mjs · apply-kit.mjs · install-kickoff.mjs · check.mjs · demo.mjs · serve.mjs
+scripts/                 sync-from-triplan.mjs · apply-kit.mjs · test-starter.mjs · install-kickoff.mjs · check.mjs · demo.mjs
 ROADMAP.md               Decisions, phases, risks
-index.html, src/, …      Interim front end, replaced in phase 5 (docs/INTERIM-FRONTEND.md)
 ```
-
-## Interim front end
-
-`index.html`, `src/`, `modules/`, `app.config.js`, `deploy/`, [ADOPTING.md](ADOPTING.md) and
-most of `docs/` belong to a first version of ERP Next. That version re-implemented the CRM Next
-look in plain JavaScript; it imitates CRM Next and does not behave identically. It still runs
-(`npm run interim`, then <http://127.0.0.1:5180>) and is documented in
-[docs/INTERIM-FRONTEND.md](docs/INTERIM-FRONTEND.md). Do not start new projects on it; phase 5
-replaces it with the real CRM Next core.
 
 ## Licences
 
-The kit's imported skills keep their upstream licences (in each skill folder). Bundled
-third-party assets of the interim front end: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-The libraries CRM Next brings in phase 5 are listed in the [roadmap](ROADMAP.md#risks-and-open-points).
+The kit's imported skills keep their upstream licences (in each skill folder). The libraries
+CRM Next brings with it are listed in the [roadmap](ROADMAP.md#risks-and-open-points).

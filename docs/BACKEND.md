@@ -1,150 +1,79 @@
-# Connecting a backend
+# The plugin starter's PHP
 
-Components never call `fetch`. Each module receives a **provider**: an object with a small set of
-async methods. Swap the demo `Crm.data.memory(...)` for a real provider and nothing else changes.
+A project started from ERP Next is a WordPress plugin. Its server side has two parts:
 
-## Provider contract
+- the **CRM Next PHP core and generic modules** (`includes/CrmNext/`, namespace `CrmNext\`),
+  copied byte for byte from Triplan CRM through ERP Next and never edited in the project;
+- the **project's registrations** (`includes/App/`, the project's namespace), which tell the core
+  who the application is, who may do what and which menus exist.
 
-```js
-{
-  capabilities: { create: true, update: true, remove: true, sort: ['name', 'date'] },
+The kit's files are in [`kit/`](../kit/); the core's own description is in Triplan's
+[crm-next-core.md](../upstream/triplan/docs/crm-next-core.md#php-core-1048) (with every PHP hook)
+and the wire contract in [crm-next-protocol.md](../upstream/triplan/docs/crm-next-protocol.md).
+A project receives both documents in its `docs/`.
 
-  // Collection page. total = all records the user may see; filtered = after search/filters.
-  async list({ start, length, search, filters, sort: { key, dir } | null }, { signal }) {
-    return { rows: [...], total: 1234, filtered: 87 };
-  },
-  async get(id, { signal }) { return { id, ..., revision: 'etag-or-number', readonly: false }; },
-  async create(values) { return createdRecordWithId; },
-  async update(id, patch, { revision }) { return updatedRecord; }, // reject 409 if revision is stale
-  async remove(id) {},
-  async search(query, { limit, signal }) { return rows; },       // optional: header search
-}
-```
+## Load order
 
-Rules the UI relies on:
+1. The plugin's main file loads `includes/autoloader.php`: `CrmNext\` from `includes/CrmNext/`,
+   the project's namespace from `includes/`. Composer only installs the test tools.
+2. `App\Registrations::boot()` registers the project's answers to the core's hooks
+   (`CrmNext\Core\Hooks`) before any core service runs: the application name and root, the private
+   storage folder (constant `CRM_PRIVATE_DIRECTORY`, set in `wp-config.php`), then `Shell`,
+   `Access`, `Navigation` and `Modules`.
+3. `App\Plugin::boot()` boots the core services, then those of the modules the project copied
+   (a module that is absent is skipped), and adds the `/CRM/` route: `/CRM/` and `/CRM/<page>`
+   go to `CrmNext::render()` after the core's access guard. Activating the plugin writes the
+   rewrite rules.
 
-- **Server paging.** `list` returns one page plus real `total` and `filtered` counts. Never return
-  a single fetched page as if it were the whole dataset; never invent a count. Missing counts are an
-  error, shown with a retry.
-- **Patches.** `update` receives only the fields the user changed and that the module declares
-  editable. Untouched fields must be preserved by the server.
-- **Server-computed values.** Totals, prices, balances, statuses derived from rules and permissions
-  come back in the record. The UI displays them; it does not compute them.
-- **Optimistic concurrency.** When `get` returns `revision`, it is sent back with `update`. Reject a
-  stale revision with status `409` (or `412`). The user then sees "changed elsewhere", reloads, keeps
-  their draft on top of the new data and saves again.
-- **Read-only records.** Return `readonly: true` when the current user may not edit the record.
-  Enforce the same rule on the server.
-- **Errors.** Reject with `new Crm.data.ProviderError(message, { status, code, details })`.
-  `status 422` with `details: { field: 'message' }` shows messages next to the fields.
-- **Abort.** `list`, `get` and `search` receive an `AbortSignal`; newer requests supersede older
-  ones and late answers are ignored.
-- **Capabilities.** Set `create`, `update` or `remove` to `false` to hide or disable those paths.
-  Only keys listed in `capabilities.sort` get a sort button.
+## What a project adapts
 
-## REST provider
+Everything in `includes/App/` belongs to the project. The starter's version is a working default.
 
-```js
-provider: Crm.data.rest({
-  baseUrl: '/api/customers',
-  credentials: 'same-origin',                      // send the session cookie
-  headers: () => ({ 'X-CSRF-Token': window.CrmConfig.csrfToken }),
-  capabilities: { create: true, update: true, remove: true, sort: ['name', 'created'] },
-}),
-```
-
-Default wire format:
-
-| Call | Request | Response |
+| File | What it sets | Typical change |
 |---|---|---|
-| list | `GET /api/customers?start=0&length=25&search=acme&sort=name&dir=asc&filter[status]=active` | `200 {"rows": [...], "total": 1234, "filtered": 87}` |
-| get | `GET /api/customers/42` | `200 {record}`; an `ETag` header becomes `revision` |
-| create | `POST /api/customers` with JSON values | `201 {record}` |
-| update | `PATCH /api/customers/42` with the JSON patch and `If-Match: <revision>` | `200 {record}`, `409/412` on conflict, `422 {"message", "errors": {field: msg}}` |
-| remove | `DELETE /api/customers/42` | `204` |
+| `Shell.php` | Brand text (name, team initial, a « Staging » label on the staging host), page titles, interface languages and currency, public holidays (every dataset copied under `assets/crm-next/holidays/`) | Currency, languages offered, titles of the project's pages |
+| `Access.php` | Built-in roles, admin-only pages, the permission each record type and each AJAX action needs (`access.object_permission`, `access.ajax_permissions`) | The project's roles; one entry per record type and per AJAX action group |
+| `Navigation.php` | Menu sections and their permission keys (`tree()`), the pages the menu editor offers, the safe-link rule for menus (`normalize()`) | The project's sections and pages, and any query key its pages use |
+| `Modules.php` | The generic modules' hooks: which records the rich editor may attach images to, the task pages, the password and email-confirmation pages, avatars | One `rich.scopes` answer per record type that has comments or rich text |
+| `Plugin.php` | The services booted and the `/CRM/` route | Rarely: the services of the project's own modules |
 
-Different API shape? Keep the components untouched and adapt with options:
+Rules the core fixes:
 
-```js
-Crm.data.rest({
-  baseUrl: '/odata/Customers',
-  buildQuery: ({ start, length, search, sort }) => new URLSearchParams({ $skip: start, $top: length, $count: 'true', ...(search ? { $search: search } : {}), ...(sort ? { $orderby: `${sort.key} ${sort.dir}` } : {}) }),
-  mapList: (json) => ({ rows: json.value, total: json['@odata.count'], filtered: json['@odata.count'] }),
-  mapRecord: (json) => json,
-});
-```
+- Menu sections must keep the permission keys `organisation.tasks`, `configuration.users` and
+  `configuration.menu-builder`; the `configuration` section is the administrator's way back in.
+- The menus module is always copied: the core draws its navigation from it.
+- AJAX actions follow the protocol: one `admin-ajax.php` action per service, an operation name, a
+  nonce, the `{success, data}` envelope and the uncertain-outcome rule. The core's guard checks
+  only the actions that `access.ajax_permissions` maps; an action it does not know is left to its
+  handler, which must then check access itself. Map every project action.
+- Money and other totals are computed on the server.
 
-Or write a provider by hand (GraphQL, JSON-RPC, Odoo, SAP…): any object with the contract above.
+## The project's own code
 
-## Authentication and the signed-in user
+Business records, services and their AJAX handlers go in the project's own folders under
+`includes/` (for example `includes/Orders/`), in the project's namespace, and register themselves
+from `includes/App/`. Their front end goes beside `assets/crm-next/`, never inside it. Until
+Triplan issue #1094 brings the CRM Next shell and application entry into the core, record pages
+cannot be registered in the front end yet: the kickoff records this as an issue.
 
-The template has no login screen: authentication belongs to the backend that serves it.
+## Tests
 
-1. Protect the page and the API with your existing session (cookie) or SSO.
-2. Print the configuration with the real user instead of shipping `app.config.js` as-is:
+- `tests/phpunit/`: WordPress stubs (`bootstrap.php`) and a test of the starter
+  (`App/StarterTest.php`) that checks the registrations, the services booted for the copied
+  modules, the route, the permission tree, the AJAX map and the link rule. Suites in `phpunit.xml`:
+  `field` (blocking) and `legacy` (non-blocking).
+- `tests/jest/crm-next-*.test.js`: Triplan's suites for the copied CRM Next files, copied with
+  them.
+- `node scripts/crm-next.mjs check`: the CRM Next files match `crm-next.lock.json` and the bundle
+  version is current.
 
-```php
-<?php $crm = ['user' => ['name' => $user->name, 'role' => 'Sales', 'logoutUrl' => '/logout'], 'csrfToken' => csrf_token()]; ?>
-<script>
-  window.CrmConfig = Object.assign({}, window.CrmConfig,
-    <?= json_encode($crm, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
-</script>
-```
+In ERP Next, `npm run test:starter` builds two test projects and runs all three (see the
+[README](../README.md#the-plugin-starter)).
 
-   Always JSON-encode server values into the script (`json_encode` with `JSON_HEX_TAG`, Django's
-   `json_script`, or `JSON.stringify(config).replace(/</g, '\u003c')` in Node); never paste them
-   between quotes, where a name containing `"` or `</script>` would break the page.
+## Changing CRM Next files
 
-3. Send the CSRF token on writes through `headers`. Keep permissions on the server; use
-   `readonly`, `capabilities` and `actions[].visible/enabled` only to reflect them in the UI.
-
-## Server-side examples
-
-**Express (Node)**
-
-```js
-const SORTABLE = ['name', 'created'];                           // never sort or filter on raw input
-app.get('/api/customers', async (req, res) => {
-  const { start = 0, length = 25, search = '', sort, dir } = req.query;
-  const where = buildWhere(search, req.query.filter);           // your query builder, allow-listed fields only
-  const order = SORTABLE.includes(sort) ? { [sort]: dir === 'desc' ? 'desc' : 'asc' } : {};
-  const [rows, total, filtered] = await Promise.all([
-    db.customers.find(where).sort(order).skip(+start).limit(Math.min(+length || 25, 100)),
-    db.customers.count({}), db.customers.count(where),
-  ]);
-  res.json({ rows, total, filtered });
-});
-app.patch('/api/customers/:id', async (req, res) => {
-  const current = await db.customers.get(req.params.id);
-  if (req.get('If-Match') && req.get('If-Match') !== String(current.revision)) return res.status(409).json({ message: 'Changed elsewhere' });
-  res.json(await db.customers.update(req.params.id, pickEditable(req.body), current.revision + 1));
-});
-```
-
-**Laravel**
-
-```php
-Route::get('/api/customers', function (Request $r) {
-    $filterable = ['status', 'country'];                         // allow-lists: never use request keys as columns
-    $sortable = ['name', 'created_at'];
-    $q = Customer::query()->when($r->search, fn ($q, $s) => $q->where('name', 'like', "%$s%"));
-    foreach (array_intersect_key((array) $r->input('filter', []), array_flip($filterable)) as $k => $v) $q->where($k, $v);
-    $filtered = (clone $q)->count();
-    if (in_array($r->sort, $sortable, true)) $q->orderBy($r->sort, $r->dir === 'desc' ? 'desc' : 'asc');
-    return ['rows' => $q->skip((int) $r->start)->take(min((int) $r->length ?: 25, 100))->get(), 'total' => Customer::count(), 'filtered' => $filtered];
-});
-```
-
-**Django REST framework**: return `{"rows": serializer.data, "total": qs_all.count(), "filtered": qs.count()}`
-from a `ListAPIView` with `start`/`length` slicing, and compare `If-Match` against a `revision`
-column in `partial_update`.
-
-**WordPress**: register routes with `register_rest_route`, check capabilities in
-`permission_callback`, and pass `wp_create_nonce('wp_rest')` as `X-WP-Nonce` in `headers`.
-
-## Demo data
-
-`modules/demo-data.js` and `Crm.data.memory` exist for demos, prototypes and tests. The memory
-provider keeps data in the page, simulates latency (`latency`), read-only rules (`readonly`),
-server-derived fields (`computed`) and revisions. Remove the demo file and the `latency` option
-before production, and set `environment` to `''` in the configuration.
+A change to `includes/CrmNext/` or `assets/crm-next/` goes to Triplan CRM first, reaches ERP Next
+through the sync, then reaches the project with
+`node scripts/crm-next.mjs assemble --source <erp-next checkout>` (the modules of the existing
+lock, or `--modules a,b` to change them). The script refuses to overwrite a copied file that was
+changed in the project.

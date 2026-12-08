@@ -22,11 +22,6 @@ change.
 
 ## Current state
 
-- The front end in `index.html`, `src/` and `modules/` is an **interim re-implementation**. It
-  only imitates CRM Next and does not behave identically. Phase 5 replaces it.
-- [ADOPTING.md](ADOPTING.md), [docs/INTERIM-FRONTEND.md](docs/INTERIM-FRONTEND.md) and
-  [docs/BACKEND.md](docs/BACKEND.md) describe that interim front end; they are rewritten in
-  phase 5.
 - Phase 1 delivered on 2026-12-04:
   - the kit;
   - the sync (first run from Triplan `develop` at `cbc1b18`);
@@ -35,30 +30,38 @@ change.
   - the module catalog.
   The board automation in the kickoff (status options through the GraphQL API) has not been run
   yet; check it on the first real kickoff.
-- Phase 2 runs in Triplan (#1017), one small PR to `develop` per step: the golden reference
-  (#1022) and the hooks and transport files (#1026) are merged.
+- Phases 2, 3 and 4 are done in Triplan (#1017), each in small PRs to `develop`:
+  - phase 2, the shared front-end core: golden reference (#1022), hooks and transport (#1026),
+    host registry (#1028), then the core manifest and isolation check;
+  - phase 3, French and English (#1047);
+  - phase 4, the PHP core services (#1048).
+- Phase 5 is in progress (2026-12-08). The kit now carries a WordPress plugin starter:
+  - the main file, `includes/autoloader.php` and the project's registrations in `includes/App/`
+    (brand, languages, roles, access map, menu sections, the modules' hooks, the `/CRM/` route);
+  - `kit/scripts/crm-next.mjs`, which copies the core and the chosen modules (front end and PHP)
+    byte for byte from the mirror, with the Jest suites for those files, stamps the bundle
+    version and writes the project's `crm-next.lock.json`;
+  - a PHPUnit test of the starter with WordPress stubs, Composer and npm files with their
+    lockfiles, an `.htaccess` allow-list and the deployment list;
+  - `npm run test:starter`, which builds two test projects and checks them: with every module,
+    34 Jest suites (420 tests) and PHPUnit pass; with the core alone, 14 suites and PHPUnit pass.
+  The interim front end (`index.html`, `src/`, `modules/` and their documents) was removed; it is
+  still in Git history up to `4704bbc`, and Aventura copied it from `ef38967`.
 - Since 2026-12-04, `demo/` shows the real CRM Next with synthetic data and a neutral look
   (`npm start`). It runs Triplan's preview server from the mirror unchanged and only restyles and
-  relabels on the way out. Building it showed four points for phase 2:
-  - `menu-editor.js` hard-codes the « triplan. » brand in its preview: take it from configuration
-    with the other brand text;
-  - the preview server builds `baseUrl` from `127.0.0.1`, so a page opened at `localhost` drops
-    every menu link (CRM Next only follows same-origin links);
-  - in light mode, text on the accent colour is hard-coded dark (`.primary`, date picker); a
-    project with a dark accent needs an `--on-accent` token;
-  - `index.html` hard-codes Triplan's menu (leads, editions, destinations…) and a « Leads »
-    heading, shown until `app.js`, the last script, draws them from configuration: the core's
-    markup should start with an empty menu and a neutral heading.
+  relabels on the way out. Of the four points it raised, three landed in Triplan (the menu editor's
+  brand, the preview's `base_url`, the `--on-accent` token); the fourth, Triplan's menu and
+  « Leads » heading hard-coded in `index.html`, goes with #1094.
 
 ## Phases
 
 | # | Phase | Repository | Depends on | Status |
 |---|---|---|---|---|
 | 1 | Project kit, Triplan sync, kickoff skill, module catalog | erp-next | — | Done 2026-12-04 |
-| 2 | Split CRM Next's shared core (front end) | triplan-crm `develop` | — | In progress |
-| 3 | French/English translation layer for the core and generic modules | triplan-crm `develop` | 2 | Not started |
-| 4 | Split the PHP services behind the core and generic modules | triplan-crm `develop` | 2 (boundary) | Not started |
-| 5 | Assemble the ERP Next plugin starter from the synced core | erp-next | 2, 3, 4 | Not started |
+| 2 | Split CRM Next's shared core (front end) | triplan-crm `develop` | — | Done (#1022, #1026, #1028) |
+| 3 | French/English translation layer for the core and generic modules | triplan-crm `develop` | 2 | Done (#1047) |
+| 4 | Split the PHP services behind the core and generic modules | triplan-crm `develop` | 2 (boundary) | Done (#1048) |
+| 5 | Assemble the ERP Next plugin starter from the synced core | erp-next | 2, 3, 4 | In progress |
 | 6 | New generic modules, starting with a calendar | triplan-crm, then erp-next | 2 | Not started |
 
 All Triplan-side work is v2 work: it stays on `develop` (staging) like the rest of CRM Next and
@@ -150,6 +153,26 @@ operation, nonce, `{success, data}` envelope, uncertain-outcome rule) as a contr
 - Remove the interim front end; rewrite README, ADOPTING and the backend documents.
 - Synced files are never edited in ERP Next or in projects: changes go to Triplan first.
 
+Done: the skeleton, the copy of the core and modules, the Jest suites that already run outside
+Triplan, a PHPUnit test of the starter, the removal of the interim front end and the rewritten
+documents ([README](README.md), [ADOPTING.md](ADOPTING.md), [docs/BACKEND.md](docs/BACKEND.md)).
+
+Waiting on Triplan (one issue each, worked in Triplan sessions):
+
+- **#1094**: move the shell (`index.html`), the application entry (`app.js`) and the record
+  lifecycle into the core. Until then a starter's workspace pages do not open, and a project
+  cannot register its record pages. Then: the starter's shell and brand stylesheet, its preview,
+  `npm start` on the assembled starter, and the UI checks (375, 768, 1024 and 1440 px, light and
+  dark, French and English).
+- **#1095**: move the dashboards' data adapter and endpoint into the core. Merged into Triplan
+  `develop` on 2026-12-08 (`c32b3cb`, PR #1098). After the next sync: boot
+  `CrmNextDashboards` in the starter, register a neutral dashboard in `includes/App/`, and mark
+  the module available in `modules.json`.
+- **#1096**: make the preview server and the remaining Jest suites portable, and agree the
+  PHPUnit plan for the core's own tests.
+
+Each lands in ERP Next through a sync the owner asks for.
+
 ### Phase 6: new generic modules
 
 CRM Next has **no generic calendar**: both calendars show trips (editions). A reusable calendar
@@ -192,6 +215,11 @@ Triplan-specific (never in ERP Next):
 - Colour tones are named after lead statuses (`confirmed`, `past_trip`).
 - `develop` is busy: `bundle-manifest.json` conflicts on most merges, and other sessions are
   working on CRM Next (for example task editing). Coordinate before large refactors.
+- There is no generic CRM design contract yet: Triplan's `docs/DESIGN-CRM.md` mixes the CRM Next
+  foundation with Triplan's records and brand. The kit says a generic version is still to come;
+  the owner decides whether Triplan splits it (like `crm-next-core.md`) or ERP Next derives one.
+- Triplan's `.gitignore` ignores `vendor/`, which also hides new files under
+  `assets/crm-next/vendor/`; the kit adds an exception. Triplan may want the same exception.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;

@@ -89,7 +89,7 @@
       "dependsOn": ["core"],
       "crmNext": ["dashboards"],
       "triplan": { "frontend": ["dashboards.js", "dashboard-layout.js", "dashboard-motion.js", "dashboard-charts.js", "dashboards.css", "vendor/chartjs.min.js"], "backend": [] },
-      "notes": "Front end only: the data adapter and the PHP endpoint (preferences, indicators) are still Triplan's; Triplan issue #1095 moves their generic part into the core."
+      "notes": "Front end only in the current mirror: the data adapter and the PHP endpoint (preferences, indicators) are still Triplan's. Triplan #1095 moved their generic part into the core (develop c32b3cb, module CrmNext\\Modules\\Dashboards); it arrives with the next sync."
     },
     {
       "id": "holidays-morocco",

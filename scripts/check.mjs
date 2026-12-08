@@ -1,70 +1,84 @@
 #!/usr/bin/env node
 /* Static checks with no dependencies. Run before committing: npm run check
-   To check a copy inside another project: node scripts/check.mjs <path-to-the-copied-folder>
-   1. Every local file referenced by index.html and the CSS exists.
-   2. Every locale defines the same keys as English, and every t('key') used in the code exists.
-   3. No runtime file loads code or fonts from a third-party host.
-   4. Every JavaScript file parses. */
-import { readFile, readdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+   1. Every local link in ERP Next's documents and the kit's documents points to an existing file. A kit link may
+      point to a file the project receives from the mirror (scripts/crm-next.mjs copies it, for example
+      docs/crm-next-core.md); links with a placeholder are skipped.
+   2. Every script parses.
+   3. The module catalog (modules.json) matches the mirrored CRM Next manifests and the README, and the starter's
+      test values (tests/starter/values.json) name only available modules and fill every placeholder. */
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import vm from 'node:vm';
 
-const root = resolve(process.argv[2] || fileURLToPath(new URL('..', import.meta.url)));
+const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const errors = [];
-const read = (file) => readFile(join(root, file), 'utf8');
+const read = (file) => readFileSync(join(root, file), 'utf8');
+const json = (file) => JSON.parse(read(file));
+const posix = (path) => path.split('\\').join('/');
+const walk = (dir, keep, skip = () => false) => existsSync(join(root, dir)) ? readdirSync(join(root, dir), { withFileTypes: true })
+  .flatMap((entry) => {
+    const path = posix(join(dir, entry.name));
+    if (skip(path, entry)) return [];
+    return entry.isDirectory() ? walk(path, keep, skip) : keep(path) ? [path] : [];
+  }) : [];
 
-async function walk(dir, extensions) {
-  const out = [];
-  for (const entry of await readdir(join(root, dir), { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...await walk(path, extensions));
-    else if (extensions.some((ext) => entry.name.endsWith(ext))) out.push(path);
+// 1. Links
+const isMarkdown = (path) => path.endsWith('.md');
+const own = [
+  ...['README.md', 'ROADMAP.md', 'ADOPTING.md', 'AGENTS.md', 'CLAUDE.md'].filter((file) => existsSync(join(root, file))),
+  ...walk('docs', isMarkdown), ...walk('demo', isMarkdown), ...walk('sync', isMarkdown), ...walk('.agents', isMarkdown),
+];
+// The kit's own documents; the imported third-party skills keep their upstream text.
+const kit = [...walk('kit', isMarkdown, (path) => /^kit\/\.agents\/skills\/[^/]+\/(?!SKILL\.md$)/.test(path))];
+let links = 0;
+for (const file of [...own, ...kit]) {
+  const text = read(file).replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+  for (const [, target] of text.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+    if (/^(?:[a-z]+:|#|\{\{)/i.test(target) || target.includes('{{')) continue;
+    const path = decodeURIComponent(target.replace(/#.*$/, ''));
+    if (!path) continue;
+    links += 1;
+    const local = posix(join(dirname(file), path));
+    const mirrored = file.startsWith('kit/') && existsSync(join(root, 'upstream', 'triplan', relative('kit', local)));
+    if (!existsSync(join(root, local)) && !mirrored) errors.push(`${file} links to a missing file: ${target}`);
   }
-  return out;
 }
 
-// 1. References
-const html = await read('index.html');
-for (const [, ref] of html.matchAll(/(?:src|href)="([^"#:]+)"/g)) {
-  if (!existsSync(join(root, ref))) errors.push(`index.html references a missing file: ${ref}`);
-}
-const styles = [...await walk('src', ['.css']), ...await walk('assets', ['.css'])];
-for (const file of styles) {
-  const css = await read(file);
-  for (const [, ref] of css.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) {
-    if (/^(data:|https?:|#)/.test(ref) || ref.endsWith('.ttf')) continue;
-    if (!existsSync(join(root, dirname(file), ref))) errors.push(`${file} references a missing file: ${ref}`);
-  }
-}
-
-// 2. Locales
-const context = { window: {}, document: { documentElement: {} } };
-vm.runInNewContext(`${await read('src/core/i18n.js')}`, context);
-const { messages } = context.window.Crm.i18n;
-const english = Object.keys(messages.en);
-for (const [locale, entries] of Object.entries(messages)) {
-  for (const key of english) if (!(key in entries)) errors.push(`Locale "${locale}" is missing "${key}"`);
-  for (const key of Object.keys(entries)) if (!english.includes(key)) errors.push(`Locale "${locale}" has an unknown key "${key}"`);
-}
-const scripts = [...await walk('src', ['.js']), ...await walk('modules', ['.js']), 'app.config.js'];
+// 2. Scripts
+const scripts = [...walk('scripts', (path) => /\.m?js$/.test(path)), ...walk('kit/scripts', (path) => /\.m?js$/.test(path))];
 for (const file of scripts) {
-  const code = await read(file);
-  for (const [, key] of code.matchAll(/\bt\(\s*'([a-zA-Z]+\.[a-zA-Z.]+)'/g)) {
-    if (!english.includes(key)) errors.push(`${file} uses an unknown string key "${key}"`);
-  }
-  for (const [, key] of code.matchAll(/data-i18n(?:-label)?="([^"]+)"/g)) if (!english.includes(key)) errors.push(`${file} uses an unknown string key "${key}"`);
-  // 3. Third-party runtime hosts
-  if (/(?:src|href)=["']https?:\/\//.test(code) || /import\s*\(\s*['"]https?:/.test(code)) errors.push(`${file} loads a remote resource`);
-  // 4. Syntax
-  try { new vm.Script(code, { filename: file }); } catch (error) { errors.push(`${file}: ${error.message}`); }
+  const result = spawnSync(process.execPath, ['--check', join(root, file)], { encoding: 'utf8' });
+  if (result.status !== 0) errors.push(`${file} does not parse:\n${result.stderr.trim()}`);
 }
-for (const [, key] of html.matchAll(/data-i18n(?:-label)?="([^"]+)"/g)) if (!english.includes(key)) errors.push(`index.html uses an unknown string key "${key}"`);
-if (/(?:src|href)="https?:\/\//.test(html)) errors.push('index.html loads a remote resource');
+
+// 3. Module catalog
+const { modules } = json('modules.json');
+const ids = new Set(modules.map((module) => module.id));
+if (ids.size !== modules.length) errors.push('modules.json has duplicate ids');
+const front = json('upstream/triplan/assets/crm-next/core-manifest.json').modules;
+const php = json('upstream/triplan/includes/CrmNext/manifest.json').modules;
+const manifestNames = new Set([...Object.keys(front), ...Object.keys(php)]);
+const catalogNames = new Set(modules.flatMap((module) => module.crmNext ?? []));
+const readme = read('README.md');
+for (const module of modules) {
+  for (const id of module.dependsOn ?? []) if (!ids.has(id)) errors.push(`modules.json: ${module.id} depends on an unknown module "${id}"`);
+  for (const name of module.crmNext ?? []) if (!manifestNames.has(name)) errors.push(`modules.json: ${module.id} names "${name}", which no CRM Next manifest has`);
+  if (module.status === 'available' && module.id !== 'core' && !(module.crmNext ?? []).length) errors.push(`modules.json: ${module.id} is available but names no CRM Next module`);
+  if (!readme.includes(`| ${module.name.en} `)) errors.push(`README.md: the module table has no row for "${module.name.en}"`);
+}
+for (const name of manifestNames) if (!catalogNames.has(name)) errors.push(`modules.json: CRM Next module "${name}" is missing from the catalog`);
+const starter = json('tests/starter/values.json');
+for (const id of starter.modules) {
+  const module = modules.find((entry) => entry.id === id);
+  if (!module || module.status !== 'available') errors.push(`tests/starter/values.json: "${id}" is not an available module`);
+}
+for (const name of Object.keys(json('sync/triplan.json').placeholders)) {
+  if (!(name in starter.values)) errors.push(`tests/starter/values.json has no value for ${name}`);
+}
 
 if (errors.length) {
-  console.error(`✗ ${errors.length} problem(s):\n${errors.map((e) => `  - ${e}`).join('\n')}`);
+  console.error(`✗ ${errors.length} problem(s):\n${errors.map((error) => `  - ${error}`).join('\n')}`);
   process.exit(1);
 }
-console.log(`✓ ${scripts.length} scripts, ${styles.length} stylesheets and ${Object.keys(messages).length} locales checked (${relative(process.cwd(), root) || '.'})`);
+console.log(`✓ ${links} links in ${own.length + kit.length} documents, ${scripts.length} scripts and ${modules.length} catalog modules checked`);
