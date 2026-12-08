@@ -15,7 +15,8 @@ session; history belongs in Git and ROADMAP.md, not here.
   stubs, Composer and npm files with lockfiles, `.htaccess`, and a deploy list for the starter.
   `apply-kit` runs `crm-next.mjs` and asks for a `PHP_NAMESPACE`.
 - `npm run test:starter` passes: every module, 34 Jest suites (420 tests), PHP lint, PHPUnit; core
-  alone, 14 suites (226 tests), PHP lint, PHPUnit. Not tried in a real WordPress yet.
+  alone, 14 suites (226 tests), PHP lint, PHPUnit. Not tried in a real WordPress: the owner
+  installs and checks it directly in the projects, not on an ERP Next staging site.
 - `modules.json`, the kickoff skill, README, ADOPTING, `docs/BACKEND.md`, AGENTS and ROADMAP
   updated. The interim front end and its documents were removed (last in `4704bbc`).
 - Gaps found and handled: the core fixes three permission keys (`organisation.tasks`,
