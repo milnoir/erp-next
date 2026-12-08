@@ -15,6 +15,8 @@ final class Plugin
      */
     private const SERVICES = [
         \CrmNext\Core\History\HistoryRecorder::class,              // also starts HistoryAdmin
+        \CrmNext\Modules\Contacts\ContactChannels::class,          // contacts: before RecordPresence, which reads
+        \CrmNext\Modules\Contacts\CrmNextContacts::class,          // their presence.* hooks
         \CrmNext\Core\Presence\RecordPresence::class,
         \CrmNext\Modules\Tasks\Jobs\TaskCenter::class,
         \CrmNext\Modules\Tasks\TaskModule::class,                  // also starts TaskComments
@@ -22,6 +24,7 @@ final class Plugin
         \CrmNext\Modules\Users\CrmNextUsers::class,
         \CrmNext\Modules\PersonalPages\CrmNextPersonal::class,     // also starts CrmAvatar
         \CrmNext\Modules\Dashboards\CrmNextDashboards::class,
+        \CrmNext\Modules\Calendar\CrmNextCalendar::class,
         \CrmNext\Core\Preferences\CrmNextWorkspacePreferences::class,
         \CrmNext\Core\Preferences\CrmNextTablePreferences::class,
         \CrmNext\Modules\Media\CrmNextMedia::class,

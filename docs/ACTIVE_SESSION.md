@@ -12,6 +12,50 @@
 Short note on where ERP Next stands, for the next session. Update it at the end of each working
 session; history belongs in Git and ROADMAP.md, not here.
 
+## 2026-12-08: phase 6 done (calendar and contacts)
+
+This supersedes the « Contacts remains planned » line above.
+
+- Synced Triplan `develop` at `1ab9f10` (owner's OK: « Yes, sync it »), which adds #1136, the
+  contacts module's list, record and request. `kit/docs/ACTIVE_SESSION.md` reviewed: the new
+  Triplan handoff is Triplan-only, so it is marked reconciled with no change.
+- Contacts is « available » in `modules.json`; phase 6 is done in README and ROADMAP.
+- The starter now wires both phase 6 modules (`kit/includes/App/`). Calendar had been marked
+  available without any wiring.
+  - Pages and menus: a « Relations » section with « Contacts » (`relations.contacts`), and
+    « Agenda » in « Organisation » (`organisation.agenda`).
+  - Services: `ContactChannels` and `CrmNextContacts` boot before `RecordPresence`;
+    `CrmNextCalendar` boots after the dashboards.
+  - Access: each module's AJAX action maps to its page permission; contact posts get that
+    permission, history and presence (`records.types`).
+  - Leases: every CRM role is admitted to record leases (`presence.roles`, on `init`).
+  - Modules: phone country codes (France, Maroc) and the « Créer » menu (`creationTypes`:
+    contact, task). The task part fixes a phase 5 gap: the task page hid its create button
+    because the starter gave no `creationTypes`.
+  - Route keys: `contact_id` is added (`renderer.query_keys`); the renderer's default list
+    lacks it.
+- The preview's `crm_next_application.py` mirrors the « Créer » menu and the country codes.
+  `StarterTest` covers the services, permissions, AJAX map, record permission, records, presence
+  and creation menu.
+- Checks:
+  - `npm run check` passes (139 links, 40 documents, 7 scripts, 12 modules).
+  - `npm run test:starter`, every module (now with contacts): 47 Jest suites (541 tests),
+    8 Python files, bundle check, PHP boundary, PHP lint (88 files), PHPUnit 68 tests
+    (370 assertions).
+  - Core only: 18 suites (262 tests), 2 Python files, both checks, PHP lint (48 files), PHPUnit
+    35 tests.
+- Demo: contacts list and record at 375, 768, 1024 and 1440 px, light and dark, French and
+  `?locale=en`, with no overflow, no Triplan name and no console error. Also checked: editing
+  identity, notes and phones; creation at 1440 (French, light) and 375 (English, dark); trash
+  and restore; the task form from « Créer une tâche »; Agenda in English and dark.
+- Found, recorded in ROADMAP « Risks and open points » for Triplan:
+  - in the channel card, the first click on ✓ after typing is lost;
+  - the missing `contact_id` route key;
+  - no guidance on `presence.roles`;
+  - the « exemple.ma » e-mail placeholder;
+  - one page load where the preview refused script requests.
+- Not tried in a real WordPress. Not pushed: the owner's OK covered the sync only.
+
 ## 2026-12-08: DEC’ART kickoff sync
 
 - The DEC’ART kickoff requested the sync, with its commit and push already authorized in the owner’s chat. Synced the inspected Triplan `origin/develop` snapshot `9a4593f` (19 mirror files).
@@ -76,8 +120,8 @@ session; history belongs in Git and ROADMAP.md, not here.
   `sync/triplan.json`); Triplan stays read-only from ERP Next sessions.
 - DEC’ART kickoff was prepared on 2026-12-04 in `C:\Users\ikissane\Documents\ChatGPT\DEC’ART`
   (modules: core, comments, rich-editor, media, users, personal, dashboards, contacts, calendar),
-  waiting for the owner's setup approval. The starter now has its shell and dashboards; contacts
-  and calendar are not available yet.
+  waiting for the owner's setup approval. Since phase 6 (2026-12-08) the starter also carries
+  contacts and calendar.
 - Aventura (`my_workspace\Aventura`, `milnoir/aventura-erp`) copied the interim front end from
   ERP Next `ef38967`. Moving it to the plugin starter follows [ADOPTING.md](../ADOPTING.md), in
   an Aventura session with the owner.

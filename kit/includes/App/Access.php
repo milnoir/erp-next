@@ -49,6 +49,23 @@ final class Access
         Hooks::provide('access.ajax_permissions', [self::class, 'ajaxPermissions']);
         Hooks::provide('access.object_permission', [self::class, 'objectPermission']);
         Hooks::provide('access.record_permission', [self::class, 'recordPermission']);
+        // Records with history and presence (post type => label). Add the project's record types here.
+        Hooks::provide('records.types', [self::class, 'recordTypes']);
+        // Every CRM role edits records under a lease (the presence endpoint): the built-in roles and those created in
+        // the CRM, read once WordPress has loaded its roles.
+        add_action('init', [self::class, 'presenceRoles']);
+    }
+
+    public static function recordTypes(): array
+    {
+        $types = [];
+        if (class_exists(\CrmNext\Modules\Contacts\CrmNextContacts::class)) $types[\CrmNext\Modules\Contacts\ContactChannels::postType()] = 'Contact';
+        return $types;
+    }
+
+    public static function presenceRoles(): void
+    {
+        Hooks::add('presence.roles', ...array_keys(\CrmNext\Core\Access\CrmRoles::manageable()));
     }
 
     /** Null denotes an unrelated/public action. [] denotes personal CRM services. */
@@ -65,11 +82,18 @@ final class Access
         foreach (self::GROUPS as $permission => $actions) {
             if (in_array($action, explode(' ', $actions), true)) return [$permission];
         }
+        // The agenda and the contacts: the permission of their CRM page (navigation tree).
+        foreach ([\CrmNext\Modules\Calendar\CrmNextCalendar::class, \CrmNext\Modules\Contacts\CrmNextContacts::class] as $module) {
+            if (class_exists($module) && $action === $module::ACTION) return [$module::permission()];
+        }
         return null;
     }
 
     public static function objectPermission(string $type, array $request = []): string
     {
+        if (class_exists(\CrmNext\Modules\Contacts\CrmNextContacts::class) && $type === \CrmNext\Modules\Contacts\ContactChannels::postType()) {
+            return \CrmNext\Modules\Contacts\CrmNextContacts::permission();
+        }
         return self::OBJECTS[$type] ?? '';
     }
 

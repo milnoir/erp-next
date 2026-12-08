@@ -68,7 +68,7 @@ change.
 | 3 | French/English translation layer for the core and generic modules | triplan-crm `develop` | 2 | Done (#1047) |
 | 4 | Split the PHP services behind the core and generic modules | triplan-crm `develop` | 2 (boundary) | Done (#1048) |
 | 5 | Assemble the ERP Next plugin starter from the synced core | erp-next | 2, 3, 4 | Done 2026-12-08 |
-| 6 | New generic modules, starting with a calendar | triplan-crm, then erp-next | 2 | Calendar available; contacts partial |
+| 6 | New generic modules: calendar and contacts | triplan-crm, then erp-next | 2 | Done 2026-12-08 |
 
 All Triplan-side work is v2 work: it stays on `develop` (staging) like the rest of CRM Next and
 follows Triplan's rules (issues, PRs, server tests, staging verification).
@@ -175,11 +175,22 @@ What phase 5 left to Triplan is in [Risks and open points](#risks-and-open-point
 
 ### Phase 6: new generic modules
 
-The generic Calendar is available in Triplan (#1116) and the synced mirror: Agenda owns
-versioned events and accepts read-only sources, including tasks. Applications register its
-page permission and navigation. Contacts (#1117) is partially extracted: the channel engine
-and card are shared, while the generic contact list, record and endpoint remain pending.
-The optional workspaceLayout hook lets application record kinds reuse the core section controls.
+Done on 2026-12-08. Triplan built two generic modules in its core, on `develop` and staging
+(#1116: PRs #1125 and #1129; #1117: PRs #1130 and #1136), synced into ERP Next at `1ab9f10`:
+
+- **Calendar**: the « Agenda » page with the module's own versioned events (one dialog to edit
+  them) and read-only sources; the tasks module adds the tasks due. FullCalendar is now a core
+  vendor folder.
+- **Contacts**: the « Contacts » list, a contact record (identity, phones and e-mail addresses,
+  notes) edited under the record's lease, statuses, trash and restore, and a creation form, over
+  the module's own post type `crm_next_contact`. Triplan keeps its own contact model and replaces
+  the module's kind and page.
+
+The starter wires both (`includes/App/`): the « Agenda » item in « Organisation » and a
+« Relations » section with « Contacts » (their page permissions), the modules' AJAX actions, the
+contacts' record permission, history and presence, every CRM role admitted to record leases, the
+phone country codes, the « Créer » menu (contact and task) and the `contact_id` route key. The
+optional `workspaceLayout` hook lets a project's record kinds reuse the core's section controls.
 
 ## Module catalog (candidates)
 
@@ -196,7 +207,7 @@ From the 2026-12-04 map of `assets/crm-next` (about 130 files):
 | Menus | Navigation editor | |
 | Personal pages | Profile, personal calendar | Calendar shows editions today |
 | Dashboards | Dashboard canvas and charts (Chart.js) | KPIs come from the server per project |
-| Contacts | Generic contacts | Built on Triplan's data model: to generalize |
+| Contacts | Generic contacts | Available (phase 6) |
 | Calendar | Events, tasks, assignments | Available (phase 6) |
 
 Triplan-specific (never in ERP Next):
@@ -235,6 +246,19 @@ Triplan-specific (never in ERP Next):
     in English;
   - the module fixtures (tasks, users, calendar, dashboards) are Triplan's synthetic data and
     mention leads and trip editions; the starter replaces only the dashboards'.
+- Found while syncing phase 6 (2026-12-08), to raise in Triplan:
+  - the renderer's default route keys (`CrmNext::QUERY_KEYS`) lack `contact_id`, which the
+    contacts page reads to open a contact; the contacts module's duties in `crm-next-core.md` do
+    not say so. The starter adds it through `renderer.query_keys`;
+  - the duties do not say which roles to admit in `presence.roles` when a project creates its
+    roles in the CRM; the starter admits every CRM role (`CrmRoles::manageable()`);
+  - the channel card's e-mail placeholder is « nom@exemple.ma », a Moroccan domain;
+  - in the channel card (« Contact » block), after typing in a phone or e-mail field, the first
+    click on ✓ is lost and only a second click saves, at every width. Identity and notes save on
+    the first click. Seen in the demo on 2026-12-08;
+  - the preview (`ThreadingHTTPServer`, default listen backlog of 5) refused a few of the shell's
+    script requests on one page load in the demo, which then showed « Contacts indisponibles »
+    (`ui.js` missing); a reload fixed it. Probably a preview-only limit on Windows.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;

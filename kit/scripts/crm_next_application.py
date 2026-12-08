@@ -12,11 +12,23 @@ NAME = """{{PROJECT_NAME}}"""
 TITLES = {'home': 'Accueil', 'profile': 'Mon profil', 'calendar': 'Mon calendrier', 'tasks': 'Tâches', 'task-types': 'Types de tâches',
           'users': 'Utilisateurs', 'roles': 'Rôles', 'menu-builder': 'Menus', 'dashboard': 'Tableaux de bord'}
 
+# The « Créer » menu and the phone country codes, as includes/App/Modules.php gives them in WordPress.
+CREATION_TYPES = {**({'contact': {'label': 'Contact', 'icon': 'fa-address-card'}} if 'contacts' in MODULE_FIXTURES else {}),
+                  **({'task': {'label': 'Tâche', 'icon': 'fa-list-check'}} if TASK_FIXTURE else {})}
+
 application(
     brand={**APPLICATION['brand'], 'title': NAME + ' · Aperçu local · Données fictives', 'name': NAME, 'team': NAME,
            'teamInitial': NAME[:1].upper()},
     title=lambda page, query: TITLES.get(page, page.replace('-', ' ').title()),
+    phone_countries=[{'code': '+33', 'country': 'France', 'label': 'France (+33)'}, {'code': '+212', 'country': 'Maroc', 'label': 'Maroc (+212)'}],
+    config=lambda query: {'creationTypes': creation_types(preview_i18n(query)['locale'])},
 )
+
+
+def creation_types(locale):
+    """The kinds of the « Créer » menu, their labels in the page's language (CrmNextLocale::t() in WordPress)."""
+    entries = {} if locale == 'fr' else locale_entries(locale)
+    return {kind: {**value, 'label': entries.get(value['label']) or value['label']} for kind, value in CREATION_TYPES.items()}
 
 
 def neutral_dashboard_block(page, identifier, filters, stores):

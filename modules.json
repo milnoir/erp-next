@@ -104,12 +104,12 @@
     {
       "id": "contacts",
       "name": { "fr": "Contacts", "en": "Contacts" },
-      "summary": "Contact records with channels and history.",
-      "status": "planned",
+      "summary": "Contact list and records with phones, e-mail addresses, statuses, notes, history and trash.",
+      "status": "available",
       "dependsOn": ["core"],
       "crmNext": ["contacts"],
-      "triplan": { "frontend": ["contacts-page.js", "contacts.css", "contact-channels.js", "contact-channels.css"], "backend": ["contacts and contact channels"] },
-      "notes": "Phase 6 extraction is partial: the generic channel engine and card are in Triplan (#1117 part 1); the full generic contacts list, record and endpoint are still pending."
+      "triplan": { "frontend": ["contact-host.js", "contact-data.js", "contact-record.js", "contacts-page.js", "contacts.css", "contact-channels.js", "contact-channels.css"], "backend": ["includes/CrmNext/Modules/Contacts/ (ContactChannels, CrmNextContacts: post type crm_next_contact, the crm_next_contacts endpoint)"] },
+      "notes": "In the core since Triplan #1117 (phase 6). The starter registers the « Contacts » page in a « Relations » section (permission relations.contacts), the contacts' record permission, history and presence, the phone country codes (France, Maroc) and the « Créer » menu entry (includes/App/). Triplan keeps its own contact model and replaces the module's kind and page."
     },
     {
       "id": "calendar",
@@ -119,7 +119,7 @@
       "dependsOn": ["core"],
       "crmNext": ["calendar"],
       "triplan": { "frontend": ["calendar-host.js", "calendar-data.js", "calendar-page.js", "calendar-page.css"], "backend": ["includes/CrmNext/Modules/Calendar/"] },
-      "notes": "Generic Agenda with versioned events and read-only sources (calendar.sources). A project supplies the agenda permission and navigation. Its default event editor is a dialog; business session workspaces can use the shared FullCalendar core and record host through an application adapter."
+      "notes": "In the core since Triplan #1116 (phase 6): the « Agenda » page with versioned events and read-only sources (hook calendar.sources; the tasks module adds the tasks due). The starter puts « Agenda » in « Organisation » (permission organisation.agenda). Its event editor is a dialog; business session workspaces can use the shared FullCalendar core and record host through an application adapter."
     }
   ]
 }

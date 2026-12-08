@@ -25,8 +25,8 @@ npm start
 
 Then open <http://127.0.0.1:5190/>. It is the plugin starter's CRM exactly as a kickoff builds it,
 served by its own local preview with synthetic data and the starter's neutral look (no Triplan
-colours, logo or name): dashboard, tasks, users, menus, profile and calendar, in French and English,
-light and dark mode, on desktop and mobile. It needs Python 3. Details and limits:
+colours, logo or name): dashboard, contacts, agenda, tasks, users, menus, profile and calendar, in
+French and English, light and dark mode, on desktop and mobile. It needs Python 3. Details and limits:
 [demo/README.md](demo/README.md).
 
 ## Start a new project
@@ -105,8 +105,8 @@ Set `PHP_BINARY` and `COMPOSER_PHAR` when PHP or Composer are not on the `PATH`.
 | Personal pages | My profile, my calendar | Available |
 | Dashboards | Dashboard canvas and charts; each project supplies its indicators | Available |
 | Moroccan public holidays | Holidays on calendars and date pickers | Available |
-| Contacts | Contacts and channels | Channel engine extracted; full records pending |
-| Calendar | Shared calendar of events and tasks | Available; application permission/navigation required |
+| Contacts | Contact list and records, phones and e-mail addresses, statuses, trash | Available |
+| Calendar | Shared agenda of events, with the tasks due | Available |
 
 The detailed catalog, with the Triplan files and services behind each module, is
 [modules.json](modules.json).
@@ -135,12 +135,14 @@ runs the check every time; run the sync yourself after an important change in Tr
 | 3 | French and English in CRM Next | Triplan `develop` | Done (#1047) |
 | 4 | Split the PHP services behind the core and modules | Triplan `develop` | Done (#1048) |
 | 5 | WordPress plugin starter assembled from the synced core | ERP Next | Done (2026-12-08) |
-| 6 | New modules, starting with the calendar | Triplan, then ERP Next | Calendar available; contacts in progress |
+| 6 | New generic modules: calendar and contacts | Triplan, then ERP Next | Done (2026-12-08) |
 
 Phase 5 used three Triplan issues, synced at Triplan `e13a528`: #1094 (shell, application entry
 and record lifecycle in the core), #1095 (dashboards backend) and #1096 (portable preview and
 tests). The starter has been checked locally, not yet in a real WordPress: each project installs
-it on its own staging site. Decisions, risks and open points are in [ROADMAP.md](ROADMAP.md).
+it on its own staging site. Phase 6 added the calendar (Triplan #1116) and contacts (#1117)
+modules, synced at Triplan `1ab9f10`; the starter wires both. Decisions, risks and open points
+are in [ROADMAP.md](ROADMAP.md).
 
 ## Repository layout
 

@@ -31,10 +31,10 @@ Everything in `includes/App/` belongs to the project. The starter's version is a
 
 | File | What it sets | Typical change |
 |---|---|---|
-| `Shell.php` | Brand text (name, team initial, a « Staging » label on the staging host), page titles, interface languages and currency, public holidays (every dataset copied under `assets/crm-next/holidays/`) | Currency, languages offered, titles of the project's pages |
-| `Access.php` | Built-in roles, admin-only pages, the permission each record type and each AJAX action needs (`access.object_permission`, `access.ajax_permissions`) | The project's roles; one entry per record type and per AJAX action group |
-| `Navigation.php` | Menu sections and their permission keys (`tree()`), the pages the menu editor offers, the safe-link rule for menus (`normalize()`) | The project's sections and pages, and any query key its pages use |
-| `Modules.php` | The generic modules' hooks: which records the rich editor may attach images to, the task pages, the password and email-confirmation pages, avatars, and an example dashboard (page `dashboard`, two blocks, no indicators yet) | One `rich.scopes` answer per record type that has comments or rich text; the project's dashboards, blocks and indicators |
+| `Shell.php` | Brand text (name, team initial, a « Staging » label on the staging host), page titles, the route's query keys (`renderer.query_keys`, with the contacts' `contact_id`), interface languages and currency, public holidays (every dataset copied under `assets/crm-next/holidays/`) | Currency, languages offered, titles of the project's pages, query keys its pages read |
+| `Access.php` | Built-in roles, admin-only pages, the permission each record type and each AJAX action needs (`access.object_permission`, `access.ajax_permissions`), the records with history and presence (`records.types`: the contacts), the roles admitted to record leases (`presence.roles`: every CRM role) | The project's roles; one entry per record type and per AJAX action group |
+| `Navigation.php` | Menu sections and their permission keys (`tree()`: « Relations » with « Contacts », « Organisation » with the dashboard, « Agenda » and the tasks, « Configuration »), the pages the menu editor offers, the safe-link rule for menus (`normalize()`) | The project's sections and pages, and any query key its pages use |
+| `Modules.php` | The generic modules' hooks: which records the rich editor may attach images to, the task pages, the password and email-confirmation pages, avatars, an example dashboard (page `dashboard`, two blocks, no indicators yet), the contacts' phone country codes, and the « Créer » menu (`creationTypes`: contact and task) | One `rich.scopes` answer per record type that has comments or rich text; the project's dashboards, blocks and indicators; its phone country codes and contact statuses; its own kinds in the « Créer » menu |
 | `Plugin.php` | The services booted and the `/CRM/` route | Rarely: the services of the project's own modules |
 
 Rules the core fixes:
@@ -81,7 +81,8 @@ page titles and example data; the generic modules bring their own fixtures.
 - `tests/phpunit/`: `bootstrap.php` loads CRM Next's generic WordPress stubs
   (`crm-next-bootstrap.php`), adds the few the plugin needs, then loads the plugin.
   `App/StarterTest.php` checks the registrations, the services booted for the copied modules, the
-  route, the permission tree, the AJAX map, the link rule and the example dashboard.
+  route, the permission tree, the AJAX map, the link rule, the example dashboard, the contacts'
+  records and presence, and the « Créer » menu.
   `CrmNext/` holds CRM Next's own portable tests. Suites in `phpunit.xml`: `field` (both, blocking),
   `crm-next` (CRM Next's alone) and `legacy` (non-blocking).
 - `tests/jest/crm-next-*.test.js` and `tests/python/test_crm_next_*.py`: Triplan's suites for the

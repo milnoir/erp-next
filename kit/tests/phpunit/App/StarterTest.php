@@ -6,7 +6,7 @@ use CrmNext\Core\Hooks;
 use CrmNext\Core\I18n\CrmNextLocale;
 use CrmNext\Core\Renderer\CrmNext;
 use PHPUnit\Framework\TestCase;
-use {{PHP_NAMESPACE}}\App\{Plugin, Shell};
+use {{PHP_NAMESPACE}}\App\{Access, Modules, Plugin, Shell};
 
 /** The plugin starts CRM Next with the project's registrations (includes/App/) and the copied modules. */
 final class StarterTest extends TestCase
@@ -69,6 +69,8 @@ final class StarterTest extends TestCase
             'rich-editor' => ['wp_ajax_triplan_rich_image', ['CrmNext\Modules\RichEditor\CrmRichContent', 'uploadRequest']],
             'media' => ['wp_ajax_triplan_next_media', ['CrmNext\Modules\Media\CrmNextMedia', 'request']],
             'dashboards' => ['wp_ajax_triplan_next_dashboards', ['CrmNext\Modules\Dashboards\CrmNextDashboards', 'request']],
+            'calendar' => ['wp_ajax_crm_next_calendar', ['CrmNext\Modules\Calendar\CrmNextCalendar', 'request']],
+            'contacts' => ['wp_ajax_crm_next_contacts', ['CrmNext\Modules\Contacts\CrmNextContacts', 'request']],
         ];
         foreach ($services as $module => [$hook, $callback]) $this->assertSame(self::has($module), self::hooked($hook, $callback), $module);
     }
@@ -89,6 +91,8 @@ final class StarterTest extends TestCase
         $this->assertSame(self::has('tasks') ? 'configuration.task-types' : '', CrmAccess::treePermission('task-types'));
         $this->assertSame(self::has('users') ? 'configuration.users' : '', CrmAccess::treePermission('users'));
         $this->assertSame(self::has('dashboards') ? 'organisation.dashboard' : '', CrmAccess::treePermission('dashboard'));
+        $this->assertSame(self::has('calendar') ? 'organisation.agenda' : '', CrmAccess::pagePermission('agenda'));
+        $this->assertSame(self::has('contacts') ? 'relations.contacts' : '', CrmAccess::pagePermission('contacts'));
         if (self::has('tasks')) $this->assertSame(\CrmNext\Modules\Tasks\TaskAccess::PERMISSION, CrmAccess::treePermission('tasks'));
         $keys = (Hooks::get('access.permission_keys'))();
         $this->assertContains('configuration', $keys);
@@ -103,9 +107,44 @@ final class StarterTest extends TestCase
         $this->assertSame([], CrmAjaxAccess::permissions('triplan_record_presence', []));
         $this->assertSame(['configuration.object-history'], CrmAjaxAccess::permissions('triplan_object_history', []));
         $this->assertNull(CrmAjaxAccess::permissions('heartbeat', []));
-        $GLOBALS['_wp_stubs']['post_types'] = [7 => 'tp_task'];
+        $this->assertSame(self::has('calendar') ? ['organisation.agenda'] : null, CrmAjaxAccess::permissions('crm_next_calendar', []));
+        $this->assertSame(self::has('contacts') ? ['relations.contacts'] : null, CrmAjaxAccess::permissions('crm_next_contacts', []));
+        $GLOBALS['_wp_stubs']['post_types'] = [7 => 'tp_task', 9 => 'crm_next_contact'];
         $this->assertSame('organisation.tasks', CrmAjaxAccess::recordPermission(7));
         $this->assertSame('', CrmAjaxAccess::recordPermission(8));
+        $this->assertSame(self::has('contacts') ? 'relations.contacts' : '', CrmAjaxAccess::recordPermission(9));
+    }
+
+    public function testContactsRecordsAndPresence(): void
+    {
+        $this->assertSame(self::has('contacts') ? ['crm_next_contact' => 'Contact'] : [], (Hooks::get('records.types'))());
+        $this->assertTrue(self::hooked('init', [Access::class, 'presenceRoles']));
+        Access::presenceRoles();
+        $this->assertContains('administrator', Hooks::all('presence.roles'));
+        if (!self::has('contacts')) {
+            $this->assertNull(Hooks::get('contacts.phone_countries'));
+            return;
+        }
+        $this->assertSame(['phoneCountries' => [
+            ['code' => '+33', 'country' => 'France', 'label' => 'France (+33)'],
+            ['code' => '+212', 'country' => 'Maroc', 'label' => 'Maroc (+212)'],
+        ]], \CrmNext\Modules\Contacts\CrmNextContacts::shellConfig([]));
+        $this->assertSame(['new', 'active', 'inactive'], array_column(\CrmNext\Modules\Contacts\CrmNextContacts::statuses(), 'value'));
+    }
+
+    public function testCreationMenu(): void
+    {
+        $this->assertSame(['creationTypes' => []], Modules::creationTypes([]));
+        $GLOBALS['_current_user_id'] = 1;
+        $GLOBALS['_current_user_roles'] = ['administrator'];
+        try {
+            $types = Modules::creationTypes([])['creationTypes'];
+        } finally {
+            $GLOBALS['_current_user_id'] = 0;
+            $GLOBALS['_current_user_roles'] = [];
+        }
+        $expected = array_merge(self::has('contacts') ? ['contact'] : [], self::has('tasks') ? ['task'] : []);
+        $this->assertSame($expected, array_keys($types));
     }
 
     public function testMenuTargetsBecomeLocalCrmPaths(): void

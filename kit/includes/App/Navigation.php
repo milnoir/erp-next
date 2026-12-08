@@ -10,7 +10,7 @@ use CrmNext\Core\Hooks;
 final class Navigation
 {
     /** Route query values kept in menu links (the renderer's default query keys). */
-    private const QUERY_KEYS = ['tab', 'view', 'doc', 'id', 'user_id', 'role_id', 'task_id', 'type_id'];
+    private const QUERY_KEYS = ['tab', 'view', 'doc', 'id', 'user_id', 'role_id', 'task_id', 'type_id', 'contact_id'];
 
     /** Pages that never appear in a menu. */
     private const SIGN_IN_PAGES = ['login', 'password', 'profile-verify'];
@@ -32,12 +32,22 @@ final class Navigation
     {
         $tasks = class_exists(\CrmNext\Modules\Tasks\TaskModule::class);
         $sections = [
+            'relations' => [
+                'label' => 'Relations',
+                'icon' => 'fa-solid fa-address-book',
+                'items' => [
+                    class_exists(\CrmNext\Modules\Contacts\CrmNextContacts::class)
+                        ? ['id' => 'contacts', 'label' => 'Contacts', 'icon' => 'fa-solid fa-address-book'] : null,
+                ],
+            ],
             'organisation' => [
                 'label' => 'Organisation',
                 'icon' => 'fa-solid fa-sitemap',
                 'items' => [
                     class_exists(\CrmNext\Modules\Dashboards\CrmNextDashboards::class)
                         ? ['id' => 'dashboard', 'label' => 'Tableau de bord', 'icon' => 'fa-solid fa-chart-line'] : null,
+                    class_exists(\CrmNext\Modules\Calendar\CrmNextCalendar::class)
+                        ? ['id' => 'agenda', 'label' => 'Agenda', 'icon' => 'fa-solid fa-calendar-week'] : null,
                     $tasks ? ['id' => 'tasks', 'label' => 'Tâches', 'icon' => 'fa-solid fa-list-check'] : null,
                 ],
             ],

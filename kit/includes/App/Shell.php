@@ -32,6 +32,9 @@ NAME;
     {
         Hooks::provide('renderer.brand', self::brand());
         Hooks::add('renderer.titles', self::TITLES);
+        // The route's query keys: the renderer's own, and the contact a contacts link opens (contacts module).
+        Hooks::provide('renderer.query_keys', ['tab', 'view', 'doc', 'id', 'user_id', 'role_id', 'task_id', 'type_id', 'preview',
+            'access_denied', 'contact_id']);
         // Interface language (#1047 in Triplan CRM): French by default, English on request; amounts in euros;
         // the public-holiday datasets copied with the project (assets/crm-next/holidays/).
         Hooks::provide('i18n.defaults', [

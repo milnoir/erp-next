@@ -1,7 +1,8 @@
 /* {{PROJECT_NAME}}: the CRM Next application entry (docs/crm-next-core.md, « Application contract »).
    The project's shell, assets/crm-next/index.html (written by scripts/crm-next.mjs), loads this file after the core
    and the generic modules' entry files, which register their own record kinds and pages (tasks, users, profile and
-   calendar, dashboards, menus). Register the project's own here, then start. After any change in this folder, run
+   calendar, dashboards, agenda, contacts, menus). A kind or page registered here with the same name replaces the
+   module's. Register the project's own here, then start. After any change in this folder, run
    « node scripts/crm-next.mjs stamp » so browsers load the new version. */
 (() => {
   'use strict';

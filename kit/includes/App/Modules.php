@@ -1,7 +1,9 @@
 <?php
 namespace {{PHP_NAMESPACE}}\App;
 
+use CrmNext\Core\Access\CrmAccess;
 use CrmNext\Core\Hooks;
+use CrmNext\Core\I18n\CrmNextLocale;
 
 /** The project's registrations for the generic CRM Next modules it copied (each only when present). */
 final class Modules
@@ -13,6 +15,24 @@ final class Modules
         if (class_exists(\CrmNext\Modules\Users\CrmUsers::class)) self::users();
         if (class_exists(\CrmNext\Modules\PersonalPages\CrmNextPersonal::class)) self::personalPages();
         if (class_exists(\CrmNext\Modules\Dashboards\CrmNextDashboards::class)) self::dashboards();
+        if (class_exists(\CrmNext\Modules\Contacts\CrmNextContacts::class)) self::contacts();
+        Hooks::add('renderer.config', [self::class, 'creationTypes']);
+    }
+
+    /**
+     * The « Créer » menu (TriplanNextConfig.creationTypes): the record kinds of the copied modules the user may open.
+     * Add the project's own kinds here, each with a create form (CrmCreate.register) and a create spec in its kind.
+     */
+    public static function creationTypes(array $config): array
+    {
+        $types = [];
+        if (class_exists(\CrmNext\Modules\Contacts\CrmNextContacts::class) && \CrmNext\Modules\Contacts\CrmNextContacts::allowed()) {
+            $types['contact'] = ['label' => CrmNextLocale::t('Contact'), 'icon' => 'fa-address-card'];
+        }
+        if (class_exists(\CrmNext\Modules\Tasks\TaskModule::class) && CrmAccess::allows(\CrmNext\Modules\Tasks\TaskAccess::PERMISSION)) {
+            $types['task'] = ['label' => CrmNextLocale::t('Tâche'), 'icon' => 'fa-list-check'];
+        }
+        return ['creationTypes' => $types];
     }
 
     private static function richEditor(): void
@@ -84,6 +104,16 @@ final class Modules
              'controls' => ['range', 'type'], 'defaults' => $range + ['type' => 'line'],
              'options' => ['type' => ['line' => 'Courbe', 'bar' => 'Histogramme']]],
         ];
+    }
+
+    private static function contacts(): void
+    {
+        // KICKOFF: the phone country codes the project accepts; the first is a new phone's. The contacts keep the module's
+        // own statuses (Nouveau, Actif, Inactif) unless the project provides contacts.statuses.
+        Hooks::provide('contacts.phone_countries', static fn() => [
+            ['code' => '+33', 'country' => 'France', 'label' => 'France (+33)'],
+            ['code' => '+212', 'country' => 'Maroc', 'label' => 'Maroc (+212)'],
+        ]);
     }
 
     /** The example's indicators: none yet, and the block says so (hook dashboards.block). */
