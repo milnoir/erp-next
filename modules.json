@@ -107,19 +107,19 @@
       "summary": "Contact records with channels and history.",
       "status": "planned",
       "dependsOn": ["core"],
-      "crmNext": [],
+      "crmNext": ["contacts"],
       "triplan": { "frontend": ["contacts-page.js", "contacts.css", "contact-channels.js", "contact-channels.css"], "backend": ["contacts and contact channels"] },
-      "notes": "Built on Triplan's contact model: generalized in Triplan as a phase 6 module, with the calendar."
+      "notes": "Phase 6 extraction is partial: the generic channel engine and card are in Triplan (#1117 part 1); the full generic contacts list, record and endpoint are still pending."
     },
     {
       "id": "calendar",
       "name": { "fr": "Calendrier", "en": "Calendar" },
       "summary": "A shared calendar of events, tasks and assignments.",
-      "status": "new",
+      "status": "available",
       "dependsOn": ["core"],
-      "crmNext": [],
-      "triplan": { "frontend": [], "backend": [] },
-      "notes": "Triplan has no generic calendar (its calendars show trips). Built in Triplan's core first (phase 6), with FullCalendar 6 like the editions calendar."
+      "crmNext": ["calendar"],
+      "triplan": { "frontend": ["calendar-host.js", "calendar-data.js", "calendar-page.js", "calendar-page.css"], "backend": ["includes/CrmNext/Modules/Calendar/"] },
+      "notes": "Generic Agenda with versioned events and read-only sources (calendar.sources). A project supplies the agenda permission and navigation. Its default event editor is a dialog; business session workspaces can use the shared FullCalendar core and record host through an application adapter."
     }
   ]
 }

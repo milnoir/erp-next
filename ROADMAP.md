@@ -68,7 +68,7 @@ change.
 | 3 | French/English translation layer for the core and generic modules | triplan-crm `develop` | 2 | Done (#1047) |
 | 4 | Split the PHP services behind the core and generic modules | triplan-crm `develop` | 2 (boundary) | Done (#1048) |
 | 5 | Assemble the ERP Next plugin starter from the synced core | erp-next | 2, 3, 4 | Done 2026-12-08 |
-| 6 | New generic modules, starting with a calendar | triplan-crm, then erp-next | 2 | Not started |
+| 6 | New generic modules, starting with a calendar | triplan-crm, then erp-next | 2 | Calendar available; contacts partial |
 
 All Triplan-side work is v2 work: it stays on `develop` (staging) like the rest of CRM Next and
 follows Triplan's rules (issues, PRs, server tests, staging verification).
@@ -175,9 +175,11 @@ What phase 5 left to Triplan is in [Risks and open points](#risks-and-open-point
 
 ### Phase 6: new generic modules
 
-CRM Next has **no generic calendar**: both calendars show trips (editions). A reusable calendar
-(events, tasks, assignments) is built in Triplan's core first, so both projects share it. Other
-candidates are added to `modules.json` as they come up.
+The generic Calendar is available in Triplan (#1116) and the synced mirror: Agenda owns
+versioned events and accepts read-only sources, including tasks. Applications register its
+page permission and navigation. Contacts (#1117) is partially extracted: the channel engine
+and card are shared, while the generic contact list, record and endpoint remain pending.
+The optional workspaceLayout hook lets application record kinds reuse the core section controls.
 
 ## Module catalog (candidates)
 
@@ -195,7 +197,7 @@ From the 2026-12-04 map of `assets/crm-next` (about 130 files):
 | Personal pages | Profile, personal calendar | Calendar shows editions today |
 | Dashboards | Dashboard canvas and charts (Chart.js) | KPIs come from the server per project |
 | Contacts | Generic contacts | Built on Triplan's data model: to generalize |
-| Calendar | Events, tasks, assignments | New (phase 6) |
+| Calendar | Events, tasks, assignments | Available (phase 6) |
 
 Triplan-specific (never in ERP Next):
 

@@ -105,8 +105,8 @@ Set `PHP_BINARY` and `COMPOSER_PHAR` when PHP or Composer are not on the `PATH`.
 | Personal pages | My profile, my calendar | Available |
 | Dashboards | Dashboard canvas and charts; each project supplies its indicators | Available |
 | Moroccan public holidays | Holidays on calendars and date pickers | Available |
-| Contacts | Contacts and channels | To generalize |
-| Calendar | Shared calendar of events and tasks | New, to build |
+| Contacts | Contacts and channels | Channel engine extracted; full records pending |
+| Calendar | Shared calendar of events and tasks | Available; application permission/navigation required |
 
 The detailed catalog, with the Triplan files and services behind each module, is
 [modules.json](modules.json).
@@ -135,7 +135,7 @@ runs the check every time; run the sync yourself after an important change in Tr
 | 3 | French and English in CRM Next | Triplan `develop` | Done (#1047) |
 | 4 | Split the PHP services behind the core and modules | Triplan `develop` | Done (#1048) |
 | 5 | WordPress plugin starter assembled from the synced core | ERP Next | Done (2026-12-08) |
-| 6 | New modules, starting with the calendar | Triplan, then ERP Next | After 2 |
+| 6 | New modules, starting with the calendar | Triplan, then ERP Next | Calendar available; contacts in progress |
 
 Phase 5 used three Triplan issues, synced at Triplan `e13a528`: #1094 (shell, application entry
 and record lifecycle in the core), #1095 (dashboards backend) and #1096 (portable preview and

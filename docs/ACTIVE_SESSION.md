@@ -1,3 +1,12 @@
+# Planning and workspace refinement — 2026-12-08
+
+- Owner approved the small shared workspace extension, its Triplan staging merge, and the ERP Next sync/push in the DEC’ART chat.
+- Synced the exact tested Triplan PR #1135 head `394ab8a8bda9ee9d2558c9030ed25787a11effba`, now merged into develop (`f766a5c`) and deployed on Triplan staging. The snapshot is pinned, not a claim that Triplan develop stops changing.
+- Shared hook `workspaceLayout(kind)` enables application-owned record sections to use the existing accordion/fullscreen controller. No copied core file is edited in a consuming project.
+- This sync also carries the merged phase 6 Calendar and partial Contacts extraction. Calendar is now available in the catalog, with application-owned permission/navigation; Contacts remains planned until its generic list/record/endpoint arrives. The channel engine is recorded in the catalog.
+- Reviewed derived TECHNICAL and ACTIVE_SESSION: their changes are Triplan marketing, field-team, calendar and contact implementation notes. The generic kit documents remain unchanged and are marked reconciled. Module metadata and starter coverage include Calendar.
+- Validation: catalog/document check passes (139 links, 40 documents, 7 scripts, 12 modules); pinned offline sync check passes. Starter all-modules: 46 Jest suites / 534 tests, 54 PHP tests / 270 assertions; core-only: 18 suites / 262 tests, 33 PHP tests / 140 assertions. Bundle, Python and PHP boundary checks pass. All-modules preview home and Agenda open without browser errors or failed preview requests; the generic shell retains its neutral brand. DEC’ART separately exercises the shared section extension at 375/768/1024/1440 px, including drafts, fullscreen and light/dark themes. No new full generic-demo theme/language matrix was run; the previous phase 5 matrix below is historical. No production Triplan change was made.
+
 # Active session handoff
 
 Short note on where ERP Next stands, for the next session. Update it at the end of each working
