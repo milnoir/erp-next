@@ -1,28 +1,29 @@
 /* Shared, non-destructive framing for the public destination cards. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const node=(tag,text,cls)=>{const element=document.createElement(tag);if(text!==undefined)element.textContent=text;if(cls)element.className=cls;return element;};
   const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
   const normalized=(crop,id)=>({attachmentId:Number(id),x:clamp(Number.isFinite(Number(crop?.x))?Number(crop.x):50,0,100),y:clamp(Number.isFinite(Number(crop?.y))?Number(crop.y):50,0,100),zoom:clamp(Number(crop?.zoom)||1,1,4)});
   function style(crop,device='desktop'){const value=normalized(device==='desktop'?crop:crop?.[device]||crop,crop?.attachmentId);return {objectPosition:value.x+'% '+value.y+'%',transformOrigin:value.x+'% '+value.y+'%',scale:String(value.zoom)};}
   function open(options={}){
     const image=options.image||{},id=Number(image.id),anchor=options.anchor||document.activeElement;
-    if(!Number.isInteger(id)||id<1)throw new Error('Choisissez une image avant de la cadrer.');
-    let url;try{url=new URL(image.url,location.origin);if(!['http:','https:'].includes(url.protocol))throw new Error();}catch{throw new Error('Cette image ne peut pas être chargée.');}
+    if(!Number.isInteger(id)||id<1)throw new Error(t('Choisissez une image avant de la cadrer.'));
+    let url;try{url=new URL(image.url,location.origin);if(!['http:','https:'].includes(url.protocol))throw new Error();}catch{throw new Error(t('Cette image ne peut pas être chargée.'));}
     const original=options.crop?.attachmentId===id?options.crop:null;
     const crops=Object.fromEntries(['desktop','tablet','mobile'].map(device=>[device,normalized(device==='desktop'?original:original?.[device]||original,id)]));
     const overrides=new Set(['tablet','mobile'].filter(device=>original&&Object.hasOwn(original,device)));
     let device='desktop',value=crops.desktop,closed=false,loaded=false,drag=null,entry,viewer,selector,contentVisible=true;
-    const dialog=node('dialog',undefined,'crm-media-crop'),heading=node('h2',options.variant==='weekend'?'Cadrer la photo du week-end':'Cadrer la photo'),header=node('header'),stage=node('div',undefined,'crm-media-crop-stage'),photo=node('img'),status=node('p',undefined,'crm-media-crop-status'),controls=node('div',undefined,'crm-media-crop-controls'),footer=node('footer');
+    const dialog=node('dialog',undefined,'crm-media-crop'),heading=node('h2',options.variant==='weekend'?t('Cadrer la photo du week-end'):t('Cadrer la photo')),header=node('header'),stage=node('div',undefined,'crm-media-crop-stage'),photo=node('img'),status=node('p',undefined,'crm-media-crop-status'),controls=node('div',undefined,'crm-media-crop-controls'),footer=node('footer');
     const button=(text,action,cls='button soft')=>{const element=node('button',text,cls);element.type='button';element.onclick=action;return element;};
     const iconButton=(label,name,action)=>{const control=button('',action,'icon-button');control.setAttribute('aria-label',label);control.title=label;const icon=node('i',undefined,'fa-solid fa-'+name);icon.setAttribute('aria-hidden','true');control.append(icon);return control;};
-    dialog.setAttribute('aria-label',heading.textContent);header.append(heading,iconButton('Fermer le cadrage','xmark',()=>finish(null)));
-    stage.tabIndex=0;stage.setAttribute('role','group');stage.setAttribute('aria-label','Déplacer la photo avec les flèches. Majuscule : déplacement plus grand.');photo.alt=image.alt||'';photo.draggable=false;photo.decoding='async';stage.append(photo);status.setAttribute('role','status');
+    dialog.setAttribute('aria-label',heading.textContent);header.append(heading,iconButton(t('Fermer le cadrage'),'xmark',()=>finish(null)));
+    stage.tabIndex=0;stage.setAttribute('role','group');stage.setAttribute('aria-label',t('Déplacer la photo avec les flèches. Majuscule : déplacement plus grand.'));photo.alt=image.alt||'';photo.draggable=false;photo.decoding='async';stage.append(photo);status.setAttribute('role','status');
     const toolbar=node('div',undefined,'crm-media-crop-toolbar'),formats=node('div');
-    if(window.CrmDevicePreview){formats.innerHTML=window.CrmDevicePreview.html({label:'Cadrage par appareil'});toolbar.append(formats);selector=window.CrmDevicePreview.mount(formats,{onChange(next){stop();device=next;if(device!=='desktop'&&!overrides.has(device))Object.assign(crops[device],crops.desktop);value=crops[device];viewer?.setDevice(device);paint();}});}
-    const contentButton=iconButton('Masquer le contenu','eye',()=>{contentVisible=!contentVisible;contentButton.setAttribute('aria-pressed',String(contentVisible));contentButton.setAttribute('aria-label',contentVisible?'Masquer le contenu':'Afficher le contenu');contentButton.title=contentVisible?'Masquer le contenu':'Afficher le contenu';contentButton.firstChild.className='fa-solid fa-'+(contentVisible?'eye':'eye-slash');viewer?.setContent(contentVisible);});contentButton.setAttribute('aria-pressed','true');if(options.previewHtml)toolbar.append(contentButton);
-    const zoom=node('input'),label=node('label','Zoom'),output=node('output'),minus=iconButton('Réduire le zoom','minus',()=>changeZoom(value.zoom-.1)),plus=iconButton('Augmenter le zoom','plus',()=>changeZoom(value.zoom+.1));zoom.type='range';zoom.min='1';zoom.max='4';zoom.step='.01';zoom.setAttribute('aria-label','Zoom de la photo');label.append(output);controls.append(label,minus,zoom,plus,button('Recentrer',()=>edit(()=>Object.assign(value,normalized(null,id)))));
-    const accept=button('Utiliser ces cadrages',()=>{if(loaded)finish(result());},'button primary');accept.disabled=true;footer.append(button('Annuler',()=>finish(null)),accept);dialog.append(header,toolbar,stage,controls,status,footer);document.body.append(dialog);
+    if(window.CrmDevicePreview){formats.innerHTML=window.CrmDevicePreview.html({label:t('Cadrage par appareil')});toolbar.append(formats);selector=window.CrmDevicePreview.mount(formats,{onChange(next){stop();device=next;if(device!=='desktop'&&!overrides.has(device))Object.assign(crops[device],crops.desktop);value=crops[device];viewer?.setDevice(device);paint();}});}
+    const contentButton=iconButton(t('Masquer le contenu'),'eye',()=>{contentVisible=!contentVisible;contentButton.setAttribute('aria-pressed',String(contentVisible));contentButton.setAttribute('aria-label',contentVisible?t('Masquer le contenu'):t('Afficher le contenu'));contentButton.title=contentVisible?t('Masquer le contenu'):t('Afficher le contenu');contentButton.firstChild.className='fa-solid fa-'+(contentVisible?'eye':'eye-slash');viewer?.setContent(contentVisible);});contentButton.setAttribute('aria-pressed','true');if(options.previewHtml)toolbar.append(contentButton);
+    const zoom=node('input'),label=node('label',t('Zoom')),output=node('output'),minus=iconButton(t('Réduire le zoom'),'minus',()=>changeZoom(value.zoom-.1)),plus=iconButton(t('Augmenter le zoom'),'plus',()=>changeZoom(value.zoom+.1));zoom.type='range';zoom.min='1';zoom.max='4';zoom.step='.01';zoom.setAttribute('aria-label',t('Zoom de la photo'));label.append(output);controls.append(label,minus,zoom,plus,button(t('Recentrer'),()=>edit(()=>Object.assign(value,normalized(null,id)))));
+    const accept=button(t('Utiliser ces cadrages'),()=>{if(loaded)finish(result());},'button primary');accept.disabled=true;footer.append(button(t('Annuler'),()=>finish(null)),accept);dialog.append(header,toolbar,stage,controls,status,footer);document.body.append(dialog);
     function round(number){return Math.round(number*1000)/1000;}
     function result(){const coords=crop=>({x:round(crop.x),y:round(crop.y),zoom:round(crop.zoom)});return {attachmentId:id,...coords(crops.desktop),...Object.fromEntries([...overrides].map(device=>[device,coords(crops[device])]))};}
     function draftRecord(){const key=options.variant==='weekend'?'weekendImage':'image';return {...options.record,[key]:image,[key+'Crop']:result()};}
@@ -38,8 +39,8 @@
     stage.addEventListener('pointercancel',event=>{if(!drag||event.pointerId!==drag.id)return;Object.assign(value,drag.value);if(!drag.overridden)overrides.delete(device);stop();paint();});stage.addEventListener('lostpointercapture',()=>stop());
     stage.onkeydown=event=>{const delta=event.shiftKey?10:1;if(!loaded)return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){event.preventDefault();edit(()=>{if(event.key==='ArrowLeft')value.x=clamp(value.x+delta,0,100);if(event.key==='ArrowRight')value.x=clamp(value.x-delta,0,100);if(event.key==='ArrowUp')value.y=clamp(value.y+delta,0,100);if(event.key==='ArrowDown')value.y=clamp(value.y-delta,0,100);});}else if(event.key==='+'||event.key==='='){event.preventDefault();changeZoom(value.zoom+.1);}else if(event.key==='-'){event.preventDefault();changeZoom(value.zoom-.1);}};
     const ready=()=>{if(closed)return;loaded=true;accept.disabled=false;status.textContent='';stage.classList.add('is-ready');};
-    const failed=()=>{if(closed)return;loaded=false;accept.disabled=true;status.textContent='L’image ne peut pas être chargée. Fermez le cadrage et réessayez.';status.setAttribute('role','alert');};
-    status.textContent='Chargement de la photo…';
+    const failed=()=>{if(closed)return;loaded=false;accept.disabled=true;status.textContent=t('L’image ne peut pas être chargée. Fermez le cadrage et réessayez.');status.setAttribute('role','alert');};
+    status.textContent=t('Chargement de la photo…');
     const preview=window.CrmNextHooks.get('mediaCropPreview');
     if(options.previewHtml&&preview){stage.classList.add('has-public-card');viewer=preview(stage,{record:draftRecord(),variant:options.variant||'normal',html:options.previewHtml,onReady:ready,onError:failed});}
     else{photo.onload=ready;photo.onerror=failed;photo.src=url.href;}

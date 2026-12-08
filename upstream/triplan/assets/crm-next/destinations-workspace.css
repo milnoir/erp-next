@@ -117,6 +117,10 @@
 .destination-color { display:inline-block; width:12px; height:12px; margin-inline-end:6px; border-radius:50%; background:var(--destination-color); box-shadow:inset 0 0 0 1px var(--border); }
 .destination-read-list { margin:0; padding-left:18px; }
 .destination-read-list li + li { margin-top:5px; }
+/* Field mode WhatsApp welcome (#1057): the message keeps its line breaks. */
+.destination-welcome-read { white-space:pre-wrap; overflow-wrap:anywhere; }
+.destination-welcome-field { margin-top:12px; }
+.destination-welcome-field textarea { width:100%; min-height:140px; resize:vertical; font:inherit; }
 .destination-read-images { display:flex; flex-wrap:wrap; gap:10px; }
 .destination-read-images:empty { display:none; }
 .destination-live-section figure { margin:12px 0 0; }
@@ -126,8 +130,10 @@
 /* Transport budget per vehicle capacity (#890), under the Prestataires table. */
 .destination-transport-budget { margin-top:16px; }
 .destination-transport-budget h4 { margin:0 0 8px; font-size:13px; }
-.destination-budget-fields { border:0; margin:0; padding:0; min-width:0; }
-.destination-budget-fields legend { padding:0; font-size:13px; font-weight:600; }
+.destination-budget-fields,.destination-difficulty-fields { border:0; margin:0; padding:0; min-width:0; }
+.destination-budget-fields legend,.destination-difficulty-fields legend { padding:0; font-size:13px; font-weight:600; }
+/* Hike difficulty (#1051), under the classification fields. */
+.destination-difficulty-fields legend { margin-bottom:8px; }
 .destination-budget-fields .field-hint { margin:4px 0 10px; }
 /* Short amounts: two boxes per row from a ~300px record column (phone, tablet, 1024 split). */
 .destination-author .destination-budget-fields .field-grid { grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); }

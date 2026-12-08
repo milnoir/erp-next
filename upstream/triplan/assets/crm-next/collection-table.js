@@ -1,5 +1,6 @@
 /* Shared collection table services. Entity adapters supply their own table and data. */
 (() => {
+  const {t,tn}=window.CrmNextI18n;
   const loadedScripts=new Set();
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let exportGuardInstalled=false;
@@ -23,7 +24,7 @@
         for(const key of Object.keys(patch))if(patch[key]===null)delete savedPrefs[key];else savedPrefs[key]=current[key];
         prefsNoticed=false;
       }catch{
-        if(!prefsNoticed){prefsNoticed=true;document.dispatchEvent(new CustomEvent('prototype:notice',{detail:'Préférence du tableau non enregistrée. Elle reste active dans cet onglet.'}));}
+        if(!prefsNoticed){prefsNoticed=true;document.dispatchEvent(new CustomEvent('prototype:notice',{detail:t('Préférence du tableau non enregistrée. Elle reste active dans cet onglet.')}));}
       }finally{prefsSaving=null;}
     })();
     return prefsSaving;
@@ -40,7 +41,7 @@
   }
   function exportControls(dt,host){
     if(!dt._triplanExportDisabled||!host)return;
-    host.querySelectorAll('.crm-table-export-toggle,.crm-table-export-format').forEach(button=>{button.disabled=true;button.setAttribute('aria-disabled','true');button.title='L’export sera raccordé dans une prochaine étape.';button.removeAttribute('popovertarget');});
+    host.querySelectorAll('.crm-table-export-toggle,.crm-table-export-format').forEach(button=>{button.disabled=true;button.setAttribute('aria-disabled','true');button.title=t('L’export sera raccordé dans une prochaine étape.');button.removeAttribute('popovertarget');});
     host.querySelectorAll('.crm-table-export-menu').forEach(menu=>{menu.hidePopover?.();menu.hidden=true;menu.inert=true;});
   }
   function capabilities(dt,options){
@@ -60,14 +61,14 @@
       const button=event.target.closest('[data-copy-lead-id]');if(!button||!host.contains(button))return;
       event.preventDefault();event.stopImmediatePropagation();
       const status=button.parentElement.querySelector('[data-copy-lead-status]');
-      try{await window.PrototypeCopy.write(button,button.dataset.copyLeadId);if(status)status.textContent='ID copié';}
-      catch{if(status)status.textContent='Copie impossible';document.dispatchEvent(new CustomEvent('prototype:notice',{detail:'Copie impossible. Réessayez.'}));}
+      try{await window.PrototypeCopy.write(button,button.dataset.copyLeadId);if(status)status.textContent=t('ID copié');}
+      catch{if(status)status.textContent=t('Copie impossible');document.dispatchEvent(new CustomEvent('prototype:notice',{detail:t('Copie impossible. Réessayez.')}));}
     },true);
   }
   function optionsControl(create,body,value,config,meta){
     let control=null,remembered=value,enter,closed=false;
     const mount=async()=>{
-      body.replaceChildren();const loading=document.createElement('p');loading.setAttribute('role','status');loading.textContent='Chargement des options…';body.append(loading);
+      body.replaceChildren();const loading=document.createElement('p');loading.setAttribute('role','status');loading.textContent=t('Chargement des options…');body.append(loading);
       try{
         const options=await config.options();if(closed)return;
         body.replaceChildren();const resolved={...config,options};
@@ -75,8 +76,8 @@
         window.PrototypeControls?.enhance(body);
       }catch(error){
         if(closed)return;body.replaceChildren();const message=document.createElement('p'),retry=document.createElement('button');
-        message.setAttribute('role','alert');message.textContent=error.message||'Options indisponibles.';
-        retry.type='button';retry.className='button';retry.textContent='Réessayer';retry.onclick=mount;body.append(message,retry);
+        message.setAttribute('role','alert');message.textContent=error.message||t('Options indisponibles.');
+        retry.type='button';retry.className='button';retry.textContent=t('Réessayer');retry.onclick=mount;body.append(message,retry);
       }
     };
     mount();
@@ -87,7 +88,7 @@
   async function loadTableDependencies() {
     for(const path of ['vendor/date-range-presets.js','vendor/table-range-filters.js','vendor/datatables.js','vendor/table-core.js','vendor/export.js','vendor/table-chrome.js','vendor/table-framework.js']) {
       if(loadedScripts.has(path))continue;
-      await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=window.TriplanNextAssets?.url(path)||path;script.onload=()=>{loadedScripts.add(path);resolve();};script.onerror=()=>{script.remove();reject(new Error('Le tableau ne peut pas être chargé.'));};document.head.append(script);});
+      await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=window.TriplanNextAssets?.url(path)||path;script.onload=()=>{loadedScripts.add(path);resolve();};script.onerror=()=>{script.remove();reject(new Error(t('Le tableau ne peut pas être chargé.')));};document.head.append(script);});
     }
     const createFilter=window.createAdminDatatableColumnFilterControl;let filterInstance=0;
     window.createAdminDatatableColumnFilterControl=(body,value,config,meta)=>{
@@ -97,7 +98,7 @@
       return typeof config?.options==='function'?optionsControl(createFilter,body,value,config,unique):createFilter(body,value,config,unique);
     };
     // Replace the production preference transport before mounting any table.
-    updateUserPrefs = function() { try { sessionStorage.setItem('triplan-next-table-'+currentUser,JSON.stringify(userPrefs)); } catch { document.dispatchEvent(new CustomEvent('prototype:notice',{detail:'Préférences du tableau conservées en mémoire seulement.'})); } clearTimeout(prefsTimer); prefsTimer=setTimeout(()=>{void saveTablePrefs();},400); return Promise.resolve(); };
+    updateUserPrefs = function() { try { sessionStorage.setItem('triplan-next-table-'+currentUser,JSON.stringify(userPrefs)); } catch { document.dispatchEvent(new CustomEvent('prototype:notice',{detail:t('Préférences du tableau conservées en mémoire seulement.')})); } clearTimeout(prefsTimer); prefsTimer=setTimeout(()=>{void saveTablePrefs();},400); return Promise.resolve(); };
     scheduleAdminUserPrefsSync = updateUserPrefs;
     window.logAdminDatatableDebug = () => {};
     window.TriplanAlerts={notify:(_container,{message})=>document.dispatchEvent(new CustomEvent('prototype:notice',{detail:message}))};
@@ -110,7 +111,7 @@
     const host=[...region.children].find(node=>node.contains(element));
     host?.classList.add('collection-table-host');
     const bar=document.createElement('div'), spacer=document.createElement('div');
-    bar.className='table-scrollbar';bar.tabIndex=0;bar.setAttribute('role','region');bar.setAttribute('aria-label','Défilement horizontal des colonnes');
+    bar.className='table-scrollbar';bar.tabIndex=0;bar.setAttribute('role','region');bar.setAttribute('aria-label',t('Défilement horizontal des colonnes'));
     bar.append(spacer);region.append(bar);
     scroll.classList.add('table-scroll-owner');
     let frame=null,disposed=false,heads=[],lastScroll=scroll.scrollLeft,lastBar=0;
@@ -168,16 +169,16 @@
       const leadTone=value=>window.CrmNextHooks.get('tone')?.(value),toneOf={status:leadTone,payment:leadTone,...tones};
       const controls=new Map(),inlineDates=new Map(),body=document.createElement('div');body.className='list-filter-sheet';
       let draft=structuredClone(dt._triplanColFilters||{});
-      body.innerHTML='<label class="filter-find"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" aria-label="Rechercher un filtre" placeholder="Rechercher un filtre…"></label><div class="filter-workbench"><nav class="filter-categories" aria-label="Champs à filtrer"></nav><div class="filter-editor"></div></div><footer class="filter-footer"><span class="filter-summary" role="status"></span><div><button class="button" type="button" data-filter-reset>Tout effacer</button><button class="button primary" type="button" data-filter-apply>Appliquer</button></div></footer>';
+      body.innerHTML='<label class="filter-find"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" aria-label="'+esc(t('Rechercher un filtre'))+'" placeholder="'+esc(t('Rechercher un filtre…'))+'"></label><div class="filter-workbench"><nav class="filter-categories" aria-label="'+esc(t('Champs à filtrer'))+'"></nav><div class="filter-editor"></div></div><footer class="filter-footer"><span class="filter-summary" role="status"></span><div><button class="button" type="button" data-filter-reset>'+esc(t('Tout effacer'))+'</button><button class="button primary" type="button" data-filter-apply>'+esc(t('Appliquer'))+'</button></div></footer>';
       const nav=body.querySelector('nav'),editor=body.querySelector('.filter-editor'),entries=[];
       const columns=window.getAdminDatatableColumnsMeta(dt).filter(meta=>meta.filterable===true&&window.getAdminDatatableColumnTitle(meta));
       const readDraft=()=>controls.forEach((control,key)=>{const value=control.getValue();if(value)draft[key]=value;else delete draft[key];});
-      const refresh=()=>{readDraft();const count=Object.keys(draft).length;body.querySelector('.filter-summary').textContent=count?`${count} filtre${count>1?'s':''} sélectionné${count>1?'s':''}`:'Aucun filtre';entries.forEach(({key,button})=>button.querySelector('.filter-active-dot').hidden=!window.isAdminDatatableColumnFilterActive(draft[key]));};
+      const refresh=()=>{readDraft();const count=Object.keys(draft).length;body.querySelector('.filter-summary').textContent=count?tn(count,'{count} filtre sélectionné','{count} filtres sélectionnés'):t('Aucun filtre');entries.forEach(({key,button})=>button.querySelector('.filter-active-dot').hidden=!window.isAdminDatatableColumnFilterActive(draft[key]));};
       const apply=()=>{readDraft();dt._triplanColFilters=draft;window.persistAdminDatatableColumnFiltersPrefs(dt);dt._triplanLocalReload(true);document.querySelector('#modal').close();};
       for(const meta of columns){
         const title=window.getAdminDatatableColumnTitle(meta),key=meta.columnKey,button=document.createElement('button'),panel=document.createElement('section');
-        button.type='button';button.innerHTML=`<span>${esc(title)}</span><span class="filter-active-dot" hidden aria-label="Filtre actif"></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i>`;button.setAttribute('aria-pressed','false');nav.append(button);
-        panel.className='filter-field-panel';panel.hidden=true;panel.innerHTML=`<div class="filter-field-heading"><h3>${esc(title)}</h3><button type="button" class="text-button" aria-label="Effacer le filtre ${esc(title)}">Effacer</button></div><div class="filter-field-control"></div>`;editor.append(panel);entries.push({key,button,panel});
+        button.type='button';button.innerHTML=`<span>${esc(title)}</span><span class="filter-active-dot" hidden aria-label="${esc(t('Filtre actif'))}"></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i>`;button.setAttribute('aria-pressed','false');nav.append(button);
+        panel.className='filter-field-panel';panel.hidden=true;panel.innerHTML=`<div class="filter-field-heading"><h3>${esc(title)}</h3><button type="button" class="text-button" aria-label="${esc(t('Effacer le filtre {title}',{title}))}">${esc(t('Effacer'))}</button></div><div class="filter-field-control"></div>`;editor.append(panel);entries.push({key,button,panel});
         button.onclick=async()=>{
           entries.forEach(entry=>{entry.panel.hidden=entry.button!==button;entry.button.setAttribute('aria-pressed',String(entry.button===button));});
           if(!controls.has(key)){
@@ -203,7 +204,7 @@
         };
         panel.querySelector('.text-button').onclick=()=>{controls.get(key)?.clear();inlineDates.delete(key);delete draft[key];button.click();};
       }
-      const noMatch=document.createElement('p');noMatch.className='filter-no-match';noMatch.textContent='Aucun champ correspondant';noMatch.hidden=true;nav.append(noMatch);
+      const noMatch=document.createElement('p');noMatch.className='filter-no-match';noMatch.textContent=t('Aucun champ correspondant');noMatch.hidden=true;nav.append(noMatch);
       body.querySelector('input[type=search]').addEventListener('input',event=>{entries.forEach(entry=>entry.button.hidden=!entry.button.textContent.toLocaleLowerCase().includes(event.target.value.toLocaleLowerCase()));noMatch.hidden=entries.some(entry=>!entry.button.hidden);});
       body.querySelector('[data-filter-reset]').onclick=()=>{draft={};controls.forEach(control=>control.clear());inlineDates.clear();entries.find(entry=>!entry.panel.hidden)?.button.click();refresh();};
       body.querySelector('[data-filter-apply]').onclick=apply;
@@ -215,8 +216,8 @@
   function zoom(dt,value){dt._triplanZoom=value;dt._triplanTableElement.style.setProperty('--crm-table-scale',value/100);dt.columns.adjust();window.scheduleAdminDatatableInteractionRefresh(dt);}
   function toolbar(chrome){
     const filter=chrome.toolbar.querySelector('.crm-table-filter-toggle');
-    filter.classList.add('collection-filter-button');filter.setAttribute('aria-label','Filtres personnalisés');filter.title='Filtres personnalisés';
-    chrome.toolbar.querySelector('.crm-table-settings-toggle')?.setAttribute('title','Configurer le tableau');
+    filter.classList.add('collection-filter-button');filter.setAttribute('aria-label',t('Filtres personnalisés'));filter.title=t('Filtres personnalisés');
+    chrome.toolbar.querySelector('.crm-table-settings-toggle')?.setAttribute('title',t('Configurer le tableau'));
   }
   // Values are Elements, host-relative selectors, or arrays of either. Move the
   // original controls so listeners, focus, popovers and form state are retained.

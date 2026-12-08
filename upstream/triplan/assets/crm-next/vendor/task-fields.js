@@ -1,6 +1,7 @@
 /* Shared schema renderer for task creation, saved tasks and type previews. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   let serial=0;
   const el=(tag,cls='',text='')=>{const node=document.createElement(tag);node.className=cls;node.textContent=text;return node;};
   const button=(text,cls,fn)=>{const node=el('button',cls,text);node.type='button';node.onclick=fn;return node;};
@@ -13,7 +14,7 @@
     for(const field of fields) {
       if(!visible(field,values,definition,types))continue;
       const value=values[field.id],empty=value===undefined||value===null||value===''||(typeof value==='string'&&!value.trim())||(Array.isArray(value)&&!value.length);
-      if(field.required&&(empty||(field.kind==='checkbox'&&!value)))return 'Complétez « '+field.label+' ».';
+      if(field.required&&(empty||(field.kind==='checkbox'&&!value)))return t('Complétez « {field} ».',{field:field.label});
       if(field.kind==='repeater')for(const row of value||[]){const message=validate(field.fields,row,definition,types);if(message)return message;}
     }
     return '';
@@ -37,10 +38,10 @@
         else if(field.kind==='number'){const n=input('input','number');n.step=field.integer?'1':'any';if(field.min!==undefined)n.min=field.min;if(field.max!==undefined)n.max=field.max;}
         else if(field.kind==='checkbox'){const n=input('input','checkbox');n.className='form-check-input';n.checked=!!value;node.classList.add('task-schema-check');}
         else if(field.kind==='select'||field.kind==='multiselect') {
-          const options={label:field.label,value:value??'',placeholder:'Choisir…',items:field.options,searchable:field.options.length>7,
+          const options={label:field.label,value:value??'',placeholder:t('Choisir…'),items:field.options,searchable:field.options.length>7,
             onSelect:row=>{update(row.value);render();host.querySelector('[data-field-id="'+field.id+'"] button')?.focus();},multiple:field.kind==='multiselect',values:field.kind==='multiselect'?value||[]:[],onChange:rows=>update(rows.map(row=>row.value))};
           const choice=dropdown(node,options,disabled);choice.querySelector('button').id=uid+'-'+key;
-          if(!field.required&&value?.length)node.append(button('Effacer','btn btn-link task-schema-clear',()=>{update(field.kind==='multiselect'?[]:'');render();}));
+          if(!field.required&&value?.length)node.append(button(t('Effacer'),'btn btn-link task-schema-clear',()=>{update(field.kind==='multiselect'?[]:'');render();}));
         } else if(field.kind==='date') {
           node.firstChild.remove();const controllers=[];
           const name=(uid+'-'+key).replaceAll('.','_'),dateValues={[name]:value||''};
@@ -52,22 +53,22 @@
           const current=field.multiple?(value||[]):(value?[value]:[]);
           const select=row=>({key:String(row.key??row.id??row.value),label:row.label,...(row.capacity!==undefined?{capacity:row.capacity}:{})});
           const choice=dropdown(node,{label:field.label+(path?' '+(Number(path.split('.').at(-2))+1):''),multiple:!!field.multiple,value:field.multiple?'':value?.key||'',selectedLabel:value?.label,
-            selectedItems:current.map(row=>({id:row.key,label:row.label||row.key})),placeholder:'Choisir '+(field.multiple?'des objets':'un objet'),
+            selectedItems:current.map(row=>({id:row.key,label:row.label||row.key})),placeholder:field.multiple?t('Choisir des objets'):t('Choisir un objet'),
             load:async(search,page,signal)=>{const result=await settings.lookup(field.upcoming&&field.object_type==='edition'?'upcoming_edition':field.object_type,search,page,signal);const map=definition.automation;if(map?.kind==='capacity_increase'&&field.id===map.edition)result.items=result.items.map(item=>({...item,disabled:(values[map.repeater]||[]).some(row=>row!==data&&String(row[map.edition]?.key)===String(item.id))}));return result;},
             onSelect:row=>{update(select(row));render();host.querySelector('[data-field-id="'+field.id+'"] button')?.focus();},onChange:rows=>{update(rows.map(select));paint();}},disabled);choice.querySelector('button').id=uid+'-'+key;
-          if(!field.multiple&&value?.capacity!==undefined)node.append(el('small','task-create-hint','Capacité actuelle : '+value.capacity+' places.'));
+          if(!field.multiple&&value?.capacity!==undefined)node.append(el('small','task-create-hint',t('Capacité actuelle : {capacity} places.',{capacity:value.capacity})));
           const chips=el('ul','task-create-page-list');node.append(chips);
-          function paint(){chips.replaceChildren();const rows=field.multiple?(data[field.id]||[]):(data[field.id]?[data[field.id]]:[]);rows.forEach(row=>{const li=el('li','',row.label||row.key);if(!disabled){const remove=button('×','task-schema-chip-remove',()=>{update(field.multiple?rows.filter(r=>r.key!==row.key):null);render();});remove.setAttribute('aria-label','Retirer '+(row.label||row.key));li.append(remove);}chips.append(li);});}paint();
+          function paint(){chips.replaceChildren();const rows=field.multiple?(data[field.id]||[]):(data[field.id]?[data[field.id]]:[]);rows.forEach(row=>{const li=el('li','',row.label||row.key);if(!disabled){const remove=button('×','task-schema-chip-remove',()=>{update(field.multiple?rows.filter(r=>r.key!==row.key):null);render();});remove.setAttribute('aria-label',t('Retirer {label}',{label:row.label||row.key}));li.append(remove);}chips.append(li);});}paint();
         } else if(field.kind==='repeater') {
           node.classList.add('task-schema-wide');const rows=data[field.id]||[];
           rows.forEach((row,index)=>{const card=el('section','task-schema-row'),head=el('header');head.append(el('h4','',field.label+' · '+(index+1)));card.append(head);
             const frozen=settings.lockedCapacity&&definition.automation?.repeater===field.id&&settings.lockedCapacity.some(item=>String(item.edition_id)===String(row[definition.automation.edition]?.key));
-            if(!disabled&&!frozen){const remove=button('Retirer','btn btn-link',()=>{rows.splice(index,1);rerender(field.id);});remove.setAttribute('aria-label','Retirer '+field.label+' '+(index+1));head.append(remove);}
+            if(!disabled&&!frozen){const remove=button(t('Retirer'),'btn btn-link',()=>{rows.splice(index,1);rerender(field.id);});remove.setAttribute('aria-label',t('Retirer {label} {number}',{label:field.label,number:index+1}));head.append(remove);}
             const grid=el('div','task-schema-grid');card.append(grid);draw(grid,field.fields,row,path+field.id+'.'+index+'.',locked);
-            if(frozen){for(const id of [definition.automation.edition,definition.automation.capacity])card.querySelectorAll('[data-field-id="'+id+'"] input, [data-field-id="'+id+'"] button').forEach(n=>n.disabled=true);card.append(el('small','task-create-hint','Demande enregistrée. Ajoutez une ligne pour une autre édition.'));}
+            if(frozen){for(const id of [definition.automation.edition,definition.automation.capacity])card.querySelectorAll('[data-field-id="'+id+'"] input, [data-field-id="'+id+'"] button').forEach(n=>n.disabled=true);card.append(el('small','task-create-hint',t('Demande enregistrée. Ajoutez une ligne pour une autre édition.')));}
             node.append(card);
           });
-          if(!disabled){const add=button('Ajouter une ligne','btn btn-outline-primary task-schema-add',()=>{(data[field.id]??=[]).push({});rerender(field.id);});add.disabled=rows.length>=30;node.append(add);}
+          if(!disabled){const add=button(t('Ajouter une ligne'),'btn btn-outline-primary task-schema-add',()=>{(data[field.id]??=[]).push({});rerender(field.id);});add.disabled=rows.length>=30;node.append(add);}
         }
         if(disabled)node.querySelectorAll('button').forEach(n=>n.disabled=true);
         if(field.help)node.append(el('small','task-create-hint',field.help));
@@ -75,15 +76,15 @@
     }
     function extraObjects(){
       const types=allowed(definition,relationTypes);if(!types.length)return;
-      const section=el('section','task-schema-objects');section.append(el('h4','','Objets liés'),el('p','task-create-hint','Ajoutez les fiches ou pages utiles à cette tâche.'));host.append(section);
+      const section=el('section','task-schema-objects');section.append(el('h4','',t('Objets liés')),el('p','task-create-hint',t('Ajoutez les fiches ou pages utiles à cette tâche.')));host.append(section);
       relations.forEach((row,index)=>{const line=el('div','task-create-relation');section.append(line);
-        dropdown(wrap(line,{id:'relation_type_'+index,label:'Type d’objet'},'relation_type_'+index),{label:'Type d’objet '+(index+1),value:row.type,items:types.map(value=>({value,label:relationTypes[value]})),onSelect:chosen=>{relations[index]={type:chosen.value,key:'',label:''};rerender();}});
-        dropdown(wrap(line,{id:'relation_'+index,label:'Objet lié'},'relation_'+index),{label:'Objet lié '+(index+1),value:row.key,selectedLabel:row.label,placeholder:'Choisir un objet',load:(search,page,signal)=>settings.lookup(row.type,search,page,signal),onSelect:chosen=>{row.key=String(chosen.id??chosen.value);row.label=chosen.label;changed();}});
-        if(!readonly){const remove=button('×','btn btn-link task-create-remove',()=>{relations.splice(index,1);rerender();});remove.setAttribute('aria-label','Retirer l’objet '+(index+1));line.append(remove);}
+        dropdown(wrap(line,{id:'relation_type_'+index,label:t('Type d’objet')},'relation_type_'+index),{label:t('Type d’objet {number}',{number:index+1}),value:row.type,items:types.map(value=>({value,label:relationTypes[value]})),onSelect:chosen=>{relations[index]={type:chosen.value,key:'',label:''};rerender();}});
+        dropdown(wrap(line,{id:'relation_'+index,label:t('Objet lié')},'relation_'+index),{label:t('Objet lié {number}',{number:index+1}),value:row.key,selectedLabel:row.label,placeholder:t('Choisir un objet'),load:(search,page,signal)=>settings.lookup(row.type,search,page,signal),onSelect:chosen=>{row.key=String(chosen.id??chosen.value);row.label=chosen.label;changed();}});
+        if(!readonly){const remove=button('×','btn btn-link task-create-remove',()=>{relations.splice(index,1);rerender();});remove.setAttribute('aria-label',t('Retirer l’objet {number}',{number:index+1}));line.append(remove);}
       });
-      if(!readonly){const add=button('Ajouter un objet lié','btn btn-outline-secondary task-schema-add',()=>{relations.push({type:types[0],key:'',label:''});rerender();});add.disabled=relations.length>=50;section.append(add);}
+      if(!readonly){const add=button(t('Ajouter un objet lié'),'btn btn-outline-secondary task-schema-add',()=>{relations.push({type:types[0],key:'',label:''});rerender();});add.disabled=relations.length>=50;section.append(add);}
     }
-    function render(){if(disposed)return;disposeControls();host.replaceChildren();host.classList.add('task-schema');const grid=el('div','task-schema-grid');host.append(grid);draw(grid,definition.fields,values);if(settings.objects!==false)extraObjects();if(!grid.children.length&&!allowed(definition,relationTypes).length)host.append(el('p','task-create-hint','Ce type ne demande aucune information supplémentaire.'));}
+    function render(){if(disposed)return;disposeControls();host.replaceChildren();host.classList.add('task-schema');const grid=el('div','task-schema-grid');host.append(grid);draw(grid,definition.fields,values);if(settings.objects!==false)extraObjects();if(!grid.children.length&&!allowed(definition,relationTypes).length)host.append(el('p','task-create-hint',t('Ce type ne demande aucune information supplémentaire.')));}
     render();return {destroy:()=>{disposed=true;disposeControls();},validate:()=>validate(definition.fields,values,definition,relationTypes),values:()=>clean(definition.fields,values,definition,relationTypes)};
   }
   window.TriplanTaskFields={mount,clean,validate,allowed};

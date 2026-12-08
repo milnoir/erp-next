@@ -1,10 +1,11 @@
 /* Declarative title suggestions shared by the type builder and task composer. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const allowed=(type,kinds)=>type.allow_objects?(type.object_types?.length?type.object_types:Object.keys(kinds)):[];
   function variables(type,kinds={}) {
-    const rows=[{value:'type',label:'Type de tâche'}],objects=allowed(type,kinds);
-    if(type.allow_objects){rows.push({value:'objects',label:'Tous les objets liés'});objects.forEach(kind=>rows.push({value:'objects:'+kind,label:kinds[kind]}));}
+    const rows=[{value:'type',label:t('Type de tâche')}],objects=allowed(type,kinds);
+    if(type.allow_objects){rows.push({value:'objects',label:t('Tous les objets liés')});objects.forEach(kind=>rows.push({value:'objects:'+kind,label:kinds[kind]}));}
     const walk=(fields,prefix='',label='')=>fields.forEach(field=>{
       const path=prefix+field.id,caption=label+field.label;
       if(field.kind==='repeater')walk(field.fields||[],path+'.',caption+' · ');

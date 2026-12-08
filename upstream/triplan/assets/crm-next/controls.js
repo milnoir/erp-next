@@ -1,9 +1,10 @@
 /* Prototype presentation adapters over the CRM's existing choice and calendar engines. */
 (() => {
   'use strict';
+  const {t,tn}=window.CrmNextI18n;
   const mobile = matchMedia('(max-width: 767px)');
   const choices = new Map(), dates = new Map();
-  const labelFor = input => input.getAttribute('aria-label') || input.closest('label')?.childNodes[0]?.textContent.trim() || (input.previousElementSibling?.tagName==='LABEL' ? input.previousElementSibling.textContent.trim() : '') || input.name || 'Choisir';
+  const labelFor = input => input.getAttribute('aria-label') || input.closest('label')?.childNodes[0]?.textContent.trim() || (input.previousElementSibling?.tagName==='LABEL' ? input.previousElementSibling.textContent.trim() : '') || input.name || t('Choisir');
   const statusTone=value=>({'À venir':'new','En vente':'confirmed','Hors vente':'canceled','En cours':'pending','Terminée':'past_trip','Terminées':'past_trip','Brouillon':'unpaid','Brouillons':'unpaid','Annulée':'canceled','Annulées':'canceled','Corbeille':'canceled','À confirmer':'pending','Traité':'confirmed','Non traité':'new'}[value] || window.CrmNextHooks.get('tone')?.(value) || 'new');
   const tones=new Set(['new','pending','no_answer','confirmed','current_trip','past_trip','canceled','paid','unpaid','refunded','pending_validation','interested','client']);
   const optionTone=option=>option?.dataset.tone||(tones.has(option?.value)?option.value:statusTone(option?.textContent));
@@ -19,17 +20,17 @@
     status.hidden=!loading&&!error;
     const state=loading?'loading':error;
     if(status.dataset.state===state)return;status.dataset.state=state;status.replaceChildren();
-    const message=document.createElement('span');message.setAttribute('role',loading?'status':'alert');message.textContent=loading?'Chargement des options…':error;
+    const message=document.createElement('span');message.setAttribute('role',loading?'status':'alert');message.textContent=loading?t('Chargement des options…'):error;
     if(loading){message.className='sr-only';status.append(message);if(!calendar){const skeleton=document.createElement('div');skeleton.className='lookup-skeleton';skeleton.setAttribute('aria-hidden','true');for(let i=0;i<5;i++){const row=document.createElement('span');row.className='skeleton-bar';skeleton.append(row);}status.append(skeleton);}}
-    else if(error){const retry=document.createElement('button');retry.type='button';retry.className='button compact';retry.textContent='Réessayer';retry.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const scope=container.closest('.crm-choice-menu,.daterangepicker,.lookup-native');(scope?.querySelector('input[type="search"]')||scope?.querySelector('.lookup-availability input'))?.focus({preventScroll:true});input.dispatchEvent(new CustomEvent('crm:lookup-retry',{bubbles:true,detail:{input}}));});status.append(message,retry);}
+    else if(error){const retry=document.createElement('button');retry.type='button';retry.className='button compact';retry.textContent=t('Réessayer');retry.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const scope=container.closest('.crm-choice-menu,.daterangepicker,.lookup-native');(scope?.querySelector('input[type="search"]')||scope?.querySelector('.lookup-availability input'))?.focus({preventScroll:true});input.dispatchEvent(new CustomEvent('crm:lookup-retry',{bubbles:true,detail:{input}}));});status.append(message,retry);}
   }
   function availability(container,input){
     if(!input.hasAttribute('data-reservation-lookup'))return;
     let label=container.querySelector(':scope > .lookup-availability');
     if(!label){
       label=document.createElement('label');label.className='lookup-availability';
-      const text=document.createElement('span');text.textContent='Inclure sans disponibilité';
-      const toggle=document.createElement('input');toggle.type='checkbox';toggle.className='crm-toggle';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Inclure sans disponibilité');label.append(text,toggle);container.append(label);
+      const text=document.createElement('span');text.textContent=t('Inclure sans disponibilité');
+      const toggle=document.createElement('input');toggle.type='checkbox';toggle.className='crm-toggle';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',t('Inclure sans disponibilité'));label.append(text,toggle);container.append(label);
       toggle.addEventListener('change',event=>{event.stopPropagation();input.dispatchEvent(new CustomEvent('crm:include-unavailable',{bubbles:true,detail:{value:toggle.checked,input}}));});
     }
     const toggle=label.querySelector('input');toggle.checked=input.dataset.includeUnavailable==='true';toggle.disabled=lookupDisabled(input);
@@ -98,7 +99,7 @@
     const button = document.createElement('button'); button.type = 'button'; button.className = 'date-trigger'; button.disabled=input.disabled;
     button.setAttribute('aria-label', labelFor(input)); button.setAttribute('aria-haspopup', 'dialog');
     input.classList.add('date-native'); input.after(button);
-    const update = () => { button.disabled=input.disabled;button.innerHTML = `<span>${input.value ? input.value.split('-').reverse().join('/') : 'Choisir une date'}</span><i class="fa-solid fa-calendar-days" aria-hidden="true"></i>`; };
+    const update = () => { button.disabled=input.disabled;button.innerHTML = `<span>${input.value ? input.value.split('-').reverse().join('/') : t('Choisir une date')}</span><i class="fa-solid fa-calendar-days" aria-hidden="true"></i>`; };
     update(); input.addEventListener('change', update);
     const $ = window.jQuery;
     let departures,available;
@@ -107,8 +108,8 @@
     const options={isInvalidDate:day=>lookupBlocked(input)||(departures&&!available.some(item=>item.date===day.format('YYYY-MM-DD')))};
     $(button).daterangepicker({...options, parentEl:input.closest('dialog')||document.body, singleDatePicker:true, showDropdowns:true, autoApply:true, autoUpdateInput:false,
       startDate: input.value || available[0]?.date || window.moment(), opens:'right', drops:'auto',
-      locale:{format:'YYYY-MM-DD', firstDay:1, applyLabel:'Appliquer', cancelLabel:'Annuler',
-        daysOfWeek:['Di','Lu','Ma','Me','Je','Ve','Sa'], monthNames:['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre']}
+      locale:{format:'YYYY-MM-DD', firstDay:1, applyLabel:t('Appliquer'), cancelLabel:t('Annuler'),
+        daysOfWeek:[t('Di',null,'jour'),t('Lu',null,'jour'),t('Ma',null,'jour'),t('Me',null,'jour'),t('Je',null,'jour'),t('Ve',null,'jour'),t('Sa',null,'jour')], monthNames:[t('Janvier'),t('Février'),t('Mars'),t('Avril'),t('Mai'),t('Juin'),t('Juillet'),t('Août'),t('Septembre'),t('Octobre'),t('Novembre'),t('Décembre')]}
     });
     const picker = $(button).data('daterangepicker');picker.prototypeDepartures=departures||[];
     let paintedDates=JSON.stringify([input.dataset.departures,input.dataset.includeUnavailable]),wasBlocked=lookupBlocked(input),view='calendar',listSignature='',entryMotion,viewMotion,unmountSegments;
@@ -116,7 +117,7 @@
       if(!departures)return;
       let switcher=node.querySelector('.departure-view-switch'),list=node.querySelector('.departure-list');
       if(!switcher&&window.TriplanSegments){
-        node.insertAdjacentHTML('afterbegin',window.TriplanSegments.html('Afficher les départs',[['calendar','Calendrier','calendar-days'],['list','Liste','list']],view,{className:'departure-view-switch'}));
+        node.insertAdjacentHTML('afterbegin',window.TriplanSegments.html(t('Afficher les départs'),[['calendar',t('Calendrier'),'calendar-days'],['list',t('Liste'),'list']],view,{className:'departure-view-switch'}));
         switcher=node.querySelector('.departure-view-switch');unmountSegments=window.TriplanSegments.mount(switcher);
         switcher.addEventListener('segmentchange',event=>{
           if(view===event.detail.value)return;view=event.detail.value;decorate();
@@ -124,7 +125,7 @@
           viewMotion=window.PrototypeMotion?.animate(surface,[{opacity:.6,transform:'translateY(5px) scale(.985)'},{opacity:1,transform:'none'}],{duration:180});
         });
       }
-      if(!list){list=document.createElement('div');list.className='departure-list';list.setAttribute('role','group');list.setAttribute('aria-label','Départs disponibles');node.append(list);
+      if(!list){list=document.createElement('div');list.className='departure-list';list.setAttribute('role','group');list.setAttribute('aria-label',t('Départs disponibles'));node.append(list);
         list.addEventListener('click',event=>{const choice=event.target.closest('[data-departure-date]');if(!choice||lookupBlocked(input)||!available.some(day=>day.date===choice.dataset.departureDate))return;picker.setStartDate(choice.dataset.departureDate);picker.setEndDate(choice.dataset.departureDate);picker.clickApply();});
       }
       const signature=JSON.stringify([available,input.value,lookupBlocked(input),input.dataset.lookupLoading]);
@@ -132,9 +133,9 @@
         listSignature=signature;const focused=document.activeElement?.dataset.departureDate,scroll=list.scrollTop;list.replaceChildren();
         if(input.dataset.lookupLoading==='true'){list.innerHTML='<div class="lookup-skeleton" aria-hidden="true">'+Array.from({length:5},()=>'<span class="skeleton-bar"></span>').join('')+'</div>';}
         else if(!lookupBlocked(input))for(const day of [...available].sort((a,b)=>a.date.localeCompare(b.date))){
-          const choice=document.createElement('button'),label=document.createElement('span'),count=document.createElement('span');choice.type='button';choice.className='departure-option';choice.dataset.departureDate=day.date;choice.setAttribute('aria-pressed',String(day.date===input.value));label.textContent=window.moment(day.date).format('DD/MM/YYYY');count.className='departure-option-capacity';count.textContent=day.left==null?'—':String(day.left);count.classList.toggle('is-empty',day.left===0);choice.setAttribute('aria-label',label.textContent+(day.left==null?', disponibilité non renseignée':', '+day.left+' places disponibles'));choice.append(label,count);list.append(choice);
+          const choice=document.createElement('button'),label=document.createElement('span'),count=document.createElement('span');choice.type='button';choice.className='departure-option';choice.dataset.departureDate=day.date;choice.setAttribute('aria-pressed',String(day.date===input.value));label.textContent=window.moment(day.date).format('DD/MM/YYYY');count.className='departure-option-capacity';count.textContent=day.left==null?'—':String(day.left);count.classList.toggle('is-empty',day.left===0);choice.setAttribute('aria-label',day.left==null?t('{date}, disponibilité non renseignée',{date:label.textContent}):t('{date}, {count} places disponibles',{date:label.textContent,count:day.left}));choice.append(label,count);list.append(choice);
         }
-        if(!list.childElementCount&&!lookupBlocked(input)){const empty=document.createElement('p');empty.className='departure-empty';empty.setAttribute('role','status');empty.textContent='Aucun départ disponible';list.append(empty);}
+        if(!list.childElementCount&&!lookupBlocked(input)){const empty=document.createElement('p');empty.className='departure-empty';empty.setAttribute('role','status');empty.textContent=t('Aucun départ disponible');list.append(empty);}
         if(focused)[...list.querySelectorAll('[data-departure-date]')].find(choice=>choice.dataset.departureDate===focused)?.focus({preventScroll:true});list.scrollTop=scroll;
       }
       node.dataset.departureView=view;list.hidden=view!=='list';list.inert=lookupBlocked(input);list.setAttribute('aria-busy',String(input.dataset.lookupLoading==='true'));
@@ -148,23 +149,23 @@
         const day=picker[side]?.calendar?.[+match[1]]?.[+match[2]],edition=day&&departures.find(item=>item.date===day.format('YYYY-MM-DD'));if(!edition)return;
         const count=edition.left==null?'—':String(edition.left),bubble=cell.querySelector('.calendar-day');if(!bubble)return;
         let badge=bubble.querySelector('.calendar-capacity');if(!badge){badge=document.createElement('small');badge.className='calendar-capacity';bubble.append(badge);}badge.textContent=count;
-        badge.classList.toggle('is-empty',edition.left===0);cell.setAttribute('aria-label',day.format('DD/MM/YYYY')+(edition.left==null?', disponibilité non renseignée':`, ${count} place${edition.left===1?'':'s'} disponible${edition.left===1?'':'s'}`));
+        badge.classList.toggle('is-empty',edition.left===0);cell.setAttribute('aria-label',edition.left==null?t('{date}, disponibilité non renseignée',{date:day.format('DD/MM/YYYY')}):t(edition.left===1?'{date}, {count} place disponible':'{date}, {count} places disponibles',{date:day.format('DD/MM/YYYY'),count}));
       });
     }
     if(picker.updateCalendars){const updateCalendars=picker.updateCalendars;picker.updateCalendars=function(...args){const result=updateCalendars.apply(this,args);seats();return result;};}
     $(button).off('click.daterangepicker focus.daterangepicker keydown.daterangepicker keyup.daterangepicker');
     function decorate() {
-      const node = picker.container[0];if(!node)return;node.classList.toggle('departure-picker',!!departures); node.setAttribute('role','dialog'); node.setAttribute('aria-label','Choisir : '+labelFor(input));
+      const node = picker.container[0];if(!node)return;node.classList.toggle('departure-picker',!!departures); node.setAttribute('role','dialog'); node.setAttribute('aria-label',t('Choisir : {label}',{label:labelFor(input)}));
       picker.container.find('td.available').attr({tabindex:0,role:'button'}).each(function() {
         const match = this.dataset.title?.match(/r(\d)c(\d)/);
         if (match) {
           const day=picker.leftCalendar.calendar[+match[1]][+match[2]], edition=available.find(item=>item.date===day.format('YYYY-MM-DD'));
-          this.setAttribute('aria-label',day.format('DD/MM/YYYY')+(edition?`, ${edition.left} place${edition.left>1?'s':''} disponible${edition.left>1?'s':''}`:''));
+          this.setAttribute('aria-label',edition?tn(edition.left,'{date}, {count} place disponible','{date}, {count} places disponibles',{date:day.format('DD/MM/YYYY')}):day.format('DD/MM/YYYY'));
 
         }
       });
-      picker.container.find('th.prev,th.next').attr({tabindex:0,role:'button'}).each(function(){ this.setAttribute('aria-label',this.classList.contains('prev')?'Mois précédent':'Mois suivant'); });
-      picker.container.find('.monthselect').attr('aria-label','Mois'); picker.container.find('.yearselect').attr('aria-label','Année');
+      picker.container.find('th.prev,th.next').attr({tabindex:0,role:'button'}).each(function(){ this.setAttribute('aria-label',this.classList.contains('prev')?t('Mois précédent'):t('Mois suivant')); });
+      picker.container.find('.monthselect').attr('aria-label',t('Mois')); picker.container.find('.yearselect').attr('aria-label',t('Année'));
       window.PrototypeCalendar?.decorate(picker);
       seats();departureViews(node);availability(node,input);node.querySelector(':scope > .lookup-availability')?.classList.add('calendar-availability');
       lookupState(node,input,true);node.querySelectorAll('tbody').forEach(body=>{body.inert=lookupBlocked(input);body.setAttribute('aria-busy',String(input.dataset.lookupLoading==='true'));});

@@ -1,6 +1,7 @@
 /* One export action and column wizard for server, local, legacy and panel tables. */
 (function () {
   'use strict';
+  const {t,number}=window.CrmNextI18n;
   const script = document.currentScript;
   const workerUrl = script ? new URL('export-worker.js' + new URL(script.src).search, script.src).href : '';
   const formats = { csv: ['CSV', 'file-csv'], xlsx: ['Excel', 'file-excel'], docx: ['Word', 'file-word'], pdf: ['PDF', 'file-pdf'], txt: ['TXT', 'file-lines'] };
@@ -18,11 +19,11 @@
   };
   const normal = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr');
   function abort(signal) {
-    if (signal?.aborted) throw new DOMException('Export annulé.', 'AbortError');
+    if (signal?.aborted) throw new DOMException(t('Export annulé.'), 'AbortError');
   }
   function textValue(value) {
     if (typeof value === 'number' && Number.isFinite(value)) return value;
-    if (typeof value === 'boolean') return value ? 'Oui' : 'Non';
+    if (typeof value === 'boolean') return value ? t('Oui') : t('Non');
     if (value == null) return '';
     if (Array.isArray(value)) return value.map(textValue).join(', ');
     const template = document.createElement('template');
@@ -35,7 +36,7 @@
     const fragment = template.content;
     fragment.querySelectorAll('script, style, .crm-datatable-open-indicator, .crm-presence-avatars, .col-drag-handle, .col-resize-handle').forEach(node => node.remove());
     fragment.querySelectorAll('select').forEach(node => node.replaceWith([...node.selectedOptions].map(option => option.textContent).join(', ')));
-    fragment.querySelectorAll('input, textarea').forEach(node => node.replaceWith(node.type === 'checkbox' ? (node.checked ? 'Oui' : 'Non') : node.value));
+    fragment.querySelectorAll('input, textarea').forEach(node => node.replaceWith(node.type === 'checkbox' ? (node.checked ? t('Oui') : t('Non')) : node.value));
     fragment.querySelectorAll('br').forEach(node => node.replaceWith('\n'));
     fragment.querySelectorAll('i, img, svg').forEach(node => node.replaceWith(node.getAttribute('title') || node.getAttribute('aria-label') || node.getAttribute('alt') || ''));
     fragment.querySelectorAll('p, div, li').forEach(node => node.append('\n'));
@@ -46,7 +47,7 @@
     const settings = dt.settings?.()[0];
     const ordered = configured.length ? (window.getAdminDatatableOrderedColumns?.(dt) || configured) :
       (settings?.aoColumns || []).map((column, index) => ({
-        title: textValue(column.sTitle || column.nTh?.textContent || `Colonne ${index + 1}`),
+        title: textValue(column.sTitle || column.nTh?.textContent || t('Colonne {number}', {number: index + 1})),
         data: column.mData, name: column.sName, originalIndex: index,
       }));
     return ordered.filter(column => {
@@ -60,7 +61,7 @@
       let visible = true;
       if (window.isAdminDatatableColumnVisible && configured.length) visible = window.isAdminDatatableColumnVisible(dt, column);
       else if (dt.column) visible = dt.column(originalIndex).visible();
-      return { ...column, originalIndex, title: String(textValue(column.title || column.label || `Colonne ${index + 1}`)), visible };
+      return { ...column, originalIndex, title: String(textValue(column.title || column.label || t('Colonne {number}', {number: index + 1}))), visible };
     });
   }
   function valueFor(dt, row, column, rowIndex, type = 'export') {
@@ -103,14 +104,14 @@
   }
   async function collectRows(dt, state, { signal, progress = () => {}, allRows = true } = {}) {
     abort(signal);
-    if (dt._triplanLastLoadFailed) throw new Error('Actualisez le tableau avant de lancer un export.');
+    if (dt._triplanLastLoadFailed) throw new Error(t('Actualisez le tableau avant de lancer un export.'));
     let rows;
     if (!allRows) {
       rows = [...state.currentRows];
     } else if (dt._triplanPlainTable) {
       rows = plainRows(dt);
     } else if (dt._triplanServerSide || dt.settings?.()[0]?.oFeatures?.bServerSide) {
-      if (!state.payload) throw new Error('Attendez le chargement du tableau, puis réessayez.');
+      if (!state.payload) throw new Error(t('Attendez le chargement du tableau, puis réessayez.'));
       rows = [];
       const params = new URLSearchParams(state.payload);
       let expected, offset = 0;
@@ -123,19 +124,19 @@
         const response = await fetch(new URL('/wp-admin/admin-ajax.php', window.location.origin), {
           method: 'POST', body: new URLSearchParams(params), signal,
         });
-        if (!response.ok) throw new Error('Le chargement de l’export a échoué. Réessayez.');
+        if (!response.ok) throw new Error(t('Le chargement de l’export a échoué. Réessayez.'));
         const result = await response.json(), data = result.data;
         if (!result.success || !Array.isArray(data?.data) || !Number.isSafeInteger(Number(data.recordsFiltered)) || Number(data.recordsFiltered) < 0) {
-          throw new Error(data?.message || 'Réponse de tableau invalide. Actualisez puis réessayez.');
+          throw new Error(data?.message || t('Réponse de tableau invalide. Actualisez puis réessayez.'));
         }
         const total = Number(data.recordsFiltered);
-        if (expected !== undefined && expected !== total) throw new Error('Le tableau a changé pendant l’export. Relancez-le pour obtenir un fichier complet.');
+        if (expected !== undefined && expected !== total) throw new Error(t('Le tableau a changé pendant l’export. Relancez-le pour obtenir un fichier complet.'));
         expected = total;
-        if ((!data.data.length && offset < total) || offset + data.data.length > total) throw new Error('Le chargement est incomplet. Relancez l’export.');
+        if ((!data.data.length && offset < total) || offset + data.data.length > total) throw new Error(t('Le chargement est incomplet. Relancez l’export.'));
         data.data.forEach(row => {
           if (row.id != null) {
             const id = String(row.id);
-            if (ids.has(id)) throw new Error('Le tableau a changé pendant l’export. Relancez-le pour éviter les doublons.');
+            if (ids.has(id)) throw new Error(t('Le tableau a changé pendant l’export. Relancez-le pour éviter les doublons.'));
             ids.add(id);
           }
         });
@@ -172,10 +173,10 @@
         signal.removeEventListener('abort', cancelled);
         if (error) reject(error); else resolve(blob);
       };
-      const cancelled = () => finish(new DOMException('Export annulé.', 'AbortError'));
+      const cancelled = () => finish(new DOMException(t('Export annulé.'), 'AbortError'));
       signal.addEventListener('abort', cancelled, { once: true });
       worker.onmessage = ({ data }) => finish(data.error ? new Error(data.error) : null, data.blob);
-      worker.onerror = () => finish(new Error('Impossible de générer le fichier. Actualisez la page puis réessayez.'));
+      worker.onerror = () => finish(new Error(t('Impossible de générer le fichier. Actualisez la page puis réessayez.')));
       worker.postMessage({ format, headers, rows, title });
     });
   }
@@ -194,30 +195,30 @@
     dt._triplanExportDialog = dialog;
     dialog.setAttribute('aria-labelledby', id);
     dialog.setAttribute('aria-describedby', id + '-description');
-    const header = el('header'), heading = el('h2', '', `Exporter en ${formats[format][0]}`);
+    const header = el('header'), heading = el('h2', '', t('Exporter en {format}', {format: formats[format][0]}));
     heading.id = id;
     const close = button('', 'crm-table-icon');
     close.innerHTML = '<i class="fa-solid fa-xmark" aria-hidden="true"></i>';
-    close.setAttribute('aria-label', 'Fermer l’export');
+    close.setAttribute('aria-label', t('Fermer l’export'));
     header.append(heading, close);
     const body = el('div', 'crm-table-export-body');
-    const description = el('p', '', 'Les filtres et l’ordre du tableau sont conservés.');
+    const description = el('p', '', t('Les filtres et l’ordre du tableau sont conservés.'));
     description.id = id + '-description';
     const scope = el('div', 'crm-table-export-scope');
     const scopeLabel = el('label', 'crm-table-export-choice'), allRows = el('input', 'crm-table-export-all-rows');
     allRows.type = 'checkbox'; allRows.checked = true;
     allRows.setAttribute('aria-describedby', id + '-scope-help');
-    scopeLabel.append(allRows, el('span', '', 'Exporter toutes les lignes filtrées'));
-    const scopeHelp = el('p', 'crm-table-export-help', 'Inclut toutes les pages, même celles qui ne sont pas affichées. Décochez pour exporter uniquement la page actuelle.');
+    scopeLabel.append(allRows, el('span', '', t('Exporter toutes les lignes filtrées')));
+    const scopeHelp = el('p', 'crm-table-export-help', t('Inclut toutes les pages, même celles qui ne sont pas affichées. Décochez pour exporter uniquement la page actuelle.'));
     scopeHelp.id = id + '-scope-help';
     const rowCount = el('p', 'crm-table-export-row-count');
     rowCount.setAttribute('role', 'status'); rowCount.setAttribute('aria-live', 'polite');
     scope.append(scopeLabel, scopeHelp, rowCount);
-    const help = el('p', 'crm-table-export-help', 'Choisissez les colonnes. Les colonnes visibles sont présélectionnées.');
+    const help = el('p', 'crm-table-export-help', t('Choisissez les colonnes. Les colonnes visibles sont présélectionnées.'));
     const search = el('input', 'crm-table-export-search');
-    search.type = 'search'; search.placeholder = 'Rechercher une colonne…'; search.setAttribute('aria-label', 'Rechercher une colonne à exporter');
+    search.type = 'search'; search.placeholder = t('Rechercher une colonne…'); search.setAttribute('aria-label', t('Rechercher une colonne à exporter'));
     const choices = el('div', 'crm-table-export-choices'), selection = el('div', 'crm-table-export-selection');
-    const all = button('Tout sélectionner'), visible = button('Colonnes visibles'), none = button('Tout désélectionner');
+    const all = button(t('Tout sélectionner')), visible = button(t('Colonnes visibles')), none = button(t('Tout désélectionner'));
     selection.append(all, visible, none);
     const inputs = state.columns.map(column => {
       const label = el('label', 'crm-table-export-choice'), input = el('input');
@@ -226,24 +227,25 @@
       choices.append(label);
       return { input, label, column };
     });
-    const empty = el('p', 'crm-table-export-help', 'Aucune colonne trouvée.');
+    const empty = el('p', 'crm-table-export-help', t('Aucune colonne trouvée.'));
     empty.hidden = inputs.length > 0;
     const count = el('p', 'crm-table-export-count');
     const status = el('p', 'crm-table-export-status');
     status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     body.append(description, scope, help, search, selection, choices, empty, count, status);
-    const footer = el('footer'), cancel = button('Annuler'), submit = button('Exporter', 'crm-table-export-primary');
+    const footer = el('footer'), cancel = button(t('Annuler')), submit = button(t('Exporter'), 'crm-table-export-primary');
     footer.append(cancel, submit); dialog.append(header, body, footer); document.body.append(dialog);
     let controller, running = false;
     const updateScope = () => {
       const total = state.rowCounts.all, amount = allRows.checked ? total : state.rowCounts.current;
-      rowCount.textContent = amount === null ? 'Toutes les lignes filtrées seront exportées. Le total sera indiqué au chargement.' :
-        `${amount.toLocaleString('fr-FR')} ${amount === 1 ? 'ligne' : 'lignes'} à exporter${!allRows.checked && total !== null ? ` sur ${total.toLocaleString('fr-FR')}` : ''} (${allRows.checked ? 'toutes les pages' : 'page actuelle'}).`;
+      rowCount.textContent = amount === null ? t('Toutes les lignes filtrées seront exportées. Le total sera indiqué au chargement.') :
+        t(!allRows.checked && total !== null ? (amount === 1 ? '{count} ligne à exporter sur {total} ({scope}).' : '{count} lignes à exporter sur {total} ({scope}).') : (amount === 1 ? '{count} ligne à exporter ({scope}).' : '{count} lignes à exporter ({scope}).'),
+          {count: number(amount), total: total === null ? '' : number(total), scope: allRows.checked ? t('toutes les pages') : t('page actuelle')});
     };
     allRows.addEventListener('change', updateScope);
     const update = () => {
       const selected = inputs.filter(item => item.input.checked).length;
-      count.textContent = `${selected} / ${inputs.length} colonnes sélectionnées`;
+      count.textContent = t('{selected} / {total} colonnes sélectionnées', {selected, total: inputs.length});
       submit.disabled = running || !selected;
     };
     inputs.forEach(({ input }) => input.addEventListener('change', update));
@@ -270,33 +272,33 @@
       controller = new AbortController(); running = true; update();
       dialog.setAttribute('aria-busy', 'true');
       [...inputs.map(item => item.input), allRows, all, none, visible, search].forEach(node => { node.disabled = true; });
-      status.setAttribute('role', 'status'); status.textContent = 'Chargement des lignes…';
+      status.setAttribute('role', 'status'); status.textContent = t('Chargement des lignes…');
       try {
         const rows = await collectRows(dt, state, { signal: controller.signal, allRows: allRows.checked,
           progress: (loaded, total) => {
             state.rowCounts.all = total; updateScope();
-            status.textContent = `${loaded.toLocaleString('fr-FR')} / ${total.toLocaleString('fr-FR')} lignes chargées…`;
+            status.textContent = t('{loaded} / {total} lignes chargées…', {loaded: number(loaded), total: number(total)});
           } });
         const values = [];
         for (let i = 0; i < rows.length; i++) {
           abort(controller.signal);
           values.push(selected.map(column => valueFor(dt, rows[i], column, i)));
           if (i % 200 === 0) {
-            status.textContent = `Préparation du fichier… ${i.toLocaleString('fr-FR')} / ${rows.length.toLocaleString('fr-FR')}`;
+            status.textContent = t('Préparation du fichier… {done} / {total}', {done: number(i), total: number(rows.length)});
             await new Promise(resolve => setTimeout(resolve, 0));
           }
         }
-        status.textContent = 'Création du fichier…';
-        const title = dt._triplanTableElement?.getAttribute('aria-label') || document.querySelector('h1')?.textContent.trim() || 'Export du tableau';
+        status.textContent = t('Création du fichier…');
+        const title = dt._triplanTableElement?.getAttribute('aria-label') || document.querySelector('h1')?.textContent.trim() || t('Export du tableau');
         const blob = await generate(format, selected.map(column => column.title), values, title, controller.signal);
         abort(controller.signal);
         const slug = normal(dt._triplanTableElement?.id || 'tableau').replace(/[^a-z0-9_-]/g, '-') || 'tableau';
         download(blob, `${slug}-${new Date().toISOString().replace(/[:.]/g, '-')}.${format}`);
-        window.TriplanAlerts?.notify?.(dt._triplanTableElement, { completed: true, className: 'alert alert-success', message: `${rows.length.toLocaleString('fr-FR')} lignes exportées.` });
+        window.TriplanAlerts?.notify?.(dt._triplanTableElement, { completed: true, className: 'alert alert-success', message: t('{count} lignes exportées.', {count: number(rows.length)}) });
         dialog.close();
       } catch (error) {
         if (error.name !== 'AbortError' && dialog.isConnected) {
-          status.setAttribute('role', 'alert'); status.textContent = error.message || 'L’export a échoué. Réessayez.';
+          status.setAttribute('role', 'alert'); status.textContent = error.message || t('L’export a échoué. Réessayez.');
         }
       } finally {
         running = false;
@@ -312,11 +314,11 @@
     if (!host) return () => {};
     const group = el('div', 'crm-table-export-control');
     const trigger = button('', 'crm-table-icon crm-table-export-toggle');
-    trigger.title = 'Exporter le tableau'; trigger.setAttribute('aria-label', 'Exporter le tableau');
+    trigger.title = t('Exporter le tableau'); trigger.setAttribute('aria-label', t('Exporter le tableau'));
     trigger.innerHTML = '<i class="fa-solid fa-download" aria-hidden="true"></i>';
     const menu = el('div', 'crm-table-menu crm-table-export-menu');
     menu.id = `crm-table-export-menu-${++sequence}`;
-    menu.setAttribute('popover', 'auto'); menu.setAttribute('aria-label', 'Format d’export');
+    menu.setAttribute('popover', 'auto'); menu.setAttribute('aria-label', t('Format d’export'));
     trigger.setAttribute('popovertarget', menu.id);
     trigger.setAttribute('aria-controls', menu.id); trigger.setAttribute('aria-expanded', 'false');
     const entries = Object.entries(formats).map(([format, [label, icon]]) => {

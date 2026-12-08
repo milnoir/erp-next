@@ -160,20 +160,24 @@
     const result=await transport('triplan_next_edition',{operation:restore?'restore':'trash',id:id(editionId),version,_crm_presence:claimsFor([editionId],claims)},{signal,write:true});
     return {...result,editions:array(result.editions).map(row=>model(row,result.revisions||result.__revisions))};
   }
+  // « Annuler l’édition » and « Dupliquer » (#642): the classic panel's unchanged EditionCancellation and ObjectDuplication requests.
+  const cancelPreview=(editionId,options={})=>transport('triplan_cancel_edition',{id:id(editionId),operation:'preview'},options);
+  const cancel=(editionId,{version,signal}={})=>transport('triplan_cancel_edition',{id:id(editionId),operation:'cancel',version,confirmed:'1'},{signal,write:true});
+  const duplicateSource=(editionId,options={})=>transport('triplan_creation_source',{type:'edition',source:id(editionId)},options);
   const whatsappContext=(editionId,options={})=>transport('triplan_wa_group_read',{record_id:id(editionId)},options);
   const saveWhatsApp=(editionId,link,expected,{claims,signal}={})=>transport('triplan_wa_group_action',{record_id:id(editionId),operation:'save_link',link,expected,_crm_presence:claimsFor([editionId],claims)},{signal,write:true});
   const drivers=(providerId,options={})=>transport('triplan_provider_drivers',{provider_id:id(providerId),operation:'list'},options);
   async function travelers(editionId,options={}) {
     const result=await transport('get_leads_for_edition',{edition_id:id(editionId)},options);
     if(!Array.isArray(result.leads))throw failure('La liste des voyageurs est incomplète.');
-    return {leads:result.leads.map(row=>({id:id(row.id),name:text(row.full_name),...(typeof row.checked_in==='boolean'?{checkedIn:row.checked_in}:{})}))};
+    return {leads:result.leads.map(row=>({id:id(row.id),name:text(row.full_name),...(typeof row.checked_in==='boolean'?{checkedIn:row.checked_in}:{}),...(typeof row.field_state==='string'?{fieldState:row.field_state}:{})}))};
   }
   function calendarPalette(row) {
     const category=row.statusCategory||model(row).statusCategory;
     const color=category==='canceled'?'#cf5148':category==='ended'?'#2c9564':/^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(row.color)?row.color:'#1b98a2';
     return {backgroundColor:color,borderColor:color,textColor:'#fff'};
   }
-  window.TriplanNextEditions=window.PrototypeEditionData={install(){},model,mapEdition:model,list,edition,read:edition,presence,context,preload,save,request,publish,createLookup,create,settingsContext,saveSettings,privateContext,privateDefaults,savePrivate,tripKinds,kindOf,trashContext,trash,programmeContext,saveProgramme,fieldPayments,fieldActivities,fieldExpenses,fieldCalls,saveFieldBudget,fieldBilan,saveFieldStatut,whatsappContext,saveWhatsApp,drivers,travelers,localDay,calendarPalette,newRequestId:uuid};
+  window.TriplanNextEditions=window.PrototypeEditionData={install(){},model,mapEdition:model,list,edition,read:edition,presence,context,preload,save,request,publish,createLookup,create,settingsContext,saveSettings,privateContext,privateDefaults,savePrivate,tripKinds,kindOf,trashContext,trash,cancelPreview,cancel,duplicateSource,programmeContext,saveProgramme,fieldPayments,fieldActivities,fieldExpenses,fieldCalls,saveFieldBudget,fieldBilan,saveFieldStatut,whatsappContext,saveWhatsApp,drivers,travelers,localDay,calendarPalette,newRequestId:uuid};
   // Edition colours for the shared personal calendar.
   window.CrmNextHooks.provide('calendarPalette',calendarPalette);
 })();

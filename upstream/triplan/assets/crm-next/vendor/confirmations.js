@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   if (window.TriplanConfirm) return;
+  const {t}=window.CrmNextI18n;
   let active = null;
   let serial = 0;
   const approvedClicks = new WeakSet();
@@ -60,7 +61,7 @@
     }
     const dialog = document.createElement('dialog');
     dialog.className = 'crm-confirm';
-    const title = document.createElement('h2'); title.textContent = options.title || 'Confirmez-vous cette action ?';
+    const title = document.createElement('h2'); title.textContent = options.title || t('Confirmez-vous cette action ?');
     dialog.append(title);
     const noteText = options.note || options.message;
     if (noteText) {
@@ -69,8 +70,8 @@
     }
     if (options.content instanceof HTMLElement) { options.content.classList.add('crm-confirm__content'); dialog.append(options.content); }
     const actions = document.createElement('div'); actions.className = 'crm-confirm__actions';
-    const no = document.createElement('button'); no.type = 'button'; no.dataset.confirmNo = ''; no.textContent = options.cancelLabel || 'Non';
-    const choices = options.choices || [{value: true, label: options.confirmLabel || 'Oui',
+    const no = document.createElement('button'); no.type = 'button'; no.dataset.confirmNo = ''; no.textContent = options.cancelLabel || t('Non');
+    const choices = options.choices || [{value: true, label: options.confirmLabel || t('Oui'),
       danger: options.danger ?? /supprim|archiv|effacer|retirer|réinitialis/i.test(title.textContent)}];
     const buttons = choices.map(choice => {
       const button = document.createElement('button'); button.type = 'button'; button.textContent = choice.label;

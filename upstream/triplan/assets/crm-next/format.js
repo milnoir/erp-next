@@ -1,7 +1,9 @@
 /* Shared CRM presentation. Dates without an offset keep the server's wall time. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const months=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  const monthName=m=>[t('janvier'),t('février'),t('mars'),t('avril'),t('mai'),t('juin'),t('juillet'),t('août'),t('septembre'),t('octobre'),t('novembre'),t('décembre')][m-1];
   const pad=value=>String(value).padStart(2,'0');
   function parts(value) {
     if(value instanceof Date) return Number.isNaN(value.getTime())?null:{y:value.getFullYear(),m:value.getMonth()+1,d:value.getDate(),h:value.getHours(),min:value.getMinutes()};
@@ -24,7 +26,7 @@
     return {y,m,d,h,min};
   }
   const isoDate=value=>{const p=parts(value);return p?`${p.y}-${pad(p.m)}-${pad(p.d)}`:'';};
-  const date=value=>{const p=parts(value);return p?`${pad(p.d)} ${months[p.m-1]} ${p.y}`:'—';};
+  const date=value=>{const p=parts(value);return p?`${pad(p.d)} ${monthName(p.m)} ${p.y}`:'—';};
   const numericDate=value=>{const p=parts(value);return p?`${pad(p.d)}/${pad(p.m)}/${p.y}`:'—';};
   const time=value=>{const source=String(value??'').trim();if(/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(source))return source.slice(0,5);const p=parts(value);return p?`${pad(p.h)}:${pad(p.min)}`:'—';};
   const dateTime=value=>{const p=parts(value);return p?`${pad(p.d)}/${pad(p.m)}/${p.y} ${pad(p.h)}:${pad(p.min)}`:'—';};

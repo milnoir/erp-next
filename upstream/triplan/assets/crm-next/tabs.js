@@ -1,5 +1,6 @@
 /* Reorder the same open tabs with pointer drag or Alt + arrows; navigation keeps their order. */
 (() => {
+  const {t}=window.CrmNextI18n;
   const host=document.querySelector('#record-tabs');
   if(!host)return;
   let drag,suppressClick=false,selected,onSelect,overflow,menu,frame,scrollFrame,pop,centerPending=false,destroyed=false,known=new Set(),signature='';
@@ -35,7 +36,7 @@
   function measure(recenter=false){
     if(!overflow)return;
     overflow.hidden=mobile.matches||host.clientWidth===0||host.scrollWidth<=host.clientWidth+1;
-    overflow.setAttribute('aria-label',`Afficher les ${tabs().length} fiches ouvertes`);
+    overflow.setAttribute('aria-label',t('Afficher les {count} fiches ouvertes',{count:tabs().length}));
     if(overflow.hidden)closeMenu();
     if(recenter)center();
   }
@@ -48,7 +49,7 @@
     if(menu?.matches(':popover-open')){closeMenu(true);return;}
     stopMotion(true);
     if(!menu){
-      menu=document.createElement('div');menu.id='record-tabs-overflow';menu.className='record-actions-menu next-tabs-menu';menu.setAttribute('popover','auto');menu.setAttribute('role','menu');menu.setAttribute('aria-label','Fiches ouvertes');document.body.append(menu);
+      menu=document.createElement('div');menu.id='record-tabs-overflow';menu.className='record-actions-menu next-tabs-menu';menu.setAttribute('popover','auto');menu.setAttribute('role','menu');menu.setAttribute('aria-label',t('Fiches ouvertes'));document.body.append(menu);
       listen(menu,'toggle',()=>{if(!menu.matches(':popover-open'))overflow.setAttribute('aria-expanded','false');});
       listen(menu,'click',event=>{
         const button=event.target.closest('[data-tab-choice]');if(!button)return;
@@ -70,7 +71,7 @@
       button.classList.toggle('is-current',current);button.classList.toggle('is-trash',tab.classList.contains('is-trash'));
       const icon=opener?.querySelector('i')?.cloneNode(true);if(icon)button.append(icon);
       label.className='next-tabs-menu-label';label.append(document.createTextNode(opener?.textContent.trim()||String(key(tab))));
-      const parts=String(key(tab)).split(':');caption.textContent=(parts.length>1?'Contact':'Lead')+' · '+parts.at(-1)+(tab.classList.contains('is-trash')?' · Corbeille':'');label.append(caption);
+      const parts=String(key(tab)).split(':');caption.textContent=(parts.length>1?t('Contact'):t('Lead'))+' · '+parts.at(-1)+(tab.classList.contains('is-trash')?' · '+t('Corbeille'):'');label.append(caption);
       check.className='fa-solid fa-check';check.setAttribute('aria-hidden','true');check.classList.add('next-tabs-menu-check');check.hidden=!current;
       button.append(label,check);return button;
     }));
@@ -90,7 +91,7 @@
     if(changed||signature!==nextSignature)closeMenu();signature=nextSignature;
     if(!overflow){
       const previous=host.parentElement?.querySelector('[data-action="previous"]');if(previous){
-        overflow=document.createElement('button');overflow.type='button';overflow.className='icon-button next-tabs-overflow';overflow.hidden=true;overflow.title='Fiches ouvertes';overflow.setAttribute('aria-haspopup','menu');overflow.setAttribute('aria-controls','record-tabs-overflow');overflow.setAttribute('aria-expanded','false');overflow.innerHTML='<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';previous.before(overflow);listen(overflow,'click',openMenu);
+        overflow=document.createElement('button');overflow.type='button';overflow.className='icon-button next-tabs-overflow';overflow.hidden=true;overflow.title=t('Fiches ouvertes');overflow.setAttribute('aria-haspopup','menu');overflow.setAttribute('aria-controls','record-tabs-overflow');overflow.setAttribute('aria-expanded','false');overflow.innerHTML='<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';previous.before(overflow);listen(overflow,'click',openMenu);
       }
     }
     measure();if(changed||centerPending||options.newKey!=null)center(true);

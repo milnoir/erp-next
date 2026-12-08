@@ -1,7 +1,8 @@
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   let sequence = 0;
-  const message = 'Saisissez un numéro de téléphone de 9 à 10 chiffres, sans indicatif.';
+  const message = t('Saisissez un numéro de téléphone de 9 à 10 chiffres, sans indicatif.');
   function render(panel, contact) {
     const group = panel?.querySelector('[data-contact-phone]'); if (!group) return;
     const number = group.querySelector('[data-contact-phone-number]'), code = group.querySelector('[data-contact-phone-code]');
@@ -67,8 +68,8 @@
       });
       box.append(p);
     };
-    line('Autres e-mails', emails, 'mailto:');
-    line('Autres téléphones', phones, 'tel:');
+    line(t('Autres e-mails'), emails, 'mailto:');
+    line(t('Autres téléphones'), phones, 'tel:');
   }
   window.TriplanContactPhone={render,validate,renderOthers};
 })();

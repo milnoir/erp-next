@@ -73,6 +73,10 @@ It composes the shared segments, choice pickers, skeleton, toast and data block.
 The [live menu editor](CRM-NEXT-MENUS.md) is a scoped full-width exception, like the booking-form
 editor: it draws the real sidebar, header and mobile dock to edit them in place, which the
 collection/workspace split cannot show at their real width. Its dialogs reuse the creation wizard.
+The [« Doublons clients » page](CRM-NEXT-CLIENT-DUPLICATES.md) (#638) is a scoped full-width exception too:
+its rows are contact pairs, not records, and a comparison holds its own 3-minute pair reservation instead
+of a record lease. It composes the shared segments, choice pickers, empty state, skeleton, toast,
+confirmation dialog and the contact record's merge builder.
 The [B2C contacts adapter](CRM-NEXT-CONTACTS.md) is a server collection on the same
 foundation, with Leads-style status pills (computed client status) and a separate trash.
 The [activities adapter](CRM-NEXT-ACTIVITIES.md) (#643) puts the classic Activités catalogue on the
@@ -244,7 +248,7 @@ assets; preserve that distinction when updating a shared component.
 
 | Concern | Existing owner | Consumer responsibility |
 |---|---|---|
-| Exclusive document and access boundary | `includes/Support/Admin/CrmNext.php`, `admin/views/crm-next.php`, `assets/crm-next/index.html` | Supply authenticated configuration, allowed navigation and real identities. Preserve the configured-staging boundary; never append legacy templates/assets. |
+| Exclusive document and access boundary | `includes/CrmNext/Core/Renderer/CrmNext.php` (+ `TriplanCRM\CrmNextApp\Shell`), `includes/CrmNext/Core/Renderer/Views/crm-next.php`, `assets/crm-next/index.html` | Supply authenticated configuration, allowed navigation and real identities. Preserve the configured-staging boundary; never append legacy templates/assets. |
 | Shell, theme and split layout | `assets/crm-next/shell.js`, `layout.js`, `account-menu.js`, `menu-nav.js`, `styles.css` | Bind the real route and entity actions. Header items and the mobile dock come from the saved menus ([CRM-NEXT-MENUS.md](CRM-NEXT-MENUS.md)). Reuse the icon rail, individual header surfaces, compact tool heights, pane gap, fullscreen return controls and the floating glass mobile dock (content scrolls under it; scrollers end with `--dock-space`, see [CRM-NEXT-MENUS.md](CRM-NEXT-MENUS.md)). Use semantic light/dark tokens for every state. |
 | Collections and table tools | `assets/crm-next/collection-table.js`, `table-reorder.js`, promoted `vendor/table-*.js`, `vendor/export.js`; `workspace.js` is the Leads reference consumer | Supply the entity schema, stable IDs, server paging/filter/sort/count/export contracts and compact row content. Reuse configuration, pinning, sticky headers, search/filter workbench, carrying/insertion guides, middle scrollbar, selection and footer page-size/5% zoom controls. |
 | Open records and responsive content | `assets/crm-next/tabs.js`, `tabs-extra.css`, `responsive-workspace.js`, `responsive-workspace.css`; current orchestration in `app.js` | Keep typed identity, per-record drafts/scroll, selected/open markers and request ownership. Reuse next-to-focus insertion, overflow menu, open-tab arrows, pointer/keyboard reorder and automatic inner/card reflow. Extend entity sections without replacing the shared layout. |
@@ -493,6 +497,8 @@ using the shared CRM date picker. Catalogue actions use a labelled copy icon;
 edition panels and mobile swipe actions use icon plus text. Creation permissions
 control visibility. Source configuration stays server-side; successful copies
 open automatically in the existing record workspace. See [duplication contract](CRM-CREATION.md#duplicate-saved-objects-2026-10-14).
+In CRM Next, « Dupliquer » and « Annuler l’édition » sit in the edition record's « Autres actions » (#642); see
+[CRM-NEXT-EDITION-ACTIONS.md](CRM-NEXT-EDITION-ACTIONS.md).
 
 Saved desktop navigation joins the 44 px primary rail and navy secondary menu into
 one sidebar, with 15 px rail icons, 12 px secondary icons and 30 px rows.

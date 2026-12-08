@@ -1,0 +1,147 @@
+{
+    "general": {
+        "id": "general",
+        "title": "Tâche générale",
+        "icon": "fa-list-check",
+        "color": "#64748b",
+        "version": 1,
+        "active": true,
+        "allow_objects": true,
+        "object_types": [],
+        "fields": [],
+        "title_rule": {
+            "enabled": false,
+            "template": ""
+        },
+        "automation": {
+            "kind": "standard"
+        }
+    },
+    "capacity_increase": {
+        "id": "capacity_increase",
+        "title": "Augmenter la capacité",
+        "icon": "fa-users",
+        "color": "#2563eb",
+        "object_types": [
+            "edition"
+        ],
+        "fields": [
+            {
+                "id": "editions",
+                "label": "Éditions concernées",
+                "kind": "repeater",
+                "required": true,
+                "fields": [
+                    {
+                        "id": "edition",
+                        "label": "Édition à venir",
+                        "kind": "object",
+                        "required": true,
+                        "object_type": "edition",
+                        "upcoming": true
+                    },
+                    {
+                        "id": "capacity",
+                        "label": "Capacité totale souhaitée",
+                        "kind": "number",
+                        "required": true,
+                        "min": 1,
+                        "max": 100000,
+                        "integer": true
+                    }
+                ]
+            }
+        ],
+        "automation": {
+            "kind": "capacity_increase",
+            "repeater": "editions",
+            "edition": "edition",
+            "capacity": "capacity"
+        },
+        "version": 1,
+        "active": true,
+        "allow_objects": true,
+        "title_rule": {
+            "enabled": false,
+            "template": ""
+        }
+    },
+    "development": {
+        "id": "development",
+        "title": "Modification CRM \/ site",
+        "icon": "fa-code",
+        "color": "#7c3aed",
+        "object_types": [
+            "crm_page",
+            "website_page"
+        ],
+        "fields": [
+            {
+                "id": "kind",
+                "label": "Type de demande",
+                "kind": "select",
+                "required": true,
+                "options": [
+                    {
+                        "value": "bug",
+                        "label": "Bug"
+                    },
+                    {
+                        "value": "change",
+                        "label": "Changement"
+                    }
+                ]
+            },
+            {
+                "id": "context",
+                "label": "Contexte",
+                "kind": "select",
+                "required": true,
+                "options": [
+                    {
+                        "value": "crm",
+                        "label": "CRM"
+                    },
+                    {
+                        "value": "website",
+                        "label": "Site web"
+                    }
+                ]
+            },
+            {
+                "id": "crm_pages",
+                "label": "Pages concernées",
+                "kind": "object",
+                "required": true,
+                "multiple": true,
+                "object_type": "crm_page",
+                "visible_when": {
+                    "field": "context",
+                    "value": "crm"
+                }
+            },
+            {
+                "id": "website_pages",
+                "label": "Pages concernées",
+                "kind": "object",
+                "required": true,
+                "multiple": true,
+                "object_type": "website_page",
+                "visible_when": {
+                    "field": "context",
+                    "value": "website"
+                }
+            }
+        ],
+        "version": 1,
+        "active": true,
+        "allow_objects": true,
+        "title_rule": {
+            "enabled": false,
+            "template": ""
+        },
+        "automation": {
+            "kind": "standard"
+        }
+    }
+}

@@ -1,3 +1,174 @@
+# Edition record actions in the new CRM (v2) — #642 — 2026-12-07
+
+- Issue #642 (`v2 — 2027`, Parité v2): cancellation and réorientation, duplication, rooming and the team evaluation
+  resend, from the CRM Next edition record. Branch `feature/642-edition-actions-20261207` from `develop`; PR to
+  `develop` only.
+- Part 1, cancellation and duplication: « Annuler l’édition » and « Dupliquer » in the record's « Autres actions », over
+  the unchanged `triplan_cancel_edition` and `triplan_create_object` requests. No PHP change. Core
+  `create-wizards.js` gains two generic adapter options. See
+  [CRM-NEXT-EDITION-ACTIONS.md](CRM-NEXT-EDITION-ACTIONS.md) and the
+  [release note](releases/2026-12-07-crm-next-edition-cancel-duplicate.md).
+- Next parts: the team evaluation resend (never send WhatsApp on staging; `TeamEvaluationResend::request()` answers a
+  500 instead of JSON when `edition()` throws its 409) and the rooming board.
+
+# Field mode for a trip in « Terrain » (v2) — #1056–#1063 — 2026-12-07
+
+- Owner request in chat (#1056, epic #829), web first, then the mobile app. Branch
+  `feature/1056-field-mode-20261207` from `develop`; PR to `develop` only. Decisions in chat: « Abandon » is a
+  field mark only, the kit is a common list plus destination items, activities count in what a traveller owes,
+  the closure confirms one line per provider.
+- An assigned trip opens full screen with its own header, five tabs (Préparation, Présences, Programme,
+  Activités, Paiements), a floating expenses button and « Clôturer ». See
+  [field-module.md](field-module.md#field-mode-for-a-trip--mode-terrain--10561063-2026-12-07-staging-only), the
+  [release note](releases/2026-12-07-field-mode.md) and shared-context PR milnoir/triplan-shared-context#27
+  (mobile acknowledgment pending). Test trip on staging: edition 208269 (fictitious leads, do not trash them
+  from the CRM).
+
+# Fill rate leaves out editions never on sale — 2026-12-07 (#1073)
+
+- User report in chat: the dashboards' « Taux de remplissage » (#792) counted editions that were never put
+  on sale. Branch `hotfix/1073-fill-rate-on-sale-20261207` from `main`; PR to `main`, then port to `develop`
+  (CRM Next reads the same `performanceFill`).
+- Rule confirmed in chat: an edition counts if its `edition_status` is available, current or ended, or if it
+  has at least one confirmed paid client. Production on 7 December: December 47.3 % → 49.3 % (215 / 436),
+  January 2027 6.1 % → 7.6 % (33 / 436), February–March 418 → 114 places; October and November unchanged
+  (the 2 October Imsouane & Essaouira edition has no status but 19 clients and keeps counting).
+
+# Client duplicates in the new CRM (v2) — #638 — 2026-12-07
+
+- Issue #638 (`v2 — 2027`, Parité v2). Branch `feature/638-client-duplicates-20261207` from `develop`; PR to
+  `develop` only.
+- `/CRM/client-duplicates` in CRM Next offers the classic DRY / Recovery page:
+  - the analysis (distance, email and phone, levels);
+  - the comparison with its 3-minute pair reservation;
+  - merge or ignore, with the email non-owner marker and retry receipts;
+  - the history and its restoration.
+- It runs over the unchanged `data_recovery_client_duplicates` endpoint. The only PHP change is the page's fixed
+  French title in `CrmNext::config()`. See
+  [CRM-NEXT-CLIENT-DUPLICATES.md](CRM-NEXT-CLIENT-DUPLICATES.md) and the
+  [release note](releases/2026-12-07-crm-next-client-duplicates.md).
+- PR #1070 merged and on staging on 7 December.
+  - The staging check exercised merge, ignore and both restorations on « Test » contacts.
+  - It found a row showing a stale fallback duplicate after a restoration. Fixed on branch
+    `fix/638-client-duplicates-candidate-20261207`.
+
+# CRM Next interface language (ERP Next phase 3, #1047) — 2026-12-07
+
+- Branch `feature/1047-crm-next-i18n-20261207` from `develop` (v2, staging only). Design approved by the owner
+  on 2026-12-07; it and the phase 4 coordination are in the ERP Next session's shared notes.
+- Owner decisions: Triplan offers French only (no visible change to any Triplan page); en-GB formats for English;
+  stored labels still equal to their built-in French default are shown translated; build-regenerated copies
+  (classic `vendor/*`, prototype `ui.js`/`calendar.js`) become CRM Next–owned when translated.
+- PR 1 (foundation): `i18n.js` (`CrmNextI18n.t/tn/number/money`), dictionaries `i18n/<locale>/*.js`, the
+  `<!--CRM_NEXT_I18N-->` shell token, `CrmNextLocale` (filter `crm_next_i18n`, user meta `_crm_next_locale`),
+  « Langue » row in « Mon profil » when several languages are offered, preview `?locale=en`, golden `--locale`
+  (PR #1058).
+- PR 2 (shell and presentation core): the shell's static texts translated by `CrmNextLocale::shell()` and the
+  preview; `i18n/en/core.js`; texts of `shell.js`, `layout.js`, `menu-nav.js`, `account-menu.js`, `tabs.js`,
+  `host.js`, `transport.js`, `calendar.js`, `controls.js`, `confirmation.js`, `device-preview.js`,
+  `row-context-menu.js`, `records.js`, `responsive-workspace.js`, `workspace-preferences.js` and `ui.js` (now
+  CRM Next–owned with `calendar.js`) (PR #1065).
+- PR 3 (records and creation): texts of `collection-table.js`, `record-editor.js`, `workspace-actions.js` and
+  `create-wizards.js` in `i18n/en/core.js`.
+- PR 4 (tables): texts of the CRM Next copies of `vendor/table-core.js`, `table-chrome.js`, `table-range-filters.js`,
+  `date-range-presets.js`, `export.js`, `reservation-dropdown.js`, `pipeline-dropdown.js`, `contact-phone.js` and
+  `confirmations.js` (now CRM Next copies); the « Lignes par page » selectors of 13 pages use `t()`; modules may
+  use core entries.
+- PR 5 (formats): month and day names of the date pickers, `format.js` and the calendar skeleton from the
+  dictionary; `fr-FR` numbers and dates of the core, tasks, users and dashboards follow `CrmNextI18n`
+  (`vendor/dashboard-motion.js` becomes a CRM Next copy).
+- PR 6 (holidays): core engine `holidays.js` (`CrmNextHolidays`) and dataset `holidays/morocco.js` (names in
+  French and English), chosen by the `crm_next_i18n` key `holidays` (default `morocco`); the `holidays` hook and
+  `vendor/morocco-holidays.js` are gone from CRM Next; the classic CRM file is unchanged.
+- PR 7 (modules): texts of tasks, task types, rich editor, comments, media, dashboards, personal pages, users and
+  menus, with one dictionary per module part (`i18n/en/tasks.js`, `task-types.js`, `rich-editor.js`,
+  `comments.js`, `media.js`, `dashboards.js`, `personal-pages.js`, `users.js`, `menus.js`); `vendor/mention-cards.js`,
+  `dashboard-layout.js`, `task-fields.js`, `task-titles.js` and the prototype copy `rich-editor.js` become CRM
+  Next–owned. Jest now checks that a text in several dictionaries reads the same.
+- PR 8 (server labels, after phase 4): built-in task statuses, priorities, field kinds and icons, menu actions and
+  fixed server texts through `CrmNextLocale::t()`/`labels()`; built-in role names, task type titles, the system
+  menu name and the core home label through `CrmNextLocale::shown()` (translated while unchanged) and `stored()`
+  (the unchanged translation saves as the French default). The Jest coverage test reads the modules' PHP folders;
+  the preview fixtures follow the served language. Server messages stay French (possible follow-up).
+
+# CRM Next PHP core split (ERP Next phase 4) — #1048 — 2026-12-07
+
+- Issue #1048 (`v2 — 2027`). Split approved by the owner on 7 December (namespace `CrmNext\` in
+  `includes/CrmNext/`, alias files at old class paths, `triplan_*` wire and storage names unchanged, PHP
+  registries, phase 2's isolation bar). Small PRs to `develop` only; no behaviour change.
+- Step 1 (`feature/1048-crm-next-php-core-foundation-20261207`): autoload root, `includes/CrmNext/manifest.json`,
+  `scripts/check-crm-next-php.js` + `tests/jest/crm-next-php-core.test.js`, the contract
+  [crm-next-protocol.md](crm-next-protocol.md) and the staging probe `tests/browser/crm-next-php-parity/`.
+  No class moves. Next: access, presence and preferences, history, comments and rich editor, media, tasks,
+  users, menus, personal pages, renderer and sign-in (after phase 3, #1047, on `CrmNext.php`).
+- Step 2 (`feature/1048-crm-next-php-access-20261207`): `Permissions`, `UserAccessStatus`, `CrmRoles`,
+  `CrmAccess`, `CrmAjaxAccess` and `CrmNextActionAccess` move to `includes/CrmNext/Core/Access/` (old files are
+  `class_alias` lines). Triplan's rules (built-in roles, page and AJAX module map, lead tabs, record action
+  kinds) move unchanged to `includes/CrmNextApp/` and reach the core through `CrmNext\Core\Hooks`
+  (table in [crm-next-core.md](crm-next-core.md#php-hooks)). `CrmAccess::leadTab()` is now
+  `TriplanCRM\CrmNextApp\Access::leadTab()` (6 callers updated). The checker's identifier rule was too lenient
+  (prose `{…}` in the contract matched everything); fixed with a regression test.
+- Step 3 (`feature/1048-crm-next-php-presence-20261207`): `RecordPresence`, `PresenceStore` and the table and
+  workspace preferences move to `includes/CrmNext/Core/{Presence,Preferences}/`; the datatable column-filter
+  sanitizer becomes `CrmNext\Core\Preferences\ColumnFilters` (`AdminAjaxHandler` delegates). Triplan's guarded
+  actions, record roles, related leads, target rules, `evaluation`/`edition` reads, booking payment poll,
+  sections and table keys move unchanged to `includes/CrmNextApp/{Presence,Preferences}.php`; the classic
+  presence assets are `TriplanCRM\CrmNextApp\Presence::assets()`. `CrmNext\Core\App` gives `available()` and
+  `log()` (Triplan's `[Triplan]` prefix).
+- Step 4a (`feature/1048-crm-next-php-schema-20261207`): `AcfSchemaRegistry` moves to
+  `includes/CrmNext/Core/Schema/`; Triplan's ACF export path and code-declared groups move verbatim to
+  `TriplanCRM\CrmNextApp\Schema::groups()` (hook `schema.groups`).
+- Step 4b (`feature/1048-crm-next-php-history-20261207`): `ObjectSnapshot`, `HistoryStore`, `HistoryRecorder`,
+  `HistoryRestore`, `RestorePolicy`, `HistoryAdmin` and `RecordRevision` move to `includes/CrmNext/Core/History/`.
+  Triplan's record types, lead context, payment filter, retired payment versions, restore policy, display
+  rules, labels and edition rows move unchanged to `includes/CrmNextApp/History.php` (hooks `records.types`,
+  `history.*`); the classic history assets are `TriplanCRM\CrmNextApp\History::assets()` and the lead job
+  receipts `TriplanCRM\History\LeadJobReceipts::import()`. `App::name()` replaces the log prefix hook.
+- Step 5 (`feature/1048-crm-next-php-comments-20261207`): `CrmRichContent`, `CrmRichMedia` and the new
+  `RichEndpoints` form the `rich-editor` module, `ObjectComments` and `CrmCommentThreads` the `comments` module
+  (`includes/CrmNext/Modules/`). Triplan's image scopes move unchanged to `TriplanCRM\CrmNextApp\Rich`; the
+  private directory comes from hook `storage.private_directory`; the comment adapters and the classic
+  `CrmRichEditor` field and assets stay Triplan's. `tests/phpunit/core-namespace-stubs.php` keeps moved classes
+  on their old namespace's test stubs.
+- Step 6 (`feature/1048-crm-next-php-media-20261207`): `CrmNextMedia` and `CrmNextDrive` form the `media` module;
+  `CrmNext\Core\Lock` keeps the `tp_create_` lock names (`CreationService::locked()` delegates). Triplan's public
+  post types, scope types, organiser upload role, programme image fields and website settings images move unchanged
+  to `TriplanCRM\CrmNextApp\Media`.
+- Step 7 (`feature/1048-crm-next-php-tasks-20261207`): the task services and the job log form the `tasks` module.
+  The capacity workflow becomes `CapacityWorkflow` (interface `TaskWorkflow`, hook `tasks.workflows`); Triplan's
+  default types, relation types, record paths and permissions, CRM pages, development-type check and job sources
+  (`TaskSources`) are registered by `TriplanCRM\CrmNextApp\Tasks`. Callers of `TaskCenter::recordCrm()`,
+  `recordSheetRefresh()` and `finishRecovery()` (lead trash jobs, Sheet refresh, recovery) now call `TaskSources`
+  (name only).
+- Steps 8–9 (`feature/1048-crm-next-php-users-20261207`): `menus` (`CrmMenus`) and `users` (`CrmUsers`,
+  `CrmNextUsers`, `CrmUserIdentity`, the invitation) modules. Triplan's menu parts are registered by
+  `TriplanCRM\CrmNextApp\Menus`, its role edition team colours and phones by `TriplanCRM\CrmNextApp\Users`; the
+  classic role form `crm_save_role` is `TriplanCRM\Services\CrmRoleRequest`.
+- Step 10 (`feature/1048-crm-next-php-personal-20261207`): `personal-pages` (`CrmNextPersonal`, `CrmProfile`, `CrmAvatar`)
+  and the password service `CrmPassword` (module `users`). Triplan's phone verification and personal calendar are
+  registered by `TriplanCRM\CrmNextApp\Personal` (the language operation went back to the module in step 11); its
+  reset email is `TriplanCRM\Services\TeamPasswordEmail`.
+- Step 11 (`feature/1048-crm-next-php-shell-20261207`): the renderer `CrmNext\Core\Renderer\CrmNext` (views in
+  `includes/CrmNext/Core/Renderer/Views/`, formerly `admin/views/crm-next*.php`) and the sign-in
+  `CrmNext\Core\Auth\CrmLoginFlow` with `GoogleIdentityVerifier`. The password and email confirmation pages are the
+  users and personal-pages modules' (`CrmPassword::page()`, `CrmProfile::verifyPage()`). Triplan's parts are
+  `TriplanCRM\CrmNextApp\Shell`. `CrmNextLocale` is now `CrmNext\Core\I18n\CrmNextLocale` (after phase 3's #1078 and
+  #1080); Triplan's dirhams and Moroccan holidays are the hook `i18n.defaults`. `docs/DEVELOPMENT-WORKFLOW.md` (shared with `main`) still names `admin/views/crm-next*`.
+- Status (8 December): every step is on staging (#1050, #1071, #1072, #1077, #1081, #1083, #1084, #1088). The
+  read-only probe (83 reads and pages) and the sign-in pages (guest and signed in) were identical before and after
+  each deploy, apart from the documented key order inside `TriplanNextConfig.route`. What stays Triplan's and the
+  ratchet's remaining words: [crm-next-core.md](crm-next-core.md#not-yet-in-the-core). Open: the shared
+  `docs/DEVELOPMENT-WORKFLOW.md` v2 path list (needs `includes/CrmNext/` and `includes/CrmNextApp/`, on `main`
+  and `develop`); `TaskService::edition` in two CRM Next JS comments (`task-data.js`, `tasks.js`).
+
+# Hike difficulty in the new CRM (v2) — #1051 — 2026-12-07
+
+- Issue #1051 (`v2 — 2027`, Parité v2, follow-up of #1041 / #1044 / #1045). Branch
+  `feature/1051-crm-next-hike-difficulty-20261207` from `develop`; PR to `develop` only.
+- The CRM Next destination Classement block edits Effort, Technicité and Risque for hike trips through the
+  existing `HikeDifficulty` service, like the classic editor. See « Per-trip difficulty values » in
+  [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md#per-trip-difficulty-values-1041-2026-12-07).
+
 # Floating glass mobile dock in the new CRM (v2) — #1053 — 2026-12-07
 
 - Issue #1053 (`v2 — 2027`). Branch `feature/1053-crm-next-glass-dock-20261207` from `develop`;
@@ -44,7 +215,7 @@
   renders destinations through CRM Next, so there only the public card change is visible. Checks: cards unchanged
   after the deploy; the real editor payload replayed through `saveAjax` changed `effort` and the public card, then
   restored. Classic editor checked at 375/768/1024/1440 in a harness rendered on staging.
-- CRM Next (v2) has its own destination editor; adding the fields there is a separate parity task.
+- CRM Next (v2) has its own destination editor; adding the fields there is the parity task #1051.
 
 # Field app: « Valider le bilan » task for the organiser — #1032 — 2026-12-04
 

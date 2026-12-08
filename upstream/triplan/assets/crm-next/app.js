@@ -2,8 +2,6 @@
 (() => {
   'use strict';
   const config=window.TriplanNextConfig,data=window.TriplanNextData,$=s=>document.querySelector(s);
-  // Moroccan public holidays on the shared personal calendar (personal-pages.js).
-  window.CrmNextHooks.provide('holidays',{path:'vendor/morocco-holidays.js',api:()=>window.TriplanMoroccoHolidays});
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
   const money=value=>value==null?'—':Number(value).toLocaleString('fr-MA',{minimumFractionDigits:2,maximumFractionDigits:2})+' MAD';
@@ -58,7 +56,7 @@
   const editionRows=new Map(),travelerStates=new Map();
   const editionHeaderPending=new Set();
   let usersTask,usersContext,personalController,fieldController,teamEvaluation;
-  let currentNavKey='',menuEditor=null,prestatairesPage=null,prestatairesHeartbeat=0,prestatairesView=null,providerTask,providerPageTask,editionTask,destinationTask,destinationPageTask,activityTask,activityPageTask,bookingFormsTask,evaluationTask,contactsTask,wishlistsTask,newsletterTask,blacklistTask,tasksTask,taskTypesTask,tasksReady=false,taskConfig={},dashboardTask,editionCollectionHeartbeat=0;
+  let currentNavKey='',menuEditor=null,clientDuplicates=null,prestatairesPage=null,prestatairesHeartbeat=0,prestatairesView=null,providerTask,providerPageTask,editionTask,destinationTask,destinationPageTask,activityTask,activityPageTask,bookingFormsTask,evaluationTask,contactsTask,wishlistsTask,newsletterTask,blacklistTask,tasksTask,taskTypesTask,tasksReady=false,taskConfig={},dashboardTask,editionCollectionHeartbeat=0;
   const interacting=()=>window.PrototypeEditionEditor?.isEditing?.()||!!document.querySelector('dialog[open],.dropdown-menu.show,.daterangepicker.show-calendar[style*="display: block"]')||!!document.activeElement?.closest('#record-content input,#record-content textarea,#record-content select,#record-content [contenteditable="true"]');
   const currentEditor=()=>editors.get(selected);
   const currentRecord=()=>currentEditor()?.draft||records.get(selected);
@@ -633,7 +631,7 @@
       case 'edition-pricing':{const task=window.PrototypeEditionEditor?.editPricing(record?.id);syncSaveState();void Promise.resolve(task).catch(error=>notify(error.message)).finally(syncSaveState);return;}
       case 'edition-whatsapp':void editionWhatsApp(record?.id);return;
       case 'edition-travelers-retry':void loadTravelers(record?.id);return;
-      case 'retry-editions-page':return;
+      case 'retry-editions-page':case 'retry-client-duplicates':return;
       case 'create':createMenu(button);return;
       case 'menu-create':if(button.dataset.createType)openCreate(button.dataset.createType,button);else createMenu(button);return;
       case 'edit-additional':if(currentEditor()?.readOnly)return;if(editingAdditional.has(selected)){if(currentEditor().dirty(['additional'])){void saveRecord(false,['additional']);return;}editingAdditional.delete(selected);}else editingAdditional.add(selected);renderRecord();return;
@@ -759,6 +757,13 @@
     const held=ids.map(Number).filter(id=>{const key='edition:'+id,editor=editors.get(key);return !!editor&&(editor.busy||editor.dirty()||moduleDirty(key)||editionHeaderPending.has(id)||Object.values(recordModules.get(key)?.controllers||{}).some(controller=>controller?.busy?.()||controller?.hasDraft?.()));});
     return held.length?'Enregistrez ou annulez les modifications '+(held.length>1?'des éditions ':'de l’édition ')+held.map(id=>'#'+id).join(', ')+' avant cette action groupée.':'';
   }
+  // « Dupliquer » and « Annuler l’édition » (#642), from the record's « Autres actions ». Their module loads on first use.
+  async function editionRecordAction(id,action,key){
+    await editionScript('edition-record-actions.js');const actions=window.TriplanNextEditionRecordActions;
+    if(action==='duplicate'){const result=await actions.duplicate(id,{returnFocus:document.activeElement});if(result){await openRecord(Number(result.id),'edition');void refreshEditions({quiet:true});}return;}
+    if(moduleDirty(key))throw Error('Enregistrez ou annulez les modifications de cette fiche avant d’annuler l’édition.');
+    if(await actions.cancel(id,{guardedAction:editionGuardedAction,notify}))await refreshEditions({quiet:true});
+  }
   async function editionTrash(id,restore=false){
     const api=window.TriplanNextEditions,context=await api.trashContext(id);
     return editionGuardedAction(id,claims=>api.trash(id,{version:context.version,restore,claims}));
@@ -878,7 +883,7 @@
   document.addEventListener('prototype:notice',event=>notify(event.detail));
   document.addEventListener('prototype:tabs-reorder',event=>{opened=event.detail;chrome();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]'))window.PrototypeRecords.closeMenu();});
-  window.addEventListener('beforeunload',event=>{if(personalController?.dirty?.()||teamEvaluation?.hasDraft?.()||teamEvaluation?.hasPending?.()||window.PrototypeUsersPage?.hasPending?.()||window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()||window.PrototypeWishlistPage?.hasPending?.()||window.PrototypeNewsletterPage?.hasPending?.()||window.PrototypeBlacklistRequestsPage?.hasPending?.()||opened.some(key=>moduleDirty(key)||moduleBusy(key))){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('beforeunload',event=>{if(personalController?.dirty?.()||clientDuplicates?.hasPending?.()||teamEvaluation?.hasDraft?.()||teamEvaluation?.hasPending?.()||window.PrototypeUsersPage?.hasPending?.()||window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()||window.PrototypeWishlistPage?.hasPending?.()||window.PrototypeNewsletterPage?.hasPending?.()||window.PrototypeBlacklistRequestsPage?.hasPending?.()||opened.some(key=>moduleDirty(key)||moduleBusy(key))){event.preventDefault();event.returnValue='';}});
   window.addEventListener('pagehide',rememberScroll);
   document.querySelectorAll('[data-action="create"]').forEach(button=>{button.hidden=!Object.keys(config.creationTypes||{}).length;});
   navigation();pipelineMarkup();syncPipeline();$('.page-title').textContent=config.route.title;$('.skip-link').href=location.href.split('#')[0]+'#lead-list';
@@ -1022,6 +1027,11 @@
     void prestatairesView(view);
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureProviderPage();return window.PrototypeProviderPage.search(query);},id=>openRecord(id,'provider'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-prestatairesHeartbeat<30000)return;prestatairesHeartbeat=Date.now();return prestatairesView.current==='tarifs-transport'?prestatairesPage?.heartbeat():window.PrototypeProviderPage?.reload({quiet:true});});
+  }}).page('client-duplicates',{match:()=>page==='client-duplicates',mount:()=>{
+    // « Doublons clients » (#638): the DRY review, full width; a comparison holds its own 3-minute pair reservation, not a record lease.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Doublons clients');$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux doublons clients';$('#global-search').disabled=true;
+    const ready=async()=>{try{assetStyle('contact-extras.css');assetStyle('client-duplicates.css');await editionScript('client-duplicates-page.js');clientDuplicates?.destroy();clientDuplicates=window.TriplanNextClientDuplicates.mount(host,{notice:notify});}catch(error){host.innerHTML=empty({title:'Doublons clients indisponibles',detail:error.message,action:'retry-client-duplicates',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-client-duplicates"]'))void ready();});void ready();
   }}).page('destination-form',{match:()=>page==='destination-form',mount:()=>{
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Formulaires de réservation');$('.skip-link').href='#dashboards-page';$('.skip-link').textContent='Aller aux formulaires';$('#global-search').disabled=true;
     const ready=async()=>{try{await ensureBookingForms();window.CrmBookingFormsPage.mount(host);}catch(error){host.innerHTML=empty({title:'Formulaires indisponibles',detail:error.message,action:'retry-booking-forms',label:'Réessayer'});}};
@@ -1048,6 +1058,9 @@
       if(ref.kind==='evaluation')items.push(...window.PrototypeEvaluations.actions(record));
     }else if(ref.kind==='edition'){
       if(record.destinationId)items.push({action:'destination',label:'Ouvrir la destination',icon:'map-location-dot'});
+      // As the classic edition panel (#642): duplicate a saved edition; cancel one that is neither a draft nor already cancelled.
+      if(config.canCreateEditions===true&&!record.trashed)items.push({action:'duplicate',label:'Dupliquer',icon:'clone'});
+      if(config.canDeleteEditions&&record.canManage!==false&&!record.trashed&&record.statusCategory!=='draft'&&record.lifecycle_status!=='canceled')items.push({action:'cancel',label:'Annuler l’édition',icon:'calendar-xmark',tone:'danger'});
       if(config.canDeleteEditions&&record.canManage!==false){const action=record.trashed?'restore':'trash';items.push({action,label:record.trashed?'Restaurer':'Mettre à la corbeille',icon:record.trashed?'trash-arrow-up':'trash-can',tone:record.trashed?'default':'danger'});}
     }else if(ref.kind==='destination'){
       if(record.previewUrl){ref.previewUrl=record.previewUrl;items.push({action:'preview',label:'Aperçu du site',icon:'arrow-up-right-from-square'});}
@@ -1080,6 +1093,7 @@
       if(selected!==key||!opened.includes(key))return;
       if(!available.some(item=>item.action===action))throw Error('Cette action n’est plus disponible.');
       if(action==='destination'){await openRecord(fresh.destinationId,'destination');return;}
+      if(ref.kind==='edition'&&['duplicate','cancel'].includes(action)){await editionRecordAction(ref.id,action,key);return;}
       if(action==='duplicate'){const result=await window.CrmCreate.open('activity',{defaults:{duplicate_source:ref.id,source_title:fresh.name},returnFocus:document.activeElement});if(result){await openRecord(Number(result.id),'activity');void window.PrototypeActivityPage?.reload({quiet:true});}return;}
       if(moduleDirty(key))throw Error('Terminez les modifications de cette fiche avant de la retirer.');
       if(!await confirmAction(action==='restore'?'Restaurer cette fiche ?':'Mettre cette fiche à la corbeille ?','Cette action est réversible.'))return;

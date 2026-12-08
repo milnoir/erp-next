@@ -1,11 +1,12 @@
 /* One confirmation surface for workspace, nested wizard and legacy domain adapters. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const node=(tag,text,className)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(className)el.className=className;return el;};
   function open(value,message){
     const spec=typeof value==='string'?{title:value,message}:value||{};
     if(spec.signal?.aborted||document.querySelector('dialog.crm-confirm[open]'))return Promise.resolve(false);
-    const options={cancelLabel:'Annuler',confirmLabel:'Confirmer',...spec};
+    const options={cancelLabel:t('Annuler'),confirmLabel:t('Confirmer'),...spec};
     if(spec.details?.length){
       const content=node('div',null,'crm-confirm__content');
       if(spec.content instanceof HTMLElement)content.append(spec.content);

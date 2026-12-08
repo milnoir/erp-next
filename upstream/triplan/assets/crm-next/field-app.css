@@ -232,3 +232,90 @@
 .field-bilan-confirm { display:grid; gap:8px; padding:12px; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--field); }
 .field-bilan-confirm p { margin:0; font-size:13px; line-height:1.4; }
 [data-field-bilan-status]:empty { display:none; }
+/* Field mode (#1056): inside a trip, the trip's own header and tabs replace the CRM menu, header and dock. */
+html.field-mode .app { grid-template-columns:minmax(0,1fr); bottom:0; }
+html.field-mode :is(.app .sidebar,.nav-backdrop,.crm-header,.mobile-dock,.mobile-workspace-head) { display:none!important; }
+/* Fixed tabs stay on the screen, not inside the page's container. */
+html.field-mode #dashboards-page { container-type:normal; }
+html.field-mode .field-app { padding-bottom:calc(140px + env(safe-area-inset-bottom)); }
+html.field-mode .toast { bottom:calc(140px + env(safe-area-inset-bottom)); }
+html.field-mode .field-undo { bottom:calc(132px + env(safe-area-inset-bottom)); }
+.field-tabs { position:fixed; z-index:45; left:50%; bottom:calc(10px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(560px,calc(100% - 16px)); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px; padding:5px; border:1px solid var(--border); border-radius:24px; background:var(--surface); box-shadow:0 4px 16px #182f4214; }
+.field-tabs[hidden] { display:none; }
+.field-tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-width:0; min-height:52px; padding:4px 2px; border:0; border-radius:19px; background:transparent; color:var(--muted); font-size:10.5px; font-weight:600; line-height:1.2; cursor:pointer; transition:background-color 160ms ease-out,color 160ms ease-out; }
+.field-tab i { font-size:17px; }
+.field-tab span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.field-tab[aria-current="page"] { background:var(--accent-soft); color:var(--accent-ink); }
+.field-tab:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.field-fab { position:fixed; z-index:44; right:max(12px,calc((100% - 560px) / 2)); bottom:calc(80px + env(safe-area-inset-bottom)); display:inline-flex; align-items:center; gap:8px; min-height:48px; padding:0 18px; border:0; border-radius:24px; background:var(--nav); color:#fff; font-size:14px; font-weight:600; box-shadow:0 6px 20px #182f4233; cursor:pointer; transition:transform 160ms ease-out; }
+.field-fab[hidden] { display:none; }
+.field-fab:active { transform:scale(.97); }
+.field-fab:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.field-close-trip { flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:44px; white-space:nowrap; }
+.field-close-trip[hidden] { display:none; }
+.field-close-trip[aria-disabled="true"] { opacity:.55; }
+.field-close-trip.is-ready { border-color:var(--nav); background:var(--nav); color:#fff; }
+.field-close-trip[aria-current="page"] { box-shadow:inset 0 -2px 0 var(--accent); }
+/* Présences (#1059): a check moves the row down; options open under the traveller. */
+.field-rows li.field-presence-row { display:block; padding:0; }
+.field-presence-line { display:flex; align-items:center; gap:4px; min-height:52px; padding:4px 0; }
+.field-presence-row.is-arrived .field-row-main strong { color:var(--muted); font-weight:600; }
+.field-presence-row.is-out .field-row-main strong { color:var(--muted); text-decoration:line-through; }
+.field-row-more { flex:0 0 44px; color:var(--muted)!important; }
+.field-row-more[aria-expanded="true"] { background:var(--field); }
+.field-row-panel { display:grid; gap:10px; margin:0 0 10px; padding:10px 12px; border-radius:var(--control-radius); background:var(--field); }
+.field-reasons .chip[aria-pressed="true"] { border-color:var(--nav); background:var(--nav); color:#fff; }
+.field-place-form { display:flex; align-items:flex-end; gap:8px; }
+.field-place-form .field { flex:1; min-width:0; color:var(--text); font-size:13px; font-weight:600; }
+.field-place-form input { width:100%; min-height:44px; font-size:16px; font-weight:400; }
+.field-place-form input[aria-invalid="true"] { border-color:var(--danger); }
+.field-place-form .button { min-height:44px; }
+.field-row-panel .field-cash-error:empty { display:none; }
+[data-field-checkin] .field-filters { margin-top:8px; }
+/* Activités (#1060): by activity or by traveller. */
+.field-segment { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:var(--control-radius); background:var(--field); }
+.field-segment button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; border:0; border-radius:calc(var(--control-radius) - 2px); background:transparent; color:var(--muted); font-size:13px; font-weight:600; cursor:pointer; transition:background-color 160ms ease-out,color 160ms ease-out; }
+.field-segment button[aria-pressed="true"] { background:var(--surface); color:var(--text); box-shadow:0 1px 3px #182f4214; }
+.field-segment button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.field-person-head { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.field-person-head .button { min-height:44px; }
+.field-person-list li { gap:8px; }
+.field-person-list .field-pick-row { flex:1; width:auto; min-width:0; }
+.field-person-price { flex:0 0 96px; width:96px; min-height:44px; font-size:16px; }
+.field-person-other { display:grid; grid-template-columns:minmax(0,1fr) 110px; gap:8px; }
+/* Préparation (#1057): the welcome message to copy. */
+.field-welcome-text { margin:8px 0; padding:10px 12px; border-radius:var(--control-radius); background:var(--field); font-size:13px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+.field-welcome-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.field-welcome-actions .button { min-height:44px; }
+/* Closure (#1063): the conditions, then what was paid to each provider. */
+.field-closure-checks { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.field-closure-checks li { display:flex; align-items:center; gap:8px; font-size:13px; line-height:1.4; }
+.field-closure-checks li span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.field-closure-checks li.is-done > i { color:var(--success); }
+.field-closure-checks li.is-due > i { color:var(--warning); }
+.field-closure-checks .button { min-height:44px; }
+.field-closure-lines { display:grid; margin:0; padding:0; list-style:none; }
+.field-closure-line { display:grid; gap:8px; padding:10px 0; border-bottom:1px solid var(--border); }
+.field-closure-line:last-child { border-bottom:0; }
+.field-closure-inputs { display:grid; gap:8px; }
+.field-closure-inputs .field,.field-closure-note { color:var(--text); font-size:13px; font-weight:600; }
+.field-closure-inputs input { width:100%; min-height:44px; font-size:16px; font-weight:400; }
+.field-closure-inputs input[aria-invalid="true"] { border-color:var(--danger); }
+.field-closure-inputs .field-fill { margin-top:0; }
+.field-closure-note[hidden] { display:none; }
+.field-closure-note textarea { width:100%; min-height:96px; font-size:16px; font-weight:400; resize:vertical; }
+.field-hint { margin:0 0 8px; color:var(--muted); font-size:12px; line-height:1.4; }
+/* Paiements (#1062): the trip and the activities owed apart. */
+.field-cash-detail { margin:8px 0 0; color:var(--muted); font-size:12px; line-height:1.4; }
+.field-fills { display:flex; flex-wrap:wrap; gap:6px; margin-top:-4px; }
+.field-fills:empty { display:none; }
+.field-fills .field-fill { margin-top:0; }
+@media (min-width:768px) {
+  .field-closure-inputs { grid-template-columns:160px auto minmax(0,1fr); align-items:end; }
+}
+@media (max-width:560px) {
+  html.field-mode .field-bar { grid-template-columns:auto minmax(0,1fr) auto auto; grid-template-areas:"back title close refresh" "back sync close refresh"; }
+  .field-close-trip { grid-area:close; align-self:center; padding-inline:10px; }
+}
+@media (prefers-reduced-motion:reduce) { .field-tab,.field-fab,.field-segment button { transition:none; } .field-fab:active { transform:none; } }
+html.reduce-motion :is(.field-tab,.field-fab,.field-segment button,.field-check) { transition:none; }

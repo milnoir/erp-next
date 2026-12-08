@@ -46,6 +46,8 @@ Check the workflow and lockfiles when changing dependency requirements.
 | `includes/Services/` | Business logic, including field money/events and notifications |
 | `includes/Field/`, `includes/Field/Rest/` | Flag, settings, CPTs, scoped field REST API and packet builder |
 | `includes/Commerce/` | Native catalog, pricing, stock, cart and checkout |
+| `includes/CrmNext/` | CRM Next PHP core and generic modules (`CrmNext\`), shared with ERP Next; see [crm-next-core.md](crm-next-core.md#php-core-1048) and the [protocol](crm-next-protocol.md). Checked by `node scripts/check-crm-next-php.js` |
+| `includes/CrmNextApp/` | Triplan's registrations on the CRM Next PHP core (`Registrations::boot()`, called right after the autoloader): roles, page and AJAX module map, record action kinds, record presence rules and classic presence assets, preference sections and table keys, ACF field groups, object history rules (record types, lead context, payment filter, restore policy, display) and classic history assets, rich editor image scopes and the private file directory, media library public images, task types, object catalogue, capacity workflow and job sources, menu pages and additions, role edition team colours and staff phones, staff reset email, WhatsApp phone verification and the personal calendar, and the CRM Next page and sign-in (`Shell`: staging gate, plugin folder, brand, titles, lead pipelines, finance, contact segments, field app, team.triplan.ma) |
 | `admin/` | Internal CRM presentation and entry points |
 | `public/website-pages/` | Public page wrappers |
 | `includes/Shortcodes/Website/Containers/`, `includes/Website/Containers/` | Public components |
@@ -94,7 +96,8 @@ The destination card is reused below highlights at <=1100px for `hike`-tagged de
 See [discovery contract](DESTINATION-BOOKING-WORKFLOW.md#hiking-difficulty-discovery-2026-11-02).
 
 Moroccan holidays in the Editions/personal calendar: [EDITION-HOLIDAYS.md](EDITION-HOLIDAYS.md).
-The day-cell overlay and calendar configuration use `editions/morocco-holidays.js`;
+The day-cell overlay and calendar configuration use `editions/morocco-holidays.js` (CRM Next: core
+`assets/crm-next/holidays.js` with the dataset `holidays/morocco.js`);
 `set_user_prefs` accepts the dedicated `editionsWorkspaceShowHolidays` boolean.
 
 The shared header creation menu and reusable popup wizard are documented in
@@ -268,6 +271,9 @@ local Chrome or Edge, and takes about ten minutes (two recordings); see
 The core boundary itself (core files, generic modules, Triplan files, hooks and the host registry) is
 described in [crm-next-core.md](crm-next-core.md); `build-crm-next.py --check` and
 `tests/jest/crm-next-core.test.js` fail when a core or module file reaches Triplan code.
+CRM Next text goes through `CrmNextI18n.t()` with French as the source language (#1047); Triplan offers
+French only, and `tests/jest/crm-next-i18n.test.js` checks the English dictionaries of the core and modules
+([crm-next-core.md, Interface language](crm-next-core.md#interface-language)).
 
 The [2026-10-09 baseline repair](releases/2026-10-09-regression-baseline.md) aligns
 older static assertions with managed About content, the shared logo marquee,

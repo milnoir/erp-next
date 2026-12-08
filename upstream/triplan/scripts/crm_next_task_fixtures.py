@@ -12,6 +12,11 @@ import time
 ACTIVE = {'queued', 'running', 'retrying'}
 
 
+def t(text, values=None, context=''):
+    """CrmNextLocale::t(): the preview swaps in the served language (#1047); alone, the French source text."""
+    return text
+
+
 def task(identifier, category, status, title, ids, done, **extra):
     now = int(time.time())
     row = {'id': identifier, 'category': category, 'status': status, 'title': title,
@@ -214,7 +219,7 @@ def legacy(task):
 
 
 def version(capacity):
-    """TaskService::edition() hashes the edition's snapshot; the preview's only changing field is its capacity."""
+    """CapacityWorkflow::edition() hashes the edition's snapshot; the preview's only changing field is its capacity."""
     return 'test-' + str(capacity)
 
 
@@ -253,12 +258,12 @@ def present(task, detail=True):
 
 
 def validator(task):
-    """TaskAccess::validator(): the preview account acts as an organiser with edition access on the tasks it is assigned."""
+    """CapacityWorkflow::validator(): the preview account acts as an organiser with edition access on the tasks it is assigned."""
     return USER in task['assignee_ids']
 
 
 def edition_context(capacities, identifier):
-    """TaskService::edition(): an upcoming edition's capacity and version."""
+    """CapacityWorkflow::edition(): an upcoming edition's capacity and version."""
     identifier = int(identifier or 0)
     if identifier not in capacities:
         raise Refused('Édition inaccessible.', 403)
@@ -266,7 +271,7 @@ def edition_context(capacities, identifier):
 
 
 def confirmations(rows):
-    """TaskService::confirmations(): 1 to 20 calls, each to an accessible provider, dated in the past."""
+    """CapacityWorkflow::confirmations(): 1 to 20 calls, each to an accessible provider, dated in the past."""
     if not isinstance(rows, list) or not rows or len(rows) > 20:
         raise Refused('Renseignez entre 1 et 20 confirmations de prestataires.')
     result, providers = [], dict(CATALOGUE['prestataire'])
@@ -559,13 +564,31 @@ def initial_statuses(kind, types=TYPES):
     return dict(STATUSES)
 
 
+def labels(values, context=''):
+    """CrmNextLocale::labels(): a built-in list in the user's language."""
+    return {key: t(value, context=context) for key, value in values.items()}
+
+
+def shown_types(types):
+    """TaskTypes::shown(): a built-in type keeps its title in the user's language until it is renamed."""
+    types = deepcopy(types)
+    for key, value in types.items():
+        if key in TYPES and value['title'] == TYPES[key]['title']:
+            value['title'] = t(value['title'])
+    return types
+
+
 def configuration(store):
-    """TaskModule::config() for the preview account, an administrator: every active type can be created."""
-    types = store['types']
-    return {'statuses': STATUSES, 'types': {key: value['title'] for key, value in types.items()}, 'type_definitions': deepcopy(types),
-            'field_kinds': dict(FIELD_KINDS), 'type_icons': dict(TYPE_ICONS), 'priorities': PRIORITIES, 'members': deepcopy(MEMBERS),
-            'initial_statuses': {key: initial_statuses(key, types) for key in types}, 'relation_types': RELATION_TYPES,
-            'create_types': [key for key, value in types.items() if value['active']], 'pages': PAGES, 'admin': True, 'roles': dict(ROLES),
+    """TaskModule::config() for the preview account, an administrator: every active type can be created.
+
+    Built-in lists and unchanged default names arrive in the user's language (#1047); keys stay the stored values.
+    """
+    types = shown_types(store['types'])
+    return {'statuses': labels(STATUSES, 'tâche'), 'types': {key: value['title'] for key, value in types.items()}, 'type_definitions': types,
+            'field_kinds': labels(FIELD_KINDS), 'type_icons': labels(TYPE_ICONS, 'icône'), 'priorities': labels(PRIORITIES),
+            'members': [dict(member, roles=[t(role) for role in member['roles']]) for member in MEMBERS],
+            'initial_statuses': {key: labels(initial_statuses(key, types), 'tâche') for key in types}, 'relation_types': RELATION_TYPES,
+            'create_types': [key for key, value in types.items() if value['active']], 'pages': PAGES, 'admin': True, 'roles': labels(ROLES),
             'capacity_creators': list(store['capacity_creators'])}
 
 
@@ -724,6 +747,8 @@ def save_type(payload, key, raw, store):
     if not old and len(types) >= 100:
         raise Refused('Le catalogue contient déjà 100 types.')
     title = text(payload.get('title', ''), 100)
+    if identifier in TYPES and title == t(TYPES[identifier]['title']):
+        title = TYPES[identifier]['title']  # A built-in type's translated title sent back unchanged keeps its default (#1047).
     if not title:
         raise Refused('Nommez ce type de tâche.')
     icon, color = str(payload.get('icon') or ''), str(payload.get('color') or '')

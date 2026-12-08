@@ -154,13 +154,13 @@
     const pending=editionId=>outbox().filter(row=>row.editionId===Number(editionId));
     function dismiss(id){saveOutbox(outbox().filter(row=>!(row.uuid===id&&row.state==='rejected')));emit();}
     /**
-     * Accepted checks, providers called (#836), consignes (#832), cash entries (#833), activities (#834) and
-     * expenses (#835) with their cancellations also update this device's copy of the trip, so it never shows the old state until the next
+     * Accepted checks, providers called (#836), consignes (#832), cash entries (#833), activities (#834),
+     * expenses (#835) with their cancellations, kit ticks (#1057), traveller states and departure places (#1059) also update this device's copy of the trip, so it never shows the old state until the next
      * download. Totals stay the server's: the paid, reste dû and amount spent change with that download.
      */
     function project(rows){
       const editions=new Map();
-      for(const row of rows){if(!CHECKS[row.type]&&!['check_appel','consigne','encaissement','activite','charge','annulation'].includes(row.type))continue;if(!editions.has(row.editionId))editions.set(row.editionId,[]);editions.get(row.editionId).push(row);}
+      for(const row of rows){if(!CHECKS[row.type]&&!['check_appel','consigne','encaissement','activite','charge','annulation','check_materiel','etat','ville_depart'].includes(row.type))continue;if(!editions.has(row.editionId))editions.set(row.editionId,[]);editions.get(row.editionId).push(row);}
       for(const [id,changes] of editions){
         const entry=cachedPacket(id);if(!entry?.packet)continue;
         for(const row of changes){
@@ -182,6 +182,10 @@
             if(Array.isArray(entry.packet.charges)&&!entry.packet.charges.some(item=>item.id===row.uuid))entry.packet.charges.push({id:row.uuid,categorie:String(payload.categorie||'autre'),libelle:String(payload.libelle||''),montant:Number(payload.montant),engage_id:payload.engage_id||null,note:payload.note||null,recu:null,recorded_at:row.recorded_at,annule:false,raison_annulation:null});
             continue;
           }
+          if(row.type==='check_materiel'){for(const item of entry.packet.preparation?.materiel||[])if(item.id===String(payload.materiel_id)){item.fait=!!payload.value;item.fait_at=payload.value?row.recorded_at:null;}continue;}
+          if(row.type==='etat'){for(const person of entry.packet.participants||[])if(Number(person.lead_id)===Number(payload.lead_id))person.etat=String(payload.value||'');continue;}
+          // The departure place is the field's own change: the office-change baseline moves with it.
+          if(row.type==='ville_depart'){for(const person of [...(entry.packet.participants||[]),...(entry.seen?.participants||[])])if(Number(person.lead_id)===Number(payload.lead_id))person.ville_depart=String(payload.value||'');continue;}
           if(row.type==='annulation'){for(const item of [...(entry.packet.participants||[]).flatMap(person=>[...(person.encaissements||[]),...(person.activites||[])]),...(entry.packet.charges||[])])if(item.id===String(payload.target_uuid)&&!item.annule){item.annule=true;item.raison_annulation=payload.raison||null;}continue;}
           for(const step of entry.packet.programme||[])for(const item of step.consignes||[])if(item.id&&item.id===String(payload.consigne_id)){item.fait=!!payload.value;item.fait_at=payload.value?row.recorded_at:null;}
         }
@@ -264,13 +268,14 @@
       return flushing;
     }
     /**
-     * Submits the trip's bilan to the office (#837). Online only, once every entry and receipt of the trip has
-     * left this device: the office then reads the totals the accompagnateur saw. Returns the server's alerts.
+     * Closes the trip for the office (#837, #1063) with what was paid to each provider and a comment. Online only,
+     * once every entry and receipt of the trip has left this device: the office then reads the totals the
+     * accompagnateur saw. Returns the server's alerts.
      */
-    async function submit(editionId){
+    async function submit(editionId,body={}){
       editionId=Number(editionId);
       if(outbox().some(row=>row.editionId===editionId&&row.state==='pending')||[...photos.values()].some(row=>row.editionId===editionId&&row.state==='waiting'))throw Object.assign(Error('Des saisies de ce voyage attendent encore l’envoi.'),{code:'saisies_en_attente'});
-      const result=await api('field/editions/'+editionId+'/soumettre',{method:'POST',body:{}});
+      const result=await api('field/editions/'+editionId+'/soumettre',{method:'POST',body:body||{}});
       markSynced();return result;
     }
     function subscribe(listener){listeners.add(listener);listener(snapshot());return ()=>listeners.delete(listener);}

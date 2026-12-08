@@ -1,9 +1,10 @@
 /* Shared controls for server, local and related-record tables. */
 (function () {
   'use strict';
+  const {t,tn}=window.CrmNextI18n;
   let sequence = 0;
   const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const number = value => Number(value || 0).toLocaleString('fr-FR');
+  const number = value => window.CrmNextI18n.number(Number(value || 0));
   const zoomLevels = [80, 90, 100, 110, 125, 150];
   function applyZoom(dt, value) {
     const zoom = zoomLevels.includes(Number(value)) ? Number(value) : 100;
@@ -75,9 +76,9 @@
     if (menu.querySelector('.crm-table-settings-header')) return;
     const header = element('li', 'crm-table-settings-header');
     const display = element('div', 'crm-table-display-settings');
-    const label = element('label', 'crm-table-page-size', 'Lignes par page');
+    const label = element('label', 'crm-table-page-size', t('Lignes par page'));
     const select = element('select');
-    select.setAttribute('aria-label', 'Lignes par page');
+    select.setAttribute('aria-label', t('Lignes par page'));
     const current = dt._triplanPlainTable ? dt._triplanPageSize : dt.page?.len?.();
     const sizes = [...new Set([...(window.getAdminDatatablePageSizeOptions?.() || [20, 50, 100, 200]), current].filter(size => size > 0))].sort((a, b) => a - b);
     sizes.forEach(size => select.add(new Option(number(size), String(size))));
@@ -92,9 +93,9 @@
     });
     label.append(select);
     if (dt._triplanPlainTable || dt.settings?.()[0]?.oFeatures?.bPaginate !== false) display.append(label);
-    const zoomLabel = element('label', 'crm-table-page-size crm-table-zoom-setting', 'Zoom');
+    const zoomLabel = element('label', 'crm-table-page-size crm-table-zoom-setting', t('Zoom'));
     const zoomSelect = element('select');
-    zoomSelect.setAttribute('aria-label', 'Zoom du tableau');
+    zoomSelect.setAttribute('aria-label', t('Zoom du tableau'));
     zoomLevels.forEach(value => zoomSelect.add(new Option(`${value} %`, String(value))));
     zoomSelect.value = String(dt._triplanZoom || 100);
     zoomSelect.addEventListener('change', () => {
@@ -107,10 +108,10 @@
     menu.dispatchEvent(new CustomEvent('crm-table-settings', { bubbles: true, detail: { header, table: dt._triplanTableElement } }));
     const search = element('input', 'crm-table-column-search');
     search.type = 'search';
-    search.placeholder = 'Rechercher une colonne…';
-    search.setAttribute('aria-label', 'Rechercher une colonne');
+    search.placeholder = t('Rechercher une colonne…');
+    search.setAttribute('aria-label', t('Rechercher une colonne'));
     search.value = chrome.columnQuery || '';
-    const empty = element('li', 'crm-table-menu-empty', 'Aucune colonne trouvée.');
+    const empty = element('li', 'crm-table-menu-empty', t('Aucune colonne trouvée.'));
     function filterColumns() {
       chrome.columnQuery = search.value;
       let count = 0;
@@ -148,28 +149,28 @@
     filterClear.hidden = !filters.length || filterButton.hidden;
     filterClear.disabled = dt._triplanBulkCommunicationRunning === true;
     filterButton.classList.toggle('is-active', filters.length > 0);
-    filterButton.setAttribute('aria-label', `Filtres : ${filters.length} colonne${filters.length > 1 ? 's' : ''}`);
+    filterButton.setAttribute('aria-label', tn(filters.length, 'Filtres : {count} colonne', 'Filtres : {count} colonnes'));
     filterButton.title = filterButton.getAttribute('aria-label');
     const signature = JSON.stringify(filters);
     if (signature === chrome.filterSignature) return;
     chrome.filterSignature = signature;
     filterMenu.replaceChildren();
     const heading = element('div', 'crm-table-filter-heading');
-    heading.append(element('strong', '', 'Filtres actifs'));
-    const clear = element('button', 'crm-table-clear', 'Tout effacer');
+    heading.append(element('strong', '', t('Filtres actifs')));
+    const clear = element('button', 'crm-table-clear', t('Tout effacer'));
     clear.type = 'button';
     clear.disabled = !filters.length;
     clear.addEventListener('click', () => clearFilters(chrome));
     heading.append(clear);
     filterMenu.append(heading);
-    if (!filters.length) filterMenu.append(element('p', 'crm-table-menu-empty', 'Aucun filtre de colonne.'));
+    if (!filters.length) filterMenu.append(element('p', 'crm-table-menu-empty', t('Aucun filtre de colonne.')));
     filters.forEach(([key, value]) => {
       const meta = window.getAdminDatatableColumnsMeta(dt).find(column => column.columnKey === key || column.name === key);
       const title = window.getAdminDatatableColumnTitle(meta) || key;
       const row = element('div', 'crm-table-filter-row');
       const description = element('div');
       description.append(element('strong', '', title), element('span', '', window.getAdminDatatableColumnFilterSummaryText(value, meta)));
-      const remove = iconButton(`Effacer le filtre ${title}`, 'xmark');
+      const remove = iconButton(t('Effacer le filtre {title}', {title}), 'xmark');
       remove.addEventListener('click', () => clearFilters(chrome, key));
       row.append(description, remove);
       filterMenu.append(row);
@@ -194,12 +195,12 @@
     if (!footer) return;
     const info = dt.page?.info?.();
     if (!info) return;
-    chrome.total.textContent = `Total : ${number(info.recordsDisplay)}`;
+    chrome.total.textContent = t('Total : {count}', {count: number(info.recordsDisplay)});
     chrome.total.title = info.recordsTotal !== info.recordsDisplay ? `${number(info.recordsTotal)} lignes avant filtrage` : '';
-    chrome.range.textContent = info.recordsDisplay ? `${number(info.start + 1)} à ${number(info.end)}` : '0 à 0';
+    chrome.range.textContent = t('{start} à {end}', info.recordsDisplay ? {start: number(info.start + 1), end: number(info.end)} : {start: number(0), end: number(0)});
     chrome.previous.disabled = info.page <= 0 || dt._triplanBulkCommunicationRunning === true;
     chrome.next.disabled = info.page + 1 >= info.pages || !info.recordsDisplay || dt._triplanBulkCommunicationRunning === true;
-    const select = chrome.menu?.querySelector('select[aria-label="Lignes par page"]');
+    const select = chrome.menu?.querySelector(`select[aria-label="${t('Lignes par page')}"]`);
     if (select) select.value = String(dt.page.len());
   }
   function mountFooter(chrome, table, workspace) {
@@ -208,9 +209,9 @@
       const footer = element('div', 'crm-table-footer');
       const total = element('span', 'crm-table-total');
       const pager = element('nav', 'crm-table-pager');
-      pager.setAttribute('aria-label', 'Pagination du tableau');
-      const previous = iconButton('Page précédente', 'chevron-left');
-      const next = iconButton('Page suivante', 'chevron-right');
+      pager.setAttribute('aria-label', t('Pagination du tableau'));
+      const previous = iconButton(t('Page précédente'), 'chevron-left');
+      const next = iconButton(t('Page suivante'), 'chevron-right');
       const range = element('span', 'crm-table-range');
       range.setAttribute('aria-live', 'polite');
       previous.addEventListener('click', () => dt.page('previous').draw('page'));
@@ -258,7 +259,7 @@
     if (!dropdown) {
       toolbar = element('div', 'crm-table-toolbar');
       dropdown = element('div', 'column-dropdown');
-      dropdown.append(iconButton('Configurer le tableau', 'sliders'), element('ul', 'dropdown-menu'));
+      dropdown.append(iconButton(t('Configurer le tableau'), 'sliders'), element('ul', 'dropdown-menu'));
       toolbar.append(dropdown);
       const wrapper = table.closest('.dt-container') || table.closest('.admin-datatable-scroll-shell') || table;
       wrapper.before(toolbar);
@@ -275,22 +276,22 @@
     settingsButton.type = 'button';
     settingsButton.disabled = false;
     settingsButton.className = 'crm-table-icon';
-    settingsButton.title = 'Configurer le tableau';
-    settingsButton.setAttribute('aria-label', 'Configurer le tableau');
+    settingsButton.title = t('Configurer le tableau');
+    settingsButton.setAttribute('aria-label', t('Configurer le tableau'));
     settingsButton.innerHTML = '<i class="fa-solid fa-sliders" aria-hidden="true"></i>';
     const menu = dropdown.querySelector('ul');
     // A reused table host can keep its toolbar across server/local remounts.
     menu.removeAttribute('popover');
     popover(settingsButton, menu);
     toolbar.querySelectorAll('.refresh_button, [data-wa-refresh], [data-editions-refresh]').forEach(button => button.remove());
-    const searchButton = iconButton('Rechercher dans le tableau', 'magnifying-glass');
+    const searchButton = iconButton(t('Rechercher dans le tableau'), 'magnifying-glass');
     const searchWrap = element('div', 'crm-table-search');
     searchWrap.id = `crm-table-search-${++sequence}`;
     searchWrap.hidden = true;
     const search = element('input');
     search.type = 'search';
-    search.placeholder = 'Rechercher dans le tableau…';
-    search.setAttribute('aria-label', 'Rechercher dans le tableau');
+    search.placeholder = t('Rechercher dans le tableau…');
+    search.setAttribute('aria-label', t('Rechercher dans le tableau'));
     search.value = dt.search?.() || dt._triplanSearch || '';
     searchButton.classList.toggle('is-active', Boolean(search.value));
     searchButton.setAttribute('aria-controls', searchWrap.id);
@@ -304,7 +305,7 @@
       if (!button.matches('[data-crm-table-create], .crm-table-create') && !/^(?:\+\s*)?(?:Ajouter|Créer)(?:\s|$)/.test(button.textContent.trim())) return;
       button.classList.add('crm-table-create');
       const labels = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
-      while (labels.nextNode()) labels.currentNode.textContent = labels.currentNode.textContent.replace(/Ajouter/g, 'Créer');
+      while (labels.nextNode()) labels.currentNode.textContent = labels.currentNode.textContent.replace(/Ajouter/g, t('Créer'));
       const group = button.closest('.crm-leads-workspace-shell__toolbar-extra, [data-crm-create-menu]') || button;
       group.classList.add('crm-table-create-slot');
       if (group.parentElement === toolbar) toolbar.append(group);
@@ -351,13 +352,13 @@
     document.addEventListener('pointerdown', closeSearch, true);
     document.addEventListener('focusin', closeSearch);
     searchWrap.addEventListener('click', event => event.stopPropagation());
-    const filterButton = iconButton('Filtres : 0 colonne', 'filter');
+    const filterButton = iconButton(tn(0, 'Filtres : {count} colonne', 'Filtres : {count} colonnes'), 'filter');
     filterButton.classList.add('crm-table-filter-toggle');
-    filterButton.append(element('span', '', 'Filtres'));
+    filterButton.append(element('span', '', t('Filtres')));
     const badge = element('span', 'crm-table-filter-count');
     filterButton.append(badge);
     const filterMenu = element('div', 'crm-table-filters');
-    const filterClear = iconButton('Effacer tous les filtres', 'xmark');
+    const filterClear = iconButton(t('Effacer tous les filtres'), 'xmark');
     filterClear.classList.add('crm-table-filter-clear');
     filterClear.hidden = true;
     const filterGroup = element('div', 'crm-table-filter-group');

@@ -1,13 +1,14 @@
 /* Saved header and mobile menus (#623): CrmNavigation's header and mobile slots in the v2 shell. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const symbol=item=>'<i class="'+esc(item.icon||'fa-solid fa-circle')+'" aria-hidden="true"></i>';
 
   /** CrmNavigation::compact, ::isCreate and ::mobile: the header shows 4 slots, mobile 5 with Créer centred. */
   function compact(items,limit=5){
     if(items.length<=limit)return items;
-    return [...items.slice(0,limit-1),{id:'overflow',title:'Plus',icon:'fa-solid fa-ellipsis',type:'submenu',target:'',children:items.slice(limit-1),show_title:false}];
+    return [...items.slice(0,limit-1),{id:'overflow',title:t('Plus'),icon:'fa-solid fa-ellipsis',type:'submenu',target:'',children:items.slice(limit-1),show_title:false}];
   }
   function isCreate(item){
     if(item.type==='action')return item.target==='create'||String(item.target).startsWith('create:');
@@ -74,7 +75,7 @@
   function open(trigger,item,trail=[]){
     const children=item.children||[],current=options.current();
     const entries=children.map((child,index)=>({action:String(index),label:child.title,iconClass:child.icon||'fa-solid fa-circle',href:link(child),submenu:child.type==='submenu',current:!!current&&keys(child).includes(current)}));
-    if(trail.length)entries.unshift({action:'back',label:'Retour',iconClass:'fa-solid fa-arrow-left'});
+    if(trail.length)entries.unshift({action:'back',label:t('Retour'),iconClass:'fa-solid fa-arrow-left'});
     window.PrototypeRecords.openMenu(trigger,entries,action=>{
       if(action==='back'){open(trigger,trail.at(-1),trail.slice(0,-1));return;}
       const child=children[Number(action)];if(!child)return;

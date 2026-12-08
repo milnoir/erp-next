@@ -1,6 +1,7 @@
 /* Drafts and server-owned editing leases. No legacy controller or business writes. */
 (() => {
   'use strict';
+  const {t,tn}=window.CrmNextI18n;
   const fields = {
     lead: ['trip','date','departure','editionId','singleStatus','activityId','option','statusSlug','paymentSlug','note','blacklisted','blacklistReason','cancelationReason','additional'],
     // Edition sections use versioned scoped editors rather than a replacement form.
@@ -65,7 +66,7 @@
     await leaseRequest(session.api,'release',id,{keepalive}).catch(() => {});
   }
   function create(kind,initial,api,{onChange=()=>{},onHeartbeat=()=>{}}={}) {
-    if (!fields[kind] || !Number.isSafeInteger(Number(initial.id)) || Number(initial.id)<1) throw Error('Fiche invalide.');
+    if (!fields[kind] || !Number.isSafeInteger(Number(initial.id)) || Number(initial.id)<1) throw Error(t('Fiche invalide.'));
     let record = copy(initial), baseline = projection(kind,record), draft = {...copy(record),...copy(baseline)};
     let state = 'loading', error = '', busy = false, options = {}, optionsLoading = false, optionsError = '', includeUnavailable = false;
     let revisions = {}, ids = [], conflicts = [], generation = 0, optionGeneration = 0, optionController, saveTask, loadTask, refreshTask, readEpoch = 0, lastOwnership = '';
@@ -83,8 +84,8 @@
     function ownership() { return ids.map(id=>leases.get(id)?.record).find(row=>row && !row.owned && row.owner_id) || leases.get(Number(record.id))?.record || null; }
     function checkOwnership(notify=true) {
       if (busy || state==='released' || state==='forbidden' || state==='uncertain') return;
-      if (!valid()) { state='blocked'; error='La modification est réservée à un autre éditeur ou votre session a expiré.'; }
-      else if (ids.some(id=>revisions[id]!==undefined && Number(leases.get(id)?.record?.revision)!==revisions[id])) { state='stale'; error='Cette fiche a changé. Actualisez-la pour conserver et vérifier votre brouillon.'; }
+      if (!valid()) { state='blocked'; error=t('La modification est réservée à un autre éditeur ou votre session a expiré.'); }
+      else if (ids.some(id=>revisions[id]!==undefined && Number(leases.get(id)?.record?.revision)!==revisions[id])) { state='stale'; error=t('Cette fiche a changé. Actualisez-la pour conserver et vérifier votre brouillon.'); }
       else if (conflicts.length) state='conflict';
       else if (!['stale','offline'].includes(state)) { state='owned'; error=''; }
       if(notify)emit('ownership');
@@ -100,7 +101,7 @@
         if (request!==optionGeneration || state==='released') return options;
         options=next; return options;
       } catch (failure) {
-        if (request===optionGeneration && failure.name!=='AbortError' && state!=='released') optionsError=failure.message || 'Options indisponibles. Réessayez.';
+        if (request===optionGeneration && failure.name!=='AbortError' && state!=='released') optionsError=failure.message || t('Options indisponibles. Réessayez.');
         return options;
       } finally { if (request===optionGeneration && state!=='released') { optionsLoading=false;emit('options'); } }
     }
@@ -126,25 +127,25 @@
       return valid();
     }
     async function load({takeover=false}={}) {
-      if (state==='released') throw Error('Cette fiche est fermée.');
-      if (saveTask) throw Error('Un enregistrement est en cours.');
+      if (state==='released') throw Error(t('Cette fiche est fermée.'));
+      if (saveTask) throw Error(t('Un enregistrement est en cours.'));
       if (loadTask) return loadTask;
-      if(['edition','destination','activity','evaluation','provider'].includes(kind)&&record.canManage===false){state='forbidden';error='Consultation uniquement.';emit('ownership');return record;}
+      if(['edition','destination','activity','evaluation','provider'].includes(kind)&&record.canManage===false){state='forbidden';error=t('Consultation uniquement.');emit('ownership');return record;}
       loadTask=(async()=>{
         const request=++generation; busy=true;state='loading';error='';emit('ownership');
         ids=wantedIds(record); ids.forEach(id=>remember(id,session));
         try {
-          if (!(await acquire(takeover?'takeover':'acquire',request))) { if(request!==generation||state==='released')return record;state='blocked';error='Cette fiche est en cours de modification par un autre utilisateur.';return record; }
+          if (!(await acquire(takeover?'takeover':'acquire',request))) { if(request!==generation||state==='released')return record;state='blocked';error=t('Cette fiche est en cours de modification par un autre utilisateur.');return record; }
           const fresh=await api[kind](Number(record.id));
           if (request!==generation || state==='released') return record;
           const required=wantedIds(fresh);
           for (const old of ids.filter(id=>!required.includes(id))) await forget(old,session);
           ids=required;
-          if (!(await acquire(takeover?'takeover':'acquire',request))) { if(request!==generation||state==='released')return record;state='blocked';error='Le contact lié est en cours de modification.';return record; }
+          if (!(await acquire(takeover?'takeover':'acquire',request))) { if(request!==generation||state==='released')return record;state='blocked';error=t('Le contact lié est en cours de modification.');return record; }
           const dependency=kind==='lead' && Number(fresh.contactId)>0 ? await api.contact(Number(fresh.contactId)) : null;
           if (request!==generation || state==='released') return record;
           revisions={...fresh.revisions,...dependency?.revisions};
-          if (ids.some(id=>!Number.isInteger(Number(revisions[id])) || revisions[id]===null || revisions[id]===undefined)) throw Error('Version de la fiche indisponible. Rechargez avant de modifier.');
+          if (ids.some(id=>!Number.isInteger(Number(revisions[id])) || revisions[id]===null || revisions[id]===undefined)) throw Error(t('Version de la fiche indisponible. Rechargez avant de modifier.'));
           revisions=Object.fromEntries(ids.map(id=>[id,Number(revisions[id])]));
           if (dependency) {
             fresh.blacklisted=dependency.blacklisted;fresh.blacklistReason=dependency.blacklistReason;
@@ -153,7 +154,7 @@
           merge(fresh);state=conflicts.length?'conflict':'owned';
           return record;
         } catch (failure) {
-          if (request===generation && state!=='released') { state=failure.status===403?'forbidden':'offline';error=failure.message||'Chargement impossible.'; }
+          if (request===generation && state!=='released') { state=failure.status===403?'forbidden':'offline';error=failure.message||t('Chargement impossible.'); }
           return record;
         } finally {
           if (request===generation && state!=='released') { busy=false;emit(conflicts.length?'conflict':'ownership');void loadOptions(); }
@@ -175,7 +176,7 @@
           merge(fresh);emit('background');return true;
         }
         // A new relationship needs the normal lease acquisition path before editing.
-        if (!same(wantedIds(fresh),ids)) { state='stale';error='Le contact lié a changé. Réconciliez la fiche avant de modifier.';emit('ownership');return false; }
+        if (!same(wantedIds(fresh),ids)) { state='stale';error=t('Le contact lié a changé. Réconciliez la fiche avant de modifier.');emit('ownership');return false; }
         const nextRevisions={...fresh.revisions,...dependency?.revisions};
         if (ids.some(id=>!Number.isInteger(Number(nextRevisions[id])) || nextRevisions[id]==null)) return false;
         if (dependency) { fresh.blacklisted=dependency.blacklisted;fresh.blacklistReason=dependency.blacklistReason;if(fresh.editData){fresh.editData.blacklist=dependency.blacklisted;fresh.editData.blacklist_reason=dependency.blacklistReason;} }
@@ -190,34 +191,34 @@
       return refreshTask;
     }
     function validate(patch) {
-      if ((Object.hasOwn(patch,'blacklisted')||Object.hasOwn(patch,'blacklistReason')) && draft.blacklisted && !String(draft.blacklistReason||'').trim()) throw Error('Le motif est obligatoire pour enregistrer cette mise sur liste noire.');
+      if ((Object.hasOwn(patch,'blacklisted')||Object.hasOwn(patch,'blacklistReason')) && draft.blacklisted && !String(draft.blacklistReason||'').trim()) throw Error(t('Le motif est obligatoire pour enregistrer cette mise sur liste noire.'));
       if (kind==='lead' && record.pipeline==='group' && ['trip','date','editionId'].some(key=>Object.hasOwn(patch,key))) {
-        if (!draft.trip || !draft.date || !Number(draft.editionId)) throw Error('Choisissez un voyage et une date de départ.');
-        if (optionsLoading || optionsError) throw Error(optionsError||'Les départs sont encore en cours de chargement.');
-        if (!options.editions?.some(edition=>Number(edition.id)===Number(draft.editionId) && edition.date===draft.date)) throw Error('Le départ sélectionné est indisponible. Actualisez les départs.');
+        if (!draft.trip || !draft.date || !Number(draft.editionId)) throw Error(t('Choisissez un voyage et une date de départ.'));
+        if (optionsLoading || optionsError) throw Error(optionsError||t('Les départs sont encore en cours de chargement.'));
+        if (!options.editions?.some(edition=>Number(edition.id)===Number(draft.editionId) && edition.date===draft.date)) throw Error(t('Le départ sélectionné est indisponible. Actualisez les départs.'));
       }
       // Same rule as LeadPanelData::prepare, checked first so a refused save does not lock the record (#628).
       if (kind==='lead' && Object.hasOwn(patch,'additional') && ['date_start','date_end'].some(key=>Object.hasOwn(patch.additional||{},key))) {
         const start=String(draft.additional?.date_start||''),end=String(draft.additional?.date_end||'');
-        if (start && end && end<start) throw Error('La date de retour doit suivre la date de départ.');
+        if (start && end && end<start) throw Error(t('La date de retour doit suivre la date de départ.'));
       }
       if (kind==='lead' && record.pipeline==='activity' && ['activityId','date','option'].some(key=>Object.hasOwn(patch,key))) {
-        if (!Number(draft.activityId) || !/^\d{4}-\d{2}-\d{2}$/.test(String(draft.date||''))) throw Error('Choisissez une activité et une date.');
-        if (optionsLoading || optionsError) throw Error(optionsError||'Les options de l’activité sont encore en cours de chargement.');
+        if (!Number(draft.activityId) || !/^\d{4}-\d{2}-\d{2}$/.test(String(draft.date||''))) throw Error(t('Choisissez une activité et une date.'));
+        if (optionsLoading || optionsError) throw Error(optionsError||t('Les options de l’activité sont encore en cours de chargement.'));
         const kept=Number(draft.activityId)===Number(baseline.activityId) && draft.option===baseline.option;
-        if (options.activityOptions?.length && !kept && !options.activityOptions.some(choice=>choice.value===draft.option)) throw Error('Choisissez une option de cette activité.');
+        if (options.activityOptions?.length && !kept && !options.activityOptions.some(choice=>choice.value===draft.option)) throw Error(t('Choisissez une option de cette activité.'));
       }
       if (kind==='contact' && ['phone_national','phone_country_code'].some(key=>Object.hasOwn(patch,key))) {
-        if (!/^\+[1-9][0-9]{0,3}$/.test(draft.phone_country_code)) throw Error('Choisissez un indicatif téléphonique valide.');
+        if (!/^\+[1-9][0-9]{0,3}$/.test(draft.phone_country_code)) throw Error(t('Choisissez un indicatif téléphonique valide.'));
         const phone=String(draft.phone_national).replace(/[\s()-]+/g,'');
-        if (phone && !/^[0-9]{9,10}$/.test(phone)) throw Error('Saisissez un numéro de téléphone de 9 à 10 chiffres, sans indicatif.');
+        if (phone && !/^[0-9]{9,10}$/.test(phone)) throw Error(t('Saisissez un numéro de téléphone de 9 à 10 chiffres, sans indicatif.'));
       }
     }
     async function writableClaims() {
       const checked=await api.presence('poll',{token,ids,renew:ids});
       Object.values(checked.records||{}).forEach(accept);
       if (!valid() || ids.some(id=>Number(leases.get(id)?.record?.revision)!==revisions[id])) {
-        const conflict=Error('La fiche a changé depuis son ouverture. Actualisez-la avant d’enregistrer.');conflict.code='record_presence_conflict';throw conflict;
+        const conflict=Error(t('La fiche a changé depuis son ouverture. Actualisez-la avant d’enregistrer.'));conflict.code='record_presence_conflict';throw conflict;
       }
       return Object.fromEntries(ids.map(id=>[id,{token,revision:revisions[id]}]));
     }
@@ -229,7 +230,7 @@
     }
     function failedWrite(failure) {
       state=failure.saved||failure.uncertain?'uncertain':failure.code==='record_presence_conflict'?'stale':failure.status===403?'forbidden':'offline';
-      error=failure.message||'Enregistrement impossible. Votre brouillon est conservé.';emit('error');
+      error=failure.message||t('Enregistrement impossible. Votre brouillon est conservé.');emit('error');
     }
     function trackSave(task) {
       saveTask=task;task.then(()=>{if(saveTask===task)saveTask=null;},()=>{if(saveTask===task)saveTask=null;});return task;
@@ -237,14 +238,14 @@
     function save(selectedFields=null) {
       // A second section must not mistake another section's in-flight save for
       // its own success. Writes share a lease and remain serialized.
-      if (saveTask) return selectedFields?Promise.reject(Error('Un enregistrement est déjà en cours.')):saveTask;
+      if (saveTask) return selectedFields?Promise.reject(Error(t('Un enregistrement est déjà en cours.'))):saveTask;
       return trackSave((async()=>{
         const changes=changed(),scope=selectedFields?new Set(selectedFields):null;
-        if(scope&&[...scope].some(field=>!fields[kind].includes(field)))throw Error('Section non modifiable.');
+        if(scope&&[...scope].some(field=>!fields[kind].includes(field)))throw Error(t('Section non modifiable.'));
         const patch=Object.fromEntries(Object.entries(changes).filter(([field])=>!scope||scope.has(field)));
         const preserved=Object.fromEntries(Object.entries(changes).filter(([field])=>scope&&!scope.has(field)));
         if (!Object.keys(patch).length) return record;
-        if (session.readOnly) throw Error(error||'Reprenez la main et actualisez la fiche avant d’enregistrer.');
+        if (session.readOnly) throw Error(error||t('Reprenez la main et actualisez la fiche avant d’enregistrer.'));
         validate(patch);++readEpoch;busy=true;state='saving';error='';emit('ownership');
         try {
           const claims=await writableClaims();
@@ -258,9 +259,9 @@
     function setSeatBlock(active) {
       if (saveTask) return saveTask;
       return trackSave((async()=>{
-        if (kind!=='lead' || typeof api.setSeatBlock!=='function') throw Error('Action indisponible.');
-        if (session.readOnly) throw Error(error||'Reprenez la main avant de modifier la place.');
-        if (session.dirty()) throw Error('Enregistrez ou annulez vos modifications avant de modifier la place.');
+        if (kind!=='lead' || typeof api.setSeatBlock!=='function') throw Error(t('Action indisponible.'));
+        if (session.readOnly) throw Error(error||t('Reprenez la main avant de modifier la place.'));
+        if (session.dirty()) throw Error(t('Enregistrez ou annulez vos modifications avant de modifier la place.'));
         ++readEpoch;busy=true;state='saving';error='';emit('ownership');
         try {
           const claims=await writableClaims();
@@ -270,10 +271,10 @@
       })());
     }
     function runAction(action,{refresh=true,ids:relatedIds=[]}={}) {
-      if (saveTask) return Promise.reject(Error('Une action est déjà en cours.'));
+      if (saveTask) return Promise.reject(Error(t('Une action est déjà en cours.')));
       return trackSave((async()=>{
-        if (session.readOnly) throw Error(error||'Reprenez la main avant de modifier cette fiche.');
-        if (session.dirty()) throw Error('Enregistrez ou annulez vos modifications avant cette action.');
+        if (session.readOnly) throw Error(error||t('Reprenez la main avant de modifier cette fiche.'));
+        if (session.dirty()) throw Error(t('Enregistrez ou annulez vos modifications avant cette action.'));
         ++readEpoch;busy=true;state='saving';error='';emit('ownership');
         let written=false;
         const extraIds=[...new Set(relatedIds.map(Number))].filter(id=>!ids.includes(id)).sort((a,b)=>a-b),temporary=[];
@@ -282,14 +283,14 @@
           // A team move/featured change can affect other editions. Reuse the shared
           // lease token without revoking leases held by another open workspace.
           for(const id of extraIds){
-            if(!Number.isSafeInteger(id)||id<=0)throw Error('Édition liée invalide.');
+            if(!Number.isSafeInteger(id)||id<=0)throw Error(t('Édition liée invalide.'));
             const existing=leases.get(id);
-            if([...(existing?.refs||[])].some(other=>other!==session&&(other.dirty()||other.busy||other.readOnly)))throw Error('Réconciliez les modifications de l’édition liée avant de poursuivre.');
+            if([...(existing?.refs||[])].some(other=>other!==session&&(other.dirty()||other.busy||other.readOnly)))throw Error(t('Réconciliez les modifications de l’édition liée avant de poursuivre.'));
             remember(id,session);temporary.push(id);
             if(!owned(id)){const acquired=await leaseRequest(api,'acquire',id);accept(acquired.record);}
-            if(!owned(id))throw Error('Une édition liée est en cours de modification par un autre utilisateur.');
+            if(!owned(id))throw Error(t('Une édition liée est en cours de modification par un autre utilisateur.'));
             const fresh=await api.edition(id),revision=Number(fresh.revisions?.[id]);
-            if(!Number.isInteger(revision)||fresh.revisions?.[id]==null)throw Error('Version de l’édition liée indisponible.');
+            if(!Number.isInteger(revision)||fresh.revisions?.[id]==null)throw Error(t('Version de l’édition liée indisponible.'));
             claims[id]={token,revision};
           }
           const result=await action(claims);written=true;
@@ -304,7 +305,7 @@
           } else state='owned';
           return result;
         } catch (failure) {
-          if (written) { failure.saved=true;failure.message='Action enregistrée. Actualisez la fiche avant de poursuivre.'; }
+          if (written) { failure.saved=true;failure.message=t('Action enregistrée. Actualisez la fiche avant de poursuivre.'); }
           // A refused module write (422, nothing written) keeps the record editable: the module shows the message (#645).
           if (!written&&failure.status===422&&!failure.saved&&!failure.uncertain) { state='owned';error=''; }
           else failedWrite(failure);
@@ -317,8 +318,8 @@
       dirty:(scope=null)=>Object.keys(changed()).some(field=>!scope||scope.includes(field)),load,refresh,save,saveFields:scope=>save(scope),setSeatBlock,runAction,takeover:()=>load({takeover:true}),loadOptions,onHeartbeat:()=>onHeartbeat(session),
       set(field,value) {
         if (field==='includeUnavailable') { includeUnavailable=!!value;return loadOptions(); }
-        if (!fields[kind].includes(field)) throw Error('Champ non modifiable.');
-        if (session.readOnly) throw Error(error||'Cette fiche est en lecture seule.');
+        if (!fields[kind].includes(field)) throw Error(t('Champ non modifiable.'));
+        if (session.readOnly) throw Error(error||t('Cette fiche est en lecture seule.'));
         if (same(draft[field],value)) return;
         draft[field]=copy(value);error='';
         if (kind==='lead' && field==='trip') { draft.date='';draft.editionId=null;draft.departure='';options={...options,editions:[],departures:[]};emit('field');return loadOptions(); }
@@ -326,10 +327,10 @@
         if (kind==='lead' && field==='date' && record.pipeline==='group') draft.editionId=options.editions?.find(edition=>edition.date===value)?.id || (value===baseline.date && draft.trip===baseline.trip ? baseline.editionId : null);
         emit('field');
       },
-      cancel() { if(busy)throw Error('Attendez la fin du chargement.');draft={...copy(record),...copy(baseline)};conflicts=[];error='';if(valid()&&state==='conflict')state='owned';emit('cancel');void loadOptions(); },
+      cancel() { if(busy)throw Error(t('Attendez la fin du chargement.'));draft={...copy(record),...copy(baseline)};conflicts=[];error='';if(valid()&&state==='conflict')state='owned';emit('cancel');void loadOptions(); },
       cancelFields(scope) {
-        if(busy)throw Error('Attendez la fin du chargement.');
-        if(scope.some(field=>!fields[kind].includes(field)))throw Error('Section non modifiable.');
+        if(busy)throw Error(t('Attendez la fin du chargement.'));
+        if(scope.some(field=>!fields[kind].includes(field)))throw Error(t('Section non modifiable.'));
         for(const field of scope)draft[field]=copy(baseline[field]);
         conflicts=conflicts.filter(item=>!scope.includes(item.field));
         if(!conflicts.length&&valid()&&state==='conflict'){state='owned';error='';}
@@ -337,7 +338,7 @@
       },
       resolve(field,choice) { const conflict=conflicts.find(item=>item.field===field);if(!conflict||!['local','server'].includes(choice))return;draft[field]=copy(conflict[choice]);conflicts=conflicts.filter(item=>item.field!==field);if(!conflicts.length&&valid())state='owned';emit('conflict'); },
       checkOwnership,
-      connectionError(failure) { if(busy||['released','forbidden','uncertain'].includes(state))return;state='offline';error=failure.message||'Connexion interrompue. Votre brouillon est conservé.';emit('error'); },
+      connectionError(failure) { if(busy||['released','forbidden','uncertain'].includes(state))return;state='offline';error=failure.message||t('Connexion interrompue. Votre brouillon est conservé.');emit('error'); },
       async release({keepalive=false}={}) { if(saveTask){if(keepalive)return;await saveTask.catch(()=>{});}++generation;++optionGeneration;optionController?.abort();state='released';busy=false;sessions.delete(session);await Promise.all(ids.map(id=>forget(id,session,keepalive)));if(!sessions.size&&!watchers.size){clearInterval(timer);timer=null;} }
     };
     sessions.add(session);schedule();return session;

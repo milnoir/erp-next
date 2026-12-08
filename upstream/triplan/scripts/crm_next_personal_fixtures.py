@@ -51,6 +51,12 @@ def handle_personal(params, stores):
             if operation == 'edition':
                 return deepcopy(row)
             return {'rows': [{'id': 920001, 'first_name': 'Amina', 'last_name': 'Exemple', 'phone': '+212600000002', 'email': 'amina@example.test', 'status': 'Confirmé', 'payment_status': 'Payé', 'departure': 'Rabat', 'dispatching_text': 'Autocar exemple', 'single_status': 'Non demandée', 'client_note': 'Voyageur fictif.', 'custom_options': []}]}
+        if operation == 'locale':
+            # Interface language (#1047): the preview offers the locales that have dictionaries.
+            if params.get('locale') not in stores['preview_locales']():
+                raise error('Langue indisponible.', 422)
+            stores['LOCALE_CHOICE']['value'] = params['locale']
+            return {'locale': params['locale']}
         if operation == 'password':
             raise error('Démonstration locale : aucun mot de passe réel n’est modifié.', 422)
     if action in ('crm_profile_request', 'crm_profile_cancel', 'crm_profile_confirm_phone'):

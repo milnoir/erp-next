@@ -24,7 +24,9 @@
     const stampOf = value => JSON.stringify(value?.revisions?.[value?.id] ?? null);
     let seen = stampOf(initial);
     host.classList.add('edition-cash', 'edition-bilan');
-    host.innerHTML = '<div class="card-heading"><h3 id="edition-bilan-'+id()+'" tabindex="-1">Bilan terrain</h3></div><div data-ebl-body></div><p class="edition-expenses-feedback" data-ebl-feedback role="status" aria-live="polite" hidden></p>';
+    // « Mode terrain » (#1056) opens this trip as the accompagnateur sees it; the field API decides what may be changed.
+    const terrain = String(window.TriplanNextConfig?.baseUrl || '/CRM/')+'terrain?edition_id='+id();
+    host.innerHTML = '<div class="card-heading"><h3 id="edition-bilan-'+id()+'" tabindex="-1">Bilan terrain</h3><a class="button compact" href="'+esc(terrain)+'">'+icon('person-hiking')+' Mode terrain</a></div><div data-ebl-body></div><p class="edition-expenses-feedback" data-ebl-feedback role="status" aria-live="polite" hidden></p>';
     host.setAttribute('aria-labelledby', 'edition-bilan-'+id());
     host.hidden = !available(record);
     const body = host.querySelector('[data-ebl-body]'), feedback = host.querySelector('[data-ebl-feedback]');
@@ -61,10 +63,15 @@
         : '';
       const shown = showAll ? owing : owing.slice(0, SHOWN);
       const clients = owing.length
-        ? '<h4 class="edition-cash-title">Clients qui doivent encore <span class="count">'+owing.length+'</span></h4><ul class="edition-cash-owing" id="edition-bilan-owing-'+id()+'">'+shown.map(row => '<li><span>'+esc(row.nom)+'</span><b class="edition-cash-amount">'+esc(money(row.reste_du))+'</b></li>').join('')+'</ul>'
+        ? '<h4 class="edition-cash-title">Clients qui doivent encore <span class="count">'+owing.length+'</span></h4><ul class="edition-cash-owing" id="edition-bilan-owing-'+id()+'">'+shown.map(row => '<li><span>'+esc(row.nom)+(row.etat === 'abandon' ? ' <span class="badge neutral">Abandon</span>' : '')+'</span><b class="edition-cash-amount">'+esc(money(row.reste_du))+'</b></li>').join('')+'</ul>'
           +(owing.length > SHOWN ? '<button type="button" class="text-button" data-ebl-action="more" aria-expanded="'+showAll+'" aria-controls="edition-bilan-owing-'+id()+'">'+(showAll ? 'Réduire' : 'Voir les '+owing.length+' clients')+'</button>' : '')
         : '';
-      return head+facts+byKind+clients+decision();
+      // What the accompagnateur confirmed per provider at the closure, and their comment (#1063).
+      const confirmed = (data.confirmations || []).length
+        ? '<h4 class="edition-cash-title">Payé aux prestataires sur place</h4><ul class="edition-cash-owing">'+data.confirmations.map(row => '<li><span>'+esc(row.nom)+(row.commentaire ? '<small class="edition-bilan-note">'+esc(row.commentaire)+'</small>' : '')+'</span><span class="edition-cash-amount">'+esc(money(row.montant))+'</span></li>').join('')+'</ul>'
+        : '';
+      const comment = data.commentaire ? '<h4 class="edition-cash-title">Commentaire de l’accompagnateur</h4><p class="edition-bilan-comment">'+esc(data.commentaire)+'</p>' : '';
+      return head+facts+byKind+clients+confirmed+comment+decision();
     }
     function render(focus='') {
       const active = focus || (host.contains(document.activeElement) && document.activeElement.dataset.eblAction ? '[data-ebl-action="'+document.activeElement.dataset.eblAction+'"]' : '');

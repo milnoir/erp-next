@@ -1,8 +1,9 @@
 /* Only explicit section choices are account preferences; drafts and fullscreen stay local. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   let account=null,values={},pending=new Map(),timer=null,inflight=null,generation=0,abort=null,notified=false;
-  const notice=()=>{if(!notified){notified=true;document.dispatchEvent(new CustomEvent('prototype:notice',{detail:'Préférence non enregistrée. Votre affichage est conservé pour cette session.'}));}};
+  const notice=()=>{if(!notified){notified=true;document.dispatchEvent(new CustomEvent('prototype:notice',{detail:t('Préférence non enregistrée. Votre affichage est conservé pour cette session.')}));}};
   function current(){
     const config=window.TriplanNextConfig||{},id=Number(config.user?.id)||0;
     if(id!==account){

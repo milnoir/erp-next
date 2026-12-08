@@ -1,0 +1,104 @@
+/* « Doublons clients » (client-duplicates-page.js, #638). Full width; the comparison reuses the contact
+   record's merge builder (contact-extras.css). Layout follows the page width, not the viewport (U09). */
+/* The page is its own scroll owner, like the other full-width pages (U12). */
+.dry-page { container:dry / inline-size; display:flex; flex-direction:column; gap:var(--workspace-gap,12px); min-width:0; min-height:0; height:100%; overflow:auto; scrollbar-width:thin; padding-bottom:12px; }
+.dry-page > * { flex:none; }
+.dry-toolbar { display:flex; align-items:center; gap:8px; }
+.dry-pane { display:flex; flex-direction:column; gap:var(--workspace-gap,12px); min-width:0; }
+.dry-settings,.dry-history-filters { display:flex; flex-direction:column; gap:10px; }
+.dry-settings-row { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; }
+.dry-distance { width:220px; }
+.dry-switch { display:inline-flex; align-items:center; gap:8px; min-height:36px; font-size:var(--type-ui); font-weight:600; cursor:pointer; }
+.dry-settings-row .button { margin-left:auto; }
+.dry-history-filters .dry-search { flex:1 1 240px; }
+.dry-history-filters .field-hint { margin:0; }
+.dry-help summary { width:max-content; color:var(--accent-ink); font-size:var(--type-meta); font-weight:600; cursor:pointer; }
+.dry-help p { margin:8px 0 0; max-width:72ch; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.dry-message { margin:0; color:var(--muted); font-size:var(--type-ui); }
+.dry-message[data-tone="error"] { color:var(--danger); }
+.dry-muted { color:var(--muted); font-size:var(--type-meta); }
+.dry-error { margin:0; color:var(--danger); font-size:var(--type-meta); }
+
+.dry-results-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
+.dry-summary { margin:0; color:var(--muted); font-size:var(--type-meta); }
+.dry-filters { display:flex; flex-wrap:wrap; gap:8px; }
+.dry-filters .dry-search { width:260px; }
+.dry-filters .dry-level-filter { width:180px; }
+.dry-groups,.dry-history { display:flex; flex-direction:column; gap:8px; margin:0; padding:0; list-style:none; }
+.dry-group,.dry-event { padding:12px 14px; border:1px solid transparent; border-radius:var(--radius); background:var(--surface); min-width:0; }
+.dry-group.is-reviewing { border-color:var(--accent-ink); }
+.dry-skeleton { display:flex; flex-direction:column; gap:8px; margin-bottom:8px; }
+.dry-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:start; gap:12px 16px; }
+.dry-contact,.dry-candidate,.dry-event-contact,.dry-event-when,.dry-event-action { display:flex; flex-direction:column; gap:2px; min-width:0; font-size:var(--type-meta); overflow-wrap:anywhere; }
+.dry-contact strong,.dry-event-contact strong { color:var(--text); font-size:13px; }
+.dry-contact > span,.dry-event-contact > span { color:var(--muted); }
+.dry-candidate { gap:6px; }
+.dry-role { color:var(--muted); font-size:11px; font-weight:700; }
+.dry-picker { max-width:360px; }
+.dry-flag { align-self:flex-start; padding:2px 6px; border-radius:5px; background:var(--warning-surface); color:var(--warning); font-size:11px; font-style:normal; font-weight:600; }
+.dry-lock { align-self:flex-start; margin-top:2px; padding:2px 6px; border-radius:5px; background:var(--warning-surface); color:var(--warning); font-size:11px; font-weight:600; }
+.dry-lock[data-mine="true"] { background:var(--accent-soft); color:var(--accent-ink); }
+.dry-reason { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0; color:var(--muted); font-size:var(--type-meta); }
+.dry-level { flex:none; padding:2px 7px; border-radius:5px; background:var(--field); color:var(--muted); font-size:11px; font-weight:700; white-space:nowrap; }
+.dry-level:is([data-level="high"],[data-level="merge"]) { background:var(--accent-soft); color:var(--accent-ink); }
+.dry-level[data-level="medium"] { background:var(--warning-surface); color:var(--warning); }
+.dry-group-actions { display:flex; justify-content:flex-end; }
+.dry-bookings { margin-top:2px; }
+.dry-bookings summary { width:max-content; color:var(--accent-ink); font-size:var(--type-meta); font-weight:600; cursor:pointer; }
+.dry-bookings-body { padding:6px 0 0; }
+.dry-bookings-body ul { display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none; }
+.dry-bookings-body li { display:flex; flex-direction:column; }
+.dry-bookings-body li span { color:var(--muted); }
+.dry-bookings-body p { margin:0; }
+.dry-pager { display:flex; align-items:center; justify-content:center; gap:8px; color:var(--muted); font-size:var(--type-meta); }
+
+.dry-review:not([hidden]) { display:block; margin-top:12px; }
+.dry-review-box { gap:12px; }
+.dry-decision { align-self:flex-start; }
+.dry-consequence { margin:0; font-size:var(--type-ui); line-height:1.45; }
+.dry-ownership { display:flex; flex-direction:column; gap:8px; padding:10px; border-radius:var(--control-radius); background:var(--surface); }
+.dry-ownership .field { max-width:360px; }
+.dry-ownership .field-hint { margin:0; }
+.dry-check { display:inline-flex; align-items:center; gap:8px; font-size:var(--type-ui); font-weight:600; cursor:pointer; }
+.dry-attributes:not([hidden]) { display:flex; flex-direction:column; gap:10px; }
+.dry-attributes-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.dry-attributes-head .field-hint { margin:0; }
+.dry-identical summary { width:max-content; color:var(--accent-ink); font-size:var(--type-meta); font-weight:600; cursor:pointer; }
+.dry-identical[open] { display:flex; flex-direction:column; gap:10px; }
+.dry-identical[open] summary { margin-bottom:0; }
+.dry-review .merge-side .dry-bookings summary { font-size:11px; }
+
+.dry-event-head { display:grid; grid-template-columns:minmax(120px,.8fr) minmax(110px,.7fr) minmax(0,1fr) minmax(0,1fr) auto; align-items:start; gap:10px 16px; }
+.dry-event-action { align-items:flex-start; }
+.dry-event-actions { display:flex; flex-direction:column; align-items:flex-end; gap:6px; max-width:240px; text-align:right; }
+.dry-restored { display:flex; flex-direction:column; align-items:flex-end; font-size:var(--type-meta); }
+.dry-event-details:not([hidden]) { display:flex; flex-direction:column; gap:8px; margin-top:12px; padding-top:12px; border-top:1px solid var(--border); animation:dry-open .18s ease-out; }
+.dry-event-details .field-hint { margin:0; }
+.dry-snapshots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.dry-snapshot { min-width:0; padding:10px 12px; border-radius:var(--control-radius); background:var(--field); }
+.dry-snapshot h4 { margin:0 0 8px; font-size:13px; overflow-wrap:anywhere; }
+.dry-snapshot dl { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:6px 12px; margin:0; }
+.dry-snapshot dl > div { min-width:0; }
+.dry-snapshot dt { color:var(--muted); font-size:11px; font-weight:600; }
+.dry-snapshot dd { margin:0; font-size:var(--type-meta); overflow-wrap:anywhere; white-space:pre-line; }
+.dry-snapshot .is-chosen dd { color:var(--accent-ink); font-weight:600; }
+.dry-snapshot dd small { display:block; font-weight:400; }
+@keyframes dry-open { from { opacity:0; transform:translateY(-4px); } }
+
+@container dry (max-width:900px) {
+  .dry-event-head { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .dry-event-actions { grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; align-items:center; max-width:none; text-align:left; }
+  .dry-restored { align-items:flex-start; }
+}
+@container dry (max-width:640px) {
+  .dry-pair,.dry-snapshots,.dry-page .merge-summary,.dry-page .merge-choices { grid-template-columns:minmax(0,1fr); }
+  .dry-group-actions,.dry-group-actions .button { width:100%; }
+  .dry-settings-row .button,.dry-distance,.dry-filters,.dry-filters .dry-search,.dry-filters .dry-level-filter { width:100%; margin-left:0; }
+  .dry-event-head { grid-template-columns:minmax(0,1fr); }
+}
+@media (pointer:coarse) {
+  .dry-page :is(.button,.icon-button,select,input[type="search"],.merge-option,.dry-switch,.dry-check,.crm-segments [data-segment-value]) { min-height:44px; }
+  .dry-page :is(.dry-help,.dry-bookings,.dry-identical) summary { display:flex; align-items:center; min-height:44px; }
+  .dry-page .icon-button { min-width:44px; }
+}
+@media (prefers-reduced-motion:reduce) { .dry-event-details:not([hidden]) { animation:none; } }

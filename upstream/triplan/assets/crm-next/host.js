@@ -8,6 +8,7 @@
    stylesheet/script loading through assets.js. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const kinds = new Map(), pages = new Map();
   let fallback = null, toastTimer, returnFocus;
   const $ = selector => document.querySelector(selector);
@@ -66,7 +67,7 @@
       });
     },
     async confirmDiscard(callback) {
-      if (await window.CrmConfirm.open({title: 'Modifications non enregistrées', message: 'Fermer sans enregistrer les modifications ?', cancelLabel: 'Continuer la modification', confirmLabel: 'Fermer sans enregistrer', danger: true})) callback();
+      if (await window.CrmConfirm.open({title: t('Modifications non enregistrées'), message: t('Fermer sans enregistrer les modifications ?'), cancelLabel: t('Continuer la modification'), confirmLabel: t('Fermer sans enregistrer'), danger: true})) callback();
     },
     confirm: (title, message) => window.CrmConfirm.open(title, message),
     safeHref(value, base) {
@@ -78,7 +79,7 @@
       }
     },
     // A loader with its own cache: each script loads once; a failed load can be retried.
-    scriptLoader({error = 'Module indisponible. Réessayez.'} = {}) {
+    scriptLoader({error = t('Module indisponible. Réessayez.')} = {}) {
       const scripts = new Map();
       return name => {
         if (scripts.has(name)) return scripts.get(name);

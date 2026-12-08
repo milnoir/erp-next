@@ -39,7 +39,25 @@
     "assets/crm-next/**",
     "scripts/preview-crm-next.py",
     "scripts/crm_next_*_fixtures.py",
-    "assets/data/menu-icons.json"
+    "assets/data/menu-icons.json",
+    "includes/CrmNext/**",
+    "includes/CrmNextApp/**",
+    "docs/crm-next-core.md",
+    "docs/crm-next-protocol.md",
+    "scripts/build-crm-next.py",
+    "scripts/check-crm-next-php.js",
+    "jest.config.js",
+    "tests/jest/setup.js",
+    "tests/jest/helpers/**",
+    "tests/jest/fixtures/**",
+    "tests/jest/crm-next-core.test.js",
+    "tests/jest/crm-next-i18n.test.js",
+    "tests/jest/crm-next-php-core.test.js",
+    "tests/python/test_crm_next_preview.py",
+    "phpunit.xml",
+    "tests/phpunit/bootstrap.php",
+    "tests/phpunit/core-namespace-stubs.php",
+    "tests/browser/crm-next-golden/*"
   ],
   "rules": {
     "skill": [

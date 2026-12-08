@@ -1,11 +1,14 @@
 {
   "description": "CRM Next shared core (#1017). Core files and generic modules may be copied byte for byte into another CRM Next application (ERP Next). Every bundle file not listed here belongs to Triplan. Core files never reference a global defined by a module or a Triplan file, nor load one by file name; a module may use the core, its own files and the modules listed in its uses. Checked by scripts/build-crm-next.py --check and tests/jest/crm-next-core.test.js. See docs/crm-next-core.md.",
   "core": [
+    "i18n.js",
+    "i18n/en/core.js",
     "hooks.js",
     "transport.js",
     "host.js",
     "assets.js",
     "format.js",
+    "holidays.js",
     "shell.js",
     "layout.js",
     "menu-nav.js",
@@ -83,6 +86,7 @@
         "vendor/mention-cards.js",
         "rich-editor.js",
         "live-rich-editor.js",
+        "i18n/en/rich-editor.js",
         "assets/tinymce/"
       ],
       "uses": [
@@ -94,14 +98,16 @@
         "media-library.js",
         "media-library.css",
         "media-crop.js",
-        "media-crop.css"
+        "media-crop.css",
+        "i18n/en/media.js"
       ],
       "uses": []
     },
     "comments": {
       "files": [
         "comments.js",
-        "comments.css"
+        "comments.css",
+        "i18n/en/comments.js"
       ],
       "uses": [
         "rich-editor"
@@ -116,11 +122,13 @@
         "task-create.js",
         "tasks.js",
         "tasks.css",
+        "i18n/en/tasks.js",
         "task-types.js",
         "task-type-editor.js",
         "task-types-page.js",
         "vendor/task-fields.js",
-        "vendor/task-titles.js"
+        "vendor/task-titles.js",
+        "i18n/en/task-types.js"
       ],
       "uses": [
         "comments",
@@ -135,7 +143,8 @@
         "users.css",
         "user-phone.js",
         "user-phone.css",
-        "profile-avatar.js"
+        "profile-avatar.js",
+        "i18n/en/users.js"
       ],
       "uses": []
     },
@@ -143,7 +152,8 @@
       "files": [
         "menu-data.js",
         "menu-editor.js",
-        "menu-editor.css"
+        "menu-editor.css",
+        "i18n/en/menus.js"
       ],
       "uses": []
     },
@@ -151,6 +161,7 @@
       "files": [
         "personal-pages.js",
         "personal-pages.css",
+        "i18n/en/personal-pages.js",
         "assets/fullcalendar/"
       ],
       "uses": [
@@ -166,7 +177,14 @@
         "dashboard-motion.js",
         "vendor/dashboard-layout.js",
         "vendor/dashboard-motion.js",
-        "vendor/chartjs.min.js"
+        "vendor/chartjs.min.js",
+        "i18n/en/dashboards.js"
+      ],
+      "uses": []
+    },
+    "holidays-morocco": {
+      "files": [
+        "holidays/morocco.js"
       ],
       "uses": []
     }
@@ -178,6 +196,7 @@
     "description": "Ratchet: Triplan words still inside each core file (third-party libraries excluded). A count may only go down; lower it here when it does.",
     "pattern": "lead|edition|destination|activit|evaluation|provider|prestataire|payment|paiement|loyalty|coupon|wishlist|whatsapp|trip(?!lan)|voyage|seat|traveler|booking|terrain|youvip",
     "counts": {
+      "i18n.js": 0,
       "hooks.js": 0,
       "transport.js": 0,
       "host.js": 0,
@@ -194,7 +213,7 @@
       "ui.js": 30,
       "records.js": 0,
       "record-actions.js": 7,
-      "controls.js": 24,
+      "controls.js": 21,
       "calendar.js": 0,
       "segments.js": 0,
       "confirmation.js": 0,
@@ -229,7 +248,8 @@
       "vendor/export-formats.js": 1,
       "vendor/export-worker.js": 0,
       "vendor/date-range-presets.js": 0,
-      "vendor/table-range-filters.js": 9
+      "vendor/table-range-filters.js": 9,
+      "holidays.js": 10
     }
   }
 }

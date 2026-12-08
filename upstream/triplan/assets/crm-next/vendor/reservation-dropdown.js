@@ -1,6 +1,7 @@
 /* The same searchable radio dropdown binds saved lead panels and creation forms. */
 (() => {
   'use strict';
+  const {t,tn}=window.CrmNextI18n;
   let serial = 0;
   const normalize = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr');
   function mount(host, options) {
@@ -25,7 +26,7 @@
     let version = 0, timer, controller, detachedObserver, disposed = false, rows = [], page = 1, opened = false;
     const listeners = new AbortController();
     const listen = (node, type, fn, extra = {}) => node.addEventListener(type, fn, { ...extra, signal: listeners.signal });
-    search.setAttribute('aria-label', 'Filtrer : ' + options.label);
+    search.setAttribute('aria-label', t('Filtrer : {label}',{label:options.label}));
     search.removeAttribute('onfocus'); search.removeAttribute('onfocusout');
     toggle.setAttribute('aria-label', options.label);
     toggle.setAttribute('aria-expanded', 'false');
@@ -55,7 +56,7 @@
       decorate(row,toggle);
       const text=document.createElement('span');
       text.textContent=options.multiple
-        ? (chosen.length ? (options.selectionLabel?.(chosen) || (chosen.length===1 ? chosen[0].label : chosen.length+' sélectionnés')) : options.placeholder || options.label)
+        ? (chosen.length ? (options.selectionLabel?.(chosen) || (chosen.length===1 ? chosen[0].label : tn(chosen.length,'{count} sélectionné','{count} sélectionnés'))) : options.placeholder || options.label)
         : row?.label || options.selectedLabel || selected || options.placeholder || options.label;
       toggle.append(text);
     }
@@ -114,7 +115,7 @@
         });
         check.append(input, label); li.append(check); list.append(li);
       });
-      if (!choices.some(row => options.load || normalize(row.label+' '+(row.description||'')).includes(term))) message('Aucun résultat.');
+      if (!choices.some(row => options.load || normalize(row.label+' '+(row.description||'')).includes(term))) message(t('Aucun résultat.'));
       if (options.emptyHint) message(options.emptyHint).classList.add('lp-custom-options-empty');
       options.onRender?.({menu,list,viewport});list.scrollTop=scroll;
       if(focused!==null&&!list.inert){const replacement=[...list.querySelectorAll('input:not(:disabled)')].find(input=>input.value===focused&&!input.closest('[hidden]'));replacement?.focus({preventScroll:true});}
@@ -126,17 +127,17 @@
       controller?.abort(); controller = new AbortController(); const current = ++version;
       if (!append) { rows = []; clear(); }
       menu.querySelectorAll('.crm-reservation-status,.crm-reservation-more').forEach(node => node.remove());
-      const status = message('Chargement…');
+      const status = message(t('Chargement…'));
       try {
         const result = await options.load(search.value, page, controller.signal);
         if (disposed || current !== version || !host.isConnected) return;
         rows = [...new Map((append ? [...rows, ...result.items] : result.items).map(row=>[valueOf(row),row])).values()];
         paint();
-        if (result.more) action('Afficher plus', () => { page++; load(true); });
+        if (result.more) action(t('Afficher plus'), () => { page++; load(true); });
         position();
       } catch (error) {
         if (disposed || current !== version || error.name === 'AbortError') return;
-        status.textContent = error.message; action('Réessayer', () => load(append)); position();
+        status.textContent = error.message; action(t('Réessayer'), () => load(append)); position();
       }
     }
     function open() {
@@ -178,7 +179,7 @@
     }, { capture: managed });
     listen(search, 'input', () => {
       if (!options.load) { paint(); return; }
-      clearTimeout(timer); controller?.abort(); version++; page = 1; rows = []; clear(); message('Recherche…');
+      clearTimeout(timer); controller?.abort(); version++; page = 1; rows = []; clear(); message(t('Recherche…'));
       timer = setTimeout(() => load(), 250);
     });
     toggle.setAttribute('aria-disabled', String(!!options.disabled));
@@ -203,7 +204,7 @@
   }
   function create(host, options) {
     host.classList.add('dropdown');
-    host.innerHTML = '<button type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown">Choisir</button><ul class="dropdown-menu"><li class="search-li"><div class="form-check search-container"><input type="search" class="form-control" placeholder="Filtrer" autocomplete="off"></div></li></ul>';
+    host.innerHTML = '<button type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown">'+t('Choisir')+'</button><ul class="dropdown-menu"><li class="search-li"><div class="form-check search-container"><input type="search" class="form-control" placeholder="'+t('Filtrer')+'" autocomplete="off"></div></li></ul>';
     return mount(host, options);
   }
   window.TriplanReservationDropdown = { mount, create };
@@ -225,7 +226,7 @@
         button = document.createElement('button');
         button.type = 'button'; button.className = 'crm-edition-scope-switch';
         button.dataset.leadEditionFilter = ''; button.setAttribute('role', 'switch');
-        button.innerHTML = '<span class="crm-edition-scope-switch__track" aria-hidden="true"></span><span>Inclure les départs passés ou indisponibles</span>';
+        button.innerHTML = '<span class="crm-edition-scope-switch__track" aria-hidden="true"></span><span>'+t('Inclure les départs passés ou indisponibles')+'</span>';
         host.querySelector('.search-li')?.append(button);
         host.querySelector('.dropdown-toggle')?.setAttribute('data-bs-auto-close', 'outside');
       }
@@ -252,13 +253,13 @@
       });
       const result = await response.json();
       if (request.signal.aborted || root.__editionScope !== scope || scope.requests[kind] !== request || !root.isConnected) return;
-      if (!result.success) throw new Error(result.data?.message || 'Chargement impossible.');
+      if (!result.success) throw new Error(result.data?.message || t('Chargement impossible.'));
       render(result.data);
     } catch (error) {
       if (request.signal.aborted || root.__editionScope !== scope || scope.requests[kind] !== request) return;
       const notice = document.createElement('div');
       notice.className = 'crm-reservation-status crm-edition-scope-error'; notice.setAttribute('role', 'status');
-      notice.textContent = 'Chargement impossible. Réessayez avec le sélecteur.';
+      notice.textContent = t('Chargement impossible. Réessayez avec le sélecteur.');
       host?.querySelector('.search-li')?.append(notice);
     } finally {
       if (root.__editionScope === scope && scope.requests[kind] === request) host?.removeAttribute('aria-busy');

@@ -1,6 +1,7 @@
 /* CSS owns fluid sizing; shared position-only FLIP connects card and field reflow. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const definitions = {
     lead: [
       ['reservation','.lead-details > .detail-column:first-child > .card:first-child'],
@@ -22,7 +23,7 @@
     user: ['identity','access','security'].map(name=>[name,`.user-details > [data-user-block="${name}"]`]),
     role: ['identity','team','access','menu','actions'].map(name=>[name,`.user-details > [data-user-block="${name}"]`]),
     evaluation: ['context','scores','answers','comments'].map(name=>[name,`.evaluation-details > [data-evaluation-block="${name}"]`]),
-    destination: ['identity','offer','classification','logistics','content','program','lists','faq','providers','editions','form']
+    destination: ['identity','offer','classification','logistics','content','program','lists','faq','providers','field','editions','form']
       .map(name=>[name,`.destination-details > [data-destination-block="${name}"]`]),
     activity: ['identity','offer','options','content','program','faq','seo','providers']
       .map(name=>[name,`.activity-details > [data-activity-block="${name}"]`]),
@@ -101,7 +102,7 @@
         if(block.native&&block.surface.open!==open)block.surface.open=open;
         block.trigger.disabled=!collapsible;
         block.trigger.setAttribute('aria-expanded',String(open));
-        block.expand.setAttribute('aria-label',(full?'Réduire':'Agrandir')+' le bloc '+block.title);
+        block.expand.setAttribute('aria-label',full?t('Réduire le bloc {title}',{title:block.title}):t('Agrandir le bloc {title}',{title:block.title}));
         block.expand.title=block.expand.getAttribute('aria-label');block.expand.setAttribute('aria-pressed',String(full));
         block.expand.firstElementChild.className='fa-solid fa-'+(full?'compress':'expand');
       }

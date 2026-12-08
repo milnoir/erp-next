@@ -6,8 +6,15 @@ from copy import deepcopy
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 
-ROOT = Path(__file__).resolve().parents[1]
+
+def t(text, values=None, context=''):
+    """CrmNextLocale::t(): the preview swaps in the served language (#1047); alone, the French source text."""
+    return re.sub(r'\{(\w+)\}', lambda match: str(values[match[1]]) if match[1] in values else match[0], text) if values else text
+
+
+ROOT =Path(__file__).resolve().parents[1]
 ADMIN = 'legacy-administrator'
 
 
@@ -47,11 +54,21 @@ def catalogue():
         ('Accueil', '/CRM/home'), ('Leads', '/CRM/leads'), ('Leads activités', '/CRM/leads?tab=activities'),
         ('Contacts B2C', '/CRM/crm-contacts?segment=particulier'), ('Éditions', '/CRM/editions'),
         ('Destinations', '/CRM/destination'), ('Utilisateurs', '/CRM/users'), ('Tâches', '/CRM/tasks')]]
-    actions = [{'value': 'create', 'label': 'Ouvrir le menu de création', 'icon': 'fa-solid fa-plus'},
-               {'value': 'create:lead', 'label': 'Créer : Lead', 'icon': 'fa-solid fa-user-plus'},
-               {'value': 'toggle-nav', 'label': 'Ouvrir / réduire le menu', 'icon': 'fa-solid fa-bars'},
-               {'value': 'logout', 'label': 'Se déconnecter', 'icon': 'fa-solid fa-right-from-bracket'}]
+    actions = [{'value': 'create', 'label': t('Ouvrir le menu de création'), 'icon': 'fa-solid fa-plus'},
+               {'value': 'create:lead', 'label': t('Créer : {label}', {'label': 'Lead'}), 'icon': 'fa-solid fa-user-plus'},
+               {'value': 'toggle-nav', 'label': t('Ouvrir / réduire le menu'), 'icon': 'fa-solid fa-bars'},
+               {'value': 'logout', 'label': t('Se déconnecter'), 'icon': 'fa-solid fa-right-from-bracket'}]
     return {'icons': icons, 'pages': pages, 'actions': actions}
+
+
+def payload(store):
+    """CrmMenus::payload(): the system menu's name and the administrator role in the user's language (#1047)."""
+    result = deepcopy(store)
+    for menu in result['menus']:
+        if menu['id'] == ADMIN and menu['name'] == 'Administrateur':
+            menu['name'] = t(menu['name'])
+        menu['roles'] = [dict(role, name=t(role['name'])) if role == {'id': 'administrator', 'name': 'Administrateur'} else role for role in menu['roles']]
+    return result
 
 
 def handle_menus(params, stores):
@@ -59,7 +76,7 @@ def handle_menus(params, stores):
     action = params.get('action')
     error = stores['PreviewError']
     if action == 'crm_menus_list':
-        result = deepcopy(store)
+        result = payload(store)
         if params.get('catalogue') == '1':
             result['catalogue'] = catalogue()
         return result
@@ -68,6 +85,8 @@ def handle_menus(params, stores):
     if action == 'crm_menus_save':
         value = json.loads(params.get('menu') or '{}')
         name = str(value.get('name') or '').strip()
+        if value.get('id') == ADMIN and name == t('Administrateur'):
+            name = 'Administrateur'  # The system menu's translated name sent back unchanged keeps its default.
         if not name:
             raise error('Saisissez un nom de menu (80 caractères maximum).')
         if any(menu['id'] != value.get('id') and menu['name'].lower() == name.lower() for menu in store['menus']):
@@ -80,12 +99,12 @@ def handle_menus(params, stores):
         menu.update({'name': name, 'surfaces': value['surfaces'], 'duplicate_surfaces': deepcopy(value['surfaces']),
                      'updated_at': datetime.now(timezone.utc).isoformat()})
         store['revision'] += 1
-        return deepcopy(store) | {'saved_id': menu['id'], 'message': 'Modifications enregistrées.'}
+        return payload(store) | {'saved_id': menu['id'], 'message': 'Modifications enregistrées.'}
     if action == 'crm_menus_delete':
         menu = next((row for row in store['menus'] if row['id'] == params.get('id')), None)
         if menu is None or menu['id'] == ADMIN or menu['roles']:
             raise error('Ce menu ne peut pas être supprimé.')
         store['menus'].remove(menu)
         store['revision'] += 1
-        return deepcopy(store) | {'message': 'Modifications enregistrées.'}
+        return payload(store) | {'message': 'Modifications enregistrées.'}
     raise error('Test local : action de menu inconnue.')

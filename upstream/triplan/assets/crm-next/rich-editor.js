@@ -1,5 +1,6 @@
 /* The production adapter owns editing. This bridge owns only local fixture storage/media. */
 (() => {
+  const {t}=window.CrmNextI18n;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   window.triplanRichEditorConfig={tinyBase:'assets/tinymce',ajaxUrl:window.TriplanNextConfig?.ajaxUrl,nonce:window.TriplanNextConfig?.richNonce||''};
   const allowed=new Set('P BR STRONG B EM I U S SPAN A UL OL LI BLOCKQUOTE H1 H2 H3 H4 IMG'.split(' '));
@@ -30,7 +31,7 @@
     };walk(source.content);return source.innerHTML;
   }
   function text(html){const node=document.createElement('template');node.innerHTML=clean(html);return node.content.textContent.trim();}
-  function composer(html='',{name='commentDraft',scope='lead',readonly=false,label='Commentaire interne'}={}){
+  function composer(html='',{name='commentDraft',scope='lead',readonly=false,label=t('Commentaire interne')}={}){
     return `<div class="prototype-rich" data-comment-composer data-comment-editing="${html?'true':'false'}"><div data-wys-field data-rich-scope="${scope}"><textarea hidden data-wys-input data-rich-value name="${name}" ${name==='commentDraft'?'data-comment-draft':''} ${readonly?'disabled':''}>${esc(clean(html))}</textarea><div data-wys-editor contenteditable="${!readonly}" role="textbox" aria-multiline="true" aria-label="${esc(label)}" data-placeholder="${esc(label)}…">${clean(html)}</div></div><span class="rich-error" role="status"></span></div>`;
   }
   function read(root){const surface=root.querySelector('[data-wys-editor]');return clean(window.TriplanRichEditor?.getContent(surface)??surface?.innerHTML??'');}
@@ -41,7 +42,7 @@
     const remove=()=>input.remove();input.addEventListener('cancel',()=>{remove();onClose?.();});
     input.addEventListener('change',async()=>{
       const file=input.files?.[0];remove();
-      if(!file||file.size>512000||!/^image\/(png|jpeg|gif|webp)$/.test(file.type)){document.dispatchEvent(new CustomEvent('prototype:notice',{detail:'Choisissez une image de 500 Ko maximum pour cet exemple local.'}));onClose?.();return;}
+      if(!file||file.size>512000||!/^image\/(png|jpeg|gif|webp)$/.test(file.type)){document.dispatchEvent(new CustomEvent('prototype:notice',{detail:t('Choisissez une image de 500 Ko maximum pour cet exemple local.')}));onClose?.();return;}
       const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{onSelect({url:reader.result,width:image.width,height:image.height,alt:file.name});onClose?.();};image.src=reader.result;};reader.readAsDataURL(file);
     });input.click();return {remove};
   }};

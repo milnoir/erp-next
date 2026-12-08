@@ -1,6 +1,7 @@
 /* Account actions and a reusable, local-only theme preference. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const config=window.TriplanNextConfig||{},storageKey='triplan-next-theme';
   let theme='light';try{if(localStorage.getItem(storageKey)==='dark')theme='dark';}catch{}
   function setTheme(value){
@@ -11,7 +12,7 @@
   }
   window.TriplanTheme={set:setTheme,get:()=>theme,toggle:()=>setTheme(theme==='dark'?'light':'dark')};
   setTheme(theme);
-  const panel=document.createElement('section');panel.id='crm-account-menu';panel.className='account-menu';panel.setAttribute('popover','auto');panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Mon compte');
+  const panel=document.createElement('section');panel.id='crm-account-menu';panel.className='account-menu';panel.setAttribute('popover','auto');panel.setAttribute('role','dialog');panel.setAttribute('aria-label',t('Mon compte'));
   const identity=document.createElement('div');identity.className='account-menu-identity';
   const avatarNodes='.profile .avatar,.header-profile .avatar,.account-menu-identity .avatar';
   // Paints the account picture, falling back to initials when absent or unreadable.
@@ -24,16 +25,16 @@
   const avatar=document.createElement('span');avatar.className='avatar';avatar.setAttribute('aria-hidden','true');paintAvatar(avatar);
   const copy=document.createElement('div'),name=document.createElement('strong');name.textContent=config.user?.name||'';copy.append(name);
   if(config.user?.roleLabel){const role=document.createElement('small');role.textContent=config.user.roleLabel;copy.append(role);}identity.append(avatar,copy);panel.append(identity);
-  const navigation=document.createElement('nav');navigation.setAttribute('aria-label','Compte');panel.append(navigation);
+  const navigation=document.createElement('nav');navigation.setAttribute('aria-label',t('Compte'));panel.append(navigation);
   function link(label,href,glyph,extra=''){
     let url;try{url=new URL(href,config.baseUrl||location.href);if(url.origin!==location.origin||!/^https?:$/.test(url.protocol))return;}catch{return;}
     const anchor=document.createElement('a');anchor.className='account-menu-action '+extra;anchor.href=url.href;
     const icon=document.createElement('i');icon.className='fa-solid fa-'+glyph;icon.setAttribute('aria-hidden','true');const text=document.createElement('span');text.textContent=label;anchor.append(icon,text);navigation.append(anchor);
   }
-  link('Mon profil',config.account?.profileUrl||(config.baseUrl||'/')+'profile','user');
-  link('Mon calendrier',config.account?.calendarUrl||(config.baseUrl||'/')+'calendar','calendar-days');
-  const row=document.createElement('label');row.className='account-menu-action account-theme';const moon=document.createElement('i');moon.className='fa-solid fa-moon';moon.setAttribute('aria-hidden','true');const text=document.createElement('span');text.textContent='Mode sombre';const toggle=document.createElement('input');toggle.type='checkbox';toggle.className='crm-toggle';toggle.dataset.themeToggle='';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Mode sombre');toggle.checked=theme==='dark';toggle.setAttribute('aria-checked',String(toggle.checked));row.append(moon,text,toggle);navigation.append(row);
-  if(config.logoutUrl)link('Se déconnecter',config.logoutUrl,'right-from-bracket','account-logout');
+  link(t('Mon profil'),config.account?.profileUrl||(config.baseUrl||'/')+'profile','user');
+  link(t('Mon calendrier'),config.account?.calendarUrl||(config.baseUrl||'/')+'calendar','calendar-days');
+  const row=document.createElement('label');row.className='account-menu-action account-theme';const moon=document.createElement('i');moon.className='fa-solid fa-moon';moon.setAttribute('aria-hidden','true');const text=document.createElement('span');text.textContent=t('Mode sombre');const toggle=document.createElement('input');toggle.type='checkbox';toggle.className='crm-toggle';toggle.dataset.themeToggle='';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',t('Mode sombre'));toggle.checked=theme==='dark';toggle.setAttribute('aria-checked',String(toggle.checked));row.append(moon,text,toggle);navigation.append(row);
+  if(config.logoutUrl)link(t('Se déconnecter'),config.logoutUrl,'right-from-bracket','account-logout');
   document.body.append(panel);
   const selector='.profile,.header-profile,.mobile-dock [data-action="about"]';let trigger,opened=false;
   function position(){if(!trigger)return;const rect=trigger.getBoundingClientRect(),width=Math.min(280,innerWidth-24);panel.style.width=width+'px';panel.style.left=Math.max(12,Math.min(rect.right-width,innerWidth-width-12))+'px';panel.style.top=Math.max(12,Math.min(rect.bottom+6,innerHeight-panel.offsetHeight-12))+'px';}

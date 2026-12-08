@@ -1,12 +1,12 @@
 (function (root) {
   "use strict";
+  const {t} = window.CrmNextI18n;
 
   const locale = {
-    format: "DD/MM/YYYY", separator: " - ", applyLabel: "Appliquer",
-    cancelLabel: "Annuler", customRangeLabel: "Personnalisé", firstDay: 1,
-    daysOfWeek: ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"],
-    monthNames: ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
-      "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"],
+    format: "DD/MM/YYYY", separator: " - ", applyLabel: t("Appliquer"),
+    cancelLabel: t("Annuler"), customRangeLabel: t("Personnalisé"), firstDay: 1,
+    daysOfWeek: [t("Dim",null,"jour"), t("Lun",null,"jour"), t("Mar",null,"jour"), t("Mer",null,"jour"), t("Jeu",null,"jour"), t("Ven",null,"jour"), t("Sam",null,"jour")],
+    monthNames: [t("Janvier"), t("Février"), t("Mars"), t("Avril"), t("Mai"), t("Juin"), t("Juillet"), t("Août"), t("Septembre"), t("Octobre"), t("Novembre"), t("Décembre")],
   };
 
   function dateControl(host, value, config = {}) {
@@ -17,8 +17,8 @@
     input.type = "text";
     input.readOnly = true;
     input.className = "col-menu-filter-input";
-    input.placeholder = "Choisir une période";
-    input.setAttribute("aria-label", config.label || "Période du filtre");
+    input.placeholder = t("Choisir une période");
+    input.setAttribute("aria-label", config.label || t("Période du filtre"));
     input.setAttribute("aria-haspopup", "dialog");
     input.setAttribute("aria-expanded", "false");
     const status = document.createElement("p");
@@ -58,7 +58,7 @@
       container.querySelectorAll("th.prev, th.next, .ranges li").forEach((control) => {
         control.tabIndex = 0;
         control.setAttribute("role", "button");
-        if (control.matches("th")) control.setAttribute("aria-label", control.classList.contains("prev") ? "Mois précédent" : "Mois suivant");
+        if (control.matches("th")) control.setAttribute("aria-label", control.classList.contains("prev") ? t("Mois précédent") : t("Mois suivant"));
       });
     }
 
@@ -80,7 +80,7 @@
       const current = ++generation;
       counts = {};
       decorate();
-      status.textContent = "Chargement des dates avec des leads…";
+      status.textContent = t("Chargement des dates avec des leads…");
       try {
         const response = await fetch(new URL("/wp-admin/admin-ajax.php", root.location.origin), {
           method: "POST", body, signal: controller.signal,
@@ -90,13 +90,13 @@
         if (current !== generation || !picker) return;
         counts = result.data.dates || {};
         status.textContent = Object.keys(counts).length
-          ? "Dates soulignées : leads correspondant aux filtres actuels."
-          : "Aucun lead sur ces dates avec les filtres actuels.";
+          ? t("Dates soulignées : leads correspondant aux filtres actuels.")
+          : t("Aucun lead sur ces dates avec les filtres actuels.");
         decorate();
       } catch (error) {
         if (error.name === "AbortError" || current !== generation) return;
         requestKey = "";
-        status.textContent = "Dates indisponibles. Rouvrez le calendrier pour réessayer.";
+        status.textContent = t("Dates indisponibles. Rouvrez le calendrier pour réessayer.");
       }
     }
 
@@ -120,7 +120,7 @@
       const $ = root.jQuery;
       if (!root.moment || typeof $?.fn?.daterangepicker !== "function") {
         status.hidden = false;
-        status.textContent = "Calendrier indisponible. Rechargez la page.";
+        status.textContent = t("Calendrier indisponible. Rechargez la page.");
         return;
       }
       const menu = host.closest(".col-menu-dropdown");
@@ -132,7 +132,7 @@
         ranges: root.TriplanDateRangePresets.ranges(root.moment), locale,
       });
       picker = $(input).data("daterangepicker");
-      picker.container.addClass("crm-table-date-picker").attr("role", "dialog").attr("aria-label", "Choisir une période");
+      picker.container.addClass("crm-table-date-picker").attr("role", "dialog").attr("aria-label", t("Choisir une période"));
       const update = picker.updateCalendars.bind(picker);
       picker.updateCalendars = function () { update(); decorate(); loadHighlights(); };
       picker.container.on("keydown.crmRange", "td.available, th.prev, th.next, .ranges li", function (event) {
@@ -199,7 +199,7 @@
     const inputs = ["start", "end"].map((key, index) => {
       const label = document.createElement("label");
       label.className = "col-menu-filter-label";
-      label.textContent = index ? "Jusqu’à" : "À partir de";
+      label.textContent = index ? t("Jusqu’à") : t("À partir de");
       const input = document.createElement("input");
       input.type = "time";
       input.step = "60";
@@ -211,7 +211,7 @@
     });
     const helper = document.createElement("p");
     helper.className = "crm-table-range-status";
-    helper.textContent = "Heure locale du site. Une fin avant le début inclut le passage à minuit.";
+    helper.textContent = t("Heure locale du site. Une fin avant le début inclut le passage à minuit.");
     wrapper.appendChild(helper);
     host.appendChild(wrapper);
     return {

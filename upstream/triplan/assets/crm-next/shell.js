@@ -1,6 +1,7 @@
 /* Shared shell with authenticated search and dynamic staging navigation. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const $=selector=>document.querySelector(selector), app=$('#app');
   const mobile=matchMedia('(max-width:1000px)'), reduced=matchMedia('(prefers-reduced-motion:reduce)');
   const rail=$('#rail-menu'), results=$('#global-results'), search=$('#global-search');
@@ -19,7 +20,7 @@
     $('.nav-backdrop').hidden=!open;
     $('.main-shell').inert=mobile.matches&&open;
     document.querySelectorAll('[data-action="toggle-nav"][aria-controls]').forEach(button=>{
-      const label=mobile.matches?(open?'Fermer le menu':'Ouvrir le menu'):(compact?'Développer le menu':'Réduire le menu');
+      const label=mobile.matches?(open?t('Fermer le menu'):t('Ouvrir le menu')):(compact?t('Développer le menu'):t('Réduire le menu'));
       button.setAttribute('aria-expanded',String(mobile.matches?open:!compact));button.setAttribute('aria-label',label);button.title=label;
     });
   }
@@ -74,17 +75,17 @@
   rail.addEventListener('click',event=>{if(event.target.closest('button,a'))closeRail();});
   document.addEventListener('click',event=>{const button=event.target.closest('[data-rail],[data-dashboard-rail]');if(button)openRail(button);});
   function renderSearch(matches){
-    results.innerHTML=matches.length?matches.map(row=>`<button type="button" class="global-result" data-result="${row.id}"><span class="result-symbol"><i class="fa-solid fa-address-book" aria-hidden="true"></i></span><span><strong>${escape(row.name)}</strong><small>${escape([row.pipelineLabel,row.trip].filter(Boolean).join(' · '))}</small></span><span class="result-id">${row.id}</span></button>`).join(''):window.PrototypeRecords.empty({title:'Aucun résultat',detail:'Aucun résultat ne correspond à cette recherche.',action:'clear-global-search',label:'Effacer la recherche'});
+    results.innerHTML=matches.length?matches.map(row=>`<button type="button" class="global-result" data-result="${row.id}"><span class="result-symbol"><i class="fa-solid fa-address-book" aria-hidden="true"></i></span><span><strong>${escape(row.name)}</strong><small>${escape([row.pipelineLabel,row.trip].filter(Boolean).join(' · '))}</small></span><span class="result-id">${row.id}</span></button>`).join(''):window.PrototypeRecords.empty({title:t('Aucun résultat'),detail:t('Aucun résultat ne correspond à cette recherche.'),action:'clear-global-search',label:t('Effacer la recherche')});
   }
   async function showSearch() {
     const query=search.value.trim(),version=++searchVersion;
     if(!query||search.disabled){closeSearch();return;}
-    if(searchProvider){results.setAttribute('aria-busy','true');results.innerHTML=window.PrototypeRecords.empty({title:'Recherche…',detail:'',action:null,glyph:'magnifying-glass'});}
+    if(searchProvider){results.setAttribute('aria-busy','true');results.innerHTML=window.PrototypeRecords.empty({title:t('Recherche…'),detail:'',action:null,glyph:'magnifying-glass'});}
     else renderSearch(searchRows.filter(row=>normalize(`${row.name} ${row.id} ${row.trip} ${row.pipelineLabel}`).includes(normalize(query))).slice(0,8));
     results.showPopover?.();search.setAttribute('aria-expanded','true');positionPanel(results,$('.global-search'),460);
     if(!searchProvider)return;
     try{const response=await searchProvider(query);if(version!==searchVersion)return;renderSearch((Array.isArray(response)?response:response.rows||[]).slice(0,8));}
-    catch(error){if(version!==searchVersion)return;results.innerHTML=window.PrototypeRecords.empty({title:'Recherche indisponible',detail:error.message,action:'retry-global-search',label:'Réessayer',glyph:'rotate-right'});}
+    catch(error){if(version!==searchVersion)return;results.innerHTML=window.PrototypeRecords.empty({title:t('Recherche indisponible'),detail:error.message,action:'retry-global-search',label:t('Réessayer'),glyph:'rotate-right'});}
     finally{if(version===searchVersion){results.removeAttribute('aria-busy');positionPanel(results,$('.global-search'),460);}}
   }
   search.addEventListener('input',showSearch);

@@ -26,7 +26,8 @@
     return {...record,id:key,name:String(record.name||record.shortTitle||'Destination n° '+key),published:record.status==='publish',
       canTrash:record.canTrash===true,canManage:record.canManage===true,canEdit:record.canEdit===true,canPublish:record.canPublish===true,editionCounts:Object.fromEntries(['future','onSale','all'].map(key=>[key,numeric(record.editionCounts?.[key])])),price:numeric(record.price),advance:numeric(record.advance),duration:numeric(record.duration),
       days:array(record.days),qna:array(record.qna),customOptions:array(record.customOptions),classifications:array(record.classifications),providers:array(record.providers),transportBudget:object(record.transportBudget),transportCapacities:array(record.transportCapacities),editions:array(record.editions),
-      departures:array(record.departures),activities:array(record.activities),highlights:array(record.highlights),included:array(record.included),excluded:array(record.excluded),checklist:array(record.checklist),goodToKnow:array(record.goodToKnow),tagIds:array(record.tagIds),
+      departures:array(record.departures),activities:array(record.activities),highlights:array(record.highlights),included:array(record.included),excluded:array(record.excluded),checklist:array(record.checklist),goodToKnow:array(record.goodToKnow),fieldKit:array(record.fieldKit),fieldWelcome:String(record.fieldWelcome||''),tagIds:array(record.tagIds),
+      difficulty:object(record.difficulty),difficultyChoices:object(record.difficultyChoices),hikeTagId:numeric(record.hikeTagId)||0,
       form:object(record.form),payment:object(record.payment),paymentOverride:object(record.paymentOverride),revisions:{[key]:Number(revision)}};
   }
   async function destination(key,options={}){return model((await request('triplan_next_destination',{operation:'read',id:id(key)},options)).destination);}

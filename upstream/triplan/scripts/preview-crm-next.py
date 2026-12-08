@@ -44,6 +44,7 @@ BULK_FIXTURE = fixture_module('crm_next_bulk_fixtures')
 LEAD_EXTRAS_FIXTURE = fixture_module('crm_next_lead_extras_fixtures')
 EDITION_WA_FIXTURE = fixture_module('crm_next_edition_whatsapp_fixtures')
 EDITION_BULK_FIXTURE = fixture_module('crm_next_edition_bulk_fixtures')
+EDITION_ACTIONS_FIXTURE = fixture_module('crm_next_edition_actions_fixtures')
 CONTACTS_FIXTURE = fixture_module('crm_next_contacts_fixtures')
 TRANSPORT_GRID_FIXTURE = fixture_module('crm_next_transport_grid_fixtures')
 ACTIVITY_FIXTURE = fixture_module('crm_next_activity_fixtures')
@@ -51,6 +52,7 @@ PROVIDER_FIXTURE = fixture_module('crm_next_provider_fixtures')
 WISHLIST_FIXTURE = fixture_module('crm_next_wishlist_fixtures')
 NEWSLETTER_FIXTURE = fixture_module('crm_next_newsletter_fixtures')
 BLACKLIST_FIXTURE = fixture_module('crm_next_blacklist_fixtures')
+CLIENT_DUPLICATES_FIXTURE = fixture_module('crm_next_client_duplicates_fixtures')
 CONTACT_EXTRAS_FIXTURE = fixture_module('crm_next_contact_extras_fixtures')
 TEAM_EVALUATION_FIXTURE = fixture_module('crm_next_team_evaluation_fixtures')
 NONCE = 'LOCAL-SYNTHETIC-TEST-ONLY'
@@ -154,6 +156,72 @@ COMMENT_REQUESTS = {}
 PAYMENT_REQUESTS = {}
 WORKSPACE_SECTIONS = {}
 TABLE_PREFS = {}  # CRM Next table layouts saved to the fictitious account until the preview restarts.
+# Interface language (#1047). Without ?locale= the preview is Triplan: French only. ?locale=en simulates an
+# application offering French and English; a choice saved in « Mon profil » wins until the preview restarts.
+LOCALE_CHOICE = {}
+I18N_SETTINGS = {'intl': {'fr': 'fr-FR', 'en': 'en-GB'}, 'currency': 'MAD', 'money': {'fr': '{amount} {currency}', 'en': '{currency} {amount}'}, 'holidays': ['morocco']}
+
+
+def preview_locales():
+    return ['fr'] + sorted(path.name for path in (BUNDLE / 'i18n').iterdir() if path.is_dir() and path.name != 'fr')
+
+
+def preview_i18n(query):
+    available = preview_locales()
+    asked = query.get('locale') if query.get('locale') in available else None
+    chosen = LOCALE_CHOICE.get('value')
+    locales = available if asked or chosen else ['fr']
+    return {'locale': chosen or asked or 'fr', 'locales': locales, **deepcopy(I18N_SETTINGS)}
+
+
+SHELL_USER_NAME = '<!--TRIPLAN_NEXT_USER_NAME-->'
+
+
+def locale_entries(locale):
+    """CrmNextLocale::dictionary(): every dictionary file of the locale merged, French source text → translation."""
+    entries = {}
+    for path in ([] if locale == 'fr' else sorted((BUNDLE / 'i18n' / locale).glob('*.js'))):
+        match = re.match(r"\A\s*(?:/\*.*?\*/\s*)?CrmNextI18n\.add\('([a-z]{2})',\s*(\{.*\})\);\s*\Z", path.read_text(encoding='utf-8'), re.S)
+        if match and match.group(1) == locale:
+            entries = {**json.loads(match.group(2)), **entries}
+    return entries
+
+
+# The language of the last page served. The preview's API answers translate server labels in it, as
+# CrmNextLocale::t() does with the signed-in user's language.
+SERVED_LOCALE = {'value': 'fr'}
+
+
+def server_t(text, values=None, context=''):
+    """CrmNextLocale::t() for the preview's API answers (#1047): same dictionaries, same {name} placeholders."""
+    locale = SERVED_LOCALE['value']
+    found = None if locale == 'fr' else locale_entries(locale).get(context + '\u0004' + text if context else text)
+    result = found if isinstance(found, str) and found else text
+    return re.sub(r'\{(\w+)\}', lambda match: str(values[match[1]]) if match[1] in values else match[0], result) if values else result
+
+
+for fixture in (TASK_FIXTURE, USER_FIXTURE, MENU_FIXTURE):
+    fixture.t = server_t  # Their built-in server labels follow the served language; alone they stay French.
+
+
+def shell_texts(html, locale):
+    """The shell's static texts in the locale, as CrmNextLocale::shell() translates them (#1047)."""
+    entries = locale_entries(locale)
+    if not entries:
+        return html
+
+    def translate(text):
+        found = entries.get(text.replace(SHELL_USER_NAME, '{name}'))
+        return found.replace('{name}', SHELL_USER_NAME) if isinstance(found, str) and found else None
+
+    html = re.sub(r'\b(aria-label|title|placeholder|alt)="([^"]+)"', lambda m: f'{m[1]}="{translate(m[2])}"' if translate(m[2]) else m[0], html)
+    return re.sub(r'>([ \t\r\n]*)([^<>]*?[^<> \t\r\n])([ \t\r\n]*)<', lambda m: f'>{m[1]}{translate(m[2])}{m[3]}<' if translate(m[2]) else m[0], html)
+
+
+def dictionary_scripts(locale):
+    if locale == 'fr':
+        return ''
+    return ''.join(f'<script defer src="i18n/{locale}/{path.name}"></script>' for path in sorted((BUNDLE / 'i18n' / locale).glob('*.js')))
 WORKSPACE_SECTION_NAMES = {
     'lead': {'reservation', 'payments', 'notes', 'messages', 'additional', 'contact', 'comments', 'metadata'},
     'contact': {'identity', 'channels', 'overview', 'notes', 'segment', 'history', 'comments'},
@@ -1287,6 +1355,7 @@ def navigation():
                 link('Newsletter', 'leads', 'envelope', 'cold')]},
             link('Favoris clients', 'wishlists', 'heart'),
             link('Demandes de blacklist', 'blacklist-requests', 'user-shield'),
+            link('Doublons clients', 'client-duplicates', 'user-group'),
             # Contact collections per segment (#636).
             {'type': 'submenu', 'title': 'Contacts', 'icon': 'fa-solid fa-id-card', 'children': [
                 {'type': 'url', 'title': title, 'page': 'crm-contacts', 'href': '/CRM/crm-contacts?segment=' + segment, 'icon': 'fa-solid fa-' + icon,
@@ -1420,7 +1489,7 @@ class Handler(SimpleHTTPRequestHandler):
         query = {key: values[-1] for key, values in parse_qs(parsed.query).items()}
         page = parsed.path.removeprefix('/CRM/').strip('/') or 'leads'
         titles = {'home': 'Accueil', 'leads': 'Leads · Test local', 'editions': 'Éditions · Test local', 'activities': 'Activités · Test local', 'contacts': 'Contacts · Test local',
-                  'wishlists': 'Favoris clients · Test local', 'blacklist-requests': 'Demandes de blacklist · Test local', 'tasks': 'Tâches · Test local', 'task-types': 'Types de tâches · Test local', 'team-evaluation': 'Évaluation équipe', 'crm-contacts': {'entreprise': 'Contacts B2B', 'prestataire': 'Contacts prestataires'}.get(query.get('segment'), 'Contacts B2C')}
+                  'wishlists': 'Favoris clients · Test local', 'blacklist-requests': 'Demandes de blacklist · Test local', 'client-duplicates': 'Doublons clients · Test local', 'tasks': 'Tâches · Test local', 'task-types': 'Types de tâches · Test local', 'team-evaluation': 'Évaluation équipe', 'crm-contacts': {'entreprise': 'Contacts B2B', 'prestataire': 'Contacts prestataires'}.get(query.get('segment'), 'Contacts B2C')}
         config = {'ajaxUrl': '/wp-admin/admin-ajax.php', 'nonce': NONCE, 'presenceNonce': NONCE, 'richNonce': NONCE, 'historyNonce': NONCE, 'canViewRevisions': True, 'canManageRecords': True, 'finance': {'methods': [{'slug': 'cash', 'label': 'Espèces', 'enabled': True}, {'slug': 'transfer', 'label': 'Virement', 'enabled': True}], 'targets': [{'slug': 'triplan', 'label': 'Triplan', 'enabled': True}]}, 'baseUrl': self.base_url(),
                   'logoutUrl': '/CRM/leads', 'route': {'page': page, 'pipeline': query.get('tab', 'groupTrip'), 'query': query,
                                                      'title': titles.get(page, 'Test local · ' + page)},
@@ -1431,12 +1500,14 @@ class Handler(SimpleHTTPRequestHandler):
                   'taskCenter': True, 'leadStatuses': {'product': {
                       'editor': [{'slug': slug, 'label': label, 'order': order} for order, (slug, label) in enumerate([('new', 'Non traités'), ('pending', 'En cours'), ('delivered', 'Livrés'), ('no_answer', 'Pas de réponse'), ('confirmed', 'Confirmés non payés'), ('canceled', 'Annulé')])],
                       'filters': [{'slug': slug, 'label': label, 'order': order} for order, (slug, label) in enumerate([('new', 'Non traités'), ('pending', 'En cours'), ('delivered', 'Livrés'), ('no_answer', 'Pas de réponse'), ('confirmed', 'Confirmés non payés'), ('canceled', 'Annulé'), ('current_trip', 'Voyage en cours'), ('past_trip', 'Voyage terminé')])]}},
-                  'allowedPages': ['home','menu-builder','tasks','task-types','prestataires','wishlists','blacklist-requests','users','roles','profile','calendar','leads','editions','destination','activities','destination-form','dashboard','dashboard-lead','dashboard-sales','dashboard-marketing','evaluations'], 'environment': 'TEST LOCAL · Données fictives', 'navigation': navigation(), 'workspaceSections': deepcopy(WORKSPACE_SECTIONS),
+                  'allowedPages': ['home','menu-builder','tasks','task-types','prestataires','wishlists','blacklist-requests','client-duplicates','users','roles','profile','calendar','leads','editions','destination','activities','destination-form','dashboard','dashboard-lead','dashboard-sales','dashboard-marketing','evaluations'], 'environment': 'TEST LOCAL · Données fictives', 'navigation': navigation(), 'workspaceSections': deepcopy(WORKSPACE_SECTIONS),
                   'canEditEditions': True, 'canDeleteEditions': True, 'canCreateEditions': True,
                   'creationTypes': CREATION_FIXTURE.creation_types(),
-                  'phoneCountries': [{'code': '+212', 'country': 'Maroc', 'label': 'Maroc (+212)'}, {'code': '+33', 'country': 'France', 'label': 'France (+33)'}]}
+                  'phoneCountries': [{'code': '+212', 'country': 'Maroc', 'label': 'Maroc (+212)'}, {'code': '+33', 'country': 'France', 'label': 'France (+33)'}],
+                  'i18n': preview_i18n(query)}
         bootstrap = '<base href="/assets/crm-next/"><script>window.TriplanNextConfig=' + json.dumps(config, ensure_ascii=False) + ';try{document.documentElement.dataset.theme=localStorage.getItem("triplan-next-theme")=="dark"?"dark":"light";}catch{}</script>'
-        html = (BUNDLE / 'index.html').read_text(encoding='utf-8')
+        SERVED_LOCALE['value'] = config['i18n']['locale']
+        html = shell_texts((BUNDLE / 'index.html').read_text(encoding='utf-8'), config['i18n']['locale'])
         for token, value in {'TRIPLAN_NEXT_BOOTSTRAP': bootstrap, 'TRIPLAN_NEXT_USER_NAME': 'Test Agent',
                              'TRIPLAN_NEXT_USER_INITIALS': 'TA', 'TRIPLAN_NEXT_ENVIRONMENT': config['environment'],
                              'TRIPLAN_NEXT_PAGE_TITLE': config['route']['title'],
@@ -1445,6 +1516,8 @@ class Handler(SimpleHTTPRequestHandler):
                              'TRIPLAN_NEXT_BRAND_HOME_LABEL': 'Triplan, accueil du CRM', 'TRIPLAN_NEXT_BRAND_TEAM': 'Triplan Team',
                              'TRIPLAN_NEXT_BRAND_TEAM_INITIAL': 'T', 'TRIPLAN_NEXT_BRAND_SPACE': 'Espace commercial'}.items():
             html = html.replace('<!--' + token + '-->', value)
+        locale = config['i18n']['locale']
+        html = html.replace('<html lang="fr">', f'<html lang="{locale}">').replace('<!--CRM_NEXT_I18N-->', dictionary_scripts(locale))
         payload = html.encode('utf-8')
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
@@ -1480,6 +1553,8 @@ class Handler(SimpleHTTPRequestHandler):
             raise PreviewError('Test local : utiliser POST pour les modifications fictives.', 405)
         if EDITION_BULK_FIXTURE.handle(self, params, globals()):
             return
+        if EDITION_ACTIONS_FIXTURE.handle(self, params, globals()):
+            return
         if LEAD_EXTRAS_FIXTURE.handle(self, params, globals()):
             return
         if CONTACTS_FIXTURE.handle(self, params, globals()):
@@ -1495,6 +1570,8 @@ class Handler(SimpleHTTPRequestHandler):
         if NEWSLETTER_FIXTURE.handle(self, params, globals()):
             return
         if BLACKLIST_FIXTURE.handle(self, params, globals()):
+            return
+        if CLIENT_DUPLICATES_FIXTURE.handle(self, params, globals()):
             return
         if CONTACT_EXTRAS_FIXTURE.handle(self, params, globals()):
             return

@@ -3,6 +3,7 @@
    `type_save` (TaskTypes::save), which checks every rule again. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
   const clone=value=>JSON.parse(JSON.stringify(value??null));
@@ -13,8 +14,8 @@
   const check=(label,attributes,checked,wide=true)=>'<label class="task-check'+(wide?' task-edit-wide':'')+'"><input type="checkbox" '+attributes+(checked?' checked':'')+'> '+esc(label)+'</label>';
   const hint=text=>'<p class="task-hint task-edit-wide">'+esc(text)+'</p>';
   const safeColor=value=>/^#[0-9a-f]{6}$/i.test(value||'')?String(value).toLowerCase():'#2563eb';
-  const FIELDS=30,CHOICES=100,AUTOMATIONS=[['standard','Aucune automatisation'],['capacity_increase','Augmenter la capacité des éditions']];
-  const CAPACITY='Associez un groupe répétable, son édition et sa capacité, ou choisissez « Aucune automatisation ».';
+  const FIELDS=30,CHOICES=100,AUTOMATIONS=[['standard',t('Aucune automatisation')],['capacity_increase',t('Augmenter la capacité des éditions')]];
+  const CAPACITY=t('Associez un groupe répétable, son édition et sa capacité, ou choisissez « Aucune automatisation ».');
   // What each section saves; a newer version that changed it puts an open section in conflict.
   const PARTS={identity:type=>[type.title,type.icon,type.color,type.active],fields:type=>[type.fields||[]],objects:type=>[type.allow_objects,type.object_types||[]],
     title:type=>[type.title_rule||{enabled:false,template:''}],automation:type=>[type.automation||{kind:'standard'}]};
@@ -24,38 +25,38 @@
   /* ---------- Section forms ---------- */
   function identity(record,{create=false}={}){
     const icons=Object.entries(record.catalogue?.type_icons||{}),color=safeColor(record.color);
-    return field('Titre du type','<input name="title" required maxlength="100" autocomplete="off" value="'+esc(record.title||'')+'">',true)
-      +field('Icône','<select name="icon" aria-label="Icône">'+icons.map(([value,label])=>option(value,label,value===record.icon)).join('')+'</select>')
-      +'<label class="field"><span>Couleur</span><span class="task-type-color"><input type="color" name="color" value="'+esc(color)+'" aria-label="Couleur"><output data-type-color-value>'+esc(color)+'</output></span></label>'
-      +(create?'':field('Statut','<select name="active" aria-label="Statut"><option value="1"'+(record.active?' selected':'')+'>Actif</option><option value="0"'+(record.active?'':' selected')+'>Archivé</option></select>')
-        +hint('Un type archivé n’est plus proposé à la création. Les tâches existantes conservent leurs champs et leur workflow.'));
+    return field(t('Titre du type'),'<input name="title" required maxlength="100" autocomplete="off" value="'+esc(record.title||'')+'">',true)
+      +field(t('Icône'),'<select name="icon" aria-label="'+t('Icône')+'">'+icons.map(([value,label])=>option(value,label,value===record.icon)).join('')+'</select>')
+      +'<label class="field"><span>'+t('Couleur')+'</span><span class="task-type-color"><input type="color" name="color" value="'+esc(color)+'" aria-label="'+t('Couleur')+'"><output data-type-color-value>'+esc(color)+'</output></span></label>'
+      +(create?'':field(t('Statut'),'<select name="active" aria-label="'+t('Statut')+'"><option value="1"'+(record.active?' selected':'')+'>'+t('Actif')+'</option><option value="0"'+(record.active?'':' selected')+'>'+t('Archivé')+'</option></select>')
+        +hint(t('Un type archivé n’est plus proposé à la création. Les tâches existantes conservent leurs champs et leur workflow.')));
   }
   function objects(record){
     const kinds=new Set(record.object_types||[]),none=!record.allow_objects;
-    return check('N’accepte aucun objet lié','name="no_objects"',none)
-      +'<fieldset class="task-type-kinds task-edit-wide" data-type-kinds'+(none?' hidden':'')+'><legend>Types d’objets acceptés</legend>'
+    return check(t('N’accepte aucun objet lié'),'name="no_objects"',none)
+      +'<fieldset class="task-type-kinds task-edit-wide" data-type-kinds'+(none?' hidden':'')+'><legend>'+t('Types d’objets acceptés')+'</legend>'
       +Object.entries(record.catalogue?.relation_types||{}).map(([value,label])=>check(label,'name="object_types" value="'+esc(value)+'"',kinds.has(value),false)).join('')+'</fieldset>'
-      +'<p class="task-hint task-edit-wide" data-type-kinds-hint'+(none?' hidden':'')+'>Aucune sélection : tous les types sont autorisés. Cette règle s’applique aussi aux champs « Objet lié ».</p>';
+      +'<p class="task-hint task-edit-wide" data-type-kinds-hint'+(none?' hidden':'')+'>'+t('Aucune sélection : tous les types sont autorisés. Cette règle s’applique aussi aux champs « Objet lié ».')+'</p>';
   }
   function titleRule(record){
     const rule=record.title_rule||{enabled:false,template:''},variables=window.TriplanTaskTitles?.variables(record,record.catalogue?.relation_types||{})||[];
-    return check('Proposer un titre à la création','name="enabled"',rule.enabled===true)
+    return check(t('Proposer un titre à la création'),'name="enabled"',rule.enabled===true)
       +'<div class="task-type-title-editor task-edit-wide" data-type-title-editor'+(rule.enabled?'':' hidden')+'>'
-      +field('Structure du titre','<textarea name="template" rows="3" maxlength="500" placeholder="Ex. Préparer {{objects}}"'+(rule.enabled?' required':'')+'>'+esc(rule.template||'')+'</textarea>',true)
-      +field('Insérer une variable','<select data-type-variable aria-label="Insérer une variable"><option value="">Choisir une variable</option>'+variables.map(row=>option(row.value,row.label,false)).join('')+'</select>')
-      +'<p class="task-type-sample"><span>Aperçu</span><output data-type-title-sample></output></p></div>'
-      +hint('Les variables viennent des champs et objets enregistrés. La personne qui crée la tâche peut toujours modifier le titre.');
+      +field(t('Structure du titre'),'<textarea name="template" rows="3" maxlength="500" placeholder="'+t('Ex. Préparer {{objects}}')+'"'+(rule.enabled?' required':'')+'>'+esc(rule.template||'')+'</textarea>',true)
+      +field(t('Insérer une variable'),'<select data-type-variable aria-label="'+t('Insérer une variable')+'"><option value="">'+t('Choisir une variable')+'</option>'+variables.map(row=>option(row.value,row.label,false)).join('')+'</select>')
+      +'<p class="task-type-sample"><span>'+t('Aperçu')+'</span><output data-type-title-sample></output></p></div>'
+      +hint(t('Les variables viennent des champs et objets enregistrés. La personne qui crée la tâche peut toujours modifier le titre.'));
   }
   function automation(record,state){
     const rule=state.automation,repeaters=(state.fields||record.fields||[]).filter(row=>row.kind==='repeater');
-    let html=field('À la validation','<select data-type-a="kind" aria-label="À la validation">'+AUTOMATIONS.map(([value,label])=>option(value,label,value===rule.kind)).join('')+'</select>',true);
+    let html=field(t('À la validation'),'<select data-type-a="kind" aria-label="'+t('À la validation')+'">'+AUTOMATIONS.map(([value,label])=>option(value,label,value===rule.kind)).join('')+'</select>',true);
     if(rule.kind!=='capacity_increase')return html;
-    html+=hint('L’organisateur consigne les confirmations puis valide chaque édition. La capacité est appliquée et les commerciaux sont informés.');
-    if(!repeaters.length)return html+hint('Ajoutez d’abord, dans « Champs spécifiques », un groupe répétable avec un champ édition et un champ nombre.');
-    const children=repeaters.find(row=>row.id===rule.repeater)?.fields||[],select=(name,label,rows)=>field(label,'<select data-type-a="'+name+'" aria-label="'+esc(label)+'">'+option('','Choisir…',!rule[name])+rows.map(row=>option(row.id,row.label||'Champ sans nom',row.id===rule[name])).join('')+'</select>');
-    return html+select('repeater','Groupe des éditions',repeaters)
-      +select('edition','Champ édition',children.filter(row=>row.kind==='object'&&row.object_type==='edition'&&!row.multiple))
-      +select('capacity','Champ capacité totale',children.filter(row=>row.kind==='number'));
+    html+=hint(t('L’organisateur consigne les confirmations puis valide chaque édition. La capacité est appliquée et les commerciaux sont informés.'));
+    if(!repeaters.length)return html+hint(t('Ajoutez d’abord, dans « Champs spécifiques », un groupe répétable avec un champ édition et un champ nombre.'));
+    const children=repeaters.find(row=>row.id===rule.repeater)?.fields||[],select=(name,label,rows)=>field(label,'<select data-type-a="'+name+'" aria-label="'+esc(label)+'">'+option('',t('Choisir…'),!rule[name])+rows.map(row=>option(row.id,row.label||t('Champ sans nom'),row.id===rule[name])).join('')+'</select>');
+    return html+select('repeater',t('Groupe des éditions'),repeaters)
+      +select('edition',t('Champ édition'),children.filter(row=>row.kind==='object'&&row.object_type==='edition'&&!row.multiple))
+      +select('capacity',t('Champ capacité totale'),children.filter(row=>row.kind==='number'));
   }
 
   /* ---------- Specific fields: the classic builder's cards ---------- */
@@ -66,40 +67,40 @@
   }
   const group=(state,parent)=>parent===''?state.fields:(locate(state,parent).row.fields||=[]);
   function card(row,index,rows,parent,depth,state,record){
-    const path=parent===''?String(index):parent+'.'+index,catalogue=record.catalogue||{},kind=row.kind,name=row.label||'Nouveau champ';
+    const path=parent===''?String(index):parent+'.'+index,catalogue=record.catalogue||{},kind=row.kind,name=row.label||t('Nouveau champ');
     const kinds=Object.entries(catalogue.field_kinds||{}).filter(([value])=>!depth||value!=='repeater');
-    let body='<div class="task-type-row-tools task-edit-wide"><button type="button" class="icon-button" data-type-act="up" aria-label="Monter « '+esc(name)+' »" title="Monter"'+(index?'':' disabled')+'>'+icon('arrow-up')+'</button>'
-      +'<button type="button" class="icon-button" data-type-act="down" aria-label="Descendre « '+esc(name)+' »" title="Descendre"'+(index<rows.length-1?'':' disabled')+'>'+icon('arrow-down')+'</button>'
-      +'<button type="button" class="icon-button" data-type-act="remove" aria-label="Supprimer « '+esc(name)+' »" title="Supprimer le champ">'+icon('trash-can')+'</button></div>'
-      +field('Nom du champ','<input data-type-f="label" required maxlength="120" autocomplete="off" value="'+esc(row.label||'')+'">')
-      +field('Format','<select data-type-f="kind" aria-label="Format du champ">'+kinds.map(([value,label])=>option(value,label,value===kind)).join('')+'</select>')
-      +field('Aide à la saisie (facultatif)','<input data-type-f="help" maxlength="500" autocomplete="off" value="'+esc(row.help||'')+'">',true)
-      +check('Champ obligatoire','data-type-f="required"',row.required===true);
+    let body='<div class="task-type-row-tools task-edit-wide"><button type="button" class="icon-button" data-type-act="up" aria-label="'+t('Monter « {name} »',{name:esc(name)})+'" title="'+t('Monter')+'"'+(index?'':' disabled')+'>'+icon('arrow-up')+'</button>'
+      +'<button type="button" class="icon-button" data-type-act="down" aria-label="'+t('Descendre « {name} »',{name:esc(name)})+'" title="'+t('Descendre')+'"'+(index<rows.length-1?'':' disabled')+'>'+icon('arrow-down')+'</button>'
+      +'<button type="button" class="icon-button" data-type-act="remove" aria-label="'+t('Supprimer « {name} »',{name:esc(name)})+'" title="'+t('Supprimer le champ')+'">'+icon('trash-can')+'</button></div>'
+      +field(t('Nom du champ'),'<input data-type-f="label" required maxlength="120" autocomplete="off" value="'+esc(row.label||'')+'">')
+      +field(t('Format'),'<select data-type-f="kind" aria-label="'+t('Format du champ')+'">'+kinds.map(([value,label])=>option(value,label,value===kind)).join('')+'</select>')
+      +field(t('Aide à la saisie (facultatif)'),'<input data-type-f="help" maxlength="500" autocomplete="off" value="'+esc(row.help||'')+'">',true)
+      +check(t('Champ obligatoire'),'data-type-f="required"',row.required===true);
     if(['select','multiselect'].includes(kind)){
       const choices=row.options||[];
-      body+='<fieldset class="task-type-choices task-edit-wide"><legend>Choix proposés</legend>'+choices.map((choice,i)=>'<div class="task-type-choice"><input data-type-option="'+i+'" required maxlength="120" autocomplete="off" aria-label="Choix '+(i+1)+'" value="'+esc(choice.label||'')+'">'
-        +(choices.length>1?'<button type="button" class="icon-button" data-type-act="remove-option" data-type-index="'+i+'" aria-label="Retirer le choix '+(i+1)+'" title="Retirer">'+icon('xmark')+'</button>':'')+'</div>').join('')
-        +'<button type="button" class="button compact" data-type-act="add-option"'+(choices.length>=CHOICES?' disabled':'')+'>'+icon('plus')+' Ajouter un choix</button></fieldset>';
+      body+='<fieldset class="task-type-choices task-edit-wide"><legend>'+t('Choix proposés')+'</legend>'+choices.map((choice,i)=>'<div class="task-type-choice"><input data-type-option="'+i+'" required maxlength="120" autocomplete="off" aria-label="'+t('Choix {number}',{number:i+1})+'" value="'+esc(choice.label||'')+'">'
+        +(choices.length>1?'<button type="button" class="icon-button" data-type-act="remove-option" data-type-index="'+i+'" aria-label="'+t('Retirer le choix {number}',{number:i+1})+'" title="'+t('Retirer')+'">'+icon('xmark')+'</button>':'')+'</div>').join('')
+        +'<button type="button" class="button compact" data-type-act="add-option"'+(choices.length>=CHOICES?' disabled':'')+'>'+icon('plus')+' '+t('Ajouter un choix')+'</button></fieldset>';
     }
-    if(kind==='number')body+=field('Minimum (facultatif)','<input type="number" step="any" data-type-f="min" value="'+esc(row.min??'')+'">')+field('Maximum (facultatif)','<input type="number" step="any" data-type-f="max" value="'+esc(row.max??'')+'">')
-      +check('Nombres entiers uniquement','data-type-f="integer"',row.integer===true);
-    if(kind==='object')body+=field('Objet à sélectionner','<select data-type-f="object_type" aria-label="Objet à sélectionner">'+Object.entries(catalogue.relation_types||{}).map(([value,label])=>option(value,label,value===row.object_type)).join('')+'</select>')
-      +check('Autoriser plusieurs objets dans ce champ','data-type-f="multiple"',row.multiple===true)
-      +(row.object_type==='edition'?check('Proposer les éditions à venir, groupées par semaine','data-type-f="upcoming"',row.upcoming===true):'');
-    if(kind==='repeater'&&!depth)body+='<div class="task-type-subfields task-edit-wide"><p class="task-type-subtitle">Sous-champs</p>'+list(row.fields||[],path,1,state,record)+'</div>';
+    if(kind==='number')body+=field(t('Minimum (facultatif)'),'<input type="number" step="any" data-type-f="min" value="'+esc(row.min??'')+'">')+field(t('Maximum (facultatif)'),'<input type="number" step="any" data-type-f="max" value="'+esc(row.max??'')+'">')
+      +check(t('Nombres entiers uniquement'),'data-type-f="integer"',row.integer===true);
+    if(kind==='object')body+=field(t('Objet à sélectionner'),'<select data-type-f="object_type" aria-label="'+t('Objet à sélectionner')+'">'+Object.entries(catalogue.relation_types||{}).map(([value,label])=>option(value,label,value===row.object_type)).join('')+'</select>')
+      +check(t('Autoriser plusieurs objets dans ce champ'),'data-type-f="multiple"',row.multiple===true)
+      +(row.object_type==='edition'?check(t('Proposer les éditions à venir, groupées par semaine'),'data-type-f="upcoming"',row.upcoming===true):'');
+    if(kind==='repeater'&&!depth)body+='<div class="task-type-subfields task-edit-wide"><p class="task-type-subtitle">'+t('Sous-champs')+'</p>'+list(row.fields||[],path,1,state,record)+'</div>';
     // As TaskFields::schema(): a condition reads a single-choice field placed before, at the same level.
     const sources=rows.slice(0,index).filter(source=>source.kind==='select'),when=row.visible_when?.field||'',known=sources.find(source=>source.id===when);
-    body+=field('Afficher ce champ','<select data-type-f="when" aria-label="Condition d’affichage">'+option('','Toujours',!when)+sources.map(source=>option(source.id,'Selon : '+(source.label||'Champ sans nom'),source.id===when)).join('')+(when&&!known?option(when,'Selon : champ indisponible',true):'')+'</select>');
+    body+=field(t('Afficher ce champ'),'<select data-type-f="when" aria-label="'+t('Condition d’affichage')+'">'+option('',t('Toujours'),!when)+sources.map(source=>option(source.id,t('Selon : {field}',{field:source.label||t('Champ sans nom')}),source.id===when)).join('')+(when&&!known?option(when,t('Selon : champ indisponible'),true):'')+'</select>');
     if(when){
       const values=known?.options||[],current=row.visible_when.value??'';
-      body+=field('Lorsque la valeur est','<select data-type-f="when-value" aria-label="Valeur de la condition">'+values.map(choice=>option(choice.value,choice.label||'Choix sans nom',choice.value===current)).join('')+(values.some(choice=>choice.value===current)?'':option(current,'Choix indisponible',true))+'</select>');
+      body+=field(t('Lorsque la valeur est'),'<select data-type-f="when-value" aria-label="'+t('Valeur de la condition')+'">'+values.map(choice=>option(choice.value,choice.label||t('Choix sans nom'),choice.value===current)).join('')+(values.some(choice=>choice.value===current)?'':option(current,t('Choix indisponible'),true))+'</select>');
     }
     return '<li class="task-type-edit-field" data-type-path="'+esc(path)+'"><details data-type-field="'+esc(row.id)+'"'+(state.open.has(row.id)?' open':'')+'><summary><span class="task-type-position">'+(index+1)+'</span><strong data-type-name>'+esc(name)+'</strong><span class="task-type-format">'+esc(catalogue.field_kinds?.[kind]||kind)+'</span>'
-      +(row.required?'<span class="status-cell pending" data-type-required>Obligatoire</span>':'')+'</summary><div class="task-edit-form task-type-edit-body">'+body+'</div></details></li>';
+      +(row.required?'<span class="status-cell pending" data-type-required>'+t('Obligatoire')+'</span>':'')+'</summary><div class="task-edit-form task-type-edit-body">'+body+'</div></details></li>';
   }
   function list(rows,parent,depth,state,record){
-    return (rows.length?'<ol class="task-type-edit-fields'+(depth?' is-nested':'')+'">'+rows.map((row,index)=>card(row,index,rows,parent,depth,state,record)).join('')+'</ol>':'<p class="task-muted">'+(depth?'Aucun sous-champ.':'Aucun champ spécifique. La création ne demande que les informations communes.')+'</p>')
-      +'<button type="button" class="button compact" data-type-act="add-field" data-type-parent="'+esc(parent)+'"'+(rows.length>=FIELDS?' disabled':'')+'>'+icon('plus')+' '+(depth?'Ajouter un sous-champ':'Ajouter un champ')+'</button>';
+    return (rows.length?'<ol class="task-type-edit-fields'+(depth?' is-nested':'')+'">'+rows.map((row,index)=>card(row,index,rows,parent,depth,state,record)).join('')+'</ol>':'<p class="task-muted">'+(depth?t('Aucun sous-champ.'):t('Aucun champ spécifique. La création ne demande que les informations communes.'))+'</p>')
+      +'<button type="button" class="button compact" data-type-act="add-field" data-type-parent="'+esc(parent)+'"'+(rows.length>=FIELDS?' disabled':'')+'>'+icon('plus')+' '+(depth?t('Ajouter un sous-champ'):t('Ajouter un champ'))+'</button>';
   }
   const builder=(state,record)=>list(state.fields,'',0,state,record);
 
@@ -114,14 +115,14 @@
     if(section==='objects')return objects(record);
     if(section==='title')return titleRule(record);
     if(section==='automation')return '<div class="task-edit-form task-edit-wide task-type-automation" data-type-automation>'+automation(record,state)+'</div>';
-    return '<div class="task-type-builder task-edit-wide" data-type-builder>'+builder(state,record)+'</div>'+hint('Les tâches existantes conservent leurs champs et leur workflow.');
+    return '<div class="task-type-builder task-edit-wide" data-type-builder>'+builder(state,record)+'</div>'+hint(t('Les tâches existantes conservent leurs champs et leur workflow.'));
   }
   // Conditions are checked before sending, as the server would refuse them.
   function conditions(rows){
     rows.forEach((row,index)=>{
       const when=row.visible_when;
       if(when?.field){const source=rows.slice(0,index).find(candidate=>candidate.id===when.field&&candidate.kind==='select');
-        if(!source||!(source.options||[]).some(choice=>choice.value===when.value))throw Error('« '+(row.label||'Nouveau champ')+' » : la condition doit utiliser un choix unique situé avant ce champ.');}
+        if(!source||!(source.options||[]).some(choice=>choice.value===when.value))throw Error(t('« {field} » : la condition doit utiliser un choix unique situé avant ce champ.',{field:row.label||t('Nouveau champ')}));}
       if(row.kind==='repeater')conditions(row.fields||[]);
     });
   }
@@ -159,7 +160,7 @@
       const template=form.elements.namedItem('template'),sample=form.querySelector('[data-type-title-sample]');
       const known=new Map((window.TriplanTaskTitles?.variables(record,record.catalogue?.relation_types||{})||[]).map(row=>[row.value,row.label]));
       // The classic builder's sample: {{type}} reads the type's title, other variables their label.
-      const paint=()=>{sample.textContent=template.value.replace(/\{\{\s*([^{}]+?)\s*\}\}/gu,(_,token)=>token.trim()==='type'?record.name:'['+(known.get(token.trim())||'Variable indisponible')+']')||'Votre titre apparaîtra ici.';};
+      const paint=()=>{sample.textContent=template.value.replace(/\{\{\s*([^{}]+?)\s*\}\}/gu,(_,token)=>token.trim()==='type'?record.name:'['+(known.get(token.trim())||t('Variable indisponible'))+']')||t('Votre titre apparaîtra ici.');};
       form.addEventListener('input',event=>{if(event.target===template)paint();changed();});
       form.addEventListener('change',event=>{
         if(event.target.name==='enabled'){form.querySelector('[data-type-title-editor]').hidden=!event.target.checked;template.required=event.target.checked;}
@@ -199,7 +200,7 @@
     form.addEventListener('toggle',event=>{const details=event.target;if(details.matches?.('details[data-type-field]')){if(details.open)state.open.add(details.dataset.typeField);else state.open.delete(details.dataset.typeField);}},true);
     form.addEventListener('input',event=>{
       const node=event.target,spot=where(node);if(!spot?.row)return;const row=spot.row,name=node.dataset.typeF;
-      if(name==='label'){row.label=node.value;const card=item(spot.path);const title=own(card,'[data-type-name]');if(title)title.textContent=node.value||'Nouveau champ';}
+      if(name==='label'){row.label=node.value;const card=item(spot.path);const title=own(card,'[data-type-name]');if(title)title.textContent=node.value||t('Nouveau champ');}
       else if(name==='help')row.help=node.value;
       else if(name==='min'||name==='max'){if(node.value==='')delete row[name];else row[name]=Number(node.value);}
       else if(node.hasAttribute('data-type-option')){const choice=row.options?.[Number(node.dataset.typeOption)];if(choice)choice.label=node.value;}
@@ -210,7 +211,7 @@
       const node=event.target,spot=where(node);if(!spot?.row)return;const row=spot.row,name=node.dataset.typeF;
       if(['required','integer','multiple','upcoming'].includes(name)){
         row[name]=node.checked;
-        if(name==='required'){const summary=own(item(spot.path),'summary'),badge=own(item(spot.path),'[data-type-required]');if(node.checked&&!badge)summary.insertAdjacentHTML('beforeend','<span class="status-cell pending" data-type-required>Obligatoire</span>');if(!node.checked)badge?.remove();}
+        if(name==='required'){const summary=own(item(spot.path),'summary'),badge=own(item(spot.path),'[data-type-required]');if(node.checked&&!badge)summary.insertAdjacentHTML('beforeend','<span class="status-cell pending" data-type-required>'+t('Obligatoire')+'</span>');if(!node.checked)badge?.remove();}
         changed();return;
       }
       if(name==='kind'){

@@ -1,11 +1,12 @@
 /* Published mentions: on-demand staff badges, keyboard and touch included. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const selector='[data-mention-id]',cache=new Map();let active,card,revision=0,closeTimer,observer;
   const published=node=>node?.matches?.(selector)&&!node.closest('[contenteditable="true"],[data-booking-terms-editor],.mce-content-body,[data-revision-copy] [contenteditable]');
   function init(root=document){
     const nodes=[...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll(selector)];
-    nodes.filter(published).forEach(node=>{node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label','Profil de '+node.textContent.replace(/^@/,''));});
+    nodes.filter(published).forEach(node=>{node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label',t('Profil de {name}',{name:node.textContent.replace(/^@/,'')}));});
   }
   function close(){clearTimeout(closeTimer);revision++;active?.removeAttribute('aria-describedby');active=null;card?.remove();card=null;}
   function position(){if(!card||!active?.isConnected){close();return;}const box=active.getBoundingClientRect(),rect=card.getBoundingClientRect();card.style.left=Math.max(8,Math.min(box.left,(document.documentElement.clientWidth||innerWidth)-rect.width-8))+'px';card.style.top=Math.max(8,box.bottom+rect.height+8>innerHeight?box.top-rect.height-6:box.bottom+6)+'px';}
@@ -13,18 +14,18 @@
     const existing=cache.get(id);if(existing&&Date.now()-existing.at<60000)return existing.value;
     const config=window.triplanRichEditorConfig||{},body=new FormData();body.append('action','triplan_rich_profile');body.append('nonce',config.nonce||'');body.append('user_id',id);
     const response=await fetch(config.ajaxUrl,{method:'POST',credentials:'same-origin',body});const result=await response.json();
-    if(!response.ok||!result.success)throw new Error(result.data?.message||'Profil indisponible.');
+    if(!response.ok||!result.success)throw new Error(result.data?.message||t('Profil indisponible.'));
     cache.set(id,{at:Date.now(),value:result.data});return result.data;
   }
   async function show(node){
     clearTimeout(closeTimer);if(!published(node)||node===active)return;close();active=node;const current=++revision;
-    card=document.createElement('aside');card.className='crm-mention-card';card.id='crm-mention-profile';card.setAttribute('role','dialog');card.setAttribute('aria-label','Profil du membre');card.textContent='Chargement du profil…';node.setAttribute('aria-describedby',card.id);
+    card=document.createElement('aside');card.className='crm-mention-card';card.id='crm-mention-profile';card.setAttribute('role','dialog');card.setAttribute('aria-label',t('Profil du membre'));card.textContent=t('Chargement du profil…');node.setAttribute('aria-describedby',card.id);
     (node.closest('dialog[open]')||document.body).append(card);card.addEventListener('pointerenter',()=>clearTimeout(closeTimer));card.addEventListener('pointerleave',scheduleClose);position();
     try{const data=await profile(node.dataset.mentionId);if(current!==revision)return;card.replaceChildren();
       const name=document.createElement('strong');name.textContent=data.name;
       const roles=document.createElement('p');roles.textContent=(data.roles||[]).join(' · ');
       const status=document.createElement('span');status.className='crm-mention-card-status';status.textContent=data.status_label||data.status;
-      const phone=document.createElement(data.phone?'a':'p');phone.textContent=data.phone||'Téléphone non renseigné';if(data.phone)phone.href='tel:'+String(data.phone).replace(/[^+\d]/g,'');
+      const phone=document.createElement(data.phone?'a':'p');phone.textContent=data.phone||t('Téléphone non renseigné');if(data.phone)phone.href='tel:'+String(data.phone).replace(/[^+\d]/g,'');
       card.append(name,roles,status,phone);position();
     }catch(error){if(current===revision){card.textContent=error.message;position();}}
   }

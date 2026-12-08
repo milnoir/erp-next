@@ -1,5 +1,6 @@
 /* One presentation adapter for the existing single-date and column-range engines. */
 (() => {
+  const {t}=window.CrmNextI18n;
   const $=window.jQuery, original=$.fn.daterangepicker;
   function decorate(picker){
     const root=picker.container[0];
@@ -13,11 +14,11 @@
     });
     root.querySelectorAll('th.prev,th.next').forEach(arrow=>{
       arrow.setAttribute('role','button');arrow.tabIndex=0;
-      arrow.setAttribute('aria-label',arrow.classList.contains('prev')?'Mois précédent':'Mois suivant');
+      arrow.setAttribute('aria-label',arrow.classList.contains('prev')?t('Mois précédent'):t('Mois suivant'));
       arrow.innerHTML=`<i class="fa-solid fa-chevron-${arrow.classList.contains('prev')?'left':'right'}" aria-hidden="true"></i>`;
     });
-    root.querySelectorAll('.monthselect').forEach(node=>node.setAttribute('aria-label','Mois'));
-    root.querySelectorAll('.yearselect').forEach(node=>node.setAttribute('aria-label','Année'));
+    root.querySelectorAll('.monthselect').forEach(node=>node.setAttribute('aria-label',t('Mois')));
+    root.querySelectorAll('.yearselect').forEach(node=>node.setAttribute('aria-label',t('Année')));
     window.PrototypeControls?.enhance(root);
   }
   $.fn.daterangepicker=function(options,...args){

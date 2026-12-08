@@ -101,6 +101,13 @@
     return ranges;
   }
 
+  // CRM Next interface language (#1047): the picker shows each label in the user's language (CrmNextI18n);
+  // dateRanges() and labels keep the French labels.
+  function shown(label) {
+    var i18n = typeof window !== "undefined" && window.CrmNextI18n;
+    return i18n ? i18n.t(label) : label;
+  }
+
   function ranges(momentFactory, referenceDate) {
     var dates = dateRanges(referenceDate);
     var result = {};
@@ -110,7 +117,7 @@
     }
 
     LABELS.forEach(function (label) {
-      result[label] = [momentFactory(dates[label][0], "YYYY-MM-DD"), momentFactory(dates[label][1], "YYYY-MM-DD")];
+      result[shown(label)] = [momentFactory(dates[label][0], "YYYY-MM-DD"), momentFactory(dates[label][1], "YYYY-MM-DD")];
     });
 
     return result;

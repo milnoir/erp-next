@@ -1,6 +1,7 @@
 /* Shared CRM rich text. Uses the open-source TinyMCE bundled with WordPress. */
 (() => {
   'use strict';
+  const {t} = window.CrmNextI18n;
   if (window.TriplanRichEditor?.registerPlugin) { window.TriplanRichEditor.registerPlugin(); return; }
   const selector = '[data-booking-terms-editor], [data-wys-field], [data-email-editor]';
   const states = new Map();
@@ -22,7 +23,7 @@
     try {
       const response = await fetch(config().ajaxUrl, {method:'POST', credentials:'same-origin', body, signal:controller.signal});
       const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.data?.message || 'Opération impossible. Réessayez.');
+      if (!response.ok || !result.success) throw new Error(result.data?.message || t('Opération impossible. Réessayez.'));
       return result.data;
     } finally { clearTimeout(timer); }
   }
@@ -78,12 +79,12 @@
   function setEmailMode(state, mode, persist=false) {
     mode=mode==='visual'?'visual':'code';
     if(state.emailMode===mode)return;
-    if(state.editor?.__richUploading){state.status.textContent='Attendez la fin de l’ajout de l’image.';return;}
+    if(state.editor?.__richUploading){state.status.textContent=t('Attendez la fin de l’ajout de l’image.');return;}
     if(mode==='code' && state.emailMode==='visual')sync(state);
     state.emailMode=mode;state.root.dataset.emailMode=mode;
     if(mode==='visual')setContent(state.surface,state.input.value);
     state.surface.hidden=mode!=='visual';state.input.hidden=mode!=='code';
-    const label=mode==='code'?'Passer en mode visuel':'Afficher le code HTML';
+    const label=mode==='code'?t('Passer en mode visuel'):t('Afficher le code HTML');
     state.modeToggle.setAttribute('aria-label',label);state.modeToggle.title=label;
     state.modeToggle.firstElementChild.className='fa-solid fa-'+(mode==='code'?'eye':'code');
     refresh(state);
@@ -101,10 +102,10 @@
     if (window.tinymce) {registerPlugin(); return Promise.resolve(window.tinymce);}
     if (enginePromise) return enginePromise;
     enginePromise = new Promise((resolve, reject) => {
-      if (!config().tinyBase) {reject(new Error('L’éditeur est indisponible. Rechargez la page.')); return;}
+      if (!config().tinyBase) {reject(new Error(t('L’éditeur est indisponible. Rechargez la page.'))); return;}
       const script = document.createElement('script'); script.src = config().tinyScript || config().tinyBase + '/tinymce.min.js';
       script.onload = () => {registerPlugin(); resolve(window.tinymce);};
-      script.onerror = () => {script.remove(); enginePromise = null; reject(new Error('Chargement de l’éditeur impossible. Réessayez.'));};
+      script.onerror = () => {script.remove(); enginePromise = null; reject(new Error(t('Chargement de l’éditeur impossible. Réessayez.')));};
       document.head.append(script);
     });
     return enginePromise;
@@ -114,7 +115,7 @@
       toolbar:false, toolbar1:'', toolbar2:'',
       menubar:false, branding:false, statusbar:false, browser_spellcheck:true,
       object_resizing:'img', fontsize_formats:'10px 12px 14px 16px 18px 20px 24px 32px 48px',
-      block_formats:'Paragraphe=p;Titre 1=h1;Titre 2=h2;Titre 3=h3;Titre 4=h4',
+      block_formats:t('Paragraphe')+'=p;'+t('Titre 1')+'=h1;'+t('Titre 2')+'=h2;'+t('Titre 3')+'=h3;'+t('Titre 4')+'=h4',
       relative_urls:false, remove_script_host:false, convert_urls:false,
       paste_data_images:false, automatic_uploads:false, image_description:true, image_dimensions:true,
       extended_valid_elements:'span[class|style|data-mention-id|data-mention-label|contenteditable]',
@@ -122,23 +123,23 @@
   }
   function translate(tiny) {
     // Core WP installs do not all ship a standalone French TinyMCE language file.
-    translations = {'Undo':'Annuler','Redo':'Rétablir','Bold':'Gras','Italic':'Italique','Underline':'Souligner',
-      'Strikethrough':'Barrer','Formats':'Formats','Font Sizes':'Taille','Paragraph':'Paragraphe','Headings':'Titres',
-      'Bullet list':'Liste à puces','Numbered list':'Liste numérotée','Align left':'Aligner à gauche','Align center':'Centrer',
-      'Align right':'Aligner à droite','Justify':'Justifier','Decrease indent':'Réduire le retrait','Increase indent':'Augmenter le retrait',
-      'Blockquote':'Citation','Text color':'Couleur du texte','Background color':'Surlignage','Remove formatting':'Effacer la mise en forme','Clear formatting':'Effacer la mise en forme',
-      'Insert/edit link':'Ajouter / modifier un lien','Remove link':'Retirer le lien','Insert link':'Ajouter un lien',
-      'Text to display':'Texte à afficher','Title':'Titre','Target':'Ouvrir dans','None':'Même onglet','New window':'Nouvel onglet',
-      'Insert/edit image':'Ajouter / modifier une image','Source':'Adresse de l’image','Image description':'Texte alternatif',
-      'Dimensions':'Dimensions','Constrain proportions':'Conserver les proportions','Ok':'Valider','Cancel':'Annuler',
-      'Close':'Fermer','Custom color':'Couleur personnalisée','No color':'Sans couleur','Color':'Couleur'};
+    translations = {'Undo':t('Annuler', null, 'historique'),'Redo':t('Rétablir'),'Bold':t('Gras'),'Italic':t('Italique'),'Underline':t('Souligner'),
+      'Strikethrough':t('Barrer'),'Formats':t('Formats'),'Font Sizes':t('Taille'),'Paragraph':t('Paragraphe'),'Headings':t('Titres'),
+      'Bullet list':t('Liste à puces'),'Numbered list':t('Liste numérotée'),'Align left':t('Aligner à gauche'),'Align center':t('Centrer'),
+      'Align right':t('Aligner à droite'),'Justify':t('Justifier'),'Decrease indent':t('Réduire le retrait'),'Increase indent':t('Augmenter le retrait'),
+      'Blockquote':t('Citation'),'Text color':t('Couleur du texte'),'Background color':t('Surlignage'),'Remove formatting':t('Effacer la mise en forme'),'Clear formatting':t('Effacer la mise en forme'),
+      'Insert/edit link':t('Ajouter / modifier un lien'),'Remove link':t('Retirer le lien'),'Insert link':t('Ajouter un lien'),
+      'Text to display':t('Texte à afficher'),'Title':t('Titre'),'Target':t('Ouvrir dans'),'None':t('Même onglet'),'New window':t('Nouvel onglet'),
+      'Insert/edit image':t('Ajouter / modifier une image'),'Source':t('Adresse de l’image'),'Image description':t('Texte alternatif'),
+      'Dimensions':t('Dimensions'),'Constrain proportions':t('Conserver les proportions'),'Ok':t('Valider'),'Cancel':t('Annuler'),
+      'Close':t('Fermer'),'Custom color':t('Couleur personnalisée'),'No color':t('Sans couleur'),'Color':t('Couleur')};
     tiny.addI18n('fr_FR', translations);
   }
   async function start(state, focus = false) {
     if (state.startPromise) return state.startPromise;
     if (state.editor) {if (focus) state.editor.focus(); return state.editor;}
     if (!state.surface.isConnected || locked(state.surface, state.input)) return null;
-    state.status.textContent = 'Chargement de l’éditeur…';
+    state.status.textContent = t('Chargement de l’éditeur…');
     state.startPromise = (async () => {
       try {
         const tiny = await engine();
@@ -173,7 +174,7 @@
   }
   function createToolbar(state) {
     const toolbar=state.toolbar;
-    toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label','Mise en forme');
+    toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label',t('Mise en forme'));
     const basic=document.createElement('div');basic.className='crm-rich-basic';
     const advanced=document.createElement('div');advanced.className='crm-rich-advanced';advanced.id='crm-rich-more-'+(++sequence);advanced.hidden=true;
     const command = async (name,value) => {
@@ -192,25 +193,25 @@
       else node.addEventListener('click',action);
       node.addEventListener('mousedown',e=>e.preventDefault());parent.append(node);return node;
     };
-    const emphasis=group(basic,'Style du texte');
-    button(emphasis,'Gras','bold','Bold',true);button(emphasis,'Italique','italic','Italic',true);button(emphasis,'Souligner','underline','Underline',true);
-    const lists=group(basic,'Listes');button(lists,'Liste à puces','list-ul','InsertUnorderedList',true);button(lists,'Liste numérotée','list-ol','InsertOrderedList',true);
-    const insert=group(basic,'Insérer');button(insert,'Ajouter / modifier un lien','link','mceLink');
+    const emphasis=group(basic,t('Style du texte'));
+    button(emphasis,t('Gras'),'bold','Bold',true);button(emphasis,t('Italique'),'italic','Italic',true);button(emphasis,t('Souligner'),'underline','Underline',true);
+    const lists=group(basic,t('Listes'));button(lists,t('Liste à puces'),'list-ul','InsertUnorderedList',true);button(lists,t('Liste numérotée'),'list-ol','InsertOrderedList',true);
+    const insert=group(basic,t('Insérer'));button(insert,t('Ajouter / modifier un lien'),'link','mceLink');
     if(imagesAllowed(state.surface)){
-    const media=button(insert,'Média','image',async()=>{const editor=await start(state);editor?.__openRichMedia?.();});
-    media.classList.add('crm-rich-button--label');media.insertAdjacentHTML('beforeend','<span>Média</span>');
+    const media=button(insert,t('Média'),'image',async()=>{const editor=await start(state);editor?.__openRichMedia?.();});
+    media.classList.add('crm-rich-button--label');media.insertAdjacentHTML('beforeend','<span>'+t('Média')+'</span>');
     }
-    const history=group(basic,'Historique');button(history,'Annuler','rotate-left','Undo');button(history,'Rétablir','rotate-right','Redo');
-    const more=button(basic,'Plus de mise en forme','sliders',()=>{advanced.hidden=!advanced.hidden;more.setAttribute('aria-expanded',String(!advanced.hidden));});
+    const history=group(basic,t('Historique'));button(history,t('Annuler', null, 'historique'),'rotate-left','Undo');button(history,t('Rétablir'),'rotate-right','Redo');
+    const more=button(basic,t('Plus de mise en forme'),'sliders',()=>{advanced.hidden=!advanced.hidden;more.setAttribute('aria-expanded',String(!advanced.hidden));});
     more.classList.add('crm-rich-more');more.setAttribute('aria-expanded','false');more.setAttribute('aria-controls',advanced.id);
-    const typography=group(advanced,'Police et taille');
+    const typography=group(advanced,t('Police et taille'));
     const select=(label,items,name)=>{const field=document.createElement('label');field.className='crm-rich-select';const caption=document.createElement('span');caption.textContent=label;const input=document.createElement('select');input.setAttribute('aria-label',label);items.forEach(([value,text])=>{const option=document.createElement('option');option.value=value;option.textContent=text;input.append(option);});input.addEventListener('change',()=>command(name,input.value));field.append(caption,input);typography.append(field);};
-    select('Format',[['p','Paragraphe'],['h1','Titre 1'],['h2','Titre 2'],['h3','Titre 3'],['blockquote','Citation']],'FormatBlock');
-    select('Taille',[['14px','14 px'],['10px','10 px'],['12px','12 px'],['16px','16 px'],['18px','18 px'],['20px','20 px'],['24px','24 px'],['32px','32 px'],['48px','48 px']],'FontSize');
-    const colors=group(advanced,'Couleurs');
-    [['Couleur du texte','ForeColor','#29405f'],['Surlignage','HiliteColor','#fff1a8']].forEach(([label,name,value])=>{const field=document.createElement('label');field.className='crm-rich-color';field.title=label;const input=document.createElement('input');input.type='color';input.value=value;input.setAttribute('aria-label',label);input.addEventListener('input',()=>command(name,input.value));const text=document.createElement('span');text.textContent=label;field.append(input,text);colors.append(field);});
-    const align=group(advanced,'Alignement');[['Aligner à gauche','align-left','JustifyLeft'],['Centrer','align-center','JustifyCenter'],['Aligner à droite','align-right','JustifyRight']].forEach(args=>button(align,...args,true));
-    const tools=group(advanced,'Autres options');[['Barrer','strikethrough','Strikethrough'],['Réduire le retrait','outdent','Outdent'],['Augmenter le retrait','indent','Indent'],['Retirer le lien','link-slash','Unlink'],['Effacer la mise en forme','eraser','RemoveFormat']].forEach(args=>button(tools,...args));
+    select(t('Format'),[['p',t('Paragraphe')],['h1',t('Titre 1')],['h2',t('Titre 2')],['h3',t('Titre 3')],['blockquote',t('Citation')]],'FormatBlock');
+    select(t('Taille'),[['14px','14 px'],['10px','10 px'],['12px','12 px'],['16px','16 px'],['18px','18 px'],['20px','20 px'],['24px','24 px'],['32px','32 px'],['48px','48 px']],'FontSize');
+    const colors=group(advanced,t('Couleurs'));
+    [[t('Couleur du texte'),'ForeColor','#29405f'],[t('Surlignage'),'HiliteColor','#fff1a8']].forEach(([label,name,value])=>{const field=document.createElement('label');field.className='crm-rich-color';field.title=label;const input=document.createElement('input');input.type='color';input.value=value;input.setAttribute('aria-label',label);input.addEventListener('input',()=>command(name,input.value));const text=document.createElement('span');text.textContent=label;field.append(input,text);colors.append(field);});
+    const align=group(advanced,t('Alignement'));[[t('Aligner à gauche'),'align-left','JustifyLeft'],[t('Centrer'),'align-center','JustifyCenter'],[t('Aligner à droite'),'align-right','JustifyRight']].forEach(args=>button(align,...args,true));
+    const tools=group(advanced,t('Autres options'));[[t('Barrer'),'strikethrough','Strikethrough'],[t('Réduire le retrait'),'outdent','Outdent'],[t('Augmenter le retrait'),'indent','Indent'],[t('Retirer le lien'),'link-slash','Unlink'],[t('Effacer la mise en forme'),'eraser','RemoveFormat']].forEach(args=>button(tools,...args));
     toolbar.append(basic,advanced);
     state.visualTools=[emphasis,lists,insert,history,more];state.advanced=advanced;state.more=more;
   }
@@ -222,13 +223,13 @@
     root.classList.add('crm-rich-field');
     const toolbar = document.createElement('div'); toolbar.className = 'crm-rich-toolbar'; toolbar.dataset.richUi = '';
     const status = document.createElement('span'); status.className = 'crm-rich-status'; status.setAttribute('role', 'status');status.dataset.richUi='';
-    const help = document.createElement('small'); help.className = 'crm-rich-help'; help.textContent = [mentionsAllowed(surface)?'@ pour mentionner un membre':'',imagesAllowed(surface)?'Double-cliquez sur une image pour ses réglages':''].filter(Boolean).join(' · ');help.hidden=!help.textContent;
+    const help = document.createElement('small'); help.className = 'crm-rich-help'; help.textContent = [mentionsAllowed(surface)?t('@ pour mentionner un membre'):'',imagesAllowed(surface)?t('Double-cliquez sur une image pour ses réglages'):''].filter(Boolean).join(' · ');help.hidden=!help.textContent;
     help.dataset.richUi = '';(root.matches('[data-email-editor]')?input:surface).before(toolbar);surface.after(help,status);
     const state = {root, surface, input, toolbar, status, help, editor:null}; states.set(surface, state);createToolbar(state);
-    if(surface.closest('[data-comment-composer]'))surface.dataset.placeholder='Écrire un commentaire…'+(mentionsAllowed(surface)?' @ pour mentionner un membre':'');
+    if(surface.closest('[data-comment-composer]'))surface.dataset.placeholder=mentionsAllowed(surface)?t('Écrire un commentaire… @ pour mentionner un membre'):t('Écrire un commentaire…');
     if(surface.dataset.placeholder)surface.setAttribute('aria-placeholder',surface.dataset.placeholder);
     surface.classList.add('crm-rich-surface'); surface.setAttribute('role', 'textbox'); surface.setAttribute('aria-multiline', 'true');
-    if (!surface.getAttribute('aria-label')) surface.setAttribute('aria-label', root.querySelector('label, span')?.textContent.trim() || 'Texte enrichi');
+    if (!surface.getAttribute('aria-label')) surface.setAttribute('aria-label', root.querySelector('label, span')?.textContent.trim() || t('Texte enrichi'));
     root.querySelectorAll('.tp-booking-terms-editor__toolbar, .crm-presta-editor-tools, .crm-destination-editor__wys-toolbar, .crm-email-format-toolbar').forEach(node => node.hidden = true);
     if (root.matches('[data-email-editor]')) {
       const footer=document.createElement('div');footer.className='crm-rich-footer';footer.dataset.richUi='';
@@ -247,7 +248,7 @@
     state.submit = () => sync(state); form?.addEventListener('submit', state.submit, true);
     state.form = form;
     state.guard = event => {
-      if (state.editor?.__richUploading) {event.preventDefault(); event.stopImmediatePropagation(); status.textContent = 'Attendez la fin de l’ajout de l’image.';}
+      if (state.editor?.__richUploading) {event.preventDefault(); event.stopImmediatePropagation(); status.textContent = t('Attendez la fin de l’ajout de l’image.');}
     };
     form?.addEventListener('submit', state.guard, true);
     state.clickGuard = event => {if(event.target.closest('[data-record-save], [data-record-save-close], [data-comment-send], [data-business-submit]')) state.guard(event);};
@@ -324,7 +325,7 @@
       match = mentionMatch(editor); if (!match || isLocked()) {close(); return;}
       const current = ++revision, query = match.query; rows = []; selected = 0;
       popup?.remove(); popup = document.createElement('div'); popup.className = 'crm-rich-mentions';
-      popup.setAttribute('role','listbox'); popup.setAttribute('aria-label','Membres de l’équipe'); popup.textContent = 'Chargement…';
+      popup.setAttribute('role','listbox'); popup.setAttribute('aria-label',t('Membres de l’équipe')); popup.textContent = t('Chargement…');
       const rect = match.range.getBoundingClientRect?.() || element().getBoundingClientRect();
       const frame = editor.iframeElement?.getBoundingClientRect();
       popup.style.left = Math.max(8, Math.min((frame?.left || 0) + rect.left, window.innerWidth - 296)) + 'px';
@@ -334,21 +335,21 @@
         const all = await members(); if (current !== revision || !popup) return;
         rows = all.filter(member => normalize(member.name + ' ' + member.role).includes(normalize(query))); selected = 0;
         popup.replaceChildren();
-        if (!rows.length) popup.textContent = 'Aucun membre trouvé.';
+        if (!rows.length) popup.textContent = t('Aucun membre trouvé.');
         rows.forEach((member, index) => {
           const option = document.createElement('button'); option.type = 'button'; option.id = 'crm-rich-option-' + (++sequence);
           option.setAttribute('role','option'); option.tabIndex = -1;
           const name = document.createElement('strong'), role = document.createElement('small'); name.textContent = member.name; role.textContent = member.role;
           option.append(name, role); option.addEventListener('mousedown', event => event.preventDefault()); option.addEventListener('click', () => select(index)); popup.append(option);
         }); paint();
-      } catch (error) {if (current === revision && popup) popup.textContent = 'Liste indisponible. Retapez @ pour réessayer.';}
+      } catch (error) {if (current === revision && popup) popup.textContent = t('Liste indisponible. Retapez @ pour réessayer.');}
     }
     async function upload(file) {
       if (isLocked() || editor.__richUploading || !imagesAllowed(element())) return;
       if (pendingTaskMedia()) return;
-      if (!file || !file.size || file.size > 10485760 || !['image/jpeg','image/png','image/gif','image/webp'].includes(file.type)) {announce('Choisissez une image JPG, PNG, GIF ou WebP de 10 Mo maximum.'); return;}
+      if (!file || !file.size || file.size > 10485760 || !['image/jpeg','image/png','image/gif','image/webp'].includes(file.type)) {announce(t('Choisissez une image JPG, PNG, GIF ou WebP de 10 Mo maximum.')); return;}
       const bookmark = editor.selection.getBookmark(2, true);
-      editor.__richUploading = true; editor.setProgressState(true); announce('Ajout de l’image…');
+      editor.__richUploading = true; editor.setProgressState(true); announce(t('Ajout de l’image…'));
       try {
         let image;
         if(window.TriplanRichMedia?.publicScope?.(context(element()))){
@@ -356,19 +357,19 @@
           image=(await pending)?.[0];if(!image)return;
         }else image=await request('triplan_rich_image', context(element()), file);
         if (editor.removed || !element().isConnected) return;
-        if (isLocked()) {announce('Image ajoutée, mais le champ est verrouillé. Réessayez après déverrouillage.'); return;}
+        if (isLocked()) {announce(t('Image ajoutée, mais le champ est verrouillé. Réessayez après déverrouillage.')); return;}
         editor.focus(); editor.selection.moveToBookmark(bookmark);
         const width = Math.min(image.width || 640, 640), height = Math.round(width * image.height / image.width);
         editor.undoManager.transact(() => editor.insertContent('<img src="' + escape(image.url) + '" alt="" width="' + width + '" height="' + height + '">'));
-        editor.fire('change'); announce('Image ajoutée. Cliquez dessus pour ajuster sa taille ou son texte alternatif.');
-      } catch (error) {announce(error.name === 'AbortError' ? 'L’ajout a expiré. Réessayez.' : error.message);}
+        editor.fire('change'); announce(t('Image ajoutée. Cliquez dessus pour ajuster sa taille ou son texte alternatif.'));
+      } catch (error) {announce(error.name === 'AbortError' ? t('L’ajout a expiré. Réessayez.') : error.message);}
       finally {editor.__richUploading = false; if (!editor.removed) editor.setProgressState(false);}
     }
     let mediaFrame;
     function pendingTaskMedia() {
       const target=context(element());
       if(target.scope==='task'&&!Number(target.record_id)) {
-        announce('Créez la tâche avant d’ajouter des images à sa description.');return true;
+        announce(t('Créez la tâche avant d’ajouter des images à sa description.'));return true;
       }
       return false;
     }
@@ -386,7 +387,7 @@
             editor.focus();editor.selection.moveToBookmark(bookmark);
             const width=Math.min(image.width||640,640),height=Math.round(width*image.height/image.width);
             editor.undoManager.transact(()=>editor.insertContent('<img src="'+escape(image.url)+'" alt="'+escape(image.alt||'')+'" width="'+width+'" height="'+height+'">'));
-            editor.fire('change');announce('Image insérée. Faites glisser un angle pour la redimensionner.');
+            editor.fire('change');announce(t('Image insérée. Faites glisser un angle pour la redimensionner.'));
           }});
       } catch(error){announce(error.message);}
     };
@@ -410,7 +411,7 @@
     editor.on('BeforeExecCommand',event=>{if(!imagesAllowed(element())&&['mceImage','mceEditImage'].includes(event.command))event.preventDefault();});
     editor.on('paste drop', event => {
       const files = event.clipboardData?.files || event.dataTransfer?.files;
-      if (files?.length) {event.preventDefault(); event.stopImmediatePropagation(); if(imagesAllowed(element()))void upload(files[0]);else announce('Utilisez la galerie de cet élément pour ajouter des images.');}
+      if (files?.length) {event.preventDefault(); event.stopImmediatePropagation(); if(imagesAllowed(element()))void upload(files[0]);else announce(t('Utilisez la galerie de cet élément pour ajouter des images.'));}
     });
     editor.on('init', () => {
       editor.getBody().classList.add('crm-rich-content');
@@ -432,7 +433,7 @@
     const form = element().closest('form');
     const guardUpload = event => {
       if (editor.__richUploading && (event.type === 'submit' || event.target.closest('[type="submit"], [data-record-save], [data-record-save-close]'))) {
-        event.preventDefault(); event.stopImmediatePropagation(); announce('Attendez la fin de l’ajout de l’image.');
+        event.preventDefault(); event.stopImmediatePropagation(); announce(t('Attendez la fin de l’ajout de l’image.'));
       }
     };
     form?.addEventListener('submit', guardUpload, true); form?.addEventListener('click', guardUpload, true);

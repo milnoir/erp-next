@@ -3,6 +3,17 @@ from copy import deepcopy
 import hashlib
 import json
 
+
+def t(text, values=None, context=''):
+    """CrmNextLocale::t(): the preview swaps in the served language (#1047); alone, the French source text."""
+    return text
+
+
+def shown_role(row):
+    """CrmRoles::shown(): a built-in role keeps its name in the user's language until someone renames it."""
+    return t(row['name']) if row.get('system') and row['name'] == ROLES.get(row['id']) else row['name']
+
+
 ROLES = {'administrator': 'Administrateur', 'commercial': 'Commercial', 'organisateur': 'Organisateur',
          'accompagnateur': 'Accompagnateur', 'content_creator': 'Créateur de contenu', 'crm_photo': 'Photographe'}
 STATUSES = {'team': 'Team', 'freelance': 'Freelance', 'former': 'Former', 'banned': 'Banned'}
@@ -48,7 +59,7 @@ def seed_users(stores):
 
 def _row(kind, identifier, stores):
     if kind == 'role' and identifier == 'new':
-        row = {'id': 'new', 'kind': 'role', 'name': 'Nouveau rôle', 'system': False, 'users_count': 0,
+        row = {'id': 'new', 'kind': 'role', 'name': t('Nouveau rôle'), 'system': False, 'users_count': 0,
                'active_users_count': 0, 'access': {'allowed': False, 'protected': False}, 'menu_id': '',
                'edition_team': {'enabled': False, 'color': '#7c3aed', 'scoutColor': '#2563eb'},
                'action_permissions': {}, 'canEdit': True, 'can_delete': False, 'detailsLoaded': True, '_revision': 1}
@@ -57,6 +68,7 @@ def _row(kind, identifier, stores):
     if row is None:
         raise stores['PreviewError']('Test local : fiche introuvable.', 404)
     if kind == 'role':
+        row['name'] = shown_role(row)
         row['users_count'] = sum(identifier in user['roles'] for user in stores['NEXT_USERS'].values())
         row['active_users_count'] = row['users_count']
         row['can_delete'] = not row['system'] and row['users_count'] == 0 and identifier != 'new'
@@ -80,7 +92,7 @@ def handle_users(params, stores):
         row.update(id=identifier, name=' '.join([params.get('first_name', 'Test'), params.get('last_name', 'Invité')]).strip() or email,
                    first_name=params.get('first_name', ''), last_name=params.get('last_name', ''), email=email,
                    username=email, roles=[role], role=role, status='team', is_self=False, can_archive=True,
-                   last_login=None, last_login_label='Non enregistrée', phone='', _revision=1)
+                   last_login=None, last_login_label=t('Non enregistrée'), phone='', _revision=1)
         stores['NEXT_USERS'][str(identifier)] = row
         return {'user': _row('user', str(identifier), stores), 'message': 'Invitation simulée localement. Aucun email envoyé.'}
     if action == 'crm_menus_conflicts':
@@ -88,7 +100,7 @@ def handle_users(params, stores):
     if action == 'crm_menus_resolve':
         raise stores['PreviewError']('Test local : aucun conflit à résoudre.', 422)
     if operation == 'context':
-        roles = {key: row['name'] for key, row in stores['NEXT_ROLES'].items()}
+        roles = {key: shown_role(row) for key, row in stores['NEXT_ROLES'].items()}
         return {'users': [_row('user', key, stores) for key in stores['NEXT_USERS']],
                 'role_rows': [_row('role', key, stores) for key in stores['NEXT_ROLES']],
                 'roles': roles, 'statuses': STATUSES, 'can_manage_roles': True, 'can_invite': True,
@@ -134,6 +146,8 @@ def handle_users(params, stores):
             raise stores['PreviewError']('Test local : section inconnue.', 422)
     elif section == 'identity':
         name = values.get('name', '').strip()
+        if row.get('system') and name == t(ROLES.get(identifier, '')):
+            name = ROLES[identifier]  # CrmRoles::saveName(): the translated default sent back unchanged stays the default.
         if not name or any(other['name'].casefold() == name.casefold() and key != identifier for key, other in bucket.items()):
             raise stores['PreviewError']('Test local : nom de rôle requis et unique.', 422)
         if identifier == 'new':

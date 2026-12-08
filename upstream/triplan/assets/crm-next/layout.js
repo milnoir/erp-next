@@ -1,8 +1,9 @@
 /* Shared collection/workspace geometry. Page adapters own data, never pane behavior. */
 (() => {
+  const {t}=window.CrmNextI18n;
   const layout=document.querySelector('#split-layout'),pane=document.querySelector('.list-pane'),handle=document.querySelector('#pane-resizer');
-  const returnTabs=document.createElement('button');returnTabs.type='button';returnTabs.className='workspace-return';returnTabs.hidden=true;returnTabs.dataset.action='restore-workspace';returnTabs.setAttribute('aria-label','Revenir aux fiches ouvertes');returnTabs.title='Revenir aux fiches ouvertes';returnTabs.innerHTML='<i class="fa-solid fa-folder-open" aria-hidden="true"></i>';layout.append(returnTabs);
-  const returnCollection=document.createElement('button');returnCollection.type='button';returnCollection.className='workspace-return collection-return';returnCollection.hidden=true;returnCollection.dataset.action='restore-workspace';returnCollection.setAttribute('aria-label','Revenir à la liste');returnCollection.title='Revenir à la liste';returnCollection.innerHTML='<i class="fa-solid fa-table-list" aria-hidden="true"></i>';layout.append(returnCollection);
+  const returnTabs=document.createElement('button');returnTabs.type='button';returnTabs.className='workspace-return';returnTabs.hidden=true;returnTabs.dataset.action='restore-workspace';returnTabs.setAttribute('aria-label',t('Revenir aux fiches ouvertes'));returnTabs.title=t('Revenir aux fiches ouvertes');returnTabs.innerHTML='<i class="fa-solid fa-folder-open" aria-hidden="true"></i>';layout.append(returnTabs);
+  const returnCollection=document.createElement('button');returnCollection.type='button';returnCollection.className='workspace-return collection-return';returnCollection.hidden=true;returnCollection.dataset.action='restore-workspace';returnCollection.setAttribute('aria-label',t('Revenir à la liste'));returnCollection.title=t('Revenir à la liste');returnCollection.innerHTML='<i class="fa-solid fa-table-list" aria-hidden="true"></i>';layout.append(returnCollection);
   let width=326,swapped=false,activePage=null,profiles={},callbacks=new Set();
   try{const saved=JSON.parse(sessionStorage.getItem('triplan-next-layouts')||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))profiles=saved;profiles.leads ||= JSON.parse(sessionStorage.getItem('triplan-next-layout')||'null');}catch{}
   function persist(){if(!activePage)return;profiles[activePage]={width,swapped};try{sessionStorage.setItem('triplan-next-layouts',JSON.stringify(profiles));if(activePage==='leads')sessionStorage.setItem('triplan-next-layout',JSON.stringify(profiles.leads));}catch{}}
@@ -33,7 +34,7 @@
     if(activePage!==page){persist();activePage=page;const profile=profiles[page],fallback=page==='leads'?326:720;width=Number.isFinite(profile?.width)&&profile.width>=300?profile.width:fallback;swapped=profile?.swapped===true;}
     layout.dataset.page=page;
     document.querySelectorAll('[data-collection-page]').forEach(node=>node.hidden=node.dataset.collectionPage!==page);
-    const entity=({editions:'éditions',destinations:'destinations',activities:'activités',evaluations:'évaluations',contacts:'contacts',users:'utilisateurs',roles:'rôles',prestataires:'prestataires',wishlists:'favoris clients',newsletter:'inscriptions newsletter','blacklist-requests':'demandes de blacklist',tasks:'tâches','task-types':'types de tâches'})[page]||'leads';pane.setAttribute('aria-label','Liste des '+entity);handle.setAttribute('aria-label','Largeur de la liste des '+entity);
+    const entity=({editions:'éditions',destinations:'destinations',activities:'activités',evaluations:'évaluations',contacts:'contacts',users:'utilisateurs',roles:'rôles',prestataires:'prestataires',wishlists:'favoris clients',newsletter:'inscriptions newsletter','blacklist-requests':'demandes de blacklist',tasks:'tâches','task-types':'types de tâches'})[page]||'leads';pane.setAttribute('aria-label',t('Liste des {items}',{items:t(entity)}));handle.setAttribute('aria-label',t('Largeur de la liste des {items}',{items:t(entity)}));
     apply();notify();
   }
   function prepare(page,{hasTabs=false,collectionOnly=false,recordOnly=false}={}){

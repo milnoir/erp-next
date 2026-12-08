@@ -1,0 +1,415 @@
+# CRM Next shared core
+
+CRM Next (`assets/crm-next`) is split into a **shared core**, optional **generic modules**, and
+**Triplan** code (#1017). Another CRM Next application (ERP Next) copies the core and the modules it
+chooses byte for byte, then writes its own application files on top. Triplan behaviour is unchanged by
+the split: each step was compared against the golden reference (`tests/browser/crm-next-golden/`).
+
+The source of truth for the boundary is [`assets/crm-next/core-manifest.json`](../assets/crm-next/core-manifest.json).
+
+## Boundary
+
+| Part | What | Rule |
+|---|---|---|
+| Core | Shell, layout, tabs, tables, record editor, presentation helpers, the three host files, shared styles, vendor libraries, fonts and icons | Reaches only core files |
+| Modules | `rich-editor`, `media`, `comments`, `tasks`, `users`, `menus`, `personal-pages`, `dashboards` | Reach the core, their own files and the modules listed in `uses` |
+| Triplan | Everything not listed: `app.js` (Triplan's registrations), lead list (`workspace.js`), lead/contact data (`live-data.js`), editions, destinations, activities, providers, evaluations, contacts, wishlists, booking forms, field app, payments, loyalty, `triplan.css`, `triplan-mark.svg` | May use anything |
+
+"Reach" means naming a global another file defines (`window.X =`, `globalThis.X ||=`, …) or loading
+another bundle file by name (`'vendor/x.js'`). Contacts and the lead list stay Triplan in this phase:
+they are built on Triplan's contact and lead models.
+
+## Extension points
+
+Core files never name an application global. They reach the application through three core files that
+load before every other script:
+
+- `hooks.js` → `window.CrmNextHooks`: `provide(name, value)` and `get(name)`. A core file reads a hook
+  when it needs it and keeps today's fallback when nothing is provided. Triplan provides `tone`,
+  `mediaCropPreview`, `calendarPalette`, `dashboardData` and `rowRecord:<region>`; the
+  table in [`assets/crm-next/README.md`](../assets/crm-next/README.md) lists who reads and who provides each.
+- `transport.js` → `window.CrmNextTransport`: `read(action, values, signal, method, options)` (the
+  admin-ajax envelope: nonce, same-origin check, `{success, data}`, uncertain-write rule),
+  `presence(operation, payload, options)` and `unavailable()`.
+- `host.js` → `window.CrmNextHost`:
+  - record kinds: `kind(name, spec)` with `default`, `prefix`, `textId`, `icon`, `label`, `shape`,
+    `scoped`, `access`; `kindOf(key)`, `idOf(key)`, `keyOf(id, kind)`, `recordId(id, kind)`, `spec(kind)`;
+  - pages: `page(name, {match, mount})` in priority order, then `start(fallback)`;
+  - services: `notify`, `modal` + `bindModal`, `confirm`, `confirmDiscard`, `safeHref(value, base)`,
+    `scriptLoader({error})`, `loadStyle`.
+
+An application registers its kinds and pages in its own entry file (Triplan: `app.js`) and calls
+`start()`.
+
+## Styles
+
+`styles.css` is the core sheet. `triplan.css`, linked right after it, holds the rules that style markup
+only Triplan code produces: a rule moved when one of its required selector tokens is Triplan-named (lead,
+edition, payment, …) and appears in no core or module file. A rule stayed in core when a later core rule
+could tie with it (same property, same specificity, possibly the same element), so the cascade cannot
+change; the vocabulary ratchet records what is left. The brand mark and colours of `.brand-symbol` are in
+`triplan.css`.
+
+Text on the accent colour uses the `--on-accent` token: `.primary` and the dark date picker's selected day
+(`styles.css`) and the confirmation button (`confirmation.css`). Triplan leaves it unset, so each rule
+falls back to its current dark colour (`#0b303b`, `#09343a` in `confirmation.css`); a project with a dark
+accent sets `--on-accent` instead of overriding those rules.
+
+## Brand and environment
+
+The generated shell (`index.html`) carries `<!--TRIPLAN_NEXT_BRAND_*-->` tokens for the page title, the
+wordmark, the home link label, the team name and initial, and the workspace subtitle. The renderer
+(`CrmNext\Core\Renderer\CrmNext::brand()`) fills them with the application's values (hook `renderer.brand`; Triplan's in
+`TriplanCRM\CrmNextApp\Shell`); the
+`triplan_crm_next_brand` filter overrides any of them, including `environment` (the label shown in the
+navigation). The menu editor's desktop preview copies the sidebar wordmark (`.brand-name`). The local
+preview fills the same tokens, and its `baseUrl` follows the request's loopback host (`127.0.0.1` or
+`localhost` with a port) so saved menu links survive `safeHref()` on either address.
+
+## Interface language
+
+French is the source language; another locale translates it (#1047, ERP Next phase 3). **Triplan offers French
+only** (owner decision, 2026-12-07): its pages never change. An application that offers more languages (ERP Next)
+gets the same core and module files in English.
+
+- `i18n.js` → `window.CrmNextI18n`, the first script of the shell. Each file takes `const {t, tn} =
+  window.CrmNextI18n` (or calls `CrmNextI18n.t`):
+  - `t('Enregistrer')` returns the French text unchanged in French, the translation in another locale, and the
+    French text when an entry is missing. `t('Modifier {label}', {label})` inserts named values as given (plain
+    text, like the French literal it replaces). `t('Ouvert', null, 'statut')` keeps a context for the rare French
+    text that needs two translations.
+  - `tn(count, '{count} tâche', '{count} tâches')` picks the form with the locale's plural rule (French: 0 and 1
+    are singular, as the `n>1?'s':''` it replaces). A French text built with another rule keeps its own
+    condition: `t(count === 1 ? '{count} ligne' : '{count} lignes', {count})`.
+  - Write whole sentences with placeholders, never French fragments joined together, so each language can order
+    its words. Never translate values: record data and anything a user typed.
+  - `number(value, options)` and `money(value, options, currency)` format with the configured Intl tag
+    (Triplan `fr-FR`; English `en-GB`), currency (`MAD`) and money pattern (`{amount} {currency}` in French,
+    `{currency} {amount}` in English). `names` holds each language's own name; `locale` the current one.
+  - Dates and numbers never name `'fr-FR'`: use `number()`, or `CrmNextI18n.intl` for `toLocaleString` and
+    chart or calendar libraries (FullCalendar keeps `fr` in French, having no locale pack). Month and weekday
+    names come from the dictionary (`t('Janvier')`; day abbreviations take the context `jour`, as `'Mar'` is
+    also a month), so French stays exactly as it was.
+- Dictionaries: `i18n/<locale>/<part>.js`, one per part (`core.js`, or the module's name, listed with that
+  module's files in `core-manifest.json`). Each file is one `CrmNextI18n.add('en', {...})` call around a strict
+  JSON object whose keys are the French texts (a context key is `context\u0004text`). Translations keep the
+  placeholders and add no `<`, `>`, `&` or `"`. A module may use core entries: the core dictionary is always
+  loaded with it. Every dictionary of a locale loads on every page, so a text found in several dictionaries must
+  read the same in each (Jest checks it); a text with two meanings takes a context
+  (`t('Identifiant', null, 'numéro')` is a record's ID, plain « Identifiant » a username). Module dictionaries:
+  `tasks.js` and `task-types.js` (tasks), `rich-editor.js`, `comments.js`, `media.js`, `dashboards.js`,
+  `personal-pages.js`, `users.js`, `menus.js`.
+- Not translated by the core: Triplan's own files (`app.js`, `workspace.js` and the Triplan pages stay French),
+  server data (record values, statuses, types, role names, menu titles: built-in defaults are translated by the
+  server, see below) and TinyMCE's own interface (the rich editor keeps its French pack; only the dialog labels
+  the editor defines follow `t()`).
+- Code that finds an element by a translated text builds the selector with the same call
+  (`` `select[aria-label="${CrmNextI18n.t('Lignes par page')}"]` ``).
+- Classic scripts copied into the bundle (`vendor/*`) are CRM Next copies once translated (`RUNTIME_SHARED` in
+  `scripts/build-crm-next.py`): the build no longer refreshes them from the classic CRM, whose files stay French.
+  They are global scripts, so they call `CrmNextI18n.t(...)` instead of declaring `t`.
+- The renderer (`CrmNext::document()`) sets `<html lang>` and replaces `<!--CRM_NEXT_I18N-->`, right after
+  `i18n.js`, with the user's locale's dictionary scripts; a French page loads none. Before filling the shell
+  tokens it translates the generated shell's static texts (`CrmNextLocale::shell()`: element texts and
+  `aria-label`, `title`, `placeholder` and `alt` values equal to a dictionary key; the user name token stands for
+  `{name}`), so an English page never shows French first. The local preview does the same. Those texts are
+  entries of the core dictionary.
+- Settings (`TriplanNextConfig.i18n`) come from `CrmNextLocale::config()`: the `crm_next_i18n` filter gives
+  `default`, `locales` (only those with a dictionary folder), `intl`, `currency` and `money`, over the core defaults
+  and the application's (hook `i18n.defaults`); Triplan offers French only, with amounts in `MAD`. Each user's choice is the user meta `_crm_next_locale`, used only while the application
+  offers it. « Mon profil » shows a « Langue » row only when the application offers several languages; saving it
+  (`triplan_next_personal`, operation `locale`) reloads the page.
+- Server labels sent by the core and modules use `CrmNextLocale::t()`, which reads the same dictionaries:
+  - Built-in lists that are never stored are translated on output with `CrmNextLocale::labels()`: task statuses
+    (context `tâche`, also in the create form's `initial_statuses`), priorities, field kinds and type icons
+    (context `icône`). Fixed texts call `t()`: menu actions (`CrmMenus::actions()`), « Non enregistrée »,
+    « Nouveau rôle » and the system menu creators « Système » and « Configuration existante ».
+  - Stored labels with a built-in French default (built-in role names, built-in task type titles, the system
+    menu « Administrateur », the core brand's home label) are shown with `CrmNextLocale::shown()`: translated while
+    they still equal the default, as typed once someone renames them. On save, `CrmNextLocale::stored()` turns the
+    translation sent back unchanged into the French default, so storage stays French. `CrmRoles::shown()` and
+    `TaskTypes::shown()` apply it; logic and storage keep `manageable()` and `all()`.
+  - Keys never change. An application's own defaults (Triplan's roles and task types) change only where its
+    dictionary has an entry. Server messages (errors, confirmations) stay French.
+  - Jest checks that every `CrmNextLocale::t('…')` literal in a part's PHP folder (`includes/CrmNext/manifest.json`)
+    has an entry; PHPUnit checks the built-in lists. The preview's task, user and menu fixtures translate the same
+    labels in the language of the last page served.
+- Locally, `?locale=en` makes the preview behave like an application offering French and English;
+  `tests/browser/crm-next-golden/capture.py --locale en --out <dir>` records every scenario in English for
+  review. The French golden comparison stays the gate for every change.
+
+## Public holidays
+
+Calendars (« Mon calendrier », Triplan's editions calendar) draw public holidays with the core engine
+`holidays.js` → `window.CrmNextHolidays` (#1047): fixed dates, religious dates computed with the Hijri calendar
+until a confirmed date replaces them, the day labels and the details popover, in the user's language.
+
+- The dates are datasets, `holidays/<name>.js`, each calling `CrmNextHolidays.register(name, {label,
+  provisionalNote, confirmedNote, fixed, religious, confirmed})` with texts as `{fr, en}`. `holidays/morocco.js`
+  is the shareable module `holidays-morocco`.
+- The application chooses its datasets with the key `holidays` (hook `i18n.defaults` or the `crm_next_i18n` filter;
+  `CrmNextLocale`; none by default, Triplan `['morocco']`; only existing files are kept) → `TriplanNextConfig.i18n.holidays`. A page loads `holidays.js`,
+  then `CrmNextHolidays.ready(script)` loads the chosen datasets; `mount({root, enabled, onChange, onLayout})`
+  returns the FullCalendar day-cell callbacks. With no dataset, the switch and its help are hidden and no day is
+  marked.
+- The Moroccan dates are also in the classic CRM's `assets/js/admin/editions/morocco-holidays.js`;
+  `tests/jest/crm-next-holidays.test.js` keeps both lists equal (update procedure: `docs/EDITION-HOLIDAYS.md`).
+
+## Checks
+
+- `python scripts/build-crm-next.py --check` and `tests/jest/crm-next-core.test.js` (run by
+  `scripts/server-test.sh`) fail when a core or module file reaches a file it may not, when the manifest
+  lists a missing file, or when a module uses an undeclared module.
+- **Vocabulary ratchet**: `core-manifest.json` records, per core file, how many Triplan words
+  (`vocabulary.pattern`) it still contains, such as the lead and edition field scopes in
+  `record-editor.js`. The count may only go down. When a change adds one, move the Triplan part to a
+  Triplan file or a hook instead; when a count drops, lower it in the manifest. If the Triplan part
+  cannot move yet (for example a new page in the page lists of `layout.js`), raise that file's count in
+  the same PR and say why in the PR description.
+- **Dictionaries**: `build-crm-next.py --check` and `tests/jest/crm-next-i18n.test.js` fail when a dictionary is
+  not strict JSON for its folder's locale, repeats an entry, changes a placeholder or adds markup, when a core or
+  module file's `t()`/`tn()` literal or a static text of the generated shell has no entry in its part's
+  dictionary, or when an entry is no longer used.
+
+## Adding or changing files
+
+- A new file is Triplan unless you list it. List it under `core` or a module only when it reaches
+  nothing outside what that part may use; the checks confirm it.
+- A core file that needs application behaviour reads a hook (`CrmNextHooks.get`) or a host registry,
+  with a neutral fallback; the application file provides it.
+- New core globals use neutral `CrmNext*` names. Existing `Triplan*` and `Prototype*` names are kept.
+- New text in a core or module file goes through `t()`/`tn()` with its English entry in the part's dictionary.
+  Triplan files may stay French.
+- Shared files are also listed in `OWNED` in `scripts/build-crm-next.py`, so a rebuild never
+  regenerates them from `prototypes/crm-leads`.
+
+## PHP core (#1048)
+
+The PHP services behind the core and the generic modules move to `includes/CrmNext/` (PSR-4 root
+`CrmNext\`, registered in `composer.json`, `includes/autoloader.php` and the PHPUnit bootstrap). ERP Next
+copies that folder byte for byte. The wire protocol both sides speak (admin-ajax actions, operations, nonces,
+the `{success, data}` envelope, presence and revisions, the uncertain-outcome rule, fixed identifiers) is
+[crm-next-protocol.md](crm-next-protocol.md).
+
+| Part | Folder and namespace | Rule |
+|---|---|---|
+| Core | `includes/CrmNext/Core/` → `CrmNext\Core\…` | References only `CrmNext\Core` |
+| Modules | `includes/CrmNext/Modules/<Module>/` → `CrmNext\Modules\<Module>\…`, same names as the front-end modules | References the core, itself and the modules in its `uses` |
+| Triplan | Everything else (`TriplanCRM\…`, `Models\…`); Triplan's registrations on the core in `includes/CrmNextApp/` | May use anything |
+
+- The boundary is `includes/CrmNext/manifest.json` (core folder, module folders and `uses`, vocabulary
+  ratchet). Its module names must exist in `assets/crm-next/core-manifest.json`.
+- A core or module file never references `TriplanCRM\` or `Models\` classes, `triplan_*()` functions or
+  `TRIPLAN_*` constants. Triplan behaviour reaches the core through registrations made by Triplan at boot.
+- A `triplan`/`tp_` string in a core or module file must be one of the contract's fixed identifiers
+  (stored data and wire names keep their historical names; new names use `crm_next`/`CrmNext`).
+- A moved class keeps its class name. Its old file stays as a one-line `class_alias` so existing Triplan
+  references keep working.
+- `node scripts/check-crm-next-php.js` and `tests/jest/crm-next-php-core.test.js` (run by
+  `scripts/server-test.sh`) check these rules and, for the whole plugin, that every `TriplanCRM\`, `Models\`
+  or `CrmNext\` class named in code exists or is aliased, so a missed rename fails before it reaches a page.
+  Two older references to a missing `Models\Invoice` (`Models\Lead::generate_invoice()`, `get_invoice()`) are
+  recorded in `tests/jest/fixtures/crm-next-php-class-baseline.json`, a list that may only shrink.
+- PHP parity is checked on staging with the read-only probe of `tests/browser/crm-next-php-parity/`, before
+  and after each deploy; the golden reference does not run PHP.
+
+### PHP hooks
+
+The application reaches the PHP core through `CrmNext\Core\Hooks`, the counterpart of the front end's
+`CrmNextHooks`: `provide(name, value)` / `get(name, fallback)` for one value, `add(name, ...values)` /
+`all(name)` for a list. Triplan provides them once at plugin load in
+`TriplanCRM\CrmNextApp\Registrations::boot()` (`includes/CrmNextApp/`), called by `triplan-crm.php` right
+after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keeps the neutral fallback shown.
+
+| Hook | Kind | Used by | Fallback |
+|---|---|---|---|
+| `next.available` | callable(): bool | `App::available()`: action access, preferences | `true` |
+| `app.name` | string | `App::name()`, `App::log()` (server log lines « [name] … ») | `CRM Next` |
+| `app.root` | callable(): {path, url} with trailing slashes | `App::path()`, `App::url()`: the plugin folder holding `includes/CrmNext/` and `assets/crm-next/` | that folder, `plugin_dir_url()` |
+| `app.logger` | callable(channel, data) | `App::record()`: structured events (sign-in `crm_auth`) | dropped |
+| `assets.version` | callable(file): version | `CrmNext::asset()`: `?v=` of a front-end file | its modification time |
+| `storage.private_directory` | callable(): ?string | `App::privateDirectory()`: comment files and private rich images (outside the web root) | none: those stores refuse |
+| `schema.groups` | callable(): ACF field groups (export format) | `AcfSchemaRegistry::allGroups()`, read once | no groups |
+| `records.types` | callable(): `post type => label` | `ObjectSnapshot::types()`, `tracked()`: records with history, presence and revisions | nothing tracked |
+| `roles.built_in` | list of `slug => label` | `CrmRoles::core()` after `administrator` | administrator only |
+| `roles.delete_guard` | list of callable(slug), throws `\InvalidArgumentException` | `CrmRoles::deleteEmpty()` | none |
+| `roles.delete_cleanup` | list of callable(slug) | `CrmRoles::deleteEmpty()`, before the core's own options | none |
+| `access.never_admitted` | list of roles | `CrmAccess::role()`, added to `customer`, `subscriber` | none |
+| `access.menu_role` | callable(role): ?array | `CrmAccess` (menu library access of a role) | `null` |
+| `access.permission_keys` | callable(): array | `CrmAccess` (administrator, validation) | `[]` |
+| `access.menu_tree` | callable(): groups of `{id, label, icon, href, permission, children}` items | `CrmAccess::treePermission()`, `CrmAccess::menuTree()` (menu defaults, the users payload's `permission_tree`) | `[]` |
+| `access.default_permissions` | callable(role, keys): keys | `CrmAccess::legacyRole()` for built-in roles | `[]` |
+| `access.admin_only` | list of permissions | `CrmAccess::allows()` | none |
+| `access.page_permission` | callable(page, query): string | `CrmAccess::pagePermission()` | `treePermission(page)` |
+| `access.menu_page_permissions` | callable(page, query): array | `CrmAccess::menuPagePermissions()` | the page permission |
+| `access.denied_path` | callable(): string | `CrmAccess::deniedUrl()` | `/CRM/home?access_denied=1` |
+| `access.public_pages` | list of pages | `CrmAccess::guardPage()`, added to `login`, `password` | none |
+| `access.page_bypass` | list of callable(page): bool | `guardPage()` before sign-in | none |
+| `access.page_rule` | list of callable(page): ?bool | `guardPage()` after admission (true: open, false: denied) | none |
+| `access.open_pages` | list of pages | `guardPage()`, added to `profile`, `home` | none |
+| `access.ajax_permissions` | callable(action, request): ?array | `CrmAjaxAccess::permissions()` | `null` |
+| `access.object_permission` | callable(type, request): string | `CrmAjaxAccess::objectPermission()` | `''` |
+| `access.record_permission` | callable(id): string | `CrmAjaxAccess::recordPermission()` | `''` |
+| `access.record_permissions` | callable(id): array | `CrmAjaxAccess::recordPermissions()` | `[recordPermission(id)]` |
+| `access.record_fields` | list of request fields | `CrmAjaxAccess::guard()` | none |
+| `access.record_targets` | callable(action, request): ids | `CrmAjaxAccess::guard()` | none |
+| `actions.groups` | list of `kind => [group, [action => label]]` | `CrmNextActionAccess::catalogue()`, before users and roles | none |
+| `actions.request_key` | callable(input): ?string | `CrmNextActionAccess::keyForRequest()` | `null` |
+| `actions.request_keys` | callable(keys, input): keys | `CrmNextActionAccess::guard()` | the keys |
+| `presence.actions` | list of `action => [request fields]` | `RecordPresence::actions()`: guarded writes | none |
+| `presence.revision_reads` | list of `action => id field` | `RecordPresence::boot()`: reads that send the revision header | none |
+| `presence.ignored_meta` | list of meta keys | `RecordPresence` (meta changes that are not content), added to `_edit_lock`, `_edit_last` | none |
+| `presence.can_edit` | list of callable(type, id): ?bool | `RecordPresence::canEdit()`, first answer wins | `edit_post` capability |
+| `presence.related` | list of callable(ids): ids | `RecordPresence::flush()` (records changed with them) | none |
+| `presence.target_resolvers` | list of callable(action, request): ?ids | `RecordPresence::targetIds()`, an array replaces the rule | none |
+| `presence.target_sources` | list of callable(action, request): ids | `targetIds()`, before the request fields | none |
+| `presence.target_expanders` | list of callable(action, request, ids): ids | `targetIds()`, after the request fields | none |
+| `presence.roles` | list of roles | `RecordPresence::handle()`, added to `administrator` | none |
+| `presence.reads` | list of `post type => callable(id, revision)` | `handle()`: operation named after the type, answers itself | none |
+| `presence.poll` | list of callable(user): ?callable(payload): payload | `handle()` poll: runs before the poll's validation | none |
+| `preferences.sections` | list of `kind => [sections]` | `CrmNextWorkspacePreferences` | none |
+| `preferences.table_keys` | list of regex alternatives | `CrmNextTablePreferences`: table keys besides `next…Cols` | none |
+| `preferences.page_size_keys` | list of regex alternatives | `CrmNextTablePreferences`: page sizes besides `next…PageSize` | none |
+| `preferences.table_values` | list of `key => callable(value)` | `CrmNextTablePreferences::value()`: layouts with their own contract | none |
+| `media.public_parent_types` | list of post types | `CrmNextMedia`: parents whose images are public, added to `post`, `page` | none |
+| `media.scope_types` | list of `scope => post type` | `CrmNextMedia::authorize()`: the record must be live and of that type | none |
+| `media.upload_roles` | list of roles | `CrmNextMedia::authorize()`: may upload without `upload_files`, added to `administrator` | none |
+| `media.reference_fields` | `{ids, html, pattern, galleries}` | `CrmNextMedia` public references: id fields, HTML fields, MySQL REGEXP of repeater fields, gallery key suffix | `_thumbnail_id` and post content |
+| `media.configured_images` | list of callable(): ids | `CrmNextMedia::configuredImages()`: images shown by site settings | none |
+| `tasks.default_types` | list of `id => type` | `TaskTypes::defaults()`: built-in types after `general` (common keys added) | `general` only |
+| `tasks.relation_types` | list of `type => label` | `TaskTypes::relationTypes()`: objects a task links to; besides `crm_page`, `website_page` and `website`, each is a post type | none |
+| `tasks.workflows` | list of `kind => class` (`TaskWorkflow`) | automated types: items, statuses, completion, item operations | none (standard tasks) |
+| `tasks.lookup` | callable(input): {rows, more} | `TaskModule::lookup()`: the object pickers | « Type d’objet inconnu » |
+| `tasks.pages` | callable(): [{key, label, url}] | `TaskService::pages()`: CRM pages a task links to | none |
+| `tasks.record_permissions` | list of `post type => permissions` | `TaskAccess::record()` | `CrmAjaxAccess::recordPermissions()` |
+| `tasks.record_paths` | list of `type => path before the id` | `TaskService::recordUrl()` (`/CRM/<path><id>`) | no link |
+| `tasks.notice_type` | record type | task inbox: the record a notification opens (notifications column `edition_id`) | no link |
+| `tasks.fields` | list of callable(task, input): task | `TaskService` fields: the application's checks of its own types | none |
+| `tasks.member` | list of callable(user): array | `TaskModule::config()`: extra keys of each member | none |
+| `tasks.config` | list of callable(): array | `TaskModule::config()`: extra settings | none |
+| `tasks.permissions` | list of callable(task): array | `TaskService::present()`: extra `permissions` keys | none |
+| `tasks.operations` | list of `operation => callable(id, input): array` | `triplan_assignments`: the application's own operations | none |
+| `tasks.history_labels` | list of `event => label` | `TaskService::history()` | core events only |
+| `tasks.history_payload` | list of callable(payload): payload | `TaskService::history()`: hides what an event must not show | none |
+| `jobs.categories` | list of categories | job log `Jobs\TaskStore`: accepted categories and filter | none |
+| `jobs.sources` | list of `source => category` | `TaskCenter::capture()`: sources that record jobs | none |
+| `jobs.labels` | list of `operation => label` | `TaskCenter::present()` | the operation |
+| `jobs.roles` | list of roles | `TaskCenter::actor()`: who has a job log, added to `administrator` | none |
+| `jobs.whole_retry` | list of sources | `TaskCenter`: retried without failed ids | none |
+| `jobs.before_list` | list of callable(owner) | `TaskCenter::listAjax()` before reading | none |
+| `jobs.refresh` | callable(row): ?[status, data] | `TaskCenter::refresh()`: a source's receipt state (null: unchanged) | unchanged |
+| `jobs.retry` | callable(owner, id, version, &data): status | `TaskCenter::runRetry()` | the retry fails |
+| `jobs.audit` | callable(job, runner, run, context) | `TaskCenter::auditedRetry()`: wraps the scheduled retry | runs it |
+| `rich.scopes` | list of callable(scope, id): ?bool (true private, false public; throws to refuse) | `CrmRichContent::authorizeScope()`, first answer wins | refused |
+| `rich.private_scopes` | list of scopes | `CrmRichContent::privateImage()`: scopes whose images are stored privately | none |
+| `users.phone` | callable(id): string | `CrmRichContent::profile()` (profile badge) | the `phone` user meta |
+| `users.phone_fallback` | callable(id): string | `CrmUserIdentity::phone()`: a user without a `phone` user meta | '' |
+| `users.phone_countries` | callable(): array | `CrmUsers::payload()` `phone_countries`: the identity form's country choices | none |
+| `users.reset_email` | callable(user, link): email array | `CrmPassword::resetEmail()`: a staff member's reset email linking to `/CRM/password` | WordPress's email |
+| `personal.phone_verification` | class with static `ready()`, `pending(user, purpose)`, `request(user, purpose, phone, original)`, `confirm(user, purpose, challenge, code, original)` | `CrmProfile`, `CrmNextPersonal::profile()`: verified phone changes | phone changes refused |
+| `personal.operations` | list of `operation => callable(input): array` | `triplan_next_personal`: the application's own operations (`CrmNextPersonal::authorize()` is public) | none |
+| `users.role_settings` | list of `key => {section, fields, option, default, read(role), validate(values), save(role, values)}` | `CrmUsers::payload()` role rows, `CrmNextUsers`: the application's own role section (value, version, new role default, save with the option snapshot) | none |
+| `navigation.normalize` | callable(url, scope): string | `CrmMenus::path()`: a menu target's local CRM path ('' refuses it) | every page refused |
+| `navigation.logout_url` | callable(): string | `CrmMenus`: the logout action's link | `wp_logout_url()` |
+| `menus.icon_labels` | callable(): [icon without « fa-solid » => words] | `CrmMenus::icons()`: extra search words of icons (`assets/data/menu-icons.json`) | none |
+| `menus.pages` | callable(): [{title, url}] | `CrmMenus::pages()`: pages an item can open (the menu builder is removed) | none |
+| `menus.creation` | class with static `catalogue()`, `types()`, `canCreate(type)` | `CrmMenus`: the « Créer » actions, validated and filtered for the user | no creation actions |
+| `menus.legacy_mobile` | callable(role): {items, create} | `CrmMenus` defaults: a role's former mobile shortcuts, read before the first save | none |
+| `menus.migrations` | list of `version key => callable(&menu)` | `CrmMenus::data()`: read-through upgrades of saved menus, each once | none |
+| `menus.open_pages` | list of pages | `CrmMenus::current()`: pages shown without a module permission, added to `home`, `profile`, `calendar` | none |
+| `menus.extend` | list of callable(surfaces, filter, user): surfaces | `CrmMenus::current()`: pages added to saved menus, before the administrator's recovery route | none |
+| `renderer.brand` | `{title, name, homeLabel, team, teamInitial, space, environment}` | `CrmNext::brand()`: shell texts, then the `triplan_crm_next_brand` filter; the sign-in card's title suffix (`team`) and wordmark (`name`) | « CRM Next », no subtitle or environment |
+| `renderer.navigation` | callable(): menu surfaces | `CrmNext::config()` `navigation`, allowed pages and titles (Triplan: `CrmMenus::current()`) | no menu |
+| `renderer.route_rule` | list of callable(page, query): ?bool | `CrmNext::config()`: the application decides first (true open, false denied) | open pages (`home`, `profile`, `access.open_pages`) or the page permission |
+| `renderer.pages` | list of callable(): pages | `CrmNext::config()` `allowedPages`: pages outside the menu | none |
+| `renderer.query_keys` | list of query keys | `CrmNext::config()` `route.query`: scalar values passed to the page, in this order | `tab`, `view`, `doc`, `id`, `user_id`, `role_id`, `task_id`, `type_id`, `preview`, `access_denied` |
+| `renderer.titles` | list of `page => title` | `CrmNext::config()` `route.title`, over the menu's titles | the page slug in words |
+| `renderer.route` | list of callable(route, page permission): route | `CrmNext::config()` `route` (`{page, query, title}`): the application's own route details | none |
+| `renderer.config` | list of callable(config): keys | `CrmNext::config()`: the application's own `TriplanNextConfig` keys, added or replaced | none |
+| `renderer.avatar_url` | callable(user id): string | `CrmNext::config()` `user.avatarUrl` | '' |
+| `renderer.sign_in_pages` | list of `page => callable(): {title, auth, form, scripts?, styles?}` | `CrmNext::render()`: pages on the sign-in card besides `login`; the entry runs before any output (it may redirect) and `form` is the view drawn inside the card | `login` only |
+| `i18n.defaults` | `{currency, holidays, …}` (keys of `CrmNextLocale`'s defaults) | `CrmNextLocale::settings()`: the application's defaults, before the `crm_next_i18n` filter | `EUR`, no holiday dataset |
+| `navigation.landing` | callable(user id, requested URL): URL | `/CRM/login` for a signed-in user | `/CRM/home` |
+| `signin.forgot_url` | callable(): URL | the sign-in form's « Mot de passe oublié ? » | `wp_lostpassword_url()` |
+| `signin.google_client_id` | callable(): string | `CrmLoginFlow`: Google sign-in for administrators | no Google sign-in |
+| `signin.alternate_login` | callable(path): bool | `CrmLoginFlow`: the sign-in page at another address of the CRM | `/CRM/login` only |
+| `signin.alternate_url` | callable(host, path): bool | `CrmLoginFlow`: a CRM address besides `/CRM/…` (two-step verification stays in the CRM) | `/CRM/…` only |
+| `history.snapshot_context` | list of callable(snapshot): snapshot | `ObjectSnapshot::capture()`: read-only context recorded with a snapshot | none |
+| `history.record_filters` | list of callable(?snapshot): ?snapshot | `ObjectSnapshot::recordOnly()`: removes what another module versions | none |
+| `history.linked_changes` | list of callable(&pending) | `HistoryRecorder::flush()`: versions of records changed with them | none |
+| `history.retired_types` | list of `type => [restore, detail]` messages | `HistoryStore` (not listed), `HistoryRestore`, `HistoryAdmin` detail | none |
+| `history.untitled` | callable(id): string | `HistoryStore::untitled()`: title of a retired type's version | `#id` |
+| `history.restored` | list of callable(type, id) | `HistoryRestore::apply()` after the commit (no save hooks run) | none |
+| `history.restore_policy` | callable(type, path, value): string | `RestorePolicy::reason()` ('' when restorable) | titles, contents, plain-text schema fields |
+| `history.visible_attribute` | list of callable(type, path, field): ?bool | `RecordRevision::visibleAttribute()`, first answer wins | WordPress fields, terms, editable schema fields |
+| `history.attributes` | list of callable(snapshot, schema): [snapshot, schema] | `RecordRevision::attributes()`: display-only projections | none |
+| `history.sections` | list of `kind => section` | `RecordRevision::attributes()`, added to `post`, `terms` | none |
+| `history.labels` | list of `key => label` | `RecordRevision` labels of fields without a schema label | WordPress field labels |
+| `history.display` | list of callable(path, value, type): ?lines | `RecordRevision` display, first answer wins | terms, record links, decorated values |
+| `history.relation_fields` | list of field names | `RecordRevision` display: shown as record links | relationship fields |
+| `history.diff_projection` | list of callable(type, fields): fields | `RecordRevision::changedCount()`, on both sides | none |
+| `history.historical` | list of callable(?snapshot, version, side): ?snapshot | `RecordRevision::view()`: an older version's recorded context | the snapshot |
+| `history.view_fields` | list of callable(type, target, before, current): rows | `RecordRevision::view()`: read-only rows from related records | none |
+
+Lead tabs (`TriplanCRM\CrmNextApp\Access::leadTab()`, formerly `CrmAccess::leadTab()`) are Triplan's, as are
+the classic CRM's presence assets (`TriplanCRM\CrmNextApp\Presence::assets()`, formerly
+`RecordPresence::assets()`) and history assets (`TriplanCRM\CrmNextApp\History::assets()`, formerly
+`HistoryAdmin::assets()`). Lead trash/restore job receipts are `TriplanCRM\History\LeadJobReceipts::import()`,
+formerly `HistoryStore::importLeadJobReceipt()`; the lead context and payment snapshot rules stay in
+`TriplanCRM\History\LeadRevisionContext` and `PaymentHistory`. The datatable column-filter sanitizer is
+`CrmNext\Core\Preferences\ColumnFilters::sanitize()`; `AdminAjaxHandler::sanitize_datatable_column_filters()`
+delegates to it.
+
+Modules: `rich-editor` (`CrmRichContent`, `CrmRichMedia`, `RichEndpoints`), `comments`
+(`ObjectComments`, `CrmCommentThreads`), `media` (`CrmNextMedia`, `CrmNextDrive`) and `tasks` (`TaskModule`,
+`TaskService`, `TaskStore`, `TaskPolicy`, `TaskTypes`, `TaskFields`, `TaskTitles`, `TaskAccess`, `TaskComments`,
+the `TaskWorkflow` interface, and the job log `Jobs\TaskCenter` and `Jobs\TaskStore`). Triplan's task types,
+object catalogue (`TaskCatalogue`), capacity workflow (`CapacityWorkflow`) and job sources (`TaskSources`:
+lead jobs, Sheets rows, emails, WhatsApp; `recordCrm()`, `recordSheetRefresh()`, `finishRecovery()` moved there
+from `TaskCenter`) are registered by `TriplanCRM\CrmNextApp\Tasks`. A file moved into the core starts with
+its remaining wire and stored names recorded by the vocabulary ratchet (job `lead_ids` and `provider_status`,
+the notifications column `edition_id`, an icon label). `menus` (`CrmMenus`: menu library, role assignment,
+merged menus) and `users` (`CrmUsers`, `CrmNextUsers`, `CrmUserIdentity`; uses `menus`): Triplan's paths,
+pages, creation types, former mobile menus, provider contacts upgrade and pages added to saved menus are
+registered by `TriplanCRM\CrmNextApp\Menus`; its edition team colours per role, phone countries and contact phones by
+`TriplanCRM\CrmNextApp\Users`. The classic Users page keeps `crm_list_users` and `crm_update_user_role` in
+`AdminAjaxHandler` and its role form `crm_save_role` in `TriplanCRM\Services\CrmRoleRequest`; the invitation
+`crm_invite_user` moved to `CrmUsers::inviteRequest()` (CRM Next uses it). The users lock and the « manage roles »
+check are `CrmRoles::locked()` and `CrmRoles::canManage()` in the access core (menus need them without
+users); `CrmUsers::locked()` and `canManageRoles()` delegate to them. `personal-pages` (`CrmNextPersonal`, `CrmProfile`,
+`CrmAvatar`; uses `users`, which also holds the password service `CrmPassword`): Triplan's WhatsApp phone verification, its
+calendar of assigned editions are registered by `TriplanCRM\CrmNextApp\Personal` (the module serves the interface
+language itself through the core's `I18n\CrmNextLocale`); its staff reset email (catalog event `team_password_reset`)
+is `TriplanCRM\Services\TeamPasswordEmail`. The ratchet records the wire key `whatsappReady` and the phone
+verification messages. `CrmNext\Core\Lock::run()` is
+the named database lock (`CreationService::locked()` delegates to it). The comment adapters (lead, contact, edition, task and provider
+comments) are Triplan's and extend `ObjectComments`; the classic CRM's rich field, editor assets and TinyMCE
+settings stay in `TriplanCRM\Support\Admin\CrmRichEditor`, whose `boot()` starts `RichEndpoints`.
+The page itself is the core's `Renderer\CrmNext` (document, bootstrap configuration, sign-in card; views in
+`Core/Renderer/Views/`), with the interface language `I18n\CrmNextLocale` (Triplan: dirhams and Moroccan
+holidays); the sign-in is `Auth\CrmLoginFlow` (password, Google sign-in for administrators,
+the Two-Factor, WP 2FA and Wordfence Login Security two-step verification) with `Auth\GoogleIdentityVerifier`. The
+users module adds the password page (`CrmPassword::page()`, `Modules/Users/Views/password-form.php`) and
+`personal-pages` the email change confirmation (`CrmProfile::verifyPage()`); Triplan registers both on the sign-in
+card. Triplan's staging gate, plugin folder, brand, titles, route query keys, lead pipelines, finance, contact
+segments, classic pages, field app and the team.triplan.ma address are `TriplanCRM\CrmNextApp\Shell`. Key order
+inside `TriplanNextConfig` is not part of the contract (the application's keys follow the core's). The ratchet
+records the word « provider » of the two-step verification plugins in `CrmLoginFlow` and the sign-in views.
+PHPUnit keeps moved classes on the stubs of their old namespace through `tests/phpunit/core-namespace-stubs.php`.
+
+## Not yet in the core
+
+- The record lifecycle (opening, closing, rendering and saving records, tabs, guarded actions, the
+  context menu) is still in `app.js`, mixed with Triplan's per-kind behaviour.
+- About 25 modules keep their own request code instead of `CrmNextTransport.read`.
+- Core files still contain Triplan knowledge recorded by the ratchet: `record-editor.js` field scopes,
+  `layout.js` page names, `ui.js` skeleton shapes, `create-wizards.js` per-kind forms,
+  `vendor/table-core.js` lead endpoints, and the styles that could not move without a cascade risk.
+- PHP (#1048, all steps on staging since 8 December 2026): by the owner's decision, Triplan keeps
+  `TeamRoutes` (team.triplan.ma), the classic CRM shell, record creation, dashboard data, the edition calendar
+  and WhatsApp verification. The PHP ratchet's remaining words can only go down by renaming wire or stored
+  names (a contract change) or third-party wording: « provider » in `Auth/CrmLoginFlow.php` (167) and the
+  sign-in views (14), the Two-Factor plugins' word for a verification method; « whatsapp » in personal pages
+  (6: the wire key `whatsappReady`, the phone verification messages); the job response keys `lead_ids` and
+  `provider_status` (`Jobs/TaskCenter.php`), the notifications column `edition_id` (`TaskStore.php`) and the
+  « Destination » icon label (`TaskTypes.php`, stored task types may use it).

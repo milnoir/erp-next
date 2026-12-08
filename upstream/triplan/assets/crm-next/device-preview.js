@@ -1,9 +1,10 @@
 /* One accessible device selector for public previews and media framing. */
 (() => {
   'use strict';
-  const modes=Object.freeze({desktop:{label:'Desktop',width:1024,icon:'desktop'},tablet:{label:'Tablette',width:768,icon:'tablet-screen-button'},mobile:{label:'Mobile',width:375,icon:'mobile-screen-button'}});
+  const {t}=window.CrmNextI18n;
+  const modes=Object.freeze({desktop:{label:t('Desktop'),width:1024,icon:'desktop'},tablet:{label:t('Tablette'),width:768,icon:'tablet-screen-button'},mobile:{label:t('Mobile'),width:375,icon:'mobile-screen-button'}});
   const valid=value=>Object.hasOwn(modes,value)?value:'desktop';
-  function html({value='desktop',label='Format de l’aperçu'}={}){
+  function html({value='desktop',label=t('Format de l’aperçu')}={}){
     return window.TriplanSegments.html(label,Object.entries(modes).map(([key,mode])=>[key,mode.label,mode.icon]),valid(value),{className:'crm-device-preview'});
   }
   function mount(host,{value='desktop',onChange}={}){

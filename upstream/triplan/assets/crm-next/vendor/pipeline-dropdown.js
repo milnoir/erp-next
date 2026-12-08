@@ -1,5 +1,6 @@
 /* Native popovers escape the table's scrolling header and close on outside click/Escape. */
 (() => {
+  const {t}=window.CrmNextI18n;
   function set(field, value, counts) {
     if (!field) return;
     const options = [...field.querySelectorAll('[data-pipe-value]')];
@@ -11,7 +12,7 @@
     const label = selected?.querySelector('[data-pipe-label]').textContent;
     const caption = field.querySelector('[data-pipe-caption]');
     caption.className = selected?.querySelector('[data-pipe-label]').className || '';
-    caption.textContent = value && label ? label : value === null ? 'Plusieurs' : field.dataset.caption;
+    caption.textContent = value && label ? label : value === null ? t('Plusieurs') : field.dataset.caption;
     const trigger = field.querySelector('.crm-pipe-trigger');
     trigger.dataset.selection = value || '';
     trigger.setAttribute('aria-label', field.dataset.caption + (label ? ' · ' + label : ''));

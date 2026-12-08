@@ -171,7 +171,7 @@
     function moveDisplaySettings() {
       const display=chrome.menu.querySelector('.crm-table-display-settings');
       if(display){chrome.footer.querySelector('.crm-table-display-settings')?.remove();chrome.footer.insertBefore(display,chrome.footer.querySelector('.crm-table-pager'));}
-      const pageSize=chrome.footer.querySelector('select[aria-label="Lignes par page"]');
+      const pageSize=chrome.footer.querySelector(`select[aria-label="${CrmNextI18n.t('Lignes par page')}"]`);
       if(pageSize)pageSize.value=String(dt.page.len());
       const zoom=chrome.footer.querySelector('.crm-table-zoom-setting');if(zoom){window.PrototypeControls?.release(zoom);zoom.remove();}
       pageSize?.closest('label').childNodes.forEach(node=>{if(node.nodeType===3)node.textContent='';});

@@ -21,9 +21,9 @@ function getAdminLeadDateInfo(value) {
 
 function confirmLeadDateSave(onConfirm) {
   window.TriplanConfirm.ask({
-    title: 'Enregistrer malgré cette date non valide ?',
-    note: 'La date de départ est passée ou indisponible. Si aucune date valide n’est sélectionnée, l’édition actuelle sera conservée.',
-    confirmLabel: 'Enregistrer quand même', cancelLabel: 'Annuler'
+    title: CrmNextI18n.t('Enregistrer malgré cette date non valide ?'),
+    note: CrmNextI18n.t('La date de départ est passée ou indisponible. Si aucune date valide n’est sélectionnée, l’édition actuelle sera conservée.'),
+    confirmLabel: CrmNextI18n.t('Enregistrer quand même'), cancelLabel: CrmNextI18n.t('Annuler')
   }).then(approved => { if (approved) onConfirm(); });
 }
 
@@ -295,7 +295,7 @@ function getCrmPipelineFilterOptions(
 
   if (includeQuickFilters) options.push(...(pipeline?.quickFilters || []));
   if (includeTrash) {
-    options.push({ value: "trash", label: "Corbeille" });
+    options.push({ value: "trash", label: CrmNextI18n.t("Corbeille") });
   }
 
   return options;
@@ -321,9 +321,9 @@ function renderAdminSexCell(value, type = "display") {
   const normalizedSex = String(value ?? "").trim().toUpperCase();
   const sexMeta =
     normalizedSex === "M"
-      ? { label: "Homme", modifier: "male", icon: "fa-mars" }
+      ? { label: CrmNextI18n.t("Homme"), modifier: "male", icon: "fa-mars" }
       : normalizedSex === "F"
-      ? { label: "Femme", modifier: "female", icon: "fa-venus" }
+      ? { label: CrmNextI18n.t("Femme"), modifier: "female", icon: "fa-venus" }
       : null;
 
   if (type && type !== "display") {
@@ -331,7 +331,7 @@ function renderAdminSexCell(value, type = "display") {
   }
 
   if (!sexMeta) {
-    return '<span class="crm-sex-indicator crm-sex-indicator--unknown" title="Non renseigné"><span aria-hidden="true">—</span><span class="visually-hidden">Non renseigné</span></span>';
+    return '<span class="crm-sex-indicator crm-sex-indicator--unknown" title="' + CrmNextI18n.t('Non renseigné') + '"><span aria-hidden="true">—</span><span class="visually-hidden">' + CrmNextI18n.t('Non renseigné') + '</span></span>';
   }
 
   return `<span class="crm-sex-indicator crm-sex-indicator--${sexMeta.modifier}" title="${sexMeta.label}"><i class="fa-solid ${sexMeta.icon}" aria-hidden="true"></i><span class="visually-hidden">${sexMeta.label}</span></span>`;
@@ -347,28 +347,28 @@ window.renderCrmStatus = renderCrmStatus;
 window.renderAdminSexCell = renderAdminSexCell;
 
 const GROUP_TRIP_STATUS_FILTER_OPTIONS = [
-  { value: "new", label: "Non traités" },
-  { value: "pending", label: "En cours" },
-  { value: "no_answer", label: "Pas de réponse" },
-  { value: "confirmed", label: "Confirmés" },
-  { value: "canceled", label: "Annulés" },
-  { value: "current_trip", label: "Voyage en cours" },
-  { value: "past_trip", label: "Voyage terminé" },
-  { value: "trash", label: "Corbeille" },
+  { value: "new", label: CrmNextI18n.t("Non traités") },
+  { value: "pending", label: CrmNextI18n.t("En cours") },
+  { value: "no_answer", label: CrmNextI18n.t("Pas de réponse") },
+  { value: "confirmed", label: CrmNextI18n.t("Confirmés") },
+  { value: "canceled", label: CrmNextI18n.t("Annulés") },
+  { value: "current_trip", label: CrmNextI18n.t("Voyage en cours") },
+  { value: "past_trip", label: CrmNextI18n.t("Voyage terminé") },
+  { value: "trash", label: CrmNextI18n.t("Corbeille") },
 ];
 
 // Labels and order are configurable; values remain the existing payment codes.
 function getCrmPaymentStatusOptions(type, values = {}) {
   const itemType = {groupTrip: "group_trip", youVIP: "youvip", teamBuilding: "team_building"}[type] || type;
   const states = window.triplanPaymentStatusConfig?.[itemType] || [
-    {slug: "paid", label: "Payé", order: 0},
-    {slug: "unpaid", label: "En attente", order: 1},
-    {slug: "refunded", label: "Remboursé", order: 2},
-    {slug: "pending_validation", label: "Paiement à valider", order: 3},
+    {slug: "paid", label: CrmNextI18n.t("Payé"), order: 0},
+    {slug: "unpaid", label: CrmNextI18n.t("En attente"), order: 1},
+    {slug: "refunded", label: CrmNextI18n.t("Remboursé"), order: 2},
+    {slug: "pending_validation", label: CrmNextI18n.t("Paiement à valider"), order: 3},
   ];
   const completeStates = [...states];
   if (!completeStates.some(state => state.slug === 'pending_validation')) {
-    completeStates.push({slug: 'pending_validation', label: 'Paiement à valider', order: Math.max(0, ...states.map(state => Number(state.order) || 0)) + 1});
+    completeStates.push({slug: 'pending_validation', label: CrmNextI18n.t('Paiement à valider'), order: Math.max(0, ...states.map(state => Number(state.order) || 0)) + 1});
   }
   return completeStates.sort((a, b) => a.order - b.order).map(state => ({value: values[state.slug] || state.slug, label: state.label}));
 }
@@ -383,7 +383,7 @@ function renderCrmPaymentBadge(type, status, bookingPayment, leadId) {
     ? ` data-crm-booking-lead="${Number(leadId)}" data-crm-booking-now="${Number(bookingPayment?.server_now) || 0}"` : '';
   const review = safeStatus === 'pending_validation';
   const marker = review ? '<i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>' : '<span class="crm-paid-badge__dot" aria-hidden="true"></span>';
-  return `<span class="crm-paid-badge crm-paid-badge--${safeStatus}"${live}${review ? ' title="Justificatif reçu · validation commerciale en attente"' : ''}>${marker}${label.innerHTML}${countdown}</span>`;
+  return `<span class="crm-paid-badge crm-paid-badge--${safeStatus}"${live}${review ? ' title="' + CrmNextI18n.t('Justificatif reçu · validation commerciale en attente') + '"' : ''}>${marker}${label.innerHTML}${countdown}</span>`;
 }
 window.getCrmPaymentStatusOptions = getCrmPaymentStatusOptions;
 window.getCrmPaymentStatusLabel = getCrmPaymentStatusLabel;
@@ -392,14 +392,14 @@ window.renderCrmPaymentBadge = renderCrmPaymentBadge;
 const GROUP_TRIP_PAID_FILTER_OPTIONS = getCrmPaymentStatusOptions("group_trip", {paid: "payed", unpaid: "unpayed"});
 
 const PRODUCT_STATUS_FILTER_OPTIONS = [
-  { value: "new",          label: "Non traité" },
-  { value: "pending",      label: "En cours" },
-  { value: "confirmed",    label: "Confirmé" },
-  { value: "delivered",    label: "Livré" },
-  { value: "canceled",     label: "Annulé" },
-  { value: "current_trip", label: "Voyage en cours" },
-  { value: "past_trip",    label: "Voyage terminé" },
-  { value: "trash",        label: "Corbeille" },
+  { value: "new",          label: CrmNextI18n.t("Non traité") },
+  { value: "pending",      label: CrmNextI18n.t("En cours") },
+  { value: "confirmed",    label: CrmNextI18n.t("Confirmé") },
+  { value: "delivered",    label: CrmNextI18n.t("Livré") },
+  { value: "canceled",     label: CrmNextI18n.t("Annulé") },
+  { value: "current_trip", label: CrmNextI18n.t("Voyage en cours") },
+  { value: "past_trip",    label: CrmNextI18n.t("Voyage terminé") },
+  { value: "trash",        label: CrmNextI18n.t("Corbeille") },
 ];
 
 function splitAdminDatatableFilterValues(value = "") {
@@ -527,8 +527,8 @@ function getAdminDatatableColumnFilterSummaryText(filterValue, columnMeta) {
 
   if (type === "time-range") {
     const { start, end } = getAdminDatatableDateRangeBounds(filterValue);
-    if (start && end) return `${start} – ${end}${end < start ? " (passage à minuit)" : ""}`;
-    return start ? `À partir de ${start}` : `Jusqu’à ${end}`;
+    if (start && end) return `${start} – ${end}${end < start ? " " + CrmNextI18n.t("(passage à minuit)") : ""}`;
+    return start ? CrmNextI18n.t('À partir de {time}', {time: start}) : CrmNextI18n.t('Jusqu’à {time}', {time: end});
   }
 
   if (type === "date-range") {
@@ -539,15 +539,15 @@ function getAdminDatatableColumnFilterSummaryText(filterValue, columnMeta) {
         return formatAdminDatatableFilterDateLabel(start);
       }
 
-      return `Du ${formatAdminDatatableFilterDateLabel(start)} au ${formatAdminDatatableFilterDateLabel(end)}`;
+      return CrmNextI18n.t('Du {start} au {end}', {start: formatAdminDatatableFilterDateLabel(start), end: formatAdminDatatableFilterDateLabel(end)});
     }
 
     if (start) {
-      return `Depuis ${formatAdminDatatableFilterDateLabel(start)}`;
+      return CrmNextI18n.t('Depuis {date}', {date: formatAdminDatatableFilterDateLabel(start)});
     }
 
     if (end) {
-      return `Jusqu'au ${formatAdminDatatableFilterDateLabel(end)}`;
+      return CrmNextI18n.t("Jusqu'au {date}", {date: formatAdminDatatableFilterDateLabel(end)});
     }
   }
 
@@ -1440,7 +1440,7 @@ function getAdminDatatableOptions(overrides = {}) {
       topStart: "info",
       topEnd: {
         search: {
-          placeholder: "Taper pour chercher...",
+          placeholder: CrmNextI18n.t("Taper pour chercher..."),
         },
       },
       bottomStart: null,
@@ -1456,8 +1456,8 @@ function getAdminDatatableOptions(overrides = {}) {
       infoPostFix: "",
       thousands: ",",
       search: "",
-      zeroRecords: "Aucun résultat correspondant à la recherche",
-      emptyTable: "Aucune donnée",
+      zeroRecords: CrmNextI18n.t("Aucun résultat correspondant à la recherche"),
+      emptyTable: CrmNextI18n.t("Aucune donnée"),
       ...language,
     },
     paging: false,
@@ -2217,12 +2217,11 @@ function syncAdminDatatableColumnPinMenuState(datatable, root = document) {
     const edge = button.dataset.columnPinEdge;
     const columnId = button.dataset.columnId;
     const active = Boolean(edge && columnId && pins[edge]?.includes(columnId));
-    const edgeLabel = edge === "right" ? "droite" : "gauche";
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", String(active));
     button.innerHTML =
       '<i class="fas fa-thumbtack col-menu-item__icon" aria-hidden="true"></i>' +
-      `<span>${active ? "Ne plus fixer à" : "À"} ${edgeLabel}</span>`;
+      `<span>${active ? (edge === "right" ? CrmNextI18n.t("Ne plus fixer à droite") : CrmNextI18n.t("Ne plus fixer à gauche")) : (edge === "right" ? CrmNextI18n.t("À droite") : CrmNextI18n.t("À gauche"))}</span>`;
   });
 }
 
@@ -2752,8 +2751,8 @@ function updateAdminDatatableColumnFilterSummary(datatable) {
     return;
   }
 
-  const separator = " • Colonnes: ";
-  const currentText = (display.textContent || "").trim() || "Tous";
+  const separator = ` • ${CrmNextI18n.t("Colonnes")}: `;
+  const currentText = (display.textContent || "").trim() || CrmNextI18n.t("Tous");
   const baseSummary = currentText.includes(separator)
     ? currentText.split(separator)[0].trim()
     : currentText;
@@ -2763,7 +2762,7 @@ function updateAdminDatatableColumnFilterSummary(datatable) {
   );
 
   if (!activeFilters.length) {
-    display.textContent = baseSummary || "Tous";
+    display.textContent = baseSummary || CrmNextI18n.t("Tous");
     return;
   }
 
@@ -2779,7 +2778,7 @@ function updateAdminDatatableColumnFilterSummary(datatable) {
     })
     .join(" | ");
 
-  display.textContent = `${baseSummary || "Tous"}${separator}${filtersLabel}`;
+  display.textContent = `${baseSummary || CrmNextI18n.t("Tous")}${separator}${filtersLabel}`;
 }
 
 function renderAdminDatatableColumnDropdown(datatable, container = document) {
@@ -2853,7 +2852,7 @@ function renderAdminDatatableColumnDropdown(datatable, container = document) {
 
 function decorateAdminDatatableColumnSettings(datatable, dropdown, columns) {
   const list = dropdown.querySelector('ul');
-  const sections = { left: 'Fixées à gauche', middle: 'Colonnes centrales', right: 'Fixées à droite' };
+  const sections = { left: CrmNextI18n.t('Fixées à gauche'), middle: CrmNextI18n.t('Colonnes centrales'), right: CrmNextI18n.t('Fixées à droite') };
   const sectionOf = column => getAdminDatatableColumnPinSide(datatable, column) || 'middle';
   const restoreFocus = (id, selector, scrollTop) => {
     const input = Array.from(list.querySelectorAll('input[data-column-id]')).find(node => node.dataset.columnId === id);
@@ -2877,8 +2876,8 @@ function decorateAdminDatatableColumnSettings(datatable, dropdown, columns) {
     if (isAdminDatatableColumnReorderable(column)) {
       const handle = document.createElement('button');
       handle.type = 'button'; handle.className = 'crm-table-icon crm-column-settings-drag';
-      handle.title = 'Glisser dans cette section · flèches haut/bas au clavier';
-      handle.setAttribute('aria-label', `Réorganiser ${getAdminDatatableColumnTitle(column)} dans ${sections[section].toLowerCase()}`);
+      handle.title = CrmNextI18n.t('Glisser dans cette section · flèches haut/bas au clavier');
+      handle.setAttribute('aria-label', CrmNextI18n.t('Réorganiser {column} dans {section}', {column: getAdminDatatableColumnTitle(column), section: sections[section].toLowerCase()}));
       handle.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
       handle.innerHTML = '<i class="fa-solid fa-grip-vertical" aria-hidden="true"></i>';
       handle.disabled = datatable._triplanBulkCommunicationRunning === true;
@@ -2887,7 +2886,7 @@ function decorateAdminDatatableColumnSettings(datatable, dropdown, columns) {
         const scrollTop = list.scrollTop;
         if (moveAdminDatatableColumn(datatable, column.originalIndex, Number(target.dataset.columnIndex), side)) {
           restoreFocus(column.columnId, '.crm-column-settings-drag', scrollTop);
-          showAdminInlineNotice(datatable._triplanContainer, `Colonne ${getAdminDatatableColumnTitle(column)} déplacée`);
+          showAdminInlineNotice(datatable._triplanContainer, CrmNextI18n.t('Colonne {column} déplacée', {column: getAdminDatatableColumnTitle(column)}));
         }
       };
       handle.addEventListener('keydown', event => {
@@ -2950,8 +2949,8 @@ function decorateAdminDatatableColumnSettings(datatable, dropdown, columns) {
       const pin = document.createElement('button');
       pin.type = 'button'; pin.className = 'crm-table-icon crm-column-settings-pin';
       pin.setAttribute('aria-pressed', String(section !== 'middle'));
-      pin.title = `${section === 'middle' ? 'Fixer' : 'Ne plus fixer'} à ${pinEdge === 'left' ? 'gauche' : 'droite'}`;
-      pin.setAttribute('aria-label', `${pin.title} : ${getAdminDatatableColumnTitle(column)}`);
+      pin.title = section === 'middle' ? (pinEdge === 'left' ? CrmNextI18n.t('Fixer à gauche') : CrmNextI18n.t('Fixer à droite')) : (pinEdge === 'left' ? CrmNextI18n.t('Ne plus fixer à gauche') : CrmNextI18n.t('Ne plus fixer à droite'));
+      pin.setAttribute('aria-label', CrmNextI18n.t('{action} : {column}', {action: pin.title, column: getAdminDatatableColumnTitle(column)}));
       pin.innerHTML = '<i class="fa-solid fa-thumbtack" aria-hidden="true"></i>';
       pin.disabled = datatable._triplanBulkCommunicationRunning === true;
       pin.addEventListener('click', event => {
@@ -3849,9 +3848,9 @@ function enableAdminDatatableColumnResize(datatable, tableElement, widthPrefsKey
     );
     handle.setAttribute(
       "aria-label",
-      `Redimensionner la colonne ${getAdminDatatableReorderColumnLabel(header)}`
+      CrmNextI18n.t('Redimensionner la colonne {column}', {column: getAdminDatatableReorderColumnLabel(header)})
     );
-    handle.title = "Redimensionner la colonne";
+    handle.title = CrmNextI18n.t("Redimensionner la colonne");
     handle.addEventListener("click", (event) => event.stopPropagation());
     handle.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
@@ -4094,7 +4093,7 @@ function getAdminDatatableReorderColumnLabel(header) {
   }
 
   const normalizedLabel = String(
-    visibleLabel || header?.dataset?.columnKey || header?.textContent || "Colonne"
+    visibleLabel || header?.dataset?.columnKey || header?.textContent || CrmNextI18n.t("Colonne")
   )
     .replace(/\s+/g, " ")
     .trim();
@@ -4285,10 +4284,10 @@ function addColDragHandles(tableElement) {
     const handle = document.createElement("button");
     handle.type = "button";
     handle.className = "col-reorder-btn";
-    handle.title = "Déplacer la colonne (glisser ou utiliser les flèches)";
+    handle.title = CrmNextI18n.t("Déplacer la colonne (glisser ou utiliser les flèches)");
     handle.setAttribute(
       "aria-label",
-      `Réorganiser la colonne ${columnLabel}. Utilisez les flèches gauche et droite.`
+      CrmNextI18n.t('Réorganiser la colonne {column}. Utilisez les flèches gauche et droite.', {column: columnLabel})
     );
     handle.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight");
     handle.setAttribute("aria-grabbed", "false");
@@ -4380,7 +4379,7 @@ function enableAdminDatatableColReorder(datatable, tableElement, orderPrefsKey) 
         scheduleAdminDatatableInteractionRefresh(datatable);
         showAdminInlineNotice(
           datatable._triplanContainer,
-          `Colonne ${getAdminDatatableReorderColumnLabel(header)} déplacée`
+          CrmNextI18n.t('Colonne {column} déplacée', {column: getAdminDatatableReorderColumnLabel(header)})
         );
         handle.focus({ preventScroll: true });
       }
@@ -4650,36 +4649,33 @@ function syncAdminDatatableSortUI(datatable, tableElement) {
     const columnLabel = getAdminDatatableReorderColumnLabel(header);
     header.querySelectorAll(".col-menu-sort-item").forEach((sortButton) => {
       const direction = sortButton.dataset.sortDirection;
-      const actionText = direction === "asc" ? "Trier par ordre croissant" : "Trier par ordre décroissant";
+      const actionText = direction === "asc" ? CrmNextI18n.t("Trier par ordre croissant") : CrmNextI18n.t("Trier par ordre décroissant");
       const selected = isActive && sortState.dir === direction;
       sortButton.disabled = isDisabled;
       sortButton.classList.toggle("disabled", !isOrderable);
       sortButton.classList.toggle("active", selected);
       sortButton.setAttribute("aria-pressed", String(Boolean(selected)));
-      sortButton.title = isOrderable ? actionText : "Tri non disponible";
+      sortButton.title = isOrderable ? actionText : CrmNextI18n.t("Tri non disponible");
       sortButton.setAttribute(
         "aria-label",
         isOrderable
           ? `${actionText} \u2014 ${columnLabel}`
-          : `Tri non disponible \u2014 ${columnLabel}`
+          : CrmNextI18n.t('Tri non disponible — {column}', {column: columnLabel})
       );
     });
 
     const menuButton = header.querySelector(".col-menu-btn");
     if (menuButton) {
       const activeDirection = isActive ? sortState.dir : "none";
-      const sortDescription =
+      const menuLabel =
         activeDirection === "asc"
-          ? ", tri croissant"
+          ? CrmNextI18n.t("Options de la colonne {column}, tri croissant", {column: columnLabel})
           : activeDirection === "desc"
-            ? ", tri d\u00e9croissant"
-            : "";
+            ? CrmNextI18n.t("Options de la colonne {column}, tri décroissant", {column: columnLabel})
+            : CrmNextI18n.t("Options de la colonne {column}", {column: columnLabel});
       menuButton.dataset.sortDir = activeDirection;
       menuButton.classList.toggle("has-active-sort", isActive);
-      menuButton.setAttribute(
-        "aria-label",
-        `Options de la colonne ${columnLabel}${sortDescription}`
-      );
+      menuButton.setAttribute("aria-label", menuLabel);
     }
   });
 }
@@ -5044,14 +5040,14 @@ function syncPanelTablePagination(tableElement, opts = {}) {
   container.hidden = false;
   container.classList.add('crm-table-footer');
   container.innerHTML = `
-    <span class="crm-table-total">Total : ${totalItems.toLocaleString('fr-FR')}</span>
-    <nav class="crm-table-pager" aria-label="Pagination du tableau">
-      <button type="button" class="crm-table-icon" aria-label="Page précédente"
+    <span class="crm-table-total">${CrmNextI18n.t('Total : {count}', {count: CrmNextI18n.number(totalItems)})}</span>
+    <nav class="crm-table-pager" aria-label="${CrmNextI18n.t('Pagination du tableau')}">
+      <button type="button" class="crm-table-icon" aria-label="${CrmNextI18n.t('Page précédente')}"
         data-panel-table-page="${Math.max(1, currentPage - 1)}" ${!paginate || currentPage <= 1 ? 'disabled' : ''}>
         <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
       </button>
-      <span class="crm-table-range" aria-live="polite">${startItem.toLocaleString('fr-FR')} à ${endItem.toLocaleString('fr-FR')}</span>
-      <button type="button" class="crm-table-icon" aria-label="Page suivante"
+      <span class="crm-table-range" aria-live="polite">${CrmNextI18n.t('{start} à {end}', {start: CrmNextI18n.number(startItem), end: CrmNextI18n.number(endItem)})}</span>
+      <button type="button" class="crm-table-icon" aria-label="${CrmNextI18n.t('Page suivante')}"
         data-panel-table-page="${Math.min(totalPages, currentPage + 1)}" ${!paginate || currentPage >= totalPages ? 'disabled' : ''}>
         <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
       </button>
@@ -5406,7 +5402,7 @@ function renderAdminDatatableTextFilterControl(filterBody, filterValue, filterCo
   const input = document.createElement("input");
   input.type = "text";
   input.className = "col-menu-filter-input";
-  input.placeholder = filterConfig.placeholder || "Valeurs séparées par des virgules";
+  input.placeholder = filterConfig.placeholder || CrmNextI18n.t("Valeurs séparées par des virgules");
   input.value = getAdminDatatableColumnFilterValues(filterValue).join(", ");
   input.addEventListener("click", (event) => event.stopPropagation());
 
@@ -5468,7 +5464,7 @@ function renderAdminDatatableTextFilterControl(filterBody, filterValue, filterCo
 
 function renderAdminDatatableLegacyTextFilterControl(filterBody, filterValue) {
   return renderAdminDatatableTextFilterControl(filterBody, filterValue, {
-    placeholder: "Valeur…",
+    placeholder: CrmNextI18n.t("Valeur…"),
     storeAsString: true,
   });
 }
@@ -5488,7 +5484,7 @@ function renderAdminDatatableDateFilterControl(filterBody, filterValue) {
   const addButton = document.createElement("button");
   addButton.type = "button";
   addButton.className = "col-menu-add-btn";
-  addButton.textContent = "Ajouter";
+  addButton.textContent = CrmNextI18n.t("Ajouter");
 
   const chips = document.createElement("div");
   chips.className = "col-menu-filter-chip-list";
@@ -5643,9 +5639,9 @@ function renderAdminDatatableDateRangeFilterControl(filterBody, filterValue, fil
   presets.className = "col-menu-filter-presets";
   [
     { key: "today", label: "Aujourd'hui" },
-    { key: "week", label: "Cette semaine" },
-    { key: "month", label: "Ce mois" },
-    { key: "year", label: "Cette annee" },
+    { key: "week", label: CrmNextI18n.t("Cette semaine") },
+    { key: "month", label: CrmNextI18n.t("Ce mois") },
+    { key: "year", label: CrmNextI18n.t("Cette annee") },
   ].forEach(({ key, label }) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -5711,13 +5707,13 @@ function renderAdminDatatableMultiSelectFilterControl(
   const searchInput = document.createElement("input");
   searchInput.type = "search";
   searchInput.className = "col-menu-filter-input";
-  searchInput.placeholder = "Filtrer les options";
-  searchInput.setAttribute("aria-label", "Filtrer les options");
+  searchInput.placeholder = CrmNextI18n.t("Filtrer les options");
+  searchInput.setAttribute("aria-label", CrmNextI18n.t("Filtrer les options"));
   searchInput.addEventListener("click", (event) => event.stopPropagation());
 
   const optionsList = document.createElement("div");
   optionsList.className = "col-menu-filter-options";
-  optionsList.textContent = "Chargement…";
+  optionsList.textContent = CrmNextI18n.t("Chargement…");
 
   wrapper.appendChild(searchInput);
   wrapper.appendChild(optionsList);
@@ -5743,7 +5739,7 @@ function renderAdminDatatableMultiSelectFilterControl(
     if (!options.length) {
       const empty = document.createElement("div");
       empty.className = "col-menu-filter-empty";
-      empty.textContent = "Aucune option disponible";
+      empty.textContent = CrmNextI18n.t("Aucune option disponible");
       optionsList.appendChild(empty);
       return;
     }
@@ -5887,7 +5883,7 @@ function renderAdminDatatableHasValueFilterControl(
   filterValue,
   filterConfig
 ) {
-  const label = String(filterConfig?.checkboxLabel || "A une valeur");
+  const label = String(filterConfig?.checkboxLabel || CrmNextI18n.t("A une valeur"));
 
   const wrapper = document.createElement("label");
   wrapper.className = "col-menu-filter-option col-menu-filter-hasvalue";
@@ -5938,11 +5934,11 @@ function renderAdminDatatableNumberFilterControl(filterBody, filterValue) {
   wrapper.className = 'col-menu-filter-date';
   const operatorLabel = document.createElement('label');
   operatorLabel.className = 'col-menu-filter-label';
-  operatorLabel.textContent = 'Comparateur';
+  operatorLabel.textContent = CrmNextI18n.t('Comparateur');
   const select = document.createElement('select');
   select.className = 'col-menu-filter-input';
-  select.setAttribute('aria-label', 'Comparateur');
-  [['eq', '= Égal à'], ['ne', '≠ Différent de'], ['gt', '> Supérieur à'], ['gte', '≥ Supérieur ou égal à'], ['lt', '< Inférieur à'], ['lte', '≤ Inférieur ou égal à']].forEach(([value, text]) => {
+  select.setAttribute('aria-label', CrmNextI18n.t('Comparateur'));
+  [['eq', CrmNextI18n.t('= Égal à')], ['ne', CrmNextI18n.t('≠ Différent de')], ['gt', CrmNextI18n.t('> Supérieur à')], ['gte', CrmNextI18n.t('≥ Supérieur ou égal à')], ['lt', CrmNextI18n.t('< Inférieur à')], ['lte', CrmNextI18n.t('≤ Inférieur ou égal à')]].forEach(([value, text]) => {
     const option = document.createElement('option');
     option.value = value;
     option.textContent = text;
@@ -5951,12 +5947,12 @@ function renderAdminDatatableNumberFilterControl(filterBody, filterValue) {
   select.value = filterValue?.operator || 'eq';
   const valueLabel = document.createElement('label');
   valueLabel.className = 'col-menu-filter-label';
-  valueLabel.textContent = 'Valeur';
+  valueLabel.textContent = CrmNextI18n.t('Valeur');
   const input = document.createElement('input');
   input.type = 'number';
   input.step = 'any';
   input.className = 'col-menu-filter-input';
-  input.setAttribute('aria-label', 'Valeur numérique');
+  input.setAttribute('aria-label', CrmNextI18n.t('Valeur numérique'));
   input.value = getAdminDatatableColumnFilterValues(filterValue)[0] ?? '';
   operatorLabel.appendChild(select);
   valueLabel.appendChild(input);
@@ -6042,7 +6038,7 @@ function ensureAdminDatatableColumnSortMenuItem(
     return existingItem;
   }
 
-  const sortGroup = createAdminColumnSubmenu(dropdown, "Trier", "arrow-down-wide-short");
+  const sortGroup = createAdminColumnSubmenu(dropdown, CrmNextI18n.t("Trier"), "arrow-down-wide-short");
   ["asc", "desc"].forEach(direction => {
     const sortItem = document.createElement("button");
     sortItem.type = "button";
@@ -6138,14 +6134,14 @@ function decorateAdminDatatableCells(table) {
     const id = match[1];
     const button = document.createElement('button'); button.type = 'button';
     button.className = 'crm-table-id-copy'; button.dataset.tableCopyId = id; button.dataset.adminRowClickIgnore = '1';
-    button.setAttribute('aria-label', `Copier l’ID ${id}`); button.title = `Copier l’ID ${id}`;
+    button.setAttribute('aria-label', CrmNextI18n.t('Copier l’ID {id}', {id})); button.title = CrmNextI18n.t('Copier l’ID {id}', {id});
     button.innerHTML = '<i class="fa-regular fa-copy" aria-hidden="true"></i>';
     const status = document.createElement('span'); status.className = 'visually-hidden'; status.setAttribute('role', 'status'); status.dataset.crmFeedback = '';
     button.addEventListener('click', async event => {
       event.preventDefault(); event.stopPropagation();
       button.dataset.recordCopyId = id;
       if (window.TriplanRecordPanels?.copyId) await window.TriplanRecordPanels.copyId(button, status);
-      else { status.textContent = ''; try { await navigator.clipboard.writeText(id); status.dataset.crmFeedback = 'success'; status.textContent = 'ID copié'; } catch (_) { status.dataset.crmFeedback = 'error'; status.textContent = 'Copie impossible'; } }
+      else { status.textContent = ''; try { await navigator.clipboard.writeText(id); status.dataset.crmFeedback = 'success'; status.textContent = CrmNextI18n.t('ID copié'); } catch (_) { status.dataset.crmFeedback = 'error'; status.textContent = CrmNextI18n.t('Copie impossible'); } }
     });
     cell.append(button, status);
   });
@@ -6222,8 +6218,8 @@ function enableAdminDatatableColumnMenu(datatable, tableElement) {
     const menuBtn = document.createElement("button");
     menuBtn.type = "button";
     menuBtn.className = "col-menu-btn";
-    menuBtn.title = "Options de colonne";
-    menuBtn.setAttribute("aria-label", "Options de colonne");
+    menuBtn.title = CrmNextI18n.t("Options de colonne");
+    menuBtn.setAttribute("aria-label", CrmNextI18n.t("Options de colonne"));
     menuBtn.setAttribute("aria-haspopup", "dialog");
     menuBtn.setAttribute("aria-expanded", "false");
     menuBtn.innerHTML = '<i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>';
@@ -6234,7 +6230,7 @@ function enableAdminDatatableColumnMenu(datatable, tableElement) {
     dropdown.setAttribute("role", "dialog");
     dropdown.setAttribute(
       "aria-label",
-      `Options de la colonne ${getAdminDatatableReorderColumnLabel(header)}`
+      CrmNextI18n.t('Options de la colonne {column}', {column: getAdminDatatableReorderColumnLabel(header)})
     );
     dropdown._triplanDatatable = datatable;
     menuBtn.setAttribute("aria-controls", dropdown.id);
@@ -6248,7 +6244,7 @@ function enableAdminDatatableColumnMenu(datatable, tableElement) {
 
       const filterLabel = document.createElement("span");
       filterLabel.className = "col-menu-filter-label";
-      filterLabel.textContent = "Filtrer";
+      filterLabel.textContent = CrmNextI18n.t("Filtrer");
 
       const filterBody = document.createElement("div");
       filterBody.className = "col-menu-filter-body";
@@ -6273,8 +6269,8 @@ function enableAdminDatatableColumnMenu(datatable, tableElement) {
       const filterApply = document.createElement("button");
       filterApply.type = "button";
       filterApply.className = "col-menu-apply-btn";
-      filterApply.title = "Appliquer le filtre";
-      filterApply.setAttribute("aria-label", "Appliquer le filtre");
+      filterApply.title = CrmNextI18n.t("Appliquer le filtre");
+      filterApply.setAttribute("aria-label", CrmNextI18n.t("Appliquer le filtre"));
       filterApply.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i>';
       filterApply.addEventListener("click", (event) => {
         event.preventDefault();
@@ -6305,8 +6301,8 @@ function enableAdminDatatableColumnMenu(datatable, tableElement) {
       const filterClear = document.createElement("button");
       filterClear.type = "button";
       filterClear.className = "col-menu-clear-btn";
-      filterClear.title = "Effacer le filtre";
-      filterClear.setAttribute("aria-label", "Effacer le filtre");
+      filterClear.title = CrmNextI18n.t("Effacer le filtre");
+      filterClear.setAttribute("aria-label", CrmNextI18n.t("Effacer le filtre"));
       filterClear.innerHTML = '<i class="fas fa-times" aria-hidden="true"></i>';
       filterClear.addEventListener("click", (event) => {
         event.preventDefault();
@@ -6345,7 +6341,7 @@ function enableAdminDatatableColumnMenu(datatable, tableElement) {
     }
 
     if (columnMeta && columnMeta.fixedRight !== true && columnMeta.pinnable !== false && !isAdminDatatableColumnAlwaysHidden(columnMeta)) {
-      const pinGroup = createAdminColumnSubmenu(dropdown, "Fixer", "thumbtack");
+      const pinGroup = createAdminColumnSubmenu(dropdown, CrmNextI18n.t("Fixer"), "thumbtack");
       ["left", "right"].forEach((edge) => {
         const pinItem = document.createElement("button");
         pinItem.type = "button";
@@ -6364,12 +6360,12 @@ function enableAdminDatatableColumnMenu(datatable, tableElement) {
     }
 
     if (columnMeta && isAdminDatatableColumnReorderable(columnMeta)) {
-      const moveGroup = createAdminColumnSubmenu(dropdown, "Déplacer", "arrows-left-right");
+      const moveGroup = createAdminColumnSubmenu(dropdown, CrmNextI18n.t("Déplacer"), "arrows-left-right");
       ["left", "right"].forEach(edge => {
         const button = document.createElement("button");
         button.type = "button"; button.className = "col-menu-item col-menu-move-item";
         button.dataset.moveDirection = edge;
-        button.innerHTML = `<i class="fa-solid fa-arrow-${edge} col-menu-item__icon" aria-hidden="true"></i><span>À ${edge === "left" ? "gauche" : "droite"}</span>`;
+        button.innerHTML = `<i class="fa-solid fa-arrow-${edge} col-menu-item__icon" aria-hidden="true"></i><span>${edge === "left" ? CrmNextI18n.t("À gauche") : CrmNextI18n.t("À droite")}</span>`;
         button.addEventListener("click", event => {
           event.preventDefault(); event.stopPropagation();
           if (datatable._triplanBulkCommunicationRunning) return;
@@ -6378,7 +6374,7 @@ function enableAdminDatatableColumnMenu(datatable, tableElement) {
           closeAdminColMenuDropdown(dropdown);
           if (moveAdminDatatableColumn(datatable, Number(header.dataset.columnIndex), Number(target.dataset.columnIndex), edge === "left" ? "before" : "after")) {
             scheduleAdminDatatableInteractionRefresh(datatable);
-            showAdminInlineNotice(tableElement, `Colonne ${getAdminDatatableReorderColumnLabel(header)} déplacée`, 'info');
+            showAdminInlineNotice(tableElement, CrmNextI18n.t('Colonne {column} déplacée', {column: getAdminDatatableReorderColumnLabel(header)}), 'info');
           }
         });
         moveGroup.append(button);
@@ -6399,7 +6395,7 @@ function enableAdminDatatableColumnMenu(datatable, tableElement) {
       const hideItem = document.createElement("button");
       hideItem.type = "button";
       hideItem.className = "col-menu-item col-menu-hide-item";
-      hideItem.innerHTML = '<i class="fa-solid fa-eye-slash col-menu-item__icon" aria-hidden="true"></i><span>Masquer la colonne</span>';
+      hideItem.innerHTML = '<i class="fa-solid fa-eye-slash col-menu-item__icon" aria-hidden="true"></i><span>' + CrmNextI18n.t('Masquer la colonne') + '</span>';
       hideItem.addEventListener("click", (e) => {
         e.stopPropagation();
         const visibleHeaders = getAdminDatatableDataHeaders(tableElement).filter(
@@ -6622,19 +6618,19 @@ function setLeadTrashPanelState(panel, lead) {
   panel.dataset.trashLeadId = String(lead.id || "");
   panel.dataset.trashPostStatus = String(lead.post_status || "");
   const confirm = panel.querySelector("#confirm-btn");
-  if (confirm) confirm.textContent = lead.post_status === "trash" ? "Restaurer" : "Supprimer";
+  if (confirm) confirm.textContent = lead.post_status === "trash" ? CrmNextI18n.t("Restaurer") : CrmNextI18n.t("Supprimer");
 }
 
 function requestLeadTrashTransition(leadId, operation) {
   const id = String(leadId || "").trim();
   if (!/^[1-9]\d*$/.test(id) || !["trash", "restore"].includes(operation)) {
-    return Promise.reject(new Error("Actualisez le lead avant de modifier la corbeille."));
+    return Promise.reject(new Error(CrmNextI18n.t("Actualisez le lead avant de modifier la corbeille.")));
   }
   const pending = requestLeadTrashTransition.pending || (requestLeadTrashTransition.pending = new Map());
   if (pending.has(id)) {
     const active = pending.get(id);
     return active.operation === operation ? active.promise
-      : Promise.reject(new Error("Une action sur ce lead est déjà en cours."));
+      : Promise.reject(new Error(CrmNextI18n.t("Une action sur ce lead est déjà en cours.")));
   }
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 90000);
@@ -6646,7 +6642,7 @@ function requestLeadTrashTransition(leadId, operation) {
       });
       const result = await response.json();
       if (!response.ok || result?.success !== true) {
-        const error = new Error(result?.data?.message || "Impossible de modifier la corbeille.");
+        const error = new Error(result?.data?.message || CrmNextI18n.t("Impossible de modifier la corbeille."));
         error.code = result?.data?.code || "";
         throw error;
       }
@@ -6657,7 +6653,7 @@ function requestLeadTrashTransition(leadId, operation) {
       return result;
     } catch (error) {
       if (error?.name === "AbortError" || error instanceof TypeError || error instanceof SyntaxError) {
-        const uncertain = new Error("Réponse incertaine : l’action a peut-être déjà été appliquée dans le CRM. Actualisez le tableau avant de réessayer.");
+        const uncertain = new Error(CrmNextI18n.t("Réponse incertaine : l’action a peut-être déjà été appliquée dans le CRM. Actualisez le tableau avant de réessayer."));
         uncertain.code = "transition_unconfirmed";
         throw uncertain;
       }
@@ -6674,15 +6670,15 @@ function requestLeadTrashTransition(leadId, operation) {
 function getLeadTrashOutcome(data, fallbackId = "") {
   const operation = data?.operation === "restore" ? "restore" : "trash";
   const id = String(data?.lead_id || fallbackId);
-  const local = `Lead #${id} ${operation === "restore" ? "restauré dans le CRM" : "mis à la corbeille dans le CRM"}.`;
+  const local = CrmNextI18n.t('Lead #{id} {result} dans le CRM.', {id, result: operation === "restore" ? CrmNextI18n.t('restauré') : CrmNextI18n.t('mis à la corbeille')});
   const confirmed = data?.sheets_confirmed === true;
   const warning = confirmed ? "" : String(data?.warning || (
     data?.retry_scheduled === true
-      ? "Google Sheets : synchronisation en attente, une nouvelle tentative est programmée."
-      : "Google Sheets : synchronisation non confirmée. Vérifiez la configuration ou contactez un administrateur."
+      ? CrmNextI18n.t("Google Sheets : synchronisation en attente, une nouvelle tentative est programmée.")
+      : CrmNextI18n.t("Google Sheets : synchronisation non confirmée. Vérifiez la configuration ou contactez un administrateur.")
   ));
   return { id, operation, confirmed, warning,
-    message: `${local} ${confirmed ? "Google Sheets : opération confirmée." : warning}` };
+    message: `${local} ${confirmed ? CrmNextI18n.t("Google Sheets : opération confirmée.") : warning}` };
 }
 
 function showLeadTrashResults(container, results, operation = "trash", { persistent = false } = {}) {
@@ -6691,12 +6687,12 @@ function showLeadTrashResults(container, results, operation = "trash", { persist
   const failures = results.filter((result) => !result.success);
   const outcomes = accepted.map((result) => getLeadTrashOutcome(result.response?.data, result.id));
   const unconfirmed = outcomes.filter((outcome) => !outcome.confirmed);
-  const summary = `${accepted.length} lead(s) ${operation === "restore" ? "restauré(s)" : "mis à la corbeille"} dans le CRM.` +
-    (failures.length ? ` ${failures.length} action(s) CRM non confirmée(s).` : "") +
-    (unconfirmed.length ? ` Google Sheets : ${unconfirmed.length} synchronisation(s) non confirmée(s).` : "");
+  const summary = CrmNextI18n.t('{count} lead(s) {result} dans le CRM.', {count: accepted.length, result: operation === "restore" ? CrmNextI18n.t('restauré(s)') : CrmNextI18n.t('mis à la corbeille')}) +
+    (failures.length ? " " + CrmNextI18n.t('{count} action(s) CRM non confirmée(s).', {count: failures.length}) : "") +
+    (unconfirmed.length ? " " + CrmNextI18n.t('Google Sheets : {count} synchronisation(s) non confirmée(s).', {count: unconfirmed.length}) : "");
   if (!target) {
     const level = unconfirmed.length || failures.length ? "warning" : "success";
-    window.toastr?.[level]?.(outcomes.length === 1 ? outcomes[0].message : summary, "Corbeille CRM");
+    window.toastr?.[level]?.(outcomes.length === 1 ? outcomes[0].message : summary, CrmNextI18n.t("Corbeille CRM"));
     return;
   }
   target.querySelector("[data-lead-trash-report]")?.remove();
@@ -6716,7 +6712,7 @@ function showLeadTrashResults(container, results, operation = "trash", { persist
   const details = document.createElement("details");
   details.open = results.length === 1;
   const label = document.createElement("summary");
-  label.textContent = "Voir les leads concernés";
+  label.textContent = CrmNextI18n.t("Voir les leads concernés");
   const list = document.createElement("ul");
   unconfirmed.forEach((outcome) => {
     const item = document.createElement("li");
@@ -6725,20 +6721,20 @@ function showLeadTrashResults(container, results, operation = "trash", { persist
   });
   failures.forEach((result) => {
     const item = document.createElement("li");
-    item.textContent = `#${result.id} — CRM : ${result.error?.message || "Action non confirmée. Actualisez avant de réessayer."}`;
+    item.textContent = `#${result.id} — CRM : ${result.error?.message || CrmNextI18n.t("Action non confirmée. Actualisez avant de réessayer.")}`;
     list.appendChild(item);
   });
   details.append(label, list);
   if (unconfirmed.length || failures.length) report.append(details);
   target.appendChild(report);
-  window.TriplanAlerts.mount(report, {completed: true, closeLabel: "Fermer le bilan CRM"});
+  window.TriplanAlerts.mount(report, {completed: true, closeLabel: CrmNextI18n.t("Fermer le bilan CRM")});
 }
 
 async function runLeadTrashPanelAction({ leadId, panel, noticeContainer, datatable, workspaceKind, entityType, onSuccess, onSettled }) {
   if (!panel) return;
   const id = String(leadId || "");
   if (panel.dataset.trashLeadId !== id || !panel.dataset.trashPostStatus) {
-    showAdminInlineNotice(noticeContainer || panel, "Actualisez ce lead avant de modifier la corbeille.", "warning", 7000);
+    showAdminInlineNotice(noticeContainer || panel, CrmNextI18n.t("Actualisez ce lead avant de modifier la corbeille."), "warning", 7000);
     return;
   }
   const operation = panel.dataset.trashPostStatus === "trash" ? "restore" : "trash";
@@ -6800,12 +6796,12 @@ async function runLeadTrashJob({ ids, operation, scope = "single", container, da
   const pending = getPendingLeadTrashTransitions();
   const requested = Array.from(new Set((ids || []).map(String))).filter((id) => /^[1-9]\d*$/.test(id));
   if (requested.length > 200) {
-    showAdminInlineNotice(container, "Sélectionnez au maximum 200 leads par action.", "warning", 7000);
+    showAdminInlineNotice(container, CrmNextI18n.t("Sélectionnez au maximum 200 leads par action."), "warning", 7000);
     return [];
   }
   let accepted = requested.filter((id) => !pending.has(id));
   if (!accepted.length) {
-    showAdminInlineNotice(container, "Une action sur ces leads est déjà en cours. Consultez le suivi en haut de page.", "warning", 7000);
+    showAdminInlineNotice(container, CrmNextI18n.t("Une action sur ces leads est déjà en cours. Consultez le suivi en haut de page."), "warning", 7000);
     return [];
   }
   // Reserve the entire selection synchronously, including IDs still queued.
@@ -6821,10 +6817,12 @@ async function runLeadTrashJob({ ids, operation, scope = "single", container, da
   progress.setAttribute("role", "status");
   progress.setAttribute("aria-live", "polite");
   progress.setAttribute("aria-atomic", "true");
-  const label = operation === "restore" ? "Restauration" : "Mise à la corbeille";
+  const label = operation === "restore" ? CrmNextI18n.t("Restauration") : CrmNextI18n.t("Mise à la corbeille");
   const updateProgress = (count) => {
     window.TriplanLeadBackgroundJobs.renderCrmProgress(job,
-      `${label}${accepted.length === 1 ? ` du lead #${accepted[0]}` : ""} — CRM : ${count}/${accepted.length}. Google Sheets sera traité séparément.`, progress);
+      accepted.length === 1
+        ? CrmNextI18n.t('{action} du lead #{id} — CRM : {count}/{total}. Google Sheets sera traité séparément.', {action: label, id: accepted[0], count, total: accepted.length})
+        : CrmNextI18n.t('{action} — CRM : {count}/{total}. Google Sheets sera traité séparément.', {action: label, count, total: accepted.length}), progress);
   };
   job.append(progress);
   notices.prepend(job);
@@ -6894,7 +6892,7 @@ async function runLeadTrashJob({ ids, operation, scope = "single", container, da
   if (refreshFailed) {
     const warning = document.createElement("div");
     warning.className = "alert alert-warning";
-    warning.textContent = "Les réponses CRM ci-dessus restent valables. Actualisez le tableau pour afficher son état actuel.";
+    warning.textContent = CrmNextI18n.t("Les réponses CRM ci-dessus restent valables. Actualisez le tableau pour afficher son état actuel.");
     job.append(warning);
     job.hidden = false;
     window.TriplanAlerts.mount(warning, {completed: true,
@@ -7228,12 +7226,12 @@ function _adminBulkRenderMenu(datatable, table, container, bulkActions) {
   bulkMenu.hidden = false;
   bulkMenu.classList.add('crm-record-action-bar');
   bulkMenu.setAttribute('role', 'group');
-  bulkMenu.setAttribute('aria-label', 'Actions sur la sélection');
+  bulkMenu.setAttribute('aria-label', CrmNextI18n.t('Actions sur la sélection'));
   bulkMenu.replaceChildren();
 
   const countBadge = document.createElement('span');
   countBadge.className = 'crm-bulk-menu__count';
-  countBadge.textContent = `${count} sélectionné${count > 1 ? 's' : ''}`;
+  countBadge.textContent = CrmNextI18n.tn(count, '{count} sélectionné', '{count} sélectionnés');
   bulkMenu.append(countBadge);
 
   function closeMenus() {
@@ -7295,7 +7293,7 @@ function _adminBulkRenderMenu(datatable, table, container, bulkActions) {
     if (!options.length) {
       const empty = document.createElement('p');
       empty.className = 'crm-bulk-actions-empty';
-      empty.textContent = 'Aucune action disponible.';
+      empty.textContent = CrmNextI18n.t('Aucune action disponible.');
       parent.append(empty);
     }
   }
@@ -7317,9 +7315,9 @@ function _adminBulkRenderMenu(datatable, table, container, bulkActions) {
   const secondary = actions.filter(item => !['delete', 'email', 'publish'].includes(item.primary));
   if (secondary.length) {
     const more = actionButton('', 'fa-ellipsis');
-    more.setAttribute('aria-label', 'Autres actions sur la sélection');
-    more.title = 'Autres actions sur la sélection';
-    const menu = makeMenu(more, 'Autres actions sur la sélection');
+    more.setAttribute('aria-label', CrmNextI18n.t('Autres actions sur la sélection'));
+    more.title = CrmNextI18n.t('Autres actions sur la sélection');
+    const menu = makeMenu(more, CrmNextI18n.t('Autres actions sur la sélection'));
     secondary.forEach(bulkAction => {
       if (bulkAction.type === 'select') {
         const details = document.createElement('details');
@@ -7340,8 +7338,8 @@ function _adminBulkRenderMenu(datatable, table, container, bulkActions) {
 
   const clearBtn = actionButton('', 'fa-xmark');
   clearBtn.className = 'btn btn-sm crm-bulk-clear-btn';
-  clearBtn.title = 'Désélectionner tout';
-  clearBtn.setAttribute('aria-label', 'Désélectionner tout');
+  clearBtn.title = CrmNextI18n.t('Désélectionner tout');
+  clearBtn.setAttribute('aria-label', CrmNextI18n.t('Désélectionner tout'));
   clearBtn.addEventListener('click', () => {
     if (datatable._triplanBulkCommunicationRunning) return;
     closeMenus();
@@ -7471,8 +7469,8 @@ function _adminBulkEnsureHeaderCheckbox(datatable, table, container, bulkActions
     checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.className = "dt-select-all";
-    checkbox.title = "Sélectionner les lignes affichées";
-    checkbox.setAttribute("aria-label", "Sélectionner les lignes affichées");
+    checkbox.title = CrmNextI18n.t("Sélectionner les lignes affichées");
+    checkbox.setAttribute("aria-label", CrmNextI18n.t("Sélectionner les lignes affichées"));
     th.replaceChildren(checkbox);
   }
 
@@ -7615,8 +7613,8 @@ function initAdminDatatableBulkSelect(datatable, table, container, bulkActions) 
     checkbox.type = "checkbox";
     checkbox.className = "dt-select-all";
     checkbox.dataset.bound = "true";
-    checkbox.title = "Sélectionner les lignes affichées";
-    checkbox.setAttribute("aria-label", "Sélectionner les lignes affichées");
+    checkbox.title = CrmNextI18n.t("Sélectionner les lignes affichées");
+    checkbox.setAttribute("aria-label", CrmNextI18n.t("Sélectionner les lignes affichées"));
 
     checkbox.addEventListener("change", () => {
       if (datatable._triplanBulkCommunicationRunning) {
@@ -7730,7 +7728,7 @@ function createPaginatedAdminDatatable({
     topStart: ["pageLength", "info"],
     topEnd: {
       search: {
-        placeholder: "Taper pour chercher...",
+        placeholder: CrmNextI18n.t("Taper pour chercher..."),
       },
     },
     bottomStart: "paging",
@@ -7881,11 +7879,11 @@ function createPaginatedAdminDatatable({
     },
     layout: datatableOverrideLayout ?? defaultLayout,
     language: {
-      info: "_TOTAL_ enregistrements",
-      infoEmpty: "0 enregistrement",
-      lengthMenu: "_MENU_ par page",
-      processing: "Chargement...",
-      emptyTable: "Aucune donnée",
+      info: CrmNextI18n.t("_TOTAL_ enregistrements"),
+      infoEmpty: CrmNextI18n.t("0 enregistrement"),
+      lengthMenu: CrmNextI18n.t("_MENU_ par page"),
+      processing: CrmNextI18n.t("Chargement..."),
+      emptyTable: CrmNextI18n.t("Aucune donnée"),
       ...(datatableOverrideLanguage || {}),
     },
     ...datatableOverrideRest,
@@ -8264,7 +8262,7 @@ window.initPanelTableColumnInteractions = function initPanelTableColumnInteracti
   var headers = getAdminDatatableDataHeaders(tableElement);
   var columnsMeta = headers.map(function (header, index) {
     return {
-      title:         (header.textContent || "").trim() || ("Colonne " + (index + 1)),
+      title:         (header.textContent || "").trim() || CrmNextI18n.t("Colonne {number}", {number: index + 1}),
       columnId:      header.dataset.columnKey || ("col_" + index),
       columnKey:     header.dataset.columnKey || ("col_" + index),
       originalIndex: index,

@@ -55,6 +55,7 @@
 .edition-workspace .edition-section-state { color:var(--muted); font-size:13px; margin:0; }
 .edition-workspace .edition-checkins { display:flex; align-items:center; gap:6px; margin:0 0 6px; color:var(--success); font-size:13px; font-weight:600; }
 .edition-workspace .edition-arrived { color:var(--success); font-weight:600; }
+.edition-workspace .edition-field-state { color:var(--warning); font-weight:600; }
 /* WhatsApp group block (#639): facts, two report panels, traveler list and call journal. */
 .edition-wa .wa-group-heading { flex-wrap:wrap; justify-content:flex-end; }
 .edition-wa .edition-wa-facts { margin-bottom:0; }
@@ -111,6 +112,9 @@
 .edition-settings-dialog .dialog-header { margin:0; padding:16px 18px; }
 .edition-settings-dialog [data-settings-content] { max-height:calc(100dvh - 110px); overflow:auto; padding:0 18px 18px; scrollbar-width:thin; scrollbar-color:var(--border) transparent; }
 .edition-settings-form { display:grid; gap:16px; min-width:0; }
+/* « Annuler l’édition » confirmation (#642): the rules under the impact line, then the edition row. */
+.edition-cancel-notes { display:grid; gap:6px; margin-bottom:12px; }
+.edition-cancel-notes p { margin:0; color:var(--muted); font-size:13px; line-height:1.5; }
 .edition-settings-form fieldset { min-width:0; margin:0; padding:14px 0 0; border:0; border-top:1px solid var(--border); display:grid; gap:12px; }
 .edition-settings-form fieldset[hidden] { display:none; }
 .edition-settings-form legend { padding:0 0 8px; font-size:12px; font-weight:700; color:var(--text); }
@@ -244,6 +248,8 @@ dialog.crm-confirm button.is-danger { background:var(--danger); border-color:var
 .edition-bilan .edition-bilan-state { display:flex; align-items:center; gap:6px; margin:0 0 10px; color:var(--muted); font-size:13px; font-weight:600; }
 .edition-bilan .edition-bilan-state.is-done { color:var(--success); }
 .edition-bilan .edition-bilan-alerts { display:grid; gap:4px; margin:0 0 10px; padding:0; list-style:none; }
+.edition-bilan .edition-bilan-note { display:block; color:var(--muted); font-size:12px; font-weight:400; }
+.edition-bilan .edition-bilan-comment { margin:0 0 10px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
 .edition-bilan .edition-bilan-alerts li { display:flex; align-items:flex-start; gap:6px; color:var(--warning); font-size:13px; }
 .edition-bilan .edition-bilan-alerts li i { margin-top:3px; }
 .edition-bilan .edition-bilan-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }

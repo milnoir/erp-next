@@ -1,13 +1,14 @@
 /* Shared record presentation helpers: empty states, presence initials and anchored action menus. */
 (() => {
+  const {t}=window.CrmNextI18n;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>`<i class="fa-solid fa-${name}" aria-hidden="true"></i>`;
   const initials=name=>name.split(' ').slice(0,2).map(part=>part[0]).join('');
-  function empty({title='Aucun résultat',detail='Essayez un autre filtre ou une autre recherche.',action='clear-list-filters',label='Effacer les filtres',glyph='magnifying-glass'}={}) {
+  function empty({title=t('Aucun résultat'),detail=t('Essayez un autre filtre ou une autre recherche.'),action='clear-list-filters',label=t('Effacer les filtres'),glyph='magnifying-glass'}={}) {
     return `<div class="empty-state" role="status"><span class="empty-symbol">${icon(glyph)}</span><strong>${esc(title)}</strong>${detail?`<p>${esc(detail)}</p>`:''}${action?`<button class="button soft" data-action="${esc(action)}">${esc(label)}</button>`:''}</div>`;
   }
   function presence(owner) {
-    return owner?`<span class="presence-initials" title="${esc(owner)} — modification en cours" aria-label="${esc(owner)} — modification en cours">${esc(initials(owner))}</span>`:'';
+    return owner?`<span class="presence-initials" title="${esc(t('{name} — modification en cours',{name:owner}))}" aria-label="${esc(t('{name} — modification en cours',{name:owner}))}">${esc(initials(owner))}</span>`:'';
   }
   let menu,anchor,choose;const focusable='button:not(:disabled),a[href]';
   function close(restore=false){if(!menu)return;menu.hidePopover();anchor?.setAttribute('aria-expanded','false');if(restore&&anchor?.isConnected)anchor.focus();}
@@ -36,7 +37,7 @@
       window.addEventListener('resize',()=>close());document.addEventListener('scroll',event=>{if(!menu.contains(event.target))close();},true);
     }
     const symbol=item=>item.iconClass?`<i class="${esc(item.iconClass)}" aria-hidden="true"></i>`:icon(item.icon);
-    menu.setAttribute('aria-label',options.label||'Actions de la fiche');
+    menu.setAttribute('aria-label',options.label||t('Actions de la fiche'));
     menu.innerHTML=(options.heading?`<div class="record-actions-heading" role="presentation">${esc(options.heading)}</div>`:'')+items.map(item=>{
       const content=`${symbol(item)}<span>${esc(item.label)}</span>${item.submenu?icon('chevron-right'):''}`,current=item.current?' aria-current="page"':'';
       return item.href?`<a role="menuitem" tabindex="-1" href="${esc(item.href)}"${current}>${content}</a>`:`<button role="menuitem" tabindex="-1" data-menu-action="${esc(item.action)}"${item.submenu?' aria-haspopup="menu"':''}${current} ${item.disabled?'disabled':''}>${content}</button>`;

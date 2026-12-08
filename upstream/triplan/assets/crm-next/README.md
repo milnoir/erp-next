@@ -22,6 +22,10 @@ CRM Next is being split into a shared core, which ERP Next copies unchanged, and
 Core files never name a Triplan global; they reach Triplan behaviour through shared files loaded
 before every other script:
 
+- `i18n.js` (`window.CrmNextI18n`, the first script): `t()` / `tn()` with French as the source language,
+  `number()` and `money()` in the user's locale (#1047). The renderer puts the locale's dictionaries
+  (`i18n/<locale>/<part>.js`) at `<!--CRM_NEXT_I18N-->` right after it. Triplan offers French only, so its
+  pages load none; see [docs/crm-next-core.md](../../docs/crm-next-core.md#interface-language).
 - `hooks.js` (`window.CrmNextHooks`): `provide(name, value)` and `get(name)`. A core file reads a hook
   when it needs it, with a neutral fallback; a Triplan file provides it when it loads.
 - `transport.js` (`window.CrmNextTransport`): `read()` (the admin-ajax envelope: nonce, same-origin
@@ -45,7 +49,6 @@ before every other script:
 | `rowRecord:<region id>` | `row-context-menu.js` (records behind a table row) | `users-page.js` (`rowRecord:users-page`) |
 | `mediaCropPreview` | `media-crop.js` (public card preview while cropping) | `destination-photos.js` |
 | `calendarPalette` | `personal-pages.js` (edition colours) | `edition-data.js` |
-| `holidays` | `personal-pages.js` (`{path, api}` of the holiday calendar) | `app.js` |
 | `dashboardData` | `dashboards.js` (dashboard data source) | `dashboard-live-data.js` |
 
 `styles.css` is the shared sheet. `triplan.css`, linked right after it, holds the rules for markup only
@@ -57,7 +60,7 @@ The boundary (core files, generic modules, everything else Triplan) is `core-man
 `scripts/build-crm-next.py --check` and `tests/jest/crm-next-core.test.js`; see
 [docs/crm-next-core.md](../../docs/crm-next-core.md).
 
-Jest suites get `hooks.js` and `host.js` from `tests/jest/setup.js`, as the page loads them first. The parity oracle
+Jest suites get `i18n.js`, `hooks.js` and `host.js` from `tests/jest/setup.js`, as the page loads them first. The parity oracle
 for the split is [the golden reference](../../tests/browser/crm-next-golden/README.md).
 
 ## Real data boundary

@@ -1,0 +1,6 @@
+{
+  "description": "Class references that already named a missing class before the CRM Next PHP core check (#1048). This list may only shrink. Format: '<file>: <resolved class>'.",
+  "unresolved": [
+    "includes/Models/Lead.php: Models\\Invoice"
+  ]
+}

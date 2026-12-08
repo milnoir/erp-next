@@ -1,6 +1,7 @@
 /* Profile picture editor: choose, frame (drag + zoom) and export a square image. The server re-encodes it. */
 (() => {
   'use strict';
+  const {t}=window.CrmNextI18n;
   const TYPES=['image/jpeg','image/png','image/webp'],MAX_SOURCE=15*1024*1024,OUTPUT=512,MAX_ZOOM=3;
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,14 +20,14 @@
     return new Promise(resolve=>{
       const trigger=document.activeElement,dialog=document.createElement('dialog');
       dialog.className='avatar-editor';dialog.setAttribute('aria-labelledby','avatar-editor-title');
-      dialog.innerHTML='<form method="dialog"><header class="personal-card-heading"><h2 id="avatar-editor-title">Photo de profil</h2><button type="button" class="icon-button" data-avatar-close aria-label="Fermer">'+icon('xmark')+'</button></header>'
-        +'<div class="avatar-stage" data-avatar-stage tabindex="-1" aria-label="Recadrage de la photo. Glissez ou utilisez les flèches pour déplacer, + et − pour zoomer.">'
+      dialog.innerHTML='<form method="dialog"><header class="personal-card-heading"><h2 id="avatar-editor-title">'+t('Photo de profil')+'</h2><button type="button" class="icon-button" data-avatar-close aria-label="'+t('Fermer')+'">'+icon('xmark')+'</button></header>'
+        +'<div class="avatar-stage" data-avatar-stage tabindex="-1" aria-label="'+t('Recadrage de la photo. Glissez ou utilisez les flèches pour déplacer, + et − pour zoomer.')+'">'
         +'<img data-avatar-image alt="" draggable="false" hidden><span class="avatar avatar-stage-placeholder" data-avatar-placeholder>'+(current?'<img alt="" src="'+esc(current)+'">':esc(initials))+'</span><span class="avatar-stage-ring" aria-hidden="true"></span></div>'
-        +'<div class="avatar-zoom" data-avatar-zoom hidden><button type="button" class="icon-button" data-avatar-step="-1" aria-label="Dézoomer">'+icon('magnifying-glass-minus')+'</button><input type="range" min="1" max="'+MAX_ZOOM+'" step="0.01" value="1" aria-label="Zoom" data-avatar-range><button type="button" class="icon-button" data-avatar-step="1" aria-label="Zoomer">'+icon('magnifying-glass-plus')+'</button></div>'
-        +'<label class="button avatar-pick">'+icon('image')+'<span data-avatar-pick-label>'+(current?'Choisir une autre image':'Choisir une image')+'</span><input type="file" accept="'+TYPES.join(',')+'" data-avatar-file></label>'
-        +'<p class="personal-help">JPEG, PNG ou WebP. Vous pouvez aussi déposer une image dans le cercle.</p><p class="personal-error" role="alert" hidden></p>'
-        +'<footer class="avatar-editor-actions">'+(current&&remove?'<button type="button" class="text-button avatar-remove" data-avatar-remove>'+icon('trash-can')+' Supprimer la photo</button>':'<span></span>')
-        +'<div><button type="button" class="button" data-avatar-close>Annuler</button><button type="submit" class="button primary" data-avatar-save disabled>Enregistrer</button></div></footer></form>';
+        +'<div class="avatar-zoom" data-avatar-zoom hidden><button type="button" class="icon-button" data-avatar-step="-1" aria-label="'+t('Dézoomer')+'">'+icon('magnifying-glass-minus')+'</button><input type="range" min="1" max="'+MAX_ZOOM+'" step="0.01" value="1" aria-label="'+t('Zoom')+'" data-avatar-range><button type="button" class="icon-button" data-avatar-step="1" aria-label="'+t('Zoomer')+'">'+icon('magnifying-glass-plus')+'</button></div>'
+        +'<label class="button avatar-pick">'+icon('image')+'<span data-avatar-pick-label>'+(current?t('Choisir une autre image'):t('Choisir une image'))+'</span><input type="file" accept="'+TYPES.join(',')+'" data-avatar-file></label>'
+        +'<p class="personal-help">'+t('JPEG, PNG ou WebP. Vous pouvez aussi déposer une image dans le cercle.')+'</p><p class="personal-error" role="alert" hidden></p>'
+        +'<footer class="avatar-editor-actions">'+(current&&remove?'<button type="button" class="text-button avatar-remove" data-avatar-remove>'+icon('trash-can')+' '+t('Supprimer la photo')+'</button>':'<span></span>')
+        +'<div><button type="button" class="button" data-avatar-close>'+t('Annuler')+'</button><button type="submit" class="button primary" data-avatar-save disabled>'+t('Enregistrer')+'</button></div></footer></form>';
       host.append(dialog);window.PrototypeControls?.enhance(dialog);
       const q=selector=>dialog.querySelector(selector),stage=q('[data-avatar-stage]'),image=q('[data-avatar-image]'),range=q('[data-avatar-range]'),error=q('[role="alert"]'),save=q('[data-avatar-save]');
       let source=null,objectUrl='',zoom=1,x=0,y=0,drag=null,busy=false,result;
@@ -40,16 +41,16 @@
       function load(file){
         fail('');
         if(!file)return;
-        if(!TYPES.includes(file.type)){fail('Format accepté : JPEG, PNG ou WebP.');return;}
-        if(file.size>MAX_SOURCE){fail('Choisissez une image de moins de 15 Mo.');return;}
+        if(!TYPES.includes(file.type)){fail(t('Format accepté : JPEG, PNG ou WebP.'));return;}
+        if(file.size>MAX_SOURCE){fail(t('Choisissez une image de moins de 15 Mo.'));return;}
         const next=new Image(),url=URL.createObjectURL(file);
         next.onload=()=>{
-          if(Math.min(next.naturalWidth,next.naturalHeight)<64){URL.revokeObjectURL(url);fail('L’image doit mesurer au moins 64 px de côté.');return;}
+          if(Math.min(next.naturalWidth,next.naturalHeight)<64){URL.revokeObjectURL(url);fail(t('L’image doit mesurer au moins 64 px de côté.'));return;}
           if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=url;source=next;image.src=url;image.hidden=false;q('[data-avatar-placeholder]').hidden=true;q('[data-avatar-zoom]').hidden=false;
-          q('[data-avatar-pick-label]').textContent='Choisir une autre image';
+          q('[data-avatar-pick-label]').textContent=t('Choisir une autre image');
           zoom=1;const s=size(),k=scale();x=(s-next.naturalWidth*k)/2;y=(s-next.naturalHeight*k)/2;paint();save.disabled=busy;stage.tabIndex=0;stage.focus({preventScroll:true});
         };
-        next.onerror=()=>{URL.revokeObjectURL(url);fail('Image illisible. Essayez un autre fichier.');};
+        next.onerror=()=>{URL.revokeObjectURL(url);fail(t('Image illisible. Essayez un autre fichier.'));};
         next.src=url;
       }
       async function submit(){
@@ -57,14 +58,14 @@
         try{
           const canvas=document.createElement('canvas'),k=scale(),side=size()/k;canvas.width=canvas.height=OUTPUT;
           const context=canvas.getContext('2d');context.imageSmoothingQuality='high';context.drawImage(source,-x/k,-y/k,side,side,0,0,OUTPUT,OUTPUT);
-          const blob=await exportBlob(canvas);if(!blob)throw Error('Export de l’image impossible.');
+          const blob=await exportBlob(canvas);if(!blob)throw Error(t('Export de l’image impossible.'));
           result=await upload(blob);dialog.close();
-        }catch(failure){fail(failure?.message||'Enregistrement impossible. Réessayez.');}
+        }catch(failure){fail(failure?.message||t('Enregistrement impossible. Réessayez.'));}
         finally{if(dialog.open)setBusy(false);}
       }
       async function erase(){
         if(busy||!remove)return;setBusy(true);fail('');
-        try{result=await remove();dialog.close();}catch(failure){fail(failure?.message||'Suppression impossible. Réessayez.');}
+        try{result=await remove();dialog.close();}catch(failure){fail(failure?.message||t('Suppression impossible. Réessayez.'));}
         finally{if(dialog.open)setBusy(false);}
       }
       q('[data-avatar-file]').addEventListener('change',event=>{load(event.target.files?.[0]);event.target.value='';});
