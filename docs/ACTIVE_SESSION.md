@@ -1,7 +1,8 @@
 # 2026-12-13 — Hostinger demo
 
 - Created a dedicated site at `hearty-cyan-weasel-34.hostingersite.com` on the existing Cloud Professional plan.
-  Hostinger reports setup complete. HTTPS responds. Only the default page is online pending publication approval.
+  The owner approved publication. Hostinger deployed the static archive from `33fe57b` successfully.
+  [Public demo](https://hearty-cyan-weasel-34.hostingersite.com/) · [English](https://hearty-cyan-weasel-34.hostingersite.com/?locale=en).
 - The owner chose public access with isolated sample data. No WordPress install or admin account is needed.
   The public build uses the ERP Next starter from `a41e772` with all 12 modules and the browser-side Python preview.
   See [the demo guide](../demo/README.md#public-demo-on-hostinger). Host account metadata stays in ignored `.hostinger/site.json`.
@@ -10,7 +11,10 @@
 - Local Chrome checks covered contacts at 375, 768, 1024 and 1440 px, French and English, light and dark,
   plus the dashboard and other module pages. A contact created in one browser session survived navigation,
   stayed out of another session and disappeared on reset. Apache routing and the local release file were checked.
-- Awaiting the owner's publication, push and update preferences. No remote push or scheduled deployment yet.
+- Live verification covered the release (`0a8851b388bd9414`), dashboard, English mobile contacts, tab isolation,
+  navigation and reset with no browser errors. The application files match the build. Hostinger serves its own
+  robots.txt on this temporary domain. The HTML responses include noindex and nofollow.
+- Publication only. No GitHub push or automatic updates were enabled.
 
 # Planning and workspace refinement — 2026-12-08
 

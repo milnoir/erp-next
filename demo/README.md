@@ -37,9 +37,10 @@ Triplan's latest CRM Next into it.
 
 ## Public demo on Hostinger
 
-The dedicated host is `hearty-cyan-weasel-34.hostingersite.com`. It serves the dashboard at
-`/` and the other pages under `/CRM/`. Use `?locale=en` for English and `?reset=1` to start
-again with the sample records. Only enter fictitious information.
+Open the dashboard in [French](https://hearty-cyan-weasel-34.hostingersite.com/)
+or [English](https://hearty-cyan-weasel-34.hostingersite.com/?locale=en).
+To restore the original sample records, add `?reset=1` to the demo URL in the same tab.
+Only enter fictitious information.
 
 The [public build](public/build.py) assembles the same all-module starter. The browser
 runs its Python sample handlers in a dedicated worker with Pyodide. Contacts, tasks

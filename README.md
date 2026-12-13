@@ -19,6 +19,10 @@ one command, and every later project starts from the improved version.
 
 ## See the demo
 
+Open the public demo in [French](https://hearty-cyan-weasel-34.hostingersite.com/)
+or [English](https://hearty-cyan-weasel-34.hostingersite.com/?locale=en).
+It uses sample records isolated in your browser. To run the local preview, use
+
 ```powershell
 npm start
 ```
