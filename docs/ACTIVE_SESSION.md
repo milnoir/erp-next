@@ -1,3 +1,18 @@
+# 2026-12-13 — Client session orchestration
+
+- Kickoff now offers a separate client coordinator session when the owner starts work,
+  or creation only. The [session loop](../kit/docs/ORCHESTRATION.md) waits for parallel
+  workers, tests their combined commits independently, assigns only reported defects
+  and retests the full group. Defaults are three workers and two automatic correction rounds.
+- The local journal under the common Git directory supports resume and blocks new claims
+  until testing and staging verification. The coordinator keeps all deployment permissions.
+  Native child sessions are the default. The optional Codex CLI runner uses isolated checkouts.
+- All 22 checks passed with simulated session and GitHub responses, real local commits,
+  merges and a stand-in CLI process. Both starter configurations passed validation. The
+  pinned check at `1ab9f10` passed. Triplan `9c632fd` is ahead. No sync, push or client changes.
+- Verify the actual client session handoff, live agent reports, GitHub and staging on the first
+  approved kickoff. No development sessions were launched against a real client.
+
 # 2026-12-13 — Client interview and visual identity
 
 - Installed the [interview](../.agents/skills/erp-next-interview/SKILL.md) locally for Codex

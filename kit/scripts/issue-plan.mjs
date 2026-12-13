@@ -14,6 +14,8 @@ function list(value, field, empty = false) {
 export function validate(plan) {
   const { issues, requirements, milestones, maxAgents = 3 } = plan;
   if (!Number.isSafeInteger(maxAgents) || maxAgents < 1) throw Error('Invalid maxAgents');
+  if ('maxFixRounds' in plan && (!Number.isSafeInteger(plan.maxFixRounds) || plan.maxFixRounds < 0))
+    throw Error('Invalid maxFixRounds');
   list(milestones, 'milestones');
   const validId = id => string(id) && /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*$/.test(id);
   if (!requirements || !Object.keys(requirements).length ||
@@ -123,7 +125,9 @@ export function issueBody(job, numbers) {
     '## Dépendances', blockers || 'Aucune',
     ...(job.hold ? ['En attente au lancement · ' + job.hold] : []),
     '## Tâches', checklist(job.tasks), '## Terminé quand', checklist(job.acceptance),
-    '## Vérification', checklist(job.tests), '## Périmètre',
+    '## Vérification', checklist(job.tests),
+    'Une session indépendante teste les changements ensemble. Toute correction repasse en test avant validation sur staging.',
+    '## Périmètre',
     job.writes.map(path => '- ' + path).join('\n'),
     ...(job.locks?.length ? ['Ressources exclusives · ' + job.locks.join(', ')] : [])
   ].join('\n\n');

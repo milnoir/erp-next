@@ -172,12 +172,17 @@ test('claim is exclusive, partial delivery waits, staging unlocks, a cancelled i
   assert.equal(f.execute('claim', 'STOCK').claimed.number, 24);
   assert.throws(() => f.execute('claim', 'STOCK'), /not dispatchable/);
   f.execute('claim', 'SEUIL');
+  const claims = f.execute('next');
+  assert.deepEqual(claims.owned.map(issue => [issue.id, issue.number]), [['STOCK', 24], ['SEUIL', 25]]);
+  assert.deepEqual(claims.delivered, []);
   f.cards[0].status = 'Sur staging';
   assert.deepEqual(f.execute('next').start, []);
   f.cards[1].status = 'En prod';
   Object.assign(f.issues[1], { state: 'closed', state_reason: 'completed' });
   f.writes.length = 0;
-  assert.deepEqual(f.execute('next').needsRefresh, [{ id: 'ALERTE', status: 'Prêt' }]);
+  const delivered = f.execute('next');
+  assert.deepEqual(delivered.delivered, ['STOCK', 'SEUIL']);
+  assert.deepEqual(delivered.needsRefresh, [{ id: 'ALERTE', status: 'Prêt' }]);
   assert.deepEqual(f.writes, []);
   assert.deepEqual(f.execute('refresh').start.map(job => job.id), ['ALERTE']);
   f.issues[1].state_reason = 'not_planned';

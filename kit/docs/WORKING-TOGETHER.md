@@ -65,10 +65,10 @@ production access.
 
 1. The task is an issue on the board « {{BOARD_TITLE}} » ([PROJECT-MANAGEMENT.md](PROJECT-MANAGEMENT.md)).
    Work without an issue gets one first.
-2. Say “start work” or « on démarre » to have the coordinator launch independent **Prêt**
-   issues in parallel. Name a single issue to limit the scope. The coordinator checks
-   dependencies, assigns work, moves cards to **En cours** and confirms each acceptance
-   criterion. Ask up to three precise questions on an ambiguous issue.
+2. Say “start work” or « on démarre » to launch one session per independent **Prêt** issue.
+   A named issue limits scope. The coordinator assigns issues and keeps cards **En cours**
+   through development, independent testing, fixes, retesting and review. It waits for each
+   set of reports before advancing. See the [session loop](ORCHESTRATION.md).
 3. Branch by milestone: `feature/<n>-<slug>-<yyyymmdd>` from `develop`, or
    `hotfix/<n>-<slug>-<yyyymmdd>` from `main` for a production fix (then a port to
    `develop`). Update the affected docs in the same commit; the completing commit carries

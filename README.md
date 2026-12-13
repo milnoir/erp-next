@@ -56,10 +56,15 @@ records the rules for future agents. The interview alone creates no GitHub resou
    request stops here.
 4. On approval the kickoff creates the private repository, starter, documents and GitHub board.
    It creates French issues, labels, milestones, checklists and native blocker links automatically.
-5. In the **client project**, say **“start work”** or **« on démarre »**. The
-   [coordinator](kit/docs/ORCHESTRATION.md) dispatches up to three workers by default when
-   isolated agents are available. It queues conflicting edits and rechecks dependents after
-   verified staging deliveries. Ask “what's next?” for a read-only view.
+5. Choose **“create and start work in the client project”** at kickoff, or say **“start work”**
+   later in the client project. One [coordinator](kit/docs/ORCHESTRATION.md) runs the approved
+   milestone. Ask “what's next?” for a read-only view or “continue the plan” to resume.
+
+Each independent issue gets a separate session, up to three by default. Once all report
+back, a fresh tester checks the combined changes. Failures launch targeted correction
+sessions followed by a full retest. After two unsuccessful correction rounds by default,
+the coordinator stops for review. After a pass, the normal PR and staging rules apply.
+Verified staging releases the next group automatically while the coordinator is running.
 
 Try the offline [example plan](docs/issue-plan.example.json) without a client or GitHub access.
 

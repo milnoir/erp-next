@@ -1,5 +1,6 @@
 {
   "maxAgents": 3,
+  "maxFixRounds": 2,
   "milestones": ["v1"],
   "requirements": {
     "CDC-01": "Le magasinier consulte le stock disponible par article.",

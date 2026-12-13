@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Run from the client repository. Only "plan" works without GitHub or a project record.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, rmdirSync } from 'node:fs';
+import { actions, begin, finish, journal, prepare, report, retest, retry, started } from './sessions.mjs';
+import { runSessions } from './session-runner.mjs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clarification, issueBody, labels, preview, priorities, select, statuses, types, validate, zones } from './issue-plan.mjs';
@@ -187,13 +189,16 @@ export function run(command, plan, values, target, call = gh) {
   const blockers = api.blockers(ordered.map(job => issues.get(job.id)).filter(issue =>
     issue.state === 'open' && !delivered(issue, cardOf(issue))));
   const ready = [], active = [], blocked = [], updates = [];
-  const assigned = [];
+  const assigned = [], owned = [], verified = [];
   for (const job of plan.issues) {
     const issue = issues.get(job.id);
     const card = cardOf(issue);
     const item = { ...job, title: issue.title, milestone: issue.milestone?.title, number: issue.number, url: issue.html_url };
     delete item.hold; // The live clarification label now controls the hold.
-    if (delivered(issue, card)) continue;
+    if (delivered(issue, card)) {
+      verified.push(job.id);
+      continue;
+    }
     if (card.status === 'En cours') active.push(item);
     const reasons = [];
     if (issue.state !== 'open' || (card.status && !statuses.slice(0, 3).includes(card.status))) {
@@ -216,7 +221,10 @@ export function run(command, plan, values, target, call = gh) {
     for (const parent of linked)
       if (!delivered(parent, cardOf(parent))) reasons.push(parent.html_url);
     if (reasons.length) blocked.push({ id: job.id, reason: reasons });
-    if (card.status === 'En cours') continue;
+    if (card.status === 'En cours') {
+      if (issue.assignees.length === 1 && issue.assignees[0].login === values.GITHUB_OWNER) owned.push(item);
+      continue;
+    }
     if (issue.assignees.length) {
       blocked.push({ id: job.id, reason: 'Already assigned' });
       assigned.push(item);
@@ -248,22 +256,67 @@ export function run(command, plan, values, target, call = gh) {
     return { claimed: item };
   }
   return {
-    milestone, active: active.map(item => item.id), start, waiting, blocked,
+    milestone, active: active.map(item => item.id), owned, delivered: verified, start, waiting, blocked,
     [command === 'next' ? 'needsRefresh' : 'updated']: updates.map(({ id, status }) => ({ id, status })),
     issues: Object.fromEntries(ordered.map(job => [job.id, issues.get(job.id).html_url]))
   };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [, , command, arg] = process.argv;
-  const read = path => JSON.parse(readFileSync(path, 'utf8'));
+const read = path => JSON.parse(readFileSync(path, 'utf8'));
+
+async function main(command, ...args) {
+  const arity = new Map(Object.entries({
+    plan: 1, setup: 0, next: 0, refresh: 0, claim: 1, begin: 1, sessions: 0, started: 2,
+    report: 1, 'prepare-test': 0, 'run-codex': 0, retry: 2, retest: 1, finish: 1
+  }));
+  if (arity.get(command) !== args.length) throw Error('Check the command and arguments in docs/ORCHESTRATION.md');
+  const [arg, detail] = args;
+  if (command === 'plan') return preview(read(arg));
+  const plan = read('docs/issue-plan.json');
+  const values = read('erp-next.json').values;
+  const store = journal();
+  const board = () => run('next', plan, values);
+  if (command === 'sessions' || command === 'next') {
+    const state = store.read();
+    if (state) return { start: [], sessions: actions(state) };
+    return command === 'next' ? board() : { action: 'idle' };
+  }
+  mkdirSync(store.directory, { recursive: true, mode: 0o700 });
+  const lock = resolve(store.directory, 'busy');
+  try { mkdirSync(lock); } catch { throw Error(`Check for a running coordinator or interrupted lock at ${lock}`); }
   try {
-    const offline = command === 'plan';
-    if (!['setup', 'next', 'refresh', 'claim', 'plan'].includes(command) ||
-        ['plan', 'claim'].includes(command) !== Boolean(arg) || process.argv.length > 4)
-      throw Error('Usage: node scripts/orchestrate.mjs plan <file> | setup | next | refresh | claim <ID>');
-    const result = run(command, read(offline ? arg : 'docs/issue-plan.json'), offline ? null : read('erp-next.json'), arg);
-    console.log(JSON.stringify(result, null, 2));
+    let state = store.read();
+    if (!state) {
+      if (['setup', 'claim', 'refresh'].includes(command)) return run(command, plan, values, arg);
+      if (command !== 'begin') throw Error('No active group. Start with approved claims and begin.');
+      state = begin(plan, board(), read(arg));
+    } else {
+      switch (command) {
+        case 'started': started(state, arg, detail); break;
+        case 'report': report(state, read(arg)); break;
+        case 'prepare-test': prepare(state); break;
+        case 'retry': retry(state, arg, detail); break;
+        case 'retest': retest(state, arg); break;
+        case 'run-codex': return await runSessions(state, store);
+        case 'finish': {
+          finish(state, board(), read(arg));
+          store.save(state);
+          store.archive(state);
+          return { verified: state.id, milestone: state.milestone, action: 'refresh' };
+        }
+        default: throw Error('An active group must finish testing and staging first. Inspect sessions.');
+      }
+    }
+    store.save(state);
+    return actions(state);
+  } finally {
+    rmdirSync(lock);
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    console.log(JSON.stringify(await main(...process.argv.slice(2)), null, 2));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

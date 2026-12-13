@@ -92,7 +92,8 @@ reviews the business decisions and work breakdown in plain language.
 
 1. Give every agreed requirement a stable ID and a short summary in `requirements`.
    Preserve the interview IDs. Record exclusions separately. Order `milestones` from `v1`
-   onward. Propose `maxAgents` of 3 unless the owner has given a different limit.
+   onward. Propose `maxAgents` of 3 and `maxFixRounds` of 2 unless the owner specifies
+   other limits. Each group gets one fresh combined test session after all its workers return.
 2. Split each workflow into independently testable deliverables with stable issue IDs,
    one branch and one responsible worker each. Write French titles, request, context,
    small checklist tasks, observable acceptance criteria and concrete tests. Include the
@@ -125,14 +126,18 @@ Show one summary:
 - the modules;
 - the identity status, exact web assets and rules to include, pending adaptations and surfaces;
 - the requirements, milestones, priorities, issue IDs and acceptance criteria;
-- parallel groups, dependencies, shared resources, blocked decisions and agent limit.
+- parallel groups, dependencies, shared resources, blocked decisions, agent and correction
+  limits, and the independent testing step before each group can advance.
 
-Wait for the owner's go-ahead. It covers:
+Offer “create and start the coordinator in a new client session” and “create only”.
+Honor an existing choice. Both authorize the following bootstrap steps
 
 - creating the private GitHub repository, board, labels, milestones, issues and links as reviewed;
 - the bootstrap pushes of `main` and `develop`.
 
-Every later push follows the project's normal rules.
+Only an explicit start choice authorizes launching the client coordinator and its worker,
+test and correction sessions for the approved milestone. A plain bootstrap approval leaves
+work ready for later. Every later push follows the project's normal rules.
 
 ## 6. Create the project
 
@@ -225,9 +230,20 @@ Every later push follows the project's normal rules.
 
 ## 7. Hand off to the client coordinator
 
-Run `node scripts/orchestrate.mjs next` in the client. Show the repository and board links,
-first parallel group, dependencies and holds, including any missing verification. Leave
-ready cards unassigned. Explain that “start work” or « on démarre » in the client project
-launches the coordinator under its own `AGENTS.md`. The coordinator assigns and launches
-workers, verifies results and releases dependents. Bootstrap approval covers no later pushes,
-merges, deployments or client work from the ERP Next session.
+From the new client root run `node scripts/orchestrate.mjs next`. Show the repository and
+board, first group, dependencies and open decisions. Record the start choice and approved
+milestone in the handoff. Keep planning-only and create-only requests free of worker launches.
+
+If the owner explicitly chose to start, open a new coordinator session rooted in the
+**client checkout** with the host's project session tool. Verify its project and path.
+Give it this instruction with the approved milestone substituted.
+
+> Start work on the approved milestone. Read this client's AGENTS.md and docs/ORCHESTRATION.md.
+> Coordinate parallel implementation sessions, wait for every response and launch an
+> independent combined test. Route failures to correction sessions and retest. Verify
+> staging before refreshing and starting the next group. Respect the client's permissions.
+
+Check the session started and return its reference. If the host cannot open a separate
+client session, give the owner the client path and this start instruction. For create-only,
+“start work” in the client later runs the same sequence. Never run the client loop from
+ERP Next or transfer a production permission into another session.

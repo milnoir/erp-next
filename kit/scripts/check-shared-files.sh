@@ -19,6 +19,8 @@ docs/ORCHESTRATION.md
 docs/issue-plan.json
 scripts/issue-plan.mjs
 scripts/orchestrate.mjs
+scripts/sessions.mjs
+scripts/session-runner.mjs
 docs/SKILLS.md
 docs/NEW-MACHINE.md
 docs/WORKING-TOGETHER.md

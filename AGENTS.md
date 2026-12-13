@@ -10,8 +10,10 @@ per client. Ask about the charte graphique and carry approved visual decisions i
 
 For planning or starting a new project, follow the [erp-next-kickoff skill](.agents/skills/erp-next-kickoff/SKILL.md).
 Map the brief to a validated issue plan and preview dependencies and parallel groups before
-approval. Every new client kickoff provisions that plan on GitHub. Development agents launch
-only in the client project when the owner starts work.
+approval. Every new client kickoff provisions that plan on GitHub. Offer the owner a choice
+to start the client coordinator at handoff or later. Development sessions launch only in
+the client project when the owner starts work. Each group requires an independent test
+report, targeted fixes and retesting as needed, then verified staging before dependents.
 
 ## Source of truth
 

@@ -71,9 +71,11 @@ Keep this read-only. If there is no plan, review the board and propose triage.
 
 ### Coordinate parallel work
 Follow [ORCHESTRATION.md](../../../docs/ORCHESTRATION.md). Run its dispatch loop when
-the owner requests work on the plan. Launch actual workers concurrently for independent
-claims. Workers report back to the coordinator, who alone performs each board transition
-and applies the verification and release rules below. A worker must never run this loop.
+the owner requests work on the plan. Resume any local group first. Launch independent
+implementation sessions concurrently, collect every report, then launch an independent
+tester. Wait for its verdict. Launch fresh sessions for failing issues and a fresh tester
+for the entire group after fixes. Only the coordinator handles board transitions.
+A child session follows its ticket and never starts this loop.
 
 ### Start or resume an issue
 1. For a named issue, inspect live blockers, ownership and conflicting paths with
@@ -109,8 +111,10 @@ After the merge or push to `develop` and its deployment (`bash scripts/deploy.sh
 authorization rules unchanged), move the card to **Sur staging** and comment in plain
 French for a non-technical reader: what changed, where to test on `{{STAGING_HOST}}`, what
 was verified, and any limitation. Mention the PR. Keep technical detail to one short line.
-After verification, the coordinator runs `node scripts/orchestrate.mjs refresh` to release
-newly ready issues. Continue dispatch only within a requested plan run.
+For a session group, record the combined test verdict and fixes in the issue comments.
+After every card is verified, the coordinator runs `finish` with the staging receipt, then
+`refresh` and dispatches the next eligible group within the requested milestone. Follow
+[the session commands](../../../docs/ORCHESTRATION.md).
 
 ### Change reaches production
 When the `Closes #<n>` commit lands on `main`, GitHub closes the issue. Verify delivery

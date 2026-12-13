@@ -40,9 +40,11 @@ ou « Où en est la demande sur les emails de rappel ? ».
 
 Au lancement, chaque besoin du cahier des charges est relié à une ou plusieurs issues.
 Chaque issue décrit le résultat attendu, les tâches, les tests et les prérequis.
-« On démarre » lance les tâches indépendantes de la version en cours. Le coordinateur
-réserve une tâche par agent et vérifie les livraisons sur staging avant de débloquer la
-suite. Deux tâches prêtes peuvent attendre leur tour si elles modifient le même fichier.
+« On démarre » lance une session par tâche indépendante. Le coordinateur attend tous les
+rapports, puis confie l’ensemble à une session de test distincte. En cas d’échec, seules
+les tâches concernées repartent en correction. Une nouvelle session teste à nouveau
+l’ensemble. Après validation sur staging, le coordinateur relance les tâches débloquées.
+Deux tâches prêtes peuvent attendre leur tour si elles modifient le même fichier.
 « Qu’est-ce qui est prêt ? » affiche les possibilités sans démarrer les travaux.
 
 ### Catégories
@@ -115,7 +117,7 @@ such as "status", "what's next" or "work on #12" are enough.
   so an issue closes exactly when the work is live in production. A `Closes`
   keyword in the body of a PR that targets `develop` has no effect.
 - Keep the card in **En cours** while the PR is open and move it to **Sur staging**
-  once the change is deployed to staging. Verify that closed, completed issues move
+  after independent testing, deployment and staging verification. Check that completed issues move
   to **En prod** and correct the card if automation is unavailable.
 - Comment on the issue with what changed, the PR and any staging verification, in
   plain French when the requester is not technical.

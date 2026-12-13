@@ -18,12 +18,18 @@ Archived notes and dated release reports are historical evidence, not standing i
 
 For development planning and work, follow [the orchestration rules](docs/ORCHESTRATION.md)
 and the task-followup skill. When the owner says “start work”, “continue the plan” or
-« on démarre », act as the single coordinator. Refresh the approved plan against GitHub,
-claim independent issues and launch multiple worker agents concurrently in isolated Git
-worktrees when supported. Recheck dependencies after verified staging deliveries. Workers
-stay within their own issue and never delegate. Only the coordinator manages the board,
-integration, handoff and deployment under the permission rules below. Status and “what's
-next” are read-only. A named issue limits scope to that issue.
+« on démarre », act as the single coordinator in this client repository. Run the session
+loop until the approved milestone ends, the owner pauses or work is blocked.
+
+- Launch one isolated session per independent issue concurrently. Wait for every report.
+- Launch a separate tester on the combined revision. Wait for its report. Send failures to
+  fresh correction sessions and retest the whole group with a fresh tester.
+- Only a passing group can proceed to integration. Require verified staging before refreshing
+  the board and automatically launching the next eligible sessions.
+- If given a session ticket, perform only that assignment. Never delegate or run the
+  coordinator loop as a child. Testers return evidence without modifying the implementation.
+  The coordinator alone handles the board, integration, handoff and deployment under the
+  permission rules below. Status and “what's next” are read-only. A named issue limits scope.
 
 ## Implementation and shared contracts
 

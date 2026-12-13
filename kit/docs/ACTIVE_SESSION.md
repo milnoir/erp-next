@@ -9,6 +9,7 @@ entries instead of letting this file grow. -->
   board « {{BOARD_TITLE}} » (project {{BOARD_NUMBER}}).
 - See `ERP-NEXT.md` for modules and `docs/issue-plan.json` for the approved plan.
 - Follow [the coordinator procedure](ORCHESTRATION.md). Run `node scripts/orchestrate.mjs next`
-  to see the first group and pending decisions.
-<!-- KICKOFF: link the board and first eligible issues. During work, keep the current issue,
-agent, worktree, branch, PR, verification and blockers for each active assignment here. -->
+  to see an active session group or the next eligible issues. Resume an existing group first.
+<!-- KICKOFF: link the board, approved milestone, limits, start decision and first issues.
+During work, keep the group ID, issues, branches, worker/test/fix rounds, tested commits,
+verification, blockers and next action here. Keep paths and raw reports local. -->
