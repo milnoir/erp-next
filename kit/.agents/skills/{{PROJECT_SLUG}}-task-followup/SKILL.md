@@ -22,6 +22,7 @@ The user should not have to restate a task. Short requests are enough:
 |---|---|
 | « point sur les tâches », "status" | Review (below) |
 | "what's next", « on attaque quoi ? » | Pick next |
+| "start work", "continue the plan", « on démarre » | Coordinate parallel work |
 | "work on #12", « continue #18 » | Start or resume the issue |
 | "triage", « trions les nouvelles » | Triage the **Nouveau** column |
 | "file a task for …", « note ça en tâche » | Create an issue |
@@ -51,8 +52,8 @@ gh project item-edit --id <item-id> --project-id <project-id> \
 gh api repos/{{GITHUB_REPO}}/issues/<n> -X PATCH -F milestone=<number>
 ```
 
-New issues are added to the board automatically in **Nouveau**; closed issues move to
-**En prod** automatically. Agents move cards only for the transitions listed below.
+Verify that new issues appear in **Nouveau** and completed issues move to **En prod**.
+Apply those transitions manually if board automation is unavailable.
 
 ## Workflows
 
@@ -64,13 +65,21 @@ and anything **Sur staging** waiting for the owner's test. Keep it to one compac
 plus at most three remarks. Never invent progress: read the issues and the board.
 
 ### Pick next
-Propose the highest-priority **Prêt** issue (`P0` → `P3`, then oldest). If **Prêt** is
-empty, propose the best candidate from **Nouveau** and say it needs triage first. Ask
-one question to confirm the choice; do not start work unconfirmed unless the user
-already named the issue.
+Run `node scripts/orchestrate.mjs next` from the repository root. Show the proposed
+group, dependencies, holds and pending changes. Include unplanned board work separately.
+Keep this read-only. If there is no plan, review the board and propose triage.
+
+### Coordinate parallel work
+Follow [ORCHESTRATION.md](../../../docs/ORCHESTRATION.md). Run its dispatch loop when
+the owner requests work on the plan. Launch actual workers concurrently for independent
+claims. Workers report back to the coordinator, who alone performs each board transition
+and applies the verification and release rules below. A worker must never run this loop.
 
 ### Start or resume an issue
-1. Read the issue, its comments, linked issues/PRs and the docs it touches. Check
+1. For a named issue, inspect live blockers, ownership and conflicting paths with
+   `node scripts/orchestrate.mjs next` and the board. Respect the same dependency gates as
+   the coordinator and stay on this issue only. Resume existing claims in place.
+   Read the issue, its comments, linked issues/PRs and the docs it touches. Check
    `develop` for existing work on the same subject before writing code.
 2. Restate the goal and the « Terminé quand » criterion in two or three lines. If the
    request is ambiguous or missing that criterion, comment on the issue with up to
@@ -100,10 +109,12 @@ After the merge or push to `develop` and its deployment (`bash scripts/deploy.sh
 authorization rules unchanged), move the card to **Sur staging** and comment in plain
 French for a non-technical reader: what changed, where to test on `{{STAGING_HOST}}`, what
 was verified, and any limitation. Mention the PR. Keep technical detail to one short line.
+After verification, the coordinator runs `node scripts/orchestrate.mjs refresh` to release
+newly ready issues. Continue dispatch only within a requested plan run.
 
 ### Change reaches production
-When the `Closes #<n>` commit lands on `main`, GitHub closes the issue and the board moves
-it to **En prod**. Afterwards, check that it did; if the issue is still open (squash or
+When the `Closes #<n>` commit lands on `main`, GitHub closes the issue. Verify delivery
+and the **En prod** card. If the issue is still open (squash or
 cherry-pick without the keyword), close it as completed with a comment linking the
 production commit. Never close an issue before the work is live. Issues of a version kept
 on staging stay open in **Sur staging** until its launch.
@@ -125,9 +136,9 @@ the user's behalf if they did not request it.
 - Never delete an issue; close duplicates or rejected requests as « not planned » with a reason.
 - Owner-facing comments are plain French; no secrets, credentials or customer data.
 - Do not change another person's wording in an issue; add a comment instead.
-- Keep `docs/ACTIVE_SESSION.md` pointing at the issue being worked on.
-- Board or GitHub API failures: report them and continue the code work; never claim a
-  card moved or an issue was updated without reading it back.
+- The coordinator keeps `docs/ACTIVE_SESSION.md` pointing at all active issues and branches.
+- Report API failures. Continue verified, already claimed work only. Pause new assignments
+  until the board is readable and verify every transition.
 
 ## Environment notes
 

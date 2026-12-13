@@ -7,5 +7,8 @@ entries instead of letting this file grow. -->
 
 - {{PROJECT_NAME}} created from ERP Next `{{ERP_NEXT_COMMIT}}`. Repository `{{GITHUB_REPO}}`,
   board « {{BOARD_TITLE}} » (project {{BOARD_NUMBER}}).
-- Modules chosen and the first issues: see `ERP-NEXT.md` and the board.
-- Next: the first issue in **Prêt**.
+- See `ERP-NEXT.md` for modules and `docs/issue-plan.json` for the approved plan.
+- Follow [the coordinator procedure](ORCHESTRATION.md). Run `node scripts/orchestrate.mjs next`
+  to see the first group and pending decisions.
+<!-- KICKOFF: link the board and first eligible issues. During work, keep the current issue,
+agent, worktree, branch, PR, verification and blockers for each active assignment here. -->

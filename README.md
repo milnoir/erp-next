@@ -35,26 +35,34 @@ French and English, light and dark mode, on desktop and mobile. It needs Python 
 
 ## Start a new project
 
-1. **Once per computer**, install the kickoff as a personal skill, so it works from any folder:
+1. In Codex, open this repository and ask for the ERP Next kickoff. For Claude Code, install
+   the personal skill once per computer so it works from any folder.
 
    ```powershell
    npm run kickoff:install
    ```
 
-2. Open Claude Code in your workspace and type `/erp-next-kickoff`. Give it two things:
-   - **the project context**: business, users and roles, main records and workflows, what the
-     first release must do;
-   - **the technical specifications**: domains, hosting, integrations, data to import, money
-     rules, languages.
+2. Give the kickoff agent (`/erp-next-kickoff` in Claude Code) the client's **cahier des
+   charges** and technical constraints. Use an existing brief,
+   a conversation or the [French template](docs/CAHIER-DES-CHARGES.md).
+3. Review the modules, milestones, requirement coverage, priorities, dependencies, holds and
+   first parallel group. The agent checks sync status and asks before syncing. A planning-only
+   request stops here.
+4. On approval the kickoff creates the private repository, starter, documents and GitHub board.
+   It creates French issues, labels, milestones, checklists and native blocker links automatically.
+5. In the **client project**, say **“start work”** or **« on démarre »**. The
+   [coordinator](kit/docs/ORCHESTRATION.md) dispatches up to three workers by default when
+   isolated agents are available. It queues conflicting edits and rechecks dependents after
+   verified staging deliveries. Ask “what's next?” for a read-only view.
 
-   Paste them or point to the files.
-3. The agent:
-   1. syncs ERP Next with Triplan;
-   2. reads this README and the [module catalog](modules.json);
-   3. **asks which modules you want**;
-   4. shows you one summary to approve;
-   5. creates the private repository with the plugin starter, the board, the milestones, the
-      documents and the first issues, then starts the first one with you.
+Try the offline [example plan](docs/issue-plan.example.json) without a client or GitHub access.
+
+```sh
+node kit/scripts/orchestrate.mjs plan docs/issue-plan.example.json
+```
+
+Stock availability and reorder thresholds can run together. The alert needs both.
+The supplier import waits for a confirmed file format.
 
 The steps are in the [kickoff skill](.agents/skills/erp-next-kickoff/SKILL.md). To bring an
 existing project onto ERP Next, see [ADOPTING.md](ADOPTING.md).
@@ -134,7 +142,7 @@ runs the check every time; run the sync yourself after an important change in Tr
 
 | Phase | What | Where | Status |
 |---|---|---|---|
-| 1 | Project kit, Triplan sync, kickoff, module catalog | ERP Next | Done, except the board automation, which is untested |
+| 1 | Project kit, Triplan sync, kickoff, module catalog | ERP Next | Done. Board setup tested offline, live kickoff pending |
 | 2 | Split CRM Next's shared core from Triplan-specific code | Triplan `develop` | Done (#1022, #1026, #1028) |
 | 3 | French and English in CRM Next | Triplan `develop` | Done (#1047) |
 | 4 | Split the PHP services behind the core and modules | Triplan `develop` | Done (#1048) |

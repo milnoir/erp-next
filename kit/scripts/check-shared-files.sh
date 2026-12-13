@@ -14,6 +14,10 @@ CLAUDE.md
 docs/CONTEXT.md
 docs/DEVELOPMENT-WORKFLOW.md
 docs/PROJECT-MANAGEMENT.md
+docs/ORCHESTRATION.md
+docs/issue-plan.json
+scripts/issue-plan.mjs
+scripts/orchestrate.mjs
 docs/SKILLS.md
 docs/NEW-MACHINE.md
 docs/WORKING-TOGETHER.md

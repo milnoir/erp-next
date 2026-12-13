@@ -1,0 +1,65 @@
+{
+  "maxAgents": 3,
+  "milestones": ["v1"],
+  "requirements": {
+    "CDC-01": "Le magasinier consulte le stock disponible par article.",
+    "CDC-02": "Le magasinier voit les articles sous leur seuil de réapprovisionnement.",
+    "CDC-03": "Le stock initial peut provenir du fichier du fournisseur."
+  },
+  "issues": [
+    {
+      "id": "STOCK",
+      "title": "Calculer le stock disponible par article",
+      "requirements": ["CDC-01"],
+      "request": "Afficher le disponible en tenant compte des réservations.",
+      "context": "Le service reçoit les quantités physiques et réservées en unités entières.",
+      "tasks": ["Définir le service de calcul", "Couvrir les réservations partielles et totales"],
+      "acceptance": ["Dix unités dont trois réservées donnent sept disponibles."],
+      "tests": ["Exécuter le test unitaire de calcul du stock."],
+      "writes": ["includes/Stock/Availability.php", "tests/Stock/AvailabilityTest.php"],
+      "priority": "P1", "type": "Nouveauté", "zones": ["CRM"],
+      "milestone": "v1", "category": "Stock", "dependsOn": []
+    },
+    {
+      "id": "SEUIL",
+      "title": "Définir le seuil par article",
+      "requirements": ["CDC-02"],
+      "request": "Valider le seuil de réapprovisionnement.",
+      "context": "Le seuil est un entier positif ou nul. Une valeur absente désactive le signalement.",
+      "tasks": ["Valider la valeur reçue", "Distinguer zéro et absence de seuil"],
+      "acceptance": ["Un seuil négatif est refusé.", "Zéro est conservé."],
+      "tests": ["Tester les cas négatif, nul, absent et positif."],
+      "writes": ["includes/Stock/Threshold.php", "tests/Stock/ThresholdTest.php"],
+      "priority": "P1", "type": "Nouveauté", "zones": ["CRM"],
+      "milestone": "v1", "category": "Stock", "dependsOn": []
+    },
+    {
+      "id": "ALERTE",
+      "title": "Signaler les articles à réapprovisionner dans le CRM",
+      "requirements": ["CDC-01", "CDC-02"],
+      "request": "Afficher les articles dont le disponible est inférieur au seuil.",
+      "context": "Réutiliser le disponible et le seuil validés. Seul le magasinier voit la liste.",
+      "tasks": ["Filtrer les articles autorisés côté serveur", "Afficher la liste et son état vide"],
+      "acceptance": ["Un disponible de sept pour un seuil de huit apparaît.", "Un disponible égal au seuil est exclu."],
+      "tests": ["Tester les droits, les seuils et la liste vide.", "Vérifier la liste sur staging avec un compte magasinier."],
+      "writes": ["includes/Stock/Alerts.php", "assets/crm-next/app.js", "tests/Stock/AlertsTest.php"],
+      "priority": "P1", "type": "Nouveauté", "zones": ["CRM"],
+      "milestone": "v1", "category": "Stock", "dependsOn": ["STOCK", "SEUIL"]
+    },
+    {
+      "id": "IMPORT",
+      "title": "Prévisualiser le stock initial du fournisseur",
+      "requirements": ["CDC-03"],
+      "request": "Afficher les lignes invalides avant tout import.",
+      "context": "Utiliser un échantillon fictif au format convenu.",
+      "tasks": ["Lire les colonnes convenues", "Signaler les erreurs de ligne"],
+      "acceptance": ["Une ligne sans référence est identifiée sans écrire en base."],
+      "tests": ["Tester un fichier fictif avec une ligne valide et une ligne invalide."],
+      "writes": ["includes/Stock/Import.php", "tests/Stock/ImportTest.php"],
+      "locks": ["stock-import"],
+      "priority": "P2", "type": "Technique", "zones": ["API & intégrations"],
+      "milestone": "v1", "category": "Stock", "dependsOn": [],
+      "hold": "Le fournisseur doit confirmer le format des colonnes."
+    }
+  ]
+}

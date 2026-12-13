@@ -27,7 +27,7 @@ Le tableau « {{BOARD_TITLE}} » range chaque tâche dans une colonne :
 
 | Colonne | Signification |
 |---|---|
-| Nouveau | Nouvelle demande, pas encore priorisée |
+| Nouveau | Demande à trier ou en attente d’une décision, d’une dépendance ou d’une version |
 | Prêt | Priorisée et suffisamment claire pour commencer |
 | En cours | En développement, y compris pendant la relecture du code |
 | Sur staging | Testable sur `{{STAGING_HOST}}` |
@@ -35,6 +35,15 @@ Le tableau « {{BOARD_TITLE}} » range chaque tâche dans une colonne :
 
 Vous pouvez aussi demander à Claude : « Qu'est-ce qui est en cours cette semaine ? »
 ou « Où en est la demande sur les emails de rappel ? ».
+
+### Travaux en parallèle
+
+Au lancement, chaque besoin du cahier des charges est relié à une ou plusieurs issues.
+Chaque issue décrit le résultat attendu, les tâches, les tests et les prérequis.
+« On démarre » lance les tâches indépendantes de la version en cours. Le coordinateur
+réserve une tâche par agent et vérifie les livraisons sur staging avant de débloquer la
+suite. Deux tâches prêtes peuvent attendre leur tour si elles modifient le même fichier.
+« Qu’est-ce qui est prêt ? » affiche les possibilités sans démarrer les travaux.
 
 ### Catégories
 
@@ -93,9 +102,9 @@ Agents apply these rules through the repository skill
 [{{PROJECT_SLUG}}-task-followup](../.agents/skills/{{PROJECT_SLUG}}-task-followup/SKILL.md): short requests
 such as "status", "what's next" or "work on #12" are enough.
 
-- Before starting work, pick an issue in **Prêt** (highest priority first), assign
-  it and move it to **En cours**. Work without an issue gets one first, so the
-  history stays complete.
+- Follow [the coordinator procedure](ORCHESTRATION.md) for planning, claims, concurrent
+  agents and dependency checks. The coordinator assigns each eligible **Prêt** issue and
+  moves it to **En cours** before work begins. Create an issue first for unplanned work.
 - Every issue carries a milestone. The milestone decides the branch: work for the next
   release uses `feature/*` from `develop`; a fix that must reach production quickly starts
   from `main` as `hotfix/*`, goes to `main` by PR and is then ported to `develop`. If the
@@ -106,8 +115,8 @@ such as "status", "what's next" or "work on #12" are enough.
   so an issue closes exactly when the work is live in production. A `Closes`
   keyword in the body of a PR that targets `develop` has no effect.
 - Keep the card in **En cours** while the PR is open and move it to **Sur staging**
-  once the change is deployed to staging. The project's built-in workflow moves closed issues
-  to **En prod**.
+  once the change is deployed to staging. Verify that closed, completed issues move
+  to **En prod** and correct the card if automation is unavailable.
 - Comment on the issue with what changed, the PR and any staging verification, in
   plain French when the requester is not technical.
 - Never delete an issue. Close duplicates or rejected requests with a short reason
@@ -120,8 +129,8 @@ such as "status", "what's next" or "work on #12" are enough.
 
 The board is the user project « {{BOARD_TITLE}} »
 (`https://github.com/users/{{GITHUB_OWNER}}/projects/{{BOARD_NUMBER}}`), linked to this
-repository. Its built-in workflows add new issues in **Nouveau** and move closed issues to
-**En prod**.
+repository. Verify the built-in workflows at kickoff. Add new issues in **Nouveau** and move
+completed issues to **En prod** manually if the automation is unavailable.
 
 ### Board IDs
 

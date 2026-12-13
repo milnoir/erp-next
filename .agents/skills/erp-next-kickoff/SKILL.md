@@ -1,21 +1,24 @@
 ---
 name: erp-next-kickoff
-description: Start a new ERP project from ERP Next. Collects the owner's project context and technical specifications, syncs ERP Next with Triplan, asks which ERP Next modules to use, then creates the repository, documents, milestones, issues and board so work starts right away. Use when the owner starts a new project, says "new project" or "kickoff", or invokes /erp-next-kickoff.
+description: Plan and start a client ERP from a cahier des charges. Select ERP Next modules, map dependencies and parallel agent work, then provision the approved repository, issues, milestones and board. Use for new projects, kickoff planning or /erp-next-kickoff.
 ---
 
 # ERP Next kickoff
 
-Turns the owner's project context and technical specifications into a ready project: the
-Triplan way of working (from `kit/`), the chosen ERP Next modules, and a board of issues.
-Work in this order. Two points need the owner: choosing the modules (step 4) and the go-ahead
-before anything is created on GitHub (step 5).
+The kickoff agent is the planner. Turn the owner's brief into a reviewed plan, then
+provision the client project. A planning-only request stops after the offline preview.
+Every new project receives the [orchestration rules](../../../kit/docs/ORCHESTRATION.md)
+and a validated issue plan. No client development starts during provisioning.
 
 `<erp-next>` below is this repository: the folder that contains this skill's `.agents/`.
-Run its scripts from there.
+Run ERP Next scripts from there. Run client scripts from the client root.
 
 ## 1. Collect the inputs
 
-Ask in the chat for anything missing. Never invent business facts.
+Read the owner's cahier des charges, workflow notes and technical specifications fully.
+Accept an existing document or a conversation. Offer the [French brief](../../../docs/CAHIER-DES-CHARGES.md)
+when helpful. Ask for missing decisions only. Never invent business facts. Keep raw client
+documents, customer data and secrets out of ERP Next, the generated plan and GitHub.
 
 - **Project context**:
   - the business and the problem;
@@ -37,8 +40,6 @@ Ask in the chat for anything missing. Never invent business facts.
   - plugin folder and main file (default: the slug, e.g. `acme-erp` and `acme-erp.php`);
   - PHP namespace of the project's own code (default: the slug in PascalCase, e.g. `AcmeErp`).
 
-The owner may paste documents or give file paths: read them fully.
-
 ## 2. Read ERP Next
 
 1. Run `git -C <erp-next> pull --ff-only`.
@@ -50,8 +51,8 @@ The owner may paste documents or give file paths: read them fully.
 Run `node scripts/sync-from-triplan.mjs --check` in `<erp-next>`.
 
 - **Behind Triplan:**
-  1. Run `node scripts/sync-from-triplan.mjs`.
-  2. Adapt every derived kit file it lists (`git diff -- upstream/triplan/<source>` shows what
+  1. Obtain the owner's sync decision if still needed. Only if approved, run `node scripts/sync-from-triplan.mjs`.
+  2. After an approved sync, adapt every derived kit file it lists (`git diff -- upstream/triplan/<source>` shows what
      changed).
   3. Mark each one with `--reconciled <kit file>`.
   4. Commit in ERP Next ("Sync from Triplan <commit>") and push after the owner's OK.
@@ -64,7 +65,7 @@ Read `modules.json`.
 
 - `core` and `menus` are always included (the core draws navigation from `menus`): say so, do
   not ask.
-- Ask about the other modules with `AskUserQuestion`:
+- Ask about the other modules with the host's question tool or in chat:
   - multiple selection;
   - up to 4 modules per question, in catalog order;
   - each option's description gives the summary and the status.
@@ -75,7 +76,35 @@ Read `modules.json`.
 - Add the dependencies of the chosen modules (`dependsOn`) and tell the owner which ones were
   added.
 
-## 5. Confirm before creating anything
+## 5. Plan dependencies and confirm scope
+
+Prepare a private temporary JSON file outside the checkout following the
+[worked example](../../../docs/issue-plan.example.json). The agent writes it. The owner
+reviews the business decisions and work breakdown in plain language.
+
+1. Give every agreed requirement a stable ID and a short summary in `requirements`.
+   Record exclusions separately. Order `milestones` from `v1` onward. Propose `maxAgents`
+   of 3 unless the owner has given a different limit.
+2. Split each workflow into independently testable deliverables with stable issue IDs,
+   one branch and one responsible worker each. Write French titles, request, context,
+   small checklist tasks, observable acceptance criteria and concrete tests. Include the
+   relevant requirement IDs, priority P0–P3, milestone, category, type and zones from
+   [project management](../../../kit/docs/PROJECT-MANAGEMENT.md). Include integration and
+   end-to-end validation where separate outputs must work together.
+3. Record direct prerequisites in `dependsOn` (always present, even when empty).
+   State what each prerequisite provides. Separate a schema or API contract first when
+   consumers need it. Plan independent consumers together once that contract is available.
+   Record exact repository paths or directories in `writes` including tests. Use forward
+   slashes without globs or trailing slashes. Use `locks` for other exclusive resources.
+   Two changes to the same CRM entry point must queue or share one integration issue.
+4. Give an unresolved issue a `hold` with the concrete decision it needs. Include one
+   held integration issue per chosen planned or new module. Make its consumers depend on it.
+5. Run `node kit/scripts/orchestrate.mjs plan <file>` from ERP Next. Fix missing coverage,
+   cycles, missing prerequisites or release inversions before provisioning. Inspect the
+   output for false dependencies and hidden write conflicts. Revalidate after edits.
+   Compare the requirement list back to the original brief, including open questions.
+
+### Owner review
 
 Show one summary:
 
@@ -83,11 +112,12 @@ Show one summary:
 - the repository (private) and the local folder;
 - the hosts;
 - the modules;
-- the milestones and the first issues you plan.
+- the requirements, milestones, priorities, issue IDs and acceptance criteria;
+- parallel groups, dependencies, shared resources, blocked decisions and agent limit.
 
 Wait for the owner's go-ahead. It covers:
 
-- creating the GitHub repository and board;
+- creating the private GitHub repository, board, labels, milestones, issues and links as reviewed;
 - the bootstrap pushes of `main` and `develop`.
 
 Every later push follows the project's normal rules.
@@ -101,18 +131,11 @@ Every later push follows the project's normal rules.
      `git -C <folder> config http.sslbackend schannel`.
 2. **Board.**
    - Create it: `gh project create --owner <owner> --title "<Name> — Développement"`.
-   - Link it to the repository: `gh project link`.
-   - Set the Status field options to Nouveau, Prêt, En cours, Sur staging, En prod, with
-     `gh api graphql` and `updateProjectV2Field`.
-     - Pass every existing option's ID along with the new ones; otherwise the cards lose their
-       values.
-   - Enable the built-in workflow that moves closed issues to En prod; if the API cannot,
-     ask the owner to switch it on.
-3. **Labels and milestones.**
-   - Create the labels used by the issue forms (`Type · Bug`, `Type · Demande`; check
-     `kit/.github/ISSUE_TEMPLATE/`).
-   - Create the milestones from the specifications. At least `v1` for the first production
-     release.
+   - Link it with `gh project link <number> --owner <owner> --repo <owner>/<name>`.
+   - Leave the new board empty. Step 8 configures its default Status options and creates
+     the single-select field `Catégorie` using the approved issue categories.
+3. **Verify the destination.** Confirm the private repository, project number, owner and
+   exact project title. Use `owner/name` for `GITHUB_REPO`. Record the number as a string.
 4. **Project record.** Write `<folder>/erp-next.json`:
    ```json
    { "erpNext": { "repository": "milnoir/erp-next", "commit": "<erp-next HEAD>", "kickoffDate": "YYYY-MM-DD" },
@@ -136,8 +159,10 @@ Every later push follows the project's normal rules.
    - `docs/CONTEXT.md` and `docs/TECHNICAL.md`: replace every `<!-- KICKOFF: … -->` marker with
      content from the context and specifications. Keep the owner's facts and mark open questions
      as open.
-   - The Board IDs table in `docs/PROJECT-MANAGEMENT.md`: take the IDs from
-     `gh project field-list`.
+   - Save the approved JSON as `docs/issue-plan.json` in the client. Verify that its paths
+     match the generated starter. Record requirement IDs in `docs/CONTEXT.md`.
+   - In `docs/WORKING-TOGETHER.md`, retain only explicitly granted, dated standing permissions.
+     Record any staging-only release in `docs/DEVELOPMENT-WORKFLOW.md`.
    - `docs/ACTIVE_SESSION.md`: today's handoff.
    - Write `ERP-NEXT.md`:
      - the ERP Next commit and date;
@@ -158,12 +183,19 @@ Every later push follows the project's normal rules.
    - The project's record kinds and pages go in `assets/crm-next/app.js`, its dashboards and
      indicators in `includes/App/Modules.php` (the starter's example dashboard has none): write
      them as issues from the specifications, not at kickoff.
-   - For each chosen module that is `planned` or `new`: create one issue "Module <name> : intégrer
-     depuis ERP Next" and leave it in Nouveau until the module is available.
-8. **Issues from the specifications.**
-   - Break the context and specifications into issues: one deliverable per issue, with the
-     milestone set, in the issue-form language (French titles for business requests).
-   - Put the ones ready to start in Prêt, highest priority first.
+8. **Provision all approved issues automatically.** From the client root run
+   `node scripts/orchestrate.mjs setup` once. It reads `erp-next.json` and the approved plan,
+   configures the empty board, creates missing labels, milestones and issues, links native
+   GitHub dependencies and fills board categories and statuses.
+   - Compare the ID → issue links, labels, milestones, dependencies and first ready group to
+     the preview. Fill the category, milestone and Board IDs tables in
+     `docs/PROJECT-MANAGEMENT.md` from `gh project view`, `gh project field-list` and the
+     repository milestones. Put the real links in the handoff.
+   - Verify the built-in workflows for new issues in Nouveau and closed issues in En prod.
+     Enable them where possible. Document any manual transitions and tell the owner.
+   - If interrupted, inspect the board and rerun with the same IDs. Preserve option IDs on
+     custom boards when adding missing options. Report missing verification. Never create a
+     second set by hand.
 9. **Commit and push.**
    - Commit on `main`: "Kickoff from ERP Next <short commit>".
    - Mark the shell scripts executable (`apply-kit` prints the command).
@@ -174,12 +206,11 @@ Every later push follows the project's normal rules.
     - `python scripts/validate-project-skills.py` passes when Python is available.
     - `sh scripts/check-shared-files.sh` reports identical files on both branches.
 
-## 7. Start the work
+## 7. Hand off to the client coordinator
 
-- Show the board: the issues in Prêt and the milestones.
-- Agree the first issue with the owner, assign it, move it to En cours.
-- Continue in the new project folder, following its `AGENTS.md`.
-- Report:
-  - what was created, with links;
-  - what is waiting on ERP Next phases;
-  - anything you could not verify.
+Run `node scripts/orchestrate.mjs next` in the client. Show the repository and board links,
+first parallel group, dependencies and holds, including any missing verification. Leave
+ready cards unassigned. Explain that “start work” or « on démarre » in the client project
+launches the coordinator under its own `AGENTS.md`. The coordinator assigns and launches
+workers, verifies results and releases dependents. Bootstrap approval covers no later pushes,
+merges, deployments or client work from the ERP Next session.

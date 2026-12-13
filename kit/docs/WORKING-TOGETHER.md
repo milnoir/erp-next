@@ -26,8 +26,9 @@ explains how they play out day to day and records the lessons learned on this st
 
 ## Standing authorizations
 
-The owner grants these once; agents then act without asking again. Record the date each
-was granted here.
+Only dated grants from the owner apply. Undated examples below grant no permission.
+Approving kickoff or launching the [coordinator](ORCHESTRATION.md) grants no staging or
+production access.
 
 <!-- KICKOFF: confirm with the owner and record the date of each standing authorization. -->
 
@@ -64,9 +65,10 @@ was granted here.
 
 1. The task is an issue on the board « {{BOARD_TITLE}} » ([PROJECT-MANAGEMENT.md](PROJECT-MANAGEMENT.md)).
    Work without an issue gets one first.
-2. Pick it from **Prêt**, assign it, move it to **En cours**, restate the goal and its
-   « Terminé quand » criterion. Ask up to three precise questions on the issue when it is
-   ambiguous.
+2. Say “start work” or « on démarre » to have the coordinator launch independent **Prêt**
+   issues in parallel. Name a single issue to limit the scope. The coordinator checks
+   dependencies, assigns work, moves cards to **En cours** and confirms each acceptance
+   criterion. Ask up to three precise questions on an ambiguous issue.
 3. Branch by milestone: `feature/<n>-<slug>-<yyyymmdd>` from `develop`, or
    `hotfix/<n>-<slug>-<yyyymmdd>` from `main` for a production fix (then a port to
    `develop`). Update the affected docs in the same commit; the completing commit carries

@@ -1,3 +1,17 @@
+# 2026-12-13 — Client kickoff and parallel development
+
+- The [kickoff](../.agents/skills/erp-next-kickoff/SKILL.md) now takes a cahier des charges,
+  previews dependencies and parallel groups, then provisions the approved client issues and board.
+  See the [French brief](CAHIER-DES-CHARGES.md) and [sample plan](issue-plan.example.json).
+- New client projects use [one coordinator](../kit/docs/ORCHESTRATION.md). “Start work” launches
+  up to three isolated workers by default where supported. “What's next?” only reads the board.
+  The coordinator verifies staging before releasing dependents. Existing permissions still apply.
+- All 10 orchestration tests passed with simulated GitHub responses. Both starter builds passed
+  the preview, plugin and skill checks. GitHub schema and dependency query checked read-only.
+  Verify board writes and live multi-agent dispatch at the first approved client kickoff.
+- The pinned sync check at `1ab9f10` passed. The normal check reports changes at Triplan `9c632fd`.
+  No sync, push, client changes or phase 7 work in this session.
+
 # 2026-12-13 — Hostinger demo
 
 - Created a dedicated site at `hearty-cyan-weasel-34.hostingersite.com` on the existing Cloud Professional plan.

@@ -1,6 +1,6 @@
 ---
 name: erp-next-kickoff
-description: Start a new ERP project from ERP Next. Collects the owner's project context and technical specifications, syncs ERP Next with Triplan, asks which ERP Next modules to use, then creates the repository, documents, milestones, issues and board so work starts right away. Use when the owner starts a new project, says "new project" or "kickoff", or invokes /erp-next-kickoff.
+description: Plan and start a client ERP from a cahier des charges. Select ERP Next modules, map dependencies and parallel agent work, then provision the approved repository, issues, milestones and board. Use for new projects, kickoff planning or /erp-next-kickoff.
 ---
 
 # erp-next-kickoff — Claude Code entry point

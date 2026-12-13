@@ -45,6 +45,11 @@ for (const [name, modules] of [['all-modules', record.modules], ['core-only', ['
   node(join(root, 'scripts', 'apply-kit.mjs'), '--target', project, '--values', values);
   node(join(project, 'scripts', 'crm-next.mjs'), 'check', '--target', project);
 
+  const preview = spawnSync(process.execPath, [join('scripts', 'orchestrate.mjs'), 'plan', join(root, 'docs', 'issue-plan.example.json')],
+    { cwd: project, encoding: 'utf8' });
+  step(preview.status === 0 && JSON.parse(preview.stdout).waves[0].parallel.length === 2,
+    'Client kickoff preview', preview.status === 0 ? '' : tail(preview.stderr, 10));
+
   const suites = spawnSync(process.execPath, [jest, '--ci', '--silent', '--runInBand'], { cwd: project, encoding: 'utf8' });
   const output = `${suites.stdout}${suites.stderr}`;
   const summary = output.split('\n').filter((line) => /^(Test Suites|Tests):/.test(line)).join('; ');

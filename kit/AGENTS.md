@@ -14,6 +14,17 @@ the task. This file is the common instruction entry point for Codex and Claude;
 [docs/WORKING-TOGETHER.md](docs/WORKING-TOGETHER.md).
 Archived notes and dated release reports are historical evidence, not standing instructions.
 
+## Client project coordinator
+
+For development planning and work, follow [the orchestration rules](docs/ORCHESTRATION.md)
+and the task-followup skill. When the owner says “start work”, “continue the plan” or
+« on démarre », act as the single coordinator. Refresh the approved plan against GitHub,
+claim independent issues and launch multiple worker agents concurrently in isolated Git
+worktrees when supported. Recheck dependencies after verified staging deliveries. Workers
+stay within their own issue and never delegate. Only the coordinator manages the board,
+integration, handoff and deployment under the permission rules below. Status and “what's
+next” are read-only. A named issue limits scope to that issue.
+
 ## Implementation and shared contracts
 
 - Use [docs/TECHNICAL.md](docs/TECHNICAL.md) for the code map and validation commands.

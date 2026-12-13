@@ -4,7 +4,10 @@ This repository is ERP Next: the starting point for new ERP projects built the T
 stack, same way of working, same CRM v2 components). Read `README.md`, `ROADMAP.md` and the
 short `docs/ACTIVE_SESSION.md` first.
 
-Starting a new project? Follow the `erp-next-kickoff` skill (`.agents/skills/erp-next-kickoff/`).
+For planning or starting a new project, follow the [erp-next-kickoff skill](.agents/skills/erp-next-kickoff/SKILL.md).
+Map the brief to a validated issue plan and preview dependencies and parallel groups before
+approval. Every new client kickoff provisions that plan on GitHub. Development agents launch
+only in the client project when the owner starts work.
 
 ## Source of truth
 

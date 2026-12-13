@@ -28,8 +28,9 @@ change.
   - `apply-kit`;
   - the kickoff skill and its personal installer;
   - the module catalog.
-  The board automation in the kickoff (status options through the GraphQL API) has not been run
-  yet; check it on the first real kickoff.
+  The kickoff now previews a dependency plan and provisions issues for parallel agents.
+  The CLI is tested with simulated GitHub responses. Verify the full board setup and concurrent
+  work in the first real client kickoff.
 - Phases 2, 3 and 4 are done in Triplan (#1017), each in small PRs to `develop`:
   - phase 2, the shared front-end core: golden reference (#1022), hooks and transport (#1026),
     host registry (#1028), then the core manifest and isolation check;
@@ -92,14 +93,15 @@ follows Triplan's rules (issues, PRs, server tests, staging verification).
   - record the Triplan commit in `sync/triplan.lock.json`.
 - `modules.json`: the catalog of ERP Next modules, with status, dependencies and parity state.
 - The `erp-next-kickoff` skill:
-  1. collects the project context and technical specifications;
-  2. runs the sync check;
-  3. reads this README and the catalog;
-  4. asks which modules to use;
-  5. creates the repository from the kit;
-  6. writes the project's context and technical documents;
-  7. creates milestones, issues and the board;
-  8. starts the first issue.
+  1. collects the project context and technical specifications
+  2. reads this README and the catalog
+  3. runs the sync check
+  4. asks which modules to use
+  5. maps the cahier des charges to a validated plan and previews parallel work for approval
+  6. creates the repository from the kit and writes the approved plan and context
+  7. provisions milestones, board cards, issues and dependency links
+  8. hands off to the [client coordinator](kit/docs/ORCHESTRATION.md) for parallel development.
+
   It is installed as a personal skill so it works from an empty folder.
 
 ### Phase 2: CRM Next shared core (triplan-crm)

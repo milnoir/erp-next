@@ -145,6 +145,8 @@ Shared files (the authoritative list is in `scripts/check-shared-files.sh`):
   `docs/PROJECT-MANAGEMENT.md`, `docs/SKILLS.md`, `docs/NEW-MACHINE.md`,
   `docs/WORKING-TOGETHER.md`, `docs/promotion-checklist.md`, and the CRM UI standing rules
   `docs/crm-ui-evolution/**`;
+- planning and coordination files include `docs/ORCHESTRATION.md`, `docs/issue-plan.json`,
+  `scripts/issue-plan.mjs` and `scripts/orchestrate.mjs`.
 - tool configuration: `CREDENTIALS.example`, `.gitignore`, `.gitattributes`,
   `.graphifyignore`, `scripts/check-shared-files.sh`, and the SSH deployment and test
   scripts `scripts/deploy.sh`, `scripts/server-test.sh` and `scripts/lib/`.
