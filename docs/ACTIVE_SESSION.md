@@ -1,3 +1,17 @@
+# 2026-12-13 — Hostinger demo
+
+- Created a dedicated site at `hearty-cyan-weasel-34.hostingersite.com` on the existing Cloud Professional plan.
+  Hostinger reports setup complete. HTTPS responds. Only the default page is online pending publication approval.
+- The owner chose public access with isolated sample data. No WordPress install or admin account is needed.
+  The public build uses the ERP Next starter from `a41e772` with all 12 modules and the browser-side Python preview.
+  See [the demo guide](../demo/README.md#public-demo-on-hostinger). Host account metadata stays in ignored `.hostinger/site.json`.
+- `npm run check`, `npm run test:starter`, `npm run test:demo` and the pinned offline sync check at `1ab9f10` passed.
+  The normal sync check reports upstream changes at Triplan `9c632fd`. No sync was made.
+- Local Chrome checks covered contacts at 375, 768, 1024 and 1440 px, French and English, light and dark,
+  plus the dashboard and other module pages. A contact created in one browser session survived navigation,
+  stayed out of another session and disappeared on reset. Apache routing and the local release file were checked.
+- Awaiting the owner's publication, push and update preferences. No remote push or scheduled deployment yet.
+
 # Planning and workspace refinement — 2026-12-08
 
 - Owner approved the small shared workspace extension, its Triplan staging merge, and the ERP Next sync/push in the DEC’ART chat.

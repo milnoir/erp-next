@@ -20,7 +20,7 @@ Then open <http://127.0.0.1:5190/>. It needs Node 18+ and Python 3 (standard lib
 - The starter's neutral palette and mark (`kit/assets/crm-next/app.css`): no Triplan colours, logo or
   name.
 
-Everything runs locally on `127.0.0.1`. Changes are kept in memory and lost when the server stops.
+With `npm start`, everything runs locally on `127.0.0.1`. Changes are kept in memory and lost when the server stops.
 
 ## How it works
 
@@ -34,6 +34,35 @@ menu, phone country codes, an example dashboard).
 Nothing is restyled on the way out: the demo shows what the kit produces. A change to the kit's
 `app.css`, `app.js` or preview application shows at the next `npm start`, and `npm run sync` brings
 Triplan's latest CRM Next into it.
+
+## Public demo on Hostinger
+
+The dedicated host is `hearty-cyan-weasel-34.hostingersite.com`. It serves the dashboard at
+`/` and the other pages under `/CRM/`. Use `?locale=en` for English and `?reset=1` to start
+again with the sample records. Only enter fictitious information.
+
+The [public build](public/build.py) assembles the same all-module starter. The browser
+runs its Python sample handlers in a dedicated worker with Pyodide. Contacts, tasks
+and agenda edits stay in the tab's session storage across page loads. A fresh session
+starts with the original fixtures. The demo has no WordPress connection, server-side
+record storage or live email. The first visit downloads the Python runtime.
+
+### Build and verify
+
+From the ERP Next root with Node 18+ and Python 3.9+ on the path, run `npm ci` then
+`npm run test:demo`. The test builds the site and checks the French and English shells,
+their assets, isolation between two visitors and opening a created contact on a new page.
+`npm run build:demo` does only the build.
+
+The printed archive `.starter/live/erp-next_YYYYMMDD_HHMMSS.zip` contains only
+`.starter/live/site/`, with `index.html` and `.htaccess` at its root. Keep the assembled
+project, repository and local Hostinger settings out of the web root.
+
+For an approved update, compare the live `/release.json` with the built site's
+`release.json`. Skip a matching build. Use Hostinger's static archive deployment
+only on the dedicated demo site. After the deployment job succeeds, check the published
+release, dashboard, English contacts list and the isolation of a test edit in two
+independent browser sessions.
 
 ## Limits
 

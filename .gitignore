@@ -9,3 +9,6 @@ dist/
 .sync-cache/
 __pycache__/
 .starter/
+
+# Hostinger account metadata for the live demo
+.hostinger/
