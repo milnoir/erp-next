@@ -5,7 +5,7 @@
   "description": "Starter for new ERP projects: Triplan CRM v2 core and modules, the Triplan way of working (kit), Triplan sync and the kickoff skill.",
   "scripts": {
     "start": "node scripts/demo.mjs",
-    "check": "node scripts/check.mjs && node --test tests/orchestration.test.mjs",
+    "check": "node scripts/check.mjs && node --test tests/orchestration.test.mjs tests/interview.test.mjs",
     "sync": "node scripts/sync-from-triplan.mjs",
     "sync:check": "node scripts/sync-from-triplan.mjs --check",
     "kickoff:install": "node scripts/install-kickoff.mjs",

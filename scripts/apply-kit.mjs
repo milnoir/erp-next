@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /* Copy the project kit into a new project, filling the {{PLACEHOLDERS}}. No dependencies.
 
-   node scripts/apply-kit.mjs --target <project folder> --values <values.json> [--modules a,b] [--dry-run] [--force]
+   node scripts/apply-kit.mjs --target <project folder> --values <values.json> [--modules a,b] [--brand <brand.json>] [--dry-run] [--force]
 
    <values.json> is either a flat object {"PROJECT_NAME": "...", ...} or a project record
    {"values": {...}, "modules": [...]} such as the project's erp-next.json. Every placeholder listed in
    sync/triplan.json must have a value. Existing files are never overwritten without --force.
    Then the CRM Next core and the chosen modules (--modules, else the record's "modules") are copied from
    the mirror by the kit's scripts/crm-next.mjs, which writes the project's crm-next.lock.json. */
+import { applyBrand } from './brand.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -23,7 +24,7 @@ const fail = (message) => { console.error(`✗ ${message}`); process.exit(1); };
 
 const targetDir = option('--target');
 const valuesFile = option('--values');
-if (!targetDir || !valuesFile) fail('Usage: node scripts/apply-kit.mjs --target <folder> --values <values.json> [--modules a,b] [--dry-run] [--force]');
+if (!targetDir || !valuesFile) fail('Usage: node scripts/apply-kit.mjs --target <folder> --values <values.json> [--modules a,b] [--brand <brand.json>] [--dry-run] [--force]');
 
 const { placeholders } = JSON.parse(readFileSync(join(root, 'sync', 'triplan.json'), 'utf8'));
 const raw = JSON.parse(readFileSync(resolve(valuesFile), 'utf8'));
@@ -61,6 +62,11 @@ for (const file of walk(kitRoot)) {
 }
 if (leftovers.size) fail(`Unknown placeholders:\n  - ${[...leftovers].join('\n  - ')}`);
 
+if (args.includes('--brand')) {
+  const manifest = option('--brand');
+  if (!manifest || manifest.startsWith('--')) fail('Expected --brand <brand.json>');
+  try { applyBrand(plan, resolve(manifest), values.PROJECT_SLUG); } catch (error) { fail(error.message); }
+}
 const destination = resolve(targetDir);
 const conflicts = plan.filter(({ target }) => existsSync(join(destination, target))).map(({ target }) => target);
 if (conflicts.length && !force) fail(`These files already exist in ${destination} (use --force to overwrite):\n  - ${conflicts.join('\n  - ')}`);

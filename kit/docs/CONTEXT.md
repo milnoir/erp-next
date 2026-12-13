@@ -44,6 +44,7 @@ A staging-only test login (`{{PROJECT_SLUG}}-staging-qa`) exists for browser che
 | Branches, permissions and deployment | [DEVELOPMENT-WORKFLOW.md](DEVELOPMENT-WORKFLOW.md) |
 | Production preparation | [promotion-checklist.md](promotion-checklist.md) |
 | Setting up another computer | [NEW-MACHINE.md](NEW-MACHINE.md) |
+| Client visual identity and approved assets | [VISUAL-IDENTITY.md](VISUAL-IDENTITY.md) |
 | CRM UI standing rules | [crm-ui-evolution/RULES.md](crm-ui-evolution/RULES.md) |
 | ERP Next modules in use and how to update them | `ERP-NEXT.md` at the repository root |
 | Dated implementation/deployment evidence | `releases/` |

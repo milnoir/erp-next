@@ -1,40 +1,45 @@
 #!/usr/bin/env node
-/* Install /erp-next-kickoff as a personal Claude Code skill, so it works from any folder,
-   including an empty one for a brand-new project. The installed file only points back to this
-   repository, so later changes to the kickoff need no reinstall.
-
-   node scripts/install-kickoff.mjs [--force] */
+// Personal entry points follow this checkout so later edits need no reinstall.
+// node scripts/install-kickoff.mjs [--interview-only] [--force]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const target = join(homedir(), '.claude', 'skills', 'erp-next-kickoff', 'SKILL.md');
 const marker = '<!-- installed by erp-next/scripts/install-kickoff.mjs -->';
-const canonical = readFileSync(join(root, '.agents', 'skills', 'erp-next-kickoff', 'SKILL.md'), 'utf8');
-const frontmatter = canonical.match(/^---\n[\s\S]*?\n---\n/)[0];
 const path = root.split('\\').join('/');
+const codex = process.env.CODEX_HOME || join(homedir(), '.codex');
+const claude = join(homedir(), '.claude');
+const entries = [[codex, 'erp-next-interview'], [claude, 'erp-next-interview']];
+if (!process.argv.includes('--interview-only')) entries.push([claude, 'erp-next-kickoff']);
 
-const content = `${frontmatter}${marker}
+const updates = entries.map(([home, name]) => {
+  const target = join(home, 'skills', name, 'SKILL.md');
+  const canonical = readFileSync(join(root, '.agents', 'skills', name, 'SKILL.md'), 'utf8');
+  const frontmatter = canonical.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n/)[0];
+  if (existsSync(target) && !readFileSync(target, 'utf8').includes(marker) && !process.argv.includes('--force'))
+    throw Error(`Existing personal skill at ${target}. Use --force only to replace it deliberately.`);
+  const instructions = name === 'erp-next-interview'
+    ? 'Use the local checkout. If missing, ask for its location. Treat any argument as a client name or slug.'
+    : `If missing, clone it with \`gh repo clone milnoir/erp-next <workspace>/erp-next\`.
+Update with \`git -C <erp-next> pull --ff-only\`. On Windows, for a Git SSL certificate
+error use \`git -C <erp-next> config http.sslbackend schannel\` and retry.`;
+  const content = `${frontmatter}${marker}
 
-# ERP Next kickoff (personal entry point)
+# ${name}
 
-1. Locate ERP Next, in this order:
-   - the folder in the \`ERP_NEXT_DIR\` environment variable;
-   - \`${path}\` (where it was installed from);
-   - otherwise clone it: \`gh repo clone milnoir/erp-next <workspace>/erp-next\`.
-2. Update it: \`git -C <erp-next> pull --ff-only\`. On Windows, if Git reports an SSL
-   certificate error, run \`git -C <erp-next> config http.sslbackend schannel\` and retry.
-3. Read and follow \`<erp-next>/.agents/skills/erp-next-kickoff/SKILL.md\`. Run its scripts from
-   \`<erp-next>\`.
+Locate ERP Next in \`ERP_NEXT_DIR\` or at \`${path}\`.
+${instructions}
+
+Read and follow \`<erp-next>/.agents/skills/${name}/SKILL.md\`. Resolve relative links
+from that file. Run ERP Next scripts from its checkout.
 `;
-
-if (existsSync(target) && !readFileSync(target, 'utf8').includes(marker) && !process.argv.includes('--force')) {
-  console.error(`✗ ${target} exists and was not installed by this script. Use --force to replace it.`);
-  process.exit(1);
+  return { target, content };
+});
+for (const { target, content } of updates) {
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, content);
+  console.log(`✓ Installed ${target}`);
 }
-mkdirSync(dirname(target), { recursive: true });
-writeFileSync(target, content);
-console.log(`✓ Installed the personal skill: ${target}`);
-console.log('  Start a new project from any folder with /erp-next-kickoff (restart open Claude sessions to see it).');
+console.log('Open a new session. Use $erp-next-interview in Codex or /erp-next-interview in Claude Code.');

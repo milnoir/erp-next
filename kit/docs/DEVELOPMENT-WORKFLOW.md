@@ -142,7 +142,7 @@ Shared files (the authoritative list is in `scripts/check-shared-files.sh`):
 - skills and agent setup: `.agents/**`, `.claude/**`;
 - GitHub issue forms: `.github/ISSUE_TEMPLATE/**`;
 - context and way of work: `docs/CONTEXT.md`, `docs/DEVELOPMENT-WORKFLOW.md`,
-  `docs/PROJECT-MANAGEMENT.md`, `docs/SKILLS.md`, `docs/NEW-MACHINE.md`,
+  `docs/VISUAL-IDENTITY.md`, `docs/PROJECT-MANAGEMENT.md`, `docs/SKILLS.md`, `docs/NEW-MACHINE.md`,
   `docs/WORKING-TOGETHER.md`, `docs/promotion-checklist.md`, and the CRM UI standing rules
   `docs/crm-ui-evolution/**`;
 - planning and coordination files include `docs/ORCHESTRATION.md`, `docs/issue-plan.json`,

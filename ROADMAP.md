@@ -28,7 +28,9 @@ change.
   - `apply-kit`;
   - the kickoff skill and its personal installer;
   - the module catalog.
-  The kickoff now previews a dependency plan and provisions issues for parallel agents.
+  A resumable client interview prepares the brief and records the charte graphique.
+  Kickoff applies approved visual assets to the client workspace and supplies a guide for agents.
+  The kickoff previews a dependency plan and provisions issues for parallel agents.
   The CLI is tested with simulated GitHub responses. Verify the full board setup and concurrent
   work in the first real client kickoff.
 - Phases 2, 3 and 4 are done in Triplan (#1017), each in small PRs to `develop`:

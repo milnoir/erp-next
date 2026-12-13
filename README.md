@@ -33,18 +33,24 @@ colours, logo or name): dashboard, contacts, agenda, tasks, users, menus, profil
 French and English, light and dark mode, on desktop and mobile. It needs Python 3. Details and limits:
 [demo/README.md](demo/README.md).
 
+## Interview a new client
+
+Say **“Start an ERP interview for Atelier”** or use `$erp-next-interview Atelier` in
+Codex and `/erp-next-interview Atelier` in Claude Code. To use the interview from other
+folders, install the personal shortcuts once with `npm run kickoff:install`.
+
+The [interview](.agents/skills/erp-next-interview/SKILL.md) asks one question at a time
+and fills the [cahier des charges](docs/CAHIER-DES-CHARGES.md). Repeat with the same
+client slug to resume. Drafts stay in `~/.erp-next/interviews/<client-slug>/`, outside Git.
+The agent asks about the client's **charte graphique**. The [identity handoff](docs/BRANDING.md)
+applies approved colours, logos and typography to the client work area at kickoff and
+records the rules for future agents. The interview alone creates no GitHub resources.
+
 ## Start a new project
 
-1. In Codex, open this repository and ask for the ERP Next kickoff. For Claude Code, install
-   the personal skill once per computer so it works from any folder.
-
-   ```powershell
-   npm run kickoff:install
-   ```
-
-2. Give the kickoff agent (`/erp-next-kickoff` in Claude Code) the client's **cahier des
-   charges** and technical constraints. Use an existing brief,
-   a conversation or the [French template](docs/CAHIER-DES-CHARGES.md).
+1. Ask for ERP Next kickoff in this repository or run `/erp-next-kickoff` in Claude Code.
+2. Use the interview draft, an existing brief or a conversation. The agent gathers any
+   remaining technical constraints and visual decisions.
 3. Review the modules, milestones, requirement coverage, priorities, dependencies, holds and
    first parallel group. The agent checks sync status and asks before syncing. A planning-only
    request stops here.
@@ -165,8 +171,8 @@ demo/                    What the demo is (npm start serves the assembled starte
 sync/                    What is synced from Triplan and how (triplan.json), last sync (triplan.lock.json)
 modules.json             Module catalog
 tests/starter/           Values of the test project built by npm run test:starter
-.agents/skills/          The erp-next-kickoff skill (.claude/skills/ holds its entry point)
-scripts/                 sync-from-triplan.mjs · apply-kit.mjs · test-starter.mjs · install-kickoff.mjs · check.mjs · demo.mjs
+.agents/skills/          Client interview and kickoff skills with Claude entry points
+scripts/                 sync-from-triplan.mjs · apply-kit.mjs · brand.mjs · interview.mjs · test-starter.mjs · install-kickoff.mjs · check.mjs · demo.mjs
 ROADMAP.md               Decisions, phases, risks
 ```
 

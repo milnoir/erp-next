@@ -20,6 +20,14 @@ Accept an existing document or a conversation. Offer the [French brief](../../..
 when helpful. Ask for missing decisions only. Never invent business facts. Keep raw client
 documents, customer data and secrets out of ERP Next, the generated plan and GitHub.
 
+When the owner wants discovery or needs help writing the brief, use the
+[client interview](../erp-next-interview/SKILL.md). Resume the matching draft and reuse
+its answers and requirement IDs. When starting from an existing brief, read it directly
+and use `node scripts/interview.mjs <client-slug>` for any missing private handoff files.
+If the client has not answered the visual identity question, ask once about a charte
+graphique, partial assets or no guidelines. Follow the [brand handoff](../../../docs/BRANDING.md)
+even for a neutral project. Use the agreed project slug in the manifest.
+
 - **Project context**:
   - the business and the problem;
   - users and roles;
@@ -83,8 +91,8 @@ Prepare a private temporary JSON file outside the checkout following the
 reviews the business decisions and work breakdown in plain language.
 
 1. Give every agreed requirement a stable ID and a short summary in `requirements`.
-   Record exclusions separately. Order `milestones` from `v1` onward. Propose `maxAgents`
-   of 3 unless the owner has given a different limit.
+   Preserve the interview IDs. Record exclusions separately. Order `milestones` from `v1`
+   onward. Propose `maxAgents` of 3 unless the owner has given a different limit.
 2. Split each workflow into independently testable deliverables with stable issue IDs,
    one branch and one responsible worker each. Write French titles, request, context,
    small checklist tasks, observable acceptance criteria and concrete tests. Include the
@@ -99,7 +107,10 @@ reviews the business decisions and work breakdown in plain language.
    Two changes to the same CRM entry point must queue or share one integration issue.
 4. Give an unresolved issue a `hold` with the concrete decision it needs. Include one
    held integration issue per chosen planned or new module. Make its consumers depend on it.
-5. Run `node kit/scripts/orchestrate.mjs plan <file>` from ERP Next. Fix missing coverage,
+5. Include a visual identity acceptance issue for every branded project. Reference the client identity
+   guide and affected surfaces. Record pending assets as held work. Give tasks that need
+   final assets a dependency on that work. Independent business logic can proceed.
+6. Run `node kit/scripts/orchestrate.mjs plan <file>` from ERP Next. Fix missing coverage,
    cycles, missing prerequisites or release inversions before provisioning. Inspect the
    output for false dependencies and hidden write conflicts. Revalidate after edits.
    Compare the requirement list back to the original brief, including open questions.
@@ -112,6 +123,7 @@ Show one summary:
 - the repository (private) and the local folder;
 - the hosts;
 - the modules;
+- the identity status, exact web assets and rules to include, pending adaptations and surfaces;
 - the requirements, milestones, priorities, issue IDs and acceptance criteria;
 - parallel groups, dependencies, shared resources, blocked decisions and agent limit.
 
@@ -147,8 +159,11 @@ Every later push follows the project's normal rules.
    ```
    `modules` holds the ids of `modules.json` the owner chose, `planned` and `new` ones included.
 5. **Apply the kit.** Run
-   `node scripts/apply-kit.mjs --target <folder> --values <folder>/erp-next.json` from
+   `node scripts/apply-kit.mjs --target <folder> --values <folder>/erp-next.json --brand <approved/brand.json>` from
    `<erp-next>`.
+   - The manifest path points to this client's private handoff. Keep it outside the project.
+     Pass it with `--dry-run` first to catch invalid assets or contrast. Inspect the resulting
+     `docs/VISUAL-IDENTITY.md`, colours, mark and typography against the approved brief.
    - It writes the plugin starter (main file, `includes/App/`, tests, Composer and npm files)
      and the way-of-work files, then copies the CRM Next core and the `available` modules with
      `scripts/crm-next.mjs`, which writes `crm-next.lock.json`. It names the modules it skipped
@@ -178,8 +193,10 @@ Every later push follows the project's normal rules.
      `vendor/bin/phpunit --testsuite field` when PHP is available.
    - Adapt `includes/App/` to the specifications: roles (`Access`), menu sections
      (`Navigation::tree()`, keeping the keys the core fixes), currency and languages (`Shell`).
-   - Set the project's colours and mark in `assets/crm-next/app.css` when the specifications give
-     them (check contrast in light and dark mode), then `node scripts/crm-next.mjs stamp`.
+   - Check the generated CRM preview against the [identity checklist](../../../docs/BRANDING.md)
+     at 375, 768, 1024 and 1440 px in light and dark modes. Check supported languages.
+     Run `node scripts/crm-next.mjs stamp` after any client asset edits, then verify with
+     `node scripts/crm-next.mjs check`. Record missing checks and remaining surfaces on the board.
    - The project's record kinds and pages go in `assets/crm-next/app.js`, its dashboards and
      indicators in `includes/App/Modules.php` (the starter's example dashboard has none): write
      them as issues from the specifications, not at kickoff.

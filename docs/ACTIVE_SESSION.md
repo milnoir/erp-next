@@ -1,3 +1,17 @@
+# 2026-12-13 — Client interview and visual identity
+
+- Installed the [interview](../.agents/skills/erp-next-interview/SKILL.md) locally for Codex
+  and Claude Code, plus the Claude kickoff shortcut. Run `npm run kickoff:install` on another
+  computer. Each client has a resumable private draft under `~/.erp-next/interviews/`.
+- Kickoff retains the interview requirement IDs. The [brand handoff](BRANDING.md) applies
+  selected web assets, CRM tokens, typography and a client visual identity guide before
+  bundle stamping. Other requested surfaces use separate acceptance issues.
+- All 15 tests in `npm run check`, both starter builds, skill validation and the pinned
+  sync check at `1ab9f10` passed. Triplan `9c632fd` still differs. No sync or push.
+- A temporary sample project passed Chrome checks for the CRM mark, font, colours and width
+  in both themes, French and English at 375, 768, 1024 and 1440 px, plus desktop collapse
+  and mobile navigation. No real client, public demo or live board was changed.
+
 # 2026-12-13 — Client kickoff and parallel development
 
 - The [kickoff](../.agents/skills/erp-next-kickoff/SKILL.md) now takes a cahier des charges,

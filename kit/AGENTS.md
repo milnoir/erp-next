@@ -108,6 +108,12 @@ Read relevant skills on demand rather than loading their full references at star
 
 ## UI and UX
 
+- Read [the approved visual identity](docs/VISUAL-IDENTITY.md) before any visual work,
+  including CRM screens, public pages, emails and generated documents. Workers inherit the
+  same rules. Use the approved logo variants, colours and typography where applicable.
+  Resolve conflicts with readability or missing assets with the coordinator. Keep original
+  brand documents private and leave shared core files untouched.
+
 - For user-facing UI creation, changes, reviews or fixes, use the repository's
   [{{PROJECT_SLUG}}-ui-ux-pro-max](.agents/skills/{{PROJECT_SLUG}}-ui-ux-pro-max/SKILL.md). Its search scripts
   and data are committed. If automatic discovery is unavailable, read that file directly;

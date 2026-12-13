@@ -1,0 +1,4 @@
+interface:
+  display_name: "ERP Next Client Interview"
+  short_description: "Interview a client and draft their ERP requirements"
+  default_prompt: "Use $erp-next-interview to start a new client interview and build the cahier des charges."
