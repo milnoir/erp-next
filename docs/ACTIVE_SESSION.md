@@ -1,9 +1,23 @@
+# 2026-12-14 — Client coordinator defaults
+
+- The [kickoff](../.agents/skills/erp-next-kickoff/SKILL.md) estimates issue complexity.
+  The [coordinator](../kit/docs/ORCHESTRATION.md) selects models and reasoning, fills all
+  available slots and keeps correcting and retesting without a round limit. Agents handle
+  technical recovery. The owner resolves unanswered business rules. Access rules still apply.
+- Archive clean child sessions after independent verification. Keep failed reports and
+  pending host archives in the journal. The CLI only targets IDs from its own launch events.
+- All 29 checks, both starter builds, skill validation and the pinned sync check at
+  `1ab9f10` passed. Triplan `9c632fd` remains ahead. Tests used simulated workers and
+  archive operations with real local Git commits. Linked and direct CLI paths agree.
+- Test live launches, archival, GitHub and staging during the first approved client run.
+  No real client, thread, deployment or Triplan change. No push or sync.
+
 # 2026-12-13 — Client session orchestration
 
 - Kickoff now offers a separate client coordinator session when the owner starts work,
   or creation only. The [session loop](../kit/docs/ORCHESTRATION.md) waits for parallel
   workers, tests their combined commits independently, assigns only reported defects
-  and retests the full group. Defaults are three workers and two automatic correction rounds.
+  and retests the full group.
 - The local journal under the common Git directory supports resume and blocks new claims
   until testing and staging verification. The coordinator keeps all deployment permissions.
   Native child sessions are the default. The optional Codex CLI runner uses isolated checkouts.
@@ -33,7 +47,7 @@
   previews dependencies and parallel groups, then provisions the approved client issues and board.
   See the [French brief](CAHIER-DES-CHARGES.md) and [sample plan](issue-plan.example.json).
 - New client projects use [one coordinator](../kit/docs/ORCHESTRATION.md). “Start work” launches
-  up to three isolated workers by default where supported. “What's next?” only reads the board.
+  isolated workers where supported. “What's next?” only reads the board.
   The coordinator verifies staging before releasing dependents. Existing permissions still apply.
 - All 10 orchestration tests passed with simulated GitHub responses. Both starter builds passed
   the preview, plugin and skill checks. GitHub schema and dependency query checked read-only.

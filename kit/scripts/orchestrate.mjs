@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Run from the client repository. Only "plan" works without GitHub or a project record.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdirSync, rmdirSync } from 'node:fs';
-import { actions, begin, finish, journal, prepare, report, retest, retry, started } from './sessions.mjs';
+import { existsSync, readFileSync, realpathSync, mkdirSync, rmdirSync } from 'node:fs';
+import { actions, answer, archived, begin, finish, journal, prepare, report, retest, retry, started } from './sessions.mjs';
 import { runSessions } from './session-runner.mjs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -236,7 +236,7 @@ export function run(command, plan, values, target, call = gh) {
   }
   if (cards.some(c => c.status === 'En cours' && !active.some(item => item.url === c.url)))
     throw Error('Review unplanned work in En cours before dispatching agents');
-  const { start, waiting } = select(ready, [...active, ...assigned], plan.maxAgents ?? 3);
+  const { start, waiting } = select(ready, [...active, ...assigned], plan.maxAgents);
   function apply(changes) {
     for (const { card, status } of changes) api.set(card, 'Status', status);
     if (!changes.length) return;
@@ -267,7 +267,7 @@ const read = path => JSON.parse(readFileSync(path, 'utf8'));
 async function main(command, ...args) {
   const arity = new Map(Object.entries({
     plan: 1, setup: 0, next: 0, refresh: 0, claim: 1, begin: 1, sessions: 0, started: 2,
-    report: 1, 'prepare-test': 0, 'run-codex': 0, retry: 2, retest: 1, finish: 1
+    report: 1, 'prepare-test': 0, 'run-codex': 0, retry: 2, answer: 2, archived: 2, retest: 1, finish: 1
   }));
   if (arity.get(command) !== args.length) throw Error('Check the command and arguments in docs/ORCHESTRATION.md');
   const [arg, detail] = args;
@@ -295,6 +295,8 @@ async function main(command, ...args) {
         case 'started': started(state, arg, detail); break;
         case 'report': report(state, read(arg)); break;
         case 'prepare-test': prepare(state); break;
+        case 'answer': answer(state, arg, detail); break;
+        case 'archived': archived(state, arg, detail); break;
         case 'retry': retry(state, arg, detail); break;
         case 'retest': retest(state, arg); break;
         case 'run-codex': return await runSessions(state, store);
@@ -302,7 +304,7 @@ async function main(command, ...args) {
           finish(state, board(), read(arg));
           store.save(state);
           store.archive(state);
-          return { verified: state.id, milestone: state.milestone, action: 'refresh' };
+          return { verified: state.id, milestone: state.milestone, action: 'refresh', archive: actions(state).archive };
         }
         default: throw Error('An active group must finish testing and staging first. Inspect sessions.');
       }
@@ -314,7 +316,7 @@ async function main(command, ...args) {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     console.log(JSON.stringify(await main(...process.argv.slice(2)), null, 2));
   } catch (error) {

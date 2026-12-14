@@ -72,9 +72,11 @@ Keep this read-only. If there is no plan, review the board and propose triage.
 ### Coordinate parallel work
 Follow [ORCHESTRATION.md](../../../docs/ORCHESTRATION.md). Run its dispatch loop when
 the owner requests work on the plan. Resume any local group first. Launch independent
-implementation sessions concurrently, collect every report, then launch an independent
-tester. Wait for its verdict. Launch fresh sessions for failing issues and a fresh tester
-for the entire group after fixes. Only the coordinator handles board transitions.
+implementation sessions in every available slot. Choose each model and reasoning level
+according to complexity. Collect every report, then launch an independent tester. Archive
+clean sessions after its verdict. Send failures to fresh correction sessions and repeat
+the full test until it passes. Resolve technical issues and reserve owner questions for
+functional decisions, respecting project permissions. Only the coordinator updates the board.
 A child session follows its ticket and never starts this loop.
 
 ### Start or resume an issue

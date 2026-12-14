@@ -1,4 +1,5 @@
 // Shared by the offline kickoff preview and the client's live dispatcher.
+import { complexities, complexity } from './model-routing.mjs';
 export const priorities = ['P0 · Urgent', 'P1 · Haute', 'P2 · Normale', 'P3 · Basse'];
 export const types = ['Bug', 'Amélioration', 'Nouveauté', 'Contenu', 'Technique'];
 export const zones = ['Site public', 'CRM', 'API & intégrations', 'Paiements', 'Notifications'];
@@ -12,10 +13,8 @@ function list(value, field, empty = false) {
 }
 
 export function validate(plan) {
-  const { issues, requirements, milestones, maxAgents = 3 } = plan;
-  if (!Number.isSafeInteger(maxAgents) || maxAgents < 1) throw Error('Invalid maxAgents');
-  if ('maxFixRounds' in plan && (!Number.isSafeInteger(plan.maxFixRounds) || plan.maxFixRounds < 0))
-    throw Error('Invalid maxFixRounds');
+  const { issues, requirements, milestones, maxAgents } = plan;
+  if ('maxAgents' in plan && (!Number.isSafeInteger(maxAgents) || maxAgents < 1)) throw Error('Invalid maxAgents');
   list(milestones, 'milestones');
   const validId = id => string(id) && /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*$/.test(id);
   if (!requirements || !Object.keys(requirements).length ||
@@ -26,6 +25,7 @@ export function validate(plan) {
   for (const job of issues) {
     const { id } = job;
     if (!validId(id) || byId.has(id)) throw Error(`Invalid or duplicate issue ID ${id}`);
+    if ('complexity' in job && !complexities.includes(job.complexity)) throw Error(`Invalid complexity for ${id}`);
     byId.set(id, job);
     for (const field of ['title', 'request', 'context', 'category'])
       if (!string(job[field])) throw Error(`${id} needs ${field}`);
@@ -78,7 +78,7 @@ export function conflict(a, b) {
 }
 
 // Ready is a dependency decision. Capacity and exclusive writes only affect dispatch.
-export function select(ready, active, limit) {
+export function select(ready, active, limit = Infinity) {
   const start = [], waiting = [];
   for (const job of [...ready].sort((a, b) => a.priority.localeCompare(b.priority))) {
     const busy = [...active, ...start];
@@ -97,7 +97,7 @@ export function preview(plan) {
     let pending = plan.issues.filter(job => job.milestone === milestone);
     while (pending.length) {
       const ready = pending.filter(job => !job.hold && job.dependsOn.every(id => done.has(id)));
-      const { start, waiting } = select(ready, [], plan.maxAgents ?? 3);
+      const { start, waiting } = select(ready, [], plan.maxAgents);
       if (!start.length) {
         for (const job of pending)
           blocked.push({ id: job.id, reason: job.hold ?? job.dependsOn.filter(id => !done.has(id)) });
@@ -122,6 +122,7 @@ export function issueBody(job, numbers) {
   return [
     marker(job.id), '## Demande', job.request, '## Contexte', job.context,
     'Exigences du cahier des charges · ' + job.requirements.join(', '),
+    'Complexité estimée · ' + ({ simple: 'simple', standard: 'standard', complex: 'complexe', critical: 'critique' })[complexity(job)],
     '## Dépendances', blockers || 'Aucune',
     ...(job.hold ? ['En attente au lancement · ' + job.hold] : []),
     '## Tâches', checklist(job.tasks), '## Terminé quand', checklist(job.acceptance),

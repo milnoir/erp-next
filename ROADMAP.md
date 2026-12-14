@@ -31,8 +31,9 @@ change.
   A resumable client interview prepares the brief and records the charte graphique.
   Kickoff applies approved visual assets to the client workspace and supplies a guide for agents.
   The kickoff previews dependencies and provisions issues for parallel sessions.
-  The coordinator collects reports, launches independent tests, routes corrections and
-  verifies staging before starting the next group. Tests simulate GitHub and session responses.
+  The coordinator uses available worker slots, chooses models and reasoning by complexity,
+  collects reports, tests independently and archives clean sessions. It repeats corrections
+  and testing before verified staging. Tests simulate GitHub and session responses.
   Verify live board setup and agent launches in the first approved client kickoff.
 - Phases 2, 3 and 4 are done in Triplan (#1017), each in small PRs to `develop`:
   - phase 2, the shared front-end core: golden reference (#1022), hooks and transport (#1026),

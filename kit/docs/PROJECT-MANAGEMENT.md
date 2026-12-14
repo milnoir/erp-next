@@ -40,10 +40,13 @@ ou « Où en est la demande sur les emails de rappel ? ».
 
 Au lancement, chaque besoin du cahier des charges est relié à une ou plusieurs issues.
 Chaque issue décrit le résultat attendu, les tâches, les tests et les prérequis.
-« On démarre » lance une session par tâche indépendante. Le coordinateur attend tous les
-rapports, puis confie l’ensemble à une session de test distincte. En cas d’échec, seules
-les tâches concernées repartent en correction. Une nouvelle session teste à nouveau
-l’ensemble. Après validation sur staging, le coordinateur relance les tâches débloquées.
+« On démarre » lance une session par tâche indépendante selon les places disponibles.
+Le coordinateur adapte le modèle et le niveau de raisonnement à la complexité de chaque
+tâche. Il attend tous les rapports, puis confie l’ensemble à une session de test distincte.
+Il archive les sessions validées et relance les corrections nécessaires, suivies d’un test
+complet, jusqu’à réussite. Il résout les problèmes techniques et demande votre avis pour
+les décisions fonctionnelles en suspens. Les autorisations habituelles restent en vigueur.
+Après validation sur staging, le coordinateur relance les tâches débloquées.
 Deux tâches prêtes peuvent attendre leur tour si elles modifient le même fichier.
 « Qu’est-ce qui est prêt ? » affiche les possibilités sans démarrer les travaux.
 

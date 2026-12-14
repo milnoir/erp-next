@@ -1,6 +1,4 @@
 {
-  "maxAgents": 3,
-  "maxFixRounds": 2,
   "milestones": ["v1"],
   "requirements": {
     "CDC-01": "Le magasinier consulte le stock disponible par article.",
@@ -9,7 +7,7 @@
   },
   "issues": [
     {
-      "id": "STOCK",
+      "id": "STOCK", "complexity": "standard",
       "title": "Calculer le stock disponible par article",
       "requirements": ["CDC-01"],
       "request": "Afficher le disponible en tenant compte des réservations.",
@@ -22,7 +20,7 @@
       "milestone": "v1", "category": "Stock", "dependsOn": []
     },
     {
-      "id": "SEUIL",
+      "id": "SEUIL", "complexity": "simple",
       "title": "Définir le seuil par article",
       "requirements": ["CDC-02"],
       "request": "Valider le seuil de réapprovisionnement.",
@@ -35,7 +33,7 @@
       "milestone": "v1", "category": "Stock", "dependsOn": []
     },
     {
-      "id": "ALERTE",
+      "id": "ALERTE", "complexity": "complex",
       "title": "Signaler les articles à réapprovisionner dans le CRM",
       "requirements": ["CDC-01", "CDC-02"],
       "request": "Afficher les articles dont le disponible est inférieur au seuil.",
@@ -48,7 +46,7 @@
       "milestone": "v1", "category": "Stock", "dependsOn": ["STOCK", "SEUIL"]
     },
     {
-      "id": "IMPORT",
+      "id": "IMPORT", "complexity": "complex",
       "title": "Prévisualiser le stock initial du fournisseur",
       "requirements": ["CDC-03"],
       "request": "Afficher les lignes invalides avant tout import.",

@@ -92,14 +92,19 @@ reviews the business decisions and work breakdown in plain language.
 
 1. Give every agreed requirement a stable ID and a short summary in `requirements`.
    Preserve the interview IDs. Record exclusions separately. Order `milestones` from `v1`
-   onward. Propose `maxAgents` of 3 and `maxFixRounds` of 2 unless the owner specifies
-   other limits. Each group gets one fresh combined test session after all its workers return.
+   onward. Include every independent task in each group. Omit `maxAgents` unless the
+   owner explicitly requests a ceiling. Never set a correction round limit. Each group
+   gets one fresh combined test session after all its workers return.
 2. Split each workflow into independently testable deliverables with stable issue IDs,
    one branch and one responsible worker each. Write French titles, request, context,
    small checklist tasks, observable acceptance criteria and concrete tests. Include the
    relevant requirement IDs, priority P0–P3, milestone, category, type and zones from
    [project management](../../../kit/docs/PROJECT-MANAGEMENT.md). Include integration and
    end-to-end validation where separate outputs must work together.
+   Assign `complexity` yourself. Use `simple` for routine changes, `standard` for bounded
+   features, `complex` for integrations and `critical` for money, access control or
+   sensitive migrations. The coordinator selects an available model and reasoning level
+   per ticket, including testing and corrections. Keep model names out of the plan.
 3. Record direct prerequisites in `dependsOn` (always present, even when empty).
    State what each prerequisite provides. Separate a schema or API contract first when
    consumers need it. Plan independent consumers together once that contract is available.
@@ -126,8 +131,8 @@ Show one summary:
 - the modules;
 - the identity status, exact web assets and rules to include, pending adaptations and surfaces;
 - the requirements, milestones, priorities, issue IDs and acceptance criteria;
-- parallel groups, dependencies, shared resources, blocked decisions, agent and correction
-  limits, and the independent testing step before each group can advance.
+- parallel groups, dependencies, shared resources, functional decisions, estimated complexity
+  and the independent testing step before each group can advance.
 
 Offer “create and start the coordinator in a new client session” and “create only”.
 Honor an existing choice. Both authorize the following bootstrap steps
@@ -239,9 +244,11 @@ If the owner explicitly chose to start, open a new coordinator session rooted in
 Give it this instruction with the approved milestone substituted.
 
 > Start work on the approved milestone. Read this client's AGENTS.md and docs/ORCHESTRATION.md.
-> Coordinate parallel implementation sessions, wait for every response and launch an
-> independent combined test. Route failures to correction sessions and retest. Verify
-> staging before refreshing and starting the next group. Respect the client's permissions.
+> Use every available worker slot for independent issues. Choose the available model and
+> reasoning effort for each assignment. Wait for every response and run an independent
+> combined test. Archive clean child sessions. Keep correcting and retesting failures.
+> Resolve technical obstacles yourself and ask me only about unresolved business behavior.
+> Verify staging before starting the next group. Respect the client's permissions.
 
 Check the session started and return its reference. If the host cannot open a separate
 client session, give the owner the client path and this start instruction. For create-only,

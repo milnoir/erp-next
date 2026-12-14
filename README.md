@@ -60,11 +60,12 @@ records the rules for future agents. The interview alone creates no GitHub resou
    later in the client project. One [coordinator](kit/docs/ORCHESTRATION.md) runs the approved
    milestone. Ask “what's next?” for a read-only view or “continue the plan” to resume.
 
-Each independent issue gets a separate session, up to three by default. Once all report
-back, a fresh tester checks the combined changes. Failures launch targeted correction
-sessions followed by a full retest. After two unsuccessful correction rounds by default,
-the coordinator stops for review. After a pass, the normal PR and staging rules apply.
-Verified staging releases the next group automatically while the coordinator is running.
+The coordinator fills every available slot with independent work and chooses a model and
+reasoning level for each task. A separate tester checks the combined changes. The coordinator
+archives clean sessions, sends failures back for correction and repeats the full test until
+it passes. Technical problems stay with the agents. You decide unresolved business rules.
+Access and deployment permissions still apply. Verified staging releases the next group
+automatically while the coordinator is running.
 
 Try the offline [example plan](docs/issue-plan.example.json) without a client or GitHub access.
 

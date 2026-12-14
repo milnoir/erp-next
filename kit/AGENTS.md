@@ -19,11 +19,16 @@ Archived notes and dated release reports are historical evidence, not standing i
 For development planning and work, follow [the orchestration rules](docs/ORCHESTRATION.md)
 and the task-followup skill. When the owner says “start work”, “continue the plan” or
 « on démarre », act as the single coordinator in this client repository. Run the session
-loop until the approved milestone ends, the owner pauses or work is blocked.
+loop throughout the approved milestone. Honor a pause and all access and deployment rules.
 
-- Launch one isolated session per independent issue concurrently. Wait for every report.
+- Use all available slots for independent issues and refill each as it opens. Select the
+  model and reasoning effort for each session by complexity. Wait for every report.
 - Launch a separate tester on the combined revision. Wait for its report. Send failures to
-  fresh correction sessions and retest the whole group with a fresh tester.
+  fresh correction sessions and retest the whole group with a fresh tester. Archive each
+  clean child session after independent verification. Preserve reports and failed sessions.
+- Resolve technical obstacles autonomously. Change approach and increase reasoning on
+  repeated failures. Keep working without a round limit. Ask the owner only for unresolved
+  business decisions within the approved scope. Continue independent work while waiting.
 - Only a passing group can proceed to integration. Require verified staging before refreshing
   the board and automatically launching the next eligible sessions.
 - If given a session ticket, perform only that assignment. Never delegate or run the

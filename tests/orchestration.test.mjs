@@ -30,6 +30,7 @@ test('rejects unsafe plans before GitHub calls', () => {
     [p => p.issues.pop(), /Uncovered/],
     [p => p.issues[0].tests = [], /tests/],
     [p => { p.milestones.push('v2'); p.issues[0].milestone = 'v2'; }, /later milestone/],
+    [p => p.issues[0].complexity = 'impossible', /complexity/],
     [p => p.maxAgents = 0, /maxAgents/]
   ]) {
     const plan = example();
@@ -142,6 +143,19 @@ function fixture(plan = example()) {
   const execute = (command, id) => run(command, plan, values, id, call);
   return { issues, cards, links, writes, fields, execute, call, milestones };
 }
+
+test('preview and live dispatch offer every independent issue without a default ceiling', () => {
+  const plan = example();
+  for (const id of ['A', 'B', 'C', 'D']) plan.issues.push({ ...plan.issues[0], id, title: id, writes: [id] });
+  const ids = ['STOCK', 'SEUIL', 'A', 'B', 'C', 'D'];
+  assert.deepEqual(preview(plan).waves[0].parallel, ids);
+  const f = fixture(plan);
+  assert.deepEqual(f.execute('setup').start.map(j => j.id), ids);
+  assert.match(f.issues[1].body, /Complexité estimée · simple/);
+  for (const id of ids) assert.equal(f.execute('claim', id).claimed.id, id);
+  assert.equal(f.execute('next').owned.length, ids.length);
+  assert.deepEqual(preview({ ...plan, maxAgents: 2 }).waves[0].parallel, ids.slice(0, 2));
+});
 
 test('sets up French issues, native blockers and cards once, even after partial failure', () => {
   const plan = example();

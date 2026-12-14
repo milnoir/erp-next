@@ -68,7 +68,10 @@ production access.
 2. Say “start work” or « on démarre » to launch one session per independent **Prêt** issue.
    A named issue limits scope. The coordinator assigns issues and keeps cards **En cours**
    through development, independent testing, fixes, retesting and review. It waits for each
-   set of reports before advancing. See the [session loop](ORCHESTRATION.md).
+   set of reports before advancing. It chooses models and reasoning effort, fills available
+   slots, archives verified sessions and handles technical recovery. Only an unanswered
+   business question needs the owner's judgment. Existing authorizations still apply.
+   See the [session loop](ORCHESTRATION.md).
 3. Branch by milestone: `feature/<n>-<slug>-<yyyymmdd>` from `develop`, or
    `hotfix/<n>-<slug>-<yyyymmdd>` from `main` for a production fix (then a port to
    `develop`). Update the affected docs in the same commit; the completing commit carries
