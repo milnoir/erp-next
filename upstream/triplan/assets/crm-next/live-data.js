@@ -10,7 +10,7 @@
   const payments = {paid:'Payé',unpaid:'En attente',refunded:'Remboursé',pending_validation:'Paiement à valider'};
   const roomLabels = {not_requested:'Non demandée',requested:'Demandée',confirmed:'Confirmée',unavailable:'Indisponible',cancelled:'Annulée'};
   const filterNames = {name:'full_name',trip:'short_title',payment:'paid',gender:'sex',reserved:'reservation_date',reservationTime:'reservation_time',room:'single_status'};
-  const filterKeys = new Set(['id','full_name','first_name','last_name','email','phone','age','sex','short_title','reservation_date','reservation_time','date','departure','single_status','status','paid','first_payment_method','paiment_method','real_payment_method','explicit_source','utm_source','last_ad','first_time','first_hike','client_note','sales_note','cancelation_reason','city','for','people','end_date','count','ca','voyage','organisation','activity_type','duration','requested_date']);
+  const filterKeys = new Set(['id','full_name','first_name','last_name','email','phone','age','sex','short_title','reservation_date','reservation_time','date','departure','single_status','status','paid','first_payment_method','paiment_method','real_payment_method','explicit_source','utm_source','first_time','first_hike','client_note','sales_note','cancelation_reason','city','for','people','end_date','count','ca','voyage','organisation','activity_type','duration','requested_date']);
   const sortKeys = new Set(['id','full_name','first_name','last_name','email','phone','date','reservation_date','utm_source','city','for','people','organisation','activity_type','duration','requested_date']);
   const text = value => value == null ? '' : String(value);
   const array = value => Array.isArray(value) ? value : [];

@@ -356,6 +356,8 @@ SHARED = {
     'assets/css/admin/destination-expo.css': 'vendor/destination-expo.css',
     'assets/argon/js/plugins/chartjs.min.js': 'vendor/chartjs.min.js',
     'assets/js/vendor/table-export/jszip-3.10.2.min.js': 'vendor/table-export/jszip-3.10.2.min.js',
+    # The ticket scanner's QR reader (#1284), loaded on first use where the browser has no BarcodeDetector.
+    'assets/js/vendor/jsqr/jsQR-1.4.0.js': 'vendor/jsqr.js',
     'assets/js/vendor/table-export/pdfmake-0.3.12.min.js': 'vendor/table-export/pdfmake-0.3.12.min.js',
     'assets/js/vendor/table-export/pdfmake-0.3.12-fonts.js': 'vendor/table-export/pdfmake-0.3.12-fonts.js',
     'node_modules/jquery/dist/jquery.min.js': 'vendor/jquery.js',

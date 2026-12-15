@@ -146,6 +146,8 @@
       if(stored){const ids=new Set(read('packets',[]));ids.add(id);write('packets',[...ids]);}
       return {...entry,stored,changes:diff(entry.seen,fresh)};
     }
+    /** A scanned ticket's traveller, their trip and its leaders (#1283); asked each time, never kept on the device. */
+    const ticket=(id,signal)=>api('field/billets/'+Number(id),{signal});
     function acknowledge(id){const entry=cachedPacket(id);if(entry){entry.seen=entry.packet;write('packet:'+Number(id),entry);}}
     function cached(id){const entry=cachedPacket(id);return entry?{...entry,stored:true,changes:diff(entry.seen,entry.packet)}:null;}
     /** Keeps a field entry on this device first; it is sent as soon as the network allows. */
@@ -316,7 +318,7 @@
     window.addEventListener('online',online);window.addEventListener('offline',offline);window.addEventListener('storage',storageEvent);document.addEventListener('visibilitychange',visible);
     const heartbeat=setInterval(()=>{if(snapshot().pending&&!flushing&&!timer)void flush();},30000);
     function destroy(){destroyed=true;clearTimeout(timer);clearInterval(heartbeat);listeners.clear();window.removeEventListener('online',online);window.removeEventListener('offline',offline);window.removeEventListener('storage',storageEvent);document.removeEventListener('visibilitychange',visible);}
-    return {state:snapshot,subscribe,trips,cachedTrips,packet,cached,acknowledge,record,recordAll,newId:()=>uuid(),pending,dismiss,attachReceipt,receipts,dropReceipt,flush,submit,destroy};
+    return {state:snapshot,subscribe,trips,cachedTrips,packet,ticket,cached,acknowledge,record,recordAll,newId:()=>uuid(),pending,dismiss,attachReceipt,receipts,dropReceipt,flush,submit,destroy};
   }
   window.TriplanFieldSync={create,diff,localIso};
 })();

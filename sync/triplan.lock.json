@@ -34,13 +34,13 @@
       "docs/CONTEXT.md": "1e0adcbba600097c8b4c15b2752b195ec6bea63ba071316618e5059537123365"
     },
     "kit/docs/TECHNICAL.md": {
-      "docs/TECHNICAL.md": "48dec6e113144af1bba7494be1217bad37ae5fd92fc58e4327f2ac041b762650"
+      "docs/TECHNICAL.md": "c147bf8a9ec7825ce1f7addbb9fe04f2428cc96b478bd689416f3a2383703997"
     },
     "kit/docs/ACTIVE_SESSION.md": {
-      "docs/ACTIVE_SESSION.md": "7dc70403a6038d471e3533f4d2351483078e2abc9ea67742523ccccae51531c7"
+      "docs/ACTIVE_SESSION.md": "ce4b14cbf271ca48070d1fe0e22be304940ea8d940e33594f1799bd64ea70160"
     },
     "kit/docs/DEVELOPMENT-WORKFLOW.md": {
-      "docs/DEVELOPMENT-WORKFLOW.md": "a5cfb67087b92f7811b573c59fc2cbeefe0e35f3f0449dd0e3bf4b1411044c31"
+      "docs/DEVELOPMENT-WORKFLOW.md": "c1df242354f16c7c0d09ae20f577bbec21eb90cfb386d247d74143c3d6f6d23a"
     },
     "kit/docs/PROJECT-MANAGEMENT.md": {
       "docs/PROJECT-MANAGEMENT.md": "e8a006efcceb03db4e145a03b0aace7a29c6e0a89cc09896d8991385b8368ead"
@@ -53,7 +53,7 @@
     },
     "kit/docs/WORKING-TOGETHER.md": {
       "AGENTS.md": "4d2850aad6d70d8e2f21a5ce525f93912c0a9d71e6de15cd351296107c3ac347",
-      "docs/DEVELOPMENT-WORKFLOW.md": "a5cfb67087b92f7811b573c59fc2cbeefe0e35f3f0449dd0e3bf4b1411044c31",
+      "docs/DEVELOPMENT-WORKFLOW.md": "c1df242354f16c7c0d09ae20f577bbec21eb90cfb386d247d74143c3d6f6d23a",
       "docs/CLAUDE-OWNER-ASSISTANT.md": "b996f03156f4f8225b3435784deb45f581df65697c88ffcf41bed9bfb92d0f20"
     },
     "kit/docs/promotion-checklist.md": {
@@ -172,8 +172,8 @@
   ],
   "repository": "milnoir/triplan-crm",
   "branch": "develop",
-  "commit": "87f2f8ed39ac7613c1eba683e46a8d18f3e4267c",
-  "syncedAt": "2026-12-15T10:20:48.876Z",
+  "commit": "c1efb429ed41fceb30e550b4e705459af57124e5",
+  "syncedAt": "2026-12-15T12:50:47.949Z",
   "mirror": {
     ".agents/skills/triplan-caveman/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     ".agents/skills/triplan-caveman/LICENSE-MIT": "5eb826cd03151bcc7cce3f80d40e87733237fedfc6c36d6908aca5fd650a0bdb",
@@ -333,7 +333,7 @@
     "assets/crm-next/booking-form-builder.js": "c7f915cb1dcdbfa48abc763f1941f74772c24afcbdddcf1dab292f22bc995d26",
     "assets/crm-next/booking-forms-page.js": "a37e4de500ba66f2bb893978c465bd8841c92955f48910793f898627dc8c3ec6",
     "assets/crm-next/booking-forms.css": "a05140e26b771ea4187fa4600a4dff56014135707672e86ae2df7369a3065533",
-    "assets/crm-next/bundle-manifest.json": "fd2da9acdd347910cb693495e9e6320ffe86d1e1bf802fe8c8c972d67f5bb404",
+    "assets/crm-next/bundle-manifest.json": "83401c392cd99644b1abef6ff53e0a25f1eb338e1fe4e319ea322382d1db1a06",
     "assets/crm-next/calendar-data.js": "bbea326113ae177ccac20780552c71e57d150e1b6a5c6848ba575d05299c6474",
     "assets/crm-next/calendar-host.js": "a7a40cc848fc50ea8b5e2111dab028be5dbc04a7ff8c7144d0357545078c45c7",
     "assets/crm-next/calendar-page.css": "64b24cdf13e3d8c92110a1d21f88eaf47aa411a2bd9207cf6abf2dee08b1e9dc",
@@ -354,7 +354,7 @@
     "assets/crm-next/confirmation.css": "4124e0269a351b85525954ce3b8e44fececa4c558e4f557e0d5a31b2843cc1b9",
     "assets/crm-next/confirmation.js": "a827b39a3eac9c0f866dc46f255712c6eb39ed579eb2ec68f2d067a7b288005c",
     "assets/crm-next/contact-channels.css": "fe7690f33763167742b08307999f7c8cc77dbe066070b4975d21ee12e60f2b5f",
-    "assets/crm-next/contact-channels.js": "bdcf5af941475314ea963012b9d4961dfa5aca9df81c9c36dbabc6cd18e1bbdd",
+    "assets/crm-next/contact-channels.js": "b6bfbcaffc0ad40849104e13352f79ef5c86c5d2e21b056d69a8585453dc21c8",
     "assets/crm-next/contact-consent.js": "3ff38d7d8500701f4a366f32f54e364d44c0447d4621a9449e6851ca223f9b69",
     "assets/crm-next/contact-data.js": "054ff9735cc4926e9b56dd3aef9004d94613d942ff98c5c844b23771444d9e04",
     "assets/crm-next/contact-duplicates.js": "4983d08cf0bf93cd48949f52fc49100beda9367cca8bd3d8028547bc79a00d41",
@@ -423,9 +423,9 @@
     "assets/crm-next/evaluations-page.js": "87d761ae024a44793e8641fd4ffad9c4a48d4ee3520bf97cb9ff70942a29838f",
     "assets/crm-next/evaluations.css": "fb6711101c0482607f0d6c54dc6033122b0f763de58045351b4109e76af0a0b6",
     "assets/crm-next/evaluations.js": "cea715250e5b2d44318d880cadcfc31ebce59c2cabde4eda2e9ce8f4b537e268",
-    "assets/crm-next/field-app.css": "a7e17c7d542fac16539b8c5d6e0f7ae028d92658cf4933e687f3832d1c6791e0",
-    "assets/crm-next/field-app.js": "0102d2ceb860fb6879ba5e6da8f1ef7fd3b91aa65f10faf90195319a031aa90f",
-    "assets/crm-next/field-sync.js": "c43ff20ef6879faa1c2f1a627bae93c460884dc3aa8e276a7d73f61b53e2f70b",
+    "assets/crm-next/field-app.css": "162992a5167d5f8fc7973364065aee58f4843105dcd805f876bd43730c4b065d",
+    "assets/crm-next/field-app.js": "e5ddcd5ec50fffded1a73a21b1f53a5de3b9cd490b9bca1b6d4a47adb61a56fc",
+    "assets/crm-next/field-sync.js": "39055acf44bb0f944fb8cb508db840178db8d1195c00de9b8609f9fce3b4e5e9",
     "assets/crm-next/field-team-data.js": "7c765611d6c3b25bc9a6a843520068530cfdc9a67aca63fbca7dc0497ade212d",
     "assets/crm-next/format.js": "ff0d2d3daa60ae8caf629e74fe73d9b17c1480e9894cbcebd5292465246d8270",
     "assets/crm-next/ga4-loader-page.js": "fd6b3891ec8e31eafae170dbb3ce8710efa63c6029582f388153300b4af91255",
@@ -458,7 +458,7 @@
     "assets/crm-next/legacy-names.js": "36ddaaccf7cf30f5a3418e50120cabeb89b6f28af1554f1ad35ff8375d793e06",
     "assets/crm-next/lifecycles-page.js": "fbca0951864541a6085cf78c1926fdadc17938550678820e1ddeef6b9bc759ba",
     "assets/crm-next/lifecycles.css": "512310210b59bd0827052d260fba155a353b6e4e32f0e5e25225e73692b1c91f",
-    "assets/crm-next/live-data.js": "967f2481bf849aef45fd71769facecc0ef3a6175915f069170be00fcffc80355",
+    "assets/crm-next/live-data.js": "6288b942d1e534586498a336ce38dfa8b4a06fbf8b6364a459c9082a39d4964d",
     "assets/crm-next/live-rich-editor.js": "c1a227badf12e21eab3d7b0fe3c8c4480b95aceab25a286c95561d123cfa1f5f",
     "assets/crm-next/loyalty-data.js": "aa45239504a66413f3d1dd8d435bb19d87b38aa607c02e51bf29016860d837d4",
     "assets/crm-next/loyalty-page.css": "3adfbdf0f054bcd501b7d79d0945a4092d4725958907c70ba654aa6e59f9ccee",
@@ -568,6 +568,7 @@
     "assets/crm-next/vendor/export-worker.js": "6d509f20f52fd2d922f6c44a87c9a5d94b95ff5727999e5af2ba946fc9a8d0e5",
     "assets/crm-next/vendor/export.js": "c5ea6892e7976fb6801006874f9e9a9e0dda41ccced04d15123ef24e1fb42651",
     "assets/crm-next/vendor/jquery.js": "ff1523fb7389539c84c65aba19260648793bb4f5e29329d2ee8804bc37a3fe6e",
+    "assets/crm-next/vendor/jsqr.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859",
     "assets/crm-next/vendor/mention-cards.js": "101ebb14ed4e9fdf0cc31fdf261e8858d3ec1c05f7247a7c56943f66840b77f7",
     "assets/crm-next/vendor/moment.js": "845c524969edd5b3af9aa6d8718d29fe92e8dbe25b955214a8e064a05a9a5027",
     "assets/crm-next/vendor/motion.js": "3f5ebaba006445cf7bf1db1d59456b609085806d0f84b3ae84b39f22a94217ce",
@@ -605,17 +606,17 @@
     "assets/crm-next/workspace-actions.js": "b628a3fdfd11690044d097479b3e9134d0d9a5294c4c6586f20de0a2a995f240",
     "assets/crm-next/workspace-host.js": "bcf917c76388a6273959fc7942bb022d64d2d0c4962e0002159168a7be0dcf05",
     "assets/crm-next/workspace-preferences.js": "c31a36e01089821c86c7fd70bf811b46d01204c291dbf27e50ba17f9d2767749",
-    "assets/crm-next/workspace.js": "981d1e3736a3fe0e792be88996ced30970a916d3af788377d6f63ca012990119",
+    "assets/crm-next/workspace.js": "3babf74a2ece9731d435bf4089b549b7e960d619df9bbea4d1bf773b6902d863",
     "assets/data/menu-icons.json": "6c301888ed0b4715293d8a54c13984bd7c4d8e91ef301235876d521507a218b2",
-    "docs/ACTIVE_SESSION.md": "7dc70403a6038d471e3533f4d2351483078e2abc9ea67742523ccccae51531c7",
+    "docs/ACTIVE_SESSION.md": "ce4b14cbf271ca48070d1fe0e22be304940ea8d940e33594f1799bd64ea70160",
     "docs/CLAUDE-OWNER-ASSISTANT.md": "b996f03156f4f8225b3435784deb45f581df65697c88ffcf41bed9bfb92d0f20",
     "docs/CONTEXT.md": "1e0adcbba600097c8b4c15b2752b195ec6bea63ba071316618e5059537123365",
     "docs/DESIGN-CRM.md": "ee108692969fd929844a3a47c83cdb15971d275c359b5014d5ec9e31785aa30b",
-    "docs/DEVELOPMENT-WORKFLOW.md": "a5cfb67087b92f7811b573c59fc2cbeefe0e35f3f0449dd0e3bf4b1411044c31",
+    "docs/DEVELOPMENT-WORKFLOW.md": "c1df242354f16c7c0d09ae20f577bbec21eb90cfb386d247d74143c3d6f6d23a",
     "docs/NEW-MACHINE.md": "3b26fdd2315231bf9de44b4d079c826fe8b07885946c1af88c3f00a1ee43a873",
     "docs/PROJECT-MANAGEMENT.md": "e8a006efcceb03db4e145a03b0aace7a29c6e0a89cc09896d8991385b8368ead",
     "docs/SKILLS.md": "36e9a67f5eb494f054f0136f163e3ff22dfe53674c7a887d11df208ecbf82201",
-    "docs/TECHNICAL.md": "48dec6e113144af1bba7494be1217bad37ae5fd92fc58e4327f2ac041b762650",
+    "docs/TECHNICAL.md": "c147bf8a9ec7825ce1f7addbb9fe04f2428cc96b478bd689416f3a2383703997",
     "docs/crm-next-core.md": "e99350eee4a2b362ea51f444c51db49444642cc5358142602c908daabb5e55eb",
     "docs/crm-next-protocol.md": "f6f44f4ffa8ff7b9d31941ab65d0c6f361f865e18d775dcdd1f5eba783f639e6",
     "docs/crm-ui-evolution/RULES.md": "4feb4cc062e72d095fad88bca04b7459cb656dd9f9a813e454249296fe04b1c6",
@@ -703,8 +704,8 @@
     "includes/CrmNextApp/Tasks.php": "fc0a124a806507a7cde5babaee50585a9d4b3d9da7eb9fad7b13c821f6211416",
     "includes/CrmNextApp/Users.php": "9290fd2d0452ab81d3e1b6d1a44da80a549cb06415b641673130a7908b150034",
     "jest.config.js": "3ea34b761d8aa3f243d47f5881ade20dea5fd7154e091725a165854c55422144",
-    "phpunit.xml": "c8273f38b0a9ca9957312d26c49dad4d41f72768ca03861f372217708c0f23ec",
-    "scripts/build-crm-next.py": "e4ce0e003a4418e5ad01d6da91b23cd360f779b7b088352dbcc6c419b2b41c7b",
+    "phpunit.xml": "bc80fa09b775b03e68619cb22cc46a551d5198edbef06a3dbd2cba7dc1d90bec",
+    "scripts/build-crm-next.py": "2492ae6aad6d1a3d7fe9014bcc0a41377c9af4c5b3bd98f46a04d689c6ee8f4a",
     "scripts/check-crm-next-php.js": "407c6a57265e9aee6fa9d9624773ce671c2ef761f4bc7da0f4a11e266a04ac8b",
     "scripts/check-shared-files.sh": "1fb621983dd26c5fcc4432e05458a38d186958c97ee85dc160fbc13dbba583ca",
     "scripts/crm_next_activity_fixtures.py": "2b5e122ed8b29e74b9040a88f671de4af29b7fb1da2e3c326aec3ea6a79b5d3d",
@@ -756,7 +757,7 @@
     "scripts/lib/server-env.sh": "91dcf42ad2b2b9b09a5c93bd57ae79324eb3d6fb349f64b81c189a56fae82e76",
     "scripts/preview-crm-next.py": "f6c6c59862d7379ef344aea13e0c819113d4abaa76d5539280655695c094a2c9",
     "scripts/requirements-skills.txt": "9181ffb4785c1eaa4b311b5c7a7b95d1683555335611a035fa537c850d4ab5d2",
-    "scripts/server-test.sh": "ed9d532579c6619aa9aeb593323567efb6b473904da08a8e1bfd083a1a5d15c4",
+    "scripts/server-test.sh": "f19cfa43106f21386c6801e70354c5316811f19613a965452e22ce030491bae5",
     "scripts/validate-project-skills.py": "aa2cff778b058a38253bdff2df94128b01f357f13fddd11f0eee23fd7d3499b7",
     "tests/browser/crm-next-golden/README.md": "e45758f2936173159f075e474f360acdba0828e0bfde9a0123d590aa47b9e334",
     "tests/browser/crm-next-golden/capture.py": "942771800ac09c6cf1c3ffb2baa1c3f5012a85af9aa11dec958a877e6fb6fa57",
@@ -809,7 +810,7 @@
     "tests/jest/crm-next-commerce-product.test.js": "136dcb018bbed333b760797845e741558c12e3661a106c3c579443f50db89fd7",
     "tests/jest/crm-next-commerce.test.js": "e6846e5ba97f908bd587c5fb69da02e6527e01393e6ce1459275238b81c2551d",
     "tests/jest/crm-next-confirmation.test.js": "26c4430aa4c475354e4b8d91953f2bb5bc266aaea56bdf26b9b28819c91af77c",
-    "tests/jest/crm-next-contact-channels.test.js": "0136c8e1d73caeee915668660070aeb240ebe49929cbb5bd3e6da69e434d0e06",
+    "tests/jest/crm-next-contact-channels.test.js": "ef6b21a74b813b9a5978cb2ded3bc7e73bb2152b45a474e0df100f1a36a80753",
     "tests/jest/crm-next-contact-consent.test.js": "9bbfede8c5f13b499b36e12bffd0a2e8b7b18ed9abff98428d47a768b76eaa86",
     "tests/jest/crm-next-contact-duplicates.test.js": "f3a8b1ee3c3cfc9c3a1c646a48e6be414150838494a6a6f63b7da406594a6ec7",
     "tests/jest/crm-next-contact-identities.test.js": "7012a165e7595010b099da45e3c7c8032820481917af8a37934fb0e060c4b9f8",
@@ -861,6 +862,7 @@
     "tests/jest/crm-next-evaluations.test.js": "c1f756b985212f3e114b35856022b1585f731807325bdd3f7d97ff2db3394e3a",
     "tests/jest/crm-next-field-app.test.js": "782d82179beabcf0f7e87c36f6b2acba17e59672e14b048158f058d9115359c5",
     "tests/jest/crm-next-field-team.test.js": "1ed27f487a4a4f00ec971512c17bd1d86947e4c2cf80c1134ab2db76b88d41fa",
+    "tests/jest/crm-next-field-tickets.test.js": "579cd6fb7bae9badb714479efd3b87419851afd9f86f8788a7930689a15f0e74",
     "tests/jest/crm-next-format.test.js": "3f2e3b29551732d337cf33c9c23612ce907e1770154520806f08365288d74f46",
     "tests/jest/crm-next-generic-app.test.js": "e54c992aeaa10a6fad3fc0bce876b4a7565f8d5780b87d073aa7b02f2c5e04b1",
     "tests/jest/crm-next-holidays.test.js": "054ca5968b5d7c93c24e8d996ed6e21ab827e2c8d3d6995c853b3cb4682111a1",
@@ -931,7 +933,7 @@
     "tests/jest/crm-next-wishlist-page.test.js": "d4bb87e7e9cfff82f54531d8203eb6293c280442a6e7224df90bf8745dc2216c",
     "tests/jest/crm-next-workspace-actions.test.js": "4b482ee3624e9cf8bb1888416822e1999fb40fba0930d1bc04c447148f6a36de",
     "tests/jest/crm-next-workspace-preferences.test.js": "8bd61f09c9c151a66bd755e786a574a90e8ca921901319534b12107d431d74c9",
-    "tests/jest/crm-next-workspace.test.js": "91413dc77893055bff1543192e8073b0054d58774343926db08f6d17f79a258f",
+    "tests/jest/crm-next-workspace.test.js": "3003061e91cc413573616a790b78ff03567f56658bc387efc7d4335ccec31fad",
     "tests/jest/fixtures/creation-panels.json": "e7316a80d90845bf725818cbc6cb5edc7ac2173146b8a2f8dace59723f24a421",
     "tests/jest/fixtures/crm-next-php-class-baseline.json": "0070c3dd7288444bd984d27bc839ccbca481e3cabe4b652e10c18ae133a9efbf",
     "tests/jest/fixtures/install-crm-alerts.js": "b6d2db4fe4f2ac4f3e99d611db2a385f7dd2001f0b1bfb6851361024b822d6ad",

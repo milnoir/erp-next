@@ -74,7 +74,8 @@ result is posted as its commit status `server-tests`, which a pull request shows
 - `bash scripts/server-test.sh --queue` shows the queue on the host: the run being tested and
   its step, the runs waiting in order with their wait, runs of older copies of the script, and
   the results of the last 24 hours with the median wait. `--watch` refreshes it every 15 seconds
-  until Ctrl-C.
+  until Ctrl-C, and `--json` prints the same data as JSON for tools, such as the queue monitor
+  desktop app.
 - Before merging any PR (to `develop` or `main`, hotfixes and ports included), run it on the
   PR's head commit and merge only on `success`; run it again after new commits. When every
   file the commit changes (compared with `develop` or `main`, whichever is closer) is

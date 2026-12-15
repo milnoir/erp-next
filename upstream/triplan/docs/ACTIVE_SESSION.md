@@ -1,3 +1,28 @@
+# Composer security advisories — 2026-12-15
+
+- `composer audit` on `develop` reported 9 advisories (PhpSpreadsheet 5.9.0, Guzzle 8.0.1 via `google/auth`).
+  Branch `fix/composer-audit-20261215`: lock-only update to PhpSpreadsheet 5.10.0 and Guzzle 8.6.4 (with
+  psr7 3.6.1, promises 3.2.0, deprecation-contracts v3.8.1); audit now clean. See the
+  [release note](releases/2026-12-15-composer-audit.md). `main` still locks the vulnerable versions (hotfix needed).
+
+# Ticket PDF with QR code and field app scanning (v2) — #1280 — 2026-12-15
+
+- Owner request: every successful payment email carries a PDF ticket per traveller; its QR code holds the lead id
+  (`/CRM/terrain/?billet=<lead>`) and opens the field app, which marks the traveller present for their own trip
+  leader or says which trip and leader they are with; a scanner button on Présences. Parts #1281 (PDF), #1282
+  (email), #1283 (link in the field app), #1284 (scanner button). Staging only.
+- Mockup validated by the owner on 15 December 2026, with the proposed rules (family: one page per traveller;
+  every successful payment; group trips only; the booking's money block). Libraries chosen by the owner: dompdf and
+  chillerlan/php-qrcode on the server, the browser's reader with a jsQR fallback in the field app.
+- #1281 done on `feature/1281-ticket-pdf-20261215`: `TicketData`, `TicketPdf`, brand `.ttf` fonts; see
+  [TICKETS.md](TICKETS.md).
+- #1282 on `feature/1282-ticket-email-20261215`: the group-trip payment email carries the ticket, built at each
+  send (`TicketAttachment`).
+- #1283 on `feature/1283-ticket-link-20261215`: `?billet=` in the field app, `GET /field/billets/{id}`, plain page
+  before sign-in; shared-context PR #30 (stacked on #29).
+- #1284 on `feature/1284-ticket-scanner-20261215`: scanner button on Présences, camera in the page,
+  `BarcodeDetector` with jsQR 1.4.0 vendored as fallback.
+
 # Lead tables: « Dernière pub cliquée » column — #1276 — 2026-12-15
 
 - Issue #1276 (`v1`), asked in chat as a hotfix: `hotfix/1276-lead-table-last-ad-20261215` from `main`, then
@@ -306,8 +331,12 @@
 - DMARC reports (owner's choice B, 2026-12-14): received by Amazon SES at `rua@dmarc.triplan.ma`, handed over by the
   SNS intake, stored in `wp_triplan_dmarc_records` and listed per sender on the same page (branch
   `feature/972-dmarc-reports-20261214`).
-- DNS plan in [EMAIL-DNS.md](EMAIL-DNS.md): nothing applied; every record waits for the owner's approval. Waiting on the
-  owner: sub-domain names, AWS account, SES identities (with `dmarc.triplan.ma`) and receipt rule, Google Postmaster Tools.
+- Applied 2026-12-15 with the owner (branch `docs/972-ses-dns-setup-20261215`): AWS account, SES identities
+  `notifications`, `news` and `dmarc.triplan.ma` verified, 14 DNS records, DMARC step 1 (`p=none`, reports to the CRM),
+  receipt rule, Brevo records removed (`mail._domainkey` kept until the reports clear it), staging SMTP user limited to
+  `@triplan.ma` and Amazon's simulator. Events reach staging. See [EMAIL-DNS.md](EMAIL-DNS.md). SES production access
+  granted the same day. Third sub-domain `business.triplan.ma` (B2B marketing) verified the same day; its CRM
+  sender is #1311. Waiting on the owner: records 6–7 (deferred), Google Postmaster Tools.
 
 # Edition placement (v2) — #1166 — 2026-12-11
 

@@ -105,7 +105,7 @@
       text('first_payment_method','Méthode de paiement',{width:'180px',filterConfig:{type:'multi-select',options:methodOptions(false)},render:methodLabel}),
       text('real_payment_method','Méthode de paiement réelle',{width:'190px',filterConfig:{type:'multi-select',options:methodOptions(true)},render:methodLabel}),
       text('explicit_source','Source explicite',{width:'180px'}),text('utm_source','UTM Source',{width:'150px',filterConfig:provider?catalog('utm'):{type:'text-multi'}}),
-      text('last_ad','Dernière pub cliquée',{width:'220px',render:(value,type)=>type==='display'&&value?`<span title="${esc(value)}">${esc(value)}</span>`:value||''}),
+      text('last_ad','Dernière pub cliquée',{width:'220px',filterable:false,render:(value,type)=>type==='display'&&value?`<span title="${esc(value)}">${esc(value)}</span>`:value||''}),
       text('first_time','Première fois',{width:'125px',filterConfig:yesNo,render:value=>({yes:'Oui',no:'Non'}[value]||'—')}),text('first_hike','Première randonnée',{width:'150px',filterConfig:yesNo,render:value=>({yes:'Oui',no:'Non'}[value]||'—')}),
       multiline('client_note','Note client',{filterConfig:{type:'has-value',checkboxLabel:'Avec une note client'}}),multiline('sales_note','Note commerciale',{filterConfig:{type:'has-value',checkboxLabel:'Avec une note commerciale'}}),
       text('cancelation_reason','Raison d’annulation',{width:'200px',filterConfig:window.TriplanNextConfig?.cancelationReasons?pick(window.TriplanNextConfig.cancelationReasons):{type:'text-multi'}}),

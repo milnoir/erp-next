@@ -68,7 +68,9 @@
       const link=host.querySelector('[data-contact-link]');if(link)link.disabled=linkLocked();
       const cancel=host.querySelector('[data-contact-cancel]');if(cancel){cancel.disabled=loading||working||session?.busy;cancel.hidden=!editing;}
       const edit=host.querySelector('[data-contact-edit]'),label=editLabel();
-      edit.setAttribute('aria-pressed',String(editing));edit.setAttribute('aria-label',label);edit.innerHTML=icon(editing?'check':'pen');edit.title=label;
+      // Redraw the icon only when it changes. A field's change event fires on the mousedown that moves focus to ✓ and
+      // runs this function: a new icon would detach the pressed node, and the browser would then drop the click (#1300).
+      const glyph=editing?'check':'pen';edit.setAttribute('aria-pressed',String(editing));edit.setAttribute('aria-label',label);if(!edit.querySelector(':scope > .fa-'+glyph))edit.innerHTML=icon(glyph);edit.title=label;
       const save=host.querySelector('[data-contact-save]');if(save)save.disabled=locked()||!session?.dirty();
       if(body.children.length)window.PrototypeControls?.enhance?.(body);
     }

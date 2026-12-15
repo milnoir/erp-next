@@ -9,6 +9,9 @@
         <!-- Field module + all new code: must stay green (strict CI job). -->
         <testsuite name="field">
             <file>tests/phpunit/Services/AssignmentsTest.php</file>
+            <file>tests/phpunit/Services/TicketPdfTest.php</file>
+            <file>tests/phpunit/Services/TicketAttachmentTest.php</file>
+            <file>tests/phpunit/Services/TicketLookupTest.php</file>
             <file>tests/phpunit/Services/ActivityLeadBookingTest.php</file>
             <file>tests/phpunit/Services/ProductOrderLinesTest.php</file>
             <file>tests/phpunit/Services/DestinationPriceSummaryTest.php</file>

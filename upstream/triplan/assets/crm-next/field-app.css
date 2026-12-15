@@ -274,6 +274,29 @@ html.field-mode .field-body { touch-action:pan-y; }
 /* The organiser's call button (2026-12-08) sits above the bill button, smaller and light so the bill stays first. */
 .field-fab-call { bottom:calc(150px + env(safe-area-inset-bottom)); right:calc(max(12px,calc((100% - 420px) / 2)) + 4px); width:48px; height:48px; background:var(--surface); color:var(--nav); border:1px solid var(--border); font-size:18px; text-decoration:none; }
 .field-fab:active { transform:scale(.95); }
+.field-fab-scan { bottom:calc(150px + env(safe-area-inset-bottom)); background:var(--accent-ink); }
+/* Ticket scanner (#1284): on Présences, right above the expenses button; the organiser's call moves up a step. */
+.field-app.has-scanner .field-fab-call { bottom:calc(218px + env(safe-area-inset-bottom)); }
+html.field-mode .field-app.has-scanner { padding-bottom:calc(220px + env(safe-area-inset-bottom)); }
+html.field-mode .field-app.has-scanner.has-organiser { padding-bottom:calc(278px + env(safe-area-inset-bottom)); }
+.field-scanner { position:fixed; inset:0; z-index:60; overflow:hidden; background:#111821; color:#fff; }
+.field-scanner[hidden] { display:none; }
+.field-scanner-video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.field-scanner-frame { position:absolute; left:50%; top:44%; width:min(64vw,260px); aspect-ratio:1; transform:translate(-50%,-50%); border-radius:18px; box-shadow:0 0 0 100vmax #0b223980; }
+.field-scanner-frame i { position:absolute; width:34px; height:34px; border:4px solid #1bbaca; }
+.field-scanner-frame i:nth-child(1) { left:-2px; top:-2px; border-right:0; border-bottom:0; border-top-left-radius:16px; }
+.field-scanner-frame i:nth-child(2) { right:-2px; top:-2px; border-left:0; border-bottom:0; border-top-right-radius:16px; }
+.field-scanner-frame i:nth-child(3) { left:-2px; bottom:-2px; border-right:0; border-top:0; border-bottom-left-radius:16px; }
+.field-scanner-frame i:nth-child(4) { right:-2px; bottom:-2px; border-left:0; border-top:0; border-bottom-right-radius:16px; }
+.field-scanner-title { position:absolute; left:16px; right:16px; top:calc(16px + env(safe-area-inset-top)); margin:0; font-size:17px; font-weight:600; text-shadow:0 1px 2px #0008; }
+.field-scanner-hint { position:absolute; left:20px; right:20px; top:calc(44% + min(32vw,130px) + 20px); margin:0; text-align:center; font-size:15px; line-height:1.45; text-shadow:0 1px 2px #0008; }
+.field-scanner-close { position:absolute; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%); min-height:44px; padding:0 26px; border:0; border-radius:999px; background:#ffffff2e; color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+.field-scanner-close:hover { background:#ffffff40; }
+.field-scanner-close:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+/* The toast says who was just pointed, over the camera, with « Annuler ». */
+.field-app.is-scanning .field-toast { z-index:61; }
+@keyframes field-scanner-in { from { opacity:0; } }
+html[data-input="pointer"] .field-scanner:not([hidden]) { animation:field-scanner-in 180ms var(--ease); }
 .field-fab:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .field-close-trip[hidden] { display:none; }
 .field-close-trip { color:var(--text); }
@@ -391,7 +414,9 @@ html[data-theme="dark"] .field-person-tag.is-male i { color:#85baff; }
 @media (prefers-reduced-motion:reduce) {
   .field-tab,.field-fab,.field-segment button,.field-tab-indicator,.field-place-indicator,.field-presence-line,.field-toast,.field-toast.is-open,.field-expense-kind,.field-place-buttons button { transition:none; }
   .field-fab:active { transform:none; }
+  .field-scanner:not([hidden]) { animation:none!important; }
   .field-toast-timer .field-toast-ring { animation:none; }
 }
+html.reduce-motion .field-scanner:not([hidden]) { animation:none!important; }
 html.reduce-motion :is(.field-tab,.field-fab,.field-segment button,.field-check,.field-tab-indicator,.field-place-indicator,.field-presence-line,.field-toast,.field-expense-kind,.field-place-buttons button) { transition:none; }
 html.reduce-motion .field-toast-timer .field-toast-ring { animation:none; }

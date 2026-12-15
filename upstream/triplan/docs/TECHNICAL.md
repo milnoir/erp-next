@@ -84,6 +84,8 @@ rather than assuming a fixed table count or an application-wide no-SQL rule.
 - Native commerce: [native-commerce.md](native-commerce.md). Public catalog/cart need
   the root flag, their respective rollout flags and completed migration readiness.
   Missing WooCommerce can activate registration fallback, not bypass those public gates.
+- Ticket PDF with QR code (v2, #1280): [TICKETS.md](TICKETS.md) (`includes/Services/Tickets/`, dompdf and
+  php-qrcode from Composer).
 - Field capture: [field-module.md](field-module.md). Events are append-only and idempotent;
   corrections use annulment/void. Money is server-computed and edition access is scoped.
 - APIs: [api.md](api.md). Preserve separate field REST, office REST and existing AJAX contracts.
@@ -104,6 +106,8 @@ rather than assuming a fixed table count or an application-wide no-SQL rule.
 - WhatsApp Cloud API in Meta (numbers, apps, system users, webhook fields), where each key lives and how to renew a
   token: [WHATSAPP-CLOUD-API.md](WHATSAPP-CLOUD-API.md); helpers `scripts/whatsapp-token-check.sh` (read-only) and
   `scripts/staging-whatsapp-key.sh` (hidden prompt, until #666).
+- Amazon SES and the email DNS (identities, records, staging limits): [EMAIL-DNS.md](EMAIL-DNS.md); the staging SMTP
+  credentials are saved with `scripts/staging-email-key.sh` (hidden prompt).
 
 ## UI source of truth
 
@@ -511,7 +515,8 @@ On staging, the GA4 loader and the Meta campaign loader open in CRM Next over th
 `Lead::build_table_item`) from the lead's `lead_last_ad_*` fields: platform · campaign · ad. It
 names Meta ids with `MetaAdNames::names($ids, false)` (saved names and synced spend, never a Meta
 request), leaves out an ad not named yet and keeps an unnamed campaign's id; test `LeadLastAdTest`.
-Its text filter uses the generic row match. The tables' saved-column keys moved to
+It has no filter (the generic row match would build all ~18,600 group-trip leads), and an unfilled
+Meta placeholder (`{{campaign.id}}`) counts as empty. The tables' saved-column keys moved to
 `groupTripLeadsColsV6` / `teambuildingLeadsColsV4` (`migrateColumnPrefs` adds the column).
 `CampaignDestinations` (2026-12-14, #1238) reads the destination a campaign advertises from
 its name for the cost per lead's « Par campagne » table (`AdSpendStore::getCpl`), shown on the

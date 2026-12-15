@@ -76,6 +76,20 @@ test('a record re-render keeps the open editor and its buttons until its channel
   session.cancel();controller.sync(record);
   expect(host.querySelector('[data-contact-add=emails]')).not.toBe(add);expect(host.querySelector('[data-channel-id=p2] [data-channel-field=label]').value).toBe('Travail');
 });
+test.each([
+  ['a phone','[data-channel-id=p1] [data-channel-field=number]','622222222'],
+  ['an e-mail','[data-channel-id=e1] [data-channel-field=email]','b@example.test'],
+])('typing %s then pressing ✓ once saves the contact (#1300)',async(_kind,selector,value)=>{
+  mount();click('[data-contact-edit]');input(selector,value);
+  const pressed=host.querySelector('[data-contact-edit] i');
+  // The mousedown on the icon moves focus: the field fires change, then the record re-renders around the card.
+  input(selector,value,'change');controller.sync(record);
+  // A browser sends the click only if the pressed node is still in the document at mouseup.
+  expect(pressed.isConnected).toBe(true);pressed.click();await flush();
+  expect(session.saveFields).toHaveBeenCalledTimes(1);
+  expect(host.querySelector('[data-contact-edit]').getAttribute('aria-pressed')).toBe('false');
+  expect(host.querySelector('[data-contact-edit] .fa-pen')).not.toBeNull();
+});
 test('the application locks the card (options.readOnly, a trashed contact)',()=>{
   let trashed=true;options.readOnly=()=>trashed;mount();
   expect(host.querySelector('[data-contact-edit]').disabled).toBe(true);

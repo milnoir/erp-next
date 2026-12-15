@@ -6,7 +6,7 @@
 # wait their turn in a first-come, first-served queue on the host.
 #
 #   bash scripts/server-test.sh [<commit-ish>] [--no-status] [--full]
-#   bash scripts/server-test.sh --queue | --watch
+#   bash scripts/server-test.sh --queue | --watch | --json
 #
 # Tests the committed tree of <commit-ish> (default HEAD), never uncommitted edits.
 # When the commit is on GitHub, the result is posted as its commit status
@@ -17,7 +17,8 @@
 # The run lives on the host: rerunning for the same commit follows the queued or
 # running test, or reuses a pass from the last 24 hours, instead of queuing again.
 # --queue shows the host's queue: the run being tested and its step, the runs waiting
-# in order, and the results of the last 24 hours. --watch refreshes it every 15 s.
+# in order, and the results of the last 24 hours. --watch refreshes it every 15 s;
+# --json prints the same data as JSON, for tools such as the queue monitor app.
 # Policy: docs/DEVELOPMENT-WORKFLOW.md « Tests ».
 set -euo pipefail
 
@@ -31,7 +32,8 @@ for arg in "$@"; do
     --full) full=1 ;;
     --queue) view=${view:-queue} ;;
     --watch) view=watch ;;
-    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --json) view=json ;;
+    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) ref=$arg ;;
   esac
 done
@@ -40,40 +42,38 @@ cd "$(git rev-parse --show-toplevel)"
 . scripts/lib/server-env.sh
 
 # On the host: the run being tested, the runs waiting in order, runs of older copies of
-# this script (one shared lock, no queue files), then the results of the last 24 hours.
+# this script (one shared lock, no queue files), then the runs of the last 24 hours, as
+# text or (format json) as JSON for tools.
 remote_queue() {
   set -uo pipefail
-  local runs=$HOME/.{{PROJECT_SLUG}}-server-tests/runs queue=$HOME/.{{PROJECT_SLUG}}-server-tests/queue
-  local now t b s log step started waited n=0 seen='' rows waits k
+  local format=$1 runs=$HOME/.{{PROJECT_SLUG}}-server-tests/runs queue=$HOME/.{{PROJECT_SLUG}}-server-tests/queue
+  local now t b s log q r older seen n=0 st joined started step waited behind waits k
   now=$(date +%s)
   ago() { [ "$1" -lt 3600 ] && echo "$(( $1 / 60 )) min ago" || echo "$(( $1 / 3600 )) h ago"; }
-  for t in $(ls "$queue" 2>/dev/null); do
+  # One tab-separated line per run, "-" for an empty field. Queue: state, branch, commit,
+  # joined the queue, tests started, step, minutes waited, waits behind an older copy.
+  q=$(for t in $(ls "$queue" 2>/dev/null); do
     kill -0 "${t##*-}" 2>/dev/null && read -r b s < "$queue/$t" || continue
-    seen="$seen ${s:0:7}"
     log=$runs/$s.log
     if grep -q '^Started after' "$log" 2>/dev/null; then
       step=$(grep '^== ' "$log" | tail -n 1 | sed 's/^== //; s/ (.*//')
-      waited=$(grep -o '^Started after [0-9]*' "$log" | grep -o '[0-9]*$')
-      started=$(cat "$runs/$s.started" 2>/dev/null || true)
-      printf '  testing   %-40.40s  %.8s  %s%s, waited %s min\n' "$b" "$s" "${step:-starting}" \
-        "${started:+ for $(( (now - started) / 60 )) min}" "$waited"
+      printf 'testing\t%s\t%s\t%s\t%s\t%s\t%s\t0\n' "$b" "$s" "${t:0:10}" \
+        "$(cat "$runs/$s.started" 2>/dev/null || echo -)" "${step:--}" \
+        "$(grep -o '^Started after [0-9]*' "$log" | grep -o '[0-9]*$')"
     else
-      n=$(( n + 1 ))
-      printf '  %-2s next   %-40.40s  %.8s  waiting %s min%s\n' "$n" "$b" "$s" "$(( (now - ${t:0:10}) / 60 ))" \
-        "$(grep -q '^Waiting for a run of an older' "$log" 2>/dev/null && echo ', behind an older copy')"
+      printf 'waiting\t%s\t%s\t%s\t-\t-\t%s\t%s\n' "$b" "$s" "${t:0:10}" "$(( (now - ${t:0:10}) / 60 ))" \
+        "$(grep -q '^Waiting for a run of an older' "$log" 2>/dev/null && echo 1 || echo 0)"
     fi
-  done
-  s=
+  done)
+  seen=" $(printf '%s\n' "$q" | cut -f3 | cut -c1-7 | tr '\n' ' ')"
   for s in $(for t in /proc/[0-9]*; do readlink "$t/cwd" 2>/dev/null; done \
       | sed -n 's#^/tmp/{{PROJECT_SLUG}}-tests-\([0-9a-f]*\)-[0-9]*$#\1#p' | sort -u); do
-    case "$seen " in *" ${s:0:7} "*) ;; *) printf '  testing   %-40.40s  %.8s  older copy of this script\n' '(branch unknown)' "$s" ;; esac
+    case "$seen" in *" ${s:0:7} "*) ;; *) q="$q${q:+$'\n'}older"$'\t-\t'"$s"$'\t-\t-\t-\t-\t0' ;; esac
   done
-  t=$(pgrep -c -f '^flock -w 1800 9' || true)
-  [ "${t:-0}" = 0 ] || echo "  + $t run(s) of an older copy of this script waiting (their branch has not taken the new script yet)"
-  [ -n "$seen" ] || [ "${t:-0}" != 0 ] || [ -n "$s" ] || echo "  Nothing is testing or waiting."
-
-  # One row per finished run: end, exit code, branch, commit, minutes from upload, wait, summary.
-  rows=$(cd "$runs" 2>/dev/null && for t in *.job; do
+  older=$(pgrep -c -f '^flock -w 1800 9' || true)
+  # Finished runs, newest first: end, exit code (none: stopped), branch, commit, uploaded,
+  # minutes waited, summary.
+  r=$(cd "$runs" 2>/dev/null && for t in *.job; do
     [ -e "$t" ] || continue
     s=${t%.job}
     if [ -f "$s.rc" ]; then k=$(cat "$s.rc"); log=$(stat -c %Y "$s.rc")
@@ -81,33 +81,60 @@ remote_queue() {
     else k=none; log=$(stat -c %Y "$s.log" 2>/dev/null || stat -c %Y "$t")
     fi
     waited=$(grep -o '^Started after [0-9]*' "$s.log" 2>/dev/null | grep -o '[0-9]*$' || true)
+    step=$(grep '^SUMMARY ' "$s.log" 2>/dev/null | tail -n 1 | cut -d' ' -f2-)
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$log" "$k" "$(tail -n 1 "$t" | awk '{print $4}')" "$s" \
-      "$(( (log - $(stat -c %Y "$t") + 59) / 60 ))" "${waited:--}" \
-      "$(grep '^SUMMARY ' "$s.log" 2>/dev/null | tail -n 1 | cut -d' ' -f2-)"
+      "$(stat -c %Y "$t")" "${waited:--}" "${step:--}"
   done | sort -rn)
+
+  if [ "$format" = json ]; then
+    { [ -z "$q" ] || printf '%s\n' "$q" | sed 's/^/q\t/'; [ -z "$r" ] || printf '%s\n' "$r" | sed 's/^/r\t/'; } \
+      | awk -F'\t' -v now="$now" -v older="${older:-0}" '
+        function s(v) { if (v == "-") return "null"; gsub(/\\/, "\\\\", v); gsub(/"/, "\\\"", v); return "\"" v "\"" }
+        function n(v) { return v ~ /^[0-9]+$/ ? v : "null" }
+        $1 == "q" { qs = qs (qs ? "," : "") sprintf("{\"state\":%s,\"branch\":%s,\"sha\":%s,\"joined\":%s,\"started\":%s,\"step\":%s,\"waited\":%s,\"behindOlder\":%s}", s($2), s($3), s($4), n($5), n($6), s($7), n($8), $9 == 1 ? "true" : "false") }
+        $1 == "r" { res = $3 == "0" ? "passed" : $3 == "3" ? "not run" : $3 == "none" ? "stopped" : "failed"
+          rs = rs (rs ? "," : "") sprintf("{\"end\":%s,\"result\":\"%s\",\"code\":%s,\"branch\":%s,\"sha\":%s,\"uploaded\":%s,\"waited\":%s,\"summary\":%s}", n($2), res, n($3), s($4), s($5), n($6), n($7), s($8)) }
+        END { printf "{\"now\":%d,\"olderWaiting\":%d,\"queue\":[%s],\"runs\":[%s]}\n", now, older, qs, rs }'
+    return 0
+  fi
+
+  while IFS=$'\t' read -r st b s joined started step waited behind; do
+    case $st in
+      testing) printf '  testing   %-40.40s  %.8s  %s%s, waited %s min\n' "$b" "$s" "$step" \
+        "$([ "$started" = - ] || echo " for $(( (now - started) / 60 )) min")" "$waited" ;;
+      waiting) n=$(( n + 1 )); printf '  %-2s next   %-40.40s  %.8s  waiting %s min%s\n' "$n" "$b" "$s" "$waited" \
+        "$([ "$behind" = 1 ] && echo ', behind an older copy')" ;;
+      older) printf '  testing   %-40.40s  %.8s  older copy of this script\n' '(branch unknown)' "$s" ;;
+    esac
+  done <<< "$q"
+  [ "${older:-0}" = 0 ] || echo "  + $older run(s) of an older copy of this script waiting (their branch has not taken the new script yet)"
+  [ -n "$q" ] || [ "${older:-0}" != 0 ] || echo "  Nothing is testing or waiting."
   echo
-  [ -n "$rows" ] || { echo "No finished run in the last 24 hours."; return 0; }
-  waits=$(printf '%s\n' "$rows" | cut -f6 | grep -E '^[0-9]+$' | sort -n)
+  [ -n "$r" ] || { echo "No finished run in the last 24 hours."; return 0; }
+  waits=$(printf '%s\n' "$r" | cut -f6 | grep -E '^[0-9]+$' | sort -n)
   k=$(printf '%s\n' "$waits" | grep -c . || true)
   printf 'Last 24 hours: %s runs, %s passed, %s failed, %s not run (a newer commit was queued)\n' \
-    "$(printf '%s\n' "$rows" | wc -l)" "$(printf '%s\n' "$rows" | cut -f2 | grep -cx 0)" \
-    "$(printf '%s\n' "$rows" | cut -f2 | grep -cvx -e 0 -e 3)" "$(printf '%s\n' "$rows" | cut -f2 | grep -cx 3)"
+    "$(printf '%s\n' "$r" | wc -l)" "$(printf '%s\n' "$r" | cut -f2 | grep -cx 0)" \
+    "$(printf '%s\n' "$r" | cut -f2 | grep -cvx -e 0 -e 3)" "$(printf '%s\n' "$r" | cut -f2 | grep -cx 3)"
   [ "$k" = 0 ] || echo "Wait in the queue: median $(printf '%s\n' "$waits" | sed -n "$(( (k + 1) / 2 ))p") min, longest $(printf '%s\n' "$waits" | tail -n 1) min"
   echo
-  printf '%s\n' "$rows" | head -n 12 | while IFS=$'\t' read -r log k b s t waited step; do
+  printf '%s\n' "$r" | head -n 12 | while IFS=$'\t' read -r log k b s t waited step; do
     case $k in
       0) k=passed step= ;;
       3) k='not run' step='a newer commit was queued' ;;
       none) k=stopped step='ended without a result' ;;
       *) k=FAILED ;;
     esac
-    printf '  %-10s  %-7s  %-40.40s  %.8s  %3s min (waited %s)  %s\n' "$(ago $(( now - log )))" "$k" "$b" "$s" "$t" "$waited" "$step"
+    printf '  %-10s  %-7s  %-40.40s  %.8s  %3s min (waited %s)  %s\n' "$(ago $(( now - log )))" "$k" "$b" "$s" \
+      "$(( (log - t + 59) / 60 ))" "$waited" "$step"
   done
 }
 if [ -n "$view" ]; then
+  queue() { { declare -f remote_queue; printf 'remote_queue %q\n' "$1"; } | server_ssh "bash -s"; }
+  [ "$view" != json ] || { queue json; exit; }
   show() {
     printf 'Server-test queue on the Hostinger host, %s\n\n' "$(date '+%H:%M:%S')"
-    { declare -f remote_queue; echo remote_queue; } | server_ssh "bash -s" 2>&1 || echo "(could not reach the host)"
+    queue text 2>&1 || echo "(could not reach the host)"
   }
   [ "$view" = watch ] || { show; exit 0; }
   while :; do

@@ -133,6 +133,11 @@
       +'<button type="button" class="field-fab" data-field-fab data-field-expenses-open aria-label="Dépenses" title="Dépenses" hidden>'+icon('money-bill-wave')+'</button>'
       // The edition's organiser, one tap away (2026-12-08): above the bill button, shown with it, when the office gave a phone.
       +'<a class="field-fab field-fab-call" data-field-organiser hidden>'+icon('headset')+'</a>'
+      // The ticket scanner (#1284): on Présences, right above the expenses button.
+      +'<button type="button" class="field-fab field-fab-scan" data-field-scan-open aria-label="Scanner un billet" title="Scanner un billet" hidden>'+icon('qrcode')+'</button>'
+      +'<div class="field-scanner" data-field-scanner role="dialog" aria-modal="true" aria-labelledby="field-scanner-title" hidden><video class="field-scanner-video" data-field-scanner-video playsinline muted></video>'
+      +'<div class="field-scanner-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h2 class="field-scanner-title" id="field-scanner-title">Scanner un billet</h2>'
+      +'<p class="field-scanner-hint" data-field-scanner-status role="status" aria-live="polite"></p><button type="button" class="field-scanner-close" data-field-scan-close>Fermer</button></div>'
       +'<nav class="field-tabs" data-field-tabs aria-label="Mode terrain" hidden><span class="field-tab-indicator" aria-hidden="true"></span>'+TABS.map(([key,label,glyph])=>'<button type="button" class="field-tab" data-field-tab="'+key+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+icon(glyph)+'</button>').join('')+'</nav>'
       +'<div class="field-toast" data-field-toast role="status" aria-live="polite"></div></div>';
     const q=selector=>host.querySelector(selector),body=q('[data-field-body]');
@@ -462,6 +467,134 @@
         if(record(back))toast('Pointage annulé.',{glyph:'rotate-left'});
       }});
     }
+    // ── Tickets (#1283): a ticket's QR code holds /CRM/terrain/?billet=<lead id> ───────────────────────
+    const TICKET_UNKNOWN='Billet non reconnu : réservation introuvable ou annulée.';
+    /** The trip saved on this device where the ticket's traveller is, or 0. */
+    function ticketTrip(leadId){
+      for(const trip of sync.cachedTrips()?.rows||[])if((sync.cached(trip.id)?.packet?.participants||[]).some(row=>Number(row.lead_id)===leadId))return Number(trip.id);
+      return 0;
+    }
+    /**
+     * A ticket opened by its link or scanned: a traveller of one of my trips is marked present on its Présences, as a
+     * tap would, with « Annuler »; one of another trip gets which trip and with whom. A ticket never marks absent.
+     */
+    async function openTicket(raw){
+      const leadId=Number(raw)||0;
+      if(!(leadId>0)){toast(TICKET_UNKNOWN,{glyph:'triangle-exclamation'});return;}
+      let tripId=ticketTrip(leadId);
+      if(!tripId){
+        let found=null;
+        try{found=await sync.ticket(leadId,events.signal);}
+        catch(error){
+          if(destroyed||error.name==='AbortError')return;
+          if(error.status===404)toast(TICKET_UNKNOWN,{glyph:'triangle-exclamation'});
+          else if(error.offline)toast('Hors ligne : voyageur absent de vos voyages enregistrés. Réessayez avec du réseau.',{glyph:'wifi'});
+          else notice(error.message);
+          return;
+        }
+        if(destroyed)return;
+        if(!found?.mine){void otherTrip(found||{});return;}
+        tripId=Number(found.edition?.id)||0;
+      }
+      if(editionId!==tripId||view!=='checkin')await show(tripId,{vue:VUES.checkin,focus:false});
+      if(destroyed||editionId!==tripId)return;
+      const packet=packetNow(),people=packet.participants||[],person=people.find(row=>Number(row.lead_id)===leadId);
+      if(!person){toast(TICKET_UNKNOWN,{glyph:'triangle-exclamation'});return;}
+      if(closed(packet.edition)){toast('Voyage clôturé : le pointage est fermé.',{glyph:'lock'});return;}
+      if(presence(people).get(leadId)?.arrived){toast('Déjà présent : '+(person.nom_complet||'Voyageur'),{glyph:'circle-check'});return;}
+      toggleArrival(leadId);
+    }
+    /** The traveller of another trip: which trip, its dates and its leaders, with a call to the first one who has a phone. */
+    async function otherTrip(found){
+      const edition=found.edition||{},leaders=(found.accompagnateurs||[]).filter(row=>String(row.nom||'').trim());
+      const trip=[edition.destination||'un autre voyage',edition.date_depart?range(edition.date_depart,edition.date_retour):''].filter(Boolean).join(' · ');
+      const names=leaders.map(row=>String(row.nom).trim()),caller=leaders.find(row=>phoneHref(row.telephone));
+      const text=(found.nom||'Ce voyageur')+' voyage sur '+trip+(names.length?' avec '+names.join(' et ')+'.':' (pas encore d’accompagnateur).');
+      if(!window.CrmConfirm){toast(text,{glyph:'circle-info',ms:8000});return;}
+      const content=document.createElement('p');content.className='field-ticket-other';content.textContent=text;
+      const call=await window.CrmConfirm.open({title:'Voyageur d’un autre voyage',content,cancelLabel:'OK',choices:caller?[{value:'call',label:'Appeler '+String(caller.nom).trim().split(/\s+/)[0]}]:[],signal:events.signal});
+      if(call==='call'&&!destroyed)window.location.assign(phoneHref(caller.telephone));
+    }
+
+    // ── Ticket scanner on Présences (#1284): the back camera reads tickets until « Fermer » ───────────────
+    const SCAN_HINT='Placez le QR code du billet dans le cadre.',SCAN_EVERY=200,SCAN_REPEAT=4000;
+    let scanner=null,jsqrLoading=null;
+    const canScan=()=>!!navigator.mediaDevices?.getUserMedia;
+    /** The lead id in a ticket's link (…/CRM/terrain/?billet=<id>), or 0 for any other code. */
+    function ticketOf(text){
+      try{const url=new URL(String(text||'')),id=url.searchParams.get('billet')||'';return /\/CRM\/terrain\/?$/i.test(url.pathname)&&/^\d+$/.test(id)?Number(id):0;}catch{return 0;}
+    }
+    function loadJsqr(){
+      if(window.jsQR)return Promise.resolve(window.jsQR);
+      jsqrLoading??=new Promise((resolve,reject)=>{const node=document.createElement('script');node.src=window.CrmNextAssets?.url('vendor/jsqr.js')||'vendor/jsqr.js';
+        node.onload=()=>window.jsQR?resolve(window.jsQR):reject(Error('jsqr'));node.onerror=()=>{jsqrLoading=null;node.remove();reject(Error('jsqr'));};document.head.append(node);});
+      return jsqrLoading;
+    }
+    /** The browser's own QR reader where it has one, else jsQR, loaded on first use, on a frame cut down to 640 px. */
+    async function qrReader(){
+      if('BarcodeDetector' in window){
+        try{const formats=await window.BarcodeDetector.getSupportedFormats?.();if(!formats||formats.includes('qr_code')){const detector=new window.BarcodeDetector({formats:['qr_code']});return async video=>(await detector.detect(video))[0]?.rawValue||'';}}catch{}
+      }
+      const read=await loadJsqr(),canvas=document.createElement('canvas'),context=canvas.getContext('2d',{willReadFrequently:true});
+      return async video=>{
+        const width=video.videoWidth,height=video.videoHeight;if(!width||!height||!context)return '';
+        const scale=Math.min(1,640/Math.max(width,height));canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
+        context.drawImage(video,0,0,canvas.width,canvas.height);const image=context.getImageData(0,0,canvas.width,canvas.height);
+        return read(image.data,image.width,image.height,{inversionAttempts:'dontInvert'})?.data||'';
+      };
+    }
+    function scanStatus(text){const node=q('[data-field-scanner-status]');if(node&&node.textContent!==text)node.textContent=text;}
+    /** The page under the camera leaves the focus order; the toast stays reachable for « Annuler ». */
+    function scanInert(on){for(const node of host.querySelectorAll('.field-bar,.field-body,.field-tabs,.field-fab'))node.inert=on;}
+    const stopStream=session=>{for(const track of session?.stream?.getTracks?.()||[])track.stop();};
+    async function openScanner(){
+      if(scanner||!canScan())return;
+      const session={stream:null,timer:0,read:null,last:'',lastAt:0,busy:false};scanner=session;
+      q('[data-field-scanner]').hidden=false;q('.field-app').classList.add('is-scanning');scanInert(true);scanStatus(SCAN_HINT);
+      q('[data-field-scan-close]').focus({preventScroll:true});
+      try{
+        session.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+        if(scanner!==session){stopStream(session);return;}
+        const video=q('[data-field-scanner-video]');video.srcObject=session.stream;await video.play?.();
+        session.read=await qrReader();
+        if(scanner===session)scanLoop(session);
+      }catch(error){
+        stopStream(session);if(scanner!==session)return;
+        const name=error?.name||'';
+        scanStatus(name==='NotAllowedError'||name==='SecurityError'?'Accès à la caméra refusé : autorisez-le dans les réglages du navigateur.'
+          :name==='NotFoundError'||name==='OverconstrainedError'?'Aucune caméra disponible sur cet appareil.'
+          :error?.message==='jsqr'?'Le lecteur de QR code n’a pas pu se charger. Réessayez avec du réseau.':'La caméra n’a pas pu démarrer.');
+      }
+    }
+    /** A frame every 200 ms; none while a ticket is being handled or a dialog asks something. */
+    function scanLoop(session){
+      session.timer=setTimeout(async()=>{
+        if(scanner!==session)return;
+        if(!session.busy&&!document.querySelector('dialog[open]')){
+          let text='';try{text=await session.read(q('[data-field-scanner-video]'));}catch{}
+          if(scanner!==session)return;
+          if(text)await scanned(session,text);
+        }
+        if(scanner===session)scanLoop(session);
+      },SCAN_EVERY);
+    }
+    async function scanned(session,text){
+      // A ticket held in the frame counts once: again only after another code, or 4 s out of view, so the toast keeps its « Annuler ».
+      const seen=text===session.last&&Date.now()-session.lastAt<SCAN_REPEAT;
+      session.last=text;session.lastAt=Date.now();
+      if(seen)return;
+      const id=ticketOf(text);
+      if(!id){scanStatus('Ce code n’est pas un billet Triplan.');return;}
+      scanStatus(SCAN_HINT);navigator.vibrate?.(40);
+      session.busy=true;try{await openTicket(id);}finally{session.busy=false;}
+    }
+    function closeScanner(){
+      const session=scanner;if(!session)return;
+      scanner=null;clearTimeout(session.timer);stopStream(session);
+      const video=q('[data-field-scanner-video]');if(video){video.pause?.();video.srcObject=null;}
+      q('[data-field-scanner]').hidden=true;q('.field-app').classList.remove('is-scanning');scanInert(false);
+      const button=q('[data-field-scan-open]');if(button&&!button.hidden)button.focus({preventScroll:true});
+    }
     /** « Ne répond pas » or « Abandon », or no mark when the same one is tapped again; abandon also takes the traveller off the present (#1059). */
     function setEtat(id,value,moved){
       const packet=packetNow(),people=packet.participants||[],person=people.find(row=>Number(row.lead_id)===id);
@@ -618,6 +751,8 @@
       q('[data-field-tabs]').hidden=!inTrip;q('[data-field-fab]').hidden=!inTrip||view==='expenses'||view==='bilan';q('[data-field-close-open]').hidden=!inTrip;
       const organiser=inTrip?packetNow().edition?.organisateur:null,organiserHref=phoneHref(organiser?.telephone),organiserButton=q('[data-field-organiser]');
       organiserButton.hidden=!organiserHref||q('[data-field-fab]').hidden;q('.field-app').classList.toggle('has-organiser',!organiserButton.hidden);
+      const scan=q('[data-field-scan-open]');scan.hidden=!inTrip||view!=='checkin'||!canScan()||closed(packetNow().edition);
+      q('.field-app').classList.toggle('has-scanner',!scan.hidden);if(scan.hidden)closeScanner();
       if(organiserHref){const label='Appeler l’organisateur : '+String(organiser.nom||'');organiserButton.href=organiserHref;organiserButton.setAttribute('aria-label',label);organiserButton.title=label;}else organiserButton.removeAttribute('href');
       if(!inTrip)return;
       const active=TAB_OF[view]||'',index=TABS.findIndex(([key])=>key===active),bar=q('[data-field-tabs]');if(active)lastTab=active;
@@ -1527,6 +1662,8 @@
       if(!target||!host.contains(target))return;
       // A tap slides the checked row down; a key does not move it under the reader (#1059).
       const tapped=event.detail>0;
+      if(target.hasAttribute('data-field-scan-open')){void openScanner();return;}
+      if(target.hasAttribute('data-field-scan-close')){closeScanner();return;}
       if(target.hasAttribute('data-field-toast-undo')){const action=undoAction;closeToast();action?.();}
       else if(target.dataset.fieldOpen){void show(target.dataset.fieldOpen);}
       else if(target.hasAttribute('data-field-back')){
@@ -1632,6 +1769,7 @@
     host.addEventListener('keydown',event=>{
       const target=event.target;
       if(event.key==='Escape'){
+        if(scanner){event.preventDefault();closeScanner();return;}
         // Escape closes a traveller's options, then a list of activities, and gives the focus back.
         if(swipeOpen&&target.closest?.('[data-field-row="'+swipeOpen+'"]')){const id=swipeOpen;swipeOpen=0;setSwipe(id,false);q('[data-field-check="'+id+'"]')?.focus({preventScroll:true});return;}
         const panel=target.closest?.('.field-dropdown-panel');
@@ -1695,6 +1833,8 @@
     host.addEventListener('pointerup',endDrag,{signal:events.signal});host.addEventListener('pointercancel',endDrag,{signal:events.signal});
     // A receipt photo lives in this page only: leaving before it is sent would lose it.
     window.addEventListener('beforeunload',event=>{if(sync.receipts().some(row=>row.state==='waiting')||preparing.size){event.preventDefault();event.returnValue='';}},{signal:events.signal});
+    // The camera is free again as soon as the app leaves the screen.
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)closeScanner();},{signal:events.signal});
     const route=()=>{const url=new URL(location.href);return {id:Number(url.searchParams.get('edition_id'))||0,vue:url.searchParams.get('vue')||'',client:Number(url.searchParams.get('voyageur'))||0};};
     window.addEventListener('popstate',()=>{const {id,vue,client}=route();void show(id,{push:false,vue,client});},{signal:events.signal});
     unsubscribe=sync.subscribe(state=>{
@@ -1712,7 +1852,11 @@
       else if(view==='trip'){const node=q('[data-field-outbox]');if(node)node.innerHTML=outboxBlock(editionId);}
     });
     const initial=Number(config.route?.query?.edition_id)||0;
-    const ready=show(initial,{push:false,vue:initial?route().vue:'',client:initial?route().client:0,focus:false});
+    // A ticket's link (#1283) points once: the address loses `billet` before anything else, so a reload does not point again.
+    const start=new URL(location.href),billet=start.searchParams.get('billet');
+    if(billet!==null){start.searchParams.delete('billet');browser.replaceState?.(browser.state??null,'',start.href);}
+    const shown=show(initial,{push:false,vue:initial?route().vue:'',client:initial?route().client:0,focus:false});
+    const ready=billet===null?shown:shown.then(()=>openTicket(billet));
     return {
       ready,
       dirty:()=>preparing.size>0||sync.receipts().some(row=>row.state==='waiting'),
@@ -1722,7 +1866,7 @@
         const packet=view==='trip'?sync.cached(editionId)?.packet:null,now=packet&&stepNow(packet.programme||[],packet.edition,new Date());
         if(packet&&(now?now.index+now.state:'')!==shownStep)refreshTrip();
       },
-      destroy(){destroyed=true;document.documentElement.classList.remove('field-mode');events.abort();read?.abort();clearTimeout(toastTimer);clearReceipt();unsubscribe();if(!provided)sync.destroy();host.classList.remove('field-page');host.replaceChildren();}
+      destroy(){closeScanner();destroyed=true;document.documentElement.classList.remove('field-mode');events.abort();read?.abort();clearTimeout(toastTimer);clearReceipt();unsubscribe();if(!provided)sync.destroy();host.classList.remove('field-page');host.replaceChildren();}
     };
   }
   window.TriplanNextFieldApp={mount};

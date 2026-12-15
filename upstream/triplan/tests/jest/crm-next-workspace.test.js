@@ -148,7 +148,7 @@ test('the last ad clicked joins saved visible columns once, then stays the user\
   expect(window.userPrefs.prototypeLeadsCols).toEqual(['name','phone','last_ad']);
   const cell=document.createElement('div');cell.innerHTML=config.columns.find(column=>column.name==='last_ad').render(undefined,'display',{last_ad:'Meta · <b>IMSFRANE</b>'});
   expect(cell.querySelector('b')).toBeNull();expect(cell.textContent).toBe('Meta · <b>IMSFRANE</b>');expect(cell.firstElementChild.title).toBe('Meta · <b>IMSFRANE</b>');
-  expect(config.columns.find(column=>column.name==='last_ad')).toMatchObject({visibilityGroup:'Qualification',filterConfig:{type:'text-multi'}});
+  expect(config.columns.find(column=>column.name==='last_ad')).toMatchObject({visibilityGroup:'Qualification',filterable:false});
 });
 
 test('a user who hid the last ad column keeps it hidden (#1276)',async()=>{
