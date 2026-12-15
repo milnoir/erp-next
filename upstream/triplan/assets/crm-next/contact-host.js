@@ -42,6 +42,9 @@
       W.region('contacts','contacts-page');W.style('contacts.css');
       await W.script('contact-data.js');settings={...settings,...await window.CrmNextContactData.config()};settings.statuses=Array.isArray(settings.statuses)?settings.statuses:[];
       if(!window.CrmNextHooks.get('contactsPage'))window.CrmNextHooks.provide('contactsPage',describe());
+      // What the record's lease edits (record-editor.js), unless the application describes its own contact.
+      if(!window.CrmNextHooks.get('recordEditor:contact'))window.CrmNextHooks.provide('recordEditor:contact',{empty:{contactPhones:[],contactEmails:[]},save:'updateContact',
+        fields:['firstName','lastName','statusSlug','genderCode','birthday','city','address','notes','contactPhones','contactEmails']});
       // The channel card (contact-channels.js) is static in an application shell that links it, as Triplan's does.
       if(!window.CrmNextContactChannels){W.style('contact-channels.css');await W.script('contact-channels.js');}
       for(const name of ['contact-record.js','contacts-page.js'])await W.script(name);

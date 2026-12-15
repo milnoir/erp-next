@@ -105,6 +105,14 @@ reserve the split immediately; ordinary collection routes begin in their correct
 collection geometry. Table preferences are hydrated before mounting. Never show
 a temporary Leads arrangement or half-width table while saved layout loads.
 
+Empty tables (#1158, 11 December 2026): the shared table hides its own empty row, and a wide table
+shows its empty message under the header instead (`.table-empty-state`, mounted with the scrollbar by
+`PrototypeCollectionTable.scrollbar(dt, region, {empty})`). A page passes `empty`, the markup its cards
+show, so both views say the same thing. Without it, the table's text is shown: `emptyTable`, or
+`zeroRecords` with « Essayez un autre filtre ou une autre recherche. » once a search or filter leaves
+nothing. A server table shows nothing while its first answer is pending (its skeleton does). A page that
+draws this message itself passes `empty: false`: Leads (with « Effacer les filtres ») and Tasks.
+
 Table layouts (visible columns, order, widths, sort, column filters, pins, page
 size and zoom of `next*Cols` / `prototypeLeadsCols*` tables) are saved to the
 account in `_crm_next_table_prefs_v1` (`CrmNextTablePreferences`), never in legacy
@@ -251,7 +259,7 @@ assets; preserve that distinction when updating a shared component.
 | Exclusive document and access boundary | `includes/CrmNext/Core/Renderer/CrmNext.php` (+ `TriplanCRM\CrmNextApp\Shell`), `includes/CrmNext/Core/Renderer/Views/crm-next.php`, `assets/crm-next/index.html` | Supply authenticated configuration, allowed navigation and real identities. Preserve the configured-staging boundary; never append legacy templates/assets. |
 | Shell, theme and split layout | `assets/crm-next/shell.js`, `layout.js`, `account-menu.js`, `menu-nav.js`, `styles.css` | Bind the real route and entity actions. Header items and the mobile dock come from the saved menus ([CRM-NEXT-MENUS.md](CRM-NEXT-MENUS.md)). Reuse the icon rail, individual header surfaces, compact tool heights, pane gap, fullscreen return controls and the floating glass mobile dock (content scrolls under it; scrollers end with `--dock-space`, see [CRM-NEXT-MENUS.md](CRM-NEXT-MENUS.md)). Use semantic light/dark tokens for every state. |
 | Collections and table tools | `assets/crm-next/collection-table.js`, `table-reorder.js`, promoted `vendor/table-*.js`, `vendor/export.js`; `workspace.js` is the Leads reference consumer | Supply the entity schema, stable IDs, server paging/filter/sort/count/export contracts and compact row content. Reuse configuration, pinning, sticky headers, search/filter workbench, carrying/insertion guides, middle scrollbar, selection and footer page-size/5% zoom controls. |
-| Open records and responsive content | `assets/crm-next/tabs.js`, `tabs-extra.css`, `responsive-workspace.js`, `responsive-workspace.css`; current orchestration in `app.js` | Keep typed identity, per-record drafts/scroll, selected/open markers and request ownership. Reuse next-to-focus insertion, overflow menu, open-tab arrows, pointer/keyboard reorder and automatic inner/card reflow. Extend entity sections without replacing the shared layout. |
+| Open records and responsive content | `assets/crm-next/tabs.js`, `tabs-extra.css`, `responsive-workspace.js`, `responsive-workspace.css`; current orchestration in `app.js` | Keep typed identity, per-record drafts/scroll, selected/open markers and request ownership. Reuse next-to-focus insertion, overflow menu, open-tab arrows, pointer/keyboard reorder and automatic inner/card reflow. Extend entity sections without replacing the shared layout. A module may redraw its card (`innerHTML`) and focus a control in it right away: when the layout wraps the card again it keeps that focus and the card's inner scroll. |
 | Fields, choices and dates | `assets/crm-next/controls.js`, `controls-extra.css`, `calendar.js`, `format.js`, promoted dropdown/date/phone primitives | Supply real options, semantic status mappings, date availability and validation. Reuse fixed-search/scrolling-results pickers, native phone single selects, custom multiple selection, circular date/range calendars, switches, checkboxes and consistent date/time formatting. |
 | Loading, empty states and feedback | `assets/crm-next/ui.js`, `records.js`, `styles.css`; the toast host in `app.js` | Select the matching component skeleton, preserving real table headers. Give an initially empty workspace loading geometry. Keep retry/empty/read-only/conflict states, server-confirmed feedback and success-only `PrototypeCopy.write()` acknowledgement. Do not use fixture-producing helpers as data sources. |
 | Motion and segments | `assets/crm-next/vendor/motion.js`, `ui.js`, `segments.js`, `responsive-workspace.js` | Use the shared pointer policy and 150–220 ms range. New-tab/content transitions and meaningful reflow use 180 ms; keyboard/reduced-motion paths are immediate. Continuous CSS sizing is direct, reflow is position-only, and interruptions resume from the current pose. |
@@ -747,6 +755,89 @@ attention banner retained. Internal capacity outcomes still guard late payments.
   values. Keep save visible and the sticky search below the CRM header.
 - Do not show technical field keys as helper copy. Explain conditional payment modes
   and point admins to the relevant record/options screen for operational values.
+- CRM Next (#665, `website-content-page.js`, `website-content.css`): full width, the page list and the open page as
+  two panes scrolling on their own when the page is 760 px wide or more (container width), one column with the page
+  select below that. Blocks are cards on the shared accordion (its chevron and hover); the save bar stays at the
+  bottom of the open page and above the mobile dock (`--dock-space`).
+- Its rich editors reuse the page's fields: menu rows on one line when the field is 640 px wide or more (container
+  width), stacked below; cards as closed disclosures numbered with their title; logos in an auto-fill grid with the
+  image as the « Modifier l’image » button. Move and remove are `.icon-button`s with a named `aria-label` (44 px on
+  touch screens), and each editor reads out its change in a `role="status"` line.
+
+### Référencement (SEO)
+
+- CRM Next (#665, `seo-page.js`, `seo.css`): full width, tabs as on the classic page. The overview cards fill the row
+  (two per row on phones); the Search Console block and the completion list sit side by side when the page is 900 px
+  wide or more (container width). Clicks and impressions get one small line chart each, with the readings table in a
+  disclosure as the accessible view.
+- Tables become one card per row below 640 px (container width), with each state labelled; states pair an icon with
+  text. The backlinks table (eight columns) becomes cards below 900 px, two side by side when they fit. The SEO dialog
+  shows the share image at 1.91:1. Targets are 44 px and inputs 16 px on phones.
+
+### Notifications push
+
+- CRM Next (#659, `push-settings-page.js`, `push-settings.css`): full width, one table row per CRM user with one box
+  per lead type (aria-label « type · user »), the devices and « Enregistrer », which becomes primary while the row has
+  an unsaved change. Platforms are labelled chips; an inactive device says « inactif » in words.
+- Below 900 px of page width (container width) each user becomes a card: role beside its label, the lead types wrap
+  as labelled boxes, the devices stack under « Appareils »; the save button fills the card below 640 px. While a row's
+  action runs its buttons stay focusable (`aria-disabled`). Targets are 44 px on phones.
+- Sitemap, llms.txt and robots settings: fields, the choices as a wrapping grid of checkboxes under a legend, then
+  the actions and a status line under them (success and failure in text). The two AI measures get one line chart
+  each, the top agents as a list and the daily table in a disclosure.
+
+### Google Analytics 4 et chargeur de campagnes Meta
+
+- CRM Next (#666 part 2, `ga4-loader-page.js`, `meta-loader-page.js`, `analytics-loaders.css`): full width, one card
+  per step of the classic pages. Fields sit two per row from 640 px of page width (container width), one below; the
+  dates of a GA4 load sit four per row from 1000 px.
+- Progress is a thin bar under a live status line; the counts are four tiles (two per row below 640 px). « Arrêter »
+  uses the danger button and only shows while a load runs; « Reprendre » only after a failure.
+- The GA4 report table scrolls inside its own focusable region with a sticky header; numbers align right. Targets
+  are 44 px and inputs 16 px on phones; buttons take the full width below 640 px.
+
+### Formulaires d’évaluation
+
+- CRM Next (#650, `evaluation-forms-page.js`, `evaluation-forms.css`): full width, one tab per form type as the SEO
+  tabs, with a dot (and screen-reader text) on a type with unsaved changes. No page title inside the page: the shell
+  header names it.
+- The journey card puts the WhatsApp workflow and the send time side by side when the page is 900 px wide or more
+  (container width); the workflow switch is the shared `.crm-toggle`. The form editor and its live preview sit side
+  by side (3:2) at 980 px or more, stacked below. The editor head (title, state badge, « Annuler »,
+  « Enregistrer le formulaire ») is sticky inside the page's own scroll, static on phones.
+- Questions are closed disclosures with their number, label and a kind badge (Note / 10, Texte, Masquée); an opened
+  question stays open through a reorder or a save. Move, remove and add keep focus on the moved control, the next
+  question or the new label. The preview's 1–10 scale wraps to five columns below 420 px. Targets are 44 px and inputs
+  16 px on phones; motion stays within 150–220 ms and stops under reduced motion.
+
+### Cycles de vie et workflows
+
+- CRM Next (#664, `lifecycles-page.js`, `lifecycles.css`): full width. The lead types sit in a row of buttons above
+  the tabs; both scroll sideways on phones and keep the chosen one in view. The draft status and the three actions
+  share the tab row and wrap under it on narrow pages.
+- « Cycle de vie »: the advance states as fields with up and down `.icon-button`s, the active order as a strip of
+  numbered chips, then the status table, which becomes one card per status below 720 px (container width) with each
+  check box labelled. Fixed rights (« Actif » of a used status) stay visible but disabled, explained under the table.
+- « Workflows »: one numbered fieldset per stage, each automation a `.crm-toggle` switch with its state in text
+  (« Activée », « En pause », « brouillon modifié »). The journal's runs are disclosures (name, state with icon and
+  text, number, event, date). Targets are 44 px and inputs 16 px on phones; reduced motion removes the tab transitions.
+- Workflow editor: settings in one wrapping row, the start conditions in a disclosure with shared labelled check
+  boxes, then the step tools and zoom controls. The diagram is a native scroll area on a dotted `--field` background
+  (56 % of the viewport height, 320–560 px; 300–460 px on phones); cards are 230 × 96 px buttons with a coloured left
+  edge per kind, connection points of 12 px (a larger invisible hit area, wider on phones) and dashed « Non » links.
+  Cards move with `touch-action:none`, so the empty area still scrolls by touch. The inspector is a 300 px column on
+  `--field` beside the diagram, below it under 900 px of page width; the numbered step chips sit under the diagram.
+  Selection and drag use shadows only (160 ms, removed with reduced motion).
+
+### Clés API & intégrations
+
+- CRM Next (#666, `api-keys-page.js`, `api-keys.css`): full width, one tab per provider then « Avis Google »; all
+  tabs are one form. Sections are cards; each field's label sits beside its input when the page is 760 px wide or
+  more (container width), above it below that. Each field's source is a small badge with text, never colour alone.
+- Secrets are password fields with « Effacer »; values set only in `secrets.php` are read-only text. The Meta keys are
+  one fieldset each (name, ad account, token, primary radio, remove); a removed key is dimmed until the save.
+- The save bar is sticky at the bottom and above the mobile dock; its status line reads out the result. Targets are
+  44 px and inputs 16 px on phones; tabs and save buttons take the full width below 640 px (container width).
 
 ### Options Triplan
 

@@ -13,7 +13,10 @@ const task=extra=>window.TriplanNextTasks.task({id:41,title:'Test — Rappeler',
   items:[],permissions:{manage:true,work:true,review:false,validate:false},progress:{resolved:0,total:0},version:3,...extra});
 let host,data,controller,notify;
 beforeEach(()=>{
-  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n'};delete window.TriplanNextTasks;delete window.PrototypeTasks;delete window.TriplanTaskFields;window.eval(read('task-data.js'));window.eval(read('tasks.js'));
+  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n'};delete window.TriplanNextTasks;delete window.PrototypeTasks;delete window.TriplanTaskFields;
+  // The transport captures fetch when it loads: it forwards to the stub each test installs (#1187).
+  {const own=window.fetch;window.fetch=(...args)=>window.fetch(...args);window.eval(read('transport.js'));window.fetch=own;}
+  window.eval(read('task-data.js'));window.eval(read('tasks.js'));
   window.crypto.randomUUID=jest.fn(()=>'key-'+window.crypto.randomUUID.mock.calls.length);
   window.TriplanNextComments={mount:jest.fn(()=>({busy:()=>false,hasDraft:()=>false,destroy:jest.fn()}))};
   window.TriplanRichEditor={init:jest.fn(),getContent:jest.fn(surface=>surface.innerHTML),isUploading:jest.fn(()=>false)};

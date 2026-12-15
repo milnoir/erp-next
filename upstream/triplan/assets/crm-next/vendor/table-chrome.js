@@ -226,17 +226,19 @@
       dt.on?.('destroy.crmChrome', () => destroy(dt));
     }
   }
+  // The classic CRM's adapters (mobile list, workshop table) are hooks here; CRM Next provides neither (#1187).
+  const hook = name => window.CrmNextHooks?.get(name);
   function mount(dt, suppliedDropdown) {
     const table = dt?._triplanTableElement || dt?.table?.().node?.();
     if (!table?.isConnected || dt._triplanDestroying) return;
-    const mobileOnly = !!window.TriplanMobileLeads?.isMobileTable(dt);
+    const mobileOnly = !!hook('mobileTable')?.isMobileTable(dt);
     if (dt._triplanChrome && !!dt._triplanChrome.mobileOnly !== mobileOnly) destroy(dt);
     if (dt._triplanChrome) {
       updateSettings(dt._triplanChrome);
       updateFilters(dt._triplanChrome);
       updateFooter(dt._triplanChrome);
-      window.TriplanMobileLeads?.mount(dt);
-      window.TriplanLeadTable?.mount(dt);
+      hook('mobileTable')?.mount(dt);
+      hook('tableDecorator')?.mount(dt);
       return dt._triplanChrome;
     }
     const container = dt._triplanContainer || table.closest('.card') || table.parentElement;
@@ -249,8 +251,8 @@
       mountFooter(chrome, table, table.closest('[data-leads-workspace]'));
       chrome.cleanup = () => chrome.footer?.remove();
       updateFooter(chrome);
-      window.TriplanMobileLeads.mount(dt);
-      window.TriplanLeadTable?.mount(dt);
+      hook('mobileTable').mount(dt);
+      hook('tableDecorator')?.mount(dt);
       return chrome;
     }
     let dropdown = suppliedDropdown || container.querySelector('.column-dropdown');
@@ -298,7 +300,7 @@
     searchButton.setAttribute('aria-expanded', 'false');
     searchWrap.append(search);
     toolbar.append(searchWrap, searchButton);
-    const removeExport = window.TriplanTableExport?.mount(dt, toolbar);
+    const removeExport = window.CrmNextTableExport?.mount(dt, toolbar);
     // The existing creation action keeps its handlers; move its DOM group last.
     toolbar.querySelectorAll('.crm-leads-workspace-shell__toolbar-extra').forEach(group => toolbar.append(group));
     toolbar.querySelectorAll('button, a.btn').forEach(button => {
@@ -405,8 +407,8 @@
     };
     if (generated) window.renderAdminDatatableColumnDropdown(dt, toolbar);
     updateSettings(chrome); updateFilters(chrome); updateFooter(chrome);
-    window.TriplanMobileLeads?.mount(dt);
-    window.TriplanLeadTable?.mount(dt);
+    hook('mobileTable')?.mount(dt);
+    hook('tableDecorator')?.mount(dt);
     return chrome;
   }
   function destroy(dt) {
@@ -414,7 +416,7 @@
     dt?._triplanChrome?.cleanup();
     if (dt) delete dt._triplanChrome;
   }
-  window.TriplanDatatableChrome = { mount, destroy, sync: dt => {
+  window.CrmNextTableChrome = { mount, destroy, sync: dt => {
     if (dt?._triplanChrome) { updateFilters(dt._triplanChrome); updateFooter(dt._triplanChrome); }
   } };
 })();

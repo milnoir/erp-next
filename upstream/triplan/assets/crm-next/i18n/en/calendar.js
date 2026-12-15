@@ -43,5 +43,10 @@ CrmNextI18n.add('en', {
   "Éléments affichés": "Items shown",
   "Événement enregistré.": "Event saved.",
   "Événement supprimé.": "Event deleted.",
-  "Événements": "Events"
+  "Événements": "Events",
+  "Supprimer": "Delete",
+  "Équipe": "Team",
+  "Lieu": "Location",
+  "Date de début": "Start date",
+  "Date de fin": "End date"
 });

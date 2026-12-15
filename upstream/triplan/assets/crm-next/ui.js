@@ -2,10 +2,10 @@
 (() => {
   'use strict';
   const {t}=window.CrmNextI18n;
-  window.PrototypeMotion=window.TriplanUiMotion;
-  const {enabled,animate}=window.TriplanUiMotion;
+  window.CrmNextMotion=window.CrmNextUiMotion;
+  const {enabled,animate}=window.CrmNextUiMotion;
   const copied=new WeakMap();
-  window.PrototypeCopy={async write(button,text){
+  window.CrmNextCopy={async write(button,text){
     await navigator.clipboard.writeText(text);
     if(!button?.isConnected)return;
     const icon=button.querySelector('i');if(!icon)return;
@@ -33,27 +33,27 @@
     tabs:()=>`<div class="skeleton-line">${bar('34%','skeleton-control')}${bar('28%','skeleton-control')}${bar('20%','skeleton-control')}</div>`,
     header:()=>`<div class="skeleton-line">${bar('18%','skeleton-control')}${bar('45%','skeleton-control')}${bar('24%','skeleton-control')}</div>`,
     navigation:()=>Array.from({length:6},()=>bar('80%','skeleton-control')).join(''),
-    lead:()=>`<div class="skeleton-line">${bar('60%')}${bar('28px','skeleton-circle')}</div>${bar('70%')}<div class="skeleton-line">${bar('35%','skeleton-control')}${bar('25%')}</div>${bar('45%')}`,
+    row:()=>`<div class="skeleton-line">${bar('60%')}${bar('28px','skeleton-circle')}</div>${bar('70%')}<div class="skeleton-line">${bar('35%','skeleton-control')}${bar('25%')}</div>${bar('45%')}`,
     identity:()=>`<div class="skeleton-line">${bar('44px','skeleton-circle')}<div class="skeleton-stack">${bar('60%')}${bar('40%')}</div></div><div class="skeleton-line">${bar('25%','skeleton-control')}${bar('35%','skeleton-control')}</div><div class="skeleton-grid">${field().repeat(4)}</div>`,
     form:()=>`<div class="skeleton-grid">${field().repeat(4)}</div>`,
-    payments:()=>`${bar('45%')}<div class="skeleton-line">${bar('30%')}${bar('35%','skeleton-control')}</div>${bar('100%')}${bar('100%','skeleton-control')}`,
+    summary:()=>`${bar('45%')}<div class="skeleton-line">${bar('30%')}${bar('35%','skeleton-control')}</div>${bar('100%')}${bar('100%','skeleton-control')}`,
     notes:()=>`${bar('30%')}${bar('80%')}${bar('100%','skeleton-textarea')}`,
     messages:()=>Array.from({length:4},()=>`<div class="skeleton-line">${bar('28px','skeleton-circle')}<div class="skeleton-stack">${bar('80%')}${bar('55%')}</div></div>`).join(''),
     calendar:({month='2026-11-01'}={})=>{
       const start=new Date(month+'T12:00:00'),offset=(start.getDay()+6)%7,days=new Date(start.getFullYear(),start.getMonth()+1,0).getDate(),count=Math.ceil((offset+days)/7)*7;
       return `<div class="skeleton-calendar" style="--calendar-weeks:${count/7}"><div class="skeleton-calendar-weekdays">${[t('Lun.',null,'jour'),t('Mar.',null,'jour'),t('Mer.',null,'jour'),t('Jeu.',null,'jour'),t('Ven.',null,'jour'),t('Sam.',null,'jour'),t('Dim.',null,'jour')].map(day=>`<span>${day}</span>`).join('')}</div><div class="skeleton-calendar-days">${Array.from({length:count},(_,i)=>`<div class="skeleton-calendar-cell"><span class="skeleton-calendar-date">${i>=offset&&i<offset+days?i-offset+1:''}</span>${i%3===0?bar('92%','skeleton-event')+bar('76%','skeleton-event'):i%4===0?bar('88%','skeleton-event'):''}</div>`).join('')}</div></div>`;
     },
-    list:()=>`<div class="skeleton-list">${Array.from({length:6},()=>`<div class="skeleton-list-row">${shapes.lead()}</div>`).join('')}</div>`,
-    editionList:()=>`<div class="skeleton-list">${Array.from({length:7},()=>`<div class="skeleton-list-row"><div class="skeleton-line">${bar('62%')}${bar('24%')}</div><div class="skeleton-line">${bar('24%','skeleton-control')}${bar('22%')}</div>${bar('48%')}</div>`).join('')}</div>`,
-    editionTable:()=>table(['Destination','Départ','N° édition','Confirmés','Équipe','Objectif','Prix'],10),
-    workspace:()=>workspace('lead'),
-    contactWorkspace:()=>workspace('contact'),
-    editionWorkspace:()=>workspace('edition'),
-    destinationWorkspace:()=>workspace('destination'),activityWorkspace:()=>workspace('activity'),providerWorkspace:()=>workspace('provider'),evaluationWorkspace:()=>workspace('evaluation')
+    list:()=>`<div class="skeleton-list">${Array.from({length:6},()=>`<div class="skeleton-list-row">${shapes.row()}</div>`).join('')}</div>`,
+    // Record workspaces (#1187): the neutral default and the contact layout the generic modules use. An application adds
+    // its kinds' shapes with workspace(blocks) and names them in each kind's `shape` (docs/crm-next-core.md, « Record types »).
+    workspace:()=>workspace([[t('Identité'),'form'],[t('Vue d’ensemble'),'summary'],[t('Notes'),'notes']]),
+    contactWorkspace:()=>workspace([[t('Identité'),'form'],[t('Vue d’ensemble'),'summary'],[t('Réservations'),'messages'],[t('Notes'),'notes']])
   };
-  function workspace(kind){
-    const block=(name,shape,extra='')=>`<section class="card skeleton-workspace-card ${extra}"><h3>${t(name)}</h3>${shapes[shape]()}</section>`;
-    const content=kind==='evaluation'?block('Contexte','form')+block('Notes','form')+block('Réponses','notes'):kind==='edition'?block('Réservation','form')+block('Équipe','messages')+block('Transport','payments')+block('Hébergement','payments')+block('Guides','payments')+block('Communication','messages'):kind==='contact'?block('Identité','form')+block('Vue d’ensemble','payments')+block('Réservations','messages')+block('Notes','notes'):kind==='destination'?block('Identité','form')+block('Tarifs','form')+block('Programme','notes')+block('Réservation','form'):kind==='provider'?block('Informations générales','form')+block('Applicabilité','form')+block('Tarifs et facturation','payments')+block('Contacts liés','notes'):kind==='activity'?block('Identité','form')+block('Tarification','form')+block('Options','payments')+block('Contenu','notes'): `<div class="skeleton-workspace-primary">${block('Réservation','form')}${block('Paiements','payments')}${block('Notes','notes')}</div>${block('Messages','messages','skeleton-workspace-messages')}`;
+  // A record's loading skeleton: its identity card, then one card per block [title, shape, class]. A list of blocks in
+  // place of a block forms the primary column. Titles are shown as given: the application passes them translated.
+  function workspace(blocks){
+    const block=([title,shape,extra=''])=>`<section class="card skeleton-workspace-card ${extra}"><h3>${escape(title)}</h3>${shapes[shape]()}</section>`;
+    const content=blocks.map(item=>Array.isArray(item[0])?`<div class="skeleton-workspace-primary">${item.map(block).join('')}</div>`:block(item)).join('');
     return `<div class="skeleton-workspace"><section class="card skeleton-workspace-card">${shapes.identity()}</section><div class="skeleton-workspace-grid">${content}</div></div>`;
   }
   const pending=new WeakMap();
@@ -83,5 +83,5 @@
   function table(labels,rowCount=10) {
     return `<table class="skeleton-table initial-table" aria-busy="true" aria-label="${escape(t('Chargement du tableau'))}"><thead><tr>${labels.map(label=>`<th>${escape(t(label))}</th>`).join('')}</tr></thead><tbody aria-hidden="true">${Array.from({length:rowCount},()=>`<tr>${labels.map(()=>'<td><span>'+escape(t('Chargement'))+'</span></td>').join('')}</tr>`).join('')}</tbody></table><span class="sr-only" role="status">${escape(t('Chargement du tableau…'))}</span>`;
   }
-  window.PrototypeSkeleton={show,table,shapes};
+  window.CrmNextSkeleton={show,table,shapes,workspace};
 })();

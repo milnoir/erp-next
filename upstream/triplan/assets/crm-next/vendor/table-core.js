@@ -20,7 +20,7 @@ function getAdminLeadDateInfo(value) {
 }
 
 function confirmLeadDateSave(onConfirm) {
-  window.TriplanConfirm.ask({
+  window.CrmNextConfirm.ask({
     title: CrmNextI18n.t('Enregistrer malgré cette date non valide ?'),
     note: CrmNextI18n.t('La date de départ est passée ou indisponible. Si aucune date valide n’est sélectionnée, l’édition actuelle sera conservée.'),
     confirmLabel: CrmNextI18n.t('Enregistrer quand même'), cancelLabel: CrmNextI18n.t('Annuler')
@@ -177,146 +177,6 @@ function bindAdminPanelTableControlsGuard() {
 
 bindAdminPanelTableControlsGuard();
 
-const adminDatatableFilterOptionsCache = new Map();
-
-function getCrmPipelineRegistry() {
-  return window.triplanPipelineData?.pipelines || {};
-}
-
-function getCrmLeadItemTypeMap() {
-  return window.triplanPipelineData?.leadItemTypeMap || {};
-}
-
-function sanitizeCrmPipelineLookupKey(value = "") {
-  return String(value || "")
-    .trim()
-    .replace(/[^a-z0-9_]+/gi, "")
-    .toLowerCase();
-}
-
-function resolveCrmPipelineKey(pipelineKeyOrItemType = "groupTrip") {
-  const pipelines = getCrmPipelineRegistry();
-  const rawKey = String(pipelineKeyOrItemType || "").trim();
-
-  if (rawKey && pipelines[rawKey]) {
-    return rawKey;
-  }
-
-  const itemTypeMap = getCrmLeadItemTypeMap();
-  if (rawKey && itemTypeMap[rawKey]) {
-    return itemTypeMap[rawKey];
-  }
-
-  const normalizedKey = sanitizeCrmPipelineLookupKey(rawKey);
-  const aliases = {
-    grouptrip: "groupTrip",
-    group_trip: "groupTrip",
-    activities: "activity",
-    activity: "activity",
-    products: "product",
-    product: "product",
-    youvip: "youVIP",
-    teambuilding: "teamBuilding",
-    team_building: "teamBuilding",
-    contacts: "contacts",
-  };
-
-  return aliases[normalizedKey] || "groupTrip";
-}
-
-function getCrmPipelineConfig(pipelineKeyOrItemType = "groupTrip") {
-  const pipelines = getCrmPipelineRegistry();
-  return pipelines[resolveCrmPipelineKey(pipelineKeyOrItemType)] || null;
-}
-
-function resolveCrmPipelineStatus(pipelineKeyOrItemType, status) {
-  const pipeline = getCrmPipelineConfig(pipelineKeyOrItemType);
-  const rawStatus = String(status || "").trim();
-  if (!pipeline || !rawStatus) {
-    return rawStatus;
-  }
-
-  const normalizedStatus = sanitizeCrmPipelineLookupKey(rawStatus);
-  const match = (pipeline.statuses || []).find((row) => {
-    const slug = sanitizeCrmPipelineLookupKey(row?.slug || "");
-    if (slug === normalizedStatus) {
-      return true;
-    }
-
-    return (row?.aliases || []).some(
-      (alias) => sanitizeCrmPipelineLookupKey(alias) === normalizedStatus
-    );
-  });
-
-  return match?.slug || rawStatus;
-}
-
-function getCrmPipelineStatusLabel(pipelineKeyOrItemType, status, fallback = "") {
-  const pipeline = getCrmPipelineConfig(pipelineKeyOrItemType);
-  const resolvedStatus = resolveCrmPipelineStatus(pipelineKeyOrItemType, status);
-
-  if (pipeline?.statusLabels?.[resolvedStatus]) {
-    return pipeline.statusLabels[resolvedStatus];
-  }
-
-  if (pipeline?.statusLabels?.[status]) {
-    return pipeline.statusLabels[status];
-  }
-
-  const fallbackText = String(fallback || "").trim();
-  if (fallbackText) {
-    return fallbackText;
-  }
-
-  return String(status || "")
-    .trim()
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function getCrmPipelineQuickStatuses(pipelineKeyOrItemType) {
-  const pipeline = getCrmPipelineConfig(pipelineKeyOrItemType);
-  return Array.isArray(pipeline?.quickStatuses) ? pipeline.quickStatuses : [];
-}
-
-function getCrmPipelineFilterOptions(
-  pipelineKeyOrItemType,
-  { includeTrash = false, includeQuickFilters = false } = {}
-) {
-  const pipeline = getCrmPipelineConfig(pipelineKeyOrItemType);
-  const options = Array.isArray(pipeline?.statuses)
-    ? pipeline.statuses
-        .filter((row) => row?.enabled && row?.showInFilters)
-        .map((row) => ({
-          value: row.slug,
-          label: row.label,
-        }))
-    : [];
-
-  if (includeQuickFilters) options.push(...(pipeline?.quickFilters || []));
-  if (includeTrash) {
-    options.push({ value: "trash", label: CrmNextI18n.t("Corbeille") });
-  }
-
-  return options;
-}
-
-function renderCrmStatus(status, pipelineKeyOrItemType = "groupTrip", fallback = "") {
-  const resolvedStatus = resolveCrmPipelineStatus(pipelineKeyOrItemType, status);
-  const span = document.createElement("span");
-  span.classList.add("status-cell");
-
-  if (resolvedStatus) {
-    span.classList.add(resolvedStatus);
-  }
-
-  span.textContent =
-    getCrmPipelineStatusLabel(pipelineKeyOrItemType, resolvedStatus || status, fallback) ||
-    "-";
-
-  return span;
-}
-
 function renderAdminSexCell(value, type = "display") {
   const normalizedSex = String(value ?? "").trim().toUpperCase();
   const sexMeta =
@@ -337,70 +197,7 @@ function renderAdminSexCell(value, type = "display") {
   return `<span class="crm-sex-indicator crm-sex-indicator--${sexMeta.modifier}" title="${sexMeta.label}"><i class="fa-solid ${sexMeta.icon}" aria-hidden="true"></i><span class="visually-hidden">${sexMeta.label}</span></span>`;
 }
 
-window.resolveCrmPipelineKey = resolveCrmPipelineKey;
-window.getCrmPipelineConfig = getCrmPipelineConfig;
-window.resolveCrmPipelineStatus = resolveCrmPipelineStatus;
-window.getCrmPipelineStatusLabel = getCrmPipelineStatusLabel;
-window.getCrmPipelineQuickStatuses = getCrmPipelineQuickStatuses;
-window.getCrmPipelineFilterOptions = getCrmPipelineFilterOptions;
-window.renderCrmStatus = renderCrmStatus;
 window.renderAdminSexCell = renderAdminSexCell;
-
-const GROUP_TRIP_STATUS_FILTER_OPTIONS = [
-  { value: "new", label: CrmNextI18n.t("Non traités") },
-  { value: "pending", label: CrmNextI18n.t("En cours") },
-  { value: "no_answer", label: CrmNextI18n.t("Pas de réponse") },
-  { value: "confirmed", label: CrmNextI18n.t("Confirmés") },
-  { value: "canceled", label: CrmNextI18n.t("Annulés") },
-  { value: "current_trip", label: CrmNextI18n.t("Voyage en cours") },
-  { value: "past_trip", label: CrmNextI18n.t("Voyage terminé") },
-  { value: "trash", label: CrmNextI18n.t("Corbeille") },
-];
-
-// Labels and order are configurable; values remain the existing payment codes.
-function getCrmPaymentStatusOptions(type, values = {}) {
-  const itemType = {groupTrip: "group_trip", youVIP: "youvip", teamBuilding: "team_building"}[type] || type;
-  const states = window.triplanPaymentStatusConfig?.[itemType] || [
-    {slug: "paid", label: CrmNextI18n.t("Payé"), order: 0},
-    {slug: "unpaid", label: CrmNextI18n.t("En attente"), order: 1},
-    {slug: "refunded", label: CrmNextI18n.t("Remboursé"), order: 2},
-    {slug: "pending_validation", label: CrmNextI18n.t("Paiement à valider"), order: 3},
-  ];
-  const completeStates = [...states];
-  if (!completeStates.some(state => state.slug === 'pending_validation')) {
-    completeStates.push({slug: 'pending_validation', label: CrmNextI18n.t('Paiement à valider'), order: Math.max(0, ...states.map(state => Number(state.order) || 0)) + 1});
-  }
-  return completeStates.sort((a, b) => a.order - b.order).map(state => ({value: values[state.slug] || state.slug, label: state.label}));
-}
-function getCrmPaymentStatusLabel(type, status) {
-  return getCrmPaymentStatusOptions(type).find(option => option.value === status)?.label || status;
-}
-function renderCrmPaymentBadge(type, status, bookingPayment, leadId) {
-  const safeStatus = ["paid", "unpaid", "refunded", "pending_validation"].includes(status) ? status : "unpaid";
-  const label = document.createElement("span"); label.textContent = getCrmPaymentStatusLabel(type, safeStatus);
-  const countdown = safeStatus === "unpaid" ? window.TriplanBookingPaymentUI?.countdownMarkup(bookingPayment) || "" : "";
-  const live = ['group_trip', 'groupTrip'].includes(type) && safeStatus === 'unpaid' && Number.isSafeInteger(Number(leadId)) && Number(leadId) > 0
-    ? ` data-crm-booking-lead="${Number(leadId)}" data-crm-booking-now="${Number(bookingPayment?.server_now) || 0}"` : '';
-  const review = safeStatus === 'pending_validation';
-  const marker = review ? '<i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>' : '<span class="crm-paid-badge__dot" aria-hidden="true"></span>';
-  return `<span class="crm-paid-badge crm-paid-badge--${safeStatus}"${live}${review ? ' title="' + CrmNextI18n.t('Justificatif reçu · validation commerciale en attente') + '"' : ''}>${marker}${label.innerHTML}${countdown}</span>`;
-}
-window.getCrmPaymentStatusOptions = getCrmPaymentStatusOptions;
-window.getCrmPaymentStatusLabel = getCrmPaymentStatusLabel;
-window.renderCrmPaymentBadge = renderCrmPaymentBadge;
-
-const GROUP_TRIP_PAID_FILTER_OPTIONS = getCrmPaymentStatusOptions("group_trip", {paid: "payed", unpaid: "unpayed"});
-
-const PRODUCT_STATUS_FILTER_OPTIONS = [
-  { value: "new",          label: CrmNextI18n.t("Non traité") },
-  { value: "pending",      label: CrmNextI18n.t("En cours") },
-  { value: "confirmed",    label: CrmNextI18n.t("Confirmé") },
-  { value: "delivered",    label: CrmNextI18n.t("Livré") },
-  { value: "canceled",     label: CrmNextI18n.t("Annulé") },
-  { value: "current_trip", label: CrmNextI18n.t("Voyage en cours") },
-  { value: "past_trip",    label: CrmNextI18n.t("Voyage terminé") },
-  { value: "trash",        label: CrmNextI18n.t("Corbeille") },
-];
 
 function splitAdminDatatableFilterValues(value = "") {
   return Array.from(
@@ -590,124 +387,6 @@ function getAdminDatatableColumnFilterSummaryText(filterValue, columnMeta) {
   return values.join(", ");
 }
 
-async function fetchAdminDatatableDestinationOptions() {
-  if (adminDatatableFilterOptionsCache.has("destinations")) {
-    return adminDatatableFilterOptionsCache.get("destinations");
-  }
-
-  const promise = (() => {
-    const url = new URL("/wp-admin/admin-ajax.php", window.location.origin);
-    const data = new FormData();
-    data.append("action", "get_short_titles");
-    data.append("nonce", triplanAdminData.nonce);
-    data.append("only_available", "false");
-    data.append("date", "");
-
-    return fetch(url, {
-      method: "POST",
-      body: new URLSearchParams(data),
-    })
-      .then((response) => response.json())
-      .then((result) => {
-        if (!result?.success) {
-          throw new Error(
-            result?.data?.message || result?.message || "Unable to load destinations"
-          );
-        }
-
-        return (result.data?.short_titles || [])
-          .map((title) => String(title || "").trim())
-          .filter(Boolean)
-          .map((title) => ({ value: title, label: title }));
-      })
-      .catch((error) => {
-        console.error("Destination filter options error:", error);
-        return [];
-      });
-  })();
-
-  adminDatatableFilterOptionsCache.set("destinations", promise);
-  return promise;
-}
-
-async function fetchAdminDatatableAccompagnateurOptions() {
-  if (adminDatatableFilterOptionsCache.has("evaluation_accompagnateurs")) {
-    return adminDatatableFilterOptionsCache.get("evaluation_accompagnateurs");
-  }
-
-  const promise = (() => {
-    const url = new URL("/wp-admin/admin-ajax.php", window.location.origin);
-    const data = new FormData();
-    data.append("action", "get_accompagnateurs");
-    data.append("nonce", triplanAdminData.nonce);
-
-    return fetch(url, {
-      method: "POST",
-      body: new URLSearchParams(data),
-    })
-      .then((response) => response.json())
-      .then((result) => {
-        if (!result?.success) {
-          throw new Error(
-            result?.data?.message || result?.message || "Unable to load accompagnateurs"
-          );
-        }
-
-        // Evaluation rows store accompagnateurs by display name, so the option
-        // value matches on the name (not the user id).
-        return (Array.isArray(result.data) ? result.data : [])
-          .map((row) => String(row?.name || "").trim())
-          .filter(Boolean)
-          .map((name) => ({ value: name, label: name }));
-      })
-      .catch((error) => {
-        console.error("Accompagnateur filter options error:", error);
-        return [];
-      });
-  })();
-
-  adminDatatableFilterOptionsCache.set("evaluation_accompagnateurs", promise);
-  return promise;
-}
-
-async function fetchAdminDatatableActivityOptions() {
-  if (adminDatatableFilterOptionsCache.has("activities")) {
-    return adminDatatableFilterOptionsCache.get("activities");
-  }
-
-  const promise = (() => {
-    const url = new URL("/wp-admin/admin-ajax.php", window.location.origin);
-    const data = new FormData();
-    data.append("action", "get_activity_short_titles");
-    data.append("nonce", triplanAdminData.nonce);
-
-    return fetch(url, {
-      method: "POST",
-      body: new URLSearchParams(data),
-    })
-      .then((response) => response.json())
-      .then((result) => {
-        if (!result?.success) {
-          throw new Error(
-            result?.data?.message || result?.message || "Unable to load activities"
-          );
-        }
-
-        return (result.data?.short_titles || [])
-          .map((title) => String(title || "").trim())
-          .filter(Boolean)
-          .map((title) => ({ value: title, label: title }));
-      })
-      .catch((error) => {
-        console.error("Activity filter options error:", error);
-        return [];
-      });
-  })();
-
-  adminDatatableFilterOptionsCache.set("activities", promise);
-  return promise;
-}
-
 async function resolveAdminDatatableFilterOptions(columnMeta) {
   const config = getAdminDatatableColumnFilterConfig(columnMeta);
   if (!config) {
@@ -719,137 +398,7 @@ async function resolveAdminDatatableFilterOptions(columnMeta) {
     return config.options;
   }
 
-  if (config.optionsSource === "destinations") {
-    return fetchAdminDatatableDestinationOptions();
-  }
-
-  if (config.optionsSource === "activities") {
-    return fetchAdminDatatableActivityOptions();
-  }
-
-  if (config.optionsSource === "contact_cities") {
-    return fetchAdminDatatableContactCityOptions(config.optionsParams);
-  }
-
-  if (config.optionsSource === "lead_utm_sources") {
-    return fetchAdminDatatableLeadUtmSourceOptions();
-  }
-
-  if (config.optionsSource === "lead_departures") {
-    return fetchAdminDatatableLeadDepartureOptions();
-  }
-
-  if (config.optionsSource === "evaluation_accompagnateurs") {
-    return fetchAdminDatatableAccompagnateurOptions();
-  }
-
-  // Resolved lazily (when the filter menu opens) so the finance config is
-  // guaranteed loaded and enabled-method state is current.
-  if (config.optionsSource === "lead_payment_methods") {
-    return Promise.resolve(
-      (typeof window.getLeadPaymentMethodFilterOptions === "function" &&
-        window.getLeadPaymentMethodFilterOptions()) ||
-        []
-    );
-  }
-
-  if (config.optionsSource === "lead_real_payment_methods") {
-    return Promise.resolve(window.getLeadRealPaymentMethodFilterOptions?.() || []);
-  }
-
   return [];
-}
-
-let _adminDatatableLeadUtmSourceOptionsCache = null;
-
-async function fetchAdminDatatableLeadUtmSourceOptions() {
-  if (Array.isArray(_adminDatatableLeadUtmSourceOptionsCache)) {
-    return _adminDatatableLeadUtmSourceOptionsCache;
-  }
-
-  try {
-    const url = new URL("/wp-admin/admin-ajax.php", window.location.origin);
-    const data = new FormData();
-    data.append("action", "get_lead_utm_source_options");
-    data.append("nonce", window.triplanAdminData.nonce);
-
-    const response = await fetch(url, {
-      method: "POST",
-      body: new URLSearchParams(data),
-    });
-    const result = await response.json();
-    const options = result?.success && Array.isArray(result.data?.utm_sources)
-      ? result.data.utm_sources.map((source) => ({ value: source, label: source }))
-      : [];
-    _adminDatatableLeadUtmSourceOptionsCache = options;
-    return options;
-  } catch (error) {
-    console.error("Lead UTM source options error:", error);
-    return [];
-  }
-}
-
-let _adminDatatableLeadDepartureOptionsCache = null;
-
-async function fetchAdminDatatableLeadDepartureOptions() {
-  if (Array.isArray(_adminDatatableLeadDepartureOptionsCache)) {
-    return _adminDatatableLeadDepartureOptionsCache;
-  }
-
-  try {
-    const url = new URL("/wp-admin/admin-ajax.php", window.location.origin);
-    const data = new FormData();
-    data.append("action", "get_lead_departure_options");
-    data.append("nonce", window.triplanAdminData.nonce);
-
-    const response = await fetch(url, {
-      method: "POST",
-      body: new URLSearchParams(data),
-    });
-    const result = await response.json();
-    const options = result?.success && Array.isArray(result.data?.departures)
-      ? result.data.departures.map((departure) => ({
-          value: departure,
-          label: departure,
-        }))
-      : [];
-    _adminDatatableLeadDepartureOptionsCache = options;
-    return options;
-  } catch (error) {
-    console.error("Lead departure options error:", error);
-    return [];
-  }
-}
-
-let _adminDatatableContactCityOptionsCache = {};
-
-async function fetchAdminDatatableContactCityOptions(params = {}) {
-  const segment = String(params?.contact_type || "").trim() || "particulier";
-  if (Array.isArray(_adminDatatableContactCityOptionsCache[segment])) {
-    return _adminDatatableContactCityOptionsCache[segment];
-  }
-
-  try {
-    const url = new URL("/wp-admin/admin-ajax.php", window.location.origin);
-    const data = new FormData();
-    data.append("action", "get_contact_city_options");
-    data.append("nonce", window.triplanAdminData.nonce);
-    data.append("contact_type", segment);
-
-    const response = await fetch(url, {
-      method: "POST",
-      body: new URLSearchParams(data),
-    });
-    const result = await response.json();
-    const options = result?.success && Array.isArray(result.data?.cities)
-      ? result.data.cities.map((city) => ({ value: city, label: city }))
-      : [];
-    _adminDatatableContactCityOptionsCache[segment] = options;
-    return options;
-  } catch (error) {
-    console.error("Contact city options error:", error);
-    return [];
-  }
 }
 
 const TRIPLAN_DATATABLE_DEBUG_MAX_EVENTS = 400;
@@ -892,7 +441,7 @@ function logAdminDatatableDebug(eventName, payload = {}, level = "debug") {
 
   const consoleMethod =
     typeof console[level] === "function" ? level : "debug";
-  console[consoleMethod](`[TriplanDT] ${entry.event}`, entry);
+  console[consoleMethod](`[CrmNextTable] ${entry.event}`, entry);
   return entry;
 }
 
@@ -1142,6 +691,12 @@ function syncAdminDatatableScrollableWidth(datatable, tableElement) {
   });
 }
 
+// Host extension points (#1187): mobileTable, tableDecorator and recordPanels are provided by the application
+// (CrmNextHooks); without them the table keeps its own behavior.
+function getAdminDatatableHook(name) {
+  return window.CrmNextHooks?.get(name);
+}
+
 window.logAdminDatatableDebug = logAdminDatatableDebug;
 window.clearTriplanDatatableDebug = function clearTriplanDatatableDebug() {
   window.__triplanDatatableDebug = {
@@ -1369,16 +924,10 @@ function updateUserPrefs() {
     // Serialize snapshots: a slower older save must not overwrite newer filters.
     while (adminUserPrefsDirty) {
       adminUserPrefsDirty = false;
-      const url = new URL("/wp-admin/admin-ajax.php", window.location.origin);
-      const data = new URLSearchParams({
-        action: "set_user_prefs", nonce: triplanAdminData.nonce,
-        user_id: currentUser, prefs: JSON.stringify(userPrefs),
-      });
+      // Through the shared transport (#1187) with the table nonce, kept alive past the page.
       try {
-        const response = await fetch(url, {method: "POST", keepalive: true, body: data});
-        const result = await response.json();
-        if (!result.success) console.error("Preference save failed:", result.data?.message || result.message);
-      } catch (error) { console.error("Preference save failed:", error); }
+        await window.CrmNextTransport.read("set_user_prefs", {user_id: currentUser, prefs: JSON.stringify(userPrefs)}, undefined, "POST", {nonce: triplanAdminData.nonce, keepalive: true});
+      } catch (error) { console.error("Preference save failed:", error.status === undefined ? error : error.message); }
     }
   })().finally(() => {
     adminUserPrefsWrite = null;
@@ -1412,13 +961,13 @@ function setAdminDatatableState({
     table?.parentElement?.querySelector(":scope > .loading") || null;
   const resolvedLoader = directShellLoader || loader;
 
-  if (window.TriplanLeadComponents?.setLoading(table, isLoading)) {
+  if (getAdminDatatableHook("tableDecorator")?.setLoading?.(table, isLoading)) {
     if (resolvedLoader) resolvedLoader.style.display = 'none';
     table.style.display = readyDisplay;
     return;
   }
 
-  if (window.TriplanMobileLeads?.setLoading(table, isLoading)) {
+  if (getAdminDatatableHook("mobileTable")?.setLoading?.(table, isLoading)) {
     if (resolvedLoader) resolvedLoader.style.display = "none";
     table.style.display = readyDisplay;
     return;
@@ -1494,7 +1043,7 @@ function unregisterAdminDatatable(datatable) {
     return false;
   }
 
-  window.TriplanDatatableChrome?.destroy(datatable);
+  window.CrmNextTableChrome?.destroy(datatable);
   closeAdminDatatableColumnMenus(datatable);
   cancelAdminDatatableActiveInteraction(datatable, { teardown: true });
   cancelAdminDatatableScheduledWork(datatable);
@@ -1563,7 +1112,7 @@ function createAdminDatatable(selector, overrides = {}) {
   if (typeof datatable.on === "function") {
     datatable.on("draw", applyClasses);
   }
-  window.setTimeout(() => window.TriplanDatatableChrome?.mount(datatable), 0);
+  window.setTimeout(() => window.CrmNextTableChrome?.mount(datatable), 0);
 
   return datatable;
 }
@@ -2745,7 +2294,7 @@ function updateAdminDatatableColumnFilterSummary(datatable) {
   datatable?._triplanTableElement?.querySelectorAll("thead th[data-column-key]")
     .forEach((header) => header.classList.toggle("col-filter-active",
       isAdminDatatableColumnFilterActive(datatable._triplanColFilters?.[header.dataset.columnKey])));
-  window.TriplanDatatableChrome?.sync(datatable);
+  window.CrmNextTableChrome?.sync(datatable);
   const display = getAdminDatatableFilterSummaryDisplay(datatable);
   if (!display) {
     return;
@@ -2782,8 +2331,8 @@ function updateAdminDatatableColumnFilterSummary(datatable) {
 }
 
 function renderAdminDatatableColumnDropdown(datatable, container = document) {
-  if (window.TriplanMobileLeads?.isMobileTable(datatable)) {
-    window.TriplanDatatableChrome?.mount(datatable);
+  if (getAdminDatatableHook("mobileTable")?.isMobileTable(datatable)) {
+    window.CrmNextTableChrome?.mount(datatable);
     return;
   }
   if (!datatable) {
@@ -2842,7 +2391,7 @@ function renderAdminDatatableColumnDropdown(datatable, container = document) {
   });
 
   decorateAdminDatatableColumnSettings(datatable, dropdown, orderedColumns);
-  window.TriplanDatatableChrome?.mount(datatable, dropdown);
+  window.CrmNextTableChrome?.mount(datatable, dropdown);
 
   logAdminDatatableDebug("column-dropdown-synced", {
     key: getAdminDatatableDebugKey(datatable),
@@ -5568,8 +5117,8 @@ function renderAdminDatatableDateFilterControl(filterBody, filterValue) {
 }
 
 function renderAdminDatatableDateRangeFilterControl(filterBody, filterValue, filterConfig = {}) {
-  if (window.TriplanTableRangeFilters) {
-    return window.TriplanTableRangeFilters.dateControl(filterBody, filterValue, filterConfig);
+  if (window.CrmNextTableRangeFilters) {
+    return window.CrmNextTableRangeFilters.dateControl(filterBody, filterValue, filterConfig);
   }
   const wrapper = document.createElement("div");
   wrapper.className = "col-menu-filter-date";
@@ -5986,7 +5535,7 @@ function createAdminDatatableColumnFilterControl(
     case "date-range":
       return renderAdminDatatableDateRangeFilterControl(filterBody, filterValue, filterConfig);
     case "time-range":
-      return window.TriplanTableRangeFilters.timeControl(filterBody, filterValue);
+      return window.CrmNextTableRangeFilters.timeControl(filterBody, filterValue);
     case "date-multi":
       return renderAdminDatatableDateFilterControl(filterBody, filterValue);
     case "has-value":
@@ -6140,7 +5689,8 @@ function decorateAdminDatatableCells(table) {
     button.addEventListener('click', async event => {
       event.preventDefault(); event.stopPropagation();
       button.dataset.recordCopyId = id;
-      if (window.TriplanRecordPanels?.copyId) await window.TriplanRecordPanels.copyId(button, status);
+      const panels = getAdminDatatableHook("recordPanels");
+      if (panels?.copyId) await panels.copyId(button, status);
       else { status.textContent = ''; try { await navigator.clipboard.writeText(id); status.dataset.crmFeedback = 'success'; status.textContent = CrmNextI18n.t('ID copié'); } catch (_) { status.dataset.crmFeedback = 'error'; status.textContent = CrmNextI18n.t('Copie impossible'); } }
     });
     cell.append(button, status);
@@ -6459,8 +6009,8 @@ function enableAdminDatatableColumnMenu(datatable, tableElement) {
 }
 
 function refreshAdminDatatableInteractions(datatable) {
-  if (window.TriplanMobileLeads?.isMobileTable(datatable)) {
-    window.TriplanDatatableChrome?.mount(datatable);
+  if (getAdminDatatableHook("mobileTable")?.isMobileTable(datatable)) {
+    window.CrmNextTableChrome?.mount(datatable);
     return;
   }
   if (!datatable || !datatable._triplanTableElement) {
@@ -6613,301 +6163,13 @@ window.adjustVisibleAdminDatatables = function adjustVisibleAdminDatatables() {
   });
 };
 
-function setLeadTrashPanelState(panel, lead) {
-  if (!panel || !lead || !Object.prototype.hasOwnProperty.call(lead, "post_status")) return;
-  panel.dataset.trashLeadId = String(lead.id || "");
-  panel.dataset.trashPostStatus = String(lead.post_status || "");
-  const confirm = panel.querySelector("#confirm-btn");
-  if (confirm) confirm.textContent = lead.post_status === "trash" ? CrmNextI18n.t("Restaurer") : CrmNextI18n.t("Supprimer");
-}
-
-function requestLeadTrashTransition(leadId, operation) {
-  const id = String(leadId || "").trim();
-  if (!/^[1-9]\d*$/.test(id) || !["trash", "restore"].includes(operation)) {
-    return Promise.reject(new Error(CrmNextI18n.t("Actualisez le lead avant de modifier la corbeille.")));
-  }
-  const pending = requestLeadTrashTransition.pending || (requestLeadTrashTransition.pending = new Map());
-  if (pending.has(id)) {
-    const active = pending.get(id);
-    return active.operation === operation ? active.promise
-      : Promise.reject(new Error(CrmNextI18n.t("Une action sur ce lead est déjà en cours.")));
-  }
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 90000);
-  const promise = Promise.resolve().then(async () => {
-    try {
-      const response = await fetch(window.triplanAdminData?.ajaxUrl || new URL("/wp-admin/admin-ajax.php", window.location.origin), {
-        method: "POST", signal: controller.signal,
-        body: new URLSearchParams({ action: "delete_lead", nonce: window.triplanAdminData?.nonce || "", lead_id: id, operation }),
-      });
-      const result = await response.json();
-      if (!response.ok || result?.success !== true) {
-        const error = new Error(result?.data?.message || CrmNextI18n.t("Impossible de modifier la corbeille."));
-        error.code = result?.data?.code || "";
-        throw error;
-      }
-      const outcome = result.data || {};
-      if (outcome.local_success !== true || String(outcome.lead_id) !== id || outcome.operation !== operation) {
-        throw new SyntaxError("Unconfirmed local transition");
-      }
-      return result;
-    } catch (error) {
-      if (error?.name === "AbortError" || error instanceof TypeError || error instanceof SyntaxError) {
-        const uncertain = new Error(CrmNextI18n.t("Réponse incertaine : l’action a peut-être déjà été appliquée dans le CRM. Actualisez le tableau avant de réessayer."));
-        uncertain.code = "transition_unconfirmed";
-        throw uncertain;
-      }
-      throw error;
-    } finally {
-      window.clearTimeout(timeout);
-      pending.delete(id);
-    }
-  });
-  pending.set(id, { operation, promise });
-  return promise;
-}
-
-function getLeadTrashOutcome(data, fallbackId = "") {
-  const operation = data?.operation === "restore" ? "restore" : "trash";
-  const id = String(data?.lead_id || fallbackId);
-  const local = CrmNextI18n.t('Lead #{id} {result} dans le CRM.', {id, result: operation === "restore" ? CrmNextI18n.t('restauré') : CrmNextI18n.t('mis à la corbeille')});
-  const confirmed = data?.sheets_confirmed === true;
-  const warning = confirmed ? "" : String(data?.warning || (
-    data?.retry_scheduled === true
-      ? CrmNextI18n.t("Google Sheets : synchronisation en attente, une nouvelle tentative est programmée.")
-      : CrmNextI18n.t("Google Sheets : synchronisation non confirmée. Vérifiez la configuration ou contactez un administrateur.")
-  ));
-  return { id, operation, confirmed, warning,
-    message: `${local} ${confirmed ? CrmNextI18n.t("Google Sheets : opération confirmée.") : warning}` };
-}
-
-function showLeadTrashResults(container, results, operation = "trash", { persistent = false } = {}) {
-  const target = container?.querySelector?.(".leads-header, .crm-leads-workspace-shell__header") || container;
-  const accepted = results.filter((result) => result.success);
-  const failures = results.filter((result) => !result.success);
-  const outcomes = accepted.map((result) => getLeadTrashOutcome(result.response?.data, result.id));
-  const unconfirmed = outcomes.filter((outcome) => !outcome.confirmed);
-  const summary = CrmNextI18n.t('{count} lead(s) {result} dans le CRM.', {count: accepted.length, result: operation === "restore" ? CrmNextI18n.t('restauré(s)') : CrmNextI18n.t('mis à la corbeille')}) +
-    (failures.length ? " " + CrmNextI18n.t('{count} action(s) CRM non confirmée(s).', {count: failures.length}) : "") +
-    (unconfirmed.length ? " " + CrmNextI18n.t('Google Sheets : {count} synchronisation(s) non confirmée(s).', {count: unconfirmed.length}) : "");
-  if (!target) {
-    const level = unconfirmed.length || failures.length ? "warning" : "success";
-    window.toastr?.[level]?.(outcomes.length === 1 ? outcomes[0].message : summary, CrmNextI18n.t("Corbeille CRM"));
-    return;
-  }
-  target.querySelector("[data-lead-trash-report]")?.remove();
-  if (!persistent && !unconfirmed.length && !failures.length) {
-    showAdminInlineNotice(container, outcomes.length === 1 ? outcomes[0].message : summary, "success", 5000);
-    return;
-  }
-  const report = document.createElement("div");
-  report.dataset.leadTrashReport = "true";
-  report.className = `alert ${unconfirmed.length || failures.length ? "alert-warning" : "alert-success"}`;
-  const title = document.createElement("p");
-  title.className = "mb-1";
-  title.setAttribute("role", "status");
-  title.setAttribute("aria-live", "polite");
-  title.textContent = summary;
-  report.appendChild(title);
-  const details = document.createElement("details");
-  details.open = results.length === 1;
-  const label = document.createElement("summary");
-  label.textContent = CrmNextI18n.t("Voir les leads concernés");
-  const list = document.createElement("ul");
-  unconfirmed.forEach((outcome) => {
-    const item = document.createElement("li");
-    item.textContent = `#${outcome.id} — ${outcome.warning}`;
-    list.appendChild(item);
-  });
-  failures.forEach((result) => {
-    const item = document.createElement("li");
-    item.textContent = `#${result.id} — CRM : ${result.error?.message || CrmNextI18n.t("Action non confirmée. Actualisez avant de réessayer.")}`;
-    list.appendChild(item);
-  });
-  details.append(label, list);
-  if (unconfirmed.length || failures.length) report.append(details);
-  target.appendChild(report);
-  window.TriplanAlerts.mount(report, {completed: true, closeLabel: CrmNextI18n.t("Fermer le bilan CRM")});
-}
-
-async function runLeadTrashPanelAction({ leadId, panel, noticeContainer, datatable, workspaceKind, entityType, onSuccess, onSettled }) {
-  if (!panel) return;
-  const id = String(leadId || "");
-  if (panel.dataset.trashLeadId !== id || !panel.dataset.trashPostStatus) {
-    showAdminInlineNotice(noticeContainer || panel, CrmNextI18n.t("Actualisez ce lead avant de modifier la corbeille."), "warning", 7000);
-    return;
-  }
-  const operation = panel.dataset.trashPostStatus === "trash" ? "restore" : "trash";
-  const results = await runLeadTrashJob({ ids: [id], operation, container: noticeContainer || panel,
-    datatable, workspaceKind, entityType,
-    onSettled: async (completed) => {
-      const result = completed.find((item) => item.id === id);
-      // A reused panel belongs to the newly opened lead, not this background job.
-      if (result?.success && panel.dataset.trashLeadId === id) {
-        setLeadTrashPanelState(panel, { id, post_status: operation === "trash" ? "trash" : "publish" });
-        await onSuccess?.(result.response);
-      }
-      await onSettled?.(completed);
-    },
-  });
-  return results.find((result) => result.id === id && result.success)?.response || null;
-}
-
-function getPendingLeadTrashTransitions() {
-  return runLeadTrashJob.pending || (runLeadTrashJob.pending = new Map());
-}
-
-function filterPendingLeadTrashRows(rows, rowIdPrefix) {
-  if (rowIdPrefix !== "lead-") return rows;
-  const pending = getPendingLeadTrashTransitions();
-  return rows.filter((row) => !pending.has(String(row.id)));
-}
-
-function getLeadTrashDatatables(datatable) {
-  const tables = new Set(typeof adminDatatableRegistry === "undefined" ? [] : adminDatatableRegistry);
-  if (datatable) tables.add(datatable);
-  return Array.from(tables).filter((table) => !table._triplanDestroying &&
-    (table === datatable || table._triplanRowIdPrefix === "lead-"));
-}
-
-function hidePendingLeadTrashRows(datatable, ids) {
-  const selected = Array.from(datatable._triplanSelectedIds || []).filter((id) => !ids.includes(String(id)));
-  window.setAdminDatatableBulkSelection?.(datatable, selected);
-  ids.forEach((id) => {
-    const row = datatable.row?.(`#lead-${id}`);
-    if (!row?.any?.()) return;
-    const node = row.node();
-    // No server-side draw here: it would fetch the old CRM state before mutation.
-    row.remove();
-    node?.remove();
-  });
-  if (datatable._triplanServerSide !== true) datatable._triplanLocalReload?.(false);
-  queueAdminDatatableAdjust(datatable);
-}
-
-function warnPendingLeadTrashNavigation(event) {
-  if (!Array.from(getPendingLeadTrashTransitions().values()).some((state) => !state?.persisted)) return;
-  event.preventDefault();
-  event.returnValue = "";
-}
-
-async function runLeadTrashJob({ ids, operation, scope = "single", container, datatable, workspaceKind, entityType, onSettled }) {
-  if (!["trash", "restore"].includes(operation)) return [];
-  const pending = getPendingLeadTrashTransitions();
-  const requested = Array.from(new Set((ids || []).map(String))).filter((id) => /^[1-9]\d*$/.test(id));
-  if (requested.length > 200) {
-    showAdminInlineNotice(container, CrmNextI18n.t("Sélectionnez au maximum 200 leads par action."), "warning", 7000);
-    return [];
-  }
-  let accepted = requested.filter((id) => !pending.has(id));
-  if (!accepted.length) {
-    showAdminInlineNotice(container, CrmNextI18n.t("Une action sur ces leads est déjà en cours. Consultez le suivi en haut de page."), "warning", 7000);
-    return [];
-  }
-  // Reserve the entire selection synchronously, including IDs still queued.
-  accepted.forEach((id) => pending.set(id, {operation, persisted: false}));
-  window.addEventListener("beforeunload", warnPendingLeadTrashNavigation);
-  const host = container?.closest?.(".crm-workspace-page") || container || document.body;
-  const notices = window.TriplanAlerts.getTaskHost();
-  const job = document.createElement("div");
-  job.dataset.leadTrashJob = "true";
-  const progress = document.createElement("div");
-  progress.className = "crm-bulk-menu__progress crm-lead-trash-progress";
-  progress.dataset.leadCrmProgress = "true";
-  progress.setAttribute("role", "status");
-  progress.setAttribute("aria-live", "polite");
-  progress.setAttribute("aria-atomic", "true");
-  const label = operation === "restore" ? CrmNextI18n.t("Restauration") : CrmNextI18n.t("Mise à la corbeille");
-  const updateProgress = (count) => {
-    window.TriplanLeadBackgroundJobs.renderCrmProgress(job,
-      accepted.length === 1
-        ? CrmNextI18n.t('{action} du lead #{id} — CRM : {count}/{total}. Google Sheets sera traité séparément.', {action: label, id: accepted[0], count, total: accepted.length})
-        : CrmNextI18n.t('{action} — CRM : {count}/{total}. Google Sheets sera traité séparément.', {action: label, count, total: accepted.length}), progress);
-  };
-  job.append(progress);
-  notices.prepend(job);
-  updateProgress(0);
-  let refreshFailed = false;
-  getLeadTrashDatatables(datatable).forEach((table) => {
-    try { hidePendingLeadTrashRows(table, accepted); } catch (_error) { refreshFailed = true; }
-  });
-  const previousFocus = document.activeElement;
-  accepted.forEach((id) => {
-    if (!workspaceKind || !entityType) return;
-    try { window.closeLeadWorkspaceTabByRecord?.({ workspaceKind, entityType, id, returnToTable: true }); }
-    catch (_error) { refreshFailed = true; }
-  });
-  if (previousFocus && !previousFocus.isConnected) {
-    // Return to the workspace, not the transient message: automatic focus in
-    // an alert would pause its completion countdown without user intent.
-    if (!host.hasAttribute("tabindex")) host.tabIndex = -1;
-    host.focus({ preventScroll: true });
-  }
-  let results = [];
-  let trackingInterrupted = false;
-  try {
-    results = await window.TriplanLeadBackgroundJobs.runCrm({ids: accepted, operation, scope, job,
-      onProgress: updateProgress,
-      onAccepted: (snapshot, jobId) => {
-        const added = (snapshot.ids || []).filter((id) => !accepted.includes(id));
-        accepted = Array.from(new Set([...accepted, ...added]));
-        accepted.forEach((id) => {
-          if (!pending.has(id) || !pending.get(id).jobId || pending.get(id).jobId === jobId) {
-            pending.set(id, {operation, persisted: snapshot.queue_scheduled === true, jobId});
-          }
-        });
-        if (added.length) {
-          getLeadTrashDatatables(datatable).forEach((table) => hidePendingLeadTrashRows(table, added));
-          added.forEach((id) => {
-            if (workspaceKind && entityType) window.closeLeadWorkspaceTabByRecord?.({workspaceKind, entityType, id, returnToTable: true});
-          });
-          updateProgress(snapshot.crm_completed || 0);
-        }
-      },
-    });
-  } catch (error) {
-    trackingInterrupted = error.accepted === true;
-    results = accepted.map((id) => ({id, success: false, error}));
-  } finally {
-    if (!trackingInterrupted) accepted.forEach((id) => {
-      if (!pending.get(id)?.jobId || pending.get(id).jobId === job.dataset.leadJobId) pending.delete(id);
-    });
-    if (!pending.size) window.removeEventListener("beforeunload", warnPendingLeadTrashNavigation);
-  }
-  if (trackingInterrupted) {
-    window.TriplanLeadBackgroundJobs.renderCrmProgress(job, results[0].error.message, progress, true);
-    return [];
-  }
-  const successIds = results.filter((result) => result.success).map((result) => result.id);
-  getLeadTrashDatatables(datatable).forEach((table) => {
-    try {
-      // Local tables retain their full source separately; commit only confirmed
-      // CRM changes. Failed rows are restored from that source on reload.
-      table._triplanCommitLeadTrashRows?.(successIds);
-      reloadAdminDatatable(table, false, { suppressLoader: true, preserveSelection: true });
-    } catch (_error) { refreshFailed = true; }
-  });
-  try { await onSettled?.(results); } catch (_error) { refreshFailed = true; }
-  window.TriplanLeadBackgroundJobs.renderCrm(job, results, operation);
-  if (refreshFailed) {
-    const warning = document.createElement("div");
-    warning.className = "alert alert-warning";
-    warning.textContent = CrmNextI18n.t("Les réponses CRM ci-dessus restent valables. Actualisez le tableau pour afficher son état actuel.");
-    job.append(warning);
-    job.hidden = false;
-    window.TriplanAlerts.mount(warning, {completed: true,
-      onClose: () => { job.hidden = !job.querySelector("[data-crm-alert]"); }});
-  }
-  return results;
-}
-
 function showAdminInlineNotice(
   container,
   message,
   type = "success",
   _legacyTimeoutMs = 5000
 ) {
-  window.TriplanAlerts.notify(container, {message, completed: true,
+  window.CrmNextAlerts.notify(container, {message, completed: true,
     className: `admin-inline-notice visible ${type}`,
     role: type === "error" ? "alert" : "status", live: type === "error" ? "assertive" : "polite"});
 }
@@ -7198,7 +6460,7 @@ function _adminBulkRenderMenu(datatable, table, container, bulkActions) {
       ? container.closest("[data-leads-workspace]") || container
       : table?.closest?.("[data-leads-workspace]") || document.body;
   workspace.dataset.selectedCount = String(count);
-  window.TriplanMobileLeads?.syncSelection?.(datatable);
+  getAdminDatatableHook("mobileTable")?.syncSelection?.(datatable);
 
   const bulkMenu = workspace.querySelector("[data-workspace-bulk-menu]");
   if (!bulkMenu) {
@@ -7272,7 +6534,7 @@ function _adminBulkRenderMenu(datatable, table, container, bulkActions) {
     button.setAttribute('popovertarget', menu.id);
     button.setAttribute('aria-controls', menu.id);
     button.setAttribute('aria-expanded', 'false');
-    window.TriplanRecordPanels?.bindActionMenu(button, menu);
+    getAdminDatatableHook("recordPanels")?.bindActionMenu?.(button, menu);
     wrapper.append(button, menu);
     bulkMenu.append(wrapper);
     return menu;
@@ -7781,7 +7043,6 @@ function createPaginatedAdminDatatable({
         });
       }
 
-      const url = new URL("/wp-admin/admin-ajax.php", window.location.origin);
       const data = new FormData();
       data.append("action", action);
       data.append("nonce", triplanAdminData.nonce);
@@ -7824,24 +7085,17 @@ function createPaginatedAdminDatatable({
       latestFilterPayload = new URLSearchParams(data).toString();
       if (datatableRef) datatableRef._triplanFilterPayload = latestFilterPayload;
 
-      fetch(url, {
-        method: "POST",
-        body: new URLSearchParams(data),
-      })
-        .then((response) => response.json())
+      // Through the shared transport (#1187) with the table's own payload and nonce.
+      window.CrmNextTransport.read(action, new URLSearchParams(data), undefined, "POST", {nonce: triplanAdminData.nonce, messages: {failed: "Datatable load failed"}})
         .then((result) => {
           if (load !== latestLoad) return;
-          if (!result.success) {
-            throw new Error(result?.data?.message || result?.message || "Datatable load failed");
-          }
-
-          const payload = result.data || {};
+          const payload = result || {};
           if (datatableRef) datatableRef._triplanLastLoadFailed = false;
           callback({
             draw: payload.draw ?? request.draw ?? 0,
             recordsTotal: payload.recordsTotal ?? 0,
             recordsFiltered: payload.recordsFiltered ?? 0,
-            data: filterPendingLeadTrashRows(payload.data || [], rowIdPrefix),
+            data: payload.data || [],
           });
         })
         .catch((error) => {
@@ -8346,7 +7600,7 @@ window.initPanelTableColumnInteractions = function initPanelTableColumnInteracti
     pageSize: pageSize,
     paginationContainer: paginationContainer,
   });
-  window.TriplanDatatableChrome?.mount(fakeDt);
+  window.CrmNextTableChrome?.mount(fakeDt);
 
   return fakeDt;
 };

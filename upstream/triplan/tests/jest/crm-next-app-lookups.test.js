@@ -21,7 +21,7 @@ async function boot(mobile=false){
   const picker={hide:()=>{},remove:()=>{},container:{on(){return this;}}};window.jQuery=()=>({daterangepicker(){return this;},data:()=>picker,off(){return this;},on(){return this;}});window.moment=()=> '2026-11-17';
   HTMLDialogElement.prototype.showModal=function(){this.open=true;};HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new Event('close'));};
   delete window.TriplanConfirm;window.eval(fs.readFileSync(path.join(__dirname,'../../assets/js/admin/confirmations.js'),'utf8'));window.eval(read('confirmation.js'));
-  for(const name of ['vendor/reservation-dropdown.js','controls.js','record-editor.js','format.js',...APP_ENTRY])window.eval(read(name));
+  for(const name of ['vendor/reservation-dropdown.js','controls.js','record-editor.js','record-types.js','format.js',...APP_ENTRY])window.eval(read(name));
   await settle();return {api,requests};
 }
 afterEach(async()=>{window.dispatchEvent(new Event('pagehide'));await settle();window.PrototypeControls?.release(document.body);for(const [target,type,handler,settings] of listeners)target.removeEventListener(type,handler,settings);jest.restoreAllMocks();jest.useRealTimers();document.body.replaceChildren();});

@@ -9,7 +9,7 @@ const load=()=>{
   window.CrmNextHost.page('leads',{match:()=>false,mount(){},list:'leads',width:326,storageKey:'triplan-next-layout'})
     .page('evaluations',{match:()=>false,mount(){},list:'évaluations'})
     .page('users',{match:()=>false,mount(){},list:'utilisateurs'});
-  window.eval(source);return window.PrototypeLayout;
+  window.eval(source);return window.CrmNextLayout;
 };
 beforeEach(()=>{
   sessionStorage.clear();document.body.innerHTML='<div id="app" data-layout-pending><div id="split-layout"><section class="list-pane"><section data-collection-page="leads"></section><section data-collection-page="evaluations" hidden></section><section data-collection-page="users" hidden></section></section><div id="pane-resizer" tabindex="0"></div><main id="workspace"></main></div></div>';
@@ -17,7 +17,7 @@ beforeEach(()=>{
   Object.defineProperty(layout,'clientWidth',{configurable:true,value:1400});Object.defineProperty(pane,'clientWidth',{configurable:true,get:()=>app.classList.contains('table-view')?1400:parseFloat(layout.style.getPropertyValue('--pane-width'))});
   window.ResizeObserver=class{constructor(callback){observers.push(callback);}observe(){}};
 });
-afterEach(()=>{delete window.PrototypeLayout;});
+afterEach(()=>{window.CrmNextLayout=undefined;});
 
 test('a page prepares its collection geometry before adapters can choose a skeleton',()=>{
   sessionStorage.setItem('triplan-next-layouts',JSON.stringify({leads:{width:410,swapped:false},evaluations:{width:900,swapped:true}}));

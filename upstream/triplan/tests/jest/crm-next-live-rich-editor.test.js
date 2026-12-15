@@ -1,6 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const source = fs.readFileSync(path.resolve(__dirname, '../../assets/crm-next/live-rich-editor.js'), 'utf8');
+// The shared transport (#1187) captures fetch when it loads: it is evaluated after the stub.
+const transport = fs.readFileSync(path.resolve(__dirname, '../../assets/crm-next/transport.js'), 'utf8');
 const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 const response = data => ({ok: true, status: 200, json: async () => ({success: true, data})});
 let media, select, closed, busy;
@@ -9,7 +11,7 @@ beforeEach(() => {
   window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', richNonce: 'private-rich-nonce', assetBase: 'https://staging.triplan.ma/plugin/assets/crm-next/'};
   HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; };
   window.fetch = jest.fn(async () => response([])); select = jest.fn(); closed = jest.fn(); busy = jest.fn();
-  window.eval(source);
+  window.eval(transport); window.eval(source);
 });
 afterEach(() => media?.remove());
 function open() { media = window.TriplanRichMedia.open({context: {scope: 'contact-comment', record_id: 8}, onSelect: select, onClose: closed, onBusy: busy}); }
@@ -53,4 +55,18 @@ test('public website editors use the reusable library while comments stay privat
   const file=new File(['image'],'photo.jpg',{type:'image/jpeg'});window.TriplanRichMedia.pickUpload(ctx,file);
   expect(window.CrmMediaLibrary.pick).toHaveBeenCalledWith({context:ctx,initialFile:file,multiple:false});
   delete window.CrmMediaLibrary;
+});
+
+test('a picker read without an answer says so plainly (#1187)', async () => {
+  window.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch')); open(); await settle();
+  expect(document.querySelector('dialog').textContent).toContain('Connexion impossible. Réessayez.');
+});
+
+test('an upload without an answer is unconfirmed, a refused one keeps the server message (#1187)', async () => {
+  open(); await settle(); const input = document.querySelector('input[type=file]');
+  const choose = () => { Object.defineProperty(input, 'files', {configurable: true, value: [new File(['picture'], 'photo.png', {type: 'image/png'})]}); input.dispatchEvent(new Event('change')); };
+  window.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch')); choose(); await settle();
+  expect(document.querySelector('dialog').textContent).toContain('Ajout non confirmé. Vérifiez la médiathèque avant de réessayer.');
+  window.fetch.mockResolvedValueOnce({ok: false, status: 403, json: async () => ({success: false, data: {message: 'Accès refusé.'}})}); choose(); await settle();
+  expect(document.querySelector('dialog').textContent).toContain('Accès refusé.'); expect(select).not.toHaveBeenCalled();
 });

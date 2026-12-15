@@ -34,3 +34,36 @@ test('FAQ promotion creates an explicit new shared item without replaying its lo
 test('non-admin may read choices but cannot mutate the global catalogue',async()=>{
   api.catalogue.mockResolvedValue({version:'v1',canManage:false,departures:[{value:'Rabat',label:'Rabat'}]});await open();expect(dialog.querySelector('[name=label]').disabled).toBe(true);expect(dialog.querySelector('[data-catalogue-list] button').disabled).toBe(true);submit();await tick();expect(api.mutateCatalogue).not.toHaveBeenCalled();
 });
+test('#1210 a global question is added to chosen destinations in one step, skipping those that already have it',async()=>{
+  const faq=[{id:'faq-1',question:'Tarifs enfants ?',answer:'<p>-20 %</p>'}];
+  api.catalogue.mockResolvedValue({version:'v1',canManage:true,faq});
+  api.catalogueTargets=jest.fn().mockResolvedValue([{id:8,title:'Atlas',status:'publish',has:false},{id:9,title:'Côte',status:'draft',has:true},{id:10,title:'Désert',status:'private',has:false}]);
+  api.assignCatalogue=jest.fn().mockResolvedValue({added:1,skipped:0,failed:[]});
+  await open({kind:'faq'});
+  dialog.querySelector('.destination-catalogue-share').click();await tick();
+  expect(api.catalogueTargets).toHaveBeenCalledWith(7,'faq-1');
+  expect(dialog.querySelector('[data-catalogue-form]').hidden).toBe(true);
+  expect(dialog.textContent).toContain('Toutes les autres destinations (2)');
+  const has=dialog.querySelector('input[value="9"]');expect(has.disabled).toBe(true);expect(has.checked).toBe(true);
+  const chosen=dialog.querySelector('input[value="selected"]');chosen.checked=true;chosen.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(dialog.querySelector('[data-assign-picker]').hidden).toBe(false);
+  const filter=dialog.querySelector('[data-assign-filter]');filter.value='desert';filter.dispatchEvent(new Event('input',{bubbles:true}));
+  expect(dialog.querySelector('input[value="8"]').closest('li').hidden).toBe(true);expect(dialog.querySelector('input[value="10"]').closest('li').hidden).toBe(false);
+  dialog.querySelector('[data-assign-submit]').click();await tick();
+  expect(api.assignCatalogue).not.toHaveBeenCalled();expect(dialog.querySelector('[data-assign-result]').textContent).toBe('Choisissez au moins une destination.');
+  dialog.querySelector('input[value="10"]').checked=true;dialog.querySelector('[data-assign-submit]').click();await tick();await tick();
+  expect(confirm).toHaveBeenLastCalledWith('Ajouter cette question à 1 destination ?',expect.stringContaining('suivra la question globale'));
+  expect(api.assignCatalogue).toHaveBeenCalledWith(7,{key:'faq-1',scope:'selected',ids:[10],version:'v1'},{claims:{7:{token:'actual-claim',revision:3}}});
+  expect(dialog.querySelector('[data-assign-result]').textContent).toBe('Ajoutée à 1 destination.');
+  dialog.querySelector('[data-assign-back]').click();
+  expect(dialog.querySelector('[data-catalogue-form]').hidden).toBe(false);expect(document.activeElement.classList.contains('destination-catalogue-share')).toBe(true);
+});
+test('#1210 adding to all other destinations reports skipped and failed destinations',async()=>{
+  api.catalogue.mockResolvedValue({version:'v1',canManage:true,faq:[{id:'faq-1',question:'Q ?',answer:'A'}]});
+  api.catalogueTargets=jest.fn().mockResolvedValue([{id:8,title:'Atlas',status:'publish',has:false},{id:9,title:'Côte',status:'publish',has:false}]);
+  api.assignCatalogue=jest.fn().mockResolvedValue({added:1,skipped:1,failed:[{id:9,title:'Côte'}]});
+  await open({kind:'faq'});dialog.querySelector('.destination-catalogue-share').click();await tick();
+  dialog.querySelector('[data-assign-submit]').click();await tick();await tick();
+  expect(api.assignCatalogue).toHaveBeenCalledWith(7,{key:'faq-1',scope:'all',ids:[],version:'v1'},expect.any(Object));
+  expect(dialog.querySelector('[data-assign-result]').textContent).toBe('Ajoutée à 1 destination. 1 l’avait déjà. Échec sur : Côte. Réessayez.');
+});

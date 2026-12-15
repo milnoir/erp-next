@@ -26,6 +26,9 @@ before every other script:
   `number()` and `money()` in the user's locale (#1047). The renderer puts the locale's dictionaries
   (`i18n/<locale>/<part>.js`) at `<!--CRM_NEXT_I18N-->` right after it. Triplan offers French only, so its
   pages load none; see [docs/crm-next-core.md](../../docs/crm-next-core.md#interface-language).
+- `legacy-names.js`, the compatibility module `legacy-names` (#1187): the earlier `Triplan*`/`Prototype*` names
+  of the core globals (`CrmNextConfig`, `CrmNextControls`, …) for Triplan's code and the modules that still use
+  them; loaded right after the dictionaries ([neutral names](../../docs/crm-next-core.md#neutral-names-1187)).
 - `hooks.js` (`window.CrmNextHooks`): `provide(name, value)` and `get(name)`. A core file reads a hook
   when it needs it, with a neutral fallback; a Triplan file provides it when it loads.
 - `transport.js` (`window.CrmNextTransport`): `read()` (the admin-ajax envelope: nonce, same-origin
@@ -56,12 +59,25 @@ before every other script:
 | `mediaCropPreview` | `media-crop.js` (public card preview while cropping) | `destination-photos.js` |
 | `calendarPalette` | `personal-pages.js` (edition colours) | `edition-data.js` |
 | `dashboardData` | `dashboards.js` (dashboard data source; without it, the module's `dashboard-transport.js`) | none (Triplan uses the module's transport) |
-| `personalPages` | `personal-host.js` (a route shown as a personal page, its extra styles) | `app.js` (the personal edition calendar) |
+| `dashboardRenderers` | `dashboards.js` (block kinds the application draws: `{[kind]: {html(payload, helpers), bind?(content, {id, payload})}}`, docs/CRM-NEXT-DASHBOARDS.md) | none yet (the Marketing « Campagnes » table, #1238) |
+| `personalPages` | `personal-host.js` (a route shown as a personal page, its extra styles) | `app.js` (the personal edition calendar route; no extra styles since #1187) |
 | `contactsPage` | `contacts-page.js` (the contacts list: its collection, statuses, columns, transport and creation; without it, the contacts module's own list from `contact-host.js`) | `contact-segments.js` (B2C, B2B and provider contacts) |
+| `mobileTable` | `vendor/table-core.js` and `vendor/table-chrome.js` (a table shown as a mobile list: `isMobileTable(dt)`, `mount(dt)`, optional `setLoading(table, loading)` and `syncSelection(dt)`) | none (Triplan's classic leads page had `TriplanMobileLeads`) |
+| `tableDecorator` | `vendor/table-core.js` and `vendor/table-chrome.js` (`mount(dt)` after the table chrome; optional `setLoading(table, loading)`: the decorator shows the loading state itself) | none (Triplan's classic leads page had `TriplanLeadComponents` and `TriplanLeadTable`) |
+| `recordPanels` | `vendor/table-core.js` (`copyId(button, status)` for a row ID, `bindActionMenu(button, menu)` for the bulk menu) | none (Triplan's classic record panels had `TriplanRecordPanels`) |
+| `recordEditor:<kind>` | `record-editor.js` (what a record lease edits for the kind: fields, links, choices, rules, saves; without it, no editable field) | `record-types.js` (leads, contacts, editions, destinations, activities, providers, evaluations); the contacts module's `contact-host.js` gives `contact` a default |
+| `departureCalendar` | `vendor/reservation-dropdown.js` (`mountDeparture(host, options)` beside a date dropdown) | none (Triplan's classic leads page had `TriplanLeadCalendar`) |
+
+Record types (#1187, [docs](../../docs/crm-next-core.md#record-types-1187)): Triplan describes its record kinds in
+`record-types.js`, loaded right after `create-wizards.js`. Loading skeletons: each kind's `shape` names a shape of
+`CrmNextSkeleton.shapes`, built with `CrmNextSkeleton.workspace(blocks)`; without one, the core's neutral `workspace`.
+Record fields: the hook `recordEditor:<kind>` above.
+Creation forms: `CrmCreate.register(kind, form)`; without a form a kind does not open, and a form without keys asks a
+« Titre ».
 
 `styles.css` is the shared sheet. `triplan.css`, linked right after it, holds the rules for markup only
-Triplan code produces (Triplan-named classes such as `.lead-*`, `.edition-*`, `.coupon-*`). Put a new
-Triplan-only rule there. A rule that a later `styles.css` rule could tie with stayed in `styles.css`, so
+Triplan code produces (Triplan-named classes such as `.lead-*`, `.edition-*`, `.coupon-*`), and the rules for
+Triplan-named classes nothing produces any more. Put a new Triplan-only rule there. A rule that a later `styles.css` rule could tie with stayed in `styles.css`, so
 the cascade is unchanged.
 
 The boundary (core files, generic modules, everything else Triplan) is `core-manifest.json`, checked by
@@ -72,7 +88,7 @@ The boundary (core files, generic modules, everything else Triplan) is `core-man
 module and Triplan files), composed by `scripts/build-crm-next.py`; edit `shell.html` for the core and the
 build script's `SHELL_AFTER`/`SHELL_REPLACE` for Triplan, then rebuild.
 
-Jest suites get `i18n.js`, `hooks.js` and `host.js` from `tests/jest/setup.js`, as the page loads them first, and
+Jest suites get `i18n.js`, `legacy-names.js`, `hooks.js` and `host.js` from `tests/jest/setup.js`, as the page loads them first, and
 the application entry (`workspace-host.js` to `app.js`) from `tests/jest/helpers/crm-next-entry.js`. The parity oracle
 for the split is [the golden reference](../../tests/browser/crm-next-golden/README.md).
 

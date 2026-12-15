@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const {t}=window.CrmNextI18n;
-  const config=window.TriplanNextConfig||{},storageKey='triplan-next-theme';
+  const config=window.CrmNextConfig||{},storageKey='triplan-next-theme';
   let theme='light';try{if(localStorage.getItem(storageKey)==='dark')theme='dark';}catch{}
   function setTheme(value){
     theme=value==='dark'?'dark':'light';document.documentElement.dataset.theme=theme;
@@ -10,7 +10,7 @@
     try{localStorage.setItem(storageKey,theme);}catch{}
     document.dispatchEvent(new CustomEvent('crm:theme-change',{detail:{theme}}));
   }
-  window.TriplanTheme={set:setTheme,get:()=>theme,toggle:()=>setTheme(theme==='dark'?'light':'dark')};
+  window.CrmNextTheme={set:setTheme,get:()=>theme,toggle:()=>setTheme(theme==='dark'?'light':'dark')};
   setTheme(theme);
   const panel=document.createElement('section');panel.id='crm-account-menu';panel.className='account-menu';panel.setAttribute('popover','auto');panel.setAttribute('role','dialog');panel.setAttribute('aria-label',t('Mon compte'));
   const identity=document.createElement('div');identity.className='account-menu-identity';
@@ -21,7 +21,7 @@
     if(!url){node.textContent=initials;return;}
     const image=document.createElement('img');image.alt='';image.decoding='async';image.src=url;image.onerror=()=>{node.classList.remove('has-image');node.textContent=initials;};node.append(image);
   }
-  window.TriplanNextAvatar={paint:paintAvatar,set(url){if(config.user)config.user.avatarUrl=url||'';document.querySelectorAll(avatarNodes).forEach(node=>paintAvatar(node));}};
+  window.CrmNextAvatar={paint:paintAvatar,set(url){if(config.user)config.user.avatarUrl=url||'';document.querySelectorAll(avatarNodes).forEach(node=>paintAvatar(node));}};
   const avatar=document.createElement('span');avatar.className='avatar';avatar.setAttribute('aria-hidden','true');paintAvatar(avatar);
   const copy=document.createElement('div'),name=document.createElement('strong');name.textContent=config.user?.name||'';copy.append(name);
   if(config.user?.roleLabel){const role=document.createElement('small');role.textContent=config.user.roleLabel;copy.append(role);}identity.append(avatar,copy);panel.append(identity);
@@ -55,5 +55,5 @@
   window.addEventListener('resize',()=>{if(opened)position();});
   window.addEventListener('storage',event=>{if(event.key===storageKey)setTheme(event.newValue);});
   document.querySelectorAll(avatarNodes).forEach(node=>paintAvatar(node));
-  window.TriplanAccountMenu={open,close};
+  window.CrmNextAccountMenu={open,close};
 })();

@@ -1,9 +1,11 @@
 const fs=require('fs'),path=require('path');
 // The dashboards module's transport (#1095): pages and context lists come from TriplanNextConfig.dashboards.
 const source=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/dashboard-transport.js'),'utf8');
+// The shared transport (#1187) captures fetch when it loads: it is evaluated after the stub.
+const transport=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/transport.js'),'utf8');
 const pages=[['overview','dashboard','Vue d’ensemble'],['lead','dashboard-lead','Leads'],['sales','dashboard-sales','Ventes'],['marketing','dashboard-marketing','Marketing']].map(([key,page,label])=>({key,page,label}));
 const result=(data,status=200,success=true)=>({ok:status<400,status,json:async()=>({success,data})});
-beforeEach(()=>{window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'dashboard-nonce',user:{id:42},dashboards:{pages,context:['destinations','years']}};window.fetch=jest.fn(async()=>result({version:'v2',preferences:{layout:[],filters:{}},definitions:[],defaults:{layout:[],filters:{}},destinations:[],years:[2026],today:'2026-11-23'}));window.eval(source);});
+beforeEach(()=>{window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'dashboard-nonce',user:{id:42},dashboards:{pages,context:['destinations','years']}};window.fetch=jest.fn(async()=>result({version:'v2',preferences:{layout:[],filters:{}},definitions:[],defaults:{layout:[],filters:{}},destinations:[],years:[2026],today:'2026-11-23'}));window.eval(transport);window.eval(source);});
 afterEach(()=>{jest.useRealTimers();delete window.CrmNextDashboardData;});
 test('dashboard requests use the real scoped action, same-origin credentials and account version',async()=>{
   const D=window.CrmNextDashboardData;await D.context('lead');await D.block('lead','leads_trend',{destinations:[9001],start:'2026-11-01'});await D.save('lead',{layout:[{id:'leads_trend',cols:3,rows:6}]},'v1');
@@ -45,4 +47,17 @@ test('the page list and the context lists come from the configuration',async()=>
   await expect(D.context('stock')).resolves.toMatchObject({warehouses:[{value:1,label:'Nord'}]});
   expect(window.fetch.mock.calls.map(call=>call[1].body.get('page'))).toEqual(['stock','stock']);
   delete window.TriplanNextConfig.dashboards;await expect(D.context('stock')).rejects.toThrow('Session du tableau de bord indisponible.');expect(window.fetch).toHaveBeenCalledTimes(2);
+});
+test('each failure keeps the dashboards wording (#1187)',async()=>{
+  const D=window.CrmNextDashboardData,lost={ok:true,status:200,json:async()=>{throw SyntaxError('HTML');}};
+  window.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(lost).mockResolvedValueOnce(result({},403,false))
+    .mockResolvedValueOnce(result(null)).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(result({},200)).mockResolvedValueOnce(result(null));
+  await expect(D.context('lead')).rejects.toMatchObject({message:'Connexion interrompue ou délai dépassé. Réessayez.',uncertain:false});
+  await expect(D.block('lead','leads_trend',{})).rejects.toMatchObject({message:'Connexion interrompue ou délai dépassé. Réessayez.',uncertain:false});
+  await expect(D.context('lead')).rejects.toMatchObject({message:'Chargement impossible. Réessayez.',status:403,uncertain:false});
+  await expect(D.block('lead','leads_trend',{})).rejects.toMatchObject({message:'Connexion interrompue ou délai dépassé. Réessayez.',uncertain:false});
+  await expect(D.save('lead',{layout:[]},'v1')).rejects.toMatchObject({message:'L’enregistrement n’a pas pu être confirmé. Relisez la configuration avant de réessayer.',uncertain:true});
+  await expect(D.save('lead',{layout:[]},'v1')).rejects.toMatchObject({message:'Réponse du tableau de bord incomplète.',uncertain:true});
+  await expect(D.save('lead',{layout:[]},'v1')).rejects.toMatchObject({message:'Réponse du tableau de bord incomplète.',uncertain:true});
+  window.TriplanNextConfig.nonce='';await expect(D.context('lead')).rejects.toThrow('Session du tableau de bord indisponible.');
 });

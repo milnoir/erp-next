@@ -14,11 +14,11 @@ final class Preferences
             'lead'=>['reservation','payments','notes','messages','additional','contact','comments','metadata'],
             'contact'=>['identity','channels','overview','notes','segment','history','comments'],
             // The field blocks (#832–#837) and the destination « Terrain » (#1057) are collapsible like the others.
-            'edition'=>['details','private','pricing','team','transport','hebergement','guide','communication','form','notes','appels','programme','encaissements','activites','depenses','bilan','travelers','rooming','comments'],
+            'edition'=>['details','private','pricing','team','transport','hebergement','chambres','guide','communication','form','notes','appels','programme','encaissements','activites','depenses','bilan','travelers','placement','rooming','comments'],
             'evaluation'=>['context','scores','answers','comments'],
             'destination'=>['identity','photos','offer','classification','logistics','content','program','lists','faq','providers','field','editions','whatsapp','form'],
             'activity'=>['identity','offer','options','content','program','faq','seo','providers'],
-            'provider'=>['identity','applicability','pricing','convention','contacts','comments'],
+            'provider'=>['identity','applicability','pricing','rooms','convention','contacts','comments'],
             'task'=>['mission','description','specs','relations','capacity','status','history','comments'],
             'task-type'=>['identity','fields','objects','title','automation','preview'],
         ]);

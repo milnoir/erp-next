@@ -43,7 +43,7 @@ beforeEach(()=>{
 async function boot(query={activity_id:4001}){
   window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,allowedPages:['activities','leads'],baseUrl:'http://localhost/CRM/',route:{page:'activities',pipeline:'group',query,title:'Activités'},navigation:{desktop:[]}};
   window.TriplanNextConfig.creationTypes=Object.fromEntries(['lead','contact','edition','destination','activity'].map(kind=>[kind,{label:kind}]));
-  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
+  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js','record-types.js'])window.eval(read(name));
   const create=window.TriplanNextEditor.create;window.TriplanNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
   loadApp();await flush();
 }

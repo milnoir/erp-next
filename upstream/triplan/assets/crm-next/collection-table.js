@@ -6,21 +6,20 @@
   let exportGuardInstalled=false;
   // CRM Next table layouts are saved to the account (CrmNextTablePreferences), never to legacy _admin_prefs.
   const tablePrefKey=key=>key==='datatableZoom'||/^(?:next[A-Z][A-Za-z0-9]*|prototypeLeads)PageSize$/.test(key)||/^(?:next[A-Z][A-Za-z0-9]*Cols|prototypeLeadsCols(?:-[a-z0-9_]+)?)(?:__[A-Za-z0-9_-]+)?(?:Order|Widths|Sort|ColFilters|Pins|Schema)?$/.test(key);
-  const savedPrefs=Object.fromEntries(Object.entries(window.TriplanNextConfig?.prefs||{}).map(([key,value])=>[key,JSON.stringify(value)]));
+  const savedPrefs=Object.fromEntries(Object.entries(window.CrmNextConfig?.prefs||{}).map(([key,value])=>[key,JSON.stringify(value)]));
   let prefsTimer=null,prefsSaving=null,prefsNoticed=false;
   async function saveTablePrefs({keepalive=false}={}){
     clearTimeout(prefsTimer);prefsTimer=null;
     if(prefsSaving){await prefsSaving;return saveTablePrefs({keepalive});}
-    const config=window.TriplanNextConfig||{},prefs=typeof userPrefs==='object'&&userPrefs?userPrefs:{},current={},patch={};
+    const config=window.CrmNextConfig||{},prefs=typeof userPrefs==='object'&&userPrefs?userPrefs:{},current={},patch={};
     for(const [key,value] of Object.entries(prefs))if(tablePrefKey(key))current[key]=JSON.stringify(value);
     for(const [key,value] of Object.entries(current))if(savedPrefs[key]!==value)patch[key]=prefs[key];
     for(const key of Object.keys(savedPrefs))if(!(key in current))patch[key]=null;
     if(!Object.keys(patch).length||!config.ajaxUrl||!config.nonce||!config.user?.id)return;
-    const body=new URLSearchParams({action:'triplan_next_table_preferences',operation:'save',nonce:config.nonce,user_id:String(config.user.id),patch:JSON.stringify(patch)});
+    const values={operation:'save',user_id:String(config.user.id),patch:JSON.stringify(patch)};
     prefsSaving=(async()=>{
       try{
-        const response=await fetch(config.ajaxUrl,{method:'POST',credentials:'same-origin',body,keepalive});
-        const result=await response.json();if(!response.ok||result.success!==true)throw new Error(result.data?.message||'');
+        await window.CrmNextTransport.read('triplan_next_table_preferences',values,undefined,'POST',{keepalive});
         for(const key of Object.keys(patch))if(patch[key]===null)delete savedPrefs[key];else savedPrefs[key]=current[key];
         prefsNoticed=false;
       }catch{
@@ -37,7 +36,7 @@
     if(!bar)return;
     const wasHidden=bar.hidden;bar.hidden=!count;
     if(!count){selectionMotion.get(bar)?.cancel();selectionMotion.delete(bar);if(bar.contains(document.activeElement))bar.parentElement.querySelector('.data-block input[type="checkbox"],.data-block [tabindex]')?.focus({preventScroll:true});return;}
-    if(wasHidden){selectionMotion.get(bar)?.cancel();const animation=window.PrototypeMotion?.animate(bar,[{opacity:0,transform:'translateY(7px) scale(.985)'},{opacity:1,transform:'none'}],{duration:180});if(animation)selectionMotion.set(bar,animation);}
+    if(wasHidden){selectionMotion.get(bar)?.cancel();const animation=window.CrmNextMotion?.animate(bar,[{opacity:0,transform:'translateY(7px) scale(.985)'},{opacity:1,transform:'none'}],{duration:180});if(animation)selectionMotion.set(bar,animation);}
   }
   function exportControls(dt,host){
     if(!dt._triplanExportDisabled||!host)return;
@@ -46,7 +45,7 @@
   }
   function capabilities(dt,options){
     dt._triplanExportDisabled=options.export===false;
-    const exporter=window.TriplanTableExport;
+    const exporter=window.CrmNextTableExport;
     if(exporter&&!exportGuardInstalled){
       const mount=exporter.mount,open=exporter.open;
       exporter.mount=(table,host)=>{const cleanup=mount(table,host);exportControls(table,host);return cleanup;};
@@ -61,7 +60,7 @@
       const button=event.target.closest('[data-copy-lead-id]');if(!button||!host.contains(button))return;
       event.preventDefault();event.stopImmediatePropagation();
       const status=button.parentElement.querySelector('[data-copy-lead-status]');
-      try{await window.PrototypeCopy.write(button,button.dataset.copyLeadId);if(status)status.textContent=t('ID copié');}
+      try{await window.CrmNextCopy.write(button,button.dataset.copyLeadId);if(status)status.textContent=t('ID copié');}
       catch{if(status)status.textContent=t('Copie impossible');document.dispatchEvent(new CustomEvent('prototype:notice',{detail:t('Copie impossible. Réessayez.')}));}
     },true);
   }
@@ -73,7 +72,7 @@
         const options=await config.options();if(closed)return;
         body.replaceChildren();const resolved={...config,options};
         control=create(body,remembered,resolved,{...meta,filterConfig:resolved});control.bindEnter?.(enter);
-        window.PrototypeControls?.enhance(body);
+        window.CrmNextControls?.enhance(body);
       }catch(error){
         if(closed)return;body.replaceChildren();const message=document.createElement('p'),retry=document.createElement('button');
         message.setAttribute('role','alert');message.textContent=error.message||t('Options indisponibles.');
@@ -88,7 +87,7 @@
   async function loadTableDependencies() {
     for(const path of ['vendor/date-range-presets.js','vendor/table-range-filters.js','vendor/datatables.js','vendor/table-core.js','vendor/export.js','vendor/table-chrome.js','vendor/table-framework.js']) {
       if(loadedScripts.has(path))continue;
-      await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=window.TriplanNextAssets?.url(path)||path;script.onload=()=>{loadedScripts.add(path);resolve();};script.onerror=()=>{script.remove();reject(new Error(t('Le tableau ne peut pas être chargé.')));};document.head.append(script);});
+      await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=window.CrmNextAssets?.url(path)||path;script.onload=()=>{loadedScripts.add(path);resolve();};script.onerror=()=>{script.remove();reject(new Error(t('Le tableau ne peut pas être chargé.')));};document.head.append(script);});
     }
     const createFilter=window.createAdminDatatableColumnFilterControl;let filterInstance=0;
     window.createAdminDatatableColumnFilterControl=(body,value,config,meta)=>{
@@ -101,10 +100,32 @@
     updateUserPrefs = function() { try { sessionStorage.setItem('triplan-next-table-'+currentUser,JSON.stringify(userPrefs)); } catch { document.dispatchEvent(new CustomEvent('prototype:notice',{detail:t('Préférences du tableau conservées en mémoire seulement.')})); } clearTimeout(prefsTimer); prefsTimer=setTimeout(()=>{void saveTablePrefs();},400); return Promise.resolve(); };
     scheduleAdminUserPrefsSync = updateUserPrefs;
     window.logAdminDatatableDebug = () => {};
-    window.TriplanAlerts={notify:(_container,{message})=>document.dispatchEvent(new CustomEvent('prototype:notice',{detail:message}))};
+    window.CrmNextAlerts={notify:(_container,{message})=>document.dispatchEvent(new CustomEvent('prototype:notice',{detail:message}))};
   }
-  function mountTableScrollbar(dt,region) {
-    dt._triplanNextScrollbar?.destroy();
+  // The shared table hides its empty row (styles.css): a wide table shows its empty message under the header
+  // instead (#1158), the page's own (`empty`, the markup its cards show) or else the table's text: emptyTable, or
+  // zeroRecords once a search or filter leaves nothing. A page that draws this overlay itself passes empty:false.
+  function emptyMessage(dt,region,empty){
+    dt.off?.('.prototypeEmpty');if(empty===false)return;
+    let last='';
+    const update=()=>{
+      const element=dt._triplanTableElement,cell=element?.querySelector('tbody .dt-empty'),language=dt.settings?.()[0]?.oLanguage||{},text=cell?.textContent.trim()||'';
+      let overlay=region.querySelector(':scope > .table-empty-state');
+      // Before the first answer of a server table, the row says « Chargement... »: the page shows its skeleton.
+      if(!text||text===language.sLoadingRecords){overlay?.remove();last='';return;}
+      const filtered=text!==language.sEmptyTable;
+      const markup=typeof empty==='function'?empty():window.CrmNextRecords.empty({title:text,detail:filtered?t('Essayez un autre filtre ou une autre recherche.'):'',action:null,glyph:filtered?'magnifying-glass':'inbox'});
+      if(!overlay){overlay=document.createElement('div');overlay.className='table-empty-state';region.append(overlay);last='';}
+      if(markup!==last){overlay.innerHTML=markup;last=markup;}
+      overlay.style.top=(element.tHead?.offsetHeight||42)+'px';
+    };
+    dt.on('draw.prototypeEmpty column-visibility.prototypeEmpty',update);
+    dt.on('destroy.prototypeEmpty',()=>{dt.off?.('.prototypeEmpty');region.querySelector(':scope > .table-empty-state')?.remove();});
+    update();
+  }
+  // Every table region gets its scrollbar and its empty message here; `empty` is described above.
+  function mountTableScrollbar(dt,region,{empty}={}) {
+    dt._triplanNextScrollbar?.destroy();emptyMessage(dt,region,empty);
     const element=dt._triplanTableElement, scroll=window.getAdminDatatableScrollCell(element);
     // Every entity must give the table a bounded flex host. Without it, a long
     // table pushes this scrollbar below the clipped collection viewport.
@@ -186,7 +207,7 @@
             const control=window.createAdminDatatableColumnFilterControl(field,draft[key],config,{...meta,columnKey:'sample-list-'+key});controls.set(key,control);
             control.bindEnter?.(config.type==='date-range'?refresh:apply);
             field.querySelectorAll('input,select').forEach(input=>{if(!input.getAttribute('aria-label')&&!input.labels?.length)input.setAttribute('aria-label',title);});
-            window.PrototypeControls?.enhance(field);field.addEventListener('change',refresh);field.addEventListener('input',refresh);
+            window.CrmNextControls?.enhance(field);field.addEventListener('change',refresh);field.addEventListener('input',refresh);
           }
           await Promise.resolve();
           panel.querySelectorAll('.col-menu-filter-option').forEach(option=>{const label=option.querySelector('span');if(toneOf[key])label.className='status-cell '+toneOf[key](option.querySelector('input').value);});
@@ -243,5 +264,5 @@
   function pageTop(event){const page=event.target.closest('.collection-page');if(page&&window.matchMedia?.('(max-width:767px)').matches)page.scrollTop=0;}
   document.addEventListener('click',event=>{if(event.target.closest?.('.crm-table-pager button,[data-list-page]'))pageTop(event);});
   document.addEventListener('change',event=>{if(event.target.closest?.('.crm-table-page-size:not(.crm-table-zoom-setting),#list-page-size'))pageTop(event);});
-  window.PrototypeCollectionTable={zoom,toolbar,arrangeToolbar,dependencies:tableDependencies,scrollbar:mountTableScrollbar,filters,capabilities,copyIds,optionsControl,selection};
+  window.CrmNextCollectionTable={zoom,toolbar,arrangeToolbar,dependencies:tableDependencies,scrollbar:mountTableScrollbar,filters,capabilities,copyIds,optionsControl,selection};
 })();

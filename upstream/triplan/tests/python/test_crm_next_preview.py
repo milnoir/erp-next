@@ -266,6 +266,670 @@ class PreviewTest(unittest.TestCase):
         with self.assertRaises(self.preview.PreviewError):
             self.edition_request('triplan_next_newsletter', operation='unsubscribe', subscriber_id='8001')
 
+    def test_email_outbox_filters_counts_resends_cancels_and_switches_sends(self):
+        result = self.edition_request('triplan_next_emails', operation='list')
+        self.assertEqual((result['recordsTotal'], len(result['data']), result['enabled']), (40, 25, True))
+        stamps = [row['updatedAt'] for row in result['data']]
+        self.assertEqual(stamps, sorted(stamps, reverse=True))
+        self.assertEqual(result['summary']['total'], sum(result['summary'][key] for key in ('queued', 'retrying', 'sent', 'dead', 'canceled')))
+        dead = self.edition_request('triplan_next_emails', operation='list', status='dead', search='client')
+        self.assertTrue(dead['data'] and all(row['status'] == 'dead' and row['tone'] == 'danger' for row in dead['data']))
+        self.assertEqual(dead['summary']['total'], 40, 'the counts ignore the status chosen')
+        lead = next(row['leadId'] for row in result['data'] if row['leadId'])
+        self.assertEqual([row['leadId'] for row in self.edition_request('triplan_next_emails', operation='list', lead=str(lead))['data']], [lead])
+        queued = self.edition_request('triplan_next_emails', operation='list', status='queued')['data'][0]
+        self.assertTrue(queued['live'])
+        message = self.edition_request('triplan_email_message_body', id=str(queued['id']))
+        self.assertIn('Bonjour', message['body_html'])
+        self.assertEqual(message['meta']['recipient_email'], queued['recipient'])
+        self.assertEqual(self.edition_request('triplan_email_outbox_cancel', id=str(queued['id']))['message'], 'Envoi annulé.')
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_email_outbox_cancel', id=str(queued['id']))
+        self.assertEqual(self.edition_request('triplan_email_outbox_retry', id=str(queued['id']))['status'], 'sent')
+        self.assertFalse(self.edition_request('triplan_next_emails', operation='system', enabled='0')['enabled'])
+        self.assertFalse(self.edition_request('triplan_next_emails', operation='list')['enabled'])
+        for values in ({'operation': 'system', 'enabled': 'yes'}, {'operation': 'purge'}):
+            with self.assertRaises(self.preview.PreviewError):
+                self.edition_request('triplan_next_emails', **values)
+        self.handler.command = 'GET'
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_emails', operation='system', enabled='1')
+
+    def test_whatsapp_templates_appear_after_a_sync_and_a_refused_token_keeps_the_list(self):
+        first = self.edition_request('triplan_marketing_whatsapp_templates', operation='list')
+        self.assertEqual((first['templates'], first['stale'], first['connection']['checked']), ([], True, False))
+        synced = self.edition_request('triplan_marketing_whatsapp_templates', operation='sync')
+        self.assertTrue(synced['connection']['ok'])
+        self.assertEqual(len(synced['templates']), 8)
+        self.assertEqual([row['name'] for row in synced['templates'] if row['declared']], ['evaluation_request', 'rappel_paiement'])
+        refused = self.edition_request('triplan_marketing_whatsapp_templates', operation='sync')
+        self.assertEqual((refused['connection']['problem'], len(refused['templates'])), ('token_invalid', 8))
+        self.assertEqual(refused['synced_at'], synced['synced_at'])
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_marketing_whatsapp_templates', operation='create')
+        self.handler.command = 'GET'
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_marketing_whatsapp_templates', operation='sync')
+
+    def test_whatsapp_costs_and_quality_show_and_the_rates_change_in_the_preview(self):
+        # #969: the month's costs, the dialog per month (Meta refused in November), the rates form and the number's health.
+        action = 'triplan_marketing_whatsapp_templates'
+        listed = self.edition_request(action, operation='list')
+        self.assertEqual((listed['costs']['month'], listed['costs']['service']['used'], listed['quality']['phone']['quality']), ('2026-12', 1120, 'YELLOW'))
+        self.assertEqual(len(listed['quality']['alerts']), 2)
+        december = self.edition_request(action, operation='costs', month='2026-12')
+        self.assertEqual((december['report']['service']['billed'], december['ads']['total'], december['meta']['ok']), (120, 2, True))
+        self.assertEqual([row['label'] for row in december['history']][-1], 'Décembre 2026')
+        self.assertFalse(self.edition_request(action, operation='costs', month='2026-11')['meta']['ok'])
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='pricing', month='2026-12', pricing=json.dumps({'from': '2027-01', 'rates': {'212': {'marketing': '12'}}}))
+        saved = self.edition_request(action, operation='pricing', month='2026-12', pricing=json.dumps({'from': '2027-01', 'currency': 'USD', 'free_service': '1000',
+            'rates': {'212': {'marketing': '0,05', 'utility': '0.02'}}}))
+        self.assertEqual((saved['message'], saved['pricing']['verified'], [period['from'] for period in saved['pricing']['periods']]), ('Tarifs enregistrés.', True, ['2026-10', '2027-01']))
+        self.assertEqual(saved['pricing']['periods'][1]['rates']['212']['marketing'], 0.05)
+
+    def test_the_email_reputation_reads_each_sending_domain_over_a_period(self):
+        # #972: synthetic rates per sub-domain; the period falls back to 30 days and only « read » exists.
+        action = 'triplan_marketing_email_reputation'
+        view = self.edition_request(action, operation='read', days='7')
+        self.assertEqual((view['days'], [entry['domain'] for entry in view['domains']]), (7, ['notifications.triplan.ma', 'news.triplan.ma']))
+        news = view['domains'][1]
+        self.assertEqual(news['totals']['sent'], sum(day['sent'] for day in news['days']))
+        self.assertEqual((news['tones']['bounce'], news['auth']['mail_from']['state']), ('watch', 'ok'))
+        # The DMARC reports of the period: one line per sender, failures first, their messages summed.
+        reports = view['dmarc_reports']
+        self.assertEqual([source['status'] for source in reports['sources']], ['bad', 'watch', 'good', 'good', 'good'])
+        self.assertEqual((reports['messages'], reports['passed']), (sum(s['messages'] for s in reports['sources']), sum(s['passed'] for s in reports['sources'])))
+        self.assertEqual(self.edition_request(action, operation='read', days='12')['days'], 30)
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='write')
+
+    def test_the_inbox_lists_conversations_opens_one_and_changes_its_status(self):
+        # #977: synthetic WhatsApp conversations; the 24-hour window follows the last message received.
+        action = 'triplan_marketing_inbox'
+        listed = self.edition_request(action, operation='list', filter='open')
+        self.assertEqual(listed['counts']['open'], 3)
+        self.assertEqual(len(listed['conversations']), 3)
+        self.assertTrue(listed['conversations'][0]['window']['open'])
+        everything = self.edition_request(action, operation='list', filter='all')
+        self.assertEqual((len(everything['conversations']), bool(everything['next'])), (40, True))
+        more = self.edition_request(action, operation='list', filter='all', after=everything['next'])
+        self.assertEqual(len(everything['conversations']) + len(more['conversations']), everything['counts']['all'])
+        self.assertEqual([row['name'] for row in self.edition_request(action, operation='list', filter='all', search='0612 345 678')['conversations']], ['Salma Bennani'])
+        thread = self.edition_request(action, operation='thread', id='9701', read='1')
+        self.assertEqual((thread['conversation']['unread'], [item['direction'] for item in thread['messages']]), (0, ['out', 'in', 'in', 'in']))
+        self.assertEqual(thread['messages'][-1]['media']['state'], 'stored')
+        resolved = self.edition_request(action, operation='thread', id='9705')
+        self.assertFalse(resolved['conversation']['window']['open'])
+        self.assertEqual(resolved['messages'][1]['media']['state'], 'expired')
+        pending = self.edition_request(action, operation='thread', id='9704')['messages'][0]['media']
+        self.assertEqual(self.edition_request(action, operation='media', media_id=str(pending['id']))['media']['state'], 'stored')
+        changed = self.edition_request(action, operation='status', id='9702', status='pending')
+        self.assertEqual(changed['conversation']['status_label'], 'En attente')
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='status', id='9702', status='archived')
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='thread', id='1')
+
+    def test_the_inbox_replies_in_simulation_text_inside_the_window_and_templates_at_any_time(self):
+        # #977 part 2: like staging, the preview keeps replies « Non envoyé »; a closed window takes only a template.
+        action = 'triplan_marketing_inbox'
+        thread = self.edition_request(action, operation='thread', id='9701')
+        self.assertEqual((thread['composer']['live'], thread['composer']['text_max']), (False, 4096))
+        sent = self.edition_request(action, operation='reply', id='9701', text='Oui, il reste 3 places.')
+        self.assertEqual((sent['sent'], sent['message']['status_label'], sent['message']['text']), (False, 'Non envoyé', 'Oui, il reste 3 places.'))
+        self.assertEqual(self.edition_request(action, operation='thread', id='9701')['messages'][-1]['id'], sent['message']['id'])
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='reply', id='9705', text='Bonjour')
+        offer = self.edition_request(action, operation='templates', id='9705')
+        self.assertEqual([row['name'] for row in offer['templates']], ['suivi_reservation', 'relance_devis', 'promo_hiver'])
+        self.assertEqual(offer['templates'][0]['variables'][0]['value'], 'Karim')
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='template', id='9705', template='9901', **{'values[body:first_name]': 'Karim'})
+        template = self.edition_request(action, operation='template', id='9705', template='9901',
+                                        **{'values[body:first_name]': 'Karim', 'values[body:reference]': 'TR-7', 'values[button:0]': 'tr7'})
+        self.assertTrue(template['message']['text'].startswith('*Votre voyage*\n\nBonjour Karim, votre réservation TR-7 est confirmée.'))
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='template', id='9705', template='9903', **{'values[body:1]': 'Karim'})
+
+    def test_whatsapp_templates_are_created_changed_and_deleted_in_simulation(self):
+        # #966 part 2: the preview, like staging, keeps every write here; a synchronisation simulates Meta's approval.
+        action = 'triplan_marketing_whatsapp_templates'
+        self.edition_request(action, operation='sync')
+        draft = {'name': 'promo_automne', 'language': 'fr', 'category': 'MARKETING', 'label': 'Promo automne', 'header': {'format': '', 'text': ''},
+                 'body': 'Bonjour {{1}}, nos départs sont ouverts.', 'footer': '', 'buttons': [{'type': 'URL', 'text': 'Voir', 'url': 'https://triplan.ma/{{1}}'}, {'type': 'OPT_OUT'}],
+                 'variables': [{'slot': 'body', 'number': 1, 'index': 0, 'source': 'first_name', 'value': '', 'example': 'Salma'}]}
+        created = self.edition_request(action, operation='create', template=json.dumps(draft))
+        self.assertEqual((created['can_manage'], created['simulated']), (True, True))
+        self.assertIn('mode simulé', created['message'])
+        row = next(row for row in created['templates'] if row['name'] == 'promo_automne')
+        self.assertEqual((row['status'], row['crm']['simulated'], row['crm']['editable']), ('PENDING', True, False))
+        self.assertEqual([button['type'] for button in row['buttons']], ['QUICK_REPLY', 'URL'], 'quick replies first, as Meta')
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='create', template=json.dumps(draft))
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='create', template=json.dumps({**draft, 'name': 'debut', 'body': '{{1}}, bonjour'}))
+        approved = self.edition_request(action, operation='sync')
+        self.assertEqual(next(item for item in approved['templates'] if item['id'] == row['id'])['status'], 'APPROVED')
+        opened = self.edition_request(action, operation='draft', id=row['id'])
+        self.assertEqual((opened['editable'], opened['draft']['label']), (True, 'Promo automne'))
+        edited = self.edition_request(action, operation='edit', id=row['id'], template=json.dumps({**draft, 'body': 'Bonjour {{1}}, dernières places.'}))
+        changed = next(item for item in edited['templates'] if item['id'] == row['id'])
+        self.assertEqual((changed['body'], changed['status']), ('Bonjour {{1}}, dernières places.', 'PENDING'))
+        declared = next(item for item in edited['templates'] if item['declared'])
+        self.assertFalse(declared['crm']['deletable'])
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='delete', id=declared['id'])
+        deleted = self.edition_request(action, operation='delete', id=row['id'])
+        self.assertNotIn(row['id'], [item['id'] for item in deleted['templates']])
+
+    def test_whatsapp_carousels_take_one_sample_per_card_and_keep_their_cards_in_simulation(self):
+        # #967: a carousel is the message, then cards sharing one structure; each card needs its sample.
+        action = 'triplan_marketing_whatsapp_templates'
+        listed = self.edition_request(action, operation='sync')
+        self.assertEqual((listed['editor']['formats']['CAROUSEL'], listed['editor']['limits']['card_body']), ('Carrousel', 160))
+        cards = [{'examples': {'body': [place], 'buttons': ['https://triplan.ma/voyage/' + place.lower()]}} for place in ('Merzouga', 'Chefchaouen')]
+        draft = {'name': 'prochains_departs', 'language': 'fr', 'category': 'MARKETING', 'label': 'Prochains départs', 'format': 'CAROUSEL', 'body': 'Bonjour {{1}}, nos départs :',
+                 'variables': [{'slot': 'body', 'number': 1, 'index': 0, 'source': 'first_name', 'value': '', 'example': 'Salma'}],
+                 'carousel': {'media': 'IMAGE', 'count': 2, 'body': 'Départ {{1}} ce mois-ci.', 'buttons': [{'type': 'URL', 'text': 'Réserver', 'url': 'https://triplan.ma/voyage/{{1}}', 'phone': ''}],
+                              'cards': cards}}
+        files = [{'name': 'merzouga.png', 'size': 2048}, {'name': 'chefchaouen.png', 'size': 2048}]
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='create', template=json.dumps(draft), __files=files[:1])
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request(action, operation='create', template=json.dumps({**draft, 'carousel': {**draft['carousel'], 'buttons': []}}), __files=files)
+        created = self.edition_request(action, operation='create', template=json.dumps(draft), __files=files)
+        row = next(row for row in created['templates'] if row['name'] == 'prochains_departs')
+        self.assertEqual((row['cards'], [card['examples'] for card in row['carousel']['cards']], row['crm']['simulated']), (2, [['Merzouga'], ['Chefchaouen']], True))
+        self.edition_request(action, operation='sync')
+        opened = self.edition_request(action, operation='draft', id=row['id'])
+        self.assertEqual((opened['editable'], opened['draft']['format'], opened['draft']['carousel']['count']), (True, 'CAROUSEL', 2))
+        # A change keeps the number of cards.
+        changed = self.edition_request(action, operation='edit', id=row['id'], template=json.dumps({**draft, 'carousel': {**draft['carousel'], 'count': 4}}), __files=files)
+        self.assertEqual(next(item for item in changed['templates'] if item['id'] == row['id'])['cards'], 2)
+        # A carousel Meta holds opens with each card's examples.
+        held = next(item for item in changed['templates'] if item['name'] == 'carrousel_destinations')
+        self.assertEqual(self.edition_request(action, operation='draft', id=held['id'])['draft']['carousel']['cards'][1]['examples']['body'], ['Chefchaouen', '990'])
+
+    def test_email_templates_read_save_with_their_version_customize_levels_and_send_tests(self):
+        # « Modèles » (#657 part 2): the classic navigation, root saves, levels and test sends; nothing leaves the preview.
+        catalogue = self.edition_request('triplan_next_emails', operation='templates')
+        self.assertEqual((catalogue['audience'], catalogue['group']['key']), ('client', 'booking'))
+        self.assertEqual([group['key'] for category in catalogue['categories'] for group in category['groups']], ['booking', 'payment', 'customer_welcome'])
+        root = catalogue['editors'][0]
+        self.assertEqual((root['eventKey'], root['layer']['isRoot'], root['layer']['customized']), ('booking_customer', True, 1))
+        self.assertIn('{first_name}', root['placeholders'])
+        team = self.edition_request('triplan_next_emails', operation='templates', audience='team')
+        self.assertEqual((team['editors'][0]['eventKey'], team['editors'][0]['layer']), ('booking_team', None))
+        level = self.edition_request('triplan_next_emails', operation='template', group='booking', scope_type='destination', scope_key='41')['editors'][0]
+        self.assertEqual([crumb['label'] for crumb in level['layer']['breadcrumbs']], ['Commun', 'Voyage de groupe', 'National', 'Merzouga'])
+        self.assertEqual((level['layer']['hasLocal'], level['layer']['parentLabel']), (False, 'National'))
+        values = {'event_key': 'booking_customer', 'scope_type': 'destination', 'scope_key': '41', 'body_template': level['body'], 'layout_key': level['layoutKey']}
+        saved = self.edition_request('triplan_next_emails', operation='save_layer', version=level['version'], subject_template='Merzouga {lead_id}', **values)
+        self.assertEqual((saved['message'], saved['editor']['layer']['fields']['subject'], saved['editor']['layer']['fields']['body']), ('Personnalisation enregistrée.', True, False))
+        with self.assertRaises(self.preview.PreviewError) as stale:
+            self.edition_request('triplan_next_emails', operation='reset_layer', version=level['version'], **values)
+        self.assertEqual(stale.exception.status, 409)
+        reset = self.edition_request('triplan_next_emails', operation='reset_layer', version=saved['editor']['version'], **values)
+        self.assertFalse(reset['editor']['layer']['hasLocal'])
+        welcome = self.edition_request('triplan_next_emails', operation='template', group='customer_welcome')['editors'][0]
+        fields = {'event_key': 'customer_welcome', 'subject_template': 'Bienvenue', 'body_template': welcome['body'], 'layout_key': 'business', 'enabled': '1', 'allow_manual_send': '0', 'sections[bonus]': ''}
+        stored = self.edition_request('triplan_next_emails', operation='save', version=welcome['version'], **fields)['editor']
+        self.assertEqual((stored['subject'], stored['layoutKey'], stored['allowManual'], stored['sections']), ('Bienvenue', 'business', False, [{'key': 'bonus', 'html': ''}]))
+        with self.assertRaises(self.preview.PreviewError) as refused:
+            self.edition_request('triplan_next_emails', operation='test', event_key='customer_welcome', recipient='qa@example.test')
+        self.assertEqual(refused.exception.status, 422)
+        sent = self.edition_request('triplan_next_emails', operation='test', event_key='booking_customer', recipient='qa@example.test')
+        self.assertEqual(sent['message'], 'Test envoyé à qa@example.test.')
+        self.handler.command = 'GET'
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_emails', operation='save', version=stored['version'], **fields)
+
+    def test_email_layouts_create_save_with_their_version_and_delete_only_unused_ones(self):
+        # « Mise en page » (#657 part 3): the default first, a copy, a versioned save, the usage that blocks a deletion.
+        view = self.edition_request('triplan_next_emails', operation='layouts')
+        self.assertEqual([item['key'] for item in view['layouts']], ['global_default', 'business'])
+        self.assertEqual((view['layout']['key'], view['layout']['isDefault']), ('global_default', True))
+        self.assertIn('Confirmation de réservation client', view['layout']['usage'])
+        self.assertIn('Ceci est un apercu du contenu principal.', view['layout']['preview'])
+        self.assertEqual(view['layout']['placeholders'][0], '{{content}}')
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_emails', operation='create_layout', name=' ')
+        copy = self.edition_request('triplan_next_emails', operation='create_layout', name='Été', source_key='business')['layout']
+        self.assertEqual((copy['html'], copy['usage']), (self.edition_request('triplan_next_emails', operation='layouts', layout='business')['layout']['html'], []))
+        values = {'layout_key': copy['key'], 'name': 'Été 2027', 'description': '', 'html_wrapper': '<main>{{content}}</main>', 'enabled': '1'}
+        saved = self.edition_request('triplan_next_emails', operation='save_layout', version=copy['version'], **values)['layout']
+        self.assertEqual((saved['name'], saved['html']), ('Été 2027', '<main>{{content}}</main>'))
+        for refused, status in (({'version': copy['version']}, 409), ({'version': saved['version'], 'html_wrapper': '<main></main>'}, 422)):
+            with self.assertRaises(self.preview.PreviewError) as error:
+                self.edition_request('triplan_next_emails', operation='save_layout', **{**values, **refused})
+            self.assertEqual(error.exception.status, status)
+        welcome = self.edition_request('triplan_next_emails', operation='template', group='customer_welcome')['editors'][0]
+        self.edition_request('triplan_next_emails', operation='save', event_key='customer_welcome', version=welcome['version'], subject_template=welcome['subject'],
+                             body_template=welcome['body'], layout_key=copy['key'], enabled='1', allow_manual_send='1')
+        used = self.edition_request('triplan_next_emails', operation='layouts', layout=copy['key'])['layout']
+        self.assertEqual(used['usage'], ['Bienvenue client'])
+        with self.assertRaises(self.preview.PreviewError) as blocked:
+            self.edition_request('triplan_next_emails', operation='delete_layout', layout_key=copy['key'], version=used['version'])
+        self.assertEqual(blocked.exception.status, 422)
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_emails', operation='delete_layout', layout_key='global_default', version=view['layout']['version'])
+        deleted = self.edition_request('triplan_next_emails', operation='delete_layout', layout_key='business', version=self.edition_request('triplan_next_emails', operation='layouts', layout='business')['layout']['version'])
+        self.assertEqual((deleted['message'], deleted['layout']['key'], [item['key'] for item in deleted['layouts']]), ('Mise en page supprimée.', 'global_default', ['global_default', copy['key']]))
+        self.handler.command = 'GET'
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_emails', operation='create_layout', name='Hiver')
+
+    def test_whatsapp_resends_preview_then_start_once_per_request_and_report_their_jobs(self):
+        # « WhatsApp » (#658 part 2): select, preview, start and jobs of the classic whatsapp_log_recovery; nothing is sent.
+        failed = json.dumps({'type': 'multi-select', 'values': ['failed']})
+        selected = self.edition_request('whatsapp_log_recovery', op='select', filters=json.dumps({'col_filter_status': failed}))
+        logs = {row['id']: row for row in self.preview.WHATSAPP_LOGS}
+        self.assertTrue(selected['ids'] and all(logs[log_id]['status'] == 'failed' for log_id in selected['ids']))
+        everything = self.edition_request('whatsapp_log_recovery', op='select', filters='{}')
+        self.assertEqual(everything['total'], len(logs))
+        preview = self.edition_request('whatsapp_log_recovery', op='preview', ids=json.dumps([str(log_id) for log_id in everything['ids']]))
+        leads = [item['lead_id'] for item in preview['items']]
+        self.assertTrue(leads and len(leads) == len(set(leads)))
+        self.assertEqual(len(preview['items']) + len(preview['excluded']), len(logs))
+        reasons = {item['reason'] for item in preview['excluded']}
+        self.assertIn('Ce lead est déjà inclus : un seul message sera renvoyé', reasons)
+        self.assertIn('Message de test ou autre type : aucune relance client', reasons)
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('whatsapp_log_recovery', op='preview', ids='["0"]')
+        start = {'op': 'start', 'payload': preview['payload'], 'signature': preview['signature'], 'request_id': 'abcdef0123456789abcd'}
+        job = self.edition_request('whatsapp_log_recovery', **start)
+        self.assertEqual((job['total'], job['finished']), (len(leads), False))
+        self.assertEqual(self.edition_request('whatsapp_log_recovery', **start)['id'], job['id'])
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('whatsapp_log_recovery', **{**start, 'request_id': 'ffffffffffffffff0000'})
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('whatsapp_log_recovery', **{**start, 'signature': 'forged'})
+        self.edition_request('whatsapp_log_recovery', op='jobs')
+        jobs = self.edition_request('whatsapp_log_recovery', op='jobs')['jobs']
+        self.assertEqual(len(jobs), 1)
+        self.assertTrue(jobs[0]['finished'] and {item['state'] for item in jobs[0]['items']} <= {'sent', 'failed'})
+
+    def test_whatsapp_templates_follow_the_classic_library_rules_and_usages(self):
+        # « Modèles » (#658 part 3): manage_whatsapp_templates under its revision, and the three usages; nothing reaches Meta.
+        library = self.preview.WHATSAPP_FIXTURE.page_config(vars(self.preview), {})['library']
+        self.assertIn('driver_contact|fr', library['templates'])
+        mapping = json.dumps([{'component': 'body', 'variable': '1', 'source': 'first_name'}, {'component': 'button', 'index': '0', 'variable': '1', 'source': 'lead_id'}])
+        added = self.edition_request('manage_whatsapp_templates', operation='add', name='welcome', language='fr', label='Bienvenue', parameter_format='positional', mapping=mapping, revision=library['revision'])
+        self.assertEqual(added['settings']['templates']['welcome|fr']['body_format'], 'no_points')
+        self.assertNotEqual(added['settings']['revision'], library['revision'])
+        refusals = [
+            dict(operation='add', name='welcome', language='fr', mapping=mapping),  # already in the library
+            dict(operation='edit', key='welcome|fr', name='welcome', language='fr', mapping=mapping, revision=library['revision']),  # stale revision
+            dict(operation='add', name='Bad Name', language='fr', mapping='[]'),
+            dict(operation='add', name='gaps', language='fr', parameter_format='positional', mapping=json.dumps([{'component': 'body', 'variable': '2', 'source': 'first_name'}])),
+            dict(operation='delete', key='driver_contact|fr'),  # used by the driver sharing
+            dict(operation='assign_phone', key='welcome|fr'),  # not an OTP template
+        ]
+        for refusal in refusals:
+            with self.subTest(refusal=refusal), self.assertRaises(self.preview.PreviewError):
+                self.edition_request('manage_whatsapp_templates', **refusal)
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_driver_sharing_settings', template='welcome|fr')
+        self.assertEqual(self.edition_request('triplan_driver_sharing_settings', template='')['template'], '')
+        self.assertEqual(self.edition_request('manage_whatsapp_templates', operation='delete', key='driver_contact|fr')['message'], 'Modèle retiré de la bibliothèque CRM.')
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_edition_groups', operation='save', customer_template='welcome|fr')  # its button is not the invitation link
+        saved = self.edition_request('triplan_edition_groups', operation='save', customer_template='group_invite|fr', customer_approved='1')
+        self.assertEqual(saved['settings']['customer_template'], 'group_invite|fr')
+        self.assertTrue(self.preview.WHATSAPP_FIXTURE.page_config(vars(self.preview), {})['groups']['approved'])
+
+    def test_whatsapp_test_send_follows_the_classic_checks_and_lands_in_the_journal(self):
+        # « Test d’envoi » (#658 part 4): test_evaluation_whatsapp, hello_world and template modes; nothing reaches Meta.
+        sent = self.edition_request('test_evaluation_whatsapp', test_mode='hello_world', recipient_phone='06 12 34 56 78')
+        self.assertEqual((sent['recipient_phone'], sent['message']), ('212612345678', 'Message hello_world accepte par Meta.'))
+        journal = self.edition_request('whatsapp_logs_datatable', draw='1', start='0', length='20')
+        first = journal['data'][0]
+        self.assertEqual((first['trigger_source'], first['provider_message_id'], first['lead_url'], first['departure_date']), ('crm_test', sent['provider_message_id'], '', ''))
+        refusals = [
+            dict(test_mode='flood', recipient_phone='0612345678'),
+            dict(test_mode='hello_world', recipient_phone='123'),
+            dict(test_mode='template', recipient_phone='0612345678', template_key='missing|fr'),
+            dict(test_mode='template', recipient_phone='0612345678', template_key='phone_otp|fr', test_variables='{"otp":"12"}'),
+            dict(test_mode='template', recipient_phone='0612345678', template_key='phone_otp|fr', test_variables='{"unknown":"x"}'),
+        ]
+        for refusal in refusals:
+            with self.subTest(refusal=refusal), self.assertRaises(self.preview.PreviewError):
+                self.edition_request('test_evaluation_whatsapp', **refusal)
+        accepted = self.edition_request('test_evaluation_whatsapp', test_mode='template', recipient_phone='+212 611 22 33 44', template_key='phone_otp|fr', test_variables='{"otp":"123456"}')
+        self.assertEqual(accepted['message'], 'Message de test accepté par Meta.')
+
+    def test_website_content_saves_only_registered_fields_and_resets_a_page(self):
+        # « Contenu du site » (#665 part 1): triplan_next_website_content read, save and reset; images as the classic upload.
+        def value(data, page, key):
+            return next(field['value'] for item in data['pages'] if item['key'] == page for section in item['sections'] for field in section['fields'] if field['key'] == key)
+        data = self.edition_request('triplan_next_website_content', operation='read')
+        self.assertEqual([page['key'] for page in data['pages']][:2], ['home_v5', 'group_trips'])
+        self.assertTrue(data['canEdit'])
+        saved = self.edition_request('triplan_next_website_content', operation='save', **{'content[header][nav_home]': ' <b>Bienvenue</b> ', 'content[home_v5][hero_cta]': '',
+                                                                                           'content[home_v5][desconnu]': 'x', 'content[home_v5][business_url]': 'javascript:alert(1)'})
+        self.assertEqual(saved['message'], 'Le contenu du site a été enregistré et le cache public a été purgé.')
+        self.assertEqual((value(saved, 'home_v5', 'nav_home'), value(saved, 'header', 'nav_home'), value(saved, 'home_v5', 'hero_cta'), value(saved, 'home_v5', 'business_url')), ('Bienvenue', 'Bienvenue', '', ''))
+        for refusal in ({'content[home_v5][hero_cta]': 'Partir #echec'}, {'content[header][desktop_menu]': '[{"label":"Menu","href":"javascript:x"}]'}):
+            with self.subTest(refusal=refusal), self.assertRaises(self.preview.PreviewError):
+                self.edition_request('triplan_next_website_content', operation='save', **refusal)
+        reset = self.edition_request('triplan_next_website_content', operation='reset', page='home_v5')
+        self.assertEqual((value(reset, 'home_v5', 'hero_cta'), value(reset, 'header', 'nav_home')), ('Voir les voyages', 'Bienvenue'))
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_website_content', operation='reset', page='home')
+        image = self.edition_request('triplan_upload_website_image', __files=[{'name': 'mobile.webp', 'size': 2048}])
+        self.assertTrue(image['url'].startswith('/__test_media__/'))
+        for files in ([{'name': 'logo.gif', 'size': 10}], [{'name': 'big.png', 'size': 9000000}], []):
+            with self.subTest(files=files), self.assertRaises(self.preview.PreviewError):
+                self.edition_request('triplan_upload_website_image', __files=files)
+
+    def test_website_content_rich_editors_save_menu_cards_and_logos(self):
+        # « Contenu du site » (#665 part 2): the menu, the cards and the logos save as the classic form posts them.
+        def field(data, page, key):
+            return next(item for entry in data['pages'] if entry['key'] == page for section in entry['sections'] for item in section['fields'] if item['key'] == key and item['page'] == page)
+        data = self.edition_request('triplan_next_website_content', operation='read')
+        self.assertEqual((len(field(data, 'header', 'desktop_menu')['items']), field(data, 'header', 'desktop_menu')['max']), (7, 20))
+        self.assertEqual(field(data, 'about', 'team_cards')['images'][0]['image'], '/__test_media__/1.jpg')
+        self.assertEqual((len(data['logos']['items']), data['logos']['limit'], data['logos']['items'][2]['available']), (3, 24, False))
+        menu = json.dumps([{'label': 'Contact', 'href': '/contact/', 'new_tab': True}])
+        saved = self.edition_request('triplan_next_website_content', operation='save', **{
+            'content[header][desktop_menu]': menu, 'content[team_building][activity_cards]': json.dumps([{'image': '9', 'title': ' Kayak ', 'description': 'x'}]),
+            'content[about][values_cards]': '{"broken"', 'b2b_logos_present': '1', 'b2b_logos[0][value]': '5', 'b2b_logos[0][title]': 'Client Beta', 'b2b_logos[0][description]': '',
+            'b2b_logos[1][value]': 'javascript:x', 'b2b_logos[1][title]': 'Refusé'})
+        self.assertEqual(field(saved, 'header', 'desktop_menu')['items'], [{'label': 'Contact', 'href': '/contact/', 'new_tab': True}])
+        self.assertEqual(field(saved, 'team_building', 'activity_cards')['items'], [{'image': '9', 'title': 'Kayak', 'description': 'x'}])
+        self.assertEqual(len(field(saved, 'about', 'values_cards')['items']), 2, 'an invalid collection is left out')
+        self.assertEqual([logo['title'] for logo in saved['logos']['items']], ['Client Beta'])
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_website_content', operation='save', **{'content[header][desktop_menu]': json.dumps([{'label': '', 'href': '/'}])})
+        reset = self.edition_request('triplan_next_website_content', operation='reset', page='header')
+        self.assertEqual((len(field(reset, 'header', 'desktop_menu')['items']), len(reset['logos']['items'])), (7, 1), 'reset leaves the logos')
+        logo = self.edition_request('triplan_upload_b2b_logo', __files=[{'name': 'client-gamma.png', 'size': 1024}])
+        self.assertEqual((logo['title'], logo['url'].startswith('/__test_media__/')), ('client-gamma', True))
+        for files in ([{'name': 'logo.gif', 'size': 10}], [{'name': 'big.png', 'size': 2097153}], []):
+            with self.subTest(files=files), self.assertRaises(self.preview.PreviewError):
+                self.edition_request('triplan_upload_b2b_logo', __files=files)
+
+    def test_analytics_loaders_follow_the_classic_ga4_and_meta_actions(self):
+        # « Google Analytics 4 » and « Chargeur de campagnes Meta » (#666 part 2): the classic actions, their refusals and
+        # their background steps; each page gets its nonce from the shell.
+        loaders = self.preview.ANALYTICS_LOADERS_FIXTURE
+        self.assertEqual(loaders.page_config('ga4-loader', 'n'), {'ga4Loader': {'nonce': 'n', 'yesterday': '2026-12-13'}})
+        self.assertEqual(loaders.page_config('meta-campaign-loader', 'n')['metaLoader']['keysUrl'], '/CRM/api-keys?tab=meta')
+        self.assertEqual(loaders.page_config('seo', 'n'), {})
+        ga4 = lambda **values: self.edition_request('triplan_ga4_loader', **values)
+        state = ga4(operation='status')
+        self.assertEqual((state['config']['configured'], state['job']['active'], state['job']['total_days']), (True, False, 30))
+        self.assertNotIn('service_account_json', state['config'])
+        for values in ({'operation': 'save', 'revision': 'stale'}, {'operation': 'start', 'start': '2024-01-01', 'end': '2024-01-31'},
+                       {'operation': 'start', 'start': '2026-12-01', 'end': '2026-12-14'}, {'operation': 'resume', 'job_id': state['job']['id']}, {'operation': 'nope'}):
+            with self.subTest(values=values), self.assertRaises(self.preview.PreviewError):
+                ga4(**values)
+        saved = ga4(operation='save', revision='r1', property_id='412345679', stream_id='1', timezone='Africa/Casablanca', history_start='2025-01-01',
+                    hosts='Triplan.ma, ', sync_enabled='1', service_account_json='')
+        self.assertEqual((saved['config']['revision'], saved['config']['hosts'], saved['config']['sync_enabled'], saved['config']['dashboard_enabled']), ('r2', ['triplan.ma'], True, False))
+        self.assertIn('lisible', ga4(operation='test')['test']['message'])
+        started = ga4(operation='start', start='2026-06-01', end='2026-12-13')
+        self.assertTrue(started['job']['active'])
+        with self.assertRaises(self.preview.PreviewError):
+            ga4(operation='start', start='2026-06-01', end='2026-12-13')
+        followed = ga4(operation='status')
+        self.assertEqual((followed['job']['status'], followed['job']['days']), ('running', 31))
+        stopped = ga4(operation='cancel', job_id=started['job']['id'])
+        self.assertEqual((stopped['job']['status'], stopped['job']['active']), ('cancelled', False))
+        preview = ga4(operation='preview', kind='devices', start='2026-11-01', end='2026-11-30', offset='50')
+        self.assertEqual((preview['preview']['total'], len(preview['preview']['rows']), preview['preview']['missing_dates']), (60, 10, ['2026-11-17']))
+        meta = lambda **values: self.edition_request('triplan_meta_campaign_loader', **values)
+        state = meta(operation='status')
+        self.assertEqual((state['job']['active'], [(row['id'], row['configured']) for row in state['profiles']][2]), (False, ('a_completer', False)))
+        with self.assertRaises(self.preview.PreviewError):
+            meta(operation='start', profile_id='a_completer')
+        started = meta(operation='start', profile_id='marque_b')
+        self.assertEqual((started['job']['status'], started['job']['label']), ('queued', 'Marque B'))
+        self.assertEqual(meta(operation='status')['job']['percent'], 40)
+        for _ in range(3):
+            last = meta(operation='status')
+        self.assertEqual((last['job']['status'], last['job']['campaigns'], last['job']['inserted']), ('importing', 7, 212))
+        self.assertEqual(meta(operation='cancel', job_id=started['job']['id'])['job']['status'], 'cancelled')
+
+    def test_push_settings_read_save_remove_and_test_as_the_classic_page(self):
+        # « Notifications push » (#659): the users with their devices, then the classic saves; nothing is sent.
+        data = self.edition_request('triplan_next_push_settings', operation='read')
+        self.assertEqual((data['canEdit'], [kind['key'] for kind in data['types']]), (True, ['group_trip', 'activity', 'product', 'youvip', 'team_building']))
+        leila = next(user for user in data['users'] if user['id'] == 13)
+        self.assertEqual((leila['subscribed'], [device['id'] for device in leila['devices']]), (['group_trip', 'product', 'team_building'], [504, 505]))
+        self.assertEqual([user['devices'] for user in data['users'] if user['id'] in (15, 16)], [[], []])
+        self.assertNotIn('token', str(data).lower())
+        saved = self.edition_request('triplan_set_user_subscriptions', user_id='13', **{'subscribed_types[0]': 'youvip', 'subscribed_types[1]': 'nope', 'subscribed_types[2]': 'activity'})
+        self.assertEqual(saved, {'subscribed_types': ['activity', 'youvip'], 'updated_rows': 2})
+        leila = next(user for user in self.edition_request('triplan_next_push_settings')['users'] if user['id'] == 13)
+        self.assertEqual([device['types'] for device in leila['devices']], [['activity', 'youvip'], ['activity', 'youvip']])
+        self.assertEqual(self.edition_request('triplan_set_user_subscriptions', user_id='13')['subscribed_types'], [])
+        self.assertEqual(self.edition_request('triplan_send_test_push', device_id='504'), {'sent': True})
+        self.assertEqual(self.edition_request('triplan_remove_device', device_id='504'), {'deleted': 1})
+        leila = next(user for user in self.edition_request('triplan_next_push_settings')['users'] if user['id'] == 13)
+        self.assertEqual([device['id'] for device in leila['devices']], [505])
+        for action, values in (('triplan_send_test_push', {'device_id': '504'}), ('triplan_send_test_push', {'device_id': '506'}), ('triplan_send_test_push', {}),
+                               ('triplan_set_user_subscriptions', {'user_id': 'x'}), ('triplan_next_push_settings', {'operation': 'save'})):
+            with self.subTest(action=action, values=values), self.assertRaises(self.preview.PreviewError):
+                self.edition_request(action, **values)
+
+    def test_seo_reads_lists_objects_and_saves_as_the_classic_page(self):
+        # « Référencement (SEO) » (#665 part 3): the overview, one page of a type, then the classic meta and reading saves.
+        data = self.edition_request('triplan_next_seo', operation='read')
+        self.assertEqual((len(data['pages']), data['canEdit'], data['sitemap']['total'] > 0), (12, True, True))
+        self.assertEqual([(kind['key'], kind['total'], kind['missing']) for kind in data['types']], [('destination', 25, 16), ('activite', 6, 4), ('product', 4, 2), ('post', 0, 0)])
+        second = self.edition_request('triplan_next_seo', operation='objects', object_type='destination', paged='2')
+        self.assertEqual((second['total'], second['total_pages'], second['paged'], len(second['items'])), (25, 2, 2, 5))
+        found = self.edition_request('triplan_next_seo', operation='objects', object_type='destination', search='merzouga')
+        self.assertEqual([item['title'] for item in found['items']], ['Merzouga en groupe'])
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_seo', operation='objects', object_type='voyage')
+        self.edition_request('triplan_seo_save_meta', kind='page', page_key='faq', title=' FAQ ', description='Réponses.', canonical='javascript:x', og_image='https://staging.triplan.ma/a.jpg', noindex='1')
+        faq = next(page for page in self.edition_request('triplan_next_seo', operation='read')['pages'] if page['key'] == 'faq')
+        self.assertEqual(faq['seo'], {'title': 'FAQ', 'description': 'Réponses.', 'canonical': '', 'og_image': 'https://staging.triplan.ma/a.jpg', 'noindex': True})
+        item = second['items'][0]
+        self.edition_request('triplan_seo_save_meta', kind='object', id=str(item['id']), title='Titre', description='', noindex='0')
+        again = self.edition_request('triplan_next_seo', operation='objects', object_type='destination', paged='2')['items'][0]
+        self.assertEqual((again['has_title'], again['has_description'], again['noindex']), (True, False, False))
+        for values in ({'kind': 'page', 'page_key': 'nope'}, {'kind': 'object', 'id': '1'}, {'kind': 'x'}, {'kind': 'page', 'page_key': 'faq', 'description': '#echec'}):
+            with self.subTest(values=values), self.assertRaises(self.preview.PreviewError):
+                self.edition_request('triplan_seo_save_meta', **values)
+        saved = self.edition_request('triplan_seo_kpi_save', snapshot_date='2026-12-11', clicks='510', impressions='14200', ctr='3.59', avg_position='15.2')
+        replaced = self.edition_request('triplan_seo_kpi_save', snapshot_date='2026-12-11', clicks='520')
+        self.assertEqual((len(replaced['snapshots']), replaced['snapshots'][-1]['clicks']), (len(saved['snapshots']), 520))
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_seo_kpi_save', snapshot_date='11/12/2026')
+
+    def test_seo_sitemap_backlinks_and_ai_save_as_the_classic_page(self):
+        # « Référencement (SEO) » (#665 part 4): the Sitemap, Backlinks and IA / LLM tabs through the classic actions.
+        data = self.edition_request('triplan_next_seo', operation='read')
+        self.assertEqual((data['sitemap']['frequency'], [kind['key'] for kind in data['sitemap']['types'] if kind['enabled']], data['sitemap']['total']),
+                         ('weekly', ['pages', 'destinations', 'activites', 'produits', 'articles'], 47))
+        self.assertEqual((data['backlinks']['total'], data['backlinks']['live'], data['backlinks']['pending'], data['backlinks']['lost'], len(data['backlinks']['items'])), (9, 6, 2, 1, 9))
+        self.assertEqual((len(data['ai']['stats']['daily']), data['ai']['llms']['generatedAt'], sum(bot['allowed'] for bot in data['ai']['bots'])), (31, '10/12/2026 08:30', 14))
+        status = self.edition_request('triplan_seo_sitemap_settings', frequency='monthly', types='pages,destinations')['status']
+        self.assertEqual((status['frequency'], status['counts'], status['total']), ('monthly', {'pages': 12, 'destinations': 25}, 37))
+        self.assertRegex(self.edition_request('triplan_seo_sitemap_regenerate')['status']['generated_at'], r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$')
+        saved = self.edition_request('triplan_seo_backlink_save', source_url='https://nouveau.example/a', anchor='<b>Triplan</b>', target_url='javascript:x', type='inconnu', status='live', domain_rating='140', discovered_at='')
+        added = saved['items'][0]
+        self.assertEqual((added['source_url'], added['anchor'], added['target_url'], added['type'], added['domain_rating'], added['discovered_at'], saved['summary']['live']),
+                         ('https://nouveau.example/a', 'Triplan', '', 'other', 100, '2026-12-11', 7))
+        edited = self.edition_request('triplan_seo_backlink_save', id=str(added['id']), source_url='https://nouveau.example/a', status='lost', domain_rating='')
+        self.assertEqual((edited['summary']['total'], edited['summary']['lost'], edited['items'][0]['domain_rating']), (10, 2, None))
+        removed = self.edition_request('triplan_seo_backlink_delete', id=str(added['id']))
+        self.assertEqual(removed['summary']['total'], 9)
+        for action, values in (('triplan_seo_backlink_save', {'source_url': 'blog.example'}), ('triplan_seo_backlink_save', {'source_url': 'https://a.example', 'notes': '#echec'}),
+                               ('triplan_seo_backlink_delete', {'id': str(added['id'])}), ('triplan_llms_regenerate', {'intro': '#echec'})):
+            with self.subTest(action=action, values=values), self.assertRaises(self.preview.PreviewError):
+                self.edition_request(action, **values)
+        llms = self.edition_request('triplan_llms_regenerate', intro='')['status']
+        self.assertGreater(llms['bytes'], 2400)
+        policy = self.edition_request('triplan_ai_policy_save', allowed='gptbot,perplexitybot')['policy']
+        self.assertEqual(sorted(key for key, allowed in policy.items() if allowed), ['gptbot', 'perplexitybot'])
+        self.assertEqual(sum(bot['allowed'] for bot in self.edition_request('triplan_next_seo', operation='read')['ai']['bots']), 2)
+
+    def test_evaluation_forms_read_and_save_as_the_classic_page(self):
+        # « Formulaires d’évaluation » (#650): the six forms, the WhatsApp workflows and the send time through the classic actions.
+        data = self.edition_request('triplan_next_evaluation_forms', operation='read')
+        self.assertEqual([kind['key'] for kind in data['types'] if kind['automatic']], ['group_trip', 'activity', 'youvip', 'team'])
+        self.assertEqual((data['canEdit'], data['schedule']['time'], data['workflow']['enabled'], data['workflows']['team']['enabled']), (True, '10:00', True, True))
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_evaluation_forms', operation='save')
+        form = data['forms']['activity']
+        form['title'] = 'Votre avis sur l’activité'
+        saved = self.edition_request('save_evaluation_form', type='activity', form=json.dumps(form))['form']
+        self.assertEqual((saved['title'], saved['revision']), ('Votre avis sur l’activité', form['revision'] + 1))
+        self.assertEqual(self.edition_request('triplan_next_evaluation_forms', operation='read')['forms']['activity']['title'], 'Votre avis sur l’activité')
+        stale = dict(form, title='Ancienne version')
+        empty = dict(saved, questions=[dict(question, enabled=False) for question in saved['questions']])
+        for values in ({'type': 'activity', 'form': json.dumps(stale)}, {'type': 'activity', 'form': json.dumps(empty)}, {'type': 'voyage', 'form': json.dumps(saved)},
+                       {'type': 'activity', 'form': json.dumps(dict(saved, title='#echec'))}):
+            with self.subTest(values=values['type']), self.assertRaises(self.preview.PreviewError):
+                self.edition_request('save_evaluation_form', **values)
+        workflow = self.edition_request('save_evaluation_type_workflow', type='activity', first='experience_review|fr', reminder='experience_review|fr', enabled='1')['workflow']
+        self.assertEqual((workflow['enabled'], workflow['reminder']), (True, 'experience_review|fr'))
+        for values in ({'type': 'youvip', 'first': 'experience_review|fr', 'reminder': '', 'enabled': '1'}, {'type': 'youvip', 'first': 'evaluation_request|fr'},
+                       {'type': 'product', 'first': ''}):
+            with self.subTest(values=values), self.assertRaises(self.preview.PreviewError):
+                self.edition_request('save_evaluation_type_workflow', **values)
+        group = self.edition_request('save_whatsapp_evaluation_workflow', first='evaluation_request|fr', reminder='experience_review|fr', enabled='0')['settings']
+        self.assertEqual((group['enabled'], group['reminder']), (False, 'experience_review|fr'))
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('save_whatsapp_evaluation_workflow', first='phone_code|fr', reminder='evaluation_rappel|fr', enabled='1')
+        schedule = self.edition_request('save_whatsapp_evaluation_schedule', send_time='18:30')['schedule']
+        self.assertEqual((schedule['changed'], schedule['rescheduled_count']), (True, 2))
+        self.assertEqual(self.edition_request('triplan_next_evaluation_forms', operation='read')['schedule']['time'], '18:30')
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('save_whatsapp_evaluation_schedule', send_time='25:00')
+
+    def test_lifecycles_read_save_publish_journal_and_cancel_as_the_classic_page(self):
+        # « Cycles de vie et workflows » (#664 part 1): the read endpoint, then the classic triplan_journey operations.
+        data = self.edition_request('triplan_next_lifecycles', operation='read', type='group_trip')
+        journey = data['journey']
+        self.assertEqual((data['type'], data['canEdit'], data['staging'], journey['revision'], len(data['types'])), ('group_trip', True, True, 4, 6))
+        self.assertNotEqual(journey['draft'], journey['published'])
+        self.assertIn('email_hold', [item['key'] for item in data['native']])
+        self.assertEqual(self.edition_request('triplan_next_lifecycles', operation='read', type='voyage')['type'], 'group_trip')
+        product = self.edition_request('triplan_next_lifecycles', operation='read', type='product')
+        self.assertEqual(('send_whatsapp' in product['catalog']['actions'], 'evaluation_request' in product['catalog']['emails']), (False, False))
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_lifecycles', operation='save', type='group_trip')
+
+        document = journey['draft']
+        document['states'].append({'slug': 'custom_group_trip_a1b2c3', 'label': 'À rappeler', 'enabled': True, 'show_in_filters': True, 'show_in_editor': True,
+                                   'show_in_pipeline': True, 'order': len(document['states'])})
+        draft = self.edition_request('triplan_journey', operation='save', type='group_trip', document=json.dumps(document), revision='4', publish='0')['journey']
+        self.assertEqual((draft['revision'], draft['draft']['states'][-1]['label'], draft['published'], draft['published_at']),
+                         (5, 'À rappeler', journey['published'], journey['published_at']))
+        # A stale revision is a conflict; a used status cannot be switched off on publication.
+        for values, status in (({'revision': '4'}, 409), ({'revision': '5', 'publish': '1', 'document': json.dumps({**document, 'states': [{**row, 'enabled': row['slug'] != 'confirmed'} for row in document['states']]})}, 422),
+                               ({'revision': '5', 'document': json.dumps({**document, 'states': document['states'][1:]})}, 422)):
+            with self.subTest(values=values), self.assertRaises(self.preview.PreviewError) as caught:
+                self.edition_request('triplan_journey', **{'operation': 'save', 'type': 'group_trip', 'document': json.dumps(document), 'publish': '0', **values})
+            self.assertEqual(caught.exception.status, status)
+        published = self.edition_request('triplan_journey', operation='save', type='group_trip', document=json.dumps(draft['draft']), revision='5', publish='1')['journey']
+        self.assertEqual((published['revision'], published['published'], published['draft']), (6, draft['draft'], draft['draft']))
+        self.assertGreater(published['published_at'], journey['published_at'])
+
+        first = self.edition_request('triplan_journey', operation='history', type='group_trip', lead_id='', before='0')['runs']
+        older = self.edition_request('triplan_journey', operation='history', type='group_trip', lead_id='', before=str(first[-1]['id']))['runs']
+        self.assertEqual((len(first), len(older), first[0]['id'] > first[-1]['id'] > older[0]['id']), (50, 10, True))
+        lead = self.edition_request('triplan_journey', operation='history', type='group_trip', lead_id='4103', before='0')['runs']
+        self.assertTrue(lead and all(run['lead_id'] == 4103 for run in lead))
+        self.assertEqual([run['id'] for run in self.edition_request('triplan_journey', operation='history', type='activity', lead_id='', before='0')['runs']], [1200])
+        waiting = next(run for run in first if run['status'] == 'waiting')
+        self.edition_request('triplan_journey', operation='cancel', type='group_trip', run_id=str(waiting['id']))
+        again = next(run for run in self.edition_request('triplan_journey', operation='history', type='group_trip', lead_id='', before='0')['runs'] if run['id'] == waiting['id'])
+        self.assertEqual(again['status'], 'canceled')
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_journey', operation='cancel', type='group_trip', run_id=str(waiting['id']))
+
+    def test_lifecycles_workflow_checks_and_simulation_as_the_classic_engine(self):
+        # « Cycles de vie et workflows » (#664 part 2): workflows checked on save, simulated on a lead without effect.
+        document = self.edition_request('triplan_next_lifecycles', operation='read', type='group_trip')['journey']['draft']
+        flow = document['workflows'][0]
+        trace = self.edition_request('triplan_journey', operation='simulate', type='group_trip', document=json.dumps(document), workflow_id=flow['id'], lead_id='4101')
+        self.assertEqual((trace['eligible'], [step['message'] for step in trace['trace']], [step['minutes'] for step in trace['trace']]),
+                         (True, ['Statut modifié', 'Attendre 1440 min', 'Statut du paiement ≠ paid → Oui', 'Ajouter une note commerciale · Relancer le client pour l’avance.'], [0, 1440, 1440, 1440]))
+        self.assertTrue(trace['message'].startswith('Simulation uniquement.'))
+        self.assertEqual(self.edition_request('triplan_journey', operation='simulate', type='group_trip', document=json.dumps(document), workflow_id=flow['id'], lead_id='4102'),
+                         {'eligible': False, 'trace': [], 'message': 'Le statut actuel ne permet pas le démarrage.'})
+        email = {**flow, 'statuses': [], 'nodes': [{**flow['nodes'][0], 'next': {'next': 'mail'}}, {'id': 'mail', 'kind': 'action', 'data': {'action': 'send_email', 'value': 'booking_customer'}, 'next': {}, 'x': 360, 'y': 100}]}
+        skipped = self.edition_request('triplan_journey', operation='simulate', type='group_trip', document=json.dumps({**document, 'workflows': [email]}), workflow_id=flow['id'], lead_id='4102')
+        self.assertEqual(skipped['trace'][-1]['message'], 'Envoyer un email · booking_customer · ignoré : Email manquant')
+        loop = {**flow, 'nodes': [*flow['nodes'][:-1], {**flow['nodes'][-1], 'next': {'next': 'paid'}}]}
+        detached = {**flow, 'nodes': [{**flow['nodes'][0], 'next': {}}, *flow['nodes'][1:]]}
+        for values, message in (({'lead_id': '5203'}, 'Choisissez un lead de ce type.'), ({'lead_id': 'x'}, 'Choisissez un lead de ce type.'), ({'workflow_id': 'wf_absent'}, 'Workflow introuvable.'),
+                                ({'document': json.dumps({**document, 'workflows': [loop]})}, 'Les boucles ne sont pas autorisées dans un workflow.'),
+                                ({'document': json.dumps({**document, 'workflows': [detached]})}, 'Reliez toutes les étapes au déclencheur avant de publier.')):
+            with self.subTest(values=values), self.assertRaises(self.preview.PreviewError) as caught:
+                self.edition_request('triplan_journey', **{'operation': 'simulate', 'type': 'group_trip', 'document': json.dumps(document), 'workflow_id': flow['id'], 'lead_id': '4101', **values})
+            self.assertEqual((caught.exception.status, str(caught.exception)), (422, message))
+        # A detached draft saves; it cannot be published while active.
+        saved = self.edition_request('triplan_journey', operation='save', type='group_trip', document=json.dumps({**document, 'workflows': [detached]}), revision='4', publish='0')['journey']
+        self.assertEqual(saved['draft']['workflows'][0]['nodes'][0]['next'], {})
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_journey', operation='save', type='group_trip', document=json.dumps({**document, 'workflows': [detached]}), revision='5', publish='1')
+        self.assertEqual(self.edition_request('triplan_next_lifecycles', operation='read', type='group_trip')['journey']['revision'], 5)
+
+    def test_api_keys_read_hides_secrets_saves_as_the_classic_form_and_tests_payzone(self):
+        # « Clés API & intégrations » (#666 part 1): the read never carries a secret; the save refuses as ApiKeysAdmin does.
+        data = self.edition_request('triplan_next_api_keys', operation='read')
+        fields = {field['key']: field for provider in data['providers'] for section in provider['sections'] for field in section['fields']}
+        self.assertTrue(all('value' not in field for field in fields.values() if field['secret']))
+        self.assertNotIn('META_ADS_ACCESS_TOKEN', fields)
+        save = lambda form: self.edition_request('triplan_next_api_keys', operation='save', payload=json.dumps(form))
+        saved = save({'keys': {'GOOGLE_ANALYTICS_MEASUREMENT_ID': 'g-new3', 'PAYZONE_API_URL': 'https://payment-sandbox.payzone.ma/'}, 'meta_keys_revision': data['metaAds']['revision'],
+                      'meta_profiles': {'k1': {'label': 'Compte', 'account_id': '42', 'token': 'jeton'}}, 'meta_primary': 'k1', 'tp_google_action': 'test'})
+        fields = {field['key']: field for provider in saved['state']['providers'] for section in provider['sections'] for field in section['fields']}
+        self.assertEqual((fields['GOOGLE_ANALYTICS_MEASUREMENT_ID']['value'], fields['PAYZONE_API_URL']['value']), ('G-NEW3', 'https://payment-sandbox.payzone.ma'))
+        self.assertEqual([(key['id'], key['account_id'], key['primary']) for key in saved['state']['metaAds']['keys']], [('k1', 'act_42', True)])
+        self.assertGreater(saved['tested'], 0)
+        for form, field in (({'keys': {'GOOGLE_ANALYTICS_MEASUREMENT_ID': 'XYZ'}}, 'GOOGLE_ANALYTICS_MEASUREMENT_ID'), ({'keys': {'PAYZONE_API_URL': 'https://payment.payzone.ma'}}, 'PAYZONE_API_URL'),
+                            ({'meta_keys_revision': 'stale', 'meta_profiles': {}}, 'meta')):
+            with self.subTest(field=field):
+                answer = save(form)
+                self.assertEqual((self.responses[-1][1], answer['field']), (422, field))
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_api_keys', operation='save', payload='pas du json')
+        tested = self.edition_request('triplan_test_payzone_connection')
+        self.assertIn(tested['connected'], (True, False))
+        save({'keys': {'PAYZONE_API_CALLER': 'caller', 'PAYZONE_API_SECRET': 'secret'}})
+        self.assertTrue(self.edition_request('triplan_test_payzone_connection')['connected'])
+        save({'keys': {}, 'keys_clear': {'PAYZONE_API_SECRET': '1'}})
+        self.assertFalse(self.edition_request('triplan_test_payzone_connection')['connected'])
+
+    def test_whatsapp_journal_filters_sorts_and_keeps_an_excel_filter(self):
+        # « WhatsApp » (#658 part 1): the classic journal endpoint, its column filters and the Excel filter; nothing is sent.
+        result = self.edition_request('whatsapp_logs_datatable', start='0', length='20')
+        self.assertEqual((result['recordsTotal'], len(result['data'])), (36, 20))
+        stamps = [row['created_at'] for row in result['data']]
+        self.assertEqual(stamps, sorted(stamps, reverse=True))
+        self.assertTrue(all(row['recipient_phone'].startswith('*') for row in result['data']))
+        failed = self.edition_request('whatsapp_logs_datatable', col_filter_status=json.dumps({'type': 'multi-select', 'values': ['failed']}))
+        self.assertTrue(failed['data'] and all(row['status'] == 'failed' and row['error_message'] for row in failed['data']))
+        period = self.edition_request('whatsapp_logs_datatable', length='500', col_filter_created_at=json.dumps({'type': 'date-range', 'start': '2026-12-02', 'end': '2026-12-03'}))
+        self.assertTrue(period['data'] and all('2026-12-02' <= row['created_at'][:10] <= '2026-12-03' for row in period['data']))
+        ascending = self.edition_request('whatsapp_logs_datatable', order_col='id', order_dir='ASC')['data']
+        self.assertEqual([row['id'] for row in ascending], sorted(row['id'] for row in ascending))
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('whatsapp_logs_datatable', col_filter_created_at=json.dumps({'start': '2026-12-09', 'end': '2026-12-01'}))
+        self.edition_request('whatsapp_log_recovery', op='import', __files=[{'name': 'rapport.xlsx', 'size': 120}])
+        token = self.responses[-1][0]['token']
+        excel = self.edition_request('whatsapp_logs_datatable', length='500', wa_excel=token)
+        self.assertEqual({row['lead_id'] for row in excel['data']}, {5001, 5002, 5003})
+        self.assertEqual(self.preview.WHATSAPP_FIXTURE.page_config(vars(self.preview), {'wa_excel': token})['excel']['label'], 'rapport.xlsx · 3 IDs uniques')
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('whatsapp_logs_datatable', wa_excel='00000000-0000-0000-0000-000000000000')
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('whatsapp_log_recovery', op='import', __files=[{'name': 'notes.csv', 'size': 12}])
+        days = self.edition_request('whatsapp_departure_calendar', calendar_start='2026-11-01', calendar_end='2026-12-31')['dates']
+        self.assertEqual(sorted(days), ['2026-11-14', '2026-11-21', '2026-11-28', '2026-12-05'])
+        self.handler.command = 'GET'
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('whatsapp_logs_datatable')
+
     def test_blacklist_requests_decide_with_their_version_and_blacklist_approved_contacts(self):
         result = self.edition_request('triplan_blacklist_requests', operation='list')
         self.assertEqual((result['can_review'], result['can_delete']), (True, True))

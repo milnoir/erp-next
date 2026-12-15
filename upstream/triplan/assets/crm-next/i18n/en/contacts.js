@@ -94,5 +94,13 @@ CrmNextI18n.add('en', {
   "contacts": "contacts",
   "les notes": "the notes",
   "l’identité": "the identity",
-  "nom@exemple.ma": "name@example.com"
+  "nom@exemple.ma": "name@example.com",
+  "Téléphone": "Phone",
+  "Prénom": "First name",
+  "Nom": "Last name",
+  "Date de naissance": "Date of birth",
+  "Genre": "Gender",
+  "Contact #{id}": "Contact #{id}",
+  "Créer un contact": "Create a contact",
+  "Indicatif": "Dialling code"
 });

@@ -62,6 +62,9 @@ if (!function_exists('shortcode_atts')) {
 if (!defined('ARRAY_A')) {
     define('ARRAY_A', 'ARRAY_A');
 }
+if (!defined('ARRAY_N')) {
+    define('ARRAY_N', 'ARRAY_N');
+}
 
 if (!function_exists('maybe_unserialize')) {
     function maybe_unserialize($value) {
@@ -381,6 +384,10 @@ function sanitize_key($key) {
     return preg_replace('/[^a-z0-9_\-]/', '', $key) ?? '';
 }
 
+function sanitize_hex_color($color) {
+    return preg_match('/^#([A-Fa-f0-9]{3}){1,2}$/D', (string) $color) ? (string) $color : null;
+}
+
 function wp_unslash($value) {
     if (is_array($value)) {
         return array_map('wp_unslash', $value);
@@ -519,7 +526,9 @@ if (!class_exists('WP_Query')) {
         public function __construct($args = []) {
             $GLOBALS['_wp_stubs']['last_wp_query_args'][] = $args;
             $this->posts = $GLOBALS['_wp_stubs']['wp_query_posts'] ?? [];
-            $this->found_posts = $GLOBALS['_wp_stubs']['wp_query_found_posts'] ?? count($this->posts);
+            $found = $GLOBALS['_wp_stubs']['wp_query_found_posts'] ?? count($this->posts);
+            $this->found_posts = $found instanceof \Closure ? $found($args) : $found;
+            $this->max_num_pages = $GLOBALS['_wp_stubs']['wp_query_max_num_pages'] ?? 1;
         }
         public function have_posts() { return !empty($this->posts); }
     }
@@ -809,6 +818,11 @@ function wp_upload_dir() {
     ];
 }
 function wp_kses_post($str)    { return $str; }
+// Keeps the allowed tags (attributes are not filtered). Only AssignmentsTest stubbed it, in its own namespace, so the
+// legacy suite, which leaves that file out, could not run anything that sanitizes rich text (CrmNextProvidersTest).
+if (!function_exists('wp_kses')) {
+    function wp_kses($html, $allowed = [], $protocols = []) { return strip_tags((string) $html, is_array($allowed) ? array_keys($allowed) : null); }
+}
 function esc_html($str)        { return htmlspecialchars((string) $str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false); }
 function esc_textarea($str)    { return htmlspecialchars((string) $str, ENT_QUOTES, 'UTF-8'); }
 function sanitize_html_class($str, $fallback = '') { return preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $str) ?: $fallback; }
@@ -831,6 +845,9 @@ function sanitize_email($email) {
 }
 function is_email($email)      { return filter_var((string) $email, FILTER_VALIDATE_EMAIL) ?: false; }
 function wp_reset_postdata()   {}
+if (!function_exists('post_type_exists')) {
+    function post_type_exists($post_type) { return !in_array((string) $post_type, $GLOBALS['_wp_stubs']['missing_post_types'] ?? [], true); }
+}
 if (!function_exists('mysql2date')) {
     function mysql2date($format, $date) { $time = strtotime((string) $date); return $time === false ? false : date($format, $time); }
 }

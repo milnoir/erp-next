@@ -1,0 +1,183 @@
+/* « Marketing › Boîte de réception » (#977): the conversations beside the open one, each pane scrolling on its own.
+   Below 720 px of container (a narrow pane on a wide screen too) one pane shows at a time, with a way back. Shared
+   cards, chips, search, fields and buttons; only background colors move (var(--motion-fast)). Part 2: the composer
+   under the conversation and the template dialog (the shared native dialog, its 180 ms pointer entrance). */
+/* On phones the page runs under the floating dock (--dock-space, styles.css): the reply box and the list's last item stay above it. */
+.inbox-page { container:inbox-page / inline-size; min-width:0; min-height:0; height:100%; padding-bottom:var(--dock-space,0px); }
+.inbox { display:grid; grid-template-columns:minmax(260px,340px) minmax(0,1fr); gap:var(--workspace-gap); height:100%; min-height:420px; }
+.inbox-list, .inbox-thread { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+/* The conversation sizes its own header and bubbles to the width it gets. */
+.inbox-thread { container:inbox-thread / inline-size; }
+
+.inbox-toolbar { display:grid; gap:8px; padding:12px; border-bottom:1px solid var(--border); }
+.inbox-filters { display:flex; flex-wrap:wrap; gap:6px; }
+.inbox-filters .chip { min-height:32px; }
+.inbox-toolbar .search { margin:0; }
+.inbox-items { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:6px; }
+.inbox-items[aria-busy="true"] { display:grid; align-content:start; gap:10px; padding:14px; }
+.inbox-entries { display:grid; gap:2px; margin:0; padding:0; list-style:none; }
+.inbox-item { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:10px; width:100%; min-height:56px; padding:8px 10px;
+  border:0; border-radius:var(--control-radius); background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer;
+  transition:background-color var(--motion-fast) var(--ease); }
+.inbox-item:hover { background:var(--accent-soft); }
+.inbox-item[aria-current="true"] { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent-ink); }
+.inbox-avatar { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:50%; background:var(--field); color:var(--accent-ink); font-size:13px; font-weight:700; }
+.inbox-avatar { position:relative; }
+.inbox-avatar > .fa-brands { font-size:17px; }
+/* #979: the channel of a conversation whose contact is known, under its initials. */
+.inbox-channel { position:absolute; right:-3px; bottom:-3px; display:grid; place-items:center; width:16px; height:16px; border:2px solid var(--surface);
+  border-radius:50%; background:var(--surface); color:var(--accent-ink); font-size:10px; }
+.inbox-item-main, .inbox-item-top, .inbox-item-bottom { display:flex; min-width:0; }
+.inbox-item-main { flex-direction:column; gap:2px; }
+.inbox-item-top, .inbox-item-bottom { align-items:center; gap:8px; }
+.inbox-name { flex:1; min-width:0; overflow:hidden; font-size:13px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.inbox-item time { flex:none; color:var(--muted); font-size:var(--type-meta); }
+.inbox-preview { flex:1; min-width:0; overflow:hidden; color:var(--muted); font-size:var(--type-meta); text-overflow:ellipsis; white-space:nowrap; }
+.inbox-preview .fa-reply { margin-right:4px; }
+.inbox-item.is-unread .inbox-name, .inbox-item.is-unread .inbox-preview { color:var(--text); font-weight:700; }
+.inbox-item.is-unread time { color:var(--accent-ink); font-weight:700; }
+.inbox-unread { flex:none; min-width:20px; padding:1px 6px; border-radius:999px; background:var(--accent-ink); color:var(--surface); font-size:11px; font-weight:700; text-align:center; }
+.inbox-tag { flex:none; padding:1px 6px; border-radius:999px; background:var(--field); color:var(--muted); font-size:11px; }
+.inbox-more { width:100%; margin-top:6px; }
+.inbox-empty { display:grid; justify-items:center; gap:8px; margin:auto; padding:24px 16px; color:var(--muted); font-size:13px; line-height:1.5; text-align:center; }
+.inbox-empty > .fa-solid, .inbox-empty > .fa-regular { font-size:22px; }
+.inbox-empty p { margin:0; }
+
+.inbox-head { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border); }
+.inbox-back { display:none; }
+.inbox-who { display:grid; flex:1; gap:1px; min-width:0; }
+.inbox-who h2 { margin:0; overflow:hidden; font-size:15px; line-height:1.3; text-overflow:ellipsis; white-space:nowrap; }
+.inbox-who h2:focus { outline:none; }
+.inbox-who h2:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.inbox-phone { color:var(--muted); font-size:var(--type-meta); }
+.inbox-links { display:flex; gap:12px; min-width:0; font-size:var(--type-meta); }
+.inbox-links a { display:inline-flex; flex:0 1 auto; align-items:center; gap:5px; min-width:0; min-height:24px; color:var(--accent-ink); text-decoration:none; }
+.inbox-links a:hover span { text-decoration:underline; }
+.inbox-links span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.inbox-links a:first-child { flex:none; }
+.inbox-unlinked { color:var(--muted); }
+.inbox-status { flex:none; width:170px; margin:0; }
+
+.inbox-messages { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:12px 14px; background:var(--field); }
+.inbox-older { display:flex; margin:0 auto 10px; }
+[data-inbox-list] { display:flex; flex-direction:column; gap:6px; }
+.inbox-day { align-self:center; margin:8px 0 2px; }
+.inbox-day span { padding:2px 10px; border-radius:999px; background:var(--surface); color:var(--muted); font-size:11px; font-weight:600; }
+.inbox-message { display:flex; flex-direction:column; align-items:flex-start; align-self:flex-start; max-width:min(78%,560px); }
+.inbox-message.is-out { align-self:flex-end; align-items:flex-end; }
+.inbox-bubble { display:flex; flex-direction:column; gap:4px; min-width:84px; max-width:100%; padding:7px 10px 5px; border-radius:10px; background:var(--surface); box-shadow:0 1px 1px rgb(0 0 0 / 6%); }
+.inbox-message.is-in .inbox-bubble { border-top-left-radius:3px; }
+.inbox-message.is-out .inbox-bubble { border-top-right-radius:3px; background:var(--accent-soft); }
+.inbox-text { margin:0; overflow-wrap:anywhere; font-size:14px; line-height:1.45; }
+.inbox-text.is-label { color:var(--muted); font-style:italic; }
+.inbox-text a { color:var(--accent-ink); }
+.inbox-text code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
+.inbox-source, .inbox-template { display:flex; align-items:center; gap:5px; color:var(--muted); font-size:11px; }
+.inbox-meta { display:flex; align-items:center; justify-content:flex-end; gap:5px; color:var(--muted); font-size:11px; }
+.inbox-tick.is-read, .inbox-tick.is-replied { color:var(--accent-ink); }
+.inbox-tick.is-failed, .inbox-tick.is-rejected { color:var(--danger); }
+.inbox-error { display:flex; gap:6px; margin:3px 2px 0; color:var(--danger); font-size:var(--type-meta); line-height:1.4; }
+
+.inbox-media { display:block; max-width:100%; border-radius:8px; }
+.inbox-media img { display:block; max-width:min(100%,280px); max-height:320px; border-radius:8px; object-fit:cover; }
+.inbox-media-sticker img { max-width:140px; background:transparent; }
+.inbox-media-video { width:min(100%,320px); max-height:360px; background:#000; }
+.inbox-media-audio { display:grid; gap:4px; color:var(--muted); font-size:var(--type-meta); }
+.inbox-media-audio span { display:flex; align-items:center; gap:6px; }
+.inbox-media-audio audio { width:min(260px,100%); height:36px; }
+.inbox-file { display:flex; align-items:center; gap:10px; min-width:0; max-width:320px; padding:8px 10px; border:1px solid var(--border); border-radius:8px;
+  background:var(--surface); color:var(--text); text-decoration:none; }
+.inbox-file > .fa-solid { flex:none; color:var(--accent-ink); font-size:18px; }
+.inbox-file > span { display:grid; flex:1; min-width:0; }
+.inbox-file-name { overflow:hidden; font-size:13px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.inbox-file small { color:var(--muted); font-size:11px; line-height:1.35; }
+.inbox-file.is-missing > .fa-solid { color:var(--muted); }
+.inbox-file .button { flex:none; min-height:32px; }
+
+.inbox-foot { display:grid; gap:8px; padding:10px 14px; border-top:1px solid var(--border); color:var(--muted); font-size:var(--type-meta); }
+.inbox-window { display:inline-flex; align-items:center; gap:6px; }
+.inbox-window.is-open { color:var(--success); font-weight:600; }
+.inbox-window.is-tagged { color:var(--text); font-weight:600; }
+
+/* The composer: the message grows up to 160 px, then scrolls; the file joined shows above it. */
+.inbox-composer, .inbox-compose { display:grid; gap:6px; min-width:0; }
+.inbox-compose.is-closed { display:flex; }
+.inbox-simulated { display:flex; align-items:flex-start; gap:6px; margin:0; padding:6px 10px; border:1px solid var(--warning-border); border-radius:var(--control-radius);
+  background:var(--warning-surface); color:var(--warning); font-size:var(--type-meta); line-height:1.4; }
+.inbox-simulated .fa-solid { margin-top:2px; }
+.inbox-compose-row { display:flex; align-items:flex-end; gap:6px; min-width:0; }
+.inbox-compose-text { display:flex; flex:1; min-width:0; }
+.inbox-compose-text textarea { width:100%; min-height:40px; max-height:160px; padding:9px 14px; border:1px solid var(--control-border); border-radius:20px; background:var(--field);
+  color:var(--text); font:inherit; font-size:14px; line-height:1.45; resize:none; overflow-y:auto; scrollbar-width:thin; }
+.inbox-compose-text textarea::placeholder { color:var(--muted); }
+.inbox-compose-text textarea:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.inbox-compose-row .icon-button { width:40px; height:40px; color:var(--muted); transition:background-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease); }
+.inbox-compose-row .icon-button:hover:not(:disabled) { background:var(--accent-soft); color:var(--accent-ink); }
+.inbox-send { flex:none; width:40px; min-height:40px; padding:0; border-radius:50%; }
+.inbox-compose[aria-busy="true"] .inbox-send { opacity:.6; }
+.inbox-compose-hint { margin:0; color:var(--muted); font-size:11px; }
+.inbox-compose-hint:empty { display:none; }
+.inbox-compose-hint.is-error { color:var(--danger); }
+.inbox-attachment { display:flex; align-items:center; gap:8px; min-width:0; padding:4px 4px 4px 10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); }
+.inbox-attachment[hidden] { display:none; }
+.inbox-attachment > .fa-solid { flex:none; color:var(--accent-ink); }
+.inbox-attachment .inbox-file-name { flex:1; min-width:0; }
+.inbox-attachment small { flex:none; color:var(--muted); font-size:11px; }
+.inbox-attachment .icon-button { width:32px; height:32px; }
+
+/* « Envoyer un modèle »: the dialog scrolls as a whole under its header. */
+dialog.inbox-template-dialog { width:min(520px,calc(100vw - 24px)); padding:0; }
+.inbox-template-dialog .dialog-header { position:sticky; top:0; z-index:1; margin:0; padding:14px 18px; border-bottom:1px solid var(--border); background:var(--surface); }
+.inbox-template-dialog [data-template-body] { padding:16px 18px 18px; }
+.inbox-template-dialog [data-template-body][aria-busy="true"] { display:grid; gap:10px; }
+.inbox-template-form, .inbox-template-fields { display:grid; gap:12px; min-width:0; }
+.inbox-template-form .field-hint { margin:0; }
+.inbox-template-dialog .field input[aria-invalid="true"] { border-color:var(--danger); }
+.inbox-template-blocked { display:flex; align-items:flex-start; gap:6px; margin:0; padding:8px 10px; border-radius:var(--control-radius); background:var(--warning-surface);
+  color:var(--warning); font-size:var(--type-meta); line-height:1.4; }
+.inbox-template-blocked .fa-solid { margin-top:2px; }
+.inbox-template-preview { display:grid; gap:6px; padding:10px; border-radius:10px; background:var(--field); color:var(--muted); font-size:11px; font-weight:600; }
+.inbox-template-preview .inbox-bubble { justify-self:end; min-width:0; background:var(--accent-soft); color:var(--text); font-weight:400; }
+.inbox-template-buttons { display:flex; flex-wrap:wrap; gap:4px; padding-top:4px; border-top:1px solid var(--border); }
+.inbox-template-buttons span { padding:2px 8px; color:var(--accent-ink); font-size:12px; font-weight:600; }
+.inbox-template-error { margin:0; color:var(--danger); font-size:var(--type-meta); line-height:1.4; }
+.inbox-template-error[hidden] { display:none; }
+.inbox-template-dialog .modal-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog { transition:opacity 180ms var(--ease), translate 180ms var(--ease), display 180ms allow-discrete, overlay 180ms allow-discrete;
+  opacity:0; translate:0 -16px; }
+html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog[open] { opacity:1; translate:0 0; }
+@starting-style { html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog[open] { opacity:0; translate:0 -16px; } }
+.inbox-none { height:100%; }
+.inbox-thread-loading { display:grid; gap:10px; padding:16px; }
+.inbox-thread-loading .skeleton-bar:last-child, .inbox-items .skeleton-bar:last-child { width:60%; }
+
+@container inbox-page (max-width:900px) {
+  .inbox { grid-template-columns:minmax(240px,280px) minmax(0,1fr); }
+}
+@container inbox-page (max-width:720px) {
+  .inbox { grid-template-columns:minmax(0,1fr); }
+  .inbox[data-pane="list"] .inbox-thread, .inbox[data-pane="thread"] .inbox-list { display:none; }
+  .inbox-back { display:inline-grid; }
+}
+@container inbox-thread (max-width:400px) {
+  .inbox-head { flex-wrap:wrap; }
+  .inbox-status { flex-basis:100%; width:auto; }
+  .inbox-message { max-width:88%; }
+}
+@media (pointer:coarse) {
+  .inbox-filters .chip, .inbox-file .button { min-height:44px; }
+  .inbox-back { min-width:44px; min-height:44px; }
+  .inbox-links a, .inbox-status :is(select,.btn), .inbox-toolbar .search input { min-height:44px; }
+  .inbox-toolbar .search input, .inbox-status select, .inbox-compose-text textarea, .inbox-template-dialog :is(input,select) { font-size:16px; }
+  .inbox-compose-row .icon-button, .inbox-send, .inbox-attachment .icon-button { width:44px; height:44px; min-height:44px; }
+  .inbox-compose-text textarea { min-height:44px; padding-block:10px; }
+  .inbox-template-dialog :is(.field input,.field select,.modal-actions .button,.dialog-header .icon-button) { min-height:44px; }
+  .inbox-template-dialog .dialog-header .icon-button { width:44px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .inbox-item, .inbox-compose-row .icon-button { transition:none; }
+  html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog { transition:none; translate:none; }
+}
+/* The number a conversation belongs to (#1242). */
+.inbox-line { flex:0 1 auto; min-width:0; max-width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.inbox-line-to { overflow-wrap:anywhere; }

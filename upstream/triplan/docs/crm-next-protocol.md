@@ -10,9 +10,11 @@ Related: [crm-next-core.md](crm-next-core.md) (the core boundary), `assets/crm-n
 
 ## Transport
 
-- Every call is a request to WordPress `admin-ajax.php`, at `TriplanNextConfig.ajaxUrl`. The client refuses
+- Every call is a request to WordPress `admin-ajax.php`, at `CrmNextConfig.ajaxUrl`. The client refuses
   any URL whose origin differs from the page's (`same-origin` credentials, `cache: no-store`).
-- Method: `POST` with a form body (`application/x-www-form-urlencoded`). Writes are always `POST`;
+- Method: `POST` with a form body (`application/x-www-form-urlencoded`, or `multipart/form-data` when the caller
+  passes a `FormData`, for files; a `URLSearchParams` is sent as a form-encoded copy, its repeated keys kept). The
+  action and nonce are set on either. Writes are always `POST`;
   `CrmNextTransport.read()` can send a read as `GET` only to a service that reads its fields from the query
   string.
 - Fields:
@@ -25,8 +27,8 @@ Related: [crm-next-core.md](crm-next-core.md) (the core boundary), `assets/crm-n
 
 ## Nonces
 
-The page receives every nonce in `window.TriplanNextConfig`, built by the renderer
-(`CrmNext\Core\Renderer\CrmNext::config()`); the server checks it with `check_ajax_referer(<nonce action>, 'nonce')`.
+The page receives every nonce in `window.CrmNextConfig` (also set as `window.TriplanNextConfig`, its earlier name),
+built by the renderer (`CrmNext\Core\Renderer\CrmNext::config()`); the server checks it with `check_ajax_referer(<nonce action>, 'nonce')`.
 
 | Config key | Nonce action | Used by |
 |---|---|---|
@@ -100,7 +102,9 @@ A write whose result the client cannot know must never be shown as saved, nor as
 
 **Client.** `CrmNextTransport.read(…, {write: true})` marks the error `uncertain` when the request fails on
 the network, the body is not JSON, `success` is not a boolean, the status is `5xx`, or `data.uncertain` is
-true. The page then keeps the draft, blocks further writes on that record and asks for a re-read
+true. A refusal the server answered under 500 with `success: false` is `confirmed`: nothing was saved; so is a
+request the client never sent (no session, another site). The page
+then keeps the draft, blocks further writes on that record and asks for a re-read
 (« Résultat de l'enregistrement inconnu. Relisez la fiche avant de poursuivre. »). An accepted write
 followed by a failed refresh also requires a read before the next save.
 

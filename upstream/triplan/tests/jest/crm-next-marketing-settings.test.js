@@ -230,4 +230,49 @@ describe('marketing settings page',()=>{
       expect(form()).not.toBeNull();
     });
   });
+
+  // WhatsApp numbers (#1242): the « Clés API » number for automations, added numbers for conversations.
+  describe('WhatsApp numbers',()=>{
+    const automation={id:'123456789',account:'111222333',name:'Automatisations',role:'automations',role_label:'Automatisations',source:'keys',number:'+1 555-662-5211'};
+    const chat={id:'555000111',account:'2139466386614849',name:'Chat équipe',role:'conversations',role_label:'Conversations',source:'settings',number:'+1 555-662-0000'};
+    const numbers=extra=>({numbers:[automation],roles:{conversations:'Conversations',automations:'Automatisations'},can_manage:true,max:10,automation_configured:true,unknown:null,...extra});
+    const part=()=>host.querySelector('[data-part="numbers"]');
+
+    test('the automation number comes from the keys; a number is added after the server checks it',async()=>{
+      request.mockImplementation(async operation=>state({whatsapp_numbers:numbers()}));
+      await mount();
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(part().textContent).toContain('Défini dans « Clés API ».');
+      expect(part().querySelector('[data-number-remove]')).toBeNull();
+      const form=()=>part().querySelector('[data-number-form]');
+      form().elements.id.value='555000111';form().elements.account.value='2139466386614849';form().elements.name.value='Chat équipe';
+
+      request.mockImplementation(async operation=>{if(operation==='number_save')throw Error('Meta ne trouve pas ce numéro dans ce compte WhatsApp.');return state();});
+      form().dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+      expect(request).toHaveBeenLastCalledWith('number_save',expect.any(AbortSignal),{id:'555000111',account:'2139466386614849',name:'Chat équipe'});
+      expect(part().querySelector('[role="alert"]').textContent).toContain('Meta ne trouve pas ce numéro');
+      expect(form().elements.id.value).toBe('555000111');
+
+      request.mockImplementation(async operation=>({...numbers({numbers:[automation,chat]}),message:'Numéro ajouté.'}));
+      form().dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+      expect(notice).toHaveBeenLastCalledWith('Numéro ajouté.');
+      expect([...part().querySelectorAll('.marketing-number strong')].map(node=>node.textContent)).toEqual(['Automatisations','Chat équipe']);
+      expect(part().textContent).toContain('+1 555-662-0000');
+      expect(form().elements.id.value).toBe('');
+
+      request.mockImplementation(async operation=>({...numbers(),message:'Numéro retiré.'}));
+      part().querySelector('[data-number-remove="555000111"]').click();await flush();
+      expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({title:'Retirer ce numéro ?'}));
+      expect(request).toHaveBeenLastCalledWith('number_remove',expect.any(AbortSignal),{id:'555000111'});
+      expect(part().querySelectorAll('.marketing-number')).toHaveLength(1);
+    });
+
+    test('an unknown number is reported; without the right the list is read only',async()=>{
+      request.mockResolvedValueOnce(state({whatsapp_numbers:numbers({numbers:[automation,chat],can_manage:false,unknown:{id:'777000777',count:2,at:'14/12/2026 10:00'}})}));
+      await mount();
+      expect(part().textContent).toContain('Numéro inconnu ignoré : 777000777 (2 messages ou statuts), le dernier le 14/12/2026 10:00.');
+      expect(part().querySelector('[data-number-form]')).toBeNull();
+      expect(part().querySelector('[data-number-remove]')).toBeNull();
+    });
+  });
 });

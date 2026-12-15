@@ -62,7 +62,7 @@ async function boot({page='evaluations',canManage=true,initial=true,query}={}){
   window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},dashboards:{pages:[['overview','dashboard','Vue d’ensemble'],['lead','dashboard-lead','Leads'],['sales','dashboard-sales','Ventes'],['marketing','dashboard-marketing','Marketing']].map(([key,page,label])=>({key,page,label})),context:['destinations','years']},canManageRecords:true,canCreateEditions:canManage,allowedPages:['dashboard','dashboard-lead','dashboard-sales','dashboard-marketing','evaluations','leads'],baseUrl:'http://localhost/CRM/',route:{page,pipeline:'group',query:initial?(page==='evaluations'?{evaluation_id:120001}:page==='editions'?{edition_id:99}:page==='destination'?{destination_id:501}:{lead_id:41}):{},title:page==='editions'?'Éditions':page==='destination'?'Destinations':'Leads'},navigation:{desktop:[]}};
   if(query)window.TriplanNextConfig.route.query=query;
   window.TriplanNextConfig.creationTypes=Object.fromEntries(['lead','contact','edition','destination'].map(kind=>[kind,{label:kind}]));
-  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
+  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js','record-types.js'])window.eval(read(name));
   const create=window.TriplanNextEditor.create;window.TriplanNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
   const watch=window.TriplanNextEditor.watchHeartbeat;window.TriplanNextEditor.watchHeartbeat=callback=>{collectionHeartbeats.push(callback);return watch(callback);};
   jest.spyOn(window.PrototypeShell,'setSearchProvider');

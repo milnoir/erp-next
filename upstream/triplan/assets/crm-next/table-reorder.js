@@ -100,7 +100,7 @@
           const final=settings?[...scroll.querySelectorAll('.crm-column-settings-row')].find(node=>Number(node.dataset.columnIndex)===sourceIndex):table.querySelector(`thead th[data-column-index="${sourceIndex}"]`);
           const r=final?.getBoundingClientRect();
           ghost.style.transform='none';ghost.style.left=ghostRect.left+'px';ghost.style.top=ghostRect.top+'px';
-          const animation=r&&window.PrototypeMotion?.animate(ghost,[{transform:'none',opacity:1},{transform:`translate(${r.left-ghostRect.left}px,${r.top-ghostRect.top}px)`,opacity:0}],{duration:160});
+          const animation=r&&window.CrmNextMotion?.animate(ghost,[{transform:'none',opacity:1},{transform:`translate(${r.left-ghostRect.left}px,${r.top-ghostRect.top}px)`,opacity:0}],{duration:160});
           if(animation)animation.finished.catch(()=>{}).finally(()=>ghost.remove());else ghost.remove();
           final?.querySelector(settings?'.crm-column-settings-drag':'.col-reorder-btn')?.focus({preventScroll:true});
         }
@@ -125,5 +125,5 @@
     },true);
     dt.on('preDraw.prototypeReorder',()=>cancelActive());
   }
-  window.PrototypeTableReorder={mount};
+  window.CrmNextTableReorder={mount};
 })();

@@ -32,7 +32,7 @@ beforeEach(()=>{
 });
 async function boot(){
   window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,allowedPages:['wishlists','leads','contacts'],baseUrl:'http://localhost/CRM/',route:{page:'wishlists',pipeline:'group',query:{},title:'Favoris clients'},navigation:{desktop:[]},creationTypes:{}};
-  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
+  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js','record-types.js'])window.eval(read(name));
   const create=window.TriplanNextEditor.create;window.TriplanNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
   const setSearch=window.PrototypeShell.setSearchProvider;window.PrototypeShell.setSearchProvider=(load,choose)=>{searchProvider={load,choose};return setSearch?.(load,choose);};
   loadApp();await flush();

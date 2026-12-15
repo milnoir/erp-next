@@ -271,6 +271,53 @@ dialog.crm-confirm button.is-danger { background:var(--danger); border-color:var
 .edition-expenses .edition-expenses-feedback[data-tone=success] { color:var(--success); }
 .edition-expenses .edition-expenses-feedback[data-tone=error] { color:var(--danger); }
 .edition-expenses .edition-expenses-feedback[hidden] { display:none; }
+/* Chambres (#1165): the rooms chosen in each linked hébergement's plan, and the places against the people to house. */
+.responsive-record-grid[data-kind="edition"] > [data-workspace-block="chambres"] { --block-span:all; }
+.edition-rooms .edition-rooms-providers { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
+.edition-rooms .edition-rooms-provider { display:grid; gap:8px; min-width:0; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); }
+.edition-rooms .edition-rooms-provider.is-editing { border-color:var(--accent-ink); }
+.edition-rooms .edition-rooms-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px; }
+.edition-rooms .edition-rooms-head h4 { display:flex; align-items:center; gap:8px; min-width:0; margin:0; color:var(--text); font-size:14px; overflow-wrap:anywhere; }
+.edition-rooms .edition-rooms-head h4 > i { flex:none; color:var(--muted); }
+.edition-rooms .edition-rooms-head .button { display:inline-flex; align-items:center; gap:6px; }
+.edition-rooms .edition-rooms-facts { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin:0; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.edition-rooms .edition-rooms-facts strong { color:var(--text); font-weight:600; }
+.edition-rooms .edition-rooms-balance { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border:1px solid var(--border); border-radius:999px; background:var(--field); color:var(--text); font-weight:600; }
+.edition-rooms .edition-rooms-balance[data-tone=due] { border-color:var(--warning-border); background:var(--warning-surface); color:var(--warning); }
+.edition-rooms .edition-rooms-balance[data-tone=ok] { color:var(--success); }
+.edition-rooms .edition-rooms-chosen { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.edition-rooms .edition-rooms-path { display:block; margin-bottom:4px; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.edition-rooms .edition-rooms-chips { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
+.edition-rooms .edition-rooms-chips li { display:inline-flex; align-items:center; gap:6px; min-width:0; padding:3px 8px; border:1px solid var(--border); border-radius:8px; background:var(--field); color:var(--text); font-size:13px; overflow-wrap:anywhere; }
+.edition-rooms :is(.edition-rooms-chips,.edition-rooms-options) small { display:inline-flex; align-items:center; gap:4px; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.edition-rooms .edition-rooms-removed { display:flex; align-items:flex-start; gap:6px; margin:0; color:var(--warning); font-size:12px; }
+.edition-rooms .edition-rooms-removed > i { margin-top:2px; }
+.edition-rooms .edition-rooms-form { display:grid; gap:10px; min-width:0; }
+.edition-rooms .edition-rooms-checklist { display:grid; gap:8px; min-width:0; }
+.edition-rooms .edition-rooms-group { display:grid; gap:8px; min-width:0; margin:0; padding:0 8px 8px; border:1px solid var(--border); border-radius:10px; }
+.edition-rooms .edition-rooms-group .edition-rooms-group { border-style:dashed; }
+.edition-rooms .edition-rooms-group > legend { padding:0 4px; font-weight:600; }
+.edition-rooms .edition-rooms-all { margin:0; font-weight:600; }
+.edition-rooms .edition-rooms-options { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr)); gap:6px; margin:0; padding:0; list-style:none; }
+.edition-rooms :is(.edition-rooms-option,.edition-rooms-all,.edition-rooms-group > legend) { display:flex; align-items:center; min-width:0; }
+.edition-rooms .edition-rooms-option { border:1px solid var(--border); border-radius:8px; background:var(--field); transition:border-color 160ms ease-out,background-color 160ms ease-out; }
+.edition-rooms .edition-rooms-option:has(input:checked) { border-color:var(--accent-ink); background:var(--accent-soft); }
+.edition-rooms [data-erc-check] { flex:none; width:18px; height:18px; margin:0 0 0 8px; accent-color:var(--accent-ink); }
+.edition-rooms [data-erc-check] + label { display:flex; flex:1; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px 8px; min-width:0; min-height:36px; padding:4px 8px; color:var(--text); font-size:13px; cursor:pointer; overflow-wrap:anywhere; }
+.edition-rooms [data-erc-check]:focus-visible { outline:3px solid #147782; outline-offset:2px; }
+.edition-rooms [data-erc-count] { color:var(--muted); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
+/* A long plan keeps « Enregistrer » in reach, above the phone dock (#1053). */
+/* bottom:0, not --dock-space: the record scroll already ends with the dock's padding, which sticky offsets count. */
+.edition-rooms .edition-rooms-actions { position:sticky; bottom:0; z-index:2; display:flex; flex-wrap:wrap; gap:6px; padding:8px 0; border-top:1px solid var(--border); background:var(--surface); }
+.edition-rooms .edition-rooms-feedback { margin:10px 0 0; color:var(--muted); font-size:12px; }
+.edition-rooms .edition-rooms-feedback[data-tone=success] { color:var(--success); }
+.edition-rooms .edition-rooms-feedback[data-tone=error] { color:var(--danger); }
+.edition-rooms .edition-rooms-feedback[hidden] { display:none; }
+@media (max-width:767px),(pointer:coarse) {
+  .edition-rooms [data-erc-check] + label,.edition-rooms .button { min-height:44px; }
+  .edition-rooms [data-erc-check] { width:22px; height:22px; }
+}
+@media (prefers-reduced-motion:reduce) { .edition-rooms .edition-rooms-option { transition:none; } }
 /* Rooming (#642): « Sans chambre » beside the rooms on a wide record, above them on a narrow one. */
 .edition-rooming .edition-rooming-body { container-type:inline-size; }
 .edition-rooming .edition-rooming-body > .button { margin-top:8px; }
@@ -324,3 +371,63 @@ dialog.crm-confirm button.is-danger { background:var(--danger); border-color:var
   .edition-rooming .icon-button { width:44px; }
 }
 @media (prefers-reduced-motion:reduce) { .edition-rooming .edition-rooming-toggle i { transition:none; } }
+
+/* « Placement » (#1166): who sleeps where in the rooms chosen in each hébergement's plan. */
+.responsive-record-grid[data-kind="edition"] > [data-workspace-block="placement"] { --block-span:all; }
+.edition-placement .edition-placement-body { container-type:inline-size; }
+.edition-placement .edition-placement-hotels { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.edition-placement .edition-placement-hotel { display:flex; align-items:center; gap:6px; margin:0 0 6px; color:var(--text); font-size:13px; font-weight:600; }
+.edition-placement .edition-placement-hotel i { color:var(--muted); }
+.edition-placement .edition-placement-facts { display:flex; flex-wrap:wrap; gap:4px 12px; margin:0 0 10px; color:var(--muted); font-size:12px; }
+.edition-placement .edition-placement-facts strong { color:var(--text); font-variant-numeric:tabular-nums; }
+.edition-placement .edition-section-state { margin:0 0 8px; }
+.edition-placement .edition-placement-layout { display:grid; gap:12px; align-items:start; }
+/* Side by side, « À placer » stays in view while the rooms scroll under it. */
+@container (min-width:640px) {
+  .edition-placement .edition-placement-layout { grid-template-columns:minmax(200px,260px) minmax(0,1fr); }
+  .edition-placement .edition-placement-pool { position:sticky; top:8px; max-height:calc(100dvh - 140px); overflow-y:auto; }
+}
+.edition-placement :is(.edition-placement-pool,.edition-placement-room) { min-width:0; border:1px solid var(--border); border-radius:10px; background:var(--surface); }
+.edition-placement .edition-placement-pool { display:grid; gap:6px; padding:8px; }
+.edition-placement .edition-placement-pool h4 { margin:0; color:var(--text); font-size:13px; font-weight:700; }
+.edition-placement :is(.edition-placement-pool h4,.edition-placement-booking-head) .count { color:var(--muted); font-weight:500; }
+.edition-placement .edition-placement-subhead,.edition-placement .edition-placement-group h5 { margin:4px 0 0; color:var(--muted); font-size:12px; font-weight:600; }
+.edition-placement .edition-placement-plan { display:grid; gap:10px; min-width:0; }
+.edition-placement .edition-placement-group { display:grid; gap:6px; min-width:0; }
+.edition-placement .edition-placement-group h5 { margin:0; overflow-wrap:anywhere; }
+.edition-placement .edition-placement-rooms { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr)); align-items:start; gap:10px; margin:0; padding:0; list-style:none; }
+.edition-placement .edition-placement-room { display:grid; gap:6px; padding:0 8px 8px; border-top:4px solid var(--room-color); }
+.edition-placement .edition-placement-room-head { display:flex; align-items:center; gap:6px; min-height:36px; }
+.edition-placement .edition-placement-room-head strong { flex:1; min-width:0; color:var(--text); font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+.edition-placement .edition-placement-occupancy { flex:none; padding:2px 7px; border-radius:999px; background:var(--field); color:var(--muted); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }
+.edition-placement .is-full .edition-placement-occupancy { color:var(--success); }
+.edition-placement .edition-placement-occupancy.is-over { color:var(--danger); }
+.edition-placement .edition-placement-warnings { display:flex; flex-wrap:wrap; gap:4px; margin:0; }
+.edition-placement .edition-placement-warnings span { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:999px; border:1px solid var(--warning-border); background:var(--warning-surface); color:var(--warning); font-size:12px; font-weight:600; }
+.edition-placement .edition-placement-list { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.edition-placement .edition-placement-person { display:flex; align-items:center; gap:2px; min-width:0; padding-right:2px; border:1px solid var(--border); border-left:3px solid var(--person-accent); border-radius:8px; background:var(--surface); }
+.edition-placement :is(.edition-placement-person,.edition-placement-booking-head)[draggable="true"] { cursor:grab; }
+.edition-placement .edition-placement-open { flex:1; display:grid; gap:1px; min-width:0; min-height:40px; padding:4px 8px; border:0; border-radius:6px; background:none; color:var(--text); font:inherit; text-align:left; }
+.edition-placement button.edition-placement-open { cursor:pointer; }
+.edition-placement .edition-placement-open strong { font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+.edition-placement .edition-placement-open small { color:var(--muted); font-size:12px; }
+.edition-placement button.edition-placement-open:hover strong { color:var(--accent-ink); text-decoration:underline; }
+.edition-placement button.edition-placement-open:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.edition-placement .edition-placement-chip { padding:0 6px; border-radius:999px; background:var(--field); color:var(--text); font-size:11px; font-weight:600; }
+.edition-placement .edition-placement-booking { display:grid; gap:4px; padding:4px; border:1px solid var(--border); border-radius:10px; background:var(--field); }
+.edition-placement .edition-placement-booking-head { display:flex; align-items:center; gap:6px; min-height:36px; padding-left:6px; color:var(--text); font-size:12px; font-weight:600; }
+.edition-placement .edition-placement-booking-head > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.edition-placement .edition-placement-booking-head > i { color:var(--muted); }
+.edition-placement .edition-placement-empty,.edition-placement .edition-placement-hidden { margin:0; padding:8px; border:1px dashed var(--border); border-radius:8px; color:var(--muted); font-size:12px; text-align:center; }
+.edition-placement .edition-placement-hidden { border-style:solid; background:var(--field); }
+.edition-placement .is-dragging { opacity:.5; }
+.edition-placement .is-over { outline:2px dashed var(--accent); outline-offset:2px; }
+.edition-placement .is-refused { outline:2px dashed var(--danger); outline-offset:2px; cursor:not-allowed; }
+.edition-placement .edition-placement-feedback { margin:10px 0 0; color:var(--muted); font-size:12px; }
+.edition-placement .edition-placement-feedback[data-tone=success] { color:var(--success); }
+.edition-placement .edition-placement-feedback[data-tone=error] { color:var(--danger); }
+.edition-placement .edition-placement-feedback[hidden] { display:none; }
+@media (max-width:767px),(pointer:coarse) {
+  .edition-placement :is(.icon-button,.edition-placement-open,.button) { min-height:44px; }
+  .edition-placement .icon-button { width:44px; }
+}

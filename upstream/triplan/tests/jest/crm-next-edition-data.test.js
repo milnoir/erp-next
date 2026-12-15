@@ -126,3 +126,36 @@ test('field programme (#832): the save needs the edition lease and its version, 
   expect(JSON.parse(body.input)).toEqual({steps,version:'v-1'});expect(JSON.parse(body._crm_presence)).toEqual({91:claims[91]});
   expect(result.context.version).toBe('v-2');expect(result.editions[0].id).toBe(91);
 });
+
+test('edition rooms (#1165): one hébergement\'s choice is sent with its version under the edition lease',async()=>{
+  fetchMock.mockResolvedValueOnce(response({travellers:5,providers:[{id:8102,version:'v-1',selected:[]}]}));
+  expect((await api.rooms(91)).providers[0].id).toBe(8102);
+  expect(Object.fromEntries(fetchMock.mock.calls[0][1].body)).toMatchObject({action:'triplan_next_edition',operation:'rooms',id:'91'});
+  await expect(api.saveRooms(91,8102,[502],{claims})).rejects.toThrow('Relisez les chambres');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  fetchMock.mockResolvedValueOnce(response({context:{travellers:5,providers:[{id:8102,version:'v-2',selected:[502,503]}]},editions:[row()],revisions:{91:4}}));
+  const result=await api.saveRooms(91,'8102',['503',502],{version:'v-1',claims});
+  const body=Object.fromEntries(fetchMock.mock.calls[1][1].body);
+  expect(body).toMatchObject({action:'triplan_next_edition',operation:'rooms_save',id:'91'});
+  expect(JSON.parse(body.input)).toEqual({provider:8102,rooms:[503,502],version:'v-1'});expect(JSON.parse(body._crm_presence)).toEqual({91:claims[91]});
+  expect(result.context.providers[0].version).toBe('v-2');expect(result.editions[0].id).toBe(91);
+  // A reply without the fresh choice is saved but unconfirmed: never shown as the new choice.
+  fetchMock.mockResolvedValueOnce(response({editions:[row()],revisions:{91:5}}));
+  await expect(api.saveRooms(91,8102,[502],{version:'v-2',claims})).rejects.toMatchObject({saved:true,uncertain:true});
+});
+
+test('edition placement (#1166): one hébergement\'s rooms and people are sent with its version under the edition lease',async()=>{
+  fetchMock.mockResolvedValueOnce(response({travellers:['lead:1'],people:[],providers:[{id:8102,version:'v-1',rooms:[]}],free:[]}));
+  expect((await api.placement(91)).providers[0].id).toBe(8102);
+  expect(Object.fromEntries(fetchMock.mock.calls[0][1].body)).toMatchObject({action:'triplan_next_edition',operation:'placement',id:'91'});
+  await expect(api.savePlacement(91,8102,[],{claims})).rejects.toThrow('Relisez le placement');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  fetchMock.mockResolvedValueOnce(response({context:{travellers:['lead:1'],people:[],providers:[{id:8102,version:'v-2',rooms:[]}],free:[]},editions:[row()],revisions:{91:4}}));
+  const result=await api.savePlacement(91,'8102',[{room:'502',people:['lead:1','user:7']}],{version:'v-1',claims});
+  const body=Object.fromEntries(fetchMock.mock.calls[1][1].body);
+  expect(body).toMatchObject({action:'triplan_next_edition',operation:'placement_save',id:'91'});
+  expect(JSON.parse(body.input)).toEqual({provider:8102,rooms:[{room:502,people:['lead:1','user:7']}],version:'v-1'});expect(JSON.parse(body._crm_presence)).toEqual({91:claims[91]});
+  expect(result.context.providers[0].version).toBe('v-2');expect(result.editions[0].id).toBe(91);
+  fetchMock.mockResolvedValueOnce(response({editions:[row()],revisions:{91:5}}));
+  await expect(api.savePlacement(91,8102,[],{version:'v-2',claims})).rejects.toMatchObject({saved:true,uncertain:true});
+});

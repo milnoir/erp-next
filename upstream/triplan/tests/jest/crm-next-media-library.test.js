@@ -22,7 +22,9 @@ beforeEach(()=>{
   Object.defineProperty(window.crypto,'randomUUID',{configurable:true,value:jest.fn(()=> 'test-uuid-12345678901234567890')});
   window.TriplanNextConfig={ajaxUrl:'/ajax',nonce:'test-nonce'};rows=[item(7),item(8)];requests=[];confirm=jest.fn(async()=>true);
   api=jest.fn(async(op,body)=>op==='list'?{items:rows,folders:[{id:3,name:'Montagne',parent:0,count:2},{id:4,name:'Atlas',parent:3,count:0},{id:5,name:'Mer',parent:0,count:0}],foldersVersion:'tree-v1',folderTotals:{all:2,unfiled:0},page:1,pages:1,total:rows.length,canUpload:true,canOrganize:true,drive:{configured:false,canConfigure:false}}:op==='items'?{items:JSON.parse(body.get('ids')).map(id=>rows.find(row=>row.id===id))}:{});
-  window.fetch=jest.fn(async(url,options)=>{requests.push(options.body);return response(await api(options.body.get('operation'),options.body));});window.eval(source);
+  window.fetch=jest.fn(async(url,options)=>{requests.push(options.body);return response(await api(options.body.get('operation'),options.body));});
+  window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/transport.js'),'utf8')); // after the fetch stub (#1187)
+  window.eval(source);
 });
 afterEach(async()=>{await library?.remove?.();window.TriplanUiMotion.stop();document.body.replaceChildren();delete window.CrmMediaLibrary;delete window.google;delete window.gapi;delete window.PrototypeControls;});
 const open=async options=>{library=window.CrmMediaLibrary.open({scope:'destination',recordId:42,confirm,...options});await tick();};

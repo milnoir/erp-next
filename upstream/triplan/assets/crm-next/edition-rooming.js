@@ -34,6 +34,8 @@
     return {
       rooms: rooms.map((room, position) => ({...room, position})),
       confirmed: [...new Set((Array.isArray(raw?.confirmed_lead_ids) ? raw.confirmed_lead_ids : []).map(Number).filter(id => id > 0))],
+      // Rooms chosen in a plan (#1165): the « Placement » board then fills the leads' dispatching (#1166).
+      fromPlacement: raw?.dispatching_from_placement === true,
     };
   }
 
@@ -93,6 +95,7 @@
         : '<p class="edition-section-state">Prenez la main sur la fiche pour modifier le rooming.</p>';
       return '<div class="edition-rooming-toolbar">'+create+(rooms.length ? '<button type="button" class="button compact soft" data-erm-action="toggle-all">'+(all ? 'Tout fermer' : 'Tout ouvrir')+'</button>' : '')+'</div>'
         +'<p class="edition-rooming-facts"><span><strong>'+confirmed+'</strong> '+(confirmed === 1 ? 'confirmé' : 'confirmés')+'</span><span><strong>'+rooms.length+'</strong> '+(rooms.length === 1 ? 'chambre' : 'chambres')+'</span><span><strong>'+pool.length+'</strong> sans chambre</span></p>'
+        +(data.fromPlacement ? '<p class="edition-section-state">Le Dispatching suit le « Placement » : ces chambres libres ne le remplissent plus.</p>' : '')
         +'<div class="edition-rooming-layout"><section class="edition-rooming-pool" data-erm-zone="" aria-labelledby="edition-rooming-pool-'+id()+'"><h4 id="edition-rooming-pool-'+id()+'">Sans chambre <span class="count">'+pool.length+'</span></h4>'
         +(pool.length ? '<ul class="edition-rooming-cards">'+pool.map(lead => card(lead, editable)).join('')+'</ul>' : '<p class="edition-rooming-empty">'+(confirmed ? 'Tous les voyageurs confirmés ont une chambre.' : 'Aucun voyageur confirmé.')+'</p>')+'</section>'
         +(rooms.length ? '<ol class="edition-rooming-rooms" data-erm-grid aria-label="Chambres">'+rooms.map(item => room(item, editable)).join('')+'</ol>' : '<p class="edition-rooming-empty">'+(editable ? 'Ajoutez une chambre pour commencer.' : 'Aucune chambre.')+'</p>')

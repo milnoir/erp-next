@@ -168,6 +168,23 @@
   const evaluationResendPreview=(editionId,options={})=>transport('triplan_team_evaluation_resend',{operation:'preview',edition_id:id(editionId)},options);
   const evaluationResend=(preview,member,{signal}={})=>transport('triplan_team_evaluation_resend',{operation:'send',payload:preview.payload,signature:preview.signature,user_id:Number(member)},{signal,write:true});
   // Rooming (#642): the classic leads page's requests. The read can repair stale assignments; the save sends every room.
+  // The rooms chosen in each linked hébergement's plan (#1165); each hébergement's choice has its own version.
+  const rooms=(editionId,options={})=>transport('triplan_next_edition',{operation:'rooms',id:id(editionId)},options);
+  async function saveRooms(editionId,provider,roomIds,{version,claims,signal}={}) {
+    if(typeof version!=='string'||!version)throw failure('Relisez les chambres avant de les modifier.');
+    const result=await transport('triplan_next_edition',{operation:'rooms_save',id:id(editionId),input:{provider:id(provider),rooms:array(roomIds).map(id),version},_crm_presence:claimsFor([editionId],claims)},{signal,write:true});
+    if(!Array.isArray(result.context?.providers))throw failure('Chambres enregistrées, mais elles doivent être relues.',{saved:true,uncertain:true});
+    return {...result,editions:array(result.editions).map(row=>model(row,result.revisions||result.__revisions))};
+  }
+  const placement=(editionId,options={})=>transport('triplan_next_edition',{operation:'placement',id:id(editionId)},options);
+  /** One hébergement's placement (#1166): [{room, people}] for the rooms holding someone, against its own version. */
+  async function savePlacement(editionId,provider,rooms,{version,claims,signal}={}) {
+    if(typeof version!=='string'||!version)throw failure('Relisez le placement avant de le modifier.');
+    const input={provider:id(provider),rooms:array(rooms).map(row=>({room:id(row?.room),people:array(row?.people).map(String)})),version};
+    const result=await transport('triplan_next_edition',{operation:'placement_save',id:id(editionId),input,_crm_presence:claimsFor([editionId],claims)},{signal,write:true});
+    if(!Array.isArray(result.context?.providers))throw failure('Placement enregistré, mais il doit être relu.',{saved:true,uncertain:true});
+    return {...result,editions:array(result.editions).map(row=>model(row,result.revisions||result.__revisions))};
+  }
   const rooming=(editionId,options={})=>transport('get_edition_rooming',{edition_id:id(editionId)},options);
   const saveRooming=(editionId,rooms,{claims,signal}={})=>transport('save_edition_rooming',{edition_id:id(editionId),rooms,_crm_presence:claimsFor([editionId],claims)},{signal,write:true});
   const whatsappContext=(editionId,options={})=>transport('triplan_wa_group_read',{record_id:id(editionId)},options);
@@ -183,7 +200,7 @@
     const color=category==='canceled'?'#cf5148':category==='ended'?'#2c9564':/^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(row.color)?row.color:'#1b98a2';
     return {backgroundColor:color,borderColor:color,textColor:'#fff'};
   }
-  window.TriplanNextEditions=window.PrototypeEditionData={install(){},model,mapEdition:model,list,edition,read:edition,presence,context,preload,save,request,publish,createLookup,create,settingsContext,saveSettings,privateContext,privateDefaults,savePrivate,tripKinds,kindOf,trashContext,trash,cancelPreview,cancel,duplicateSource,evaluationResendPreview,evaluationResend,rooming,saveRooming,programmeContext,saveProgramme,fieldPayments,fieldActivities,fieldExpenses,fieldCalls,saveFieldBudget,fieldBilan,saveFieldStatut,whatsappContext,saveWhatsApp,drivers,travelers,localDay,calendarPalette,newRequestId:uuid};
+  window.TriplanNextEditions=window.PrototypeEditionData={install(){},model,mapEdition:model,list,edition,read:edition,presence,context,preload,save,request,publish,createLookup,create,settingsContext,saveSettings,privateContext,privateDefaults,savePrivate,tripKinds,kindOf,trashContext,trash,cancelPreview,cancel,duplicateSource,evaluationResendPreview,evaluationResend,rooms,saveRooms,placement,savePlacement,rooming,saveRooming,programmeContext,saveProgramme,fieldPayments,fieldActivities,fieldExpenses,fieldCalls,saveFieldBudget,fieldBilan,saveFieldStatut,whatsappContext,saveWhatsApp,drivers,travelers,localDay,calendarPalette,newRequestId:uuid};
   // Edition colours for the shared personal calendar.
   window.CrmNextHooks.provide('calendarPalette',calendarPalette);
 })();

@@ -72,7 +72,7 @@
       ["wp-content/plugins/Triplan-CRM", "wp-content/plugins/{{PLUGIN_DIR}}"],
       ["triplan-crm.php", "{{PLUGIN_MAIN_FILE}}"],
       [".triplan-deploy", ".{{PROJECT_SLUG}}-deploy"],
-      [".triplan-server-tests.lock", ".{{PROJECT_SLUG}}-server-tests.lock"],
+      [".triplan-server-tests", ".{{PROJECT_SLUG}}-server-tests"],
       ["triplan-tests-", "{{PROJECT_SLUG}}-tests-"]
     ],
     "ui-rules": [

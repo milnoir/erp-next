@@ -1,58 +1,12 @@
+/**
+ * The shared host (host.js, #1017) on its own: pages, lifecycle, script and style loaders, links and the toast.
+ * Triplan's record kinds on the shared workspace are tested in crm-next-triplan.test.js.
+ */
 const fs = require('fs');
 const path = require('path');
 const read = name => fs.readFileSync(path.join(__dirname, '../../assets/crm-next', name), 'utf8');
 
-// The tasks and users modules register their kinds in their entry files (#1094), on the shared workspace;
-// app.js registers Triplan's kinds at load: replay only that registration block.
-const appSource = read('app.js');
-const registration = appSource.slice(appSource.indexOf('  const crmHost=window.CrmNextHost'), appSource.indexOf('  // The shared record workspace'));
-
-// The helpers app.js used before the shared host (#1017), kept to prove the registry changes nothing.
-const legacy = {
-  kindOf: key => String(key).startsWith('user:') ? 'user' : String(key).startsWith('role:') ? 'role' : String(key).startsWith('contact:') ? 'contact' : String(key).startsWith('edition:') ? 'edition' : String(key).startsWith('destination:') ? 'destination' : String(key).startsWith('activity:') ? 'activity' : String(key).startsWith('evaluation:') ? 'evaluation' : String(key).startsWith('provider:') ? 'provider' : String(key).startsWith('task:') ? 'task' : String(key).startsWith('task-type:') ? 'task-type' : 'lead',
-  idOf: key => legacy.kindOf(key) === 'role' ? String(key).slice(5) : legacy.kindOf(key) === 'task-type' ? String(key).slice(10) : Number(String(key).replace(/^(contact|edition|destination|activity|evaluation|provider|user|task):/, '')),
-  keyOf: (id, kind) => kind === 'lead' ? Number(id) : kind + ':' + (kind === 'role' || kind === 'task-type' ? String(id) : Number(id)),
-  shape: kind => ({task: 'contactWorkspace', 'task-type': 'contactWorkspace', user: 'contactWorkspace', role: 'contactWorkspace', contact: 'contactWorkspace', edition: 'editionWorkspace', destination: 'destinationWorkspace', activity: 'activityWorkspace', provider: 'providerWorkspace', evaluation: 'evaluationWorkspace'})[kind] || 'workspace',
-};
-
 let host;
-beforeEach(() => {
-  window.eval(read('host.js'));
-  ['workspace-host.js', 'task-host.js', 'user-host.js'].forEach(name => window.eval(read(name)));
-  host = new Function(registration + '\nreturn crmHost;')();
-});
-
-test('kind and id of every tab key match the previous helpers', () => {
-  const keys = [12, '12', null, 'contact:7', 'edition:3001', 'destination:9001', 'activity:4001', 'evaluation:120001',
-    'provider:8101', 'user:81001', 'role:administrator', 'role:crm_photo', 'task:9101', 'task-type:custom_call', 'unknown:4'];
-  for (const key of keys) {
-    expect(host.kindOf(key)).toBe(legacy.kindOf(key));
-    expect(host.idOf(key)).toEqual(legacy.idOf(key));
-  }
-});
-
-test('tab keys, record ids and loading shapes match the previous helpers', () => {
-  const kinds = ['lead', 'contact', 'edition', 'destination', 'activity', 'evaluation', 'provider', 'user', 'role', 'task', 'task-type', 'unregistered'];
-  for (const kind of kinds) {
-    for (const id of [5, '5', 'administrator']) expect(host.keyOf(id, kind)).toEqual(legacy.keyOf(id, kind));
-    expect(host.spec(kind)?.shape || 'workspace').toBe(legacy.shape(kind));
-  }
-  expect(host.recordId('5', 'role')).toBe('5');
-  expect(host.recordId('5', 'edition')).toBe(5);
-});
-
-test('only users and roles are access kinds; five kinds have record-scoped rights', () => {
-  const kinds = ['lead', 'contact', 'edition', 'destination', 'activity', 'evaluation', 'provider', 'user', 'role', 'task', 'task-type'];
-  expect(kinds.filter(kind => host.spec(kind).access)).toEqual(['user', 'role']);
-  expect(kinds.filter(kind => host.spec(kind).scoped)).toEqual(['edition', 'destination', 'activity', 'evaluation', 'provider']);
-});
-
-test('the default kind opens bare ids; the modules\' kinds carry their lifecycle', () => {
-  expect(host.defaultKind()).toBe('lead');
-  expect(host.spec('task').mount).toEqual(expect.any(Function));
-  expect(host.spec('role').run).toEqual(expect.any(Function));
-});
-
 describe('pages and services', () => {
   // A host without the workspace: its pages and services stand alone.
   beforeEach(() => {

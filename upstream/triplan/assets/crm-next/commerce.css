@@ -1,0 +1,139 @@
+/* « Boutique » (#654): the classic /CRM/commerce tabs (commerce-page.js): overview, catalogue, stock journal and promotions
+   on the shared table, and the settings form; a product opens its record (commerce-product.js), a promotion its own
+   (commerce-discount.js). */
+#commerce-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
+.commerce-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.commerce-pipeline { display:flex; align-items:center; min-width:0; }
+.commerce-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
+@media(min-width:768px) { .commerce-pipeline .crm-pipe-field { flex:0 0 auto; } }
+.commerce-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
+.commerce-load-error > span { flex:1; }
+.commerce-view { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
+.commerce-view[hidden] { display:none; }
+.commerce-overview { flex:1; overflow:auto; scrollbar-width:thin; }
+.commerce-stock { flex:1; }
+/* The classic indicators, compact: six on the overview, three on the stock tab. */
+.commerce-kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--workspace-gap); }
+.commerce-kpi { display:flex; align-items:center; gap:10px; min-width:0; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.commerce-kpi > i { display:grid; place-items:center; flex:none; width:30px; height:30px; border-radius:8px; background:var(--accent-soft); color:var(--accent-ink); font-size:13px; }
+.commerce-kpi > div { display:flex; flex-direction:column; min-width:0; }
+.commerce-kpi strong { font-size:18px; line-height:1.2; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.commerce-kpi span { font-size:12px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.commerce-kpi small { font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@container list-pane (max-width:619px) { .commerce-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@container list-pane (max-width:359px) { .commerce-kpis { grid-template-columns:minmax(0,1fr); } }
+.commerce-mode { display:flex; align-items:center; gap:8px; margin:0; font-size:12px; color:var(--muted); }
+.commerce-mode-dot { width:8px; height:8px; border-radius:50%; background:var(--warning); flex:none; }
+.commerce-mode.is-native .commerce-mode-dot { background:var(--success); }
+.commerce-overview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--workspace-gap); align-items:start; }
+@container list-pane (max-width:719px) { .commerce-overview-grid { grid-template-columns:minmax(0,1fr); } }
+.commerce-card { display:flex; flex-direction:column; gap:8px; min-width:0; padding:12px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.commerce-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.commerce-card-head h2 { margin:0; font-size:14px; font-weight:700; }
+.commerce-compact { display:flex; flex-direction:column; }
+.commerce-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px; min-height:44px; padding:6px 0; border-bottom:1px solid var(--border); }
+.commerce-row:last-child { border-bottom:0; }
+.commerce-row-main { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.commerce-row-main strong { font-size:13px; overflow-wrap:anywhere; }
+.commerce-row-main span { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+.commerce-thumb { display:grid; place-items:center; width:32px; height:32px; border-radius:8px; background:var(--field); color:var(--muted); font-size:12px; object-fit:cover; flex:none; }
+.commerce-badge { display:inline-flex; align-items:center; min-height:28px; padding:2px 10px; border:0; border-radius:999px; background:var(--field); color:var(--text); font:inherit; font-size:12px; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
+button.commerce-badge { cursor:pointer; transition:filter 160ms ease; }
+button.commerce-badge:hover { filter:brightness(.95); }
+button.commerce-badge:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.commerce-badge.is-warning { background:var(--warning-surface); color:var(--text); box-shadow:inset 0 0 0 1px var(--warning-border); }
+.commerce-badge.is-danger { background:var(--danger-surface); color:var(--danger); box-shadow:inset 0 0 0 1px var(--danger-border); }
+.commerce-delta { font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.commerce-delta.is-positive { color:var(--success); }
+.commerce-delta.is-negative { color:var(--danger); }
+.commerce-empty { display:flex; flex-direction:column; align-items:center; gap:4px; padding:18px 8px; text-align:center; font-size:12px; color:var(--muted); }
+.commerce-empty > i { font-size:18px; color:var(--accent-ink); }
+.commerce-empty strong { color:var(--text); font-size:13px; }
+/* The stock journal: table on wide panes, one card per movement on narrow ones. */
+.commerce-data-block { position:relative; flex:1; min-height:0; }
+td.commerce-wrap-cell { white-space:normal; }
+td.commerce-number-cell { font-variant-numeric:tabular-nums; }
+.commerce-stack { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; }
+.commerce-note { display:block; font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
+.commerce-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
+.commerce-list::-webkit-scrollbar { display:none; }
+.commerce-list-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px; border-bottom:1px solid var(--border); }
+.commerce-list-row:last-child { border-bottom:0; }
+.commerce-list-main { display:flex; flex-direction:column; gap:4px; min-width:0; font-size:12px; }
+.commerce-list-main > strong { font-size:13px; overflow-wrap:anywhere; }
+.commerce-list-meta { color:var(--muted); overflow-wrap:anywhere; }
+@media(max-width:767px) {
+  .commerce-list-header .pane-expand { display:none; }
+  .commerce-list-header .icon-button,.commerce-card-head .button,button.commerce-badge { min-height:44px; }
+  .commerce-list-header .icon-button { min-width:44px; }
+}
+@container list-pane (max-width:619px) { .commerce-list-header .pane-expand span { display:none; } .commerce-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:140px; } }
+/* « Ajuster le stock »: the classic dialog, two columns, wide fields across. */
+.commerce-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 10px; }
+.commerce-wide { grid-column:1/-1; }
+.commerce-form .field b { color:var(--danger); font-weight:600; }
+.commerce-hint { margin:-6px 0 0; font-size:12px; color:var(--muted); }
+.commerce-hint:empty { display:none; }
+.commerce-form .dialog-actions { display:flex; justify-content:flex-end; gap:8px; }
+@media(max-width:519px) { .commerce-form { grid-template-columns:minmax(0,1fr); } }
+.commerce-catalog,.commerce-discounts { flex:1; }
+.commerce-badge.is-success { background:color-mix(in srgb,var(--success) 12%,var(--surface)); color:var(--success); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--success) 30%,transparent); }
+/* The catalogue: a product's name opens its record; the open marker only takes room once its tab is open. */
+.commerce-product-cell { display:flex; align-items:center; gap:10px; min-width:0; }
+td.commerce-wrap-cell .table-contact-link,.commerce-list-main .table-contact-link { white-space:normal; text-align:left; }
+.commerce-open-marker { display:none; color:var(--accent-ink); font-size:11px; margin-left:6px; }
+.is-open > .commerce-open-marker { display:inline; }
+.commerce-price { display:inline-flex; align-items:baseline; gap:6px; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
+.commerce-price del { font-size:11px; color:var(--muted); }
+:is(.commerce-catalog,.commerce-discounts) .commerce-list-row:hover { background:var(--field); }
+:is(.commerce-catalog,.commerce-discounts) .commerce-list-row.is-open { background:var(--accent-soft); }
+:is(.commerce-catalog,.commerce-discounts) .commerce-list-row.is-selected { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent-ink); }
+:is(.commerce-catalog,.commerce-discounts) .commerce-list-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+@media(max-width:767px) {
+  .commerce-list-row .table-contact-link { min-height:44px; display:inline-flex; align-items:center; }
+  .commerce-list-row .icon-button,.commerce-media-actions .button,.commerce-gallery-item .icon-button { min-width:44px; min-height:44px; }
+}
+/* The product record: the classic editor's sections, each with its own pen. */
+.commerce-product-workspace,.commerce-discount-workspace { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
+.commerce-identity .identity-top { grid-template-columns:minmax(0,1fr) auto; }
+.commerce-identity h2 { overflow-wrap:anywhere; }
+.commerce-kicker { margin:0 0 2px; font-size:12px; color:var(--muted); }
+.commerce-kicker i { margin-right:4px; }
+.commerce-identity-line { align-items:center; flex-wrap:wrap; gap:8px; }
+.commerce-identity-line .commerce-thumb { width:40px; height:40px; }
+.commerce-archived { display:flex; align-items:center; gap:6px; margin:8px 0 0; font-size:12px; color:var(--muted); }
+.commerce-product-card .card-heading { gap:8px; }
+.commerce-facts dd { overflow-wrap:anywhere; }
+.commerce-clamp { display:-webkit-box; -webkit-line-clamp:3; line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.commerce-help { display:block; font-size:11px; line-height:1.45; color:var(--muted); }
+.commerce-readonly { display:flex; align-items:center; min-height:36px; font-size:13px; font-weight:600; }
+.commerce-error { margin:0; color:var(--danger); font-size:12px; }
+.commerce-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:6px 0; border-bottom:1px solid var(--border); font-size:12px; }
+.commerce-toggle > span { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.commerce-toggle strong { font-weight:600; color:var(--text); }
+/* Images: the main image and the gallery come from the shared media library. */
+.commerce-media-field { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.commerce-media-label { font-size:12px; font-weight:600; color:var(--text); }
+.commerce-media-preview img { display:block; width:120px; height:120px; border-radius:var(--radius); object-fit:cover; background:var(--field); }
+.commerce-media-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.commerce-media-empty { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+.commerce-gallery,.commerce-media-read { display:flex; flex-wrap:wrap; gap:8px; }
+.commerce-gallery-item { position:relative; display:flex; flex-direction:column; gap:4px; margin:0; }
+.commerce-gallery-item > img,.commerce-gallery-item > span { display:grid; place-items:center; width:72px; height:72px; border-radius:8px; object-fit:cover; background:var(--field); color:var(--muted); }
+.commerce-gallery-item.is-featured > img,.commerce-gallery-item.is-featured > span { width:120px; height:120px; }
+.commerce-gallery-item figcaption { font-size:11px; color:var(--muted); }
+.commerce-gallery-item .icon-button { position:absolute; top:2px; right:2px; background:var(--surface); box-shadow:0 0 0 1px var(--border); }
+/* « Nouveau produit »: the record's sections as fieldsets. */
+.commerce-create { gap:14px; }
+.commerce-fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 10px; grid-column:1/-1; min-width:0; margin:0; padding:0; border:0; }
+.commerce-fieldset > legend { margin-bottom:8px; padding:0; font-size:13px; font-weight:700; color:var(--text); }
+@media(max-width:519px) { .commerce-fieldset { grid-template-columns:minmax(0,1fr); } }
+/* Promotions: the client code reads as typed at checkout; the discount stands out in the record's heading. */
+.commerce-code { padding:1px 6px; border-radius:6px; background:var(--field); color:var(--text); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; overflow-wrap:anywhere; }
+.commerce-discount-value { font-size:15px; font-variant-numeric:tabular-nums; }
+/* « Paramètres »: the classic form in one card, its own scroll. */
+.commerce-settings { flex:1; overflow:auto; scrollbar-width:thin; }
+.commerce-settings-form { width:100%; max-width:760px; }
+.commerce-settings-form [data-commerce-settings-error] { flex-direction:column; align-items:flex-start; gap:2px; }
+.commerce-settings-form [data-commerce-settings-error] small { display:block; font-size:11px; }
+.commerce-settings-form [data-commerce-settings-error] small[hidden] { display:none; }

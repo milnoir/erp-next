@@ -129,3 +129,23 @@
   .avatar-editor-actions > div .button { flex:1; min-height:44px; }
 }
 @media(prefers-reduced-motion:reduce) { .avatar-editor[open] { animation:none; } .profile-avatar-edit { transition:none; } }
+
+/* The calendar in the dark theme (#1187): FullCalendar's colors, public holidays and day numbers. */
+html[data-theme=dark] .personal-calendar-block .edition-calendar {
+  --fc-border-color:var(--border);
+  --fc-page-bg-color:var(--surface);
+  --fc-neutral-bg-color:var(--field);
+  --fc-neutral-text-color:var(--text);
+  --fc-today-bg-color:var(--accent-soft);
+  --fc-highlight-color:var(--accent-soft);
+  --fc-more-link-bg-color:var(--field);
+  --fc-more-link-text-color:var(--accent-ink);
+  --holiday:#c49ce0;
+  --holiday-soft:#302b3c;
+  --holiday-ink:#d8bced;
+  color:var(--text);
+}
+html[data-theme=dark] .personal-calendar-block .edition-calendar.fc .fc-daygrid-day-number { color:var(--text); }
+html[data-theme=dark] .personal-calendar-block .edition-calendar.fc .fc-day-other .fc-daygrid-day-top { opacity:1; }
+html[data-theme=dark] .personal-calendar-block .edition-calendar.fc .fc-day-other .fc-daygrid-day-number { color:var(--muted); }
+html[data-theme=dark] .personal-calendar-block .edition-calendar.fc .fc-day-today .fc-daygrid-day-number { color:var(--surface); }

@@ -2,6 +2,12 @@
 (() => {
   const root=document.querySelector('#editions-page'),pane=document.querySelector('.list-pane'),esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   if(!root||!pane)return;
+  // The editions list and table while they load (#1187 part 5: Triplan's shapes, out of the core's ui.js).
+  const skeleton=window.CrmNextSkeleton;
+  if(skeleton?.shapes)Object.assign(skeleton.shapes,{
+    editionList:()=>`<div class="skeleton-list">${Array.from({length:7},()=>`<div class="skeleton-list-row"><div class="skeleton-line"><span class="skeleton-bar " style="width:62%"></span><span class="skeleton-bar " style="width:24%"></span></div><div class="skeleton-line"><span class="skeleton-bar skeleton-control" style="width:24%"></span><span class="skeleton-bar " style="width:22%"></span></div><span class="skeleton-bar " style="width:48%"></span></div>`).join('')}</div>`,
+    editionTable:()=>skeleton.table(['Destination','Départ','N° édition','Confirmés','Équipe','Objectif','Prix'],10)
+  });
   const icon=name=>`<i class="fa-solid fa-${name}" aria-hidden="true"></i>`;
   const data=()=>window.TriplanNextEditions;
   const date=value=>window.TriplanNextFormat?.date(value)||value||'—';

@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  if (window.TriplanConfirm) return;
+  if (window.CrmNextConfirm) return;
   const {t}=window.CrmNextI18n;
   let active = null;
   let serial = 0;
@@ -131,5 +131,5 @@
       }
     });
   }
-  window.TriplanConfirm = { ask, openDialog, confirmSubmit };
+  window.CrmNextConfirm = { ask, openDialog, confirmSubmit };
 })();

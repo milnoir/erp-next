@@ -4,15 +4,13 @@ The workshop is the visual reference. Runtime adapters (app.js, live-data.js and
 edition-data.js) are deliberately never overwritten after their first creation.
 No legacy theme, shell, record controller or stylesheet is loaded at runtime.
 
-Any CRM Next application (#1096) runs the core checks and stamps its bundle without
-Triplan's prototypes/ or classic files:
+Any CRM Next application (#1096) runs the core checks without Triplan's prototypes/ or classic files:
     python scripts/build-crm-next.py --check-core [--bundle DIR]
-    python scripts/build-crm-next.py --stamp [--bundle DIR]
 Triplan runs `--check` (the core checks, then its own) or no option (build, then check).
+The asset version is not written here: the renderer computes it from the deployed files (#1271).
 """
 from pathlib import Path
 import argparse
-import hashlib
 import json
 import re
 import shutil
@@ -64,11 +62,15 @@ OWNED.update({'field-sync.js', 'field-app.js', 'field-app.css'})
 OWNED.update({'edition-field-programme.js', 'edition-field-payments.js', 'edition-field-activities.js', 'edition-field-expenses.js', 'edition-field-calls.js', 'edition-field-bilan.js'})
 # Edition « Rooming » (#642), loaded with the edition scripts.
 OWNED.add('edition-rooming.js')
+# Edition « Chambres » (#1165): the rooms chosen in each hébergement's plan, loaded with the edition scripts.
+OWNED.add('edition-rooms.js')
+OWNED.add('edition-placement.js')
 RUNTIME_SHARED.update({'vendor/edition-editor.js', 'vendor/provider-link.js', 'vendor/table-framework.js'})
 # Prestataires « Tarifs transport » (#871): page adapter over the shared grid engine.
 OWNED.update({'prestataires-page.js', 'prestataires.css'})
 # Provider directory and record (#645), loaded on the Prestataires page.
 OWNED.update({'provider-data.js', 'providers.js', 'provider-page.js', 'providers-workspace.css', 'provider-editor.js'})
+OWNED.update({'room-map.js', 'room-map.css'})
 # « Favoris clients » (#923), loaded on its own page.
 OWNED.update({'wishlist-page.js', 'wishlists.css'})
 # « Newsletter » (#633), loaded on /CRM/leads?tab=cold.
@@ -79,6 +81,12 @@ ENTRY_SCRIPTS.update({'contact-duplicates.js', 'contact-loyalty.js'})
 # Contact record consent register (#960), read-only.
 OWNED.add('contact-consent.js')
 ENTRY_SCRIPTS.add('contact-consent.js')
+# Message journal (#962): a message's steps, and the contact record's « Messages ».
+OWNED.update({'message-timeline.js', 'contact-messages.js'})
+ENTRY_SCRIPTS.update({'message-timeline.js', 'contact-messages.js'})
+# Contact identity register (#961): the contact record's shared addresses and who receives their messages.
+OWNED.add('contact-identities.js')
+ENTRY_SCRIPTS.add('contact-identities.js')
 # « Demandes de blacklist » (#634), loaded on its own page.
 OWNED.update({'blacklist-requests-page.js', 'blacklist-requests.css'})
 # « Doublons clients » (#638), loaded on its own page.
@@ -87,8 +95,48 @@ OWNED.update({'client-duplicates-page.js', 'client-duplicates.css'})
 OWNED.update({'team-evaluation.js', 'team-evaluation.css'})
 # « Évaluations équipe » (#648): the office list and records, loaded on their own page only.
 OWNED.update({'team-evaluations-data.js', 'team-evaluations.js', 'team-evaluations-page.js', 'team-evaluations.css'})
+# « Mes évaluations » (#649): the accompagnateur's anonymous customer evaluations.
+OWNED.update({'my-evaluations-data.js', 'my-evaluations.js', 'my-evaluations-page.js', 'my-evaluations.css'})
+# « Coûts & publicités » (#651): the production costs page, loaded on its own page only.
+OWNED.update({'ad-costs-data.js', 'ad-costs-page.js', 'ad-costs.css', 'ad-costs-campaigns.js', 'ad-costs-campaigns.css'})
+# The campaign table also draws the Marketing dashboard's « Campagnes » block (#1238), so it loads with the shell.
+ENTRY_SCRIPTS.add('ad-costs-campaigns.js')
+# « Fidélité » (#652): the loyalty register, loaded on its own page only.
+OWNED.update({'loyalty-data.js', 'loyalty-page.js', 'loyalty-page.css'})
+# « Codes promo » (#653): the travel promotion codes and their record, loaded on their own page only.
+OWNED.update({'travel-promotions-data.js', 'travel-promotions.js', 'travel-promotions-page.js', 'travel-promotions.css'})
+# « Boutique » (#654): the classic shop tabs, the product and promotion records, loaded on their own page only.
+OWNED.update({'commerce-data.js', 'commerce-product.js', 'commerce-discount.js', 'commerce-page.js', 'commerce.css'})
+# « Emails » (#657): the classic email centre.
+OWNED.update({'emails-page.js', 'emails-templates.js', 'emails-layouts.js', 'emails.css'})
+# « WhatsApp » (#658): the classic WhatsApp page, loaded on its own page only.
+OWNED.update({'whatsapp-page.js', 'whatsapp.css'})
+# « Contenu du site » (#665): the classic website content editor, loaded on its own page only.
+OWNED.update({'website-content-page.js', 'website-content.css'})
+# « Référencement (SEO) » (#665 part 3): the classic SEO overview and pages, loaded on their own page only.
+OWNED.update({'seo-page.js', 'seo.css'})
+# « Google Analytics 4 » and « Chargeur de campagnes Meta » (#666 part 2): the classic loaders, loaded on their own pages only.
+OWNED.update({'ga4-loader-page.js', 'meta-loader-page.js', 'analytics-loaders.css'})
+# « Formulaires d’évaluation » (#650): the classic evaluation forms configuration, loaded on its own page only.
+OWNED.update({'evaluation-forms-page.js', 'evaluation-forms.css'})
+# « Cycles de vie et workflows » (#664): the classic lifecycle and workflow manager, loaded on its own page only.
+OWNED.update({'lifecycles-page.js', 'lifecycles.css'})
+# « Notifications push » (#659): the classic push subscriptions and devices page, loaded on its own page only.
+OWNED.update({'push-settings-page.js', 'push-settings.css'})
+# « Clés API & intégrations » (#666): the classic API keys page, loaded on its own page only.
+OWNED.update({'api-keys-page.js', 'api-keys.css'})
 # « Marketing › Réglages » (#959), loaded on its own page only.
 OWNED.update({'marketing-settings.js', 'marketing-settings.css'})
+# « Marketing › Audiences » (#963), loaded on its own page only.
+OWNED.update({'audiences-page.js', 'audiences.css'})
+# « Marketing › Campagnes » (#968), loaded on its own page only.
+OWNED.update({'campaigns-page.js', 'campaigns.css'})
+# « Marketing › Modèles WhatsApp » (#966), loaded on its own page only.
+OWNED.update({'whatsapp-templates-page.js', 'whatsapp-templates.css'})
+# « Marketing › Boîte de réception » (#977), loaded on its own page only.
+OWNED.update({'inbox-page.js', 'inbox.css'})
+# « Marketing › Emails marketing » (#972), loaded on its own page only.
+OWNED.update({'email-reputation-page.js', 'email-reputation.css'})
 # Task list and record (#655), loaded on the tasks page only.
 OWNED.update({'task-data.js', 'task-page.js', 'tasks.js', 'tasks.css'})
 # Task creation (#655): the composer in the shared creation dialog, loaded with the task scripts.
@@ -139,6 +187,23 @@ ENTRY_SCRIPTS.add('lead-contact-link.js')
 # describes its B2C, B2B and provider lists in contact-segments.js, loaded right before contacts-page.js.
 OWNED.update({'contact-host.js', 'contact-data.js', 'contact-record.js', 'contact-segments.js'})
 ENTRY_SCRIPTS.add('contact-host.js')
+# Compatibility module legacy-names (#1187): the earlier Triplan*/Prototype* names of the core globals, for Triplan's
+# code and the modules that still read them; loaded right after the dictionaries, before hooks.js.
+OWNED.add('legacy-names.js')
+ENTRY_SCRIPTS.add('legacy-names.js')
+# Record types (#1187 part 5): Triplan's description of its record kinds for the core's registries,
+# loaded right after create-wizards.js.
+OWNED.add('record-types.js')
+ENTRY_SCRIPTS.add('record-types.js')
+# Core files generated from a source (text()) that take the neutral names by a rename at build time; the others are
+# edited in place (docs/crm-next-core.md, « Neutral names »). Keys are text()'s file names.
+NEUTRAL_COPIES = {'table-reorder.js', 'segments.js', 'motion.js', 'export-formats.js', 'export-worker.js'}  # segments.js: also vendor/
+
+
+def neutral_names():
+    """Earlier name -> neutral name, from the table of the compatibility module legacy-names."""
+    path = TARGET / 'legacy-names.js'
+    return {old: neutral for neutral, old in re.findall(r"(CrmNext\w+): '(\w+)'", path.read_text(encoding='utf-8'))} if path.is_file() else {}
 
 
 def _link(name):
@@ -152,8 +217,9 @@ def _script(name):
 # Module and Triplan files of index.html, each inserted right after the shell line it follows in the cascade or
 # load order. Each anchor appears once in shell.html.
 SHELL_AFTER = [
+    ('  ' + I18N_TOKEN + '\n', _script('legacy-names.js')),
     (_link('vendor/pipeline-dropdown.css'), _link('vendor/rich-editor.css') + _link('vendor/rich-content.css')),
-    ('  <link id="theme" rel="stylesheet" href="styles.css">\n', _link('triplan.css')),
+    ('  <link id="theme" rel="stylesheet" href="styles.css">\n', _link('triplan.css') + _link('ad-costs-campaigns.css')),
     (_link('responsive-workspace.css'), _link('comments.css')),
     (_link('create-wizards.css'), _link('media-library.css') + _link('contact-channels.css') + _link('payments-modal.css')),
     (_link('presentation.css'), _link('contact-extras.css') + _link('task-center.css')),
@@ -162,10 +228,10 @@ SHELL_AFTER = [
     (_script('collection-table.js'), _script('workspace.js')),
     (_script('record-actions.js'), _script('live-data.js')),
     (_script('record-editor.js'), ''.join(map(_script, ['contact-channels.js', 'lead-contact-link.js', 'vendor/mention-cards.js', 'live-rich-editor.js', 'comments.js', 'payments.js']))),
-    (_script('create-wizards.js'), _script('media-library.js')),
-    (_script('menu-nav.js'), ''.join(map(_script, ['task-center.js', 'lead-coupon.js', 'lead-whatsapp-group.js', 'contact-duplicates.js', 'contact-loyalty.js', 'contact-consent.js', 'lead-bulk-actions.js']))),
+    (_script('create-wizards.js'), _script('record-types.js') + _script('media-library.js')),
+    (_script('menu-nav.js'), ''.join(map(_script, ['task-center.js', 'lead-coupon.js', 'lead-whatsapp-group.js', 'contact-duplicates.js', 'contact-loyalty.js', 'contact-consent.js', 'contact-identities.js', 'message-timeline.js', 'contact-messages.js', 'lead-bulk-actions.js']))),
     # The application's entry: the generic modules' kinds and pages, then app.js (docs/crm-next-core.md).
-    (_script('workspace-host.js'), ''.join(map(_script, ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'contact-host.js', 'menu-host.js', 'app.js']))),
+    (_script('workspace-host.js'), ''.join(map(_script, ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'contact-host.js', 'menu-host.js', 'ad-costs-campaigns.js', 'app.js']))),
 ]
 # Triplan's static shell: its menu, heading, leads collection and region labels in place of the neutral ones.
 SHELL_REPLACE = [
@@ -356,25 +422,17 @@ def text(source, name):
         result = result.replace("card.querySelector('h2').textContent", "card.getAttribute('aria-label') || card.querySelector('h2,h3,summary')?.textContent || 'Bloc'")
         result = result.replace('root.parentElement.getBoundingClientRect()', "(root.closest('.record-scroll') || root.parentElement).getBoundingClientRect()")
         result = result.replace('root.parentElement.scrollTop', "(root.closest('.record-scroll') || root.parentElement).scrollTop")
+    if name in NEUTRAL_COPIES:
+        # Neutral names (#1187): these generated core copies name the globals by their CrmNext* names; their sources
+        # keep the earlier ones. The pairs come from the compatibility module legacy-names.
+        names = neutral_names()
+        result = re.sub(r'\b(?:' + '|'.join(names) + r')\b', lambda match: names[match.group(0)], result) if names else result
     return result
 
 
 def write(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding='utf-8', newline='\n')
-
-
-def bundle_version():
-    """Hash once at build time, including dependencies loaded by editors/workers."""
-    digest = hashlib.sha256()
-    for path in sorted(TARGET.rglob('*'), key=lambda item: item.relative_to(TARGET).as_posix()):
-        if path.is_file() and path.name != 'bundle-manifest.json':
-            digest.update(path.relative_to(TARGET).as_posix().encode() + b'\0')
-            content = path.read_bytes()
-            if path.suffix in {'.js', '.css', '.html', '.json', '.svg', '.txt', '.md', '.map'}:
-                content = content.replace(b'\r\n', b'\n')
-            digest.update(content + b'\0')
-    return digest.hexdigest()[:20]
 
 
 def build():
@@ -402,7 +460,7 @@ def build():
     if problems:
         raise SystemExit('\n'.join(problems))
     write(TARGET / 'index.html', html)
-    write(TARGET / 'bundle-manifest.json', json.dumps({'reference': 'prototypes/crm-leads', 'assetVersion': bundle_version(), 'runtimeOwned': sorted(OWNED | RUNTIME_SHARED), 'dependencies': SHARED}, ensure_ascii=False, indent=2) + '\n')
+    write(TARGET / 'bundle-manifest.json', json.dumps({'reference': 'prototypes/crm-leads', 'runtimeOwned': sorted(OWNED | RUNTIME_SHARED), 'dependencies': SHARED}, ensure_ascii=False, indent=2) + '\n')
 
 
 GLOBAL_DEFINITION = re.compile(r'\b(?:window|globalThis|self)(?:\.([A-Za-z_]\w*)|\[\s*[\'"]([A-Za-z_]\w*)[\'"]\s*\])\s*(?:=(?!=)|\|\|=|\?\?=)')
@@ -464,6 +522,20 @@ def core_isolation(manifest):
                 target = name if (TARGET / name).is_file() else None
                 if target and owner(target) not in reachable:
                     problems.append(f'{rel}:{number}: {group} file loads {name} ({owner(target)})')
+    legacy = manifest.get('legacyNames') or {}
+    provider = legacy.get('module')
+    if provider in manifest['modules']:
+        # A module that names an earlier global the compatibility module provides lists that module in its uses (#1187).
+        quoted = re.compile(r'[\'"](' + legacy['pattern'] + r')[\'"]')
+        provided = {name for rel in manifest['modules'][provider]['files'] if rel in texts for name in quoted.findall(texts[rel])}
+        earlier = re.compile(legacy['pattern'])
+        for rel, text in texts.items():
+            group = owner(rel)
+            if group in ('core', 'triplan', provider) or provider in allowed[group]:
+                continue
+            for number, line in enumerate(text.splitlines(), 1):
+                for word in sorted(set(earlier.findall(line)) & provided):
+                    problems.append(f'{rel}:{number}: {group} file names the earlier global {word}: list {provider} in its uses')
     vocabulary = manifest.get('vocabulary')
     if vocabulary:
         pattern = re.compile(vocabulary['pattern'], re.I)
@@ -473,6 +545,32 @@ def core_isolation(manifest):
                 problems.append(f'{name}: {count} Triplan words, the ratchet allows {recorded}. Move the Triplan part to a Triplan file or a hook (docs/crm-next-core.md).')
             elif count < recorded:
                 print(f'Core vocabulary ratchet: {name} now has {count} Triplan words; lower its count in core-manifest.json to {count}.')
+    legacy = manifest.get('legacyNames')
+    if legacy:
+        # Every core script, listed or not: one that is not listed may name no earlier global (#1187).
+        pattern = re.compile(legacy['pattern'])
+        for name, group in sorted(owners.items()):
+            if group != 'core' or not name.endswith('.js') or not (TARGET / name).exists():
+                continue
+            count, recorded = len(pattern.findall((TARGET / name).read_text(encoding='utf-8', errors='replace'))), legacy['counts'].get(name, 0)
+            if count > recorded:
+                problems.append(f'{name}: {count} earlier global names (Triplan*, Prototype*), the ratchet allows {recorded}. Use the CrmNext* name (docs/crm-next-core.md, « Neutral names »).')
+            elif count < recorded:
+                print(f'Core legacy-name ratchet: {name} now has {count} earlier global names; lower its count in core-manifest.json to {count}.')
+    own = manifest.get('ownRequests')
+    if own:
+        # Every core and module script, listed or not: one that is not listed may send no request itself (#1187).
+        pattern, ignored = re.compile(own['pattern']), own.get('ignore', [])
+        for name, group in sorted(owners.items()):
+            if not name.endswith('.js') or not (group == 'core' or group in present) or not (TARGET / name).exists():
+                continue
+            if any(name == item or (item.endswith('/') and name.startswith(item)) for item in ignored):
+                continue
+            count, recorded = len(pattern.findall((TARGET / name).read_text(encoding='utf-8', errors='replace'))), own['counts'].get(name, 0)
+            if count > recorded:
+                problems.append(f'{name}: {count} requests sent without CrmNextTransport, the ratchet allows {recorded}. Use CrmNextTransport.read() (docs/crm-next-core.md, « Requests »).')
+            elif count < recorded:
+                print(f'Core request ratchet: {name} now sends {count} requests itself; lower its count in core-manifest.json to {count}.')
     return problems
 
 
@@ -520,13 +618,8 @@ def shell_problems(manifest):
 
 def core_problems():
     """Checks of any CRM Next application's bundle (#1096): the shell's tokens and assets, bundled URLs,
-    dictionaries, the core boundary and the asset version. Triplan's own checks follow in triplan_problems()."""
+    dictionaries and the core boundary. Triplan's own checks follow in triplan_problems()."""
     problems = []
-    manifest_path = TARGET / 'bundle-manifest.json'
-    if not manifest_path.is_file():
-        problems.append('Missing bundle-manifest.json: run build-crm-next.py --stamp')
-    elif json.loads(manifest_path.read_text(encoding='utf-8')).get('assetVersion') != bundle_version():
-        problems.append('Stale asset version: rebuild the CRM next bundle')
     html = (TARGET / 'index.html').read_text(encoding='utf-8')
     if html.count('<!--TRIPLAN_NEXT_BOOTSTRAP-->') != 1:
         problems.append('Missing or duplicated bootstrap token')
@@ -587,30 +680,17 @@ def check(core_only=False):
     print('CRM next core checks: passed' if core_only else 'CRM next bundle isolation: passed')
 
 
-def stamp():
-    """Write the bundle's assetVersion (renderer cache busting) without building from prototypes/ (#1096)."""
-    path = TARGET / 'bundle-manifest.json'
-    manifest = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
-    manifest['assetVersion'] = bundle_version()
-    write(path, json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
-    print(f"CRM next asset version: {manifest['assetVersion']}")
-
-
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--check', action='store_true', help='Validate without rewriting the bundle (core and Triplan checks)')
     parser.add_argument('--check-core', action='store_true', help='Run only the checks of any CRM Next application')
-    parser.add_argument('--stamp', action='store_true', help='Write assetVersion into bundle-manifest.json, then run the core checks')
-    parser.add_argument('--bundle', help='Bundle folder for --check-core and --stamp (default assets/crm-next)')
+    parser.add_argument('--bundle', help='Bundle folder for --check-core (default assets/crm-next)')
     args = parser.parse_args()
     if args.bundle:
-        if not (args.check_core or args.stamp) or args.check:
-            parser.error('--bundle goes with --check-core or --stamp')
+        if not args.check_core or args.check:
+            parser.error('--bundle goes with --check-core')
         TARGET = Path(args.bundle).resolve()
-    if args.stamp:
-        stamp()
-        check(core_only=True)
-    elif args.check_core:
+    if args.check_core:
         check(core_only=True)
     else:
         if not args.check:

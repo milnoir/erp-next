@@ -14,14 +14,14 @@ const morocco = read('assets/crm-next/holidays/morocco.js');
 const fields = list => list.map(({ date, name, provisional, kind }) => ({ date, name, provisional, kind }));
 
 function load(i18nSettings) {
-  window.TriplanNextConfig = { i18n: i18nSettings };
+  window.CrmNextConfig = { i18n: i18nSettings };
   window.eval(i18n);
   delete window.CrmNextHolidays;
   window.eval(engine);
 }
 
 afterEach(() => {
-  delete window.CrmNextHolidays; delete window.TriplanMoroccoHolidays; delete window.TriplanNextConfig;
+  delete window.CrmNextHolidays; delete window.TriplanMoroccoHolidays; delete window.CrmNextConfig;
   window.eval(i18n);
   document.body.replaceChildren();
 });

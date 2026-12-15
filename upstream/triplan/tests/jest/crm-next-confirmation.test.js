@@ -3,12 +3,12 @@ const shared=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/vendo
 const source=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/confirmation.js'),'utf8');
 let listeners,shows;
 beforeEach(()=>{
-  document.body.innerHTML='<dialog id="wizard" open><button id="opener">Supprimer</button></dialog>';document.querySelector('#opener').focus();delete window.TriplanConfirm;listeners=[];shows=[];
+  document.body.innerHTML='<dialog id="wizard" open><button id="opener">Supprimer</button></dialog>';document.querySelector('#opener').focus();window.CrmNextConfirm=undefined;listeners=[];shows=[];
   for(const target of [window,document]){const original=target.addEventListener.bind(target);jest.spyOn(target,'addEventListener').mockImplementation((type,listener,options)=>{listeners.push([target,type,listener,options]);original(type,listener,options);});}
   HTMLDialogElement.prototype.showModal=function(){this.open=true;shows.push(this);};HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new Event('close'));};
   window.eval(shared);window.eval(source);
 });
-afterEach(()=>{window.dispatchEvent(new Event('pagehide'));listeners.forEach(([target,type,listener,options])=>target.removeEventListener(type,listener,options));jest.restoreAllMocks();delete window.TriplanConfirm;delete window.CrmConfirm;});
+afterEach(()=>{window.dispatchEvent(new Event('pagehide'));listeners.forEach(([target,type,listener,options])=>target.removeEventListener(type,listener,options));jest.restoreAllMocks();window.CrmNextConfirm=undefined;delete window.CrmConfirm;});
 test('confirmation opens in the native top layer outside its invoking wizard, safely renders details and restores focus',async()=>{
   const result=window.CrmConfirm.open({title:'Supprimer',message:'Action partagée',danger:true,details:[{label:'Fiche',value:'<img src=x onerror=alert(1)>'}],confirmLabel:'Supprimer'});
   const dialog=document.querySelector('.crm-confirm');expect(shows).toEqual([dialog]);expect(dialog.parentElement).toBe(document.body);expect(dialog.querySelector('img')).toBeNull();expect(dialog.querySelector('dd').textContent).toContain('<img');expect(document.activeElement).toBe(dialog.querySelector('[data-confirm-no]'));expect(dialog.getAttribute('aria-labelledby')).toBe(dialog.querySelector('h2').id);

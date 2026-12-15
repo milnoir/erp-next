@@ -8,7 +8,7 @@
     }
 
     const consoleMethod = typeof console[level] === "function" ? level : "debug";
-    console[consoleMethod]("[TriplanDT]", {
+    console[consoleMethod]("[CrmNextTable]", {
       at: new Date().toISOString(),
       event: eventName,
       ...payload,
@@ -669,7 +669,7 @@
     bindDatatableRowClick(datatable, table, config);
   }
 
-  class TriplanAdminDatatableComponent {
+  class TableComponent {
     constructor(config) {
       this.key = resolveKey(config);
       this.baseConfig = { ...config };
@@ -1009,7 +1009,7 @@
     }
 
     if (!registry.has(key)) {
-      registry.set(key, new TriplanAdminDatatableComponent(config));
+      registry.set(key, new TableComponent(config));
     } else {
       registry.get(key).updateConfig(config);
     }
@@ -1024,7 +1024,7 @@
     }
 
     if (!registry.has(key)) {
-      registry.set(key, new TriplanAdminDatatableComponent(config));
+      registry.set(key, new TableComponent(config));
     }
 
     const instance = registry.get(key);
@@ -1045,7 +1045,7 @@
     registry.delete(instance.key);
   }
 
-  window.TriplanAdminDatatableFramework = {
+  window.CrmNextTableFramework = {
     create,
     mount,
     get,

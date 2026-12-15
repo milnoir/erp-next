@@ -34,9 +34,11 @@ production access.
 
 - **Staging tasks end to end.** For work meant for staging, finish it: commit on an isolated
   branch, push, open the PR to `develop`, run `bash scripts/server-test.sh` on the PR head
-  (in the background), merge on a `server-tests` success (`gh pr merge --merge`), run
-  `bash scripts/deploy.sh staging`, then verify on `{{STAGING_HOST}}`. Do not stop to ask
-  for push or merge approval.
+  (in the background), merge on a `server-tests` success, pinned to that head
+  (`gh pr merge --merge --match-head-commit <sha>`), run `bash scripts/deploy.sh staging`,
+  then verify on `{{STAGING_HOST}}` and report it. Do not stop to ask for push or merge
+  approval. Failing tests and the flagged business gates (money, permissions, data sent to
+  third parties, workflow edits) still stop for the owner.
 - **Staging sign-in.** Agents sign in to staging themselves with
   `{{PROJECT_SLUG}}-staging-qa` (keys `STAGING_QA_*` in `CREDENTIALS.local`) and never ask
   the owner to sign in there.

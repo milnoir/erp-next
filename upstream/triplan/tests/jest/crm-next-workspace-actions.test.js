@@ -1,25 +1,26 @@
 const fs = require('fs');
 const path = require('path');
 const source = fs.readFileSync(path.resolve(__dirname, '../../assets/crm-next/workspace-actions.js'), 'utf8');
+const transport=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/transport.js'),'utf8');
 const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 const entries = () => controller.items().flatMap(item => item.children || [item]);
 let record, request, options, controller;
 beforeEach(() => {
   document.body.innerHTML = '';
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'nonce', canManageRecords: true};
-  window.PrototypeRecords = {openMenu: jest.fn(), closeMenu: jest.fn()};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'nonce', canManageRecords: true};
+  window.CrmNextRecords = {openMenu: jest.fn(), closeMenu: jest.fn()};
   HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; };
   Object.defineProperty(window.crypto, 'randomUUID', {configurable: true, value: jest.fn(() => '12345678-1234-1234-1234-123456789012')});
   record = {id: 42, name: 'Amina Test', raw: {available_email_actions: [{key: 'booking_customer', label: 'Réservation'}], available_whatsapp_actions: [{key: 'evaluation', label: 'Évaluation'}], can_recover_google_sheet_row: true}};
   request = jest.fn(async () => ({message: 'Confirmé'}));
   options = {request, confirm: jest.fn(async () => true), guardedAction: jest.fn(async callback => callback({42: {token: 'token', revision: 3}})), notify: jest.fn(), refresh: jest.fn(), onRemoved: jest.fn()};
-  window.eval(source); controller = window.TriplanNextActions.mount(document.body, record, options);
+  window.eval(source); controller = window.CrmNextActions.mount(document.body, record, options);
 });
 afterEach(() => controller.destroy());
 
 test('evaluation reuses administrator revision inspection without exposing lead/contact destructive actions',async()=>{
-  window.TriplanNextConfig.canViewRevisions=true;window.TriplanNextConfig.historyNonce='history-session';
-  controller.destroy();controller=window.TriplanNextActions.mount(document.body,{id:900,canEdit:true},{...options,kind:'evaluation'});
+  window.CrmNextConfig.canViewRevisions=true;window.CrmNextConfig.historyNonce='history-session';
+  controller.destroy();controller=window.CrmNextActions.mount(document.body,{id:900,canEdit:true},{...options,kind:'evaluation'});
   expect(controller.items().map(item=>item.action)).toEqual(['revisions']);request.mockResolvedValue({items:[],cursor:null});
   await controller.run('revisions');expect(document.querySelector('dialog h2').textContent).toBe('Révisions · Évaluation #900');
   expect(request).toHaveBeenCalledWith('triplan_object_history',{operation:'record_list',object_id:900,object_type:'evaluation',cursor:0},undefined,expect.objectContaining({nonce:'history-session',readOnly:true}));
@@ -30,7 +31,7 @@ test('menu exposes only server-projected sends and current actor capabilities', 
   expect(controller.items().map(item => item.action)).toEqual(['email', 'whatsapp', 'sheet', 'trash']);
   expect(entries().map(item => item.action)).toEqual(['email:booking_customer', 'whatsapp:evaluation', 'sheet', 'trash']);
   controller.sync({...record, raw: {}}); expect(controller.items().map(item => item.action)).toEqual(['trash']);
-  window.TriplanNextConfig.canManageRecords = false; expect(controller.items()).toEqual([expect.objectContaining({disabled: true, action: 'none'})]);
+  window.CrmNextConfig.canManageRecords = false; expect(controller.items()).toEqual([expect.objectContaining({disabled: true, action: 'none'})]);
 });
 
 test('explicit single-record trash is guarded, confirmed, and closes only after server success', async () => {
@@ -40,7 +41,7 @@ test('explicit single-record trash is guarded, confirmed, and closes only after 
 });
 
 test('contact restore uses the actual dedicated endpoint', async () => {
-  controller.destroy(); controller = window.TriplanNextActions.mount(document.body, {id: 8, trashed: true, raw: {}}, {...options, kind: 'contact'});
+  controller.destroy(); controller = window.CrmNextActions.mount(document.body, {id: 8, trashed: true, raw: {}}, {...options, kind: 'contact'});
   await controller.run('restore'); expect(request).toHaveBeenCalledWith('restore_contact', {contact_id: 8}, expect.any(Object));
 });
 
@@ -72,16 +73,40 @@ test('removed workflow action cannot be invoked through the controller', async (
 });
 
 test('production request serializes claims and configured nonce', async () => {
-  window.fetch = jest.fn(async () => ({ok: true, status: 200, json: async () => ({success: true, data: {message: 'Restauré'}})}));
-  controller.destroy(); controller = window.TriplanNextActions.mount(document.body, record, {...options, request: undefined});
+  window.fetch = jest.fn(async () => ({ok: true, status: 200, json: async () => ({success: true, data: {message: 'Restauré'}})}));window.eval(transport);
+  controller.destroy(); controller = window.CrmNextActions.mount(document.body, record, {...options, request: undefined});
   await controller.run('trash'); const body = window.fetch.mock.calls[0][1].body; expect(body.get('nonce')).toBe('nonce'); expect(body.get('operation')).toBe('trash'); expect(JSON.parse(body.get('_crm_presence'))).toEqual({42: {token: 'token', revision: 3}});
+});
+
+test('record actions keep their wording and rules through the shared transport (#1187)', async () => {
+  const answer = (status, body) => ({ok: status < 400, status, json: async () => body});
+  window.fetch = jest.fn()
+    .mockResolvedValueOnce(answer(403, {success: false, data: {}}))
+    .mockResolvedValueOnce(answer(500, {success: false, data: {}}))
+    .mockResolvedValueOnce(answer(409, {success: false, data: {message: 'Déjà modifiée', code: 'conflict'}}))
+    .mockResolvedValueOnce(answer(200, {success: true, data: null}))
+    .mockResolvedValueOnce(answer(200, {success: true, data: {done: true}}));
+  window.eval(transport);
+  const {request} = window.CrmNextActions;
+  await expect(request('triplan_test', {id: 4})).rejects.toMatchObject({message: 'Accès refusé ou session expirée.', status: 403, confirmed: true});
+  await expect(request('triplan_test')).rejects.toMatchObject({message: 'Action non confirmée.', status: 500, confirmed: false});
+  await expect(request('triplan_test')).rejects.toMatchObject({message: 'Déjà modifiée', code: 'conflict', confirmed: true});
+  await expect(request('triplan_test')).rejects.toThrow('Réponse du serveur incomplète.');
+  await expect(request('triplan_test', {id: 4}, null, {nonce: 'own'})).resolves.toEqual({done: true});
+  const body = window.fetch.mock.calls[4][1].body;
+  expect([body.get('action'), body.get('nonce'), body.get('id'), body.has('_crm_presence')]).toEqual(['triplan_test', 'own', '4', false]);
+  window.CrmNextConfig.ajaxUrl = 'https://elsewhere.example/wp-admin/admin-ajax.php';
+  await expect(request('triplan_test')).rejects.toThrow('Cette action doit rester dans cet environnement.');
+  window.CrmNextConfig.ajaxUrl = '';
+  await expect(request('triplan_test')).rejects.toThrow('Session indisponible. Rechargez la page.');
+  expect(window.fetch).toHaveBeenCalledTimes(5);
 });
 
 const key = (target, value) => target.dispatchEvent(new KeyboardEvent('keydown', {key:value,bubbles:true,cancelable:true}));
 const trigger = () => {const button=document.createElement('button');button.textContent='Actions';document.body.append(button);return button;};
 const versionRow = (id=90, extra={}) => ({id,object_id:42,object_type:'lead',actor_name:'Test Author',source:'ajax:save_lead',created_at:'2026-11-17 10:30:00',action:'updated',changed_count:1,is_current:id===90,...extra});
 const version = (id=90, extra={}) => ({id,object_id:42,object_type:'lead',title:'Test historical lead',actor_name:'Test Author',created_at:'2026-11-17 10:30:00',can_restore:true,fields:[{key:'meta:lead_notes',section:'Notes',label:'Note',value:'Test saved note',previous_value:'Test previous note',current_value:'Test current note',changed:true,different:true}],...extra});
-function history(mock){window.TriplanNextConfig.canViewRevisions=true;window.TriplanNextConfig.historyNonce='history-nonce';request.mockImplementation(mock||((_action,fields)=>Promise.resolve(fields.operation==='record_list'?{items:[versionRow()],cursor:null}:version())));}
+function history(mock){window.CrmNextConfig.canViewRevisions=true;window.CrmNextConfig.historyNonce='history-nonce';request.mockImplementation(mock||((_action,fields)=>Promise.resolve(fields.operation==='record_list'?{items:[versionRow()],cursor:null}:version())));}
 
 test('anchored channel menus support keyboard open, return, escape and destructive semantics',()=>{
   const opener=trigger();controller.open(opener);const email=document.querySelector('[data-next-group="email"]');expect(document.activeElement).toBe(email);expect(email.getAttribute('aria-haspopup')).toBe('menu');
@@ -118,8 +143,8 @@ test('revisions use dedicated read operations, server projections, current compa
 });
 
 test('revision access is independent of write permission and never falls back to the business nonce',async()=>{
-  window.TriplanNextConfig.canManageRecords=false;await controller.run('revisions');expect(request).not.toHaveBeenCalled();
-  window.TriplanNextConfig.canViewRevisions=true;expect(controller.items().map(row=>row.action)).toEqual(['revisions']);await controller.run('revisions');expect(request).not.toHaveBeenCalled();expect(document.querySelector('[role="alert"]').textContent).toContain('Session de consultation');
+  window.CrmNextConfig.canManageRecords=false;await controller.run('revisions');expect(request).not.toHaveBeenCalled();
+  window.CrmNextConfig.canViewRevisions=true;expect(controller.items().map(row=>row.action)).toEqual(['revisions']);await controller.run('revisions');expect(request).not.toHaveBeenCalled();expect(document.querySelector('[role="alert"]').textContent).toContain('Session de consultation');
 });
 
 test('cursor pagination appends exact server versions without losing the selected snapshot',async()=>{
@@ -178,7 +203,7 @@ test('confirmed restoration sends only server fingerprint and selected paths thr
 });
 
 test.each([
-  ['write capability',()=>window.TriplanNextConfig.canManageRecords=false],
+  ['write capability',()=>window.CrmNextConfig.canManageRecords=false],
   ['dirty or unowned editor',()=>options.canEdit=()=>false],
   ['independent module draft',()=>options.canRemove=()=>false],
   ['trashed record',()=>controller.sync({...record,trashed:true})],
@@ -227,7 +252,7 @@ test('closed or superseded restoration previews are ignored and mismatched previ
 });
 
 test('role restrictions hide matching workspace actions and prevent direct invocation',async()=>{
- window.TriplanNextConfig.recordActions={'lead.email':false,'lead.sheet':false,'lead.trash':false};
+ window.CrmNextConfig.recordActions={'lead.email':false,'lead.sheet':false,'lead.trash':false};
  expect(controller.items().map(item=>item.action)).toEqual(['whatsapp']);
  await controller.run('email:booking_customer');await controller.run('trash');expect(request).not.toHaveBeenCalled();
 });

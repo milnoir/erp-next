@@ -13,17 +13,17 @@ final class Access
         'lead-management.unfinished-forms' => 'triplan_unfinished_forms_list',
         'configuration.menu-builder' => 'crm_menus_list crm_menus_save crm_menus_delete crm_menus_conflicts crm_menus_resolve',
         'configuration.users' => 'crm_list_users crm_update_user_role crm_invite_user crm_save_user_access crm_save_role crm_delete_role crm_user_password crm_archive_user',
-        'configuration.emails' => 'triplan_email_outbox_query triplan_email_outbox_retry triplan_email_outbox_cancel triplan_email_message_body',
-        'configuration.whatsapp' => 'triplan_driver_sharing_settings test_evaluation_whatsapp manage_whatsapp_templates whatsapp_log_recovery whatsapp_logs_datatable whatsapp_departure_calendar',
-        'configuration.lifecycle-workflows' => 'save_crm_pipeline_config test_evaluation_automation',
-        'configuration.evaluation-forms' => 'save_whatsapp_evaluation_schedule save_whatsapp_evaluation_workflow save_evaluation_form save_evaluation_type_workflow',
+        'configuration.emails' => 'triplan_next_emails triplan_email_outbox_query triplan_email_outbox_retry triplan_email_outbox_cancel triplan_email_message_body',
+        'configuration.whatsapp' => 'triplan_driver_sharing_settings test_evaluation_whatsapp manage_whatsapp_templates whatsapp_log_recovery whatsapp_logs_datatable whatsapp_departure_calendar triplan_edition_groups',
+        'configuration.lifecycle-workflows' => 'triplan_next_lifecycles save_crm_pipeline_config test_evaluation_automation',
+        'configuration.evaluation-forms' => 'triplan_next_evaluation_forms save_whatsapp_evaluation_schedule save_whatsapp_evaluation_workflow save_evaluation_form save_evaluation_type_workflow',
         'configuration.finance' => 'save_crm_finance_config',
         'configuration.triplan-options' => 'triplan_save_booking_advance_options triplan_save_google_reviews_options triplan_save_site_variables',
-        'configuration.website-content' => 'triplan_save_website_content triplan_reset_website_content_page triplan_upload_b2b_logo triplan_upload_website_image',
-        'configuration.seo' => 'triplan_llms_regenerate triplan_ai_policy_save triplan_ai_stats',
-        'developer-settings.api-keys' => 'triplan_save_api_keys triplan_test_payzone_connection',
+        'configuration.website-content' => 'triplan_next_website_content triplan_save_website_content triplan_reset_website_content_page triplan_upload_b2b_logo triplan_upload_website_image',
+        'configuration.seo' => 'triplan_next_seo triplan_llms_regenerate triplan_ai_policy_save triplan_ai_stats',
+        'developer-settings.api-keys' => 'triplan_next_api_keys triplan_save_api_keys triplan_test_payzone_connection',
         'lead-management.cold' => 'triplan_cold_leads_export triplan_cold_lead_unsubscribe',
-        'configuration.notification-settings' => 'triplan_get_onesignal_user triplan_set_user_subscriptions triplan_remove_device triplan_send_test_push',
+        'configuration.notification-settings' => 'triplan_next_push_settings triplan_get_onesignal_user triplan_set_user_subscriptions triplan_remove_device triplan_send_test_push',
         'organisation.editions' => 'triplan_editions_bulk triplan_provider_drivers get_edition_team_members get_content_creators triplan_edition_table triplan_edition_history triplan_edition_table_context get_future_editions get_editions_by_date_range create_edition create_recurring_editions update_edition move_edition_staff_assignment delete_edition change_edition_date change_available_places change_editions_bulk get_leads_for_edition get_edition_rooming save_edition_rooming',
         'organisation.prestataires' => 'get_prestataires save_prestataire delete_prestataire prestataire_search_contacts triplan_prestataire_comments triplan_prestataire_file triplan_transport_price_grid',
         'organisation.destination' => 'triplan_save_destination_editor triplan_refresh_destination_editor_nonce triplan_destination_pdf_images update_destination_color crm_destination_visibility',
@@ -167,6 +167,7 @@ final class Access
     public static function ajaxPermissions(string $action, array $request): ?array
     {
         if ($action === 'tp_loyalty_manage') return []; // LoyaltyAdmin validates staff admission, contact/lead scopes and its nonce.
+        if ($action === 'triplan_loyalty_register') return ['organisation.loyalty']; // The loyalty register (#652), read only.
         if (in_array($action, ['triplan_assignments','triplan_assignment_inbox','triplan_task_comments','triplan_task_comment_file'], true)) return []; // Task services enforce membership and exact-object permissions.
         // Each comment adapter checks the exact saved parent, including private downloads.
         if (in_array($action, ['triplan_contact_comments','triplan_edition_comments','triplan_business_comment_file','triplan_contact_comment_file','triplan_edition_comment_file'], true)) return [];
@@ -176,6 +177,16 @@ final class Access
         if ($action === 'triplan_edition_team_planning') return ['organisation.editions'];
         // MarketingGate checks the exact right of each operation (settings, send or emergency stop).
         if ($action === 'triplan_marketing_settings') return ['marketing.marketing-settings', 'marketing.campaigns'];
+        // Audiences (#963): reading needs the Audiences or Campagnes page; Audiences checks the « Préparer » right to change one.
+        if ($action === 'triplan_marketing_audiences') return ['marketing.audiences', 'marketing.campaigns'];
+        // WhatsApp templates (#966): reading Meta's templates changes nothing there, so either page may list and synchronise.
+        if ($action === 'triplan_marketing_whatsapp_templates') return ['marketing.whatsapp-templates', 'marketing.campaigns'];
+        // Campaigns (#968): Campaigns checks the prepare, approve and send rights of each operation.
+        if ($action === 'triplan_marketing_campaigns') return ['marketing.campaigns'];
+        // The unified inbox (#977) and its received files; Inbox also keeps WhatsApp to administrators and sales.
+        if (in_array($action, ['triplan_marketing_inbox', 'triplan_marketing_inbox_media'], true)) return ['marketing.inbox'];
+        // The reputation of the sending sub-domains (#972): aggregate counts and public DNS only.
+        if ($action === 'triplan_marketing_email_reputation') return ['marketing.marketing-emails'];
         // The request's own tab (YouVIP or Business); the service also requires edition creation rights.
         if ($action === 'triplan_private_trip_source') return self::recordPermissions(absint($request['lead_id'] ?? 0));
         if (in_array($action,['triplan_wa_group_read','triplan_wa_group_action','triplan_wa_group_organiser'],true)) return self::recordPermissions(absint($request['record_id'] ?? 0));
@@ -187,6 +198,9 @@ final class Access
         if ($action === 'triplan_prestataire_applicability') return ['organisation.prestataires','organisation.destination','organisation.activities']; // The service also checks the requested surface.
         if ($action === 'triplan_navigation_memory' && ($request['scope'] ?? '') !== 'team') return null;
         if ($action === 'crm_trash_catalogue') return [self::objectPermission((string) ($request['kind'] ?? ''), $request)];
+        // « Cycles de vie et workflows » (#664): the page's own operations need its right; JourneyPage also requires an
+        // administrator. The lead panel's manual workflows (manual_*) keep the lead's right below.
+        if ($action === 'triplan_journey' && !str_starts_with((string) ($request['operation'] ?? ''), 'manual_')) return ['configuration.lifecycle-workflows'];
         foreach (self::GROUPS as $permission => $actions) if (in_array($action, explode(' ', $actions), true)) return [$permission];
         if (in_array($action, ['crm_personal_editions', 'crm_profile_request', 'crm_profile_cancel', 'crm_profile_confirm_phone', 'set_user_prefs', 'triplan_navigation_memory', 'get_crm_user_tasks', 'retry_crm_user_task'], true)) return [];
         if (str_starts_with($action, 'data_recovery_')) return ['developer-settings.data-recovery'];
@@ -222,6 +236,10 @@ final class Access
         // Polling is a shared CRM service, not access to the history administration page.
         // The handler still checks role/nonce, and booking projections check each record's module.
         if ($action === 'triplan_record_presence' && ($request['operation'] ?? 'poll') === 'poll') return [];
+        // A message's steps (#962): the record whose « Messages » card is open; the handler checks the message is its own.
+        if ($action === 'triplan_message_events') return self::recordPermissions((int) ($request['record_id'] ?? 0));
+        // Who receives a shared address's messages (#961): the contact's own access; the handler checks the role.
+        if ($action === 'triplan_contact_identity') return self::recordPermissions((int) ($request['contact_id'] ?? 0));
         if ($action === 'triplan_record_presence' || $action === 'triplan_object_history') {
             $id = (int) ($request['object_id'] ?? $request['id'] ?? 0);
             return $id ? self::recordPermissions($id) : ['developer-settings.object-history'];

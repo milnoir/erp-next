@@ -1,7 +1,8 @@
 /* « Marketing › Réglages marketing »: the module's general switch (off by default) and the emergency stop of every
    marketing send (#959, MarketingGate), then, for administrators, the email delivery service (#971, EmailRouting):
-   the site's own server or Amazon SES, with one sender per stream. All over triplan_marketing_settings. The server
-   decides each right and answers with the saved state: nothing shows as changed before it confirms. */
+   the site's own server or Amazon SES, with one sender per stream. The WhatsApp numbers (#1242) and their role come
+   with the first reading. All over triplan_marketing_settings. The server decides each right and answers with the
+   saved state: nothing shows as changed before it confirms. */
 (() => {
   'use strict';
   const ACTION = 'triplan_marketing_settings';
@@ -36,7 +37,8 @@
   const STREAMS = [['transactional', 'Messages automatiques', 'Confirmations, paiements, rappels et évaluations.'], ['marketing', 'Marketing', 'Campagnes et newsletter, depuis un autre sous-domaine.']];
   const FIELDS = [['from_email', 'Adresse d’expédition', 'email'], ['from_name', 'Nom affiché', 'text'], ['reply_to', 'Adresse de réponse', 'email'], ['configuration_set', 'Configuration set SES', 'text']];
   const BLOCKED = {marketing_stopped:'envois marketing désactivés ou arrêtés', marketing_without_ses:'Amazon SES n’est pas configuré',
-    marketing_no_consent:'destinataire sans consentement ou sur la liste de suppression'};
+    marketing_no_consent:'destinataire sans consentement ou sur la liste de suppression',
+    marketing_recipients:'un email marketing va à une seule adresse valide'};
   const VIA = {
     ses:() => 'Test envoyé par Amazon SES à votre adresse.',
     site:() => 'Test envoyé par le serveur actuel du site.',
@@ -51,14 +53,16 @@
     const request = options.request || call;
     const events = new AbortController(), signal = events.signal;
     let state = null, busy = '', error = '', delivery = null, deliveryBusy = '', deliveryError = '', deliveryResult = '', capBusy = false, capError = '';
+    let numbers = null, numbersBusy = '', numbersError = '';
 
     // Two parts: the delivery form is never redrawn by the switch or the stop, so a draft survives them.
     host.innerHTML = '<div class="marketing-settings-page"><div class="marketing-settings" aria-busy="true"><div class="marketing-settings-part" data-part="module">'
       +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>'
       +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></div>'
-      +'<div class="marketing-settings-part" data-part="rules"></div><div class="marketing-settings-part" data-part="delivery"></div></div></div>';
+      +'<div class="marketing-settings-part" data-part="rules"></div><div class="marketing-settings-part" data-part="numbers"></div>'
+      +'<div class="marketing-settings-part" data-part="delivery"></div></div></div>';
     const page = host.querySelector('.marketing-settings'), root = page.querySelector('[data-part="module"]'), deliveryRoot = page.querySelector('[data-part="delivery"]');
-    const rulesRoot = page.querySelector('[data-part="rules"]');
+    const rulesRoot = page.querySelector('[data-part="rules"]'), numbersRoot = page.querySelector('[data-part="numbers"]');
 
     function status() {
       if (state.paused) return '<span class="badge is-danger">'+icon('circle-stop')+'Envois arrêtés</span>';
@@ -123,11 +127,14 @@
       if (button && !button.disabled) void run(button.dataset.marketing);
       if (event.target.closest('[data-delivery-test]:not(:disabled)')) void testDelivery();
       if (event.target.closest('[data-delivery-retry]')) void loadDelivery();
+      const remove = event.target.closest('[data-number-remove]:not(:disabled)');
+      if (remove) void removeNumber(remove.dataset.numberRemove);
     }, {signal});
     // The events address is selected whole, ready to copy into the SNS subscription.
     host.addEventListener('focusin', event => { if (event.target.matches?.('[data-delivery-select]')) event.target.select(); }, {signal});
     host.addEventListener('submit', event => {
       if (event.target.closest('[data-cap-form]')) { event.preventDefault(); void saveCap(); return; }
+      if (event.target.closest('[data-number-form]')) { event.preventDefault(); void addNumber(); return; }
       if (!event.target.closest('[data-delivery-form]')) return;
       event.preventDefault();
       void saveDelivery();
@@ -156,6 +163,59 @@
       try { state = model(await request('weekly_cap', signal, {weekly_cap:value})); notice('Plafond enregistré.'); capBusy = false; renderRules(); }
       catch (failure) { if (failure.name === 'AbortError') return; capBusy = false; capError = failure.message; renderRules(value); }
       rulesRoot.querySelector('[name="weekly_cap"]')?.focus();
+    }
+
+    /* WhatsApp numbers (#1242): the automation number of « Clés API », and the conversation numbers added here. */
+    function renderNumbers(draft = null) {
+      if (!numbers) { numbersRoot.innerHTML = ''; return; }
+      const lock = numbersBusy ? ' disabled' : '', list = Array.isArray(numbers.numbers) ? numbers.numbers : [];
+      const ids = number => [['Numéro', number.number || 'Non lu'], ['ID du numéro', number.id], ['Compte WhatsApp', number.account || 'Inconnu']]
+        .map(([label, value]) => '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('');
+      const rows = list.map(number => '<li class="marketing-number"><div class="marketing-number-head"><strong>'+esc(number.name)+'</strong>'
+        +'<span class="badge'+(number.role === 'automations' ? '' : ' neutral')+'">'+icon(number.role === 'automations' ? 'robot' : 'comments')+esc(number.role_label)+'</span></div>'
+        +'<dl class="marketing-number-ids">'+ids(number)+'</dl>'
+        +(number.source === 'keys' ? '<p class="marketing-settings-meta">Défini dans « Clés API ».</p>'
+          : numbers.can_manage ? '<button type="button" class="button" data-number-remove="'+esc(number.id)+'"'+lock+'>'+icon('link-slash')+'<span>'+(numbersBusy === 'remove:'+number.id ? 'Retrait…' : 'Retirer')+'</span></button>' : '')
+        +'</li>').join('');
+      const unknown = numbers.unknown ? '<p class="marketing-settings-meta">'+icon('triangle-exclamation')+' Numéro inconnu ignoré : '+esc(numbers.unknown.id)+' ('+esc(numbers.unknown.count)
+        +' message'+(Number(numbers.unknown.count) > 1 ? 's ou statuts' : ' ou statut')+'), le dernier le '+esc(numbers.unknown.at)+'.</p>' : '';
+      const value = name => esc(draft?.[name] || '');
+      const form = numbers.can_manage ? '<form class="marketing-number-form" data-number-form novalidate><div class="marketing-delivery-fields">'
+        +'<label class="field">ID du numéro<input name="id" inputmode="numeric" autocomplete="off" spellcheck="false" value="'+value('id')+'"'+lock+'></label>'
+        +'<label class="field">ID du compte WhatsApp<input name="account" inputmode="numeric" autocomplete="off" spellcheck="false" value="'+value('account')+'"'+lock+'></label>'
+        +'<label class="field">Nom<input name="name" maxlength="60" autocomplete="off" placeholder="Chat équipe" value="'+value('name')+'"'+lock+'></label></div>'
+        +'<div class="marketing-delivery-actions"><p class="marketing-settings-meta">Rôle « Conversations ». Meta doit confirmer que le jeton atteint ce numéro.</p>'
+        +'<button type="submit" class="button primary"'+lock+'>'+icon('plus')+'<span>'+(numbersBusy === 'save' ? 'Vérification…' : 'Ajouter le numéro')+'</span></button></div></form>'
+        : '<p class="marketing-settings-meta">Réservé aux administrateurs qui gèrent les réglages marketing.</p>';
+      numbersRoot.innerHTML = '<section class="card marketing-settings-card marketing-numbers" aria-labelledby="marketing-numbers-title"><div class="marketing-settings-text">'
+        +'<h3 id="marketing-numbers-title">Numéros WhatsApp</h3>'
+        +'<p>Évaluations, codes, groupes d’édition et campagnes partent du numéro « Automatisations ». La boîte de réception répond depuis le numéro auquel le client a écrit.</p></div>'
+        +(numbersError ? '<p class="marketing-settings-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(numbersError)+'</span></p>' : '')
+        +(rows ? '<ul class="marketing-numbers-list">'+rows+'</ul>' : '<p class="marketing-settings-meta">Aucun numéro : renseignez le numéro des automatisations dans « Clés API ».</p>')
+        +unknown+form+'</section>';
+    }
+    function numberForm() {
+      const form = numbersRoot.querySelector('[data-number-form]'), value = name => String(form?.elements[name]?.value || '').trim();
+      return {id:value('id'), account:value('account'), name:value('name')};
+    }
+    async function addNumber() {
+      if (numbersBusy || !numbers) return;
+      const draft = numberForm();
+      numbersBusy = 'save'; numbersError = ''; renderNumbers(draft);
+      let saved = false;
+      try { const result = await request('number_save', signal, draft); numbers = result; saved = true; notice(result.message || 'Numéro enregistré.'); }
+      catch (failure) { if (failure.name === 'AbortError') return; numbersError = failure.message; }
+      numbersBusy = ''; renderNumbers(saved ? null : draft);
+      numbersRoot.querySelector(saved ? '[name="id"]' : '[role="alert"]')?.focus?.();
+    }
+    async function removeNumber(id) {
+      if (numbersBusy || !numbers) return;
+      if (!(await confirm({signal, title:'Retirer ce numéro ?', message:'Ses messages seront ignorés et ses conversations ne pourront plus recevoir de réponse. Elles restent lisibles.', confirmLabel:'Retirer'}))) return;
+      if (signal.aborted) return;
+      numbersBusy = 'remove:'+id; numbersError = ''; renderNumbers(numberForm());
+      try { const result = await request('number_remove', signal, {id}); numbers = result; notice(result.message || 'Numéro retiré.'); }
+      catch (failure) { if (failure.name === 'AbortError') return; numbersError = failure.message; }
+      numbersBusy = ''; renderNumbers(numberForm());
     }
 
     /* Email delivery service (#971), administrators only. */
@@ -263,7 +323,7 @@
     }
 
     const ready = (async () => {
-      try { state = model(await request('read', signal)); render(); renderRules(); }
+      try { const data = await request('read', signal); state = model(data); numbers = data.whatsapp_numbers || null; render(); renderRules(); renderNumbers(); }
       catch (failure) { if (failure.name !== 'AbortError') throw failure; return; }
       if (state.canConfigureDelivery) await loadDelivery();
     })();

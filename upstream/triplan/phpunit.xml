@@ -12,6 +12,7 @@
             <file>tests/phpunit/Services/ActivityLeadBookingTest.php</file>
             <file>tests/phpunit/Services/ProductOrderLinesTest.php</file>
             <file>tests/phpunit/Services/DestinationPriceSummaryTest.php</file>
+            <file>tests/phpunit/Services/FaqLibraryTest.php</file>
             <file>tests/phpunit/Website/DestinationPriceDisplayTest.php</file>
             <file>tests/phpunit/Website/DestinationDiscoveryTest.php</file>
             <file>tests/phpunit/Website/PublicContentRefinementsTest.php</file>
@@ -28,6 +29,7 @@
             <file>tests/phpunit/Analytics/LeadOriginTest.php</file>
             <file>tests/phpunit/Analytics/LeadProbableSourceTest.php</file>
             <file>tests/phpunit/Analytics/AttributionCookiesTest.php</file>
+            <file>tests/phpunit/Analytics/LeadLastAdTest.php</file>
             <file>tests/phpunit/Support/CrmMenusTest.php</file>
             <file>tests/phpunit/Support/CrmUsersTest.php</file>
             <file>tests/phpunit/Support/DestinationVisibilityTest.php</file>
@@ -39,6 +41,9 @@
             <file>tests/phpunit/Services/CrmRichContentTest.php</file>
             <file>tests/phpunit/Services/CrmCommentThreadsTest.php</file>
             <file>tests/phpunit/Services/ObjectCommentsTest.php</file>
+            <file>tests/phpunit/Services/RoomMapTest.php</file>
+            <file>tests/phpunit/Services/EditionRoomsTest.php</file>
+            <file>tests/phpunit/Services/EditionPlacementTest.php</file>
             <file>tests/phpunit/Services/CrmBankTransferProofTest.php</file>
             <file>tests/phpunit/Services/EditionTableEditorTest.php</file>
             <file>tests/phpunit/Services/EditionTeamPlanningTest.php</file>
@@ -65,7 +70,6 @@
             <file>tests/phpunit/Support/CrmNextWorkspacePreferencesTest.php</file>
             <file>tests/phpunit/Support/CrmNextTablePreferencesTest.php</file>
             <file>tests/phpunit/Support/CrmNextDashboardsTest.php</file>
-            <file>tests/phpunit/Support/CrmNextDashboardsModuleTest.php</file>
             <file>tests/phpunit/Support/CrmNextEvaluationsTest.php</file>
             <file>tests/phpunit/Support/CrmNextLeadContactTest.php</file>
             <file>tests/phpunit/Support/CrmNextCreationTest.php</file>
@@ -80,6 +84,14 @@
             <file>tests/phpunit/Support/CrmNextUsersTest.php</file>
             <file>tests/phpunit/Support/CrmNextWishlistsTest.php</file>
             <file>tests/phpunit/Support/CrmNextNewsletterTest.php</file>
+            <file>tests/phpunit/Support/CrmNextEmailsTest.php</file>
+            <file>tests/phpunit/Support/CrmNextWebsiteContentTest.php</file>
+            <file>tests/phpunit/Support/CrmNextSeoTest.php</file>
+            <file>tests/phpunit/Support/CrmNextAnalyticsLoadersTest.php</file>
+            <file>tests/phpunit/Support/CrmNextEvaluationFormsTest.php</file>
+            <file>tests/phpunit/Support/CrmNextLifecyclesTest.php</file>
+            <file>tests/phpunit/Support/CrmNextPushSettingsTest.php</file>
+            <file>tests/phpunit/Support/CrmNextApiKeysTest.php</file>
             <file>tests/phpunit/Support/NavigationMemoryTest.php</file>
             <directory>tests/phpunit/Newsletter</directory>
             <file>tests/phpunit/Models/ContactTest.php</file>
@@ -164,7 +176,6 @@
             <exclude>tests/phpunit/Support/CrmNextWorkspacePreferencesTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextTablePreferencesTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextDashboardsTest.php</exclude>
-            <exclude>tests/phpunit/Support/CrmNextDashboardsModuleTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextEvaluationsTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextLeadContactTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextCreationTest.php</exclude>
@@ -173,6 +184,14 @@
             <exclude>tests/phpunit/Support/CrmNextDriveTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextWishlistsTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextNewsletterTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextEmailsTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextWebsiteContentTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextSeoTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextAnalyticsLoadersTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextEvaluationFormsTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextLifecyclesTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextPushSettingsTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextApiKeysTest.php</exclude>
             <exclude>tests/phpunit/Services/PrivateTripsTest.php</exclude>
             <exclude>tests/phpunit/Support/ContactClientStatsTest.php</exclude>
             <exclude>tests/phpunit/Services/AssignmentsTest.php</exclude>
@@ -194,6 +213,9 @@
             <exclude>tests/phpunit/Support/CrmUsersTest.php</exclude>
             <exclude>tests/phpunit/Services/PhoneVerificationTest.php</exclude>
             <exclude>tests/phpunit/Services/CrmPasswordTest.php</exclude>
+            <exclude>tests/phpunit/Services/RoomMapTest.php</exclude>
+            <exclude>tests/phpunit/Services/EditionRoomsTest.php</exclude>
+            <exclude>tests/phpunit/Services/EditionPlacementTest.php</exclude>
             <exclude>tests/phpunit/Services/FieldTeamDirectoryTest.php</exclude>
             <exclude>tests/phpunit/Services/PrestataireApplicabilityTest.php</exclude>
             <exclude>tests/phpunit/Services/PrestatairePricingTest.php</exclude>

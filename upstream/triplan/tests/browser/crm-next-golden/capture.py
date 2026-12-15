@@ -76,6 +76,18 @@ TOP = "document.querySelector('#record-scroll')?.scrollTo(0, 0)"
 # A real key press targets the focused element (or body), never the document itself.
 ESCAPE = "(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))"
 LEADS = '/CRM/leads/?tab=groupTrip'
+# A loading skeleton drawn over a region, as while its data loads (ui.js); the next one on the same region replaces it.
+SKELETON = "window.CrmNextSkeleton.show(document.querySelector({!r}),{!r})".format
+# A creation form opened over the page (create-wizards.js), once its metadata has loaded; the next one replaces it.
+CREATE = ("await window.CrmCreate.close(); void window.CrmCreate.open({!r},{{defaults:{}}})").format
+CREATED = ("document.querySelector('.next-create-dialog')?.open && !document.querySelector('.next-create-loading')"
+           " && !!document.querySelector('.next-create-body').children.length")
+CREATE_FORMS = (('lead', {}), ('lead-multi', {'mode': 'multi'}), ('contact', {}), ('driver', {'driver_provider_id': 7}),
+                ('edition', {}), ('edition-multi', {'mode': 'multi'}), ('edition-youvip', {'kind': 'youvip'}),
+                ('edition-request', {'kind': 'business', 'lead': 1001}), ('destination', {}), ('activity', {}),
+                ('activity-duplicate', {'duplicate_source': 3001, 'source_title': 'Atlas'}), ('provider', {}))
+RECORD_SHAPES = ('workspace', 'contactWorkspace', 'editionWorkspace', 'destinationWorkspace', 'activityWorkspace', 'providerWorkspace',
+                 'evaluationWorkspace')
 
 # Each entry: name, path, viewport, theme, steps. The page is captured once loaded
 # (as <name>) unless steps start with ('nocapture',); later captures are <name>--<suffix>.
@@ -171,12 +183,28 @@ SCENARIOS = [
     ('mobile-dashboard', '/CRM/dashboard', 'mobile', 'light', []),
     ('dark-lead-record', LEADS + '&lead_id=1001', 'desktop', 'dark', []),
     ('dark-editions', '/CRM/editions?edition_id=3001', 'desktop', 'dark', []),
+    ('dark-calendar', '/CRM/calendar', 'desktop', 'dark', []),
+    # Loading states (#1187 part 5): each record kind's skeleton over an open record, then the list skeletons.
+    ('loading-records', LEADS + '&lead_id=1001', 'desktop', 'light', [('nocapture',)] + [
+        step for shape in RECORD_SHAPES for step in (js(SKELETON('#record-content', shape)), capture(shape))
+    ] + [js(SKELETON('#lead-list', 'list')), capture('list')]),
+    ('loading-editions', '/CRM/editions', 'desktop', 'light', [
+        ('nocapture',),
+        js(SKELETON('.edition-data-block', 'editionTable')), capture('table'),
+        js(SKELETON('.edition-data-block', 'editionList')), capture('list'),
+    ]),
+    # Creation forms (#1187 part 5): every kind and variant the « Créer » dialog offers, then a contact created from a lead.
+    ('create-forms', LEADS, 'desktop', 'light', [('nocapture',)] + [
+        step for name, defaults in CREATE_FORMS
+        for step in (js(CREATE(name.split('-')[0] if name != 'driver' else 'contact', json.dumps(defaults))), until(CREATED), capture(name))
+    ] + [js(CREATE('lead', '{}')), until(CREATED), js(CLICK('.next-create-person > .text-button')), until(CREATED + " && document.querySelector('#next-create-title').textContent.includes('contact')"),
+         capture('child-contact'), js('await window.CrmCreate.close()'), until(CREATED), capture('back-to-lead'), js('await window.CrmCreate.close()')]),
 ]
 
 
 # Scenarios that use only the generic modules (tasks, users and roles, personal pages, calendar, contacts, menus, dashboards):
 # another CRM Next application records them with --generic (#1096).
-GENERIC_SCENARIOS = ('tasks', 'task-record', 'users', 'user-record', 'roles', 'role-record', 'profile', 'calendar', 'agenda', 'contacts-module', 'menu-builder',
+GENERIC_SCENARIOS = ('tasks', 'task-record', 'users', 'user-record', 'roles', 'role-record', 'profile', 'calendar', 'dark-calendar', 'agenda', 'contacts-module', 'menu-builder',
                      'dashboard')
 # Generic module pages an application with its own replaces: recorded only with --generic.
 GENERIC_ONLY = ('contacts-module',)
@@ -320,15 +348,9 @@ def source(root):
             return subprocess.run(['git', '-C', str(root), *args], capture_output=True, text=True).stdout.strip()
         except OSError:  # No Git: an assembled application tree (#1096).
             return ''
-    bundle = root / 'assets/crm-next'
-    for index, option in enumerate(harness.SERVER_ARGS):
-        if option.startswith('--bundle'):
-            bundle = Path(option.split('=', 1)[1] if '=' in option else harness.SERVER_ARGS[index + 1])
-    manifest = bundle / 'bundle-manifest.json'
     # The last commit that changed what the preview runs: stable when a branch is rebased or squashed.
     return {'commit': git('log', '-1', '--format=%H', '--', 'assets/crm-next', 'scripts'),
-            'localChanges': bool(git('status', '--porcelain', '--', 'assets/crm-next', 'scripts')),
-            'assetVersion': json.loads(manifest.read_text(encoding='utf-8')).get('assetVersion') if manifest.is_file() else None}
+            'localChanges': bool(git('status', '--porcelain', '--', 'assets/crm-next', 'scripts'))}
 
 
 def record(selected, out, root, merge=False):

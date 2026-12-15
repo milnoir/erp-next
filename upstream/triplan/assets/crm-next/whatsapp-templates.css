@@ -1,0 +1,192 @@
+/* « Marketing › Modèles WhatsApp » (#966, whatsapp-templates-page.js): the shared collection table, the status dropdown,
+   Meta's connection line, the message preview and (part 2) the editor beside its live preview; (#967) carousels;
+   (#969) the month's costs above the table and the « Coûts » dialog. */
+#whatsapp-templates-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
+.wa-templates-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.wa-templates-pipeline { display:flex; align-items:center; min-width:0; }
+.wa-templates-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
+@media(min-width:768px) { .wa-templates-pipeline .crm-pipe-field { flex:0 0 auto; } }
+.wa-templates-sync { white-space:nowrap; }
+.wa-templates-sync i { margin-right:6px; }
+.wa-templates-sync[aria-busy] i { animation:wa-templates-spin 900ms linear infinite; }
+@keyframes wa-templates-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .wa-templates-sync[aria-busy] i { animation:none; } }
+/* Meta's answer to the last check and the date of the list. */
+.wa-templates-connection { display:flex; align-items:flex-start; gap:8px; margin:0; color:var(--muted); font-size:12px; line-height:1.45; }
+.wa-templates-connection i { margin-top:2px; }
+.wa-templates-connection.is-warning,.wa-templates-connection.is-danger { padding:8px 12px; border:1px solid; border-radius:var(--control-radius); font-weight:600; }
+.wa-templates-connection.is-warning { border-color:var(--warning-border); background:var(--warning-surface); color:var(--warning); }
+.wa-templates-connection.is-danger { border-color:var(--danger-border); background:var(--danger-surface); color:var(--danger); }
+.wa-templates-data-block { position:relative; min-height:0; }
+.wa-templates-simulated { display:flex; align-items:flex-start; gap:8px; margin:0; padding:8px 12px; border:1px dashed var(--border); border-radius:var(--control-radius); color:var(--muted); font-size:12px; line-height:1.45; }
+.wa-templates-simulated i { margin-top:2px; color:var(--accent-ink); }
+.wa-templates-new { white-space:nowrap; }
+.wa-templates-new i { margin-right:6px; }
+.wa-templates-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
+.wa-templates-load-error > span { flex:1; }
+/* Columns open at the table's 170 px: names, statuses and messages wrap rather than clip. */
+td.wa-template-wrap-cell,td.wa-template-body-cell { white-space:normal; }
+td.wa-template-body-cell { min-width:220px; }
+.wa-template-name { overflow-wrap:anywhere; font-weight:600; }
+.wa-template-body { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; white-space:pre-line; overflow-wrap:anywhere; }
+.wa-template-state { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; }
+.wa-template-status { display:inline-flex; align-items:center; min-height:22px; padding:0 8px; border-radius:999px; background:var(--field); color:var(--muted); font-size:12px; font-weight:600; white-space:nowrap; }
+.wa-template-status.is-approved { background:color-mix(in srgb,var(--success) 12%,transparent); color:var(--success); }
+.wa-template-status.is-pending { background:var(--warning-surface); color:var(--warning); }
+.wa-template-status.is-rejected { background:var(--danger-surface); color:var(--danger); }
+.wa-template-reason { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.wa-template-quality { font-weight:600; }
+.wa-template-quality.is-high { color:var(--success); }
+.wa-template-quality.is-medium { color:var(--warning); }
+.wa-template-quality.is-low { color:var(--danger); }
+.wa-template-quality.is-unknown,.wa-template-quality.is-none,.wa-template-muted { color:var(--muted); font-weight:400; }
+.wa-template-crm { display:inline-flex; align-items:baseline; gap:6px; color:var(--text); overflow-wrap:anywhere; }
+.wa-template-crm i { color:var(--success); }
+td.wa-template-action-cell { width:56px; }
+/* Narrow panes: one card per template. */
+.wa-templates-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
+.wa-templates-list::-webkit-scrollbar { display:none; }
+.wa-templates-list-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px; border-bottom:1px solid var(--border); }
+.wa-templates-list-row:last-child { border-bottom:0; }
+.wa-templates-list-row:hover { background:var(--field); }
+.wa-templates-list-main { display:flex; flex-direction:column; gap:6px; min-width:0; font-size:12px; }
+.wa-templates-list-main > strong { font-size:13px; }
+.wa-templates-list-meta { color:var(--muted); overflow-wrap:anywhere; }
+/* The preview: the message as the person receives it. */
+.wa-template-facts { margin-bottom:14px; }
+.wa-template-preview { display:flex; flex-direction:column; gap:4px; max-width:360px; padding:14px; border-radius:var(--radius); background:color-mix(in srgb,var(--success) 8%,var(--field)); }
+.wa-bubble { display:flex; flex-direction:column; gap:6px; padding:10px 12px; border-radius:10px 10px 10px 2px; background:var(--surface); box-shadow:0 1px 1px rgb(0 0 0 / 8%); font-size:13px; line-height:1.45; }
+.wa-bubble-header { font-size:13px; }
+.wa-bubble-media { display:flex; align-items:center; justify-content:center; gap:8px; min-height:72px; border-radius:6px; background:var(--field); color:var(--muted); font-size:12px; }
+.wa-bubble-body { margin:0; white-space:pre-line; overflow-wrap:anywhere; }
+.wa-bubble-note,.wa-bubble-footer { margin:0; color:var(--muted); font-size:12px; }
+.wa-bubble-buttons { display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none; }
+.wa-bubble-buttons li { display:flex; flex-direction:column; align-items:center; gap:1px; padding:8px; border-radius:8px; background:var(--surface); color:var(--accent-ink); font-size:13px; font-weight:600; text-align:center; }
+.wa-bubble-buttons small { color:var(--muted); font-size:11px; font-weight:400; overflow-wrap:anywhere; }
+.wa-bubble-image { display:block; width:100%; max-height:180px; border-radius:6px; object-fit:cover; }
+.wa-bubble-body code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
+/* A carousel's cards after the message, scrolled sideways as WhatsApp does. */
+.wa-carousel { display:flex; gap:8px; margin-top:4px; padding-bottom:4px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:thin; }
+.wa-carousel-card { display:flex; flex:0 0 78%; flex-direction:column; gap:6px; min-width:0; padding:8px; border-radius:10px; background:var(--surface); box-shadow:0 1px 1px rgb(0 0 0 / 8%); font-size:13px; line-height:1.45; scroll-snap-align:start; }
+.wa-carousel-card .wa-bubble-media { min-height:96px; }
+.wa-carousel-card .wa-bubble-image { height:120px; }
+.wa-carousel-card .wa-bubble-buttons { gap:0; margin-top:auto; }
+.wa-carousel-card .wa-bubble-buttons li { padding:7px 4px 1px; border-top:1px solid var(--border); border-radius:0; }
+/* The preview's management: Meta's limits, then the actions. */
+.wa-template-manage-notes { display:flex; flex-direction:column; gap:4px; margin:14px 0 0; padding:0; list-style:none; color:var(--muted); font-size:12px; line-height:1.45; }
+.wa-template-manage { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+.wa-template-manage .button i { margin-right:6px; }
+.wa-template-manage .button.is-danger { border-color:var(--danger-border); background:var(--danger-surface); color:var(--danger); }
+.wa-template-manage .button.is-danger:hover:not(:disabled) { border-color:var(--danger); }
+/* The editor: the form, and beside it the message as WhatsApp shows it. */
+#modal.wa-template-editor-dialog { width:min(1040px,calc(100vw - 24px)); }
+.wa-editor-grid { display:grid; gap:18px; }
+.wa-editor-fields { display:flex; flex-direction:column; gap:14px; min-width:0; }
+.wa-editor-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+.wa-editor-note { display:flex; align-items:flex-start; gap:8px; margin:0; padding:8px 12px; border-radius:var(--control-radius); background:var(--field); color:var(--text); font-size:12px; line-height:1.45; }
+.wa-editor-note i { margin-top:2px; color:var(--accent-ink); }
+.wa-editor-section { display:flex; flex-direction:column; gap:12px; min-width:0; margin:0; padding:12px 14px 14px; border:1px solid var(--border); border-radius:var(--radius); }
+.wa-editor-section legend { padding:0 4px; color:var(--text); font-size:13px; font-weight:600; }
+.wa-template-editor .field > small,.wa-template-editor .field label small,.wa-template-editor .field > span small,.wa-editor-help,.wa-editor-insert small { margin:0; color:var(--muted); font-size:11.5px; font-weight:400; line-height:1.4; }
+/* Not the radios PrototypeControls puts in the enhanced dropdowns: they keep the shared 15px dot (#1246). */
+.wa-template-editor .field input:not([type="checkbox"]):not([type="radio"]),.wa-template-editor .field textarea { width:100%; min-width:0; }
+.wa-template-editor .field input[readonly] { background:var(--surface); color:var(--muted); }
+.wa-template-editor textarea { min-height:132px; resize:vertical; }
+.wa-editor-insert { display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; margin-top:6px; }
+.wa-editor-insert select { width:auto; max-width:100%; }
+.wa-editor-subhead { display:flex; align-items:baseline; gap:6px; color:var(--text); font-size:12px; font-weight:600; }
+.wa-editor-subhead small { color:var(--muted); font-size:11.5px; font-weight:400; }
+.wa-editor-buttons,[data-wa-editor-buttons],[data-wa-editor-variable-rows] { display:flex; flex-direction:column; gap:8px; }
+.wa-editor-buttons > .button { align-self:flex-start; }
+.wa-editor-buttons > .button i { margin-right:6px; }
+.wa-editor-button,.wa-editor-variable { gap:8px 10px; padding:10px; border-radius:var(--control-radius); background:var(--field); }
+/* Fields wrap two or three to a line; the remove button closes the last one. */
+.wa-editor-button { display:flex; flex-wrap:wrap; align-items:flex-start; }
+.wa-editor-button > .field,.wa-editor-button > .wa-editor-help { flex:1 1 150px; min-width:0; }
+.wa-editor-button > .wa-editor-help { align-self:center; }
+.wa-editor-button > .icon-button { flex:0 0 auto; margin-top:19px; }
+.wa-editor-variable { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); align-items:start; }
+.wa-editor-variable-name { grid-column:1 / -1; color:var(--text); font-size:12px; font-weight:600; }
+.wa-editor-variable-name small { color:var(--muted); font-weight:400; }
+.wa-editor-check { display:flex; align-items:center; gap:8px; color:var(--text); font-size:13px; }
+.wa-editor-group { display:flex; flex-direction:column; gap:12px; min-width:0; }
+/* One block per card: its media sample, then Meta's examples for its text and links. */
+.wa-editor-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:8px; }
+.wa-editor-card,.wa-editor-card-examples { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.wa-editor-card { padding:10px; border-radius:var(--control-radius); background:var(--field); }
+.wa-editor-card-examples:empty { display:none; }
+.wa-editor-card-name { color:var(--text); font-size:12px; font-weight:600; }
+.wa-template-form-error { margin:0; color:var(--danger); font-size:12px; }
+.wa-template-form-error:empty { display:none; }
+.wa-editor-preview { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.wa-editor-preview .wa-template-preview { max-width:none; min-height:160px; }
+.wa-template-editor > .dialog-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+/* From tablets, the preview stays beside the form while it scrolls. */
+@media(min-width:768px) {
+  .wa-editor-grid { grid-template-columns:minmax(0,1fr) 260px; }
+  .wa-editor-preview { position:sticky; top:0; align-self:start; }
+}
+@media(min-width:1100px) { .wa-editor-grid { grid-template-columns:minmax(0,1fr) 300px; } }
+@media(max-width:767px) {
+  .wa-templates-header .pane-expand { display:none; }
+  .wa-templates-sync,.wa-templates-new,.wa-templates-list-row .icon-button { min-height:44px; min-width:44px; }
+  .wa-template-manage .button,.wa-template-editor > .dialog-actions .button { flex:1 1 0; min-height:44px; }
+  .wa-editor-button > .icon-button { width:44px; height:44px; }
+}
+@container list-pane (max-width:619px) { .wa-templates-header .pane-expand span,.wa-templates-sync span,.wa-templates-new span { display:none; } .wa-templates-sync i,.wa-templates-new i { margin-right:0; } .wa-templates-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:140px; } }
+/* #969: the month's estimated cost and free service messages, then « Coûts ». */
+.wa-templates-health { display:flex; align-items:center; gap:6px 16px; flex-wrap:wrap; font-size:12px; line-height:1.45; }
+.wa-templates-health-facts { display:flex; flex-wrap:wrap; gap:4px 16px; margin:0; }
+.wa-templates-health-facts > div { display:flex; align-items:baseline; gap:6px; }
+.wa-templates-health-facts dt { color:var(--muted); }
+.wa-templates-health-facts dd { margin:0; font-weight:600; font-variant-numeric:tabular-nums; }
+.wa-templates-health-facts .is-over dd,.wa-templates-health-note { color:var(--warning); }
+.wa-templates-health-note { display:inline-flex; align-items:baseline; gap:6px; font-weight:600; }
+.wa-templates-health-facts dd .wa-template-quality { font-weight:600; }
+.wa-templates-stopped { margin-left:auto; border-color:var(--warning-border); background:var(--warning-surface); color:var(--warning); white-space:nowrap; }
+.wa-templates-stopped + .wa-templates-costs { margin-left:0; }
+.wa-templates-costs { margin-left:auto; white-space:nowrap; }
+:is(.wa-templates-costs,.wa-templates-stopped) i { margin-right:6px; }
+/* Part 2: the drops of the last 7 days, under the line. */
+.wa-templates-alerts { display:flex; flex:1 0 100%; flex-direction:column; gap:4px; margin:0; padding:8px 12px; border:1px solid var(--warning-border); border-radius:var(--control-radius); background:var(--warning-surface); color:var(--warning); list-style:none; font-weight:600; }
+.wa-templates-alerts li { display:flex; align-items:flex-start; gap:8px; }
+.wa-templates-alerts i { margin-top:2px; }
+.wa-templates-alerts small { color:var(--muted); font-weight:400; white-space:nowrap; }
+#modal.wa-costs-dialog { width:min(880px,calc(100vw - 24px)); }
+.wa-costs { display:flex; flex-direction:column; gap:16px; min-width:0; transition:opacity 180ms ease-out; }
+.wa-costs[aria-busy="true"] { opacity:.6; pointer-events:none; }
+.wa-costs-top { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+.wa-costs-month { max-width:240px; margin:0; }
+.wa-costs-number { max-width:320px; margin:0; }
+.wa-costs-section { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.wa-costs-section > h3 { margin:0; font-size:13px; }
+.wa-costs-note { margin:0; color:var(--muted); font-size:12px; line-height:1.45; }
+.wa-costs-note.is-warning { color:var(--warning); font-weight:600; }
+.wa-costs-scroll { position:relative; min-width:0; overflow-x:auto; scrollbar-width:thin; border:1px solid var(--border); border-radius:var(--radius-sm,8px); }
+.wa-costs-scroll:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.wa-costs-scroll table { width:100%; border-collapse:collapse; font-size:var(--type-ui); font-variant-numeric:tabular-nums; }
+.wa-costs-scroll :is(th,td) { padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }
+.wa-costs-scroll thead th { background:var(--surface); color:var(--muted); font-size:11px; font-weight:600; }
+.wa-costs-scroll tbody th { font-weight:600; }
+.wa-costs-scroll tbody tr:last-child > * { border-bottom:0; }
+.wa-costs-scroll .is-number { text-align:right; }
+.wa-costs-scroll small { color:var(--muted); font-size:11px; font-weight:400; }
+.wa-costs-scroll input { width:88px; min-height:32px; text-align:right; }
+.wa-costs-rates-form { display:flex; flex-direction:column; gap:10px; }
+.wa-costs-rates-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:10px; }
+.wa-costs-rates-row .field { margin:0; }
+.wa-costs-actions { display:flex; justify-content:flex-end; gap:8px; }
+.wa-costs-actions .button i { margin-right:6px; }
+@media(prefers-reduced-motion:reduce) { .wa-costs { transition:none; } }
+@media(max-width:767px) {
+  :is(.wa-templates-costs,.wa-templates-stopped) { min-height:44px; }
+  :is(.wa-costs-month,.wa-costs-number) { max-width:none; }
+  .wa-costs-actions .button { flex:1 1 0; min-height:44px; }
+  .wa-costs-scroll input { min-height:44px; }
+}
+
+/* #1242: one WhatsApp account at a time when the numbers belong to several. */
+.wa-templates-account { display:flex; min-width:0; max-width:260px; margin:0; }
+.wa-templates-account[hidden] { display:none; }
+.wa-templates-account select { width:100%; min-width:0; text-overflow:ellipsis; }
+@media(max-width:767px) { .wa-templates-account { max-width:none; flex:1 1 100%; } .wa-templates-account select { min-height:44px; } }

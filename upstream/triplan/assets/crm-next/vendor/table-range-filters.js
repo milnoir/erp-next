@@ -82,13 +82,11 @@
       decorate();
       status.textContent = t("Chargement des dates avec des leads…");
       try {
-        const response = await fetch(new URL("/wp-admin/admin-ajax.php", root.location.origin), {
-          method: "POST", body, signal: controller.signal,
-        });
-        const result = await response.json();
-        if (!response.ok || !result.success) throw new Error("calendar unavailable");
+        // Through the shared transport (#1187), with the table's own payload and nonce; any failure but a cancel says
+        // « Dates indisponibles ».
+        const data = await root.CrmNextTransport.read(body.get("action"), body, controller.signal, "POST", {nonce: body.get("nonce") || undefined, object: true});
         if (current !== generation || !picker) return;
-        counts = result.data.dates || {};
+        counts = data.dates || {};
         status.textContent = Object.keys(counts).length
           ? t("Dates soulignées : leads correspondant aux filtres actuels.")
           : t("Aucun lead sur ces dates avec les filtres actuels.");
@@ -129,7 +127,7 @@
         parentEl: "#" + wrapper.id, startDate: bounds.start ? root.moment(bounds.start) : root.moment(),
         endDate: bounds.end ? root.moment(bounds.end) : (bounds.start ? root.moment(bounds.start) : root.moment()),
         autoUpdateInput: false, autoApply: true, alwaysShowCalendars: true,
-        ranges: root.TriplanDateRangePresets.ranges(root.moment), locale,
+        ranges: root.CrmNextDateRangePresets.ranges(root.moment), locale,
       });
       picker = $(input).data("daterangepicker");
       picker.container.addClass("crm-table-date-picker").attr("role", "dialog").attr("aria-label", t("Choisir une période"));
@@ -251,5 +249,5 @@
     });
   }
 
-  root.TriplanTableRangeFilters = { dateControl, timeControl, migrateColumnPrefs };
+  root.CrmNextTableRangeFilters = { dateControl, timeControl, migrateColumnPrefs };
 })(window);

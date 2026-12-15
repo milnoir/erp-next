@@ -132,5 +132,11 @@ CrmNextI18n.add('en', {
   "Aller aux utilisateurs": "Go to users",
   "Utilisateurs indisponibles": "Users unavailable",
   "Agrandir la liste": "Enlarge the list",
-  "Ouvrir": "Open"
+  "Ouvrir": "Open",
+  "Supprimer": "Delete",
+  "Indicatif": "Dialling code",
+  "Téléphone": "Phone",
+  "Prénom": "First name",
+  "Nom": "Last name",
+  "Type": "Type"
 });

@@ -81,6 +81,12 @@
     "assets/fontawesome-LICENSE.txt"
   ],
   "modules": {
+    "legacy-names": {
+      "files": [
+        "legacy-names.js"
+      ],
+      "uses": []
+    },
     "rich-editor": {
       "files": [
         "vendor/rich-editor.js",
@@ -93,7 +99,8 @@
         "assets/tinymce/"
       ],
       "uses": [
-        "media"
+        "media",
+        "legacy-names"
       ]
     },
     "media": {
@@ -104,7 +111,9 @@
         "media-crop.css",
         "i18n/en/media.js"
       ],
-      "uses": []
+      "uses": [
+        "legacy-names"
+      ]
     },
     "comments": {
       "files": [
@@ -113,7 +122,8 @@
         "i18n/en/comments.js"
       ],
       "uses": [
-        "rich-editor"
+        "rich-editor",
+        "legacy-names"
       ]
     },
     "tasks": {
@@ -136,7 +146,8 @@
       ],
       "uses": [
         "comments",
-        "rich-editor"
+        "rich-editor",
+        "legacy-names"
       ]
     },
     "users": {
@@ -151,7 +162,9 @@
         "profile-avatar.js",
         "i18n/en/users.js"
       ],
-      "uses": []
+      "uses": [
+        "legacy-names"
+      ]
     },
     "menus": {
       "files": [
@@ -161,7 +174,9 @@
         "menu-editor.css",
         "i18n/en/menus.js"
       ],
-      "uses": []
+      "uses": [
+        "legacy-names"
+      ]
     },
     "personal-pages": {
       "files": [
@@ -171,7 +186,8 @@
         "i18n/en/personal-pages.js"
       ],
       "uses": [
-        "users"
+        "users",
+        "legacy-names"
       ]
     },
     "dashboards": {
@@ -188,7 +204,9 @@
         "vendor/chartjs.min.js",
         "i18n/en/dashboards.js"
       ],
-      "uses": []
+      "uses": [
+        "legacy-names"
+      ]
     },
     "calendar": {
       "files": [
@@ -198,7 +216,9 @@
         "calendar-page.css",
         "i18n/en/calendar.js"
       ],
-      "uses": []
+      "uses": [
+        "legacy-names"
+      ]
     },
     "contacts": {
       "files": [
@@ -211,7 +231,9 @@
         "contacts.css",
         "i18n/en/contacts.js"
       ],
-      "uses": []
+      "uses": [
+        "legacy-names"
+      ]
     },
     "holidays-morocco": {
       "files": [
@@ -241,7 +263,7 @@
       "table-reorder.js": 1,
       "responsive-workspace.js": 51,
       "workspace-preferences.js": 0,
-      "ui.js": 30,
+      "ui.js": 0,
       "records.js": 0,
       "record-actions.js": 7,
       "controls.js": 21,
@@ -251,12 +273,12 @@
       "device-preview.js": 0,
       "row-context-menu.js": 42,
       "collection-table.js": 17,
-      "record-editor.js": 98,
-      "create-wizards.js": 124,
+      "record-editor.js": 0,
+      "create-wizards.js": 0,
       "workspace-actions.js": 29,
       "workspace-host.js": 0,
       "shell.html": 0,
-      "styles.css": 325,
+      "styles.css": 214,
       "controls-extra.css": 0,
       "actions.css": 0,
       "responsive-workspace.css": 32,
@@ -269,20 +291,40 @@
       "vendor/segments.js": 0,
       "vendor/confirmations.js": 0,
       "vendor/confirmations.css": 1,
-      "vendor/reservation-dropdown.js": 44,
+      "vendor/reservation-dropdown.js": 40,
       "vendor/pipeline-dropdown.js": 0,
       "vendor/pipeline-dropdown.css": 8,
       "vendor/contact-phone.js": 0,
-      "vendor/table-core.js": 311,
-      "vendor/table-chrome.js": 14,
+      "vendor/table-core.js": 116,
+      "vendor/table-chrome.js": 7,
       "vendor/table-chrome.css": 57,
       "vendor/table-framework.js": 25,
-      "vendor/export.js": 2,
+      "vendor/export.js": 0,
       "vendor/export-formats.js": 1,
       "vendor/export-worker.js": 0,
       "vendor/date-range-presets.js": 0,
       "vendor/table-range-filters.js": 9,
       "holidays.js": 10
     }
+  },
+  "legacyNames": {
+    "description": "Ratchet (#1187): earlier global names (Triplan*, Prototype*) still inside each core script. A count may only go down; remove the entry when it reaches 0. A core script not listed may name none, so an empty list refuses any earlier name in the core. Core files use the neutral CrmNext* names; the compatibility module named in `module` keeps the earlier names for Triplan's code and the modules that list it in their uses.",
+    "pattern": "\\b(?:Triplan|Prototype)[A-Z]\\w*",
+    "module": "legacy-names",
+    "counts": {}
+  },
+  "ownRequests": {
+    "description": "Ratchet (#1187): requests a core or module script still sends itself instead of CrmNextTransport.read(). A count may only go down; lower it here when it does. A script not listed may send none. ignore lists the transport itself and third-party libraries.",
+    "pattern": "\\bfetch\\s*\\(|(?:\\$|jQuery)\\.(?:ajax|post|get|getJSON)\\s*\\(|new XMLHttpRequest\\b|\\bsendBeacon\\s*\\(",
+    "ignore": [
+      "transport.js",
+      "vendor/jquery.js",
+      "vendor/datatables.js",
+      "vendor/moment.js",
+      "vendor/daterangepicker.js",
+      "vendor/table-export/",
+      "assets/"
+    ],
+    "counts": {}
   }
 }

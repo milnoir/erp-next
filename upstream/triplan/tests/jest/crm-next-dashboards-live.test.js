@@ -151,6 +151,15 @@ test('one failed block has a scoped retry and does not prevent other blocks rend
   const actual=D.block.getMockImplementation();D.block.mockImplementation(async(...args)=>{if(args[1]==='leads_trend')throw Error('Analytique indisponible');return actual(...args);});await activate();
   expect(root.querySelector('[data-dashboard-block=leads_trend] [role=alert]').textContent).toContain('Analytique indisponible');expect(root.querySelector('[data-dashboard-block=leads_loyalty_rate] .dashboard-metric')).not.toBeNull();D.block.mockImplementation(actual);click('[data-dashboard-retry=leads_trend]');await tick();expect(root.querySelector('[data-dashboard-block=leads_trend] .dashboard-chart')).not.toBeNull();
 });
+test('a block linked to a page shows « Détails » only when the account may open that page (#651)',async()=>{
+  definitionRows[2].link={page:'dashboard-marketing-costs',label:'Détails',title:'Détails des coûts publicitaires'};
+  await activate('marketing');expect(root.querySelector('[data-dashboard-block=leads_trend] .dashboard-block-link')).toBeNull();
+  expect(root.querySelector('[data-dashboard-block=leads_loyalty_rate] .dashboard-block-link')).toBeNull();
+  window.PrototypeDashboards.deactivate();window.TriplanNextConfig.allowedPages=[...window.TriplanNextConfig.allowedPages,'dashboard-marketing-costs'];await activate('marketing');
+  const link=root.querySelector('[data-dashboard-block=leads_loyalty_rate] .dashboard-block-link');
+  expect(link.getAttribute('href')).toBe('/CRM/dashboard-marketing-costs');expect(link.getAttribute('aria-label')).toBe('Détails des coûts publicitaires');expect(link.textContent.trim()).toBe('Détails');
+  expect(link.closest('.dashboard-block-tools')).not.toBeNull();expect(root.querySelectorAll('.dashboard-block-link')).toHaveLength(1);
+});
 test('the dashboards navigation and page label come from the configured pages the account may open (#1095)',async()=>{
   await activate('sales');expect([...root.querySelectorAll('[data-dashboard-route]')].map(button=>[button.dataset.dashboardRoute,button.textContent.trim()])).toEqual([['overview','Vue d’ensemble'],['lead','Leads'],['sales','Ventes'],['marketing','Marketing']]);expect(root.getAttribute('aria-label')).toBe('Ventes');
   window.PrototypeDashboards.deactivate();window.TriplanNextConfig.dashboards.pages=[{key:'stock',page:'dashboard-stock',label:'Stock'},{key:'lead',page:'dashboard-lead',label:'Leads'}];window.TriplanNextConfig.allowedPages=['dashboard-stock'];
@@ -178,4 +187,27 @@ test('upcoming fill: Voir plus opens every edition in the scrolling list; an opt
   document.querySelectorAll('dialog').forEach(node=>node.remove());click('[data-dashboard-filter=ov_upcoming_fill]');form=document.querySelector('.dashboard-filter-form');form.querySelector('[data-dashboard-range-clear]').click();
   expect(form.querySelector('[name=range]').value).toBe('');form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();
   expect(D.save.mock.calls.at(-1)[1].filters.ov_upcoming_fill).toEqual({start:'',end:'',destinations:[]});expect(titles()).toEqual(['Édition 1','Édition 2']);
+});
+test('an application renderer draws its own block kind, binds each paint and releases on repaint and page close (#1238)',async()=>{
+  const released=jest.fn(),html=jest.fn((data,helpers)=>`<table><caption>${helpers.esc(helpers.title)}</caption><tbody>${data.rows.map(row=>`<tr><td>${helpers.esc(row.name)}</td><td>${helpers.number(row.cpl)}</td></tr>`).join('')}</tbody></table><button type="button" aria-expanded="false">Même destination</button>`);
+  const bind=jest.fn((content,{id})=>{const button=content.querySelector('button'),toggle=()=>button.setAttribute('aria-expanded','true');button.addEventListener('click',toggle);return()=>{button.removeEventListener('click',toggle);released(id);};});
+  window.CrmNextHooks.provide('dashboardRenderers',{campaigns:{html,bind}});
+  try{
+    let rows=[{name:'<Hiver>',cpl:12.5}];definitionRows.push(definition('mkt_campaigns','campaigns',['range'],{start:'2026-11-01',end:'2026-11-23'}));
+    const base=D.block.getMockImplementation();D.block.mockImplementation(async(page,id)=>id==='mkt_campaigns'?{kind:'campaigns',metrics:[],groups:[],notices:[],rows:copy(rows)}:base(page,id));
+    await activate('marketing');const card=root.querySelector('[data-dashboard-block=mkt_campaigns]'),content=card.querySelector('.dashboard-block-content');
+    expect(card.querySelector('caption').textContent).toBe('mkt_campaigns');expect(card.querySelector('td').textContent).toBe('<Hiver>');expect(card.querySelector('.dashboard-empty')).toBeNull();
+    expect(html).toHaveBeenCalledWith(expect.objectContaining({kind:'campaigns'}),expect.objectContaining({id:'mkt_campaigns',title:'mkt_campaigns'}));
+    expect(bind).toHaveBeenCalledTimes(1);expect(bind.mock.calls[0][0]).toBe(content);
+    content.querySelector('button').click();expect(content.querySelector('button').getAttribute('aria-expanded')).toBe('true');
+    await window.PrototypeDashboards.heartbeat();await tick();expect(bind).toHaveBeenCalledTimes(1);expect(released).not.toHaveBeenCalled();
+    rows=[{name:'Été',cpl:9}];const now=Date.now();jest.spyOn(Date,'now').mockReturnValue(now+31000);await window.PrototypeDashboards.heartbeat();await tick();Date.now.mockRestore();
+    expect(released).toHaveBeenCalledTimes(1);expect(bind).toHaveBeenCalledTimes(2);expect(content.querySelector('td').textContent).toBe('Été');
+    window.PrototypeDashboards.deactivate();expect(released).toHaveBeenCalledTimes(2);
+  }finally{window.CrmNextHooks.provide('dashboardRenderers',undefined);}
+});
+test('without a renderer an unknown block kind shows the empty state (#1238)',async()=>{
+  definitionRows.push(definition('mkt_campaigns','campaigns'));const base=D.block.getMockImplementation();
+  D.block.mockImplementation(async(page,id)=>id==='mkt_campaigns'?{kind:'campaigns',metrics:[],groups:[],notices:[],rows:[{name:'Hiver'}]}:base(page,id));
+  await activate('marketing');expect(root.querySelector('[data-dashboard-block=mkt_campaigns] .dashboard-empty')).not.toBeNull();
 });

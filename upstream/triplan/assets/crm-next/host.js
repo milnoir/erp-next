@@ -16,7 +16,7 @@
   const kinds = new Map(), pages = new Map();
   let fallback = null, lifecycle = {}, toastTimer, returnFocus;
   const $ = selector => document.querySelector(selector);
-  const assetUrl = name => window.TriplanNextAssets?.url(name) || name;
+  const assetUrl = name => window.CrmNextAssets?.url(name) || name;
   const host = {
     kind(name, spec = {}) {
       kinds.set(name, {prefix: name + ':', ...spec, name});
@@ -69,12 +69,12 @@
       body.replaceChildren();
       if (typeof content === 'string') body.innerHTML = content; else body.append(content);
       $('#modal').showModal();
-      window.PrototypeControls.enhance(body);
+      window.CrmNextControls.enhance(body);
     },
     // Once per page, after the shell markup exists: release the modal's controls and give focus back on close.
     bindModal() {
       $('#modal').addEventListener('close', () => {
-        window.PrototypeControls.release($('#modal-body'));
+        window.CrmNextControls.release($('#modal-body'));
         if (returnFocus?.isConnected) returnFocus.focus();
       });
     },

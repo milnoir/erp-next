@@ -12,6 +12,15 @@ const packet=(overrides={})=>({packet_version:3,
   programme:[{jour:'Vendredi',heure:'17h30',etape:'Départ Rabat',remarque:null,lien_maps:'https://maps.example.test/rabat'},{jour:'Samedi',heure:'09h00',etape:'Surf',remarque:'Combinaisons fournies',lien_maps:'javascript:alert(1)'}],
   ...overrides});
 
+/** Who sleeps where (#1167): the riad's rooms under Bâtiment A › Étage 1 then a suite, the camp's tent, a hotel without chosen rooms. */
+const person=(lead_id,nom,user_id=null,role=null)=>({lead_id:user_id?null:lead_id,user_id,nom,role});
+const roomingPacket=(overrides={})=>packet({rooming:{hebergements:[
+  {id:8102,nom:'Riad <i>Dar</i>',groupes:[{id:500,parent:null,nom:'Bâtiment A',description:'Accueil au rez-de-chaussée'},{id:501,parent:500,nom:'Étage 1',description:'Ascenseur au fond'}],chambres:[
+    {id:502,groupe:501,nom:'Chambre 101',description:'Vue jardin',places:2,occupants:[person(9911,'Sara <b>Chihab</b>'),person(0,'Youssef Amrani',17,'accompagnateur')]},
+    {id:503,groupe:501,nom:'Chambre 102',description:'',places:3,occupants:[person(9913,'Nâdia Alaoui')]},
+    {id:504,groupe:null,nom:'Suite',description:'',places:2,occupants:[]}]},
+  {id:8103,nom:'Camp',groupes:[],chambres:[{id:701,groupe:null,nom:'Tente 1',description:'',places:1,occupants:[person(9911,'Sara <b>Chihab</b>')]}]},
+  {id:8104,nom:'Hôtel',groupes:[],chambres:[]}],chambres_libres:[]},...overrides});
 /** A dated programme (#832): day 2 has a step with consignes, a legacy « 12h30 » time and a step without time. */
 const dated=()=>[
   {id:'s1',jour:'1',date:'2026-08-07',heure:'17:30',etape:'Départ Rabat',remarque:null,lien_maps:null,consignes:[{id:'c0',texte:'Compter les bagages',fait:false,fait_at:null}]},
@@ -129,6 +138,14 @@ describe('field sync',()=>{
     expect(window.TriplanFieldSync.diff(before,{...before,participants:before.participants.map(row=>({...row,check_depart:true})),prestataires:before.prestataires.map(row=>({...row,check_appel:true}))})).toEqual([]);
     expect(window.TriplanFieldSync.diff(before,after)).toEqual(['Chambre de Sara <b>Chihab</b> : Chambre 4 → Chambre 1',expect.stringMatching(/^Reste dû de Sara <b>Chihab<\/b> : 690 MAD → 0 MAD$/),'Voyageur ajouté : Nadia','Voyageur retiré : Omar Guide']);
     expect(window.TriplanFieldSync.diff(before,{...before,programme:[],edition:{...before.edition,notes_orga:'Nouveau'}})).toEqual(['Notes de l’organisateur mises à jour','Programme modifié']);
+  });
+  test('who sleeps where is an office change by hébergement; a trip saved before it reports nothing (#1167)',()=>{
+    const diff=window.TriplanFieldSync.diff,after=roomingPacket();
+    after.rooming.hebergements[1].chambres[0].occupants=[];after.rooming.hebergements[0].chambres[0].occupants[0].nom='Sara C.';
+    expect(diff(roomingPacket(),after)).toEqual(['Chambres modifiées : Camp']);
+    const free=occupants=>roomingPacket({rooming:{hebergements:[],chambres_libres:[{nom:'Chambre 4',places:2,occupants}]}});
+    expect(diff(free([]),free([person(9911,'Sara')]))).toEqual(['Chambres modifiées']);
+    expect(diff(packet(),roomingPacket())).toEqual([]);
   });
   test('a download marks the device up to date, even with nothing to send',async()=>{
     let clock=new Date('2026-08-07T19:02:11');
@@ -388,7 +405,8 @@ describe('field app screens',()=>{
     expect([...host.querySelectorAll('b')].some(node=>node.textContent==='Chihab')).toBe(false);
     const links=[...host.querySelectorAll('[data-field-block="programme"] a')].map(node=>node.getAttribute('href'));
     expect(links).toEqual(['https://maps.example.test/rabat']);
-    expect(host.querySelector('[data-field-block="chambres"]').textContent).toContain('Sara <b>Chihab</b>');
+    // The rooms are in Présences › Chambres since #1167.
+    expect(host.querySelector('[data-field-block="chambres"]')).toBeNull();
     expect(host.querySelector('[data-field-changes]')).toBeNull();
     // A tab keeps the trip's header; each traveller can be called.
     host.querySelector('[data-field-tab="checkin"]').click();await settle();
@@ -414,6 +432,54 @@ describe('field app screens',()=>{
     expect(host.querySelector('[data-field-block="programme"]').textContent).toContain('Programme non renseigné');
     expect(host.querySelector('[data-field-sync]').getAttribute('aria-label')).toContain('Hors ligne');
     expect(host.querySelector('[data-field-sync-text]').textContent).toBe('Hors ligne');
+    window.history.replaceState(null,'','/');
+  });
+  test('présences › chambres: who sleeps where by hébergement and floor, each traveller ticked as in the list, also offline (#1167)',async()=>{
+    const base=roomingPacket();base.participants.push({lead_id:9913,nom_complet:'Nâdia Alaoui',type:'client',telephone:'0612345678',ville_depart:'Rabat',chambre:'',total_paye:0,reliquat_du:0,check_call:false,check_depart:true});
+    window.history.replaceState(null,'','/?edition_id=318&vue=presences');
+    server=async url=>url.endsWith('/packet')?json(200,base):json(500,{});const data=await mount({edition_id:'318'});
+    const views=()=>[...host.querySelectorAll('[data-field-checkin-view]')].map(node=>[node.textContent.trim(),node.getAttribute('aria-pressed')]);
+    const switches=()=>[...host.querySelectorAll('[data-field-rooming-hotel]')].map(node=>[node.textContent,node.getAttribute('aria-pressed')]);
+    const rooms=()=>[...host.querySelectorAll('.field-room')].map(node=>[text(node.querySelector('h4')),...[...node.querySelectorAll('.field-room-person')].map(row=>[text(row.querySelector('strong')),row.querySelector('[data-field-check]')?.getAttribute('aria-pressed')??'équipe'])]);
+    const count=()=>host.querySelector('[data-field-presence-count]').textContent;
+    // The list first; the rooms are one tap away.
+    expect(views()).toEqual([['Présences','true'],['Chambres','false']]);
+    expect([host.querySelector('[data-field-room-hotels]').innerHTML,host.querySelectorAll('.field-room').length]).toEqual(['',0]);
+    host.querySelector('[data-field-checkin-view="rooms"]').click();
+    expect(views().map(row=>row[1])).toEqual(['false','true']);
+    expect([host.querySelector('.field-search').hidden,host.querySelector('[data-field-places]').hidden,count()]).toEqual([true,true,'1 / 2 présents · équipe 0 / 1']);
+    expect(switches()).toEqual([['Riad <i>Dar</i>','true'],['Camp','false'],['Hôtel','false']]);
+    expect([...host.querySelectorAll('.field-room-group h3')].map(text)).toEqual(['Bâtiment A › Étage 1']);
+    expect([...host.querySelectorAll('.field-rooming-note')].map(text)).toEqual(['Bâtiment A Accueil au rez-de-chaussée','Étage 1 Ascenseur au fond']);
+    expect(rooms()).toEqual([
+      ['Chambre 101 Complète · 0 / 1 présent',['Sara <b>Chihab</b>','false'],['Youssef Amrani Accompagnateur','équipe']],
+      ['Chambre 102 2 places libres · 1 / 1 présent',['Nâdia Alaoui','true']],
+      ['Suite Libre · 2 places']]);
+    expect(text(host.querySelector('.field-room .field-room-note'))).toBe('Vue jardin');
+    expect(host.querySelector('.field-room-person b,[data-field-rooming-hotel] i')).toBeNull();
+    // A tick in a room works without network, as in the list.
+    online=false;host.querySelector('.field-room [data-field-check="9911"]').click();await settle();
+    expect(outbox()).toEqual([expect.objectContaining({type:'check_depart',payload:{lead_id:9911,value:true},state:'pending'})]);
+    expect([rooms()[0],count()]).toEqual([['Chambre 101 Complète · 1 / 1 présent',['Sara <b>Chihab</b>','true'],['Youssef Amrani Accompagnateur','équipe']],'2 / 2 présents · équipe 0 / 1']);
+    // The camp keeps the view; a hébergement without chosen rooms says so.
+    host.querySelector('[data-field-rooming-hotel="8103"]').click();
+    expect([switches().map(row=>row[1]),rooms(),host.querySelectorAll('.field-room-group h3').length]).toEqual([['false','true','false'],[['Tente 1 Complète · 1 / 1 présent',['Sara <b>Chihab</b>','true']]],0]);
+    host.querySelector('[data-field-rooming-hotel="8104"]').click();
+    expect(text(host.querySelector('[data-field-checkin-list]'))).toBe('Chambres pas encore choisies par l’organisateur.');
+    // The saved trip without network: the rooms, with the tick still waiting.
+    controller.destroy();server=async()=>{throw TypeError('offline');};
+    await mount({edition_id:'318'},data);host.querySelector('[data-field-checkin-view="rooms"]').click();
+    expect(host.querySelector('.field-freshness').textContent).toContain('Données enregistrées sur cet appareil');
+    expect(rooms().map(row=>row[0])).toEqual(['Chambre 101 Complète · 1 / 1 présent','Chambre 102 2 places libres · 1 / 1 présent','Suite Libre · 2 places']);
+    // Until a hébergement has chosen rooms, the free rooms; one hébergement shows its name; a trip without rooms has no switch.
+    controller.destroy();localStorage.clear();online=true;
+    server=async()=>json(200,roomingPacket({rooming:{hebergements:[{id:8104,nom:'Hôtel',groupes:[],chambres:[]}],chambres_libres:[{nom:'Chambre 4',places:3,occupants:[person(9911,'Sara <b>Chihab</b>')]}]}}));
+    await mount({edition_id:'318'});host.querySelector('[data-field-checkin-view="rooms"]').click();
+    expect([host.querySelector('[data-field-room-hotels]').innerHTML,rooms()]).toEqual(['',[['Chambre 4 2 places libres · 0 / 1 présent',['Sara <b>Chihab</b>','false']]]]);
+    server=async()=>json(200,roomingPacket({rooming:{hebergements:[roomingPacket().rooming.hebergements[1]],chambres_libres:[]}}));await controller.heartbeat();await settle();
+    expect([switches(),text(host.querySelector('.field-rooming-hotel')),rooms().length]).toEqual([[],' Camp',1]);
+    controller.destroy();localStorage.clear();server=async()=>json(200,packet({chambres:[]}));await mount({edition_id:'318'});
+    expect([host.querySelector('[data-field-checkin-views]').hidden,host.querySelectorAll('[data-field-check]').length]).toEqual([true,2]);
     window.history.replaceState(null,'','/');
   });
   test('a trip never opened online explains how to make it available',async()=>{

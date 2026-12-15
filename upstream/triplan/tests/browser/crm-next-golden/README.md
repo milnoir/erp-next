@@ -30,15 +30,14 @@ python tests/browser/crm-next-golden/capture.py --compare <reference-dir> <curre
 python tests/browser/crm-next-golden/capture.py --locale en --out <dir>
 
 # Another CRM Next application (#1096): record the generic modules' scenarios (tasks, users, roles,
-# profile, calendar, agenda, contacts, menu builder, dashboard) on its own preview, then compare two such captures.
+# profile, calendar in the light and dark themes, agenda, contacts, menu builder, dashboard) on its own preview, then compare two such captures.
 # The module's own contacts (contacts-module) are recorded only there: Triplan replaces them.
 python tests/browser/crm-next-golden/capture.py --generic --server <preview.py> --server-arg=--bundle=<dir> --ready /CRM/ --record --out <dir>
 ```
 
 `--server` runs another preview script (default: this checkout's `scripts/preview-crm-next.py`, which loads
 Triplan's application module); each `--server-arg` is passed to it, and `--ready` is the page that answers
-once it is up (default `/CRM/leads/`). `index.json` then records the `assetVersion` of the `--bundle` folder;
-outside a Git checkout its commit fields stay empty.
+once it is up (default `/CRM/leads/`). Outside a Git checkout the commit fields of `index.json` stay empty.
 
 One recording takes about five minutes, so `--baseline` takes about ten. The comparison prints `DIFF` lines and writes
 `report.md` (unified diffs) and `<capture>.diff.png` (changed pixels in red) in its output
@@ -57,8 +56,8 @@ Each capture stores three files:
 - `<name>.webp`: the viewport screenshot, lossless.
 
 `index.json` lists the captures with their URL, title, whether the page settled, page
-errors, the bundle `assetVersion` and the last commit that changed `assets/crm-next` or
-`scripts/` when they were recorded.
+errors, and the last commit that changed `assets/crm-next` or `scripts/` when they were recorded (references
+recorded before #1271 also carry the bundle's `assetVersion`, which the renderer now computes on the server).
 
 The `<script>`, `<link>` and `<style>` tags are compared separately and only reported as a
 `NOTE`: splitting a file changes them on purpose. Everything else must be identical, except

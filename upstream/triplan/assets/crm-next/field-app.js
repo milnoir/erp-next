@@ -109,7 +109,7 @@
     const settings=config.fieldApp||{},events=new AbortController();
     let destroyed=false,sync=provided,view='list',editionId=0,read=null,lastHeartbeat=0,lastPrefetch=0,signature='',unsubscribe=()=>{};
     let shownFailed=false,shownStep='';
-    let placeFilter='',checkQuery='',shownEntry=null,swipeOpen=0,noteOpen=0,lastTab='trip',autoTab=false;
+    let placeFilter='',checkQuery='',shownEntry=null,swipeOpen=0,noteOpen=0,lastTab='trip',autoTab=false,roomingHotel=0,checkinView='list';
     let cashQuery='',clientId=0,clientFrom='payments',cancelling=null,cashPause=0;
     let activityQuery='',picked=new Set(),activityFrom=0,activityPause=0;
     let activityMode='activity',activityPerson=0,personQuery='',personError='';
@@ -313,6 +313,58 @@
         +(actions.length?'<div class="field-swipe-actions" role="group" aria-label="'+esc('Options : '+name)+'">'+actions.join('')+'</div>':'')+'</div>'
         +(open?'<div class="field-row-note" id="field-note-'+id+'">'+notes.map(([title,text])=>'<p><b>'+esc(title)+'</b>'+esc(text)+'</p>').join('')+'</div>':'')+'</li>';
     }
+    // ── Présences › Chambres (#1167): who sleeps where, each traveller with the presence tick ──
+    const TEAM_ROLES={accompagnateur:'Accompagnateur',reperage:'Repérage'};
+    const roomCount=hotel=>(hotel.chambres||[]).length;
+    /** The hébergement chosen in the switch, else the first one with chosen rooms. */
+    const hotelShown=hotels=>hotels.find(hotel=>Number(hotel.id)===roomingHotel)||hotels.find(roomCount)||hotels[0];
+    /** A placement, the free rooms (#642) or the field module's rooms: the « Chambres » view has something to show. */
+    const hasRooms=packet=>(packet.rooming?.hebergements||[]).some(roomCount)||(packet.rooming?.chambres_libres||[]).length>0||(packet.chambres||[]).length>0;
+    /** A traveller with the list's tick and marks; the team, which the field does not check by room, with its role. */
+    function roomPerson(person,ctx){
+      const id=Number(person.lead_id)||0,row=id?ctx.byId.get(id):null;
+      if(!row)return '<li class="field-presence-row field-room-person"><div class="field-presence-line"><span class="field-room-member" aria-hidden="true">'+icon('user')+'</span><span class="field-row-main"><strong>'+esc(person.nom)+(person.role?' <span class="badge">'+esc(TEAM_ROLES[person.role]||person.role)+'</span>':'')+'</strong></span></div></li>';
+      const arrived=!!ctx.state.get(id)?.arrived,etat=ctx.marks.get(id)?.value||'',name=row.nom_complet||person.nom||'Voyageur';
+      return '<li class="field-presence-row field-room-person'+(arrived?' is-arrived':'')+(etat==='abandon'?' is-out':'')+'" data-field-row="'+id+'"><div class="field-presence-line">'
+        +'<button type="button" class="field-check" data-field-check="'+id+'" aria-pressed="'+arrived+'" aria-label="'+esc('Présent : '+name)+'"'+(ctx.locked?' disabled':'')+'>'+(arrived?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'</button>'
+        +'<span class="field-row-main"><strong>'+esc(name)+(isStaff(row)?' <span class="badge neutral">Équipe</span>':'')+(ETATS[etat]?' <span class="badge '+(etat==='abandon'?'neutral':'amber')+'">'+esc(ETATS[etat])+'</span>':'')+'</strong></span></div></li>';
+    }
+    /** A room: its name, places left and travellers present, its description, then who sleeps there. */
+    function roomBlock(room,ctx){
+      const people=room.occupants||[],places=Number(room.places)||0,travellers=people.filter(person=>ctx.byId.has(Number(person.lead_id)));
+      const present=travellers.filter(person=>ctx.state.get(Number(person.lead_id))?.arrived).length;
+      const left=!people.length?'Libre · '+plural(places,'place','places'):people.length>=places?'Complète':plural(places-people.length,'place libre','places libres');
+      const facts=[left,travellers.length?present+' / '+travellers.length+' présent'+(travellers.length>1?'s':''):''].filter(Boolean).join(' · ');
+      return '<div class="field-room"><h4 class="field-room-head">'+esc(room.nom)+' <span>'+esc(facts)+'</span></h4>'+(room.description?'<p class="field-room-note">'+esc(room.description)+'</p>':'')
+        +(people.length?'<ul class="field-rows">'+people.map(person=>roomPerson(person,ctx)).join('')+'</ul>':'')+'</div>';
+    }
+    /** One hébergement's rooms under their building or floor; a group's description shows once, at its first rooms. */
+    function hotelRooms(hotel,ctx){
+      if(!roomCount(hotel))return '<section class="field-check-group"><p class="field-none">Chambres pas encore choisies par l’organisateur.</p></section>';
+      const groups=new Map((hotel.groupes||[]).map(group=>[Number(group.id),group])),told=new Set(),sections=[];
+      const pathOf=id=>{const out=[];for(let group=groups.get(id);group&&out.length<10;group=groups.get(Number(group.parent)))out.unshift(group);return out;};
+      for(const room of hotel.chambres){const key=Number(room.groupe)||0;let section=sections.at(-1);if(!section||section.key!==key)sections.push(section={key,path:pathOf(key),rooms:[]});section.rooms.push(room);}
+      return sections.map(section=>{
+        const notes=section.path.filter(group=>group.description&&!told.has(group.id)).map(group=>{told.add(group.id);return '<p class="field-rooming-note">'+(section.path.length>1?'<b>'+esc(group.nom)+'</b> ':'')+esc(group.description)+'</p>';}).join('');
+        return '<section class="field-check-group field-room-group">'+(section.path.length?'<h3>'+esc(section.path.map(group=>group.nom).join(' › '))+'</h3>':'')+notes+section.rooms.map(room=>roomBlock(room,ctx)).join('')+'</section>';
+      }).join('');
+    }
+    /** The placement of the hébergement shown; until one has chosen rooms, the free rooms; else the field module's rooms. */
+    function roomsView(packet,state,marks,locked){
+      const hotels=packet.rooming?.hebergements||[],free=packet.rooming?.chambres_libres||[],people=packet.participants||[];
+      const ctx={byId:new Map(people.map(row=>[Number(row.lead_id),row])),state,marks,locked};
+      if(hotels.some(roomCount))return hotelRooms(hotelShown(hotels),ctx);
+      if(free.length)return '<section class="field-check-group field-room-group">'+free.map(room=>roomBlock(room,ctx)).join('')+'</section>';
+      return '<section class="field-check-group">'+rooms(packet.chambres||[],people)+'</section>';
+    }
+    /** A switch between the hébergements with chosen rooms (one shows its name). */
+    function hotelSwitch(packet){
+      const hotels=packet.rooming?.hebergements||[];
+      if(!hotels.some(roomCount))return '';
+      const current=hotelShown(hotels);
+      return hotels.length>1?'<div class="field-segment field-rooming-switch" role="group" aria-label="Hébergement">'+hotels.map(hotel=>'<button type="button" data-field-rooming-hotel="'+Number(hotel.id)+'" aria-pressed="'+(hotel===current)+'">'+esc(hotel.nom)+'</button>').join('')+'</div>'
+        :'<p class="field-rooming-hotel">'+icon('hotel')+' '+esc(current.nom)+'</p>';
+    }
     /** To check first, then present, then in abandon (#1059): a check moves the row down, as in a checklist. */
     function checkList(people,state,marks,places,locked,names,packet){
       const query=fold(checkQuery.trim()),digits=checkQuery.replace(/\D/g,'');
@@ -331,9 +383,12 @@
     function renderCheckin(entry,failed){
       tripHeader(entry.packet?.edition||{});
       if(!q('[data-field-checkin]')){
-        body.innerHTML='<div data-field-fresh></div><div data-field-outbox></div><section class="field-checkin" data-field-checkin aria-label="Présences"><p class="field-presence" data-field-presence-count></p><div class="field-checkin-tools"><label class="field-search">'+icon('magnifying-glass')+'<span class="visually-hidden">Rechercher un voyageur</span><input type="search" data-field-search placeholder="Nom, téléphone ou point de départ" autocomplete="off" enterkeyhint="search"></label>'
+        body.innerHTML='<div data-field-fresh></div><div data-field-outbox></div><section class="field-checkin" data-field-checkin aria-label="Présences">'
+          // Two views (#1167): the list to check, or the rooms with the same ticks.
+          +'<div class="field-segment" role="group" aria-label="Affichage" data-field-checkin-views hidden><button type="button" data-field-checkin-view="list" aria-pressed="true">'+icon('list-check')+' Présences</button><button type="button" data-field-checkin-view="rooms" aria-pressed="false">'+icon('bed')+' Chambres</button></div>'
+          +'<p class="field-presence" data-field-presence-count></p><div class="field-checkin-tools"><label class="field-search">'+icon('magnifying-glass')+'<span class="visually-hidden">Rechercher un voyageur</span><input type="search" data-field-search placeholder="Nom, téléphone ou point de départ" autocomplete="off" enterkeyhint="search"></label>'
           // The departure places as tabs (2026-12-08): the highlight slides to the place chosen.
-          +'<div class="field-place-tabs" data-field-places hidden><span class="field-place-indicator" aria-hidden="true"></span><div class="field-place-buttons" role="group" aria-label="Point de départ" data-field-place-buttons></div></div></div>'
+          +'<div class="field-place-tabs" data-field-places hidden><span class="field-place-indicator" aria-hidden="true"></span><div class="field-place-buttons" role="group" aria-label="Point de départ" data-field-place-buttons></div></div><div data-field-room-hotels></div></div>'
           +'<p class="field-locked" data-field-locked hidden>'+icon('lock')+' Voyage clôturé : le pointage est fermé.</p><div class="field-check-list" data-field-checkin-list></div></section>';
         q('[data-field-search]').value=checkQuery;
       }
@@ -365,15 +420,21 @@
       const names=[...new Set([...places.values()].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
       if(placeFilter&&!names.includes(placeFilter))placeFilter='';
       const left=place=>people.filter(row=>(!place||places.get(Number(row.lead_id))===place)&&!isOut(row)&&!isIn(row)).length;
+      // The rooms view (#1167) shows once the trip has rooms; it trades the search and places for the hébergements.
+      const view=hasRooms(packet)?checkinView:'list',views=q('[data-field-checkin-views]');
+      views.hidden=!hasRooms(packet);
+      for(const button of views.querySelectorAll('[data-field-checkin-view]'))button.setAttribute('aria-pressed',String(button.dataset.fieldCheckinView===view));
+      q('[data-field-search]').closest('.field-search').hidden=view==='rooms';
+      keep(q('[data-field-room-hotels]'),view==='rooms'?hotelSwitch(packet):'');
       const tabs=q('[data-field-places]'),buttons=q('[data-field-place-buttons]'),chipFocus=buttons.contains(document.activeElement)?document.activeElement.dataset.fieldPlaceFilter:null;
-      tabs.hidden=names.length<2;
+      tabs.hidden=names.length<2||view==='rooms';
       keep(buttons,names.length<2?'':['',...names].map(place=>'<button type="button" data-field-place-filter="'+esc(place)+'" aria-pressed="'+(place===placeFilter)+'">'+esc(place||'Tous')+' <span>'+left(place)+'<span class="visually-hidden"> à pointer</span></span></button>').join(''));
       if(chipFocus!=null)[...buttons.querySelectorAll('[data-field-place-filter]')].find(chip=>chip.dataset.fieldPlaceFilter===chipFocus)?.focus({preventScroll:true});
       placeIndicator();
       const active=list.contains(document.activeElement)?document.activeElement:null,data=active?.dataset||{};
       const focus=!active?'':data.fieldCheck?'[data-field-check="'+data.fieldCheck+'"]':data.fieldEtat?'[data-field-etat="'+data.fieldEtat+'"][data-field-lead="'+data.fieldLead+'"]':data.fieldPlaceSelect?'[data-field-place-select="'+data.fieldPlaceSelect+'"]':data.fieldNote?'[data-field-note="'+data.fieldNote+'"]':'';
       const before=moved?rowTops(list):null;
-      list.innerHTML=people.length?checkList(people,state,marks,places,locked,names,packet):empty('users','Aucun voyageur','');
+      list.innerHTML=view==='rooms'?roomsView(packet,state,marks,locked):people.length?checkList(people,state,marks,places,locked,names,packet):empty('users','Aucun voyageur','');
       if(focus)q(focus)?.focus({preventScroll:true});
       if(before)slide(list,before);
     }
@@ -751,9 +812,9 @@
       if(!rows.length)return '<p class="field-none">Chambres non renseignées.</p>';
       return '<ul class="field-rows">'+rows.map(room=>{const guests=people.filter(person=>person.chambre&&person.chambre===room.nom).map(person=>person.nom_complet);return '<li><span class="field-row-main"><strong>'+esc(room.nom)+'</strong><span>'+esc([ROOMS[room.type]||room.type,room.capacite?plural(Number(room.capacite),'place','places'):''].filter(Boolean).join(' · '))+'</span>'+(guests.length?'<span>'+esc(guests.join(', '))+'</span>':'')+'</span></li>';}).join('')+'</ul>';
     }
-    /** Programme (#832, #1056): the step under way, the organiser's notes, the programme, then rooms and providers. */
+    /** Programme (#832, #1056): the step under way, the organiser's notes, the programme, then the providers; the rooms are in Présences (#1167). */
     function renderTrip(entry,failed){
-      const packet=entry.packet||{},edition=packet.edition||{},people=packet.participants||[];
+      const packet=entry.packet||{},edition=packet.edition||{};
       const now=stepNow(packet.programme||[],edition,new Date());
       shownFailed=failed;shownStep=now?now.index+now.state:'';
       tripHeader(edition);
@@ -761,7 +822,6 @@
         +nowCard(packet,now)
         +(edition.notes_orga?card('notes','Notes de l’organisateur',null,'<p class="field-notes">'+esc(edition.notes_orga)+'</p>'):'')
         +card('programme','Programme',null,programme(packet,now))
-        +card('chambres','Chambres',(packet.chambres||[]).length,rooms(packet.chambres||[],people))
         +card('prestataires','Prestataires',(packet.prestataires||[]).length+(packet.prestataires_activites||[]).length,providers([...(packet.prestataires||[]),...(packet.prestataires_activites||[])]))
         +card('contacts','Contacts importants',(packet.contacts_importants||[]).length||null,contacts(packet.contacts_importants||[]));
     }
@@ -1429,7 +1489,7 @@
     function show(id,{push=true,quiet=false,vue='',client=0,focus=true}={}){
       id=Number(id)||0;client=Number(client)||0;
       const from=view;
-      if(id!==editionId){shownEntry=null;placeFilter='';checkQuery='';cashQuery='';activityMode='activity';activityPerson=0;personQuery='';resetPerson();optionPicks.activity.clear();newActivity.activity=null;pickerOpen.activity=false;customActivities=[];lastTab='trip';closeToast();}
+      if(id!==editionId){shownEntry=null;roomingHotel=0;checkinView='list';placeFilter='';checkQuery='';cashQuery='';activityMode='activity';activityPerson=0;personQuery='';resetPerson();optionPicks.activity.clear();newActivity.activity=null;pickerOpen.activity=false;customActivities=[];lastTab='trip';closeToast();}
       const guess=id&&!client&&!VIEW_OF[vue]?defaultTab(id):'';
       view=!id?'list':client?'client':VIEW_OF[vue]||guess||'trip';
       // A trip opened by its link before this device knows its dates takes its tab once it loads.
@@ -1497,6 +1557,8 @@
         void show(editionId,{vue:'activites'});
       }
       else if(target.dataset.fieldActivityMode){activityMode=target.dataset.fieldActivityMode==='person'?'person':'activity';updateActivities();}
+      else if(target.dataset.fieldRoomingHotel){roomingHotel=Number(target.dataset.fieldRoomingHotel)||0;updateCheckin();}
+      else if(target.dataset.fieldCheckinView){checkinView=target.dataset.fieldCheckinView==='rooms'?'rooms':'list';updateCheckin();}
       else if('fieldPersonChoose' in target.dataset){activityPerson=Number(target.dataset.fieldPersonChoose)||0;resetPerson();updateActivities();q(activityPerson?'[data-field-picker="person"]':'[data-field-person-search]')?.focus({preventScroll:true});}
       else if(target.hasAttribute('data-field-pick-all')){const boxes=[...host.querySelectorAll('[data-field-pick]')],all=boxes.every(box=>box.checked);for(const box of boxes){box.checked=!all;if(all)picked.delete(Number(box.value));else picked.add(Number(box.value));}pickCounts();}
       else if(target.dataset.fieldPicker){const scope=target.dataset.fieldPicker;pickerOpen[scope]=!pickerOpen[scope];updateActivities();}

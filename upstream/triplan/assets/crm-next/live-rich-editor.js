@@ -10,11 +10,10 @@
     cacheSuffix: config.assetVersion ? '?v=' + encodeURIComponent(config.assetVersion) : '', allowMobile: true};
   const node = (tag, text, className) => { const element = document.createElement(tag); if (text !== undefined) element.textContent = text; if (className) element.className = className; return element; };
   const safeImage = value => { try { const url = new URL(value, location.origin); return ['http:', 'https:'].includes(url.protocol) ? url.href : ''; } catch (_) { return ''; } };
-  async function request(body, signal) {
-    const response = await fetch(config.ajaxUrl, {method: 'POST', credentials: 'same-origin', body, signal});
-    const result = await response.json();
-    if (!response.ok || result.success !== true) throw new Error(result.data?.message || t('Média indisponible. Réessayez.'));
-    return result.data;
+  // Through the shared transport (#1187) with the rich-media nonce. An upload left without a usable answer is unconfirmed.
+  function request(action, values, signal, upload = false) {
+    const failed = t('Média indisponible. Réessayez.'), unknown = upload ? t('Ajout non confirmé. Vérifiez la médiathèque avant de réessayer.') : undefined;
+    return window.CrmNextTransport.read(action, values, signal, 'POST', {nonce: config.richNonce, messages: {offline: unknown, invalid: unknown, denied: failed, failed}});
   }
   window.TriplanRichMedia = {open({context, onSelect, onClose, onBusy, anchor}) {
     if (!context?.scope || !Number(context.record_id)) throw new Error(t('Enregistrez la fiche avant d’ajouter une image.'));
@@ -35,8 +34,8 @@
       const current = ++generation; controller?.abort(); controller = new AbortController(); retry.hidden = true; status.textContent = t('Chargement des images…'); grid.setAttribute('aria-busy', 'true'); previous.disabled = next.disabled = true;
       try {
         const [year, monthnum] = month.value.split('-');
-        const query = new URLSearchParams({action: 'query-attachments', 'query[crmRichScope]': context.scope, 'query[crmRichRecord]': context.record_id, 'query[crmRichNonce]': config.richNonce || '', 'query[paged]': page, 'query[s]': search.value, 'query[year]': year || '', 'query[monthnum]': monthnum || ''});
-        const images = await request(query, controller.signal); if (removed || current !== generation) return;
+        const query = ({'query[crmRichScope]': context.scope, 'query[crmRichRecord]': context.record_id, 'query[crmRichNonce]': config.richNonce || '', 'query[paged]': page, 'query[s]': search.value, 'query[year]': year || '', 'query[monthnum]': monthnum || ''});
+        const images = await request('query-attachments', query, controller.signal); if (removed || current !== generation) return;
         grid.replaceChildren();
         (Array.isArray(images) ? images : []).forEach(image => {
           const url = safeImage(image.url); if (!url || image.type !== 'image') return;
@@ -52,9 +51,9 @@
       const file = input.files?.[0]; if (!file || uploading) return;
       if (file.size > 10485760 || !['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) { status.textContent = t('Choisissez une image JPG, PNG, GIF ou WebP de 10 Mo maximum.'); input.value = ''; return; }
       uploading = true; onBusy?.(true); close.disabled = input.disabled = true; grid.inert = true; status.textContent = t('Ajout de l’image…');
-      const upload = new FormData(); upload.append('action', 'triplan_rich_image'); upload.append('nonce', config.richNonce || ''); upload.append('scope', context.scope); upload.append('record_id', context.record_id); upload.append('image', file, file.name);
+      const upload = new FormData(); upload.append('scope', context.scope); upload.append('record_id', context.record_id); upload.append('image', file, file.name);
       const abort = new AbortController(), timeout = setTimeout(() => abort.abort(), 60000);
-      try { const image = await request(upload, abort.signal); if (removed) return; const url = safeImage(image.url); if (!url) throw new Error(t('Adresse de l’image invalide.')); uploading = false; onBusy?.(false); onSelect({...image, url, alt: image.alt || ''}); remove(); }
+      try { const image = await request('triplan_rich_image', upload, abort.signal, true); if (removed) return; const url = safeImage(image.url); if (!url) throw new Error(t('Adresse de l’image invalide.')); uploading = false; onBusy?.(false); onSelect({...image, url, alt: image.alt || ''}); remove(); }
       catch (error) { if (!removed) status.textContent = error.name === 'AbortError' ? t('Ajout non confirmé. Vérifiez la médiathèque avant de réessayer.') : error.message; }
       finally { clearTimeout(timeout); uploading = false; onBusy?.(false); close.disabled = input.disabled = false; grid.inert = false; input.value = ''; }
     };

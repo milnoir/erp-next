@@ -114,5 +114,5 @@
     if (format === 'docx') return docx(headers, rows, title);
     return root.pdfMake.createPdf(pdfDefinition(headers, rows, title)).getBlob();
   }
-  root.TriplanTableExportFormats = { build, delimited, pdfDefinition };
+  root.CrmNextTableExportFormats = { build, delimited, pdfDefinition };
 })(typeof self !== 'undefined' ? self : globalThis);

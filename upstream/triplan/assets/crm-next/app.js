@@ -26,7 +26,7 @@
   let pipeline=pipelineKeys[config.route.pipeline]||config.route.pipeline||'group',page=config.route.page;
   const newsletterPage=(page==='leads'||page==='lead')&&pipeline==='newsletter';
   const personalEdition=page==='edition'&&config.route.query?.personal==='1';
-  const editionPage=!personalEdition&&(page==='editions'||page==='edition'),destinationPage=page==='destination'||page==='destination-edit',activityPage=page==='activities',evaluationPage=page==='evaluations'||page==='evaluation',tasksPage=page==='tasks',taskTypesPage=page==='task-types',blacklistPage=page==='blacklist-requests',teamEvaluationsPage=page==='team-evaluations';
+  const editionPage=!personalEdition&&(page==='editions'||page==='edition'),destinationPage=page==='destination'||page==='destination-edit',activityPage=page==='activities',evaluationPage=page==='evaluations'||page==='evaluation',tasksPage=page==='tasks',taskTypesPage=page==='task-types',blacklistPage=page==='blacklist-requests',teamEvaluationsPage=page==='team-evaluations',myEvaluationsPage=page==='my-evaluations',adCostsPage=page==='dashboard-marketing-costs',loyaltyPage=page==='loyalty',travelPromotionsPage=page==='travel-promotions',commercePage=page==='commerce',emailsPage=page==='emails',whatsappPage=page==='whatsapp',waTemplatesPage=page==='whatsapp-templates';
   // Every contact segment has its collection (#636); the server resolves a missing segment.
   const contactsPage=['crm-contacts','contacts'].includes(page),contactSegment=['entreprise','prestataire'].includes(config.route.query?.segment)?config.route.query.segment:'particulier';
   // Triplan record kinds on the shared host (host.js): tab key prefix, tab icon, workspace label and loading skeleton.
@@ -40,7 +40,12 @@
     .kind('activity',{icon:'person-hiking',label:'activité',shape:'activityWorkspace',scoped:true})
     .kind('evaluation',{icon:'star',label:'évaluation',shape:'evaluationWorkspace',scoped:true})
     .kind('provider',{icon:'handshake',label:'prestataire',shape:'providerWorkspace',scoped:true})
-    .kind('team-evaluation',{icon:'clipboard-check',label:'évaluation équipe',shape:'contactWorkspace'});
+    .kind('team-evaluation',{icon:'clipboard-check',label:'évaluation équipe',shape:'contactWorkspace'})
+    .kind('promotion',{icon:'ticket',label:'code promo',shape:'contactWorkspace'})
+    .kind('product',{icon:'box-open',label:'produit',shape:'contactWorkspace'})
+    .kind('discount',{icon:'tag',label:'promotion boutique',shape:'contactWorkspace'})
+    // « Mes évaluations » (#649): the row's opaque key (an HMAC bound to the user) is the record's identifier.
+    .kind('my-evaluation',{textId:true,icon:'star',label:'évaluation',shape:'evaluationWorkspace'});
   // The shared record workspace (workspace-host.js): open tabs, editors and record modules live there.
   const W=window.CrmNextWorkspace,{records,editors,modules:recordModules}=W;
   const kindOf=key=>crmHost.kindOf(key),idOf=key=>crmHost.idOf(key),scopedKind=kind=>!!crmHost.spec(kind)?.scoped;
@@ -51,15 +56,17 @@
   const editingIdentity=new Set(),editingAdditional=new Set(),editingStay=new Set(),pendingRecordRemovals=new Set(),historySearches=new Map();
   const editionRows=new Map(),travelerStates=new Map();
   const editionHeaderPending=new Set();
-  let fieldController,teamEvaluation,marketingSettings;
-  let clientDuplicates=null,prestatairesPage=null,prestatairesHeartbeat=0,prestatairesView=null,providerTask,providerPageTask,editionTask,destinationTask,destinationPageTask,activityTask,activityPageTask,bookingFormsTask,evaluationTask,contactsTask,wishlistsTask,newsletterTask,blacklistTask,teamEvaluationsTask,editionCollectionHeartbeat=0;
+  let fieldController,teamEvaluation,marketingSettings,emailReputation,audiencesPage,campaignsPage,inboxPage,adCosts,websiteContent,seoPage,ga4Loader,metaLoader,evaluationForms,lifecyclesPage,pushSettings,apiKeysPage;
+  let clientDuplicates=null,prestatairesPage=null,prestatairesHeartbeat=0,prestatairesView=null,providerTask,providerPageTask,editionTask,destinationTask,destinationPageTask,activityTask,activityPageTask,bookingFormsTask,evaluationTask,contactsTask,wishlistsTask,newsletterTask,blacklistTask,teamEvaluationsTask,myEvaluationsTask,loyaltyTask,travelPromotionsTask,commerceTask,emailsTask,whatsappTask,waTemplatesTask,editionCollectionHeartbeat=0;
   const choices=(label,name,value,items,extra='')=>'<label class="field">'+esc(label)+'<select data-record-edit name="'+name+'" aria-label="'+esc(label)+'" '+extra+'>'+items.map(item=>{const option=typeof item==='string'?{value:item,label:item}:item;return '<option value="'+esc(option.value)+'"'+(String(option.value)===String(value??'')?' selected':'')+(option.disabled?' disabled':'')+'>'+esc(option.label||'Non renseigné')+'</option>';}).join('')+'</select></label>';
   const inputField=(label,name,value,type='text',extra='')=>'<label class="field">'+esc(label)+'<input data-record-edit name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
   const noteField=(label,name,value)=>'<label class="field">'+esc(label)+'<textarea data-record-edit name="'+name+'" rows="3">'+esc(value)+'</textarea></label>';
   const toggle=(label,name,checked)=>'<label class="field">'+esc(label)+'<span class="switch-field"><span data-toggle-label>'+(checked?'Oui':'Non')+'</span><input class="crm-toggle" type="checkbox" role="switch" data-record-edit name="'+name+'" aria-label="'+esc(label)+'" '+(checked?'checked':'')+'></span></label>';
   // Contact pages are one entry per segment, like Leads per pipeline.
   const contactNav=key=>['contacts','crm-contacts'].includes(key),navSegment=item=>['entreprise','prestataire'].includes(item.query?.segment)?item.query.segment:'particulier';
-  const navKey=item=>item.page?(contactNav(item.page)?'contacts:'+navSegment(item):item.page+(item.page==='leads'?':'+(pipelineKeys[item.query?.tab]||'group'):'')):'';
+  // « Boutique » (#654): one menu entry per tab of /CRM/commerce.
+  const commerceTabs=['overview','catalog','stock','discounts','settings'],commerceTab=value=>commerceTabs.includes(value)?value:'overview';
+  const navKey=item=>item.page==='commerce'?'commerce:'+commerceTab(item.query?.tab):item.page?(contactNav(item.page)?'contacts:'+navSegment(item):item.page+(item.page==='leads'?':'+(pipelineKeys[item.query?.tab]||'group'):'')):'';
   function pipelineMarkup(){
     $('#pipeline-filters').innerHTML=[['status','Statut',statuses],['payment','Paiement',payments]].map(([key,label,items])=>
       '<div class="crm-pipe-field" data-pipe-field="'+key+'" data-caption="'+label+'"><button class="crm-pipe-trigger" popovertarget="pipe-'+key+'" aria-expanded="false" aria-haspopup="menu"><span data-pipe-caption>'+label+'</span>'+icon('chevron-down')+'</button><div class="crm-pipe-menu" id="pipe-'+key+'" popover="auto" role="menu" aria-label="'+label+'">'+
@@ -106,9 +113,9 @@
   const conflictValue=value=>Array.isArray(value)?value.map(row=>row&&typeof row==='object'?[row.label,row.email||[row.country_code,row.number].filter(Boolean).join(' '),row.whatsapp?'WhatsApp':row.primary?'Principal':''].filter(Boolean).join(' · '):String(row)).join(', '):value;
   async function loadHistory(key,{quiet=false}={}){
     const editor=editors.get(key);if(!editor)return;
-    const signature=()=>JSON.stringify([editor.draft.history,editor.draft.historyError,editor.draft.duplicates,editor.draft.duplicatesCount,editor.draft.wallet,editor.draft.consents,editor.draft.leadCount,editor.draft.lastLeadDate]);
+    const signature=()=>JSON.stringify([editor.draft.history,editor.draft.historyError,editor.draft.duplicates,editor.draft.duplicatesCount,editor.draft.wallet,editor.draft.consents,editor.draft.identities,editor.draft.messageJournal,editor.draft.leadCount,editor.draft.lastLeadDate]);
     const previous=signature();
-    try{const history=await data.contactHistory(editor.draft.id);if(editors.get(key)!==editor)return;editor.draft.history=history.leads;editor.draft.historyError='';editor.draft.duplicates=history.duplicates;editor.draft.wallet=history.wallet;editor.draft.consents=history.consents;editor.draft.duplicatesCount=history.duplicatesCount??history.duplicates?.length??0;editor.draft.leadCount=history.leadCount??history.leads.length;editor.draft.lastLeadDate=history.lastLeadDate||editor.draft.lastLeadDate;}
+    try{const history=await data.contactHistory(editor.draft.id);if(editors.get(key)!==editor)return;editor.draft.history=history.leads;editor.draft.historyError='';editor.draft.duplicates=history.duplicates;editor.draft.wallet=history.wallet;editor.draft.consents=history.consents;editor.draft.identities=history.identities;editor.draft.messageJournal=history.messageJournal;editor.draft.duplicatesCount=history.duplicatesCount??history.duplicates?.length??0;editor.draft.leadCount=history.leadCount??history.leads.length;editor.draft.lastLeadDate=history.lastLeadDate||editor.draft.lastLeadDate;}
     catch(error){editor.draft.historyError=error.message;}
     if(W.selected()===key&&(!quiet||previous!==signature())){if(quiet&&interacting())W.defer();else renderRecord();}
   }
@@ -224,7 +231,7 @@
   }
   async function setSeatBlock(active,key=W.selected()){
     const editor=editors.get(key);if(!editor)return;
-    try{const saved=await editor.setSeatBlock(active);records.set(key,{...saved,detailsLoaded:true});if(W.selected()===key)renderRecord();window.PrototypeWorkspace.reload({reset:false});notify(saved.saveMessage||'Blocage de place mis à jour');}
+    try{const saved=await editor.write('setSeatBlock',!!active);records.set(key,{...saved,detailsLoaded:true});if(W.selected()===key)renderRecord();window.PrototypeWorkspace.reload({reset:false});notify(saved.saveMessage||'Blocage de place mis à jour');}
     catch(error){notify(error.message);if(W.selected()===key)renderRecord();}
   }
   // The shop order bought with this trip, as the classic panel's cart chip (#632).
@@ -263,12 +270,12 @@
     const history='<label class="search contact-history-search">'+icon('magnifying-glass')+'<input data-history-search type="search" placeholder="Rechercher une réservation…" aria-label="Rechercher dans l’historique des réservations" value="'+esc(historySearches.get(W.selected())||'')+'"></label><div data-contact-history-results>'+historyResults(record)+'</div>';
     return '<section class="card contact-identity">'+'<div data-next-actions hidden></div>'+identity(record,'Contact')+contactActions(record,false)+'<div class="contact-status">'+(clientStatus(record)?'<div class="field">Statut client<span class="value-field"><span class="status-cell '+esc(record.clientStats.status)+'">'+esc(record.clientStats.label)+'</span></span></div>':choices('Statut','statusSlug',record.statusSlug,keepChoice([{value:'new',label:'Nouveau'},{value:'interested',label:'Intéressé'},{value:'client',label:'Client'}],record.statusSlug,record.status)))+toggle('Liste noire','blacklisted',record.blacklisted)+'</div>'+(record.blacklisted?inputField('Motif de mise en liste noire','blacklistReason',record.blacklistReason,'text','required'):'')+'</section><div class="contact-grid"><div class="detail-column">'+
       card('Identité',identityFields,blockActions('edit-contact-identity','l’identité',editing),'identity')+'<section data-contact-channels data-contact-block="channels"></section>'+
-      card('Notes et suivi','<div class="contact-notes">'+noteField('Préférences','preferredNote',record.preferredNote)+noteField('Note commerciale','commercialNote',record.commercialNote)+'</div>','','notes')+'</div><div class="detail-column">'+card('Vue d’ensemble',contactOverview(record),'','overview')+card('Segmentation et consentement','<fieldset class="contact-types"><legend class="sr-only">Types de contact</legend>'+types.map(([value,label])=>'<label><input type="checkbox" data-record-type value="'+value+'" '+(record.types.includes(value)?'checked':'')+'>'+label+'</label>').join('')+'</fieldset>'+(record.types.includes('entreprise')?'<div class="field-grid">'+inputField('Entreprise','company',record.company)+inputField('Fonction','position',record.position)+'</div>':'')+'<div class="contact-switches">'+toggle('Consentement marketing','marketing',record.marketing)+toggle('Email vérifié','verified',record.verified)+'</div>','','segment')+'</div></div>'+card('Historique des réservations',history,'','history')+'<section class="card" data-next-contact-consent data-contact-block="consents" hidden></section><section class="card" data-next-contact-loyalty data-contact-block="wallet" hidden></section><section class="card" data-next-contact-duplicates data-contact-block="duplicates" hidden></section><section data-next-comments data-contact-block="comments"></section>';
+      card('Notes et suivi','<div class="contact-notes">'+noteField('Préférences','preferredNote',record.preferredNote)+noteField('Note commerciale','commercialNote',record.commercialNote)+'</div>','','notes')+'</div><div class="detail-column">'+card('Vue d’ensemble',contactOverview(record),'','overview')+card('Segmentation et consentement','<fieldset class="contact-types"><legend class="sr-only">Types de contact</legend>'+types.map(([value,label])=>'<label><input type="checkbox" data-record-type value="'+value+'" '+(record.types.includes(value)?'checked':'')+'>'+label+'</label>').join('')+'</fieldset>'+(record.types.includes('entreprise')?'<div class="field-grid">'+inputField('Entreprise','company',record.company)+inputField('Fonction','position',record.position)+'</div>':'')+'<div class="contact-switches">'+toggle('Consentement marketing','marketing',record.marketing)+toggle('Email vérifié','verified',record.verified)+'</div>','','segment')+'</div></div>'+card('Historique des réservations',history,'','history')+'<section class="card" data-next-contact-messages data-contact-block="messages" hidden></section><section class="card" data-next-contact-consent data-contact-block="consents" hidden></section><section class="card" data-next-contact-identities data-contact-block="identities" hidden></section><section class="card" data-next-contact-loyalty data-contact-block="wallet" hidden></section><section class="card" data-next-contact-duplicates data-contact-block="duplicates" hidden></section><section data-next-comments data-contact-block="comments"></section>';
   }
   function renderMessages(){
     const lead=currentRecord(),host=$('#messages');if(!host||!lead)return;
     const matches=lead.messages.filter(item=>(!channel||item.channel===channel)&&item.title.toLocaleLowerCase().includes(messageSearch.toLocaleLowerCase()));
-    host.innerHTML=matches.length?matches.map(item=>'<div class="message"><span class="message-symbol '+(item.channel==='WhatsApp'?'wa':'')+'">'+(item.channel==='WhatsApp'?'<i class="fa-brands fa-whatsapp" aria-hidden="true"></i>':icon('envelope'))+'</span><span><span class="message-title">'+esc(item.title)+'</span><span class="message-meta">'+esc([date(item.date),item.source].filter(Boolean).join(' · '))+'</span></span><span class="message-state">'+esc(item.status)+'</span></div>').join(''):empty({title:lead.messagesLoaded?'Aucun message trouvé':'Messages non chargés',detail:lead.messagesLoaded?'':'Le suivi sera raccordé dans ce module.',glyph:'envelope'});
+    host.innerHTML=matches.length?matches.map(item=>window.TriplanNextMessageTimeline.row(item,{recordId:lead.id})).join(''):empty({title:lead.messagesLoaded?'Aucun message trouvé':'Messages non chargés',detail:lead.messagesLoaded?'':'Le suivi sera raccordé dans ce module.',glyph:'envelope'});
   }
   // Writing to a client (#631): WhatsApp and email open the user's own apps, like the classic
   // panel's links; prepared messages reuse the record actions (confirmation, lease, message log).
@@ -364,8 +371,8 @@
   }
   // Providers (#645) reuse the destination record styles; the directory page owns its own list script.
   function ensureProviders(){
-    return providerTask ||= (async()=>{for(const name of ['destinations-workspace.css','vendor/prestataires-workspace.css','vendor/prestataire-applicability.css','providers-workspace.css','user-phone.css'])assetStyle(name);
-      for(const name of ['provider-data.js','providers.js','user-phone.js','vendor/prestataire-pricing.js','vendor/prestataire-applicability.js','provider-editor.js'])await editionScript(name);})().catch(error=>{providerTask=null;throw error;});
+    return providerTask ||= (async()=>{for(const name of ['destinations-workspace.css','vendor/prestataires-workspace.css','vendor/prestataire-applicability.css','providers-workspace.css','user-phone.css','room-map.css'])assetStyle(name);
+      for(const name of ['provider-data.js','room-map.js','providers.js','user-phone.js','vendor/prestataire-pricing.js','vendor/prestataire-applicability.js','provider-editor.js'])await editionScript(name);})().catch(error=>{providerTask=null;throw error;});
   }
   function ensureProviderPage(){
     return providerPageTask ||= (async()=>{await ensureProviders();assetStyle('destination-page.css');await editionScript('provider-page.js');window.PrototypeProviderPage.mount({list:options=>window.TriplanNextProviders.list(options),open:id=>openRecord(id,'provider'),modal,notice:notify,onView:view=>prestatairesView?.(view),onIdle:()=>{W.idle();}});})().catch(error=>{providerPageTask=null;throw error;});
@@ -424,6 +431,80 @@
     }
     if(changed)chrome();
   }
+  // « Mes évaluations » (#649): the anonymous rows open a read-only record. Each reread of the list refreshes the open
+  // records and closes those no longer listed (assignment removed), as the classic page's fresh detail read did.
+  function ensureMyEvaluations(){
+    return myEvaluationsTask ||= (async()=>{assetStyle('evaluations.css');assetStyle('my-evaluations.css');for(const name of ['my-evaluations-data.js','my-evaluations.js','my-evaluations-page.js'])await editionScript(name);
+      window.PrototypeMyEvaluationsPage?.mount({open:key=>openRecord(key,'my-evaluation'),listed:myEvaluationsListed,modal,notice:notify});})().catch(error=>{myEvaluationsTask=null;throw error;});
+  }
+  // « Fidélité » (#652): a contact opens its record; a cancellation on the page reads that record's wallet again.
+  function ensureLoyalty(){
+    return loyaltyTask ||= (async()=>{assetStyle('loyalty-page.css');for(const name of ['loyalty-data.js','loyalty-page.js'])await editionScript(name);
+      window.PrototypeLoyaltyPage?.mount({open:id=>openRecord(id,'contact'),changed:id=>{const key=crmHost.keyOf(id,'contact');if(W.opened().includes(key))void loadHistory(key,{quiet:true});},view:config.route.query?.tab,modal,notice:notify});})().catch(error=>{loyaltyTask=null;throw error;});
+  }
+  // « Codes promo » (#653): a code opens its record; the list's reread keeps the open codes current, except one being
+  // edited or saved, and a change in a record or the list updates the other.
+  function ensureTravelPromotions(){
+    return travelPromotionsTask ||= (async()=>{assetStyle('travel-promotions.css');for(const name of ['travel-promotions-data.js','travel-promotions.js','travel-promotions-page.js'])await editionScript(name);
+      window.PrototypeTravelPromotionsPage?.mount({open:id=>openRecord(id,'promotion'),listed:travelPromotionsListed,changed:fresh=>travelPromotionsListed([fresh]),modal,notice:notify});})().catch(error=>{travelPromotionsTask=null;throw error;});
+  }
+  // « Boutique » (#654): the classic tabs; a tab chosen on the page moves the address and the menu entry with it. A
+  // catalogue product or a promotion opens its record; the page's reread keeps the open ones current, except one being edited.
+  function ensureCommerce(){
+    return commerceTask ||= (async()=>{assetStyle('commerce.css');for(const name of ['commerce-data.js','commerce-product.js','commerce-discount.js','commerce-page.js'])await editionScript(name);
+      window.PrototypeCommercePage?.mount({tab:config.route.query?.tab,modal,notice:notify,open:(id,kind='product')=>openRecord(id,kind==='discount'?'discount':'product'),listed:commerceListed,
+        tabChanged:tab=>{config.route.query={...(config.route.query||{}),tab};W.activeNav();}});})().catch(error=>{commerceTask=null;throw error;});
+  }
+  // « Emails » (#657): the classic centre's views; a view chosen on the page moves the address (?view=) with it.
+  function ensureEmails(){
+    return emailsTask ||= (async()=>{assetStyle('emails.css');await editionScript('emails-templates.js');await editionScript('emails-layouts.js');await editionScript('emails-page.js');
+      window.PrototypeEmailsPage?.mount({view:config.route.query?.view,query:config.route.query||{},modal,notice:notify,viewChanged:view=>{config.route.query={...(config.route.query||{}),view};}});})().catch(error=>{emailsTask=null;throw error;});
+  }
+  // « WhatsApp » (#658): the classic page's journal; a view chosen on the page moves the address (?view=) with it.
+  function ensureWhatsApp(){
+    return whatsappTask ||= (async()=>{assetStyle('whatsapp.css');await editionScript('whatsapp-page.js');
+      window.PrototypeWhatsAppPage?.mount({view:config.route.query?.view,modal,notice:notify,viewChanged:view=>{config.route.query={...(config.route.query||{}),view};}});})().catch(error=>{whatsappTask=null;throw error;});
+  }
+  // « Marketing › Modèles WhatsApp » (#966): the account's templates as Meta holds them.
+  function ensureWaTemplates(){
+    return waTemplatesTask ||= (async()=>{assetStyle('whatsapp-templates.css');await editionScript('whatsapp-templates-page.js');window.PrototypeWhatsAppTemplatesPage?.mount({modal,notice:notify});})().catch(error=>{waTemplatesTask=null;throw error;});
+  }
+  function commerceListed(list){
+    let changed=false;
+    for(const [key,entry] of recordModules){
+      const kind=kindOf(key);if(kind!=='product'&&kind!=='discount')continue;const fresh=list.find(row=>row.kind===kind&&row.id===idOf(key)),controller=entry.controllers[kind];
+      if(!fresh||controller?.hasDraft?.()||controller?.busy?.())continue;
+      if(records.get(key)?.version!==fresh.version){records.set(key,fresh);changed=true;}controller?.sync(fresh,{fresh:true});
+    }
+    if(changed)chrome();
+  }
+  async function refreshCommerce(id,kind='product'){
+    if(await window.PrototypeCommercePage?.reload({quiet:false}))return;
+    commerceListed([await (kind==='discount'?window.TriplanNextCommerce.getDiscount(id):window.TriplanNextCommerce.get(id))]);
+  }
+  function travelPromotionsListed(list){
+    let changed=false;
+    for(const [key,entry] of recordModules){
+      if(kindOf(key)!=='promotion')continue;const fresh=list.find(row=>row.id===idOf(key)),controller=entry.controllers.promotion;
+      if(!fresh||controller?.hasDraft?.()||controller?.busy?.())continue;
+      if(records.get(key)?.version!==fresh.version){records.set(key,fresh);changed=true;}controller?.sync(fresh,{fresh:true});
+    }
+    if(changed)chrome();
+  }
+  async function refreshTravelPromotions(){
+    if(await window.PrototypeTravelPromotionsPage?.reload({quiet:false}))return;
+    travelPromotionsListed((await window.TriplanNextTravelPromotions.list()).records);
+  }
+  function myEvaluationsListed(list){
+    let changed=false,gone=false;
+    for(const key of [...W.opened()]){
+      if(kindOf(key)!=='my-evaluation'||!records.get(key)?.detailsLoaded)continue;const fresh=list.find(row=>row.key===idOf(key));
+      if(!fresh){closeRecord(key,true);gone=true;continue;}
+      if(JSON.stringify(records.get(key))!==JSON.stringify(fresh)){records.set(key,fresh);changed=true;if(W.selected()===key)renderRecord();}
+    }
+    if(gone)notify('Une évaluation n’est plus disponible : son onglet est fermé.');
+    if(changed)chrome();
+  }
   // « Rappel WhatsApp » is the edition's team evaluation resend (#642) limited to the member: the same signed preview,
   // then one confirmed send. Its module loads on first use; a send reads the list again for the WhatsApp state.
   async function remindTeamEvaluation(row){
@@ -460,7 +541,7 @@
   function ensureEditions(){
     return editionTask ||= (async()=>{
       for(const name of ['editions-workspace.css','edition-calendar.css'])assetStyle(name);
-      for(const name of ['edition-data.js','editions.js','edition-editor.js','edition-bulk-actions.js','edition-page.js','edition-settings.js','edition-whatsapp-group.js','edition-field-programme.js','edition-field-payments.js','edition-field-activities.js','edition-field-expenses.js','edition-field-calls.js','edition-field-bilan.js','edition-rooming.js'])await editionScript(name);
+      for(const name of ['edition-data.js','editions.js','edition-editor.js','edition-bulk-actions.js','edition-page.js','edition-settings.js','edition-whatsapp-group.js','edition-field-programme.js','edition-field-payments.js','edition-field-activities.js','edition-field-expenses.js','edition-field-calls.js','edition-field-bilan.js','edition-rooms.js','edition-placement.js','edition-rooming.js'])await editionScript(name);
       const api=window.TriplanNextEditions;
       window.PrototypeEditionPage.mount({
         records:()=>[...editionRows.values()],get:id=>editionRows.get(Number(id)),list:options=>api.list(options),merge:mergeEditions,
@@ -526,7 +607,7 @@
   function recordBlocks(record,api){
     const {key,kind}=api;
     const options={kind,notify,modal,openContact:id=>openRecord(id,'contact'),openLead:id=>openRecord(id),getSession:()=>editors.get(key),onContactSaved:async fresh=>{const contactKey='contact:'+fresh.id;for(const [otherKey,session] of editors)if(otherKey===contactKey||Number(session.draft.contactId)===fresh.id){await session.refresh();records.set(otherKey,{...session.draft,detailsLoaded:true});}W.defer();window.PrototypeWorkspace.reload({reset:false});},confirm:confirmAction,canEdit:()=>{const editor=editors.get(key);return !!editor&&!editor.readOnly&&!editor.dirty()&&(!scopedKind(kind)||editor.record.canEdit===true);},canEditContact:()=>{const editor=editors.get(key);return !!editor&&!editor.readOnly&&!editor.busy;},canRemove:()=>!moduleDirty(key),guardedAction:(callback,settings)=>guardedAction(key,callback,settings),leadAction:(id,callback)=>editors.has(Number(id))?guardedAction(Number(id),callback,{refresh:true}):callback(null),refresh:()=>editors.get(key)?.load(),duplicateGuard:(id,{leads=false}={})=>{const contactKey='contact:'+Number(id),held=[contactKey,...(leads?W.opened().filter(other=>kindOf(other)==='lead'&&Number(editors.get(other)?.draft.contactId)===Number(id)):[])].filter(other=>{const editor=editors.get(other);return !!editor&&(editor.busy||editor.dirty()||moduleDirty(other));});return {open:editors.has(contactKey),blocked:held.length?'Enregistrez ou annulez d’abord les modifications ouvertes du contact #'+Number(id)+(leads?' ou de ses réservations.':'.'):''};},onDuplicatesChanged:async({removed=0}={})=>{const removedKey='contact:'+Number(removed);if(removed&&W.opened().includes(removedKey))closeRecord(removedKey,true,false);await loadHistory(key);if(contactsPage)void window.PrototypeContactsPage?.reload({quiet:true});},onWalletChanged:()=>void loadHistory(key,{quiet:true}),onRemoved:()=>{pendingRecordRemovals.add(key);},onChange:()=>{if(pendingRecordRemovals.has(key)&&!moduleBusy(key)){pendingRecordRemovals.delete(key);closeRecord(key,true);window.PrototypeWorkspace.reload({reset:false});return;}if(W.pending()&&W.selected()===key&&!moduleBusy(key)&&!moduleDirty(key)&&!interacting()){queueMicrotask(()=>{if(W.pending()&&W.selected()===key&&!moduleBusy(key)&&!moduleDirty(key)&&!interacting())W.flush();});}}};
-    for(const [name,selector,component] of [['channels','[data-contact-channels],[data-next-linked-contact]',window.TriplanContactChannels],['payments','[data-next-payments]',window.TriplanNextPayments],['comments','[data-next-comments]',window.TriplanNextComments],['actions','[data-next-actions]',window.TriplanNextActions],['coupon','[data-next-coupon]',window.TriplanNextLeadCoupon],['loyalty','[data-next-contact-loyalty]',window.TriplanNextContactLoyalty],['consents','[data-next-contact-consent]',window.TriplanNextContactConsent],['duplicates','[data-next-contact-duplicates]',window.TriplanNextContactDuplicates],['whatsappGroup','[data-next-wa-group]',window.TriplanNextWhatsAppGroup],['editionWhatsApp','[data-next-edition-wa]',window.TriplanNextEditionWhatsApp],['editionCalls','[data-next-edition-calls]',window.TriplanNextEditionCalls],['editionProgramme','[data-next-edition-programme]',window.TriplanNextEditionProgramme],['editionCash','[data-next-edition-cash]',window.TriplanNextEditionPayments],['editionActivities','[data-next-edition-activities]',window.TriplanNextEditionActivities],['editionExpenses','[data-next-edition-expenses]',window.TriplanNextEditionExpenses],['editionBilan','[data-next-edition-bilan]',window.TriplanNextEditionBilan],['editionRooming','[data-next-edition-rooming]',window.TriplanNextEditionRooming],['destination','.destination-workspace',window.PrototypeDestinations],['activity','.activity-workspace',window.PrototypeActivities],['provider','.provider-workspace',window.PrototypeProviders],['evaluation','.evaluation-workspace',window.PrototypeEvaluations]]){
+    for(const [name,selector,component] of [['channels','[data-contact-channels],[data-next-linked-contact]',window.TriplanContactChannels],['payments','[data-next-payments]',window.TriplanNextPayments],['comments','[data-next-comments]',window.TriplanNextComments],['actions','[data-next-actions]',window.TriplanNextActions],['coupon','[data-next-coupon]',window.TriplanNextLeadCoupon],['loyalty','[data-next-contact-loyalty]',window.TriplanNextContactLoyalty],['consents','[data-next-contact-consent]',window.TriplanNextContactConsent],['contactMessages','[data-next-contact-messages]',window.TriplanNextContactMessages],['identities','[data-next-contact-identities]',window.TriplanNextContactIdentities],['duplicates','[data-next-contact-duplicates]',window.TriplanNextContactDuplicates],['whatsappGroup','[data-next-wa-group]',window.TriplanNextWhatsAppGroup],['editionWhatsApp','[data-next-edition-wa]',window.TriplanNextEditionWhatsApp],['editionCalls','[data-next-edition-calls]',window.TriplanNextEditionCalls],['editionProgramme','[data-next-edition-programme]',window.TriplanNextEditionProgramme],['editionCash','[data-next-edition-cash]',window.TriplanNextEditionPayments],['editionActivities','[data-next-edition-activities]',window.TriplanNextEditionActivities],['editionExpenses','[data-next-edition-expenses]',window.TriplanNextEditionExpenses],['editionBilan','[data-next-edition-bilan]',window.TriplanNextEditionBilan],['editionRooms','[data-next-edition-rooms]',window.TriplanNextEditionRooms],['editionPlacement','[data-next-edition-placement]',window.TriplanNextEditionPlacement],['editionRooming','[data-next-edition-rooming]',window.TriplanNextEditionRooming],['destination','.destination-workspace',window.PrototypeDestinations],['activity','.activity-workspace',window.PrototypeActivities],['provider','.provider-workspace',window.PrototypeProviders],['evaluation','.evaluation-workspace',window.PrototypeEvaluations]]){
       if(!component)continue;
       api.attach(name,selector,placeholder=>component.mount(placeholder,{...record,readOnly:!options.canEdit()},name==='payments'?{...options,confirm:spec=>window.CrmConfirm.open(spec)}:['destination','activity','evaluation','provider'].includes(name)?{...options,data:name==='evaluation'?window.TriplanNextEvaluations:name==='activity'?window.TriplanNextActivities:name==='provider'?window.TriplanNextProviders:window.TriplanNextDestinations,openLead:id=>openRecord(id),openEdition:id=>openRecord(id,'edition'),openDestination:id=>openRecord(id,'destination'),guardedAction:(_id,callback,settings)=>guardedAction(key,callback,settings),reconcile:async()=>{const editor=editors.get(key);await editor.load();if(editor.readOnly)throw Error(editor.error||'Reprenez la main avant de modifier.');},onSaved:fresh=>{records.set(key,{...fresh,detailsLoaded:true});W.defer();}}:options),
         controller=>{controller?.sync?.({...record,readOnly:!options.canEdit()});controller?.resume?.();});
@@ -537,6 +618,8 @@
     const affected=new Set([...(result?.affected_lead_ids||[]),...(result?.family_lead_ids||[]),...(editor.record.familyMembers||[]).map(member=>member.id)]);
     for(const id of affected){const other=editors.get(Number(id));if(Number(id)!==key&&other&&!other.busy){try{await other.load();}catch(error){notify('Action enregistrée. Actualisation de la fiche #'+id+' impossible : '+error.message);}}}
     window.PrototypeWorkspace.reload({reset:false});
+    // A contact's loyalty change on the loyalty page (#652) shows in the register.
+    if(loyaltyPage)void window.PrototypeLoyaltyPage?.reload({quiet:true});
   }
   // A group lead moved to a past, full or closed departure asks first.
   function confirmDeparture(key,editor,fields){
@@ -635,6 +718,31 @@
     mount(record,api){const key=api.key;api.attach('team-evaluation','.team-evaluation-workspace',placeholder=>window.PrototypeTeamEvaluations.mount(placeholder,record,{notify,remind:remindTeamEvaluation,refresh:()=>window.PrototypeTeamEvaluationsPage?.reload({quiet:false}),
       onSaved:fresh=>{records.set(key,fresh);chrome();window.PrototypeTeamEvaluationsPage?.update(fresh);},onRemoved:removed=>{closeRecord(key,true);window.PrototypeTeamEvaluationsPage?.drop(removed.id);},onChange:()=>syncSaveState()}),
       controller=>controller?.sync?.(record));}});
+  // « Codes promo » (#653): the record is the classic editor; the code's version guards each change (travel-promotions.js).
+  Object.assign(crmHost.spec('promotion'),{ensure:ensureTravelPromotions,load:(id,options)=>window.TriplanNextTravelPromotions.get(Number(id),options),render:record=>window.PrototypeTravelPromotion.render(record),keep:true,headerMenu:true,
+    actions:record=>window.PrototypeTravelPromotion.actions(record).map(item=>({...item,tone:item.danger?'danger':item.tone})),run:({key,action})=>recordModules.get(key)?.controllers.promotion?.run(action),
+    mount(record,api){const key=api.key;api.attach('promotion','.promotion-workspace',placeholder=>window.PrototypeTravelPromotion.mount(placeholder,record,{notify,refresh:refreshTravelPromotions,
+      onSaved:fresh=>{records.set(key,fresh);chrome();window.PrototypeTravelPromotionsPage?.update(fresh);},onChange:()=>syncSaveState()}),
+      controller=>controller?.sync?.(record));}});
+  // « Boutique » product (#654): the classic product editor by section; the product's version guards each save
+  // (commerce-product.js). « Ajuster le stock » is the list's dialog, offered when the « Stock » tab is.
+  Object.assign(crmHost.spec('product'),{ensure:ensureCommerce,load:(id,options)=>window.TriplanNextCommerce.get(Number(id),options),render:record=>window.PrototypeCommerceProduct.render(record),keep:true,headerMenu:true,
+    actions:record=>window.PrototypeCommerceProduct.actions(record,{canAdjust:!!window.PrototypeCommercePage?.canAdjust?.()}).map(item=>({...item,tone:item.danger?'danger':item.tone})),run:({key,action})=>recordModules.get(key)?.controllers.product?.run(action),
+    mount(record,api){const key=api.key;api.attach('product','.commerce-product-workspace',placeholder=>window.PrototypeCommerceProduct.mount(placeholder,record,{notify,refresh:()=>refreshCommerce(record.id,'product'),
+      adjust:id=>window.PrototypeCommercePage?.adjust(id),categories:()=>window.PrototypeCommercePage?.categories?.()||[],
+      onSaved:fresh=>{records.set(key,fresh);chrome();window.PrototypeCommercePage?.update(fresh);},onChange:()=>syncSaveState()}),
+      controller=>controller?.sync?.(record));}});
+  // « Boutique » promotion (#654): the classic promotion editor by section; the promotion's version guards each save
+  // (commerce-discount.js). Its targets are chosen among the products and categories the list read.
+  Object.assign(crmHost.spec('discount'),{ensure:ensureCommerce,load:(id,options)=>window.TriplanNextCommerce.getDiscount(Number(id),options),render:record=>window.PrototypeCommerceDiscount.render(record),keep:true,headerMenu:true,
+    actions:record=>window.PrototypeCommerceDiscount.actions(record).map(item=>({...item,tone:item.danger?'danger':item.tone})),run:({key,action})=>recordModules.get(key)?.controllers.discount?.run(action),
+    mount(record,api){const key=api.key;api.attach('discount','.commerce-discount-workspace',placeholder=>window.PrototypeCommerceDiscount.mount(placeholder,record,{notify,refresh:()=>refreshCommerce(record.id,'discount'),
+      products:()=>window.PrototypeCommercePage?.products?.()||[],categories:()=>window.PrototypeCommercePage?.categories?.()||[],
+      onSaved:fresh=>{records.set(key,fresh);chrome();window.PrototypeCommercePage?.update(fresh);},onChange:()=>syncSaveState()}),
+      controller=>controller?.sync?.(record));}});
+  // « Mes évaluations » (#649): read only and anonymous; read from the server when its tab opens. No header menu, so no
+  // copied identifier; the row context menu does not cover this page.
+  Object.assign(crmHost.spec('my-evaluation'),{ensure:ensureMyEvaluations,load:(key,options)=>window.TriplanNextMyEvaluations.get(String(key),options),render:record=>window.PrototypeMyEvaluations.render(record)});
   Object.assign(crmHost.spec('provider'),recordKind,{ensure:ensureProviders,load:(id,...rest)=>window.TriplanNextProviders.provider(Number(id),...rest),render:record=>window.PrototypeProviders.render({...record,readOnly:currentEditor()?.readOnly}),editor:()=>({...data,...window.TriplanNextProviders}),keep:true,headerMenu:true,
     acted:()=>{window.PrototypeProviderPage?.invalidate?.();if(page==='prestataires')void window.PrototypeProviderPage?.reload({quiet:true}).catch(error=>notify(error.message));},create:{target:['prestataires','provider_id'],created:()=>{if(page==='prestataires')void window.PrototypeProviderPage?.reload({quiet:true});}}});
   // The personal pages module shows the personal edition calendar as « Mon calendrier ».
@@ -642,7 +750,7 @@
   window.CrmNextHooks.provide('usersDirectory',{page:'accompagnateurs',list:'accompagnateurs',skip:'Aller aux accompagnateurs',
     create:'Ajouter un accompagnateur',submit:'Ajouter',hint:'Aucun email n’est envoyé. Le membre définit son mot de passe depuis la page de connexion.',
     data:async()=>{await editionScript('field-team-data.js');return window.TriplanNextFieldTeam;}});
-  window.CrmNextHooks.provide('personalPages',{route:()=>personalEdition?{page:'calendar',initialEditionId:Number(config.route.query.edition_id)}:null,styles:{calendar:['edition-calendar.css']}});
+  window.CrmNextHooks.provide('personalPages',{route:()=>personalEdition?{page:'calendar',initialEditionId:Number(config.route.query.edition_id)}:null});
   const conflictLabels={activityId:'Activité',option:'Option',trip:'Voyage',date:'Date de départ',departure:'Lieu de départ',singleStatus:'Chambre single',note:'Note interne',firstName:'Prénom',lastName:'Nom',phone_national:'Téléphone',phone_country_code:'Indicatif',contactPhones:'Téléphones',contactEmails:'Emails',statusSlug:'Statut',blacklisted:'Liste noire'};
   const canonicalPage=()=>page==='lead'?'leads':page==='edition'?'editions':page==='evaluation'?'evaluations':page==='destination-edit'?'destination':page;
   // Triplan's part of the shared workspace (workspace-host.js, #1094).
@@ -650,13 +758,16 @@
     scriptError:'Module des éditions indisponible. Réessayez.',skip:'#lead-list',
     interacting:()=>!!window.PrototypeEditionEditor?.isEditing?.(),
     busy:()=>!!(window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()),
-    unsaved:()=>!!(clientDuplicates?.hasPending?.()||teamEvaluation?.hasDraft?.()||teamEvaluation?.hasPending?.()||window.PrototypeTeamEvaluationsPage?.hasPending?.()||window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()||window.PrototypeWishlistPage?.hasPending?.()||window.PrototypeNewsletterPage?.hasPending?.()||window.PrototypeBlacklistRequestsPage?.hasPending?.()),
+    unsaved:()=>!!(clientDuplicates?.hasPending?.()||teamEvaluation?.hasDraft?.()||teamEvaluation?.hasPending?.()||window.PrototypeTeamEvaluationsPage?.hasPending?.()||window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()||window.PrototypeWishlistPage?.hasPending?.()||window.PrototypeNewsletterPage?.hasPending?.()||window.PrototypeBlacklistRequestsPage?.hasPending?.()||window.PrototypeLoyaltyPage?.hasPending?.()||window.PrototypeTravelPromotionsPage?.hasPending?.()||window.PrototypeTravelPromotionsPage?.hasDraft?.()||window.PrototypeCommercePage?.hasPending?.()||window.PrototypeCommercePage?.hasDraft?.()||window.PrototypeEmailsPage?.hasPending?.()||window.PrototypeEmailsPage?.hasDraft?.()||window.PrototypeWhatsAppPage?.hasPending?.()),
     // Leads per pipeline and contacts per segment are one menu entry each.
-    navigation:{key:navKey,current:()=>{const canonical=canonicalPage();return contactsPage?'contacts:'+contactSegment:canonical+(canonical==='leads'?':'+pipeline:'');},
-      matches:node=>{const canonical=canonicalPage();return contactsPage?contactNav(node.dataset.nextPage)&&node.dataset.nextSegment===contactSegment:node.dataset.nextPage===canonical&&(canonical!=='leads'||node.dataset.nextPipeline===pipeline);},
+    navigation:{key:navKey,current:()=>{const canonical=canonicalPage();return commercePage?'commerce:'+commerceTab(config.route.query?.tab):contactsPage?'contacts:'+contactSegment:canonical+(canonical==='leads'?':'+pipeline:'');},
+      matches:node=>{const canonical=canonicalPage();return commercePage?node.dataset.nextPage==='commerce'&&node.dataset.nextTab===commerceTab(config.route.query?.tab):contactsPage?contactNav(node.dataset.nextPage)&&node.dataset.nextSegment===contactSegment:node.dataset.nextPage===canonical&&(canonical!=='leads'||node.dataset.nextPipeline===pipeline);},
       shell:()=>[page==='lead'?'leads':page,pipeline]},
-    navAttributes:item=>' data-next-pipeline="'+(pipelineKeys[item.query?.tab]||'group')+'"'+(contactNav(item.page)?' data-next-segment="'+navSegment(item)+'"':''),
+    navAttributes:item=>' data-next-pipeline="'+(pipelineKeys[item.query?.tab]||'group')+'"'+(contactNav(item.page)?' data-next-segment="'+navSegment(item)+'"':'')+(item.page==='commerce'?' data-next-tab="'+commerceTab(item.query?.tab)+'"':''),
     boot(){pipelineMarkup();syncPipeline();},
+    // The lead and contact phone field (#1187): filled before the shared pickers read it, checked before a full save.
+    prepare(content,record){window.TriplanContactPhone.render(content,record||{});},
+    validate:(_key,_editor,fields)=>!!fields||window.TriplanContactPhone.validate($('#record-content')),
     conflicts:{label:field=>conflictLabels[field],value:conflictValue},
     sync(editor,dirty){
       const reservationActions=$('[data-reservation-actions]');if(reservationActions){const changed=Boolean(editor?.dirty(reservationScope));reservationActions.hidden=!changed;reservationActions.querySelectorAll('button').forEach(button=>button.disabled=!editor||editor.busy||(button.dataset.action==='save-reservation'&&(editor.readOnly||editor.optionsLoading||!!editor.optionsError||!changed)));}
@@ -688,13 +799,13 @@
     saved(key){if(String(key).startsWith('contact:'))loadHistory(key);if(contactsPage)void window.PrototypeContactsPage?.reload({quiet:true});if(page==='wishlists')void window.PrototypeWishlistPage?.reload({quiet:true});window.PrototypeWorkspace.reload({reset:false});data.counts({pipeline}).then(value=>{pipelineCounts=value;syncPipeline();}).catch(()=>{});},
     selected(selected,opened){
       $('#lead-list').querySelectorAll('.lead-row').forEach(row=>{row.classList.toggle('is-open',opened.includes(Number(row.dataset.lead)));row.setAttribute('aria-current',String(selected===Number(row.dataset.lead)));});
-      window.PrototypeWorkspace.selected(selected,opened);window.PrototypeEditionPage?.selected(selected,opened);window.PrototypeDestinationPage?.selected(selected,opened);window.PrototypeActivityPage?.selected(selected,opened);window.PrototypeEvaluationPage?.selected(selected,opened);window.PrototypeContactsPage?.selected(selected,opened);window.PrototypeWishlistPage?.selected(selected,opened);window.PrototypeBlacklistRequestsPage?.selected(selected,opened);window.PrototypeTeamEvaluationsPage?.selected(selected,opened);
+      window.PrototypeWorkspace.selected(selected,opened);window.PrototypeEditionPage?.selected(selected,opened);window.PrototypeDestinationPage?.selected(selected,opened);window.PrototypeActivityPage?.selected(selected,opened);window.PrototypeEvaluationPage?.selected(selected,opened);window.PrototypeContactsPage?.selected(selected,opened);window.PrototypeWishlistPage?.selected(selected,opened);window.PrototypeBlacklistRequestsPage?.selected(selected,opened);window.PrototypeTeamEvaluationsPage?.selected(selected,opened);window.PrototypeMyEvaluationsPage?.selected(selected,opened);window.PrototypeLoyaltyPage?.selected(selected,opened);window.PrototypeTravelPromotionsPage?.selected(selected,opened);window.PrototypeCommercePage?.selected(selected,opened);
     },
     enhance(host,record,kind){if(kind==='edition'&&record?.detailsLoaded)window.PrototypeEditionEditor.enhance(host,record).catch(error=>notify(error.message));if(currentEditor()&&record?.pipeline==='group')syncReservationOptions(currentEditor());},
     placeholder:()=>empty({title:editionPage?'Choisissez une édition':'Choisissez un lead',detail:'',glyph:editionPage?'calendar-days':'address-book'}),
     forget(key){editingAdditional.delete(key);editingStay.delete(key);historySearches.delete(key);editingIdentity.delete(key);},
     step(){channel='';messageSearch='';},
-    filters:()=>editionPage?window.PrototypeEditionPage:destinationPage?window.PrototypeDestinationPage:activityPage?window.PrototypeActivityPage:page==='prestataires'?window.PrototypeProviderPage:evaluationPage?window.PrototypeEvaluationPage:contactsPage?window.PrototypeContactsPage:newsletterPage?window.PrototypeNewsletterPage:blacklistPage?window.PrototypeBlacklistRequestsPage:teamEvaluationsPage?window.PrototypeTeamEvaluationsPage:window.PrototypeWorkspace,
+    filters:()=>editionPage?window.PrototypeEditionPage:destinationPage?window.PrototypeDestinationPage:activityPage?window.PrototypeActivityPage:page==='prestataires'?window.PrototypeProviderPage:evaluationPage?window.PrototypeEvaluationPage:contactsPage?window.PrototypeContactsPage:newsletterPage?window.PrototypeNewsletterPage:blacklistPage?window.PrototypeBlacklistRequestsPage:teamEvaluationsPage?window.PrototypeTeamEvaluationsPage:myEvaluationsPage?window.PrototypeMyEvaluationsPage:loyaltyPage?window.PrototypeLoyaltyPage:travelPromotionsPage?window.PrototypeTravelPromotionsPage:commercePage?window.PrototypeCommercePage:emailsPage?window.PrototypeEmailsPage:whatsappPage?window.PrototypeWhatsAppPage:waTemplatesPage?window.PrototypeWhatsAppTemplatesPage:window.PrototypeWorkspace,
     // A dashboard page not built yet keeps the dashboard segments above its notice.
     pending(){const dashboard=page.startsWith('dashboard');return {toolbar:dashboard?window.PrototypeSegments.html('Tableaux de bord',[['dashboard-lead','Leads'],['dashboard-sales','Sales'],['dashboard-marketing','Marketing']].filter(([key])=>config.allowedPages.includes(key)),page==='dashboard'?'dashboard-lead':page,{attribute:'data-next-dashboard',controlled:true}):'',glyph:dashboard?'chart-column':'layer-group'};},
     click(target,event){
@@ -711,6 +822,9 @@
       if(target.hasAttribute('data-related')){const lead=records.get(Number(target.dataset.related));if(lead)modal('Voyageurs liés',family(lead).map(member=>'<button class="related-person" data-family-lead="'+member.id+'">'+esc(member.name)+'<small>N° '+member.id+'</small>'+icon('arrow-up-right-from-square')+'</button>').join(''));return true;}
       if(target.hasAttribute('data-family-lead')){$('#modal').close();openRecord(Number(target.dataset.familyLead));return true;}
       if(target.dataset.rowAction){const id=Number(target.dataset.id);if(target.dataset.rowAction==='more')more(target,id);else if(target.dataset.rowAction==='phone')copy(records.get(id)?.phone||'',target);else if(target.dataset.rowAction==='whatsapp')openWhatsApp(records.get(id));else unavailable();return true;}
+      // A journal message's steps (#962), on the lead's and the contact's « Messages » cards.
+      if(target.hasAttribute('data-message-toggle')){void window.TriplanNextMessageTimeline.toggle(target);return true;}
+      if(target.hasAttribute('data-message-lead')){openRecord(Number(target.dataset.messageLead));return true;}
       if(target.hasAttribute('data-channel')){channel=target.dataset.channel;document.querySelectorAll('[data-channel]').forEach(node=>node.setAttribute('aria-pressed',String(node.dataset.channel===channel)));renderMessages();return true;}
       return false;
     },
@@ -808,6 +922,59 @@
     const ready=async()=>{try{await ensureBlacklistRequests();await window.PrototypeBlacklistRequestsPage.activate();chrome();}catch(error){$('#blacklist-requests-page').innerHTML=empty({title:'Demandes de blacklist indisponibles',detail:error.message,action:'retry-blacklist-requests-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-blacklist-requests-page"]')){blacklistTask=null;void ready();}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeBlacklistRequestsPage?.reload({quiet:true});});
+  }}).page('my-evaluations',{match:()=>myEvaluationsPage,list:'évaluations',mount:()=>{
+    // « Mes évaluations » (#649): read only, no deep link (a row has no shareable identifier).
+    W.region('my-evaluations','my-evaluations-page');
+    window.PrototypeLayout.prepare('my-evaluations',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#my-evaluations-page';$('.skip-link').textContent='Aller à mes évaluations';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureMyEvaluations();await window.PrototypeMyEvaluationsPage.activate();chrome();}catch(error){W.clearLoading();$('#my-evaluations-page').innerHTML=empty({title:'Évaluations indisponibles',detail:error.message,action:'retry-my-evaluations-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-my-evaluations-page"]')){myEvaluationsTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeMyEvaluationsPage?.reload({quiet:true});});
+  }}).page('loyalty',{match:()=>loyaltyPage,list:'points de fidélité',opens:route=>route.contact_id?'contact':null,mount:()=>{
+    // « Fidélité » (#652): the loyalty register; ?contact_id= opens that contact and ?tab= chooses the view, as the classic page.
+    const initial=Number(config.route.query?.contact_id)||0;W.region('loyalty','loyalty-page');
+    window.PrototypeLayout.prepare('loyalty',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#loyalty-page';$('.skip-link').textContent='Aller à la fidélité';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureLoyalty();await window.PrototypeLoyaltyPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'contact');chrome();}catch(error){W.clearLoading();$('#loyalty-page').innerHTML=empty({title:'Fidélité indisponible',detail:error.message,action:'retry-loyalty-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-loyalty-page"]')){loyaltyTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeLoyaltyPage?.reload({quiet:true});});
+  }}).page('travel-promotions',{match:()=>travelPromotionsPage,list:'codes promo',opens:route=>route.promotion_id?'promotion':null,mount:()=>{
+    // « Codes promo » (#653): the travel codes; ?promotion_id= opens that code's record, as the classic editor link.
+    const initial=Number(config.route.query?.promotion_id)||0;W.region('travel-promotions','travel-promotions-page');
+    window.PrototypeLayout.prepare('travel-promotions',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#travel-promotions-page';$('.skip-link').textContent='Aller aux codes promo';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureTravelPromotions();await window.PrototypeTravelPromotionsPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'promotion');chrome();}catch(error){W.clearLoading();$('#travel-promotions-page').innerHTML=empty({title:'Codes promo indisponibles',detail:error.message,action:'retry-travel-promotions-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-travel-promotions-page"]')){travelPromotionsTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeTravelPromotionsPage?.reload({quiet:true});});
+  }}).page('commerce',{match:()=>commercePage,list:'éléments de la boutique',opens:route=>route.product_id?'product':null,mount:()=>{
+    // « Boutique » (#654): the classic page's tabs, ?tab= as its menu entries; ?product_id= opens that product's record.
+    const initial=Number(config.route.query?.product_id)||0;W.region('commerce','commerce-page');
+    window.PrototypeLayout.prepare('commerce',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#commerce-page';$('.skip-link').textContent='Aller à la boutique';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureCommerce();await window.PrototypeCommercePage.activate();if(initial&&!W.opened().length)await openRecord(initial,'product');chrome();}catch(error){W.clearLoading();$('#commerce-page').innerHTML=empty({title:'Boutique indisponible',detail:error.message,action:'retry-commerce-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-commerce-page"]')){commerceTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeCommercePage?.reload({quiet:true});});
+  }}).page('emails',{match:()=>emailsPage,list:'envois',mount:()=>{
+    // « Emails » (#657): the classic centre's views, ?view= as the classic page; « Suivi des envois » lists the outbox.
+    W.region('emails','emails-page');window.PrototypeLayout.prepare('emails',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#emails-page';$('.skip-link').textContent='Aller aux emails';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureEmails();await window.PrototypeEmailsPage.activate();chrome();}catch(error){W.clearLoading();$('#emails-page').innerHTML=empty({title:'Emails indisponibles',detail:error.message,action:'retry-emails-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-emails-page"]')){emailsTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeEmailsPage?.reload({quiet:true});});
+  }}).page('whatsapp-templates',{match:()=>waTemplatesPage,list:'modèles WhatsApp',mount:()=>{
+    // « Marketing › Modèles WhatsApp » (#966): Meta's templates on the shared table; « Synchroniser » reads them again.
+    W.region('whatsapp-templates','whatsapp-templates-page');window.PrototypeLayout.prepare('whatsapp-templates',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#whatsapp-templates-page';$('.skip-link').textContent='Aller aux modèles WhatsApp';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureWaTemplates();await window.PrototypeWhatsAppTemplatesPage.activate();chrome();}catch(error){W.clearLoading();$('#whatsapp-templates-page').innerHTML=empty({title:'Modèles WhatsApp indisponibles',detail:error.message,action:'retry-whatsapp-templates-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-whatsapp-templates-page"]')){waTemplatesTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeWhatsAppTemplatesPage?.reload({quiet:true});});
+  }}).page('whatsapp',{match:()=>whatsappPage,list:'messages',mount:()=>{
+    // « WhatsApp » (#658): the classic page; « Journal » lists the messages sent, ?view= keeps the open view.
+    W.region('whatsapp','whatsapp-page');window.PrototypeLayout.prepare('whatsapp',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#whatsapp-page';$('.skip-link').textContent='Aller aux messages WhatsApp';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureWhatsApp();await window.PrototypeWhatsAppPage.activate();chrome();}catch(error){W.clearLoading();$('#whatsapp-page').innerHTML=empty({title:'WhatsApp indisponible',detail:error.message,action:'retry-whatsapp-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-whatsapp-page"]')){whatsappTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeWhatsAppPage?.reload({quiet:true});});
   }}).page('team-evaluations',{match:()=>teamEvaluationsPage,list:'évaluations équipe',opens:route=>route.evaluation_id?'team-evaluation':null,mount:()=>{
     // « Évaluations équipe » (#648); ?evaluation_id= opens that evaluation, as the classic page.
     const initial=Number(config.route.query?.evaluation_id)||0;W.region('team-evaluations','team-evaluations-page');
@@ -866,7 +1033,72 @@
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Réglages marketing');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux réglages marketing';
     const ready=async()=>{try{assetStyle('marketing-settings.css');await editionScript('marketing-settings.js');marketingSettings?.destroy();marketingSettings=window.TriplanNextMarketingSettings.mount(host,{notice:notify});await marketingSettings.ready;}catch(error){host.innerHTML=empty({title:'Réglages marketing indisponibles',detail:error.message,action:'retry-marketing-settings',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-marketing-settings"]'))void ready();});void ready();
+  }}).page('campaigns',{match:()=>page==='campaigns',mount:()=>{
+    // « Marketing › Campagnes » (#968): WhatsApp campaigns, their preparation, test, launch and follow-up, full width.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Campagnes');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux campagnes';
+    const ready=async()=>{try{assetStyle('campaigns.css');await editionScript('campaigns-page.js');campaignsPage?.destroy();campaignsPage=window.TriplanNextCampaigns.mount(host,{notice:notify});await campaignsPage.ready;}catch(error){host.innerHTML=empty({title:'Campagnes indisponibles',detail:error.message,action:'retry-campaigns',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-campaigns"]'))void ready();});void ready();
+  }}).page('marketing-emails',{match:()=>page==='marketing-emails',mount:()=>{
+    // « Marketing › Emails marketing » (#972): the reputation of each sending sub-domain, full width.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Emails marketing');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux emails marketing';
+    const ready=async()=>{try{assetStyle('email-reputation.css');await editionScript('email-reputation-page.js');emailReputation?.destroy();emailReputation=window.TriplanNextEmailReputation.mount(host,{notice:notify});await emailReputation.ready;}catch(error){host.innerHTML=empty({title:'Emails marketing indisponibles',detail:error.message,action:'retry-email-reputation',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-email-reputation"]'))void ready();});void ready();
+  }}).page('audiences',{match:()=>page==='audiences',mount:()=>{
+    // « Marketing › Audiences » (#963): the saved audiences, their criteria and who each channel reaches, full width.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Audiences');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux audiences';
+    const ready=async()=>{try{assetStyle('audiences.css');await editionScript('audiences-page.js');audiencesPage?.destroy();audiencesPage=window.TriplanNextAudiences.mount(host,{notice:notify});await audiencesPage.ready;}catch(error){host.innerHTML=empty({title:'Audiences indisponibles',detail:error.message,action:'retry-audiences',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-audiences"]'))void ready();});void ready();
+  }}).page('inbox',{match:()=>page==='inbox',mount:()=>{
+    // « Marketing › Boîte de réception » (#977): the WhatsApp conversations beside the open one, full width; ?conversation= opens one.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Boîte de réception');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à la boîte de réception';
+    const ready=async()=>{try{assetStyle('inbox.css');await editionScript('inbox-page.js');inboxPage?.destroy();inboxPage=window.TriplanNextInbox.mount(host,{notice:notify,conversation:config.route.query?.conversation});await inboxPage.ready;}catch(error){host.innerHTML=empty({title:'Boîte de réception indisponible',detail:error.message,action:'retry-inbox',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-inbox"]'))void ready();});void ready();
+  }}).page('website-content',{match:()=>page==='website-content',mount:()=>{
+    // « Contenu du site » (#665): the classic editor of the public pages' texts and images, full width; ?page_tab= opens a page.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Contenu du site');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller au contenu du site';
+    const ready=async()=>{try{assetStyle('website-content.css');await editionScript('website-content-page.js');websiteContent?.destroy();websiteContent=window.TriplanNextWebsiteContent.mount(host,{page:config.route.query?.page_tab,notice:notify});await websiteContent.ready;}catch(error){host.innerHTML=empty({title:'Contenu du site indisponible',detail:error.message,action:'retry-website-content',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-website-content"]'))void ready();});void ready();
+  }}).page('seo',{match:()=>page==='seo',mount:()=>{
+    // « Référencement (SEO) » (#665): the classic SEO overview and pages, full width; ?tab= opens a tab. Charts come from the dashboards' module.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Référencement (SEO)');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller au référencement';
+    const ready=async()=>{try{assetStyle('seo.css');await editionScript('dashboard-charts.js').catch(()=>{});await editionScript('seo-page.js');seoPage?.destroy();seoPage=window.TriplanNextSeo.mount(host,{tab:config.route.query?.tab,modal,notice:notify});await seoPage.ready;}catch(error){host.innerHTML=empty({title:'Référencement indisponible',detail:error.message,action:'retry-seo',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-seo"]'))void ready();});void ready();
+  }}).page('ga4-loader',{match:()=>page==='ga4-loader',mount:()=>{
+    // « Google Analytics 4 » (#666 part 2): the classic loader, full width, over its unchanged triplan_ga4_loader action.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Google Analytics 4');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à Google Analytics 4';
+    const ready=async()=>{try{assetStyle('analytics-loaders.css');await editionScript('ga4-loader-page.js');ga4Loader?.destroy();ga4Loader=window.TriplanNextGa4Loader.mount(host,{config:config.ga4Loader||{}});await ga4Loader.ready;}catch(error){host.innerHTML=empty({title:'Google Analytics 4 indisponible',detail:error.message,action:'retry-ga4-loader',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-ga4-loader"]'))void ready();});void ready();
+  }}).page('meta-campaign-loader',{match:()=>page==='meta-campaign-loader',mount:()=>{
+    // « Chargeur de campagnes Meta » (#666 part 2): the classic loader, full width, over its unchanged triplan_meta_campaign_loader action.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Chargeur de campagnes Meta');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller au chargeur de campagnes Meta';
+    const ready=async()=>{try{assetStyle('analytics-loaders.css');await editionScript('meta-loader-page.js');metaLoader?.destroy();metaLoader=window.TriplanNextMetaLoader.mount(host,{config:config.metaLoader||{}});await metaLoader.ready;}catch(error){host.innerHTML=empty({title:'Chargeur de campagnes Meta indisponible',detail:error.message,action:'retry-meta-loader',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-meta-loader"]'))void ready();});void ready();
+ }}).page('evaluation-forms',{match:()=>page==='evaluation-forms',mount:()=>{
+    // « Formulaires d’évaluation » (#650): the classic configuration of the six evaluation forms, full width; ?type= opens one.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Formulaires d’évaluation');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux formulaires d’évaluation';
+    const ready=async()=>{try{assetStyle('evaluation-forms.css');await editionScript('evaluation-forms-page.js');evaluationForms?.destroy();evaluationForms=window.TriplanNextEvaluationForms.mount(host,{type:config.route.query?.type,notice:notify,confirm:spec=>window.CrmConfirm.open(spec)});await evaluationForms.ready;}catch(error){host.innerHTML=empty({title:'Formulaires d’évaluation indisponibles',detail:error.message,action:'retry-evaluation-forms',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-evaluation-forms"]'))void ready();});void ready();
+  }}).page('lifecycle-workflows',{match:()=>page==='lifecycle-workflows',mount:()=>{
+    // « Cycles de vie et workflows » (#664): the classic lifecycle and workflow manager, full width; ?type= opens a lead type, ?tab= a tab.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Cycles de vie et workflows');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux cycles de vie';
+    const ready=async()=>{try{assetStyle('lifecycles.css');await editionScript('lifecycles-page.js');lifecyclesPage?.destroy();lifecyclesPage=window.TriplanNextLifecycles.mount(host,{type:config.route.query?.type,tab:config.route.query?.tab});await lifecyclesPage.ready;}catch(error){host.innerHTML=empty({title:'Cycles de vie indisponibles',detail:error.message,action:'retry-lifecycles',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-lifecycles"]'))void ready();});void ready();
+  }}).page('notification-settings',{match:()=>page==='notification-settings',mount:()=>{
+    // « Notifications push » (#659): the classic push subscriptions per user and lead type, the devices and the test push, full width.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Notifications push');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux notifications push';
+    const ready=async()=>{try{assetStyle('push-settings.css');await editionScript('push-settings-page.js');pushSettings?.destroy();pushSettings=window.TriplanNextPushSettings.mount(host,{notice:notify});await pushSettings.ready;}catch(error){host.innerHTML=empty({title:'Notifications push indisponibles',detail:error.message,action:'retry-push-settings',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-push-settings"]'))void ready();});void ready();
+  }}).page('api-keys',{match:()=>page==='api-keys',mount:()=>{
+    // « Clés API & intégrations » (#666): the classic integrations form, one tab per provider, full width; ?tab= opens a tab.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Clés API & intégrations');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux clés API';
+    const ready=async()=>{try{assetStyle('api-keys.css');await editionScript('api-keys-page.js');apiKeysPage?.destroy();apiKeysPage=window.TriplanNextApiKeys.mount(host,{tab:config.route.query?.tab,notice:notify});await apiKeysPage.ready;}catch(error){host.innerHTML=empty({title:'Clés API indisponibles',detail:error.message,action:'retry-api-keys',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-api-keys"]'))void ready();});void ready();
+  }}).page('dashboard-marketing-costs',{match:()=>adCostsPage,mount:()=>{
+    // « Coûts & publicités » (#651): the production costs page, full width, over its unchanged dashboard_* actions.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Coûts & publicités');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux coûts et publicités';
+    const ready=async()=>{try{assetStyle('ad-costs.css');await editionScript('ad-costs-data.js');await editionScript('ad-costs-page.js');adCosts?.destroy();adCosts=window.PrototypeAdCostsPage.mount(host,{...(config.adCosts||{}),notice:notify,confirm:spec=>window.CrmConfirm.open(spec),dashboardUrl:config.allowedPages.includes('dashboard-marketing')?config.baseUrl+'dashboard-marketing':''});await adCosts.ready;}catch(error){host.innerHTML=empty({title:'Coûts & publicités indisponibles',detail:error.message,action:'retry-ad-costs',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-ad-costs"]'))void ready();});void ready();
   }});
   crmHost.start();
-  window.TriplanNextApp={readOnly:false,openRecord,refresh:()=>editionPage?refreshEditions({quiet:false}):destinationPage?window.PrototypeDestinationPage?.reload({quiet:false}):activityPage?window.PrototypeActivityPage?.reload({quiet:false}):page==='prestataires'?(prestatairesView?.current==='tarifs-transport'?prestatairesPage?.heartbeat():window.PrototypeProviderPage?.reload({quiet:false})):evaluationPage?window.PrototypeEvaluationPage?.reload({quiet:false}):contactsPage?window.PrototypeContactsPage?.reload({quiet:false}):page==='wishlists'?window.PrototypeWishlistPage?.reload({quiet:false}):newsletterPage?window.PrototypeNewsletterPage?.reload({quiet:false}):blacklistPage?window.PrototypeBlacklistRequestsPage?.reload({quiet:false}):teamEvaluationsPage?window.PrototypeTeamEvaluationsPage?.reload({quiet:false}):tasksPage?window.PrototypeTaskPage?.reload({quiet:false}):taskTypesPage?window.PrototypeTaskTypesPage?.reload({quiet:false}):page.startsWith('dashboard')?window.PrototypeDashboards?.heartbeat():window.PrototypeWorkspace.reload({reset:false})};
+  window.TriplanNextApp={readOnly:false,openRecord,refresh:()=>editionPage?refreshEditions({quiet:false}):destinationPage?window.PrototypeDestinationPage?.reload({quiet:false}):activityPage?window.PrototypeActivityPage?.reload({quiet:false}):page==='prestataires'?(prestatairesView?.current==='tarifs-transport'?prestatairesPage?.heartbeat():window.PrototypeProviderPage?.reload({quiet:false})):evaluationPage?window.PrototypeEvaluationPage?.reload({quiet:false}):contactsPage?window.PrototypeContactsPage?.reload({quiet:false}):page==='wishlists'?window.PrototypeWishlistPage?.reload({quiet:false}):newsletterPage?window.PrototypeNewsletterPage?.reload({quiet:false}):blacklistPage?window.PrototypeBlacklistRequestsPage?.reload({quiet:false}):teamEvaluationsPage?window.PrototypeTeamEvaluationsPage?.reload({quiet:false}):myEvaluationsPage?window.PrototypeMyEvaluationsPage?.reload({quiet:false}):loyaltyPage?window.PrototypeLoyaltyPage?.reload({quiet:false}):travelPromotionsPage?window.PrototypeTravelPromotionsPage?.reload({quiet:false}):commercePage?window.PrototypeCommercePage?.reload({quiet:false}):emailsPage?window.PrototypeEmailsPage?.reload({quiet:false}):whatsappPage?window.PrototypeWhatsAppPage?.reload({quiet:false}):waTemplatesPage?window.PrototypeWhatsAppTemplatesPage?.reload({quiet:false}):tasksPage?window.PrototypeTaskPage?.reload({quiet:false}):taskTypesPage?window.PrototypeTaskTypesPage?.reload({quiet:false}):adCostsPage?adCosts?.reload():page.startsWith('dashboard')?window.PrototypeDashboards?.heartbeat():window.PrototypeWorkspace.reload({reset:false})};
 })();

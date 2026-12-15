@@ -3,6 +3,7 @@
 Shapes follow CrmNextProviders::listing(), ::read(), ::save() and ::create(); the real server builds them from Models\\Prestataire
 and writes through PrestataireWorkspace.
 """
+import hashlib
 import json
 import re
 from copy import deepcopy
@@ -96,6 +97,64 @@ def seed(state):
             raise RuntimeError('Test local : identifiant de prestataire déjà utilisé.')
         state['REVISIONS'][record_id] = 1
     state['PROVIDER_RECORDS'] = records
+    # Room map of the riad (#1164): two buildings, floors and a room at the top level, as RoomMap::read() returns them.
+    nodes = [(8500, 0, 'group', 'Test — Bâtiment Patio', 'Test — Accès par la cour, clé à la réception.', 0),
+             (8501, 8500, 'group', 'Test — Rez-de-chaussée', '', 0)]
+    nodes += [(8502 + index, 8501, 'room', f'Test — Chambre {index + 1}', 'Test — Accessible en fauteuil.' if index == 0 else '', places)
+              for index, places in enumerate([2, 2, 3, 4])]
+    nodes += [(8506, 8500, 'group', 'Test — Étage 1', '', 0)]
+    nodes += [(8507 + index, 8506, 'room', f'Test — Chambre {101 + index}', '', places) for index, places in enumerate([2, 2, 2])]
+    nodes += [(8510, 0, 'group', 'Test — Bivouac', '', 0), (8511, 8510, 'room', 'Test — Tente berbère 1', '', 6), (8512, 8510, 'room', 'Test — Tente berbère 2', '', 6),
+              (8513, 0, 'room', 'Test — Suite familiale', 'Test — Deux lits doubles et un lit d’appoint.', 5)]
+    state['ROOM_NODES'] = {8102: [{'id': node[0], 'parent': node[1], 'kind': node[2], 'title': node[3], 'description': node[4], 'places': node[5], 'comments': 0} for node in nodes]}
+    state['ROOM_NEXT_ID'] = 8600
+    # Rooms are comment objects of the preview's shared thread store.
+    for node in nodes:
+        state['REVISIONS'].setdefault(node[0], 1)
+
+
+def _rooms(state, record_id):
+    nodes = deepcopy(state['ROOM_NODES'].get(record_id, []))
+    shape = [[node['id'], node['parent'], node['kind'], node['title'], node['description'], node['places']] for node in nodes]
+    rooms = [node for node in nodes if node['kind'] == 'room']
+    return {'version': hashlib.sha256(json.dumps(shape, ensure_ascii=False).encode()).hexdigest(), 'nodes': nodes,
+            'rooms': len(rooms), 'places': sum(node['places'] for node in rooms)}
+
+
+def _save_rooms(state, record_id, value):
+    """RoomMap::save(): the whole tree, parents first, under its own version; new nodes get ids."""
+    error = state['PreviewError']
+    if not isinstance(value, dict) or not isinstance(value.get('nodes'), list) or not isinstance(value.get('version'), str):
+        raise error('Plan des chambres invalide.', 422)
+    if value['version'] != _rooms(state, record_id)['version']:
+        raise error('Le plan des chambres a été modifié. Relisez-le avant d’enregistrer.', 409)
+    if len(value['nodes']) > 600:
+        raise error('Un plan compte au plus 600 groupes et chambres.', 422)
+    known = {str(node['id']): node for node in state['ROOM_NODES'].get(record_id, [])}
+    ids, depth, saved = {'0': 0}, {'0': 0}, []
+    for raw in value['nodes']:
+        key = str(raw.get('id', '')) if isinstance(raw, dict) else ''
+        parent = str(raw.get('parent', '0')) if isinstance(raw, dict) else ''
+        if key in ids or parent not in ids or not (key in known or re.fullmatch(r'new-[a-z0-9]{1,24}', key)):
+            raise error('Plan des chambres invalide.', 422)
+        if parent != '0' and next(node for node in saved if node['id'] == ids[parent])['kind'] != 'group':
+            raise error('Une chambre ne peut pas en contenir une autre.', 422)
+        if depth[parent] >= 6:
+            raise error('Un plan compte au plus 6 niveaux.', 422)
+        title, kind = ' '.join(str(raw.get('title', '')).split()), raw.get('kind')
+        if kind not in ('group', 'room') or not title or len(title) > 80:
+            raise error('Donnez à chaque groupe et chaque chambre un nom de 1 à 80 caractères.', 422)
+        places = raw.get('places') if kind == 'room' else 0
+        if kind == 'room' and (not isinstance(places, int) or isinstance(places, bool) or not 1 <= places <= 50):
+            raise error('Une chambre compte de 1 à 50 places.', 422)
+        if key not in known:
+            state['ROOM_NEXT_ID'] += 1
+            state['REVISIONS'].setdefault(state['ROOM_NEXT_ID'], 1)
+        ids[key] = known[key]['id'] if key in known else state['ROOM_NEXT_ID']
+        depth[key] = depth[parent] + 1
+        saved.append({'id': ids[key], 'parent': ids[parent], 'kind': kind, 'title': title, 'description': str(raw.get('description', '')).strip()[:1000],
+                      'places': places, 'comments': known[key]['comments'] if key in known else 0})
+    state['ROOM_NODES'][record_id] = saved
 
 
 def _plain(html):
@@ -117,6 +176,8 @@ def row(state, record_id):
     item = deepcopy(records[record_id])
     item['typeLabel'] = LABELS.get(item['type'], 'Type à préciser')
     item['edit'] = _edit(item)
+    if item['type'] == 'hebergement':
+        item['rooms'] = _rooms(state, record_id)
     item.update({'canManage': True, 'canEdit': True, 'canTrash': True, 'choices': _choices(state),
                  'version': f'test-provider-{record_id}-{state["REVISIONS"][record_id]}', 'revisions': {str(record_id): state['REVISIONS'][record_id]}})
     return item
@@ -137,7 +198,7 @@ def collection(state):
 
 
 SECTIONS = {'identity': {'name', 'type', 'city', 'phone', 'email'}, 'applicability': {'applicability'}, 'pricing': {'pricing', 'company', 'invoice'},
-            'convention': {'convention', 'file_ids'}, 'contacts': {'contacts'}}
+            'convention': {'convention', 'file_ids'}, 'contacts': {'contacts'}, 'rooms': {'rooms'}}
 
 
 def _amount(state, value):
@@ -278,9 +339,14 @@ def _save(handler, params, state):
     if set(patch) - SECTIONS[section]:
         raise error('Modification hors de cette section.', 422)
     state['verify_claims'](params, [record_id])
-    if params.get('version') != row(state, record_id)['version']:
+    # The room map has its own version, as on the server.
+    if section != 'rooms' and params.get('version') != row(state, record_id)['version']:
         raise error('La fiche a été modifiée. Rechargez la dernière version avant d’enregistrer.', 409)
-    if section == 'identity':
+    if section == 'rooms':
+        if item['type'] != 'hebergement':
+            raise error('Seul un hébergement a un plan des chambres.', 422)
+        _save_rooms(state, record_id, patch['rooms'])
+    elif section == 'identity':
         item.update(_identity(state, item, patch))
     elif section == 'applicability':
         item['applicability'] = _rules(state, patch['applicability'])
@@ -337,7 +403,7 @@ def _search(state, term):
 
 def handle(handler, params, state):
     action = params.get('action')
-    if action not in {'triplan_next_provider_collection', 'triplan_next_provider', 'delete_prestataire', 'prestataire_search_contacts', 'triplan_prestataire_comments', 'triplan_prestataire_applicability'}:
+    if action not in {'triplan_next_provider_collection', 'triplan_next_provider', 'delete_prestataire', 'prestataire_search_contacts', 'triplan_prestataire_comments', 'triplan_prestataire_applicability', 'triplan_room_comments'}:
         return False
     seed(state)
     # The linked contacts are the synthetic prestataire contacts (3201, 3202): they open as contact records.
@@ -364,6 +430,13 @@ def handle(handler, params, state):
         return True
     if action == 'prestataire_search_contacts':
         handler.send_json({'contacts': _search(state, params.get('q', ''))})
+        return True
+    if action == 'triplan_room_comments':
+        # One group or room of a room map (#1164), over the preview's shared comment store.
+        room_id = int(params.get('object_id') or 0)
+        if not any(node['id'] == room_id for nodes in state['ROOM_NODES'].values() for node in nodes):
+            raise error('Cette chambre est indisponible.', 404)
+        handler.api({**params, 'action': 'triplan_contact_comments', 'object_id': str(room_id)})
         return True
     if action == 'triplan_prestataire_comments':
         # The classic thread contract (id, text) over the preview's shared comment store.

@@ -76,7 +76,7 @@
       select.dispatchEvent(new Event('input', {bubbles:true}));
       select.dispatchEvent(new Event('change', {bubbles:true}));decorate();
     }
-    const control = {api:window.TriplanReservationDropdown.create(host, options()), host, refresh() {
+    const control = {api:window.CrmNextReservationDropdown.create(host, options()), host, refresh() {
       const native = mobile.matches && !select.multiple;
       if(managedLookup(select)&&select.hasAttribute('data-lookup-disabled'))select.disabled=lookupDisabled(select)||(native&&lookupBlocked(select));
       select.classList.toggle('choice-native-hidden', !native);
@@ -116,13 +116,13 @@
     function departureViews(node){
       if(!departures)return;
       let switcher=node.querySelector('.departure-view-switch'),list=node.querySelector('.departure-list');
-      if(!switcher&&window.TriplanSegments){
-        node.insertAdjacentHTML('afterbegin',window.TriplanSegments.html(t('Afficher les départs'),[['calendar',t('Calendrier'),'calendar-days'],['list',t('Liste'),'list']],view,{className:'departure-view-switch'}));
-        switcher=node.querySelector('.departure-view-switch');unmountSegments=window.TriplanSegments.mount(switcher);
+      if(!switcher&&window.CrmNextUiSegments){
+        node.insertAdjacentHTML('afterbegin',window.CrmNextUiSegments.html(t('Afficher les départs'),[['calendar',t('Calendrier'),'calendar-days'],['list',t('Liste'),'list']],view,{className:'departure-view-switch'}));
+        switcher=node.querySelector('.departure-view-switch');unmountSegments=window.CrmNextUiSegments.mount(switcher);
         switcher.addEventListener('segmentchange',event=>{
           if(view===event.detail.value)return;view=event.detail.value;decorate();
           viewMotion?.cancel();const surface=view==='list'?list:node.querySelector('.drp-calendar.left');
-          viewMotion=window.PrototypeMotion?.animate(surface,[{opacity:.6,transform:'translateY(5px) scale(.985)'},{opacity:1,transform:'none'}],{duration:180});
+          viewMotion=window.CrmNextMotion?.animate(surface,[{opacity:.6,transform:'translateY(5px) scale(.985)'},{opacity:1,transform:'none'}],{duration:180});
         });
       }
       if(!list){list=document.createElement('div');list.className='departure-list';list.setAttribute('role','group');list.setAttribute('aria-label',t('Départs disponibles'));node.append(list);
@@ -139,7 +139,7 @@
         if(focused)[...list.querySelectorAll('[data-departure-date]')].find(choice=>choice.dataset.departureDate===focused)?.focus({preventScroll:true});list.scrollTop=scroll;
       }
       node.dataset.departureView=view;list.hidden=view!=='list';list.inert=lookupBlocked(input);list.setAttribute('aria-busy',String(input.dataset.lookupLoading==='true'));
-      node.querySelectorAll('.drp-calendar').forEach(calendar=>calendar.hidden=view==='list');window.TriplanSegments?.sync(switcher,view);
+      node.querySelectorAll('.drp-calendar').forEach(calendar=>calendar.hidden=view==='list');window.CrmNextUiSegments?.sync(switcher,view);
     }
     function seats(){
       const root=picker.container[0];if(!root||!departures)return;
@@ -166,7 +166,7 @@
       });
       picker.container.find('th.prev,th.next').attr({tabindex:0,role:'button'}).each(function(){ this.setAttribute('aria-label',this.classList.contains('prev')?t('Mois précédent'):t('Mois suivant')); });
       picker.container.find('.monthselect').attr('aria-label',t('Mois')); picker.container.find('.yearselect').attr('aria-label',t('Année'));
-      window.PrototypeCalendar?.decorate(picker);
+      window.CrmNextCalendarPicker?.decorate(picker);
       seats();departureViews(node);availability(node,input);node.querySelector(':scope > .lookup-availability')?.classList.add('calendar-availability');
       lookupState(node,input,true);node.querySelectorAll('tbody').forEach(body=>{body.inert=lookupBlocked(input);body.setAttribute('aria-busy',String(input.dataset.lookupLoading==='true'));});
       const rect = button.getBoundingClientRect();
@@ -174,7 +174,7 @@
     }
     button.addEventListener('click', () => { picker.isShowing ? picker.hide() : picker.show(); if(picker.isShowing) { decorate(); const focus=view==='list'?(picker.container[0].querySelector('.departure-option[aria-pressed="true"]')||picker.container[0].querySelector('.departure-option')):picker.container.find('td.start-date.available')[0];focus?.focus({preventScroll:true}); } });
     $(button).on('apply.daterangepicker', (_event, calendar) => { if(lookupBlocked(input)||departures&&!available.some(day=>day.date===calendar.startDate.format('YYYY-MM-DD')))return; input.value=calendar.startDate.format('YYYY-MM-DD'); update(); input.dispatchEvent(new Event('input',{bubbles:true})); input.dispatchEvent(new Event('change',{bubbles:true})); button.focus(); });
-    $(button).on('show.daterangepicker showCalendar.daterangepicker', event => { button.setAttribute('aria-expanded','true'); decorate();if(event.type==='show'){entryMotion?.cancel();entryMotion=window.PrototypeMotion?.animate(picker.container[0],[{opacity:0,transform:'translateY(-5px) scale(.98)'},{opacity:1,transform:'none'}],{duration:180});} });
+    $(button).on('show.daterangepicker showCalendar.daterangepicker', event => { button.setAttribute('aria-expanded','true'); decorate();if(event.type==='show'){entryMotion?.cancel();entryMotion=window.CrmNextMotion?.animate(picker.container[0],[{opacity:0,transform:'translateY(-5px) scale(.98)'},{opacity:1,transform:'none'}],{duration:180});} });
     $(button).on('hide.daterangepicker', () => {button.setAttribute('aria-expanded','false');entryMotion?.cancel();viewMotion?.cancel();});
     picker.container.on('keydown.workshop', event => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); picker.hide(); button.focus(); }
@@ -282,5 +282,5 @@
     else if(input.type==='date'){date(input);}
     return true;
   }
-  window.PrototypeControls={enhance,release,beforeResize,capture,restore,updateLookup};
+  window.CrmNextControls={enhance,release,beforeResize,capture,restore,updateLookup};
 })();

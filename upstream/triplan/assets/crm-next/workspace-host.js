@@ -8,10 +8,10 @@
 (() => {
   'use strict';
   const {t}=window.CrmNextI18n;
-  const host=window.CrmNextHost,config=window.TriplanNextConfig||{},$=selector=>document.querySelector(selector);
+  const host=window.CrmNextHost,config=window.CrmNextConfig||{},$=selector=>document.querySelector(selector);
   const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
-  const empty=options=>window.PrototypeRecords.empty({action:null,...options});
+  const empty=options=>window.CrmNextRecords.empty({action:null,...options});
   // Application parts (extend): a value setting takes the first part that defines it; a callback runs for every part.
   const parts=[];
   const setting=name=>{for(const part of parts)if(part[name]!==undefined)return part[name];};
@@ -36,7 +36,7 @@
   function unavailable(){notify(t('Action en cours de raccordement. Aucune modification enregistrée.'));}
   function createMenu(button){
     const choices=Object.entries(config.creationTypes||{}).map(([kind,value])=>({action:kind,label:value.label,icon:String(value.icon||'fa-plus').replace(/^fa-/, '')}));
-    window.PrototypeRecords.openMenu(button,choices,kind=>openCreate(kind,button),{label:t('Créer')});
+    window.CrmNextRecords.openMenu(button,choices,kind=>openCreate(kind,button),{label:t('Créer')});
   }
   // A kind's create spec: target [page, query key] of its record, defaults, a ready()/load() pair for a composer
   // loaded on first use, url(url, result) for the page link, and created(result) before the new record opens.
@@ -60,23 +60,23 @@
   /** A saved menu action chosen in a header or mobile submenu; the trigger anchors any follow-up menu. */
   function runMenuAction(item,anchor){
     const target=String(item?.target||'');
-    if(target==='toggle-nav'){window.PrototypeShell.toggleNav();activeNav();}
+    if(target==='toggle-nav'){window.CrmNextShell.toggleNav();activeNav();}
     else if(target==='logout')location.href=config.logoutUrl;
     else if(target==='create')createMenu(anchor);
     else if(target.startsWith('create:'))openCreate(target.slice(7),anchor);
   }
   // The application's navigation part: key(item) for saved menus, current() for the active key, matches(node) for the
-  // active link, shell() for PrototypeShell.syncActive arguments; navAttributes(item) adds attributes to a link.
+  // active link, shell() for CrmNextShell.syncActive arguments; navAttributes(item) adds attributes to a link.
   const navKey=item=>setting('navigation')?.key?.(item)??(item.page||'');
   function navItem(item){
     const symbol='<i class="'+esc(item.icon||'fa-solid fa-circle')+'" aria-hidden="true"></i>';
     if(item.type==='submenu')return '<details class="nav-group"><summary>'+symbol+'<span class="nav-label">'+esc(item.title)+'</span><i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children">'+(item.children||[]).map(navItem).join('')+'</div></details>';
     if(item.href&&safeHref(item.href))return '<a class="nav-item" href="'+esc(safeHref(item.href))+'" data-next-page="'+esc(item.page||'')+'"'+(setting('navAttributes')?.(item)||'')+'>'+symbol+'<span class="nav-label">'+esc(item.title)+'</span></a>';
-    return '<button class="nav-item"'+(window.TriplanNextMenuNav?.actionAttributes(item)||(item.target==='logout'?' data-action="logout"':''))+'>'+symbol+'<span class="nav-label">'+esc(item.title)+'</span></button>';
+    return '<button class="nav-item"'+(window.CrmNextMenuNav?.actionAttributes(item)||(item.target==='logout'?' data-action="logout"':''))+'>'+symbol+'<span class="nav-label">'+esc(item.title)+'</span></button>';
   }
   function activeNav(){
     const nav=$('.expanded-nav');nav.querySelectorAll('.nav-selected,[aria-current]').forEach(node=>{node.classList.remove('nav-selected');node.removeAttribute('aria-current');});
-    const navigation=setting('navigation');currentNavKey=navigation?.current?.()??config.route?.page??'';window.TriplanNextMenuNav?.sync();
+    const navigation=setting('navigation');currentNavKey=navigation?.current?.()??config.route?.page??'';window.CrmNextMenuNav?.sync();
     const leaf=[...nav.querySelectorAll('[data-next-page]')].find(node=>navigation?.matches?navigation.matches(node):node.dataset.nextPage===config.route?.page);if(!leaf)return;
     leaf.setAttribute('aria-current','page');let target=leaf,parent=leaf.closest('details');
     while(parent){if(!parent.open)target=parent.querySelector('summary');parent=parent.parentElement.closest('details');}target.classList.add('nav-selected');
@@ -89,10 +89,10 @@
     $('.expanded-nav').querySelectorAll('details').forEach(group=>group.addEventListener('toggle',activeNav));
     $('.brand').href=config.baseUrl+'home';$('.prototype-mark').innerHTML='<span></span>'+esc(config.environment);
     $('.profile-copy').innerHTML=esc(config.user.name)+'<small>CRM</small>';
-    document.querySelectorAll('.profile .avatar,.header-profile .avatar').forEach(node=>window.TriplanNextAvatar?window.TriplanNextAvatar.paint(node):node.textContent=config.user.initials);
+    document.querySelectorAll('.profile .avatar,.header-profile .avatar').forEach(node=>window.CrmNextAvatar?window.CrmNextAvatar.paint(node):node.textContent=config.user.initials);
     document.querySelectorAll('.profile,.header-profile').forEach(node=>node.setAttribute('aria-label',t('Compte {name}',{name:config.user.name})));
-    document.querySelectorAll('.notification-dot,.nav-count').forEach(node=>node.remove());window.PrototypeShell.syncActive(...(setting('navigation')?.shell?.()||[config.route?.page]));activeNav();
-    window.TriplanNextMenuNav?.mount({navigation:config.navigation||{},safeHref,key:navKey,current:()=>currentNavKey,run:runMenuAction});
+    document.querySelectorAll('.notification-dot,.nav-count').forEach(node=>node.remove());window.CrmNextShell.syncActive(...(setting('navigation')?.shell?.()||[config.route?.page]));activeNav();
+    window.CrmNextMenuNav?.mount({navigation:config.navigation||{},safeHref,key:navKey,current:()=>currentNavKey,run:runMenuAction});
     // Header tools must never stop the workspace from loading.
     for(const part of parts)if(part.header){try{part.header();}catch(error){console.error(error);}}
   }
@@ -130,7 +130,7 @@
   function attachEditor(key,record){
     if(editors.has(key))return editors.get(key);
     const kind=kindOf(key),api=host.spec(kind)?.editor?.()||{};
-    const editor=window.TriplanNextEditor.create(kind,record,api,{onHeartbeat:session=>refreshWorkspace(key,session),onChange:(session,reason)=>{
+    const editor=window.CrmNextEditor.create(kind,record,api,{onHeartbeat:session=>refreshWorkspace(key,session),onChange:(session,reason)=>{
       if(!opened.includes(key))return;
       if(reason!=='field')records.set(key,{...session.record,detailsLoaded:true});
       if(keeps(key)){pendingModuleRender=true;recordModules.get(key)?.controllers[kind]?.sync?.({...session.draft,readOnly:session.readOnly||session.dirty()});syncSaveState();return;}
@@ -193,7 +193,7 @@
     const key=selected,editor=currentEditor();if(!editor||editor.readOnly||editor.busy||!editor.dirty())return;
     const spec=host.spec(editor.kind);
     if(spec?.validate?.(key,editor,fields)===false)return;
-    if(!fields&&!window.TriplanContactPhone.validate($('#record-content')))return;
+    if(parts.some(part=>part.validate?.(key,editor,fields)===false))return;
     // Required selects sit behind the shared picker, whose native bubble may not show: name the field.
     for(const input of $('#record-content').querySelectorAll('[data-record-edit]'))if((!fields||fields.includes(input.name.split('.')[0]))&&!input.reportValidity()){notify(t('Complétez « {field} » avant d’enregistrer.',{field:input.getAttribute('aria-label')||input.closest('label')?.childNodes[0]?.textContent?.trim()||t('ce champ')}));return;}
     let confirmed=spec?.confirmSave?.(key,editor,fields);if(confirmed?.then)confirmed=await confirmed;if(confirmed===false)return;
@@ -205,10 +205,10 @@
     }catch(error){notify(error.message);if(selected===key)renderRecord();}
   }
   function chrome({newKey=null}={}){
-    window.PrototypeLayout.workspaceState(fullList,opened.length>0,fullRecord);$('#app').classList.toggle('table-view',fullList||!selected);$('#app').classList.toggle('record-view',fullRecord&&!fullList&&!!selected);
+    window.CrmNextLayout.workspaceState(fullList,opened.length>0,fullRecord);$('#app').classList.toggle('table-view',fullList||!selected);$('#app').classList.toggle('record-view',fullRecord&&!fullList&&!!selected);
     const tabsHost=$('#record-tabs'),existing=new Map([...tabsHost.children].map(tab=>[tab.dataset.tabId,tab]));
     const reordered=[...existing.keys()].join(',')!==opened.map(String).join(',');
-    if(reordered)window.PrototypeTabs.cancel();
+    if(reordered)window.CrmNextTabs.cancel();
     const tabs=opened.map(key=>{
       const record=records.get(key),name=record?.name||String(key),trashed=record?.trashed||record?.statusSlug==='trash';
       let tab=existing.get(String(key));
@@ -221,7 +221,7 @@
     });
     if(reordered){const scroll=tabsHost.scrollLeft;tabsHost.replaceChildren(...tabs);tabsHost.scrollLeft=scroll;}
     const index=opened.indexOf(selected);$('#position').textContent=opened.length?(index+1)+' / '+opened.length:'';$('[data-action="previous"]').disabled=index<=0;$('[data-action="next"]').disabled=index<0||index>=opened.length-1;
-    window.PrototypeTabs.sync?.({selected,newKey,onSelect:openKey});
+    window.CrmNextTabs.sync?.({selected,newKey,onSelect:openKey});
     document.querySelectorAll('[data-action="view"]').forEach(button=>{button.setAttribute('aria-pressed',String(fullList));button.disabled=!selected;});$('[data-action="record-view"]').setAttribute('aria-pressed',String(fullRecord));
     syncSaveState();$('#workspace').setAttribute('aria-label',t('Fiche {label}',{label:specOf(selected)?.label||''}));
     $('.mobile-workspace-head').innerHTML='<button class="icon-button" data-action="mobile-back" aria-label="'+esc(t('Retour à la liste'))+'">'+icon('chevron-left')+'</button><strong>'+esc(records.get(selected)?.name||t('Fiche'))+'</strong><button class="icon-button" data-close="'+selected+'" aria-label="'+esc(t('Fermer la fiche'))+'">'+icon('xmark')+'</button>';
@@ -229,15 +229,15 @@
   }
   function renderRecord(){
     if(renderedKey===selected&&(moduleBusy(selected)||keeps(selected))){pendingModuleRender=true;syncSaveState();return;}
-    clearRecordLoading();rememberScroll();const record=currentRecord(),content=$('#record-content'),controlState=renderedKey===selected?window.PrototypeControls.capture?.(content):null;if(controlState?.length)controlSnapshots.set(selected,controlState);if(renderedKey!==selected)controlSnapshots.clear();if(!detachModules()){pendingModuleRender=true;return;}window.PrototypeControls.release(content);
-    window.TriplanResponsiveWorkspace?.detach();
+    clearRecordLoading();rememberScroll();const record=currentRecord(),content=$('#record-content'),controlState=renderedKey===selected?window.CrmNextControls.capture?.(content):null;if(controlState?.length)controlSnapshots.set(selected,controlState);if(renderedKey!==selected)controlSnapshots.clear();if(!detachModules()){pendingModuleRender=true;return;}window.CrmNextControls.release(content);
+    window.CrmNextResponsiveWorkspace?.detach();
     const loading=recordRequests.has(selected)&&!record?.detailsLoaded,kind=kindOf(selected),spec=host.spec(kind);
     content.innerHTML=loading?'':record?.detailsLoaded?editorNotice()+(spec?.render?.(record)??''):record?empty({title:t('Fiche non chargée'),detail:'',action:'retry-record',label:t('Charger la fiche'),glyph:'address-book'}):(setting('placeholder')?.()??empty({title:t('Choisissez une fiche'),detail:'',glyph:'address-book'}));
-    renderedKey=loading?null:selected;if(loading)clearRecordLoading=window.PrototypeSkeleton.show(content,workspaceShape(kind));if(record?.detailsLoaded){mountModules(selected,record);spec?.rendered?.(record);}
+    renderedKey=loading?null:selected;if(loading)clearRecordLoading=window.CrmNextSkeleton.show(content,workspaceShape(kind));if(record?.detailsLoaded){mountModules(selected,record);spec?.rendered?.(record);}
     // headerMenu: the record heading gets « Autres actions », the row context menu of its kind.
-    if(record?.detailsLoaded&&spec?.headerMenu){const heading=content.querySelector('.identity-top');if(heading&&!heading.querySelector('[data-context-header]')){const button=document.createElement('button');button.type='button';button.className='icon-button';button.dataset.contextHeader='';button.setAttribute('aria-label',t('Autres actions'));button.setAttribute('aria-haspopup','menu');button.innerHTML=icon('ellipsis');const key=selected;button.onclick=()=>window.TriplanRowContextMenu.open({row:button,kind:kindOf(key),id:idOf(key)});(heading.querySelector('.identity-actions')||heading).append(button);}}
-    window.TriplanResponsiveWorkspace?.attach(content,{kind:record?.detailsLoaded?kind:null,recordKey:selected});
-    syncSaveState();window.TriplanContactPhone.render(content,record||{});window.PrototypeRecordActions.enhance(content);window.PrototypeControls.enhance(content);each('enhance',content,record,kind);if(controlSnapshots.has(selected)&&window.PrototypeControls.restore?.(content,controlSnapshots.get(selected)))controlSnapshots.delete(selected);$('#record-scroll').scrollTop=content.classList.contains('workspace-block-mode')?0:scrollStates.get(selected)||0;chrome();
+    if(record?.detailsLoaded&&spec?.headerMenu){const heading=content.querySelector('.identity-top');if(heading&&!heading.querySelector('[data-context-header]')){const button=document.createElement('button');button.type='button';button.className='icon-button';button.dataset.contextHeader='';button.setAttribute('aria-label',t('Autres actions'));button.setAttribute('aria-haspopup','menu');button.innerHTML=icon('ellipsis');const key=selected;button.onclick=()=>window.CrmNextRowContextMenu.open({row:button,kind:kindOf(key),id:idOf(key)});(heading.querySelector('.identity-actions')||heading).append(button);}}
+    window.CrmNextResponsiveWorkspace?.attach(content,{kind:record?.detailsLoaded?kind:null,recordKey:selected});
+    syncSaveState();each('prepare',content,record,kind);window.CrmNextRecordActions.enhance(content);window.CrmNextControls.enhance(content);each('enhance',content,record,kind);if(controlSnapshots.has(selected)&&window.CrmNextControls.restore?.(content,controlSnapshots.get(selected)))controlSnapshots.delete(selected);$('#record-scroll').scrollTop=content.classList.contains('workspace-block-mode')?0:scrollStates.get(selected)||0;chrome();
   }
   async function openRecord(id,kind=host.defaultKind()){
     if(moduleBusy(selected)){notify(t('Attendez la fin de l’action en cours.'));return;}
@@ -246,12 +246,12 @@
     const key=host.keyOf(id,kind),token=++requestSequence;rememberScroll();
     const previous=selected,previousIndex=opened.indexOf(previous),isNew=!opened.includes(key);
     const direction=isNew||opened.indexOf(key)>=previousIndex?1:-1;
-    const reveal=()=>{if(previous!=null&&previous!==key)window.PrototypeMotion.animate($('#record-content'),[{opacity:.78,transform:'translateX('+direction*24+'px)'},{opacity:1,transform:'none'}],{duration:180});};
+    const reveal=()=>{if(previous!=null&&previous!==key)window.CrmNextMotion.animate($('#record-content'),[{opacity:.78,transform:'translateX('+direction*24+'px)'},{opacity:1,transform:'none'}],{duration:180});};
     if(records.get(key)?.detailsLoaded&&!isNew){const show=()=>{selected=key;fullList=false;renderRecord();};if(fullList)changeView(show);else show();reveal();return;}
     if(!records.has(key))records.set(key,{id:host.recordId(id,kind),name:t('Chargement…')});
     let clear;const show=()=>{
-      selected=key;if(isNew)opened.splice(previousIndex<0?opened.length:previousIndex+1,0,key);fullList=false;chrome({newKey:isNew?key:null});detachModules();window.PrototypeControls.release($('#record-content'));window.TriplanResponsiveWorkspace?.detach();$('#record-content').replaceChildren();renderedKey=null;$('#record-scroll').scrollTop=0;
-    clearRecordLoading();clear=window.PrototypeSkeleton.show($('#record-content'),workspaceShape(kind));clearRecordLoading=clear;recordRequests.set(key,token);
+      selected=key;if(isNew)opened.splice(previousIndex<0?opened.length:previousIndex+1,0,key);fullList=false;chrome({newKey:isNew?key:null});detachModules();window.CrmNextControls.release($('#record-content'));window.CrmNextResponsiveWorkspace?.detach();$('#record-content').replaceChildren();renderedKey=null;$('#record-scroll').scrollTop=0;
+    clearRecordLoading();clear=window.CrmNextSkeleton.show($('#record-content'),workspaceShape(kind));clearRecordLoading=clear;recordRequests.set(key,token);
     };if(previous==null||fullList)changeView(show);else show();
     try{
       const spec=host.spec(kind);
@@ -266,21 +266,21 @@
   }
   function closeRecord(key,discard=false,animate=true){
     if(editors.get(key)?.busy||moduleBusy(key))return;if(!discard&&(editors.get(key)?.dirty()||moduleDirty(key)))return confirmDiscard(()=>closeRecord(key,true));const closingCurrent=selected===key;
-    const close=()=>{if(closingCurrent){if(specOf(key)?.leave?.(key)===false)return;++requestSequence;rememberScroll();}for(const controller of Object.values(recordModules.get(key)?.controllers||{}))controller?.destroy?.();recordModules.delete(key);window.TriplanResponsiveWorkspace?.forget?.(key);controlSnapshots.delete(key);each('forget',key);editors.get(key)?.release();editors.delete(key);records.delete(key);recordRequests.delete(key);scrollStates.delete(key);opened=opened.filter(item=>item!==key);if(closingCurrent){selected=opened.at(-1)||null;renderRecord();}else chrome();};
+    const close=()=>{if(closingCurrent){if(specOf(key)?.leave?.(key)===false)return;++requestSequence;rememberScroll();}for(const controller of Object.values(recordModules.get(key)?.controllers||{}))controller?.destroy?.();recordModules.delete(key);window.CrmNextResponsiveWorkspace?.forget?.(key);controlSnapshots.delete(key);each('forget',key);editors.get(key)?.release();editors.delete(key);records.delete(key);recordRequests.delete(key);scrollStates.delete(key);opened=opened.filter(item=>item!==key);if(closingCurrent){selected=opened.at(-1)||null;renderRecord();}else chrome();};
     if(animate&&closingCurrent&&opened.length===1)changeView(close);else close();
   }
   async function copy(value,button){
     if(value==null||value===''){notify(t('Valeur non renseignée'));return;}
-    try{await window.PrototypeCopy.write(button,String(value));notify(t('Copié'));}catch{notify(t('Copie impossible. Réessayez.'));}
+    try{await window.CrmNextCopy.write(button,String(value));notify(t('Copié'));}catch{notify(t('Copie impossible. Réessayez.'));}
   }
-  function changeView(change){window.PrototypeMotion.layout([$('.list-pane'),$('#workspace')],()=>{change();chrome();window.PrototypeLayout.refresh();});}
+  function changeView(change){window.CrmNextMotion.layout([$('.list-pane'),$('#workspace')],()=>{change();chrome();window.CrmNextLayout.refresh();});}
   // A kind's saveScope: the fields a [data-record-save-actions] block saves or cancels on its own.
   const scopeOf=button=>{const scope=host.spec(currentEditor()?.kind)?.saveScope;return scope&&button?.closest('[data-record-save-actions]')?scope:null;};
   function action(name,button){
     const record=currentRecord();
     switch(name){
-      case 'toggle-nav':window.PrototypeShell.toggleNav();activeNav();return;
-      case 'swap-panes':window.PrototypeLayout.swap();return;
+      case 'toggle-nav':window.CrmNextShell.toggleNav();activeNav();return;
+      case 'swap-panes':window.CrmNextLayout.swap();return;
       case 'view':changeView(()=>{fullList=!fullList;fullRecord=false;});return;
       case 'record-view':changeView(()=>{fullRecord=!fullRecord;fullList=false;});return;
       case 'restore-workspace':changeView(()=>{fullList=false;fullRecord=false;});return;
@@ -324,7 +324,7 @@
     document.addEventListener('prototype:open-filters',()=>action('list-filters'));
     document.addEventListener('prototype:notice',event=>notify(event.detail));
     document.addEventListener('prototype:tabs-reorder',event=>{opened=event.detail;chrome();});
-    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]'))window.PrototypeRecords.closeMenu();});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]'))window.CrmNextRecords.closeMenu();});
     window.addEventListener('beforeunload',event=>{if(some('unsaved')||opened.some(key=>moduleDirty(key)||moduleBusy(key))){event.preventDefault();event.returnValue='';}});
     window.addEventListener('pagehide',rememberScroll);
   }
@@ -339,7 +339,7 @@
     $('#split-layout').hidden=true;const page=$('#dashboards-page');page.hidden=false;page.setAttribute('aria-label',config.route.title);
     const pending=setting('pending')?.()||{};
     page.innerHTML='<header class="dashboard-toolbar">'+(pending.toolbar||'')+'</header><div class="dashboard-scroll"><section class="card">'+empty({title:config.route.title,detail:t('Ce module sera raccordé à ses données et actions dans cette nouvelle interface.'),glyph:pending.glyph||'layer-group'})+'</section></div>';
-    window.PrototypeSegments.mount(page);$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent=t('Aller au contenu');$('#global-search').disabled=true;activeNav();
+    window.CrmNextSegments.mount(page);$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent=t('Aller au contenu');$('#global-search').disabled=true;activeNav();
   }
   // « Accueil » (#625), also where a refused page lands with `access_denied`; part.home() adds its links.
   function homePage(){
@@ -365,7 +365,7 @@
   }
   async function runContext(ref,name){
     try{
-      if(name==='retry'){window.TriplanRowContextMenu.open(ref);return;}
+      if(name==='retry'){window.CrmNextRowContextMenu.open(ref);return;}
       if(name==='copy'){await copy(ref.id,ref.row.querySelector('[data-record-copy-id],.copy-id,.table-copy')||null);return;}
       if(name==='preview'){const url=new URL(ref.previewUrl||'',location.href);if(!ref.previewUrl||!['http:','https:'].includes(url.protocol))throw Error(t('Aperçu indisponible.'));window.open(url.href,'_blank','noopener,noreferrer');return;}
       if(name==='open'){await openRecord(ref.id,ref.kind);return;}
@@ -386,12 +386,12 @@
     syncSaveState();
     // A page's opens(query) names the kind its route opens in a tab: its loading skeleton shows right away.
     const kind=page?.opens?.(config.route.query||{});
-    if(kind)clearRecordLoading=window.PrototypeSkeleton.show($('#record-content'),workspaceShape(kind));
+    if(kind)clearRecordLoading=window.CrmNextSkeleton.show($('#record-content'),workspaceShape(kind));
   }
   function after(){
     // A refused page also lands on the dashboard (CrmAccess::deniedUrl()); home shows the notice in its card.
     if(accessDenied&&config.route.page!=='home')notify(t(ACCESS_DENIED));
-    window.TriplanRowContextMenu?.configure({items:contextItems,run:runContext,notice:notify});
+    window.CrmNextRowContextMenu?.configure({items:contextItems,run:runContext,notice:notify});
     $('#app').removeAttribute('data-layout-pending');
   }
   host.page('home',{match:()=>config.route?.page==='home',mount:homePage});

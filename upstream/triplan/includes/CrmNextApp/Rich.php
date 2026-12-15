@@ -11,7 +11,7 @@ final class Rich
     public static function register(): void
     {
         Hooks::add('rich.scopes', [self::class, 'authorizeScope']);
-        Hooks::add('rich.private_scopes', 'business', 'prestataire', 'contact-comment', 'edition-comment', 'task', 'task-comment');
+        Hooks::add('rich.private_scopes', 'business', 'prestataire', 'contact-comment', 'edition-comment', 'task', 'task-comment', 'room-comment');
         Hooks::provide('users.phone', [\CrmNext\Modules\Users\CrmUserIdentity::class, 'phone']);
     }
 
@@ -30,12 +30,17 @@ final class Rich
             ($scope === 'contact-comment' ? ContactComments::class : EditionComments::class)::authorize($id);
             return true;
         }
+        if ($scope === 'room-comment') {
+            \TriplanCRM\Services\Rooming\RoomComments::authorize($id);
+            return true;
+        }
         if ($scope === 'prestataire' && CrmAccess::allows('organisation.prestataires')) {
             PrestataireWorkspace::authorize($id);
             return true;
         }
         $permissions = ['destination'=>'organisation.destination', 'activity'=>'organisation.activities',
-            'edition'=>'organisation.editions', 'email'=>'configuration.emails', 'options'=>'configuration.triplan-options'];
+            'edition'=>'organisation.editions', 'email'=>'configuration.emails', 'options'=>'configuration.triplan-options',
+            'product'=>'commerce.commerce-catalog', 'seo'=>'configuration.seo'];
         if (!isset($permissions[$scope]) || !CrmAccess::allows($permissions[$scope])
             || ($scope === 'options' && !current_user_can('manage_options'))) throw new \RuntimeException('Accès refusé.', 403);
         return false;

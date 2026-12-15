@@ -5,7 +5,7 @@
   const $=selector=>document.querySelector(selector), app=$('#app');
   const mobile=matchMedia('(max-width:1000px)'), reduced=matchMedia('(prefers-reduced-motion:reduce)');
   const rail=$('#rail-menu'), results=$('#global-results'), search=$('#global-search');
-  let currentPage=window.TriplanNextConfig?.route?.page||'leads',currentPipeline='group',highlight,highlightKey;
+  let currentPage=window.CrmNextConfig?.route?.page||'leads',currentPipeline='group',highlight,highlightKey;
   let collapsed=false, railTrigger, searchRows=[], chooseResult, resizeTimer;
   let searchProvider=null,searchVersion=0;
   try {collapsed=sessionStorage.getItem('triplan-next-nav')==='collapsed';} catch {}
@@ -33,7 +33,7 @@
     if(!leaf)return;leaf.setAttribute('aria-current','page');let target=leaf,group=leaf.closest('details');
     while(group){if(!group.open)target=group.querySelector('summary');group=group.parentElement.closest('details');}
     const nextKey=target.tagName+':'+target.textContent.trim(),old=highlight?.isConnected?highlight.getBoundingClientRect():null;
-    target.classList.add('nav-selected');if(highlightKey&&highlightKey!==nextKey&&document.documentElement.dataset.input!=='keyboard'&&!reduced.matches){const rect=target.getBoundingClientRect(),dy=old?Math.max(-12,Math.min(12,old.top-rect.top)):0;window.PrototypeMotion?.animate(target,[{opacity:.5,transform:`translateY(${dy}px) scale(.98)`},{opacity:1,transform:'none'}],{duration:180});}highlight=target;highlightKey=nextKey;
+    target.classList.add('nav-selected');if(highlightKey&&highlightKey!==nextKey&&document.documentElement.dataset.input!=='keyboard'&&!reduced.matches){const rect=target.getBoundingClientRect(),dy=old?Math.max(-12,Math.min(12,old.top-rect.top)):0;window.CrmNextMotion?.animate(target,[{opacity:.5,transform:`translateY(${dy}px) scale(.98)`},{opacity:1,transform:'none'}],{duration:180});}highlight=target;highlightKey=nextKey;
     const dynamicGroup=dynamic?[...nav.querySelectorAll(':scope > .nav-group')].findIndex(group=>group.contains(dynamic)):-1;
     document.querySelectorAll('[data-rail]').forEach(button=>button.classList.toggle('active',dynamic?Number(button.dataset.rail)===dynamicGroup:!page.startsWith('dashboard-')&&Number(button.dataset.rail)===(page==='editions'?1:0)));
     document.querySelectorAll('.rail-nav [data-next-page]').forEach(link=>{const active=link.dataset.nextPage===page&&(page!=='leads'||link.dataset.nextPipeline===pipeline);link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
@@ -75,17 +75,17 @@
   rail.addEventListener('click',event=>{if(event.target.closest('button,a'))closeRail();});
   document.addEventListener('click',event=>{const button=event.target.closest('[data-rail],[data-dashboard-rail]');if(button)openRail(button);});
   function renderSearch(matches){
-    results.innerHTML=matches.length?matches.map(row=>`<button type="button" class="global-result" data-result="${row.id}"><span class="result-symbol"><i class="fa-solid fa-address-book" aria-hidden="true"></i></span><span><strong>${escape(row.name)}</strong><small>${escape([row.pipelineLabel,row.trip].filter(Boolean).join(' · '))}</small></span><span class="result-id">${row.id}</span></button>`).join(''):window.PrototypeRecords.empty({title:t('Aucun résultat'),detail:t('Aucun résultat ne correspond à cette recherche.'),action:'clear-global-search',label:t('Effacer la recherche')});
+    results.innerHTML=matches.length?matches.map(row=>`<button type="button" class="global-result" data-result="${row.id}"><span class="result-symbol"><i class="fa-solid fa-address-book" aria-hidden="true"></i></span><span><strong>${escape(row.name)}</strong><small>${escape([row.pipelineLabel,row.trip].filter(Boolean).join(' · '))}</small></span><span class="result-id">${row.id}</span></button>`).join(''):window.CrmNextRecords.empty({title:t('Aucun résultat'),detail:t('Aucun résultat ne correspond à cette recherche.'),action:'clear-global-search',label:t('Effacer la recherche')});
   }
   async function showSearch() {
     const query=search.value.trim(),version=++searchVersion;
     if(!query||search.disabled){closeSearch();return;}
-    if(searchProvider){results.setAttribute('aria-busy','true');results.innerHTML=window.PrototypeRecords.empty({title:t('Recherche…'),detail:'',action:null,glyph:'magnifying-glass'});}
+    if(searchProvider){results.setAttribute('aria-busy','true');results.innerHTML=window.CrmNextRecords.empty({title:t('Recherche…'),detail:'',action:null,glyph:'magnifying-glass'});}
     else renderSearch(searchRows.filter(row=>normalize(`${row.name} ${row.id} ${row.trip} ${row.pipelineLabel}`).includes(normalize(query))).slice(0,8));
     results.showPopover?.();search.setAttribute('aria-expanded','true');positionPanel(results,$('.global-search'),460);
     if(!searchProvider)return;
     try{const response=await searchProvider(query);if(version!==searchVersion)return;renderSearch((Array.isArray(response)?response:response.rows||[]).slice(0,8));}
-    catch(error){if(version!==searchVersion)return;results.innerHTML=window.PrototypeRecords.empty({title:t('Recherche indisponible'),detail:error.message,action:'retry-global-search',label:t('Réessayer'),glyph:'rotate-right'});}
+    catch(error){if(version!==searchVersion)return;results.innerHTML=window.CrmNextRecords.empty({title:t('Recherche indisponible'),detail:error.message,action:'retry-global-search',label:t('Réessayer'),glyph:'rotate-right'});}
     finally{if(version===searchVersion){results.removeAttribute('aria-busy');positionPanel(results,$('.global-search'),460);}}
   }
   search.addEventListener('input',showSearch);
@@ -128,6 +128,6 @@
     document.documentElement.classList.add('layout-resizing');
     clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>document.documentElement.classList.remove('layout-resizing'),220);
   });
-  window.PrototypeShell={syncActive,toggleNav,closeRail,setSearchProvider(load,choose){searchProvider=load;chooseResult=choose;closeSearch();},bindSearch(rows,choose){searchRows=rows;if(!searchProvider)chooseResult=choose;}};
+  window.CrmNextShell={syncActive,toggleNav,closeRail,setSearchProvider(load,choose){searchProvider=load;chooseResult=choose;closeSearch();},bindSearch(rows,choose){searchRows=rows;if(!searchProvider)chooseResult=choose;}};
   syncNav();
 })();

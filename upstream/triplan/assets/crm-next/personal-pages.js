@@ -11,16 +11,20 @@
   const kindOf=row=>Object.hasOwn(tripKinds,row?.kind)?row.kind:'group_trip';
   const scripts=new Map();
   function script(path){if(scripts.has(path))return scripts.get(path);const promise=new Promise((resolve,reject)=>{const node=document.createElement('script');node.src=window.TriplanNextAssets?.url(path)||path;node.onload=resolve;node.onerror=()=>{scripts.delete(path);node.remove();reject(Error(t('Module indisponible. Réessayez.')));};document.head.append(node);});scripts.set(path,promise);return promise;}
+  // Through the shared transport (#1187), a FormData as multipart. A request left without a usable answer is uncertain;
+  // a refusal carries the server's data and is uncertain when the server says so or answers 500 or more; a request its
+  // caller cancels passes through as an abort, even while its answer is being read.
   async function request(operation,params={},signal){
-    const config=window.TriplanNextConfig||{},url=new URL(config.ajaxUrl||'',location.href);
-    if(!config.ajaxUrl||!config.nonce||url.origin!==location.origin)throw Error(t('Session indisponible. Reconnectez-vous.'));
-    const action=operation.startsWith('crm_profile_')?operation:'triplan_next_personal';
-    let response,result;
-    let body;if(params instanceof FormData){body=params;body.set('action',action);body.set('nonce',config.nonce);if(action==='triplan_next_personal')body.set('operation',operation);}else body=new URLSearchParams({action,nonce:config.nonce,...(action==='triplan_next_personal'?{operation}:{}),...params});
-    try{response=await fetch(url.href,{method:'POST',credentials:'same-origin',cache:'no-store',signal,body});result=await response.json();}
-    catch(error){if(error.name==='AbortError')throw error;throw Object.assign(Error(t('Réponse indisponible. Vérifiez l’état de votre compte avant de réessayer.')),{uncertain:true});}
-    if(!response.ok||result?.success!==true)throw Object.assign(Error(result?.data?.message||t('Service indisponible.')),{...result?.data,status:response.status,uncertain:result?.data?.uncertain===true||response.status>=500});
-    return result.data;
+    const action=operation.startsWith('crm_profile_')?operation:'triplan_next_personal',session=t('Session indisponible. Reconnectez-vous.');
+    const lost=t('Réponse indisponible. Vérifiez l’état de votre compte avant de réessayer.'),failed=t('Service indisponible.');
+    let values=params;if(action==='triplan_next_personal'){if(params instanceof FormData)params.set('operation',operation);else values={operation,...params};}
+    try{return await window.CrmNextTransport.read(action,values,signal,'POST',{messages:{session,origin:session,offline:lost,invalid:lost,denied:failed,failed}});}
+    catch(error){
+      if(error.name==='AbortError'||signal?.aborted)throw error.name==='AbortError'?error:new DOMException(error.message,'AbortError');
+      if(error.status!==undefined)throw Object.assign(error,{...error.data,status:error.status,uncertain:error.data?.uncertain===true||error.status>=500});
+      if(!error.confirmed)error.uncertain=true;
+      throw error;
+    }
   }
   function mount(host,{page='profile',initialEditionId=null,notice=()=>{},api=request,navigate=url=>location.assign(url)}={}){
     let destroyed=false,busy=false,data,timer,calendar,holidays,observer,resizeFrame,loading,read,selected=0,detailRead,detailVersion=0,detailSignature='',lastHeartbeat=0,range,calendarReady=false;

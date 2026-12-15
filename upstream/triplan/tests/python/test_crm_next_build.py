@@ -1,12 +1,11 @@
-"""Release fingerprints are stable across checkouts and include lazy dependencies."""
+"""Core checks of a CRM Next bundle (#1096, #1187). The asset version is the renderer's (#1271, RendererTest)."""
 import importlib.util
-import json
 from pathlib import Path
 import tempfile
 import unittest
 
 
-class BundleVersionTest(unittest.TestCase):
+class CoreChecksTest(unittest.TestCase):
     def setUp(self):
         source = Path(__file__).resolve().parents[2] / 'scripts/build-crm-next.py'
         spec = importlib.util.spec_from_file_location('crm_next_build_test', source)
@@ -15,30 +14,6 @@ class BundleVersionTest(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory(dir=Path(__file__).parent)
         self.addCleanup(self.directory.cleanup)
         self.build.TARGET = Path(self.directory.name)
-
-    def test_version_includes_nested_assets_and_ignores_manifest(self):
-        target = self.build.TARGET
-        (target / 'vendor').mkdir()
-        dependency = target / 'vendor/lazy.js'
-        dependency.write_bytes(b'let value=1;\n')
-        version = self.build.bundle_version()
-        self.assertRegex(version, r'^[0-9a-f]{20}$')
-        (target / 'bundle-manifest.json').write_text('{"assetVersion":"ignored"}')
-        self.assertEqual(version, self.build.bundle_version())
-        dependency.write_bytes(b'let value=2;\n')
-        self.assertNotEqual(version, self.build.bundle_version())
-
-    def test_text_line_endings_are_portable_but_binary_bytes_are_exact(self):
-        script = self.build.TARGET / 'assets.js'
-        script.write_bytes(b'one\ntwo\n')
-        version = self.build.bundle_version()
-        script.write_bytes(b'one\r\ntwo\r\n')
-        self.assertEqual(version, self.build.bundle_version())
-        font = self.build.TARGET / 'font.woff2'
-        font.write_bytes(b'\r\n')
-        version = self.build.bundle_version()
-        font.write_bytes(b'\n')
-        self.assertNotEqual(version, self.build.bundle_version())
 
     def test_an_application_bundle_may_leave_whole_modules_out(self):
         # #1096: an application copies the core and the modules it chose; a chosen module must be complete.
@@ -57,17 +32,20 @@ class BundleVersionTest(unittest.TestCase):
         (target / 'extra.css').write_text('.extra{}\n')
         self.assertEqual(self.build.core_isolation(manifest), [])
 
-    def test_stamp_writes_the_asset_version_and_keeps_other_keys(self):
+    def test_a_core_script_that_is_not_listed_may_name_no_earlier_global(self):
+        # #1187: the legacy-name ratchet covers every core script, listed or not; module files are not core.
         target = self.build.TARGET
-        (target / 'app.js').write_text('let app=1;\n')
-        self.build.stamp()
-        manifest = json.loads((target / 'bundle-manifest.json').read_text(encoding='utf-8'))
-        self.assertEqual(manifest, {'assetVersion': self.build.bundle_version()})
-        (target / 'bundle-manifest.json').write_text('{"reference": "kept", "assetVersion": "old"}')
-        self.build.stamp()
-        manifest = json.loads((target / 'bundle-manifest.json').read_text(encoding='utf-8'))
-        self.assertEqual(manifest, {'reference': 'kept', 'assetVersion': self.build.bundle_version()})
-
+        manifest = {'core': ['core.js', 'older.js'], 'modules': {'extra': {'files': ['extra.js'], 'uses': []}},
+                    'legacyNames': {'pattern': r'\b(?:Triplan|Prototype)[A-Z]\w*', 'counts': {'older.js': 1}}}
+        (target / 'core.js').write_text('window.CrmNextThing = {};\n')
+        (target / 'older.js').write_text('window.TriplanOlder?.run();\n')
+        (target / 'extra.js').write_text('window.PrototypeExtra = {};\n')
+        self.assertEqual(self.build.core_isolation(manifest), [])
+        (target / 'core.js').write_text('window.CrmNextThing = window.TriplanThing;\n')
+        self.assertEqual(self.build.core_isolation(manifest), [
+            'core.js: 1 earlier global names (Triplan*, Prototype*), the ratchet allows 0. '
+            'Use the CrmNext* name (docs/crm-next-core.md, « Neutral names »).',
+        ])
 
 if __name__ == '__main__':
     unittest.main()

@@ -31,7 +31,7 @@ beforeEach(()=>{
 });
 async function boot(){
   window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,allowedPages:['terrain','leads'],baseUrl:'http://localhost/CRM/',route:{page:'terrain',pipeline:'group',query:{},title:'Terrain'},navigation:{desktop:[]},creationTypes:{}};
-  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
+  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js','record-types.js'])window.eval(read(name));
   const create=window.TriplanNextEditor.create;window.TriplanNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
   loadApp();await flush();
 }

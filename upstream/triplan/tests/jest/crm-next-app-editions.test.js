@@ -3,11 +3,11 @@ const { loadApp } = require('./helpers/crm-next-entry');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const flush=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
-let listeners,sessions,editionApi,destinationApi,destinationPdf,destination,pageAdapter,destinationPageAdapter,commentMounts,inline,edition,leadApi,loadedScripts,collectionBusy,collectionHeartbeats,whatsappMounts,contextMenu,recordActions,roomingMounts;
+let listeners,sessions,editionApi,destinationApi,destinationPdf,destination,pageAdapter,destinationPageAdapter,commentMounts,inline,edition,leadApi,loadedScripts,collectionBusy,collectionHeartbeats,whatsappMounts,contextMenu,recordActions,roomingMounts,roomsMounts,placementMounts;
 const lead=()=>({id:41,contactId:7,name:'Voyageuse réelle',firstName:'Voyageuse',lastName:'Réelle',pipeline:'group',trip:'Atlas',date:'2027-03-22',editionId:99,departure:'Rabat',statusSlug:'new',status:'Non traité',paymentSlug:'unpaid',paymentLabel:'Non payé',phone:'+212600000000',email:'test@example.test',gender:'Femme',familySize:1,messages:[],transactions:[],additional:{},metadata:{},note:'Note conservée',revisions:{41:1,7:1}});
 
 beforeEach(()=>{
-  jest.useFakeTimers().setSystemTime(new Date('2027-03-15T12:00:00Z'));listeners=[];sessions=[];commentMounts=[];whatsappMounts=[];roomingMounts=[];loadedScripts=[];collectionBusy=false;collectionHeartbeats=[];sessionStorage.clear();
+  jest.useFakeTimers().setSystemTime(new Date('2027-03-15T12:00:00Z'));listeners=[];sessions=[];commentMounts=[];whatsappMounts=[];roomingMounts=[];roomsMounts=[];placementMounts=[];loadedScripts=[];collectionBusy=false;collectionHeartbeats=[];sessionStorage.clear();
   document.body.innerHTML=read('index.html').split('<body>')[1].split('</body>')[0];
   [document,window].forEach(target=>{const add=target.addEventListener.bind(target);jest.spyOn(target,'addEventListener').mockImplementation((type,callback,options)=>{listeners.push([target,type,callback,options]);add(type,callback,options);});});
   HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new Event('close'));};
@@ -43,6 +43,8 @@ beforeEach(()=>{
     else if(name==='edition-settings.js')window.TriplanNextEditionSettings={open:jest.fn()};
     else if(name==='edition-record-actions.js')window.TriplanNextEditionRecordActions=recordActions;
     else if(name==='edition-whatsapp-group.js')window.TriplanNextEditionWhatsApp={mount:jest.fn((host,record,options)=>{const entry={record,options};whatsappMounts.push(entry);host.textContent='Groupe WhatsApp';return {sync:next=>{entry.record=next;},refresh:async()=>{},busy:()=>false,hasDraft:()=>false,destroy:()=>true};})};
+    else if(name==='edition-placement.js')window.TriplanNextEditionPlacement={mount:jest.fn((host,record,options)=>{const entry={record,options};placementMounts.push(entry);host.textContent='Placement';return {sync:next=>{entry.record=next;}};})};
+    else if(name==='edition-rooms.js')window.TriplanNextEditionRooms={mount:jest.fn((host,record,options)=>{const entry={record,options};roomsMounts.push(entry);host.textContent='Chambres';return {sync:next=>{entry.record=next;}};})};
     else if(name==='edition-rooming.js')window.TriplanNextEditionRooming={mount:jest.fn((host,record,options)=>{const entry={record,options};roomingMounts.push(entry);host.textContent='Rooming';return {sync:next=>{entry.record=next;},refresh:async()=>{},busy:()=>false,hasDraft:()=>false,destroy:()=>true};})};
     else if(name==='booking-form-builder.js')window.CrmBookingFormBuilder={open:jest.fn()};
     else if(name==='destination-data.js')window.TriplanNextDestinations=destinationApi;
@@ -52,10 +54,10 @@ beforeEach(()=>{
     node.onload();
   });
 });
-async function boot({page='editions',canManage=true,initial=true}={}){
+async function boot({page='editions',canManage=true,initial=true,canEditEditions=false}={}){
   edition.canManage=canManage;edition.canEdit=canManage;
-  window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,canCreateEditions:canManage,baseUrl:'http://localhost/CRM/',route:{page,pipeline:'group',query:initial?(page==='editions'?{edition_id:99}:page==='destination'?{destination_id:501}:{lead_id:41}):{},title:page==='editions'?'Éditions':page==='destination'?'Destinations':'Leads'},navigation:{desktop:[]}};
-  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
+  window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,canEditEditions,canCreateEditions:canManage,baseUrl:'http://localhost/CRM/',route:{page,pipeline:'group',query:initial?(page==='editions'?{edition_id:99}:page==='destination'?{destination_id:501}:{lead_id:41}):{},title:page==='editions'?'Éditions':page==='destination'?'Destinations':'Leads'},navigation:{desktop:[]}};
+  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js','record-types.js'])window.eval(read(name));
   const create=window.TriplanNextEditor.create;window.TriplanNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
   const watch=window.TriplanNextEditor.watchHeartbeat;window.TriplanNextEditor.watchHeartbeat=callback=>{collectionHeartbeats.push(callback);return watch(callback);};
   jest.spyOn(window.PrototypeShell,'setSearchProvider');
@@ -66,7 +68,7 @@ const click=selector=>document.querySelector(selector).click();
 const answer=async value=>{const dialog=document.querySelector('.crm-confirm');expect(dialog).not.toBeNull();dialog.querySelector(value==='confirm'?'[data-confirm-yes]':'[data-confirm-no]').click();await flush();};
 
 test('Editions route lazily mounts its collection and typed workspace, with scoped footer and real ownership',async()=>{
-  await boot();expect(loadedScripts).toEqual(['edition-data.js','editions.js','edition-editor.js','edition-bulk-actions.js','edition-page.js','edition-settings.js','edition-whatsapp-group.js','edition-field-programme.js','edition-field-payments.js','edition-field-activities.js','edition-field-expenses.js','edition-field-calls.js','edition-field-bilan.js','edition-rooming.js']);expect(window.PrototypeEditionPage.activate).toHaveBeenCalledTimes(1);
+  await boot();expect(loadedScripts).toEqual(['edition-data.js','editions.js','edition-editor.js','edition-bulk-actions.js','edition-page.js','edition-settings.js','edition-whatsapp-group.js','edition-field-programme.js','edition-field-payments.js','edition-field-activities.js','edition-field-expenses.js','edition-field-calls.js','edition-field-bilan.js','edition-rooms.js','edition-placement.js','edition-rooming.js']);expect(window.PrototypeEditionPage.activate).toHaveBeenCalledTimes(1);
   // Bulk actions (#640) wait for an open edition's unsaved changes, never for a closed one.
   expect(pageAdapter.blocked([5])).toBe('');inline.hasDraft.mockReturnValue(true);expect(pageAdapter.blocked([5,99])).toContain('de l’édition #99');inline.hasDraft.mockReturnValue(false);
   expect(document.querySelector('[data-tab-id="edition:99"]')).not.toBeNull();expect(document.querySelector('#record-name').textContent).toBe('Atlas');expect(document.querySelector('.save-bar').hidden).toBe(true);
@@ -77,10 +79,16 @@ test('Editions route lazily mounts its collection and typed workspace, with scop
   const lent=jest.fn(async claims=>claims);await expect(whatsappMounts.at(-1).options.leadAction(555,lent)).resolves.toBeNull();expect(lent).toHaveBeenCalledWith(null);
 });
 
-test('the rooming section follows « Voyageurs », saves through the edition lease and opens a traveller (#642)',async()=>{
+test('« Placement » then the rooming follow « Voyageurs »; both save through the edition lease and open a traveller (#642, #1166)',async()=>{
   await boot();
   const blocks=[...document.querySelectorAll('.edition-details > [data-edition-block]')].map(node=>node.dataset.editionBlock);
-  expect(blocks.indexOf('rooming')).toBe(blocks.indexOf('travelers')+1);
+  expect(blocks.indexOf('placement')).toBe(blocks.indexOf('travelers')+1);expect(blocks.indexOf('rooming')).toBe(blocks.indexOf('placement')+1);
+  const placement=placementMounts.at(-1);
+  expect(placement.record).toEqual(expect.objectContaining({id:99,readOnly:false}));expect(placement.options.getSession()).toBe(sessions.find(session=>session.kind==='edition'));
+  const place=jest.fn(async claims=>({context:{providers:[]},claims}));
+  await placement.options.guardedAction(place);
+  expect(place).toHaveBeenCalledWith({99:expect.objectContaining({token:expect.any(String),revision:1})});
+  expect(typeof placement.options.openLead).toBe('function');
   expect(document.querySelector('[data-edition-block="rooming"]').textContent).toBe('Rooming');
   const entry=roomingMounts.at(-1),editor=sessions.find(session=>session.kind==='edition');
   expect(entry.record).toEqual(expect.objectContaining({id:99,readOnly:false}));expect(entry.options.getSession()).toBe(editor);
@@ -89,6 +97,19 @@ test('the rooming section follows « Voyageurs », saves through the edition lea
   expect(save).toHaveBeenCalledWith({99:expect.objectContaining({token:expect.any(String),revision:1})});
   entry.options.openLead(41);await flush();
   expect([...document.querySelectorAll('[data-tab-id]')].map(node=>node.dataset.tabId)).toEqual(['edition:99','41']);
+});
+
+test('« Chambres » follows « Hébergement » for edition editors and chooses rooms through the edition lease (#1165)',async()=>{
+  await boot();
+  expect(document.querySelector('[data-edition-block="chambres"]')).toBeNull();expect(roomsMounts).toEqual([]);
+  await boot({canEditEditions:true});
+  const blocks=[...document.querySelectorAll('.edition-details > [data-edition-block]')].map(node=>node.dataset.editionBlock);
+  expect(blocks.indexOf('chambres')).toBe(blocks.indexOf('hebergement')+1);
+  const entry=roomsMounts.at(-1),editor=sessions.findLast(session=>session.kind==='edition');
+  expect(entry.record).toEqual(expect.objectContaining({id:99,readOnly:false}));expect(entry.options.getSession()).toBe(editor);
+  const save=jest.fn(async claims=>({context:{providers:[]},claims}));
+  await entry.options.guardedAction(save);
+  expect(save).toHaveBeenCalledWith({99:expect.objectContaining({token:expect.any(String),revision:1})});
 });
 
 test('opening an edition from a lead preserves the lead draft and restores its header save controls on return',async()=>{

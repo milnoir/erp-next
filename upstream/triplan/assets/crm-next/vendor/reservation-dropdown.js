@@ -192,14 +192,14 @@
       toggle.disabled=!!options.disabled;toggle.setAttribute('aria-disabled',String(toggle.disabled));
       paintToggle(rows.find(row => valueOf(row) === selected));
       paint();
-      window.TriplanLeadCalendar?.mountDeparture(host, options);
+      window.CrmNextHooks?.get('departureCalendar')?.mountDeparture(host, options);
     }, destroy() { disposed = true; version++; clearTimeout(timer); controller?.abort(); detachedObserver?.disconnect(); close(); listeners.abort(); } };
     if (options.floating) {
       detachedObserver = new MutationObserver(() => { if (!host.isConnected) api.destroy(); });
       detachedObserver.observe(host.ownerDocument.body,{childList:true,subtree:true});
     }
     host.__reservationDropdown = api;
-    window.TriplanLeadCalendar?.mountDeparture(host, options);
+    window.CrmNextHooks?.get('departureCalendar')?.mountDeparture(host, options);
     return api;
   }
   function create(host, options) {
@@ -207,7 +207,7 @@
     host.innerHTML = '<button type="button" class="btn dropdown-toggle" data-bs-toggle="dropdown">'+t('Choisir')+'</button><ul class="dropdown-menu"><li class="search-li"><div class="form-check search-container"><input type="search" class="form-control" placeholder="'+t('Filtrer')+'" autocomplete="off"></div></li></ul>';
     return mount(host, options);
   }
-  window.TriplanReservationDropdown = { mount, create };
+  window.CrmNextReservationDropdown = { mount, create };
 
   // A panel-only lookup preference. It never writes the lead or relaxes seat checks.
   function editionScope(root) {
@@ -248,13 +248,10 @@
     host?.setAttribute('aria-busy', 'true');
     host?.querySelector('.crm-edition-scope-error')?.remove();
     try {
-      const response = await fetch(new URL('/wp-admin/admin-ajax.php', window.location.origin), {
-        method: 'POST', body: params, signal: request.signal,
-      });
-      const result = await response.json();
+      // Through the shared transport (#1187), with the form's own payload and nonce.
+      const data = await window.CrmNextTransport.read(params.get('action') || '', params, request.signal, 'POST', {nonce: params.get('nonce') || undefined, object: true, messages: {failed: t('Chargement impossible.')}});
       if (request.signal.aborted || root.__editionScope !== scope || scope.requests[kind] !== request || !root.isConnected) return;
-      if (!result.success) throw new Error(result.data?.message || t('Chargement impossible.'));
-      render(result.data);
+      render(data);
     } catch (error) {
       if (request.signal.aborted || root.__editionScope !== scope || scope.requests[kind] !== request) return;
       const notice = document.createElement('div');
@@ -265,5 +262,5 @@
       if (root.__editionScope === scope && scope.requests[kind] === request) host?.removeAttribute('aria-busy');
     }
   }
-  window.TriplanLeadEditionFilter = { reset: resetEditionScope, bind: bindEditionScope, fetch: fetchEditionChoices };
+  window.CrmNextReservationScope = { reset: resetEditionScope, bind: bindEditionScope, fetch: fetchEditionChoices };
 })();

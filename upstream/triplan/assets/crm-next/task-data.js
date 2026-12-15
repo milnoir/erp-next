@@ -5,21 +5,20 @@
   const {t}=window.CrmNextI18n;
   const ACTION='triplan_assignments',UNCERTAIN=t('Confirmation non reçue. Réessayez la même action pour vérifier l’enregistrement sans doublon.');
   let configTask=null;
+  // Through the shared transport (#1187), with the tasks' wording. A refusal under 500 is `confirmed`: nothing changed.
+  // A write with any other failure may have been saved (UNCERTAIN, `retry`); a request never sent is confirmed; an abort
+  // passes through.
   async function call(operation,payload={},extra={},{signal,write=false}={}){
-    const config=window.TriplanNextConfig||{},url=new URL(config.ajaxUrl||'',location.href);
-    if(!config.ajaxUrl||!config.nonce||url.origin!==location.origin)throw Object.assign(Error(t('Session indisponible. Reconnectez-vous.')),{confirmed:true});
-    const body=new URLSearchParams({action:ACTION,nonce:config.nonce,operation,payload:JSON.stringify(payload)});
-    Object.entries(extra).forEach(([key,value])=>{if(value!==undefined&&value!==null&&value!=='')body.set(key,String(value));});
-    let response,result=null;
-    try{response=await fetch(url.href,{method:'POST',credentials:'same-origin',cache:'no-store',body,signal});}
-    catch(error){if(error.name==='AbortError')throw error;throw Object.assign(Error(write?UNCERTAIN:t('Tâches indisponibles. Réessayez.')),{confirmed:!write,retry:true});}
-    try{result=await response.json();}catch{result=null;}
-    if(!response.ok||result?.success!==true||!result.data||typeof result.data!=='object'){
-      // As the classic page: a refusal under 500 changed nothing; anything else may have been saved.
-      const confirmed=response.status<500&&result?.success===false;
-      throw Object.assign(Error(confirmed?String(result?.data?.message||t('Action refusée.')):write?UNCERTAIN:t('Tâches indisponibles. Réessayez.')),{status:response.status,confirmed,retry:!confirmed});
+    const lost=write?UNCERTAIN:t('Tâches indisponibles. Réessayez.'),session=t('Session indisponible. Reconnectez-vous.');
+    const values={operation,payload:JSON.stringify(payload)};
+    Object.entries(extra).forEach(([key,value])=>{if(value!==undefined&&value!==null&&value!=='')values[key]=String(value);});
+    try{return {data:await window.CrmNextTransport.read(ACTION,values,signal,'POST',{object:true,messages:{session,origin:session,offline:lost,invalid:lost,incomplete:lost}})};}
+    catch(error){
+      if(error.name==='AbortError'||(error.confirmed&&error.status===undefined))throw error;
+      if(error.status===undefined)throw Object.assign(error,{message:lost,confirmed:!write,retry:true});
+      const confirmed=error.confirmed===true;
+      throw Object.assign(error,{message:confirmed?String(error.data?.message||t('Action refusée.')):lost,confirmed,retry:!confirmed});
     }
-    return {data:result.data,body};
   }
   const int=value=>{const number=Number(value);return Number.isSafeInteger(number)?number:0;};
   const text=value=>value==null?'':String(value);

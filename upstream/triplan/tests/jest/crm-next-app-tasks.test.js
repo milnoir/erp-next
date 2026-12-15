@@ -36,7 +36,7 @@ beforeEach(()=>{
 });
 async function boot(query={task_id:41}){
   window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,allowedPages:['tasks','leads'],baseUrl:'http://localhost/CRM/',route:{page:'tasks',pipeline:'group',query,title:'Tâches'},navigation:{desktop:[]},creationTypes:{}};
-  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
+  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js','record-types.js'])window.eval(read(name));
   const create=window.TriplanNextEditor.create;window.TriplanNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
   jest.spyOn(window.PrototypeShell,'setSearchProvider');
   loadApp();await flush();

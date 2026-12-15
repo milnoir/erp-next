@@ -17,7 +17,7 @@ beforeEach(()=>{
   delete window.TriplanConfirm;window.eval(fs.readFileSync(path.join(__dirname,'../../assets/js/admin/confirmations.js'),'utf8'));window.eval(read('confirmation.js'));
   window.matchMedia=()=>({matches:false,addEventListener:()=>{},removeEventListener:()=>{}});window.ResizeObserver=class{observe(){}disconnect(){}};window.crypto.randomUUID=()=>'integration-provider-token';
   window.structuredClone=clone;window.open=jest.fn();
-  for(const name of ['TriplanNextProviders','PrototypeProviders','PrototypeProviderPage','TriplanNextActions','TriplanNextPrestataires','TriplanTransportPriceGrid','TriplanProviderEditor','TriplanNextUserPhone'])delete window[name];
+  for(const name of ['TriplanNextProviders','PrototypeProviders','PrototypeProviderPage','TriplanNextActions','TriplanNextPrestataires','TriplanTransportPriceGrid','TriplanProviderEditor','TriplanNextUserPhone','TriplanRoomMap'])delete window[name];
   provider={id:8101,name:'Test — Atlas Transport',type:'transport',typeLabel:'Transport',status:'publish',active:true,city:'Marrakech',email:'',phone:'',invoice:false,notes:'',score:{value:null},commentsCount:0,
     contacts:[{id:3201,role:'Chauffeur',name:'Test — Hassan',email:'',phone:'',driverScore:{value:null}}],convention:'',files:[],applicability:{mode:'all',targets:[],exclusions:[]},
     pricing:{type:'fixed',fixed:'4600'},company:{enabled:false},canManage:true,canEdit:true,canTrash:true,version:'fingerprint-v1',revisions:{8101:1}};
@@ -37,7 +37,7 @@ beforeEach(()=>{
     append(node);if(node.tagName!=='SCRIPT')return;const name=node.getAttribute('src');loadedScripts.push(name);
     if(name==='provider-data.js'){window.eval(read(name));const model=window.TriplanNextProviders.model,get=jest.fn(async id=>model({...clone(provider),id:Number(id),revisions:{[id]:1}}));providerApi=window.TriplanNextProviders={...window.TriplanNextProviders,provider:get,read:get,list:jest.fn(async()=>({rows:[],total:0,types:[]})),presence,
       saveSection:jest.fn(async(id,_section,patch)=>model({...clone(provider),...patch,id,version:'fingerprint-v2',revisions:{[id]:2}}))};}
-    else if(['providers.js','user-phone.js','provider-editor.js'].includes(name))window.eval(read(name));
+    else if(['providers.js','user-phone.js','provider-editor.js','room-map.js'].includes(name))window.eval(read(name));
     else if(name==='provider-page.js')window.PrototypeProviderPage={mount:jest.fn(),activate:jest.fn(async()=>true),deactivate:jest.fn(()=>true),reload:jest.fn(async()=>{}),selected:jest.fn(),invalidate:jest.fn(),hasPending:()=>false,hasDraft:()=>false,search:jest.fn(()=>[]),filters:jest.fn()};
     else if(name==='prestataires-page.js')window.TriplanNextPrestataires={mount:jest.fn((_host,options)=>{grid={options,heartbeat:jest.fn(async()=>{}),destroy:jest.fn(),ready:Promise.resolve()};return grid;})};
     node.onload();
@@ -46,7 +46,7 @@ beforeEach(()=>{
 async function boot(query={provider_id:8101}){
   window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,allowedPages:['prestataires','leads'],baseUrl:'http://localhost/CRM/',route:{page:'prestataires',pipeline:'group',query,title:'Prestataires'},navigation:{desktop:[]}};
   window.TriplanNextConfig.creationTypes={};
-  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js'])window.eval(read(name));
+  for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js','record-types.js'])window.eval(read(name));
   const create=window.TriplanNextEditor.create;window.TriplanNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
   loadApp();await flush();
 }
@@ -56,8 +56,8 @@ const ref=(id=8101)=>({kind:'provider',id,row:document.createElement('tr')});
 
 test('provider deep link loads the directory and the record with its section editors, leasing only that provider',async()=>{
   await boot();
-  expect(loadedScripts).toEqual(['provider-data.js','providers.js','user-phone.js','vendor/prestataire-pricing.js','vendor/prestataire-applicability.js','provider-editor.js','provider-page.js']);
-  expect([...document.head.querySelectorAll('link')].map(node=>node.getAttribute('href'))).toEqual(expect.arrayContaining(['destinations-workspace.css','providers-workspace.css','destination-page.css']));
+  expect(loadedScripts).toEqual(['provider-data.js','room-map.js','providers.js','user-phone.js','vendor/prestataire-pricing.js','vendor/prestataire-applicability.js','provider-editor.js','provider-page.js']);
+  expect([...document.head.querySelectorAll('link')].map(node=>node.getAttribute('href'))).toEqual(expect.arrayContaining(['destinations-workspace.css','providers-workspace.css','destination-page.css','room-map.css']));
   expect(window.PrototypeLayout.prepare).toHaveBeenCalledWith('prestataires',{hasTabs:true});
   expect(document.querySelector('#split-layout').hidden).toBe(false);expect(document.querySelector('#dashboards-page').hidden).toBe(true);
   expect(window.PrototypeProviderPage.mount).toHaveBeenCalledTimes(1);expect(window.PrototypeProviderPage.activate).toHaveBeenCalledTimes(1);
@@ -80,6 +80,27 @@ test('a record section save runs under the provider lease, then refreshes the di
   section.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
   expect(providerApi.saveSection).toHaveBeenCalledWith(8101,'identity',{name:'Test — Atlas Transport 2'},{version:'fingerprint-v1',claims:{8101:{token:'integration-provider-token',revision:1}},files:[]});
   expect(window.PrototypeProviderPage.reload).toHaveBeenCalledWith({quiet:true});expect(section.querySelector('form')).toBeNull();expect(section.textContent).toContain('Test — Atlas Transport 2');
+});
+
+test('an accommodation edits its room map as one section under the lease, and the plan reads back',async()=>{
+  provider={...provider,type:'hebergement',typeLabel:'Hébergement',rooms:{version:'rooms-v1',nodes:[{id:500,parent:0,kind:'group',title:'Bâtiment A',description:'',places:0,comments:1},{id:501,parent:500,kind:'room',title:'Chambre 1',description:'',places:2,comments:0}]}};
+  await boot();
+  const workspace=document.querySelector('.provider-workspace');
+  expect([...workspace.querySelectorAll('[data-provider-block]')].map(node=>node.dataset.providerBlock)).toEqual(['identity','applicability','pricing','rooms','convention','contacts','comments']);
+  const section=workspace.querySelector('[data-provider-section="rooms"]');expect(section.querySelector('[data-room-summary]').textContent).toBe('1\u00a0chambre · 2\u00a0places · 1\u00a0groupe');
+  // As the server: new nodes get their post ids, and the map a new version.
+  providerApi.saveSection.mockImplementationOnce(async(id,_section,patch)=>window.TriplanNextProviders.model({...clone(provider),id,version:'fingerprint-v1',revisions:{[id]:2},
+    rooms:{version:'rooms-v2',nodes:patch.rooms.nodes.map((node,index)=>({...node,id:typeof node.id==='number'?node.id:900+index,comments:0}))}}));
+  section.querySelector('[data-provider-edit="rooms"]').click();await flush();
+  section.querySelector('[data-room-key="500"] [data-room-add="room"]').click();
+  expect(section.querySelector('[data-room-key="500"]').querySelectorAll('[data-room-kind="room"]')).toHaveLength(2);
+  section.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+  expect(providerApi.saveSection).toHaveBeenCalledWith(8101,'rooms',{rooms:{version:'rooms-v1',nodes:[
+    {id:500,parent:0,kind:'group',title:'Bâtiment A',description:'',places:0},{id:501,parent:500,kind:'room',title:'Chambre 1',description:'',places:2},{id:'new-1',parent:500,kind:'room',title:'Chambre 2',description:'',places:2}]}},
+    {version:'fingerprint-v1',claims:{8101:{token:'integration-provider-token',revision:1}},files:[]});
+  // The read view shows the saved plan again, with its room threads.
+  expect(section.querySelector('form')).toBeNull();expect([...section.querySelectorAll('.room-tile strong')].map(node=>node.textContent)).toEqual(['Chambre 1','Chambre 2']);
+  expect(section.querySelector('[data-provider-edit="rooms"]')).not.toBeNull();
 });
 
 test('a refused section save keeps the draft and the record editable for a corrected save',async()=>{

@@ -1,0 +1,127 @@
+/* « Marketing › Campagnes » (#968): the campaigns, the open one (draft form or follow-up) and the send panel. Three
+   columns when the page is wide, the list beside the campaign and the panel below it when it is medium, one column when
+   it is narrow (container widths, like « Audiences »). Shared cards, fields, badges and buttons. */
+.campaigns-page { container-type:inline-size; min-width:0; min-height:0; height:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.campaigns { display:grid; grid-template-columns:minmax(220px,260px) minmax(0,1fr) minmax(290px,350px); grid-template-areas:"list editor panel"; align-items:start;
+  gap:var(--workspace-gap); width:100%; padding-bottom:16px; }
+.campaign-list { grid-area:list; display:grid; gap:10px; min-width:0; padding:14px; }
+.campaign-editor { grid-area:editor; display:grid; gap:12px; min-width:0; padding:16px 18px; }
+.campaign-panel { grid-area:panel; display:grid; gap:12px; min-width:0; padding:16px; position:sticky; top:0; }
+.campaigns .skeleton-bar:last-child { width:60%; }
+
+.campaign-list-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+.campaign-list-head h3, .campaign-panel h3, .campaign-follow-head h3 { margin:0; font-size:14px; line-height:1.4; }
+.campaign-list-head .button { min-height:36px; }
+.campaign-items { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.campaign-item { display:grid; gap:3px; width:100%; min-height:44px; padding:8px 10px; border:0; border-radius:var(--control-radius); background:transparent;
+  color:var(--text); font:inherit; text-align:left; cursor:pointer; transition:background-color var(--motion-fast) var(--ease); }
+.campaign-item:hover { background:var(--accent-soft); }
+.campaign-item[aria-current="true"] { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent-ink); }
+.campaign-item-name { overflow:hidden; font-size:13px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+.campaign-item-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; color:var(--muted); font-size:var(--type-meta); }
+.campaign-item-date { color:var(--muted); font-size:var(--type-meta); }
+.campaign-empty { margin:0; color:var(--muted); font-size:13px; line-height:1.5; }
+
+/* Status: the shared badge colours, by state. */
+.campaign-status { display:inline-flex; align-items:center; padding:2px 7px; border-radius:5px; background:var(--field); color:var(--muted); font-size:var(--type-meta); font-weight:600; white-space:nowrap; }
+.campaign-status:is([data-status="scheduled"],[data-status="sending"]) { background:var(--accent-soft); color:var(--accent-ink); }
+.campaign-status[data-status="paused"] { background:var(--warning-surface); color:var(--warning); }
+.campaign-status[data-status="stopped"] { background:var(--danger-surface); color:var(--danger); }
+.campaign-status[data-status="done"] { color:var(--success); }
+
+.campaign-form, .campaign-follow { display:grid; gap:16px; min-width:0; }
+.campaign-name input { font-size:15px; font-weight:700; }
+.campaign-group { display:grid; gap:8px; min-width:0; margin:0; padding:0; border:0; }
+.campaign-group legend { margin-bottom:2px; padding:0; color:var(--text); font-size:13px; font-weight:700; }
+.campaign-group > .field, .campaign-fields .field, .campaign-variable .field, .campaign-panel .field { min-width:0; margin:0; }
+.campaign-fields { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px 12px; min-width:0; }
+.campaign-variables { display:grid; gap:10px; min-width:0; }
+/* One variable: what it is, where its value comes from, the text. */
+.campaign-variable { display:grid; grid-template-columns:minmax(150px,1fr) minmax(170px,1fr) minmax(170px,1.2fr); align-items:center; gap:8px 10px; min-width:0; }
+.campaign-variable:has(> .field[hidden]) { grid-template-columns:minmax(150px,1fr) minmax(170px,2.2fr); }
+.campaign-variable-label { display:grid; gap:2px; min-width:0; font-size:13px; }
+.campaign-variable-label small { overflow:hidden; color:var(--muted); font-size:var(--type-meta); text-overflow:ellipsis; white-space:nowrap; }
+.campaign-hint, .campaign-meta { margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.45; }
+.campaign-meta i { margin-right:4px; }
+.campaign-note { display:flex; align-items:flex-start; gap:8px; margin:0; padding:8px 10px; border-radius:var(--control-radius); background:var(--warning-surface); color:var(--text); font-size:13px; line-height:1.45; }
+.campaign-note i { margin-top:3px; color:var(--warning); }
+.campaign-others summary { min-height:32px; color:var(--muted); font-size:var(--type-meta); cursor:pointer; }
+.campaign-others ul { display:grid; gap:4px; margin:4px 0 0; padding:0; list-style:none; color:var(--muted); font-size:var(--type-meta); line-height:1.45; }
+.campaign-others strong { color:var(--text); font-weight:600; }
+.campaign-actions { display:grid; gap:8px; }
+.campaign-buttons { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.campaign-buttons .button, .campaign-step .button { min-height:44px; }
+.campaign-buttons-end { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto; }
+.campaigns .button.is-danger { border-color:var(--danger-border); background:var(--danger-surface); color:var(--danger); }
+.campaigns .button.is-danger:hover:not(:disabled) { border-color:var(--danger); }
+.campaigns .button:is(:disabled,[aria-disabled="true"]) { opacity:.55; cursor:default; }
+.campaign-error { display:flex; align-items:flex-start; gap:8px; margin:0; padding:10px 12px; border:1px solid var(--danger-border); border-radius:var(--control-radius);
+  background:var(--danger-surface); color:var(--danger); font-size:var(--type-ui); line-height:1.45; }
+.campaign-error i { margin-top:2px; }
+
+/* Follow-up of a launched campaign. */
+.campaign-follow-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.campaign-follow-head h3 { font-size:15px; }
+.campaign-reach { margin:0; font-size:13px; }
+.campaign-progress { display:grid; gap:6px; }
+.campaign-progress-label { display:flex; justify-content:space-between; gap:8px; font-size:13px; font-variant-numeric:tabular-nums; }
+.campaign-bar { height:8px; overflow:hidden; border-radius:4px; background:var(--field); }
+.campaign-bar span { display:block; height:100%; border-radius:inherit; background:var(--accent); transition:width var(--motion-fast) var(--ease); }
+.campaign-tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; }
+.campaign-tile { display:grid; gap:2px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--control-radius); }
+.campaign-tile strong { font-size:20px; line-height:1.15; font-variant-numeric:tabular-nums; }
+.campaign-tile span { font-size:13px; }
+.campaign-tile small { color:var(--muted); font-size:var(--type-meta); line-height:1.35; }
+.campaign-reasons { display:grid; gap:6px; }
+.campaign-reasons h4 { margin:0; font-size:13px; }
+.campaign-reasons ul, .campaign-list-reasons, .campaign-timeline { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.campaign-reasons li, .campaign-list-reasons li, .campaign-timeline li { display:flex; justify-content:space-between; gap:8px; color:var(--muted); font-size:var(--type-meta); font-variant-numeric:tabular-nums; }
+.campaign-timeline li span:last-child { text-align:right; }
+
+/* Send panel. */
+.campaign-panel-body { display:grid; gap:12px; min-width:0; transition:opacity var(--motion-fast) var(--ease); }
+.campaign-panel-body.is-stale { opacity:.55; }
+.campaign-total { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; }
+.campaign-total strong { font-size:26px; line-height:1.1; font-variant-numeric:tabular-nums; }
+.campaign-total span { color:var(--muted); font-size:13px; }
+.campaign-cost { display:flex; align-items:center; gap:8px; margin:0; font-size:13px; }
+.campaign-cost i { color:var(--muted); }
+.campaign-sample { display:grid; gap:6px; padding-top:10px; border-top:1px solid var(--border); }
+.campaign-sample h4, .campaign-step h4 { display:flex; align-items:center; gap:8px; margin:0; font-size:13px; }
+/* The message as WhatsApp shows it: a received bubble, its buttons below. */
+.campaign-bubble { display:grid; gap:0; max-width:100%; overflow:hidden; border:1px solid var(--border); border-radius:10px; background:var(--surface); }
+.campaign-bubble p { margin:0; padding:10px 12px; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.campaign-bubble-media { display:flex; align-items:center; gap:8px; padding:10px 12px; background:var(--field); color:var(--muted); font-size:var(--type-meta); }
+.campaign-bubble-media span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.campaign-bubble-buttons { display:grid; border-top:1px solid var(--border); }
+.campaign-bubble-buttons span { padding:8px 12px; color:var(--accent-ink); font-size:13px; font-weight:600; text-align:center; }
+.campaign-bubble-buttons span + span { border-top:1px solid var(--border); }
+.campaign-problems { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.campaign-problems li { display:flex; align-items:flex-start; gap:8px; color:var(--warning); font-size:13px; line-height:1.45; }
+.campaign-problems i { margin-top:3px; }
+.campaign-step { display:grid; gap:8px; padding-top:10px; border-top:1px solid var(--border); }
+.campaign-inline { display:flex; flex-wrap:wrap; gap:8px; }
+.campaign-inline .field { flex:1 1 150px; }
+.campaign-when { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13px; }
+.campaign-when label { display:inline-flex; align-items:center; gap:6px; min-height:32px; cursor:pointer; }
+
+/* 1100px: the page at 1440px with the menu open (1160px) keeps the panel beside the campaign. */
+@container (max-width:1099px) {
+  .campaigns { grid-template-columns:minmax(200px,240px) minmax(0,1fr); grid-template-areas:"list editor" "list panel"; }
+  .campaign-panel { position:static; }
+}
+@container (max-width:719px) {
+  .campaigns { grid-template-columns:minmax(0,1fr); grid-template-areas:"list" "editor" "panel"; }
+  .campaign-fields { grid-template-columns:minmax(0,1fr); }
+  .campaign-variable, .campaign-variable:has(> .field[hidden]) { grid-template-columns:minmax(0,1fr); }
+  .campaign-buttons .button { flex:1 1 140px; justify-content:center; }
+  .campaign-buttons-end { flex:1 1 100%; }
+  .campaign-when label { min-height:44px; }
+}
+@media (max-width:767px) {
+  /* The end of the panel stays above the mobile dock. */
+  .app .campaigns-page { padding-bottom:var(--dock-space,0px); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .campaign-item, .campaign-panel-body, .campaign-bar span { transition:none; }
+}

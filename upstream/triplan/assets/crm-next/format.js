@@ -30,5 +30,5 @@
   const numericDate=value=>{const p=parts(value);return p?`${pad(p.d)}/${pad(p.m)}/${p.y}`:'—';};
   const time=value=>{const source=String(value??'').trim();if(/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(source))return source.slice(0,5);const p=parts(value);return p?`${pad(p.h)}:${pad(p.min)}`:'—';};
   const dateTime=value=>{const p=parts(value);return p?`${pad(p.d)}/${pad(p.m)}/${p.y} ${pad(p.h)}:${pad(p.min)}`:'—';};
-  window.TriplanNextFormat={date,numericDate,dateTime,time,isoDate};
+  window.CrmNextFormat={date,numericDate,dateTime,time,isoDate};
 })();

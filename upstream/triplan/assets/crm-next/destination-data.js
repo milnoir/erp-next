@@ -76,5 +76,13 @@
     if(!saved||!['string','number'].includes(typeof saved.version)||!String(saved.version)||!Number.isSafeInteger(Number(saved.revisions?.[key]))||Number(saved.revisions[key])<=Number(claim.revision))throw failure('Modification reçue, mais la bibliothèque doit être relue.',{saved:true,uncertain:true});
     return saved;
   }
-  window.TriplanNextDestinations={destination,read:destination,presence,saveSection,restore,duplicateSource,duplicate,model,preview,photosPreview,pdf,providers,setProvider,catalogue,catalogueUsage,mutateCatalogue};
+  // #1210: add one global question to other destinations in one step.
+  const catalogueTargets=async(key,faqKey,options={})=>array((await request('triplan_next_destination',{operation:'catalogue_targets',id:id(key),key:faqKey},options)).items);
+  async function assignCatalogue(key,input,{claims,signal}={}){
+    key=id(key);const claim=claims?.[key];if(!claim?.token||claim.revision==null||!Number.isSafeInteger(Number(claim.revision)))throw failure('Reprenez la modification de cette destination.',{status:409});
+    const assigned=(await request('triplan_next_destination',{operation:'catalogue_assign',id:key,input,_crm_presence:{[key]:claim}},{signal,write:true})).assigned;
+    if(!assigned||!Number.isSafeInteger(assigned.added)||!Number.isSafeInteger(assigned.skipped)||!Array.isArray(assigned.failed))throw failure('Ajout reçu, mais le résultat doit être vérifié.',{saved:true,uncertain:true});
+    return assigned;
+  }
+  window.TriplanNextDestinations={destination,read:destination,presence,saveSection,restore,duplicateSource,duplicate,model,preview,photosPreview,pdf,providers,setProvider,catalogue,catalogueUsage,mutateCatalogue,catalogueTargets,assignCatalogue};
 })();

@@ -142,13 +142,13 @@ test('all production table projections preserve server values and unknown amount
     window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/format.js'),'utf8'));
     const row={id:73,first_name:'Test',item_type:'group_trip',age:29,age_segment:'25-34',sex:'Mme.',
         reservation_date:'06 novembre 2026',reservation_time:'09:04',date:'24 novembre 2026',
-        first_payment_method:'transfer',real_payment_method:'transfer_automatic',explicit_source:'Association',utm_source:'newsletter',
+        first_payment_method:'transfer',real_payment_method:'transfer_automatic',explicit_source:'Association',utm_source:'newsletter',last_ad:'Meta · IMSFRANE | LEADGEN',
         first_time:'no',first_hike:'yes',custom_options:'Repas : végétarien\nTaille : M',client_note:'Note du client',sales_note:'Note équipe',cancelation_reason:'Date incompatible',
         whatsapp_group:{state:'joined',label:'Présence confirmée manuellement',ok:true},
         organisation:'Test entreprise',activity_type:'Randonnée',duration:'2 jours',requested_date:'06/12/2026'};
     const mapped=window.TriplanNextData.mapLead(row);
     expect(mapped).toMatchObject({gender:'Femme',age:29,ageSegment:'25-34',reserved:'2026-11-06',date:'2026-11-24',reservationTime:'09:04',requested_date:'2026-12-06',total:null,paid:null,count:null,ca:null});
-    for(const key of ['first_payment_method','real_payment_method','explicit_source','utm_source','first_time','first_hike','custom_options','client_note','sales_note','cancelation_reason','whatsapp_group','organisation','activity_type','duration'])expect(mapped[key]).toEqual(row[key]);
+    for(const key of ['first_payment_method','real_payment_method','explicit_source','utm_source','last_ad','first_time','first_hike','custom_options','client_note','sales_note','cancelation_reason','whatsapp_group','organisation','activity_type','duration'])expect(mapped[key]).toEqual(row[key]);
     expect(mapped.raw).toEqual(row);expect(mapped.whatsapp_group).not.toBe(row.whatsapp_group);
     const product=window.TriplanNextData.mapLead({id:74,item_type:'product',count:2,ca:280,voyage:'Atlas',voyage_date:'24 novembre 2026',voyage_edition_id:90});
     expect(product).toMatchObject({pipeline:'product',count:2,ca:280,voyage:'Atlas',voyage_date:'2026-11-24',voyage_edition_id:90,total:null});
@@ -214,6 +214,30 @@ test('detail exposes only real payment, message and reservation data', async () 
     expect(window.TriplanNextData.mapLead({id: 2, status: 'interested'}).status).toBe('En cours');
 });
 
+test('the Messages card reads the unified journal once its takeover is done (#962)', () => {
+    const logs = {
+        related_email_logs: [{id: 2, subject: 'Confirmation', created_at: '2026-11-15 09:00:00', status_label: 'Envoyé'}],
+        whatsapp_history: {total: 1, rows: [{id: 4, template_name: 'Reservation', created_at: '2026-11-16 09:00:00', status: 'delivered'}]},
+    };
+    const journal = {total: 40, ready: true, rows: [
+        {id: 9, channel: 'whatsapp', direction: 'in', title: 'Message', text: 'Bonjour,\nje confirme', created_at: '2026-11-17 10:00:00', source_label: 'Message reçu', status: 'received', status_label: 'Reçu'},
+        {id: 8, channel: 'whatsapp', direction: 'out', title: 'rappel_paiement', text: '', created_at: '2026-11-16 09:00:00', source_label: 'Automatisation', status: 'replied', status_label: 'Répondu'},
+        {id: 7, channel: 'email', direction: 'out', title: 'Confirmation', text: '', created_at: '2026-11-15 09:00:00', source_label: 'Automatisation', status: 'opened', status_label: 'Ouvert'},
+    ]};
+    const lead = window.TriplanNextData.mapLead({id: 3, ...logs, message_journal: journal});
+    expect(lead.messagesLoaded).toBe(true);
+    expect(lead.messageTotal).toBe(40);
+    expect(lead.messages).toEqual([
+        {id: 'message-9', messageId: 9, channel: 'WhatsApp', incoming: true, title: 'Bonjour,\nje confirme', date: '2026-11-17 10:00:00', source: 'Message reçu', status: 'Reçu'},
+        {id: 'message-8', messageId: 8, channel: 'WhatsApp', incoming: false, title: 'rappel_paiement', date: '2026-11-16 09:00:00', source: 'Automatisation', status: 'Répondu'},
+        {id: 'message-7', messageId: 7, channel: 'Email', incoming: false, title: 'Confirmation', date: '2026-11-15 09:00:00', source: 'Automatisation', status: 'Ouvert'},
+    ]);
+    // Until the old logs are taken over, the card keeps reading them.
+    const before = window.TriplanNextData.mapLead({id: 3, ...logs, message_journal: {...journal, ready: false}});
+    expect(before.messages.map(message => message.id)).toEqual(['whatsapp-4', 'email-2']);
+    expect(before.messageTotal).toBe(2);
+});
+
 test('the lead maps its shop order link and server coupon state (#632)', () => {
     const mapped = window.TriplanNextData.mapLead({id: 42, item_type: 'group_trip', related_product_lead_id: '77', related_product_count: 2,
         loyalty: {contact_id: 901, nonce: 'n-1', can_apply: true, coupons: [{id: 5, label: '100 Dhs'}, {id: 0, label: 'Ignoré'}], applied: null}});
@@ -261,13 +285,18 @@ test('contact reads preserve real identity and history while discarding old pres
         phone_country_code: '+212', rewardPoints: 75, leadCount: 3, marketing: true,
     });
     const history = await window.TriplanNextData.contactHistory(8);
-    expect(history).toEqual({leads: [{id: 42, trip: 'Test trip', date: '2026-11-16', reserved: '2026-11-16', dateKind: 'reservation', status: 'Confirmé', statusSlug: 'confirmed', pipeline: 'group', paid: null}], duplicates: [], wallet: null, consents: null, rewardLog: [{points: 75, source: 'reservation'}], leadCount: 3, lastLeadDate: '', duplicatesCount: null});
+    expect(history).toEqual({leads: [{id: 42, trip: 'Test trip', date: '2026-11-16', reserved: '2026-11-16', dateKind: 'reservation', status: 'Confirmé', statusSlug: 'confirmed', pipeline: 'group', paid: null}], duplicates: [], wallet: null, consents: null, identities: null, messageJournal: null, rewardLog: [{points: 75, source: 'reservation'}], leadCount: 3, lastLeadDate: '', duplicatesCount: null});
     expect(window.TriplanNextData.mapContact({id: 9}).rewardPoints).toBeNull();
     // The consent register of the contact (#960) comes with the history, as data.
     transport.mockResolvedValueOnce(response({leads: [], consents: {addresses: [], suppressions: [], history: []}}));
     expect((await window.TriplanNextData.contactHistory(8)).consents).toEqual({addresses: [], suppressions: [], history: []});
+    // The contact's « Messages » (#962): the journal rows, mapped like the lead's.
+    transport.mockResolvedValueOnce(response({leads: [], messages: {total: 140, ready: true, rows: [
+        {id: 5, channel: 'email', direction: 'out', title: 'Confirmation', created_at: '2026-11-15 09:00:00', source_label: 'CRM manuel', status: 'opened', status_label: 'Ouvert', lead_id: 42}]}}));
+    expect((await window.TriplanNextData.contactHistory(8)).messageJournal).toEqual({total: 140, ready: true, rows: [
+        {id: 'message-5', messageId: 5, channel: 'Email', incoming: false, title: 'Confirmation', date: '2026-11-15 09:00:00', source: 'CRM manuel', status: 'Ouvert'}]});
     // The loyalty wallet comes as data for the CRM Next card (#637), never the classic panel HTML.
-    expect(Object.fromEntries(transport.mock.calls[1][1].body)).toMatchObject({action: 'get_single_contact_tables', contact_id: '8', loyalty_view: 'data'});
+    expect(Object.fromEntries(transport.mock.calls[2][1].body)).toMatchObject({action: 'get_single_contact_tables', contact_id: '8', loyalty_view: 'data'});
     const wallet = {contact_id: 8, balance: 75, offers: [], coupons: [], events: []};
     transport.mockResolvedValueOnce(response({leads: [], duplicates: [], loyalty: wallet}));
     expect((await window.TriplanNextData.contactHistory(8)).wallet).toEqual(wallet);

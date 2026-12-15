@@ -1,0 +1,95 @@
+from datetime import date
+import importlib.util
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, ROOT / path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+module = load('ad_cost_fixture', 'scripts/crm_next_ad_cost_fixtures.py')
+
+
+class PreviewError(Exception):
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
+
+
+class Handler:
+    def __init__(self):
+        self.sent = []
+
+    def send_json(self, data, status=200, success=True):
+        self.sent.append((data, status, success))
+
+
+class AdCostFixturesTest(unittest.TestCase):
+    """The preview answers the costs page's production actions with synthetic figures (#651)."""
+
+    def setUp(self):
+        module.reset(date(2026, 12, 9))
+
+    def call(self, action, **params):
+        handler = Handler()
+        self.assertTrue(module.handle(handler, {'action': action, **params}, {'PreviewError': PreviewError}))
+        return handler.sent[0]
+
+    def test_other_actions_are_not_handled(self):
+        self.assertFalse(module.handle(Handler(), {'action': 'triplan_dashboard_block'}, {'PreviewError': PreviewError}))
+
+    def test_cpl_converts_dollar_spend_with_the_rate_of_its_day(self):
+        data, status, success = self.call('dashboard_cpl', start='2026-12-01', end='2026-12-09')
+        self.assertEqual((200, True), (status, success))
+        # 1 200 MAD + 80 USD × 10,2; the Google row of 29 November is outside the period.
+        self.assertEqual(2016.0, data['overall']['spend'])
+        self.assertEqual(['meta'], [row['platform'] for row in data['platforms']])
+        self.assertEqual(20, data['overall']['leads'])
+        rows = self.call('dashboard_ad_spend_list')[0]['rows']
+        meta = next(row for row in rows if row['source'] == 'api')
+        self.assertEqual((816.0, 'MAD', 10.2), (meta['reporting_amount'], meta['reporting_currency'], meta['usd_mad_rate']))
+
+    def test_rate_save_needs_the_current_version(self):
+        settings = self.call('dashboard_ad_rate_get')[0]
+        self.assertEqual({'effective_date': '2026-12-01', 'rate': 10.2}, settings['current'])
+        conflict, status, success = self.call('dashboard_ad_rate_save', rate='10,5', version='stale')
+        self.assertEqual((409, False), (status, success))
+        self.assertEqual(settings['version'], conflict['settings']['version'])
+        saved = self.call('dashboard_ad_rate_save', rate='10,5', version=settings['version'])[0]
+        self.assertEqual({'effective_date': '2026-12-09', 'rate': 10.5}, saved['current'])
+        with self.assertRaises(PreviewError):
+            self.call('dashboard_ad_rate_save', rate='0', version=saved['version'])
+
+    def test_manual_spend_is_saved_in_mad_edited_and_deleted(self):
+        identifier = self.call('dashboard_ad_spend_save', platform='google', campaign='test_local', spend_date='2026-12-08', amount='99.5', note='Test', currency='USD')[0]['id']
+        row = next(row for row in self.call('dashboard_ad_spend_list')[0]['rows'] if row['id'] == identifier)
+        self.assertEqual(('MAD', 'manual', 99.5), (row['currency'], row['source'], row['amount']))
+        self.call('dashboard_ad_spend_save', id=str(identifier), platform='meta', campaign='test_local', spend_date='2026-12-08', amount='120', note='')
+        row = next(row for row in self.call('dashboard_ad_spend_list')[0]['rows'] if row['id'] == identifier)
+        self.assertEqual(('meta', 120.0), (row['platform'], row['amount']))
+        with self.assertRaises(PreviewError):
+            self.call('dashboard_ad_spend_save', platform='', spend_date='2026-12-08', amount='1')
+        self.call('dashboard_ad_spend_delete', id=str(identifier))
+        self.assertNotIn(identifier, [row['id'] for row in self.call('dashboard_ad_spend_list')[0]['rows']])
+
+    def test_meta_sync_replaces_yesterday_and_returns_read_a_destination(self):
+        before = [row for row in self.call('dashboard_ad_spend_list')[0]['rows'] if row['source'] == 'api']
+        self.assertTrue(self.call('dashboard_meta_ads_sync')[0]['ok'])
+        after = [row for row in self.call('dashboard_ad_spend_list')[0]['rows'] if row['source'] == 'api']
+        self.assertEqual(len(before), len(after))
+        self.assertNotEqual(before[0]['id'], after[0]['id'])
+        everything = self.call('dashboard_marketing_returns', start='2026-09-11', end='2026-12-09', destination='0')[0]
+        one = self.call('dashboard_marketing_returns', start='2026-09-11', end='2026-12-09', destination='101')[0]
+        self.assertTrue(everything['provisional'])
+        self.assertEqual(everything['overall']['leads'] // 2, one['overall']['leads'])
+        self.assertEqual({'canEdit': True, 'destinations': [{'value': 101, 'label': 'Test — Toubkal'}, {'value': 102, 'label': 'Test — Merzouga'}]}, module.page_config())
+
+
+if __name__ == '__main__':
+    unittest.main()

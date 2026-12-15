@@ -14,7 +14,8 @@ Nothing deploys on push any more: **a merge is not live until its deployment scr
 |---|---|
 | Deploy staging | `bash scripts/deploy.sh staging` after a merge or push to `develop` |
 | Deploy production | `bash scripts/deploy.sh production` after a PR merge into `main` |
-| Test a commit, branch or PR | `bash scripts/server-test.sh [<commit>]` (default `HEAD`), about 5 minutes; agents run it in the background |
+| Test a commit, branch or PR | `bash scripts/server-test.sh [<commit>]` (default `HEAD`), about 5 minutes plus the queue; agents run it in the background |
+| See the test queue | `bash scripts/server-test.sh --queue`, or `--watch` to keep it on screen |
 | Deployed revision vs GitHub | `bash scripts/deploy.sh <staging or production> --status` |
 | Preview a deployment | `bash scripts/deploy.sh <staging or production> --dry-run` |
 | Weekly, Monday 04:00 UTC | GitHub Actions `Tests` on `main`, the default branch, with the PHP 8.4 job (safety net) |
@@ -55,13 +56,32 @@ deployment catches up a forgotten one.
 `scripts/server-test.sh` runs the steps and blocking rules of `.github/workflows/test.yml`
 on the host: lint on PHP 8.3 (the production version), PHPUnit field (blocking), PHPUnit
 legacy (never blocking; its allow-list `LEGACY_ALLOWED_FAILURES` and the Node version are read
-from the workflow file of the tested commit) and Jest. Runs queue behind a lock and remove
-their files. When the commit is on GitHub, the result is posted as its commit status
-`server-tests`, which a pull request shows like a check.
+from the workflow file of the tested commit) and Jest. When the commit is on GitHub, the
+result is posted as its commit status `server-tests`, which a pull request shows like a check.
 
+- One run tests at a time. The others wait in a first-come, first-served queue on the host
+  (`~/.triplan-server-tests/`) for up to 3 hours, and remove their files when they end.
+  The host stops any process after 60 minutes, so a run that has waited 40 minutes hands
+  its place to a fresh copy of itself. When a commit is run again, its previous log is
+  kept as `runs/<commit>.previous.log` for a day.
+- A queued run whose branch already has a newer commit queued behind it is not run: it
+  exits with code 3 and posts the status `error` (« Not run »); the newer commit's result is
+  the one that counts.
+- The run lives on the host, so a lost connection or a sleeping laptop does not stop it.
+  Running the script again for the same commit follows the queued or running test, or reuses
+  a pass from the last 24 hours, instead of queuing again. Exit code 255 means the connection
+  could not be restored: rerun to collect the result.
+- `bash scripts/server-test.sh --queue` shows the queue on the host: the run being tested and
+  its step, the runs waiting in order with their wait, runs of older copies of the script, and
+  the results of the last 24 hours with the median wait. `--watch` refreshes it every 15 seconds
+  until Ctrl-C.
 - Before merging any PR (to `develop` or `main`, hotfixes and ports included), run it on the
-  PR's head commit and merge only on `success`; run it again after new commits. A change
-  touching only Markdown, `docs/` or `design-system/` may skip it.
+  PR's head commit and merge only on `success`; run it again after new commits. When every
+  file the commit changes (compared with `develop` or `main`, whichever is closer) is
+  Markdown, `docs/`, `design-system/`, `.agents/`, `.claude/` or an issue form, and no test
+  mentions any of them, the script skips the run and posts `success` itself; `--full` runs it
+  anyway. Some tests read documentation (for example `DESTINATION-BOOKING-WORKFLOW.md`),
+  which is why those changes still run.
 - The script works around the host's limits: `proc_open` is disabled in its PHP (re-enabled
   for the CLI run only), `/tmp` cannot execute files, and Jest runs in band.
 - Keep `.github/workflows/test.yml` identical on `main` and `develop`: GitHub reads the
@@ -77,9 +97,14 @@ their files. When the commit is on GitHub, the result is posted as its commit st
   branches are also tested. Verify remote freshness; if fetching is unavailable, record
   the local base and do not claim it is current on GitHub.
 - Commit completed work and its documentation together. Prepare a reviewable PR to
-  `develop`. Merging or pushing directly to `develop` and deploying staging need explicit
-  session authorization. An authorization already given remains valid and covers the
-  staging deployment that follows the merge.
+  `develop`. Standing authorization (user, 2026-12-11): once `server-tests` succeeds on the
+  PR's head commit, merge it into `develop` pinned to that commit
+  (`gh pr merge --merge --match-head-commit <sha>`), deploy staging
+  (`bash scripts/deploy.sh staging`) and report it, without asking first. If `develop` has
+  moved and the PR needs a new merge commit, run `server-tests` again on the new head.
+  Failing tests and the other gates in this file (flagged lead/payment/prestataire changes,
+  money changes, workflow edits) still stop for the user. Pushing directly to `develop`,
+  without a PR, still needs explicit authorization in the session.
 - Agents never commit, rebase, push or force-push `main` directly. An agent may merge a
   reviewed PR into `main` and deploy it (`bash scripts/deploy.sh production`) only after the
   user grants production-merge permission in the chat. Ask before the first production merge

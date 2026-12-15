@@ -12,10 +12,10 @@ function seed(){
 }
 function statusCompact(){position('#status-3',0,120);position('#status-4',180,120);}
 function resize(nextWidth,nextColumns=columns){width=nextWidth;columns=nextColumns;callback();jest.advanceTimersByTime(20);}
-function callsFor(element){return window.PrototypeMotion.animate.mock.calls.filter(call=>call[0]===element);}
+function callsFor(element){return window.CrmNextMotion.animate.mock.calls.filter(call=>call[0]===element);}
 function translation(call){const transform=call[1][0].transform;expect(transform).not.toMatch(/scale/);const match=transform.match(/translate(?:3d)?\(([-\d.]+)px,\s*([-\d.]+)px/);expect(match).not.toBeNull();return match.slice(1,3).map(Number);}
 beforeEach(()=>{
-  delete window.CrmNextHooks;delete window.TriplanNextConfig;delete window.TriplanWorkspacePreferences;
+  delete window.CrmNextHooks;delete window.CrmNextConfig;delete window.CrmNextWorkspacePreferences;
   jest.useFakeTimers();width=800;columns='2';geometry=new Map();poses=new Map();operations=[];enabled=true;
   document.body.innerHTML='<div id="record-scroll" class="record-scroll"><div id="host">'+leadMarkup()+'</div></div>';host=document.querySelector('#host');seed();
   disconnect=jest.fn();window.ResizeObserver=jest.fn(fn=>{callback=fn;return {observe:jest.fn(),disconnect};});
@@ -25,19 +25,19 @@ beforeEach(()=>{
   for(const [property,key,fallback] of [['offsetWidth','w',160],['offsetHeight','h',40],['offsetLeft','x',0],['offsetTop','y',0]])jest.spyOn(HTMLElement.prototype,property,'get').mockImplementation(function(){operations.push(this.classList.contains('excluded-row')?'excluded-read':'read');return geometry.get(this)?.[key]??fallback;});
   rectReads=jest.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockImplementation(function(){const rect=geometry.get(this)||{x:0,y:0,w:160,h:40};return {left:rect.x+900,top:rect.y+700,right:rect.x+rect.w+900,bottom:rect.y+rect.h+700,width:rect.w,height:rect.h};});
   const active=new Map();
-  window.PrototypeMotion={enabled:()=>enabled,animate:jest.fn(element=>{operations.push('write');active.get(element)?.cancel();const animation={cancel:jest.fn(()=>operations.push('write')),finished:new Promise(()=>{})};active.set(element,animation);return animation;})};
-  window.PrototypeControls={beforeResize:jest.fn()};
+  window.CrmNextMotion={enabled:()=>enabled,animate:jest.fn(element=>{operations.push('write');active.get(element)?.cancel();const animation={cancel:jest.fn(()=>operations.push('write')),finished:new Promise(()=>{})};active.set(element,animation);return animation;})};
+  window.CrmNextControls={beforeResize:jest.fn()};
   localStorage.setItem('triplan-next-workspace-layout-v1:1:lead:group',JSON.stringify({version:1,layout:[{id:'notes',cols:3,rows:30}]}));
-  window.eval(source);window.TriplanResponsiveWorkspace.attach(host,{kind:'lead'});operations=[];rectReads.mockClear();
+  window.eval(source);window.CrmNextResponsiveWorkspace.attach(host,{kind:'lead'});operations=[];rectReads.mockClear();
 });
-afterEach(()=>{window.TriplanResponsiveWorkspace.detach();jest.restoreAllMocks();jest.useRealTimers();localStorage.clear();});
+afterEach(()=>{window.CrmNextResponsiveWorkspace.detach();jest.restoreAllMocks();jest.useRealTimers();localStorage.clear();});
 
 test('evaluation blocks use the shared accordion/fullscreen grid without replacing answer drafts',()=>{
-  window.TriplanResponsiveWorkspace.detach();host.innerHTML='<div class="evaluation-workspace"><section class="card evaluation-identity">Amina</section><div class="evaluation-details">'+['context','scores','answers'].map(name=>'<section class="card" data-evaluation-block="'+name+'"><div class="card-heading"><h3>'+name+'</h3></div><input value="Draft '+name+'"></section>').join('')+'</div></div>';
-  const input=node('[data-evaluation-block="answers"] input');columns='1';window.TriplanResponsiveWorkspace.attach(host,{kind:'evaluation',recordKey:'evaluation:42'});
+  window.CrmNextResponsiveWorkspace.detach();host.innerHTML='<div class="evaluation-workspace"><section class="card evaluation-identity">Amina</section><div class="evaluation-details">'+['context','scores','answers'].map(name=>'<section class="card" data-evaluation-block="'+name+'"><div class="card-heading"><h3>'+name+'</h3></div><input value="Draft '+name+'"></section>').join('')+'</div></div>';
+  const input=node('[data-evaluation-block="answers"] input');columns='1';window.CrmNextResponsiveWorkspace.attach(host,{kind:'evaluation',recordKey:'evaluation:42'});
   expect([...node('.responsive-record-grid').children].map(element=>element.dataset.workspaceBlock)).toEqual(['context','scores','answers']);
   node('[data-workspace-expand="answers"]').click();expect(node('[data-evaluation-block="answers"]').classList.contains('is-fullscreen-block')).toBe(true);expect(node('.evaluation-identity')).not.toBeNull();
-  window.TriplanResponsiveWorkspace.detach();window.TriplanResponsiveWorkspace.attach(host,{kind:'evaluation',recordKey:'evaluation:42'});expect(node('[data-evaluation-block="answers"] input')).toBe(input);expect(input.value).toBe('Draft answers');
+  window.CrmNextResponsiveWorkspace.detach();window.CrmNextResponsiveWorkspace.attach(host,{kind:'evaluation',recordKey:'evaluation:42'});expect(node('[data-evaluation-block="answers"] input')).toBe(input);expect(input.value).toBe('Draft answers');
 });
 
 test('automatic layout retains field/editor nodes, drafts, listeners, focus, scroll and metadata',()=>{
@@ -56,16 +56,16 @@ test('inner status topology reflows at the same outer column mode',()=>{
 
 test('a preserved typed workspace reattaches its existing grid without replacing draft nodes',()=>{
   const grid=node('.responsive-record-grid'),draft=node('.lead-notes textarea');
-  draft.value='Retained across tabs';window.TriplanResponsiveWorkspace.detach();
-  window.TriplanResponsiveWorkspace.attach(host,{kind:'lead'});
+  draft.value='Retained across tabs';window.CrmNextResponsiveWorkspace.detach();
+  window.CrmNextResponsiveWorkspace.attach(host,{kind:'lead'});
   expect(node('.responsive-record-grid')).toBe(grid);expect(node('.lead-notes textarea')).toBe(draft);expect(draft.value).toBe('Retained across tabs');
-  window.PrototypeMotion.animate.mockClear();statusCompact();resize(680,'2');
+  window.CrmNextMotion.animate.mockClear();statusCompact();resize(680,'2');
   expect(callsFor(node('#status-3'))).toHaveLength(1);
 });
 
 test('continuous width changes coalesce and do not animate widths or repeatedly restart unchanged topology',()=>{
   for(const value of [795,790,785]){width=value;position('#status-2',value/4,70);position('#status-3',value/2,70);position('#status-4',value*3/4,70);callback();callback();callback();jest.advanceTimersByTime(20);}
-  expect(window.PrototypeMotion.animate).not.toHaveBeenCalled();
+  expect(window.CrmNextMotion.animate).not.toHaveBeenCalled();
   expect(node('#status-2').style.width).toBe('');expect(node('#reservation').style.height).toBe('');
 });
 
@@ -73,7 +73,7 @@ test('aligned siblings can exchange top-edge order while remaining in the same r
   const buttons=[...host.querySelectorAll('.contact-actions > button')];
   buttons.forEach((button,index)=>position(button,index*170,200+index*2,160,40-index*4));position(host,0,0,800,1000);callback();jest.advanceTimersByTime(20);
   buttons.forEach((button,index)=>position(button,index*165,204-index*2,155,32+index*4));resize(790);
-  expect(window.PrototypeMotion.animate).not.toHaveBeenCalled();
+  expect(window.CrmNextMotion.animate).not.toHaveBeenCalled();
 });
 
 test('a continuous drag with padding shifts and same-row top-order changes does not create an animation storm',()=>{
@@ -84,7 +84,7 @@ test('a continuous drag with padding shifts and same-row top-order changes does 
     position('#reservation',0,220+step,390-step,200+step);position('#trip',12,250+step*2);position('#date',212-step,250+step*2);
     width=800-frame*.5;callback();callback();jest.advanceTimersByTime(20);
   }
-  expect(window.PrototypeMotion.animate).not.toHaveBeenCalled();
+  expect(window.CrmNextMotion.animate).not.toHaveBeenCalled();
 });
 
 test('nested field movement is relative to its moving card rather than applied twice',()=>{
@@ -96,7 +96,7 @@ test('nested field movement is relative to its moving card rather than applied t
 
 test('rapid threshold reversal starts from the current visual translation and batches reads before writes',()=>{
   const field=node('#status-3');statusCompact();resize(680);
-  const index=window.PrototypeMotion.animate.mock.calls.findIndex(call=>call[0]===field),previous=window.PrototypeMotion.animate.mock.results[index].value;
+  const index=window.CrmNextMotion.animate.mock.calls.findIndex(call=>call[0]===field),previous=window.CrmNextMotion.animate.mock.results[index].value;
   poses.set(field,'matrix(1, 0, 0, 1, 90, -12.5)');position(field,360,70);position('#status-4',540,70);operations=[];resize(800);
   expect(previous.cancel).toHaveBeenCalled();expect(translation(callsFor(field).at(-1))).toEqual([-270,37.5]);
   const firstWrite=operations.indexOf('write');expect(firstWrite).toBeGreaterThan(-1);expect(operations.slice(firstWrite)).not.toContain('read');
@@ -109,48 +109,48 @@ test('discrete vertical reflow moves inner content without requiring a new outer
 
 test('measurement and animation exclude long record rows and rich-editor internals',async()=>{
   statusCompact();resize(680);expect(operations).not.toContain('excluded-read');
-  expect(window.PrototypeMotion.animate.mock.calls.every(([element])=>!element.matches('.excluded-row,iframe,input,textarea,[data-wys-editor]'))).toBe(true);
+  expect(window.CrmNextMotion.animate.mock.calls.every(([element])=>!element.matches('.excluded-row,iframe,input,textarea,[data-wys-editor]'))).toBe(true);
   expect(window.ResizeObserver).toHaveBeenCalledTimes(1);
   operations=[];node('[data-next-comments] .next-comment').textContent='Background thread update';await Promise.resolve();jest.advanceTimersByTime(20);expect(operations).toEqual([]);
 });
 
 test('same-width content height changes update the baseline without animating a heartbeat update',()=>{
   position(host,0,0,800,1000);position('#date',212,290);callback();jest.advanceTimersByTime(20);
-  expect(window.PrototypeMotion.animate).not.toHaveBeenCalled();expect(window.PrototypeControls.beforeResize).not.toHaveBeenCalled();
+  expect(window.CrmNextMotion.animate).not.toHaveBeenCalled();expect(window.CrmNextControls.beforeResize).not.toHaveBeenCalled();
   // A real label wrap changes the leaf height; a padding-only Y shift is fluid sizing.
   position('#date',212,310,160,60);resize(790);expect(translation(callsFor(node('#date')).at(-1))).toEqual([0,-20]);
-  expect(window.PrototypeControls.beforeResize).toHaveBeenCalledWith(host);
+  expect(window.CrmNextControls.beforeResize).toHaveBeenCalledWith(host);
 });
 
 test('structurally added fields establish a quiet baseline and participate in the next resize',async()=>{
   const group=node('#reservation .field-grid');group.insertAdjacentHTML('beforeend',field('new-field'));position('#new-field',12,300);
-  await Promise.resolve();jest.advanceTimersByTime(20);expect(window.PrototypeMotion.animate).not.toHaveBeenCalled();
+  await Promise.resolve();jest.advanceTimersByTime(20);expect(window.CrmNextMotion.animate).not.toHaveBeenCalled();
   position('#date',12,310);position('#new-field',12,370);resize(780);expect(translation(callsFor(node('#new-field')).at(-1))).toEqual([0,-70]);
 });
 
 test('contact editing uses the same relative movement and preserves compound fields',()=>{
-  window.TriplanResponsiveWorkspace.detach();host.innerHTML='<section class="contact-identity">Contact</section><div class="contact-grid"><div class="detail-column"><section class="card" id="contact-fields"><div class="field-grid">'+field('first-name')+field('last-name')+'<div class="contact-phone-field" id="phone-group">'+field('phone-code')+field('phone-number')+'</div></div></section><section class="card"><div class="contact-notes">'+field('contact-note')+'</div></section></div><div class="detail-column"><section class="card"><dl class="identity-read"><div>Vue d’ensemble</div></dl></section><section class="card">Segmentation</section></div></div><section class="card">History</section><section data-next-comments>Comments</section>';
+  window.CrmNextResponsiveWorkspace.detach();host.innerHTML='<section class="contact-identity">Contact</section><div class="contact-grid"><div class="detail-column"><section class="card" id="contact-fields"><div class="field-grid">'+field('first-name')+field('last-name')+'<div class="contact-phone-field" id="phone-group">'+field('phone-code')+field('phone-number')+'</div></div></section><section class="card"><div class="contact-notes">'+field('contact-note')+'</div></section></div><div class="detail-column"><section class="card"><dl class="identity-read"><div>Vue d’ensemble</div></dl></section><section class="card">Segmentation</section></div></div><section class="card">History</section><section data-next-comments>Comments</section>';
   position('#contact-fields',0,220,390,300);position('#first-name',12,250);position('#last-name',212,250);position('#phone-group',12,310,350,50);
-  window.TriplanResponsiveWorkspace.attach(host,{kind:'contact'});const input=node('#phone-number input');input.value='612345678';input.focus();
+  window.CrmNextResponsiveWorkspace.attach(host,{kind:'contact'});const input=node('#phone-number input');input.value='612345678';input.focus();
   position('#contact-fields',0,250,350,400);position('#first-name',12,280);position('#last-name',12,330);position('#phone-group',12,390,320,50);resize(350,'1');
   expect(translation(callsFor(node('#contact-fields')).at(-1))).toEqual([0,-30]);expect(translation(callsFor(node('#last-name')).at(-1))).toEqual([200,-50]);
   expect(node('#phone-number input')).toBe(input);expect(input.value).toBe('612345678');expect(document.activeElement).toBe(input);expect(callsFor(node('#phone-number'))).toHaveLength(0);
 });
 
 test('hiding a pane cancels active movement and reopening establishes a fresh baseline',()=>{
-  statusCompact();resize(680);const count=window.PrototypeMotion.animate.mock.calls.length;expect(count).toBeGreaterThan(0);
-  resize(0);const animations=window.PrototypeMotion.animate.mock.results.map(result=>result.value);expect(animations.every(animation=>animation.cancel.mock.calls.length>0)).toBe(true);
-  position('#status-3',360,70);position('#status-4',540,70);resize(800);expect(window.PrototypeMotion.animate).toHaveBeenCalledTimes(count);
+  statusCompact();resize(680);const count=window.CrmNextMotion.animate.mock.calls.length;expect(count).toBeGreaterThan(0);
+  resize(0);const animations=window.CrmNextMotion.animate.mock.results.map(result=>result.value);expect(animations.every(animation=>animation.cancel.mock.calls.length>0)).toBe(true);
+  position('#status-3',360,70);position('#status-4',540,70);resize(800);expect(window.CrmNextMotion.animate).toHaveBeenCalledTimes(count);
 });
 
 test('edition cards and compact statistics share FLIP without rebuilding section drafts or measuring travelers',()=>{
-  window.TriplanResponsiveWorkspace.detach();
+  window.CrmNextResponsiveWorkspace.detach();
   const keys=['details','pricing','team','transport','hebergement','guide','communication','notes','travelers','comments'];
   host.innerHTML='<section class="edition-identity"><div class="edition-stats" data-resize-group>'+[1,2,3,4].map(id=>`<div id="edition-stat-${id}">${id}</div>`).join('')+'</div></section><div class="edition-details">'+keys.map(key=>`<section class="card" data-edition-block="${key}">${key==='pricing'?'<div class="field-grid">'+field('price')+field('advance')+'</div>':key==='notes'?'<textarea>Draft</textarea>':key==='transport'?'<button>Modify provider</button>':key==='travelers'?'<div class="edition-travelers">'+Array.from({length:100},()=>'<div class="field-grid excluded-row"><span class="excluded-row">Traveler</span></div>').join('')+'</div>':key}</section>`).join('')+'</div>';
   for(let id=1;id<=4;id++)position('#edition-stat-'+id,(id-1)*180,70);
   position('[data-edition-block="pricing"]',420,220,390,200);position('#price',432,250);position('#advance',632,250);
   const note=node('textarea'),provider=node('[data-edition-block="transport"] button'),listener=jest.fn();provider.addEventListener('click',listener);
-  window.TriplanResponsiveWorkspace.attach(host,{kind:'edition'});
+  window.CrmNextResponsiveWorkspace.attach(host,{kind:'edition'});
   note.value='Unsaved organizer note';note.focus();operations=[];
   position('#edition-stat-3',0,120);position('#edition-stat-4',180,120);
   position('[data-edition-block="pricing"]',0,420,350,260);position('#price',12,450);position('#advance',12,510);resize(350,'1');
@@ -160,31 +160,31 @@ test('edition cards and compact statistics share FLIP without rebuilding section
   expect(translation(callsFor(node('#advance')).at(-1))).toEqual([200,-60]);
   expect(node('textarea')).toBe(note);expect(note.value).toBe('Unsaved organizer note');expect(document.activeElement).toBe(note);
   provider.click();expect(listener).toHaveBeenCalledTimes(1);expect(operations).not.toContain('excluded-read');
-  expect(window.PrototypeMotion.animate.mock.calls.every(call=>call[2].duration===180)).toBe(true);
+  expect(window.CrmNextMotion.animate.mock.calls.every(call=>call[2].duration===180)).toBe(true);
 });
 
 test('the private YouVIP or Business trip card is a registered edition section and survives the layout',()=>{
-  window.TriplanResponsiveWorkspace.detach();
+  window.CrmNextResponsiveWorkspace.detach();
   host.innerHTML='<div class="edition-details"><section class="card" data-edition-block="private"><button data-action="edition-private">Modifier</button></section><section class="card" data-edition-block="team">team</section></div>';
-  window.TriplanResponsiveWorkspace.attach(host,{kind:'edition'});
+  window.CrmNextResponsiveWorkspace.attach(host,{kind:'edition'});
   expect(node('[data-edition-block="private"]').dataset.workspaceBlock).toBe('private');
   expect(node('[data-action="edition-private"]')).not.toBeNull();
   expect([...node('.responsive-record-grid').children].map(block=>block.dataset.workspaceBlock)).toEqual(['private','team']);
 });
 
 test('the field programme card (#832) is a registered edition section and survives the layout',()=>{
-  window.TriplanResponsiveWorkspace.detach();
+  window.CrmNextResponsiveWorkspace.detach();
   host.innerHTML='<div class="edition-details"><section class="card" data-edition-block="notes">notes</section><section class="card" data-edition-block="programme" data-next-edition-programme><button data-epg-action="edit">Modifier</button></section><section class="card" data-edition-block="travelers">travelers</section></div>';
-  window.TriplanResponsiveWorkspace.attach(host,{kind:'edition'});
+  window.CrmNextResponsiveWorkspace.attach(host,{kind:'edition'});
   expect(node('[data-next-edition-programme]').dataset.workspaceBlock).toBe('programme');
   expect(node('[data-epg-action="edit"]')).not.toBeNull();
   expect([...node('.responsive-record-grid').children].map(block=>block.dataset.workspaceBlock)).toEqual(['notes','programme','travelers']);
 });
 
 test('the field cash (#833), activities (#834) and expenses (#835) cards are registered edition sections and survive the layout',()=>{
-  window.TriplanResponsiveWorkspace.detach();
+  window.CrmNextResponsiveWorkspace.detach();
   host.innerHTML='<div class="edition-details"><section class="card" data-edition-block="programme">programme</section><section class="card" data-edition-block="encaissements" data-next-edition-cash><button data-ecs-action="more">Voir</button></section><section class="card" data-edition-block="activites" data-next-edition-activities><button data-eac-action="more">Voir</button></section><section class="card" data-edition-block="depenses" data-next-edition-expenses><button data-eex-action="more">Voir</button></section><section class="card" data-edition-block="travelers">travelers</section></div>';
-  window.TriplanResponsiveWorkspace.attach(host,{kind:'edition'});
+  window.CrmNextResponsiveWorkspace.attach(host,{kind:'edition'});
   expect(node('[data-next-edition-cash]').dataset.workspaceBlock).toBe('encaissements');
   expect(node('[data-next-edition-activities]').dataset.workspaceBlock).toBe('activites');
   expect(node('[data-next-edition-expenses]').dataset.workspaceBlock).toBe('depenses');
@@ -192,19 +192,39 @@ test('the field cash (#833), activities (#834) and expenses (#835) cards are reg
 });
 
 test('the layout keeps keyboard focus on a control inside a block it moves',()=>{
-  window.TriplanResponsiveWorkspace.detach();
+  window.CrmNextResponsiveWorkspace.detach();
   host.innerHTML='<div class="edition-details"><section class="card" data-edition-block="notes">notes</section><section class="card" data-edition-block="programme"><button data-epg-action="edit">Modifier</button></section></div>';
   const pen=node('[data-epg-action="edit"]');pen.focus();expect(document.activeElement).toBe(pen);
-  window.TriplanResponsiveWorkspace.attach(host,{kind:'edition'});
+  window.CrmNextResponsiveWorkspace.attach(host,{kind:'edition'});
   expect(pen.closest('.responsive-record-grid')).not.toBeNull();expect(document.activeElement).toBe(pen);
 });
 
+test('a card a module redraws keeps its focused control and inner scroll when the layout wraps it again (#961)',()=>{
+  window.CrmNextResponsiveWorkspace.detach();
+  host.innerHTML='<div class="contact-grid"><section class="card" data-contact-block="identities"><div class="card-heading"><h3>Identités</h3></div><button data-link>Rattacher ici</button></section><section class="card" data-contact-block="messages"><div class="card-heading"><h3>Messages</h3></div><div class="list"></div></section></div>';
+  window.CrmNextResponsiveWorkspace.attach(host,{kind:'contact'});
+  const identities=node('[data-contact-block="identities"]'),messages=node('[data-contact-block="messages"]');
+  expect(identities.querySelector(':scope > .workspace-block-body [data-link]')).not.toBeNull();
+  // The module replaces the card's markup and focuses its new button; the list is scrolled.
+  identities.innerHTML='<div class="card-heading"><h3>Identités</h3></div><button data-unlink>Annuler le rattachement</button>';
+  identities.querySelector('[data-unlink]').focus();
+  messages.innerHTML='<div class="card-heading"><h3>Messages</h3></div><div class="list"></div>';
+  const list=messages.querySelector('.list');let top=0;
+  Object.defineProperty(list,'scrollTop',{configurable:true,get:()=>top,set:value=>{top=value;}});list.scrollTop=90;
+  const append=HTMLElement.prototype.append;
+  jest.spyOn(HTMLElement.prototype,'append').mockImplementation(function(...nodes){if(nodes.includes(list))top=0;return append.apply(this,nodes);});
+  resize(820);
+  const unlink=identities.querySelector(':scope > .workspace-block-body [data-unlink]');
+  expect(unlink).not.toBeNull();expect(document.activeElement).toBe(unlink);
+  expect(messages.querySelector(':scope > .workspace-block-body .list')).toBe(list);expect(list.scrollTop).toBe(90);
+});
+
 test('keyboard/reduced-motion changes settle immediately and detach cancels pending work and animations',()=>{
-  enabled=false;statusCompact();resize(680);expect(window.PrototypeMotion.animate).not.toHaveBeenCalled();
+  enabled=false;statusCompact();resize(680);expect(window.CrmNextMotion.animate).not.toHaveBeenCalled();
   enabled=true;position('#status-3',360,70);position('#status-4',540,70);resize(800);
-  const animations=window.PrototypeMotion.animate.mock.results.map(result=>result.value);expect(animations.length).toBeGreaterThan(0);
-  const count=window.PrototypeMotion.animate.mock.calls.length;width=680;callback();window.TriplanResponsiveWorkspace.detach();jest.advanceTimersByTime(20);
-  expect(disconnect).toHaveBeenCalledTimes(1);expect(animations.every(animation=>animation.cancel.mock.calls.length>0)).toBe(true);expect(window.PrototypeMotion.animate).toHaveBeenCalledTimes(count);
+  const animations=window.CrmNextMotion.animate.mock.results.map(result=>result.value);expect(animations.length).toBeGreaterThan(0);
+  const count=window.CrmNextMotion.animate.mock.calls.length;width=680;callback();window.CrmNextResponsiveWorkspace.detach();jest.advanceTimersByTime(20);
+  expect(disconnect).toHaveBeenCalledTimes(1);expect(animations.every(animation=>animation.cancel.mock.calls.length>0)).toBe(true);expect(window.CrmNextMotion.animate).toHaveBeenCalledTimes(count);
 });
 
 const section=name=>node('[data-workspace-block="'+name+'"]');
@@ -212,7 +232,7 @@ const collapseControl=name=>node('[data-workspace-collapse="'+name+'"]');
 const expandControl=name=>node('[data-workspace-expand="'+name+'"]');
 const sectionBody=name=>document.getElementById(collapseControl(name).getAttribute('aria-controls'));
 function reattachRecord(recordKey,{markup=leadMarkup(),kind='lead'}={}){
-  window.TriplanResponsiveWorkspace.detach();host.innerHTML=markup;seed();window.TriplanResponsiveWorkspace.attach(host,{kind,recordKey});
+  window.CrmNextResponsiveWorkspace.detach();host.innerHTML=markup;seed();window.CrmNextResponsiveWorkspace.attach(host,{kind,recordKey});
 }
 const mutate=async()=>{await Promise.resolve();jest.advanceTimersByTime(20);await Promise.resolve();jest.advanceTimersByTime(20);};
 
@@ -302,7 +322,7 @@ test('captured fullscreen scroll survives a module removing its surface before e
   comments.remove();comments.scrollTop=0;
   reattachRecord('lead:other-scroll');expect(node('.is-fullscreen-block')).toBeNull();expect(section('comments').scrollTop).toBe(0);
   reattachRecord('lead:detached-scroll');expect(section('comments').classList.contains('is-fullscreen-block')).toBe(true);expect(section('comments').scrollTop).toBe(275);
-  window.TriplanResponsiveWorkspace.detach();window.TriplanResponsiveWorkspace.forget('lead:detached-scroll');reattachRecord('lead:detached-scroll');expect(node('.is-fullscreen-block')).toBeNull();expect(section('comments').scrollTop).toBe(0);
+  window.CrmNextResponsiveWorkspace.detach();window.CrmNextResponsiveWorkspace.forget('lead:detached-scroll');reattachRecord('lead:detached-scroll');expect(node('.is-fullscreen-block')).toBeNull();expect(section('comments').scrollTop).toBe(0);
 });
 
 test('Escape belongs to a nested dialog or popover before the fullscreen section',()=>{
@@ -325,7 +345,7 @@ test('collapse defaults carry across records while fullscreen and forget remain 
   width=400;columns='1';reattachRecord('lead:41');collapseControl('notes').click();expandControl('payments').click();
   reattachRecord('lead:42');expect(sectionBody('notes').hidden).toBe(true);expect(node('.is-fullscreen-block')).toBeNull();collapseControl('messages').click();
   reattachRecord('lead:41');expect(sectionBody('notes').hidden).toBe(true);expect(section('payments').classList.contains('is-fullscreen-block')).toBe(true);expandControl('payments').click();
-  window.TriplanResponsiveWorkspace.detach();window.TriplanResponsiveWorkspace.forget('lead:41');reattachRecord('lead:41');
+  window.CrmNextResponsiveWorkspace.detach();window.CrmNextResponsiveWorkspace.forget('lead:41');reattachRecord('lead:41');
   expect(sectionBody('notes').hidden).toBe(true);expect(node('.is-fullscreen-block')).toBeNull();
   reattachRecord('lead:42');expect(sectionBody('messages').hidden).toBe(true);
 });
@@ -356,7 +376,7 @@ test('an incomplete lead summary uses ordinary row packing instead of leaving re
 
 test('bootstrap defaults apply across records and only explicit section choices are saved',()=>{
   const stored={lead:{notes:true,metadata:false}},get=(kind,name)=>stored[kind]?.[name]??name==='metadata';
-  const set=jest.fn((kind,name,value)=>{(stored[kind]||={})[name]=value;});window.TriplanWorkspacePreferences={get,set};window.TriplanNextConfig={user:{id:7}};
+  const set=jest.fn((kind,name,value)=>{(stored[kind]||={})[name]=value;});window.CrmNextWorkspacePreferences={get,set};window.CrmNextConfig={user:{id:7}};
   width=400;columns='1';reattachRecord('lead:prefs');expect(sectionBody('notes').hidden).toBe(true);expect(sectionBody('metadata').hidden).toBe(false);
   expandControl('notes').click();expandControl('notes').click();expect(set).not.toHaveBeenCalled();
   collapseControl('notes').click();expect(set).toHaveBeenCalledWith('lead','notes',false);
@@ -368,8 +388,8 @@ test('bootstrap defaults apply across records and only explicit section choices 
 });
 
 test('record-local fullscreen and fallback section preferences never cross user accounts',()=>{
-  window.TriplanNextConfig={user:{id:7}};width=400;columns='1';reattachRecord('lead:account');collapseControl('notes').click();expandControl('comments').click();
-  window.TriplanNextConfig={user:{id:8}};reattachRecord('lead:account');expect(node('.is-fullscreen-block')).toBeNull();expect(sectionBody('notes').hidden).toBe(false);
+  window.CrmNextConfig={user:{id:7}};width=400;columns='1';reattachRecord('lead:account');collapseControl('notes').click();expandControl('comments').click();
+  window.CrmNextConfig={user:{id:8}};reattachRecord('lead:account');expect(node('.is-fullscreen-block')).toBeNull();expect(sectionBody('notes').hidden).toBe(false);
 });
 
 test('payment card replacement is enhanced once and inherits the live block collapse/fullscreen state',async()=>{
@@ -383,16 +403,16 @@ test('payment card replacement is enhanced once and inherits the live block coll
 });
 
 test('rapid fullscreen reversals cancel prior motion and reduced-motion actions settle without new animations',()=>{
-  const expand=expandControl('reservation');expand.click();const first=window.PrototypeMotion.animate.mock.results.at(-1).value;
-  expand.click();const second=window.PrototypeMotion.animate.mock.results.at(-1).value;expect(first.cancel).toHaveBeenCalled();expect(section('reservation').classList.contains('is-fullscreen-block')).toBe(false);
-  enabled=false;window.PrototypeMotion.animate.mockClear();expand.click();expand.click();expect(second.cancel).toHaveBeenCalled();expect(window.PrototypeMotion.animate).not.toHaveBeenCalled();expect(node('.is-fullscreen-block')).toBeNull();
-  resize(400,'1');collapseControl('notes').click();collapseControl('notes').click();expect(sectionBody('notes').hidden).toBe(false);expect(window.PrototypeMotion.animate).not.toHaveBeenCalled();
+  const expand=expandControl('reservation');expand.click();const first=window.CrmNextMotion.animate.mock.results.at(-1).value;
+  expand.click();const second=window.CrmNextMotion.animate.mock.results.at(-1).value;expect(first.cancel).toHaveBeenCalled();expect(section('reservation').classList.contains('is-fullscreen-block')).toBe(false);
+  enabled=false;window.CrmNextMotion.animate.mockClear();expand.click();expand.click();expect(second.cancel).toHaveBeenCalled();expect(window.CrmNextMotion.animate).not.toHaveBeenCalled();expect(node('.is-fullscreen-block')).toBeNull();
+  resize(400,'1');collapseControl('notes').click();collapseControl('notes').click();expect(sectionBody('notes').hidden).toBe(false);expect(window.CrmNextMotion.animate).not.toHaveBeenCalled();
 });
 
 test('scrollbar width changes preserve fullscreen growth and later reflow starts from the updated geometry',async()=>{
   const reservation=section('reservation');let finish;
   const growth={cancel:jest.fn(),finished:new Promise(resolve=>{finish=resolve;})};
-  window.PrototypeMotion.animate.mockImplementationOnce(()=>growth);
+  window.CrmNextMotion.animate.mockImplementationOnce(()=>growth);
   rectReads.mockImplementation(function(){
     const rect=this===reservation&&reservation.classList.contains('is-fullscreen-block')?{x:0,y:0,w:800,h:600}:geometry.get(this)||{x:0,y:0,w:160,h:40};
     return {left:rect.x,top:rect.y,right:rect.x+rect.w,bottom:rect.y+rect.h,width:rect.w,height:rect.h};
@@ -400,7 +420,7 @@ test('scrollbar width changes preserve fullscreen growth and later reflow starts
   expandControl('reservation').click();const original=callsFor(reservation)[0];
   expect(original[1][0].transform).toContain('scale(0.4875,');
   position(reservation,0,0,800,600);position('#trip',12,30);position('#date',12,90);resize(810,'2');
-  expect(callsFor(reservation)).toEqual([original]);expect(window.PrototypeMotion.animate).toHaveBeenCalledTimes(1);expect(growth.cancel).not.toHaveBeenCalled();
+  expect(callsFor(reservation)).toEqual([original]);expect(window.CrmNextMotion.animate).toHaveBeenCalledTimes(1);expect(growth.cancel).not.toHaveBeenCalled();
   finish();await growth.finished;await Promise.resolve();await Promise.resolve();
   position('#date',212,30);resize(800,'2');
   expect(translation(callsFor(node('#date')).at(-1))).toEqual([-200,60]);expect(callsFor(reservation)).toEqual([original]);expect(section('reservation').classList.contains('is-fullscreen-block')).toBe(true);
@@ -410,7 +430,7 @@ test('record action enhancement leaves shared section titles and collapse/fullsc
   window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/record-actions.js'),'utf8'));
   resize(400,'1');const title=collapseControl('reservation'),expand=expandControl('reservation');
   const choices=document.createElement('div');choices.className='crm-segments';choices.innerHTML='<button data-segment-value="desktop" aria-pressed="true">Desktop</button>';title.closest('.card-heading').append(choices);
-  window.PrototypeRecordActions.enhance(host);window.PrototypeRecordActions.enhance(host);
+  window.CrmNextRecordActions.enhance(host);window.CrmNextRecordActions.enhance(host);
   expect(choices.querySelector('button').textContent).toBe('Desktop');expect(choices.querySelector('.section-action')).toBeNull();
   expect(title.textContent).toBe('Réservation');expect(title.querySelector('.fa-chevron-down')).not.toBeNull();expect(expand.querySelector('.fa-expand')).not.toBeNull();
   expect(title.classList.contains('section-action')).toBe(false);expect(expand.classList.contains('section-action')).toBe(false);
@@ -419,23 +439,23 @@ test('record action enhancement leaves shared section titles and collapse/fullsc
 
 
 test('application record layouts reuse section controls and retain draft nodes across reattachment',()=>{
-  window.TriplanResponsiveWorkspace.detach();
+  window.CrmNextResponsiveWorkspace.detach();
   host.innerHTML='<header class="identity-card">School</header><div class="school-details"><section class="card" data-school-block="identity"><header class="card-heading"><h3>Identity</h3></header><input value="Unsaved school"></section></div>';
   window.CrmNextHooks={get:name=>name==='workspaceLayout'?(kind=>kind==='school'?{anchor:'.school-details',blocks:[['identity','[data-school-block="identity"]']]}:undefined):undefined};
   const input=node('input');columns='1';
-  window.TriplanResponsiveWorkspace.attach(host,{kind:'school',recordKey:'school:7'});
+  window.CrmNextResponsiveWorkspace.attach(host,{kind:'school',recordKey:'school:7'});
   expect(node('.responsive-record-grid').dataset.kind).toBe('school');
   node('[data-workspace-expand="identity"]').click();
   expect(node('[data-school-block="identity"]').classList.contains('is-fullscreen-block')).toBe(true);
-  window.TriplanResponsiveWorkspace.detach();window.TriplanResponsiveWorkspace.attach(host,{kind:'school',recordKey:'school:7'});
+  window.CrmNextResponsiveWorkspace.detach();window.CrmNextResponsiveWorkspace.attach(host,{kind:'school',recordKey:'school:7'});
   expect(node('input')).toBe(input);expect(input.value).toBe('Unsaved school');expect(node('.identity-card')).not.toBeNull();
   node('[data-workspace-expand="identity"]').click();
   expect(node('.is-fullscreen-block')).toBeNull();
 });
 
 test('an unregistered application kind leaves its DOM unchanged',()=>{
-  window.TriplanResponsiveWorkspace.detach();host.innerHTML='<div class="unknown"><input value="Draft"></div>';
+  window.CrmNextResponsiveWorkspace.detach();host.innerHTML='<div class="unknown"><input value="Draft"></div>';
   window.CrmNextHooks={get:()=>()=>undefined};const before=host.innerHTML;
-  window.TriplanResponsiveWorkspace.attach(host,{kind:'unknown',recordKey:'unknown:1'});
+  window.CrmNextResponsiveWorkspace.attach(host,{kind:'unknown',recordKey:'unknown:1'});
   expect(host.innerHTML).toBe(before);
 });

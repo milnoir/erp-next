@@ -43,7 +43,7 @@
   .edition-calendar.fc .next-calendar-popover .fc-popover-close { width:40px; height:40px; }
 }
 
-/* Shared by the organisation and personal calendars. */
+/* The editions calendar in the dark theme (the personal calendar has its own in personal-pages.css). */
 html[data-theme=dark] .edition-calendar {
   --fc-border-color:var(--border);
   --fc-page-bg-color:var(--surface);

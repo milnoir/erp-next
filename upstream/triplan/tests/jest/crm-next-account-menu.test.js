@@ -3,11 +3,11 @@ const path=require('path');
 
 beforeAll(()=>{
   document.body.innerHTML='<button class="profile">NS</button><button class="header-profile">NS</button><nav class="mobile-dock"><button data-action="about">Compte</button></nav>';
-  window.TriplanNextConfig={user:{name:'Nora Test',initials:'NT',roleLabel:'Responsable'},baseUrl:location.origin+'/CRM/',account:{profileUrl:location.origin+'/CRM/profile',calendarUrl:location.origin+'/CRM/calendar'},logoutUrl:location.origin+'/logout?nonce=test'};
+  window.CrmNextConfig={user:{name:'Nora Test',initials:'NT',roleLabel:'Responsable'},baseUrl:location.origin+'/CRM/',account:{profileUrl:location.origin+'/CRM/profile',calendarUrl:location.origin+'/CRM/calendar'},logoutUrl:location.origin+'/logout?nonce=test'};
   localStorage.setItem('triplan-next-theme','dark');
   window.eval(fs.readFileSync(path.join(__dirname,'../../assets/crm-next/account-menu.js'),'utf8'));
 });
-afterEach(()=>{window.TriplanAccountMenu.close();window.TriplanTheme.set('light');});
+afterEach(()=>{window.CrmNextAccountMenu.close();window.CrmNextTheme.set('light');});
 
 test('restores the saved theme and presents the real account links without a legacy design switch',()=>{
   expect(document.documentElement.dataset.theme).toBe('dark');
@@ -32,7 +32,7 @@ test('the reusable theme switch persists, synchronizes peers, and remains in the
   const toggle=document.querySelector('.account-theme input');toggle.checked=true;toggle.dispatchEvent(new Event('change',{bubbles:true}));
   expect(document.documentElement.dataset.theme).toBe('dark');expect(localStorage.getItem('triplan-next-theme')).toBe('dark');expect(toggle.getAttribute('aria-checked')).toBe('true');
   expect(document.querySelector('#crm-account-menu').classList.contains('is-open')).toBe(true);
-  const peer=document.createElement('input');peer.type='checkbox';peer.dataset.themeToggle='';document.body.append(peer);window.TriplanTheme.set('dark');expect(peer.checked).toBe(true);
+  const peer=document.createElement('input');peer.type='checkbox';peer.dataset.themeToggle='';document.body.append(peer);window.CrmNextTheme.set('dark');expect(peer.checked).toBe(true);
   window.dispatchEvent(new StorageEvent('storage',{key:'triplan-next-theme',newValue:'light'}));expect(toggle.checked).toBe(false);expect(peer.checked).toBe(false);peer.remove();
 });
 

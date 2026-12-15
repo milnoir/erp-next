@@ -226,7 +226,7 @@ def workspace_preferences(params):
 
 
 # Registries (#1096). The generic modules below and the application module fill them.
-APPLICATION_KEYS = {'home', 'pipeline', 'logout_url', 'pages', 'title', 'navigation', 'brand', 'phone_countries', 'config', 'config_order'}
+APPLICATION_KEYS = {'home', 'pipeline', 'logout_url', 'pages', 'title', 'navigation', 'brand', 'phone_countries', 'config', 'config_order', 'page_config'}
 FIXTURES = []        # Ordered deciders: fixture(handler, params, state) answers and returns True, or returns False.
 ACTIONS = {}         # Exact action name → (handler(handler, params), post rule).
 ROUTES = []          # GET routes tried before the API, the CRM pages and the bundle: route(handler, parsed) → True if served.
@@ -491,6 +491,7 @@ APPLICATION = {
     'phone_countries': [{'code': '+212', 'country': 'Maroc', 'label': 'Maroc (+212)'}, {'code': '+33', 'country': 'France', 'label': 'France (+33)'}],
     'config': lambda query: {'creationTypes': []},  # Extra configuration keys of the application.
     'config_order': None,  # Optional key order of the configuration.
+    'page_config': lambda page, query: {},  # Extra configuration keys of one page only.
 }
 BRAND_TOKENS = {'title': 'TRIPLAN_NEXT_BRAND_TITLE', 'name': 'TRIPLAN_NEXT_BRAND_NAME', 'homeLabel': 'TRIPLAN_NEXT_BRAND_HOME_LABEL',
                 'team': 'TRIPLAN_NEXT_BRAND_TEAM', 'teamInitial': 'TRIPLAN_NEXT_BRAND_TEAM_INITIAL', 'space': 'TRIPLAN_NEXT_BRAND_SPACE'}
@@ -591,10 +592,11 @@ class Handler(SimpleHTTPRequestHandler):
         if DASHBOARD_FIXTURE is not None:  # TriplanNextConfig.dashboards, added by the dashboards module (#1095).
             config['dashboards'] = deepcopy(DASHBOARD_FIXTURE.CONFIG)
         config.update(APPLICATION['config'](query))
+        config.update(APPLICATION['page_config'](page, query))
         order = APPLICATION['config_order']
         if order:
             config = {key: config[key] for key in sorted(config, key=lambda key: order.index(key) if key in order else len(order))}
-        bootstrap = '<base href="/assets/crm-next/"><script>window.TriplanNextConfig=' + json.dumps(config, ensure_ascii=False) + ';try{document.documentElement.dataset.theme=localStorage.getItem("triplan-next-theme")=="dark"?"dark":"light";}catch{}</script>'
+        bootstrap = '<base href="/assets/crm-next/"><script>window.CrmNextConfig=window.TriplanNextConfig=' + json.dumps(config, ensure_ascii=False) + ';try{document.documentElement.dataset.theme=localStorage.getItem("triplan-next-theme")=="dark"?"dark":"light";}catch{}</script>'
         SERVED_LOCALE['value'] = config['i18n']['locale']
         html = shell_texts((BUNDLE / 'index.html').read_text(encoding='utf-8'), config['i18n']['locale'])
         tokens = {'TRIPLAN_NEXT_BOOTSTRAP': bootstrap, 'TRIPLAN_NEXT_USER_NAME': 'Test Agent',

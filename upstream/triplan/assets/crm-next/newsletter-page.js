@@ -86,7 +86,7 @@
     // The table's own export would include unsubscribed addresses and duplicates: « Exporter les abonnés » replaces it.
     window.PrototypeCollectionTable.capabilities(dt,{export:false});
     chrome.toolbar.querySelector('.crm-table-filter-toggle')?.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();filters();},{capture:true,signal:events.signal});
-    root.addEventListener('crm-table-settings',()=>queueMicrotask(()=>!disposed&&footer(chrome)),{signal:events.signal});dt.on('draw.newsletterPage',()=>{footer(chrome);draw();});footer(chrome);window.PrototypeCollectionTable.zoom(dt,zoom);window.PrototypeTableReorder.mount(dt,root);window.PrototypeCollectionTable.scrollbar(dt,q('#newsletter-table-region'));window.PrototypeControls.enhance(root);}
+    root.addEventListener('crm-table-settings',()=>queueMicrotask(()=>!disposed&&footer(chrome)),{signal:events.signal});dt.on('draw.newsletterPage',()=>{footer(chrome);draw();});footer(chrome);window.PrototypeCollectionTable.zoom(dt,zoom);window.PrototypeTableReorder.mount(dt,root);window.PrototypeCollectionTable.scrollbar(dt,q('#newsletter-table-region'),{empty:emptyState});window.PrototypeControls.enhance(root);}
   function filters(openModal=body=>api.modal('Filtres de la newsletter',body)){if(table)return window.PrototypeCollectionTable.filters(openModal,table.getDatatable());}
   // « Désinscrire »: the classic unsubscribe (every record of the address, marketing consent withdrawn), after a confirmation.
   async function unsubscribe(button){

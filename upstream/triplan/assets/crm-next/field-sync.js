@@ -68,6 +68,13 @@
     }
     for(const [id,row] of oldProviders)if(!newProviders.has(id))changes.push('Prestataire retiré : '+row.nom);
     if(!same(before.chambres,after.chambres))changes.push('Chambres modifiées');
+    // Who sleeps where (#1167), by hébergement; a packet saved before it has none and reports nothing.
+    if(before.rooming&&after.rooming){
+      const rooms=hotel=>(hotel?.chambres||[]).map(room=>[room.id,room.groupe,room.nom,room.description,room.places,(room.occupants||[]).map(person=>person.lead_id?'lead:'+person.lead_id:'user:'+person.user_id)]);
+      const hotels=packet=>new Map((packet.rooming.hebergements||[]).map(hotel=>[Number(hotel.id),hotel])),was=hotels(before),now=hotels(after);
+      for(const [id,hotel] of new Map([...was,...now]))if(!same(rooms(was.get(id)),rooms(now.get(id)))||!same(was.get(id)?.groupes||[],now.get(id)?.groupes||[]))changes.push('Chambres modifiées : '+hotel.nom);
+      if(!same(rooms({chambres:before.rooming.chambres_libres}),rooms({chambres:after.rooming.chambres_libres}))&&!changes.includes('Chambres modifiées'))changes.push('Chambres modifiées');
+    }
     return changes;
   }
   function message(status,data){

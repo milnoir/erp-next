@@ -49,7 +49,7 @@ final class RendererTest extends CrmNextTestCase
             . '<i><!--TRIPLAN_NEXT_BRAND_SPACE--></i><span><!--TRIPLAN_NEXT_USER_NAME--> <!--TRIPLAN_NEXT_USER_INITIALS--> <!--TRIPLAN_NEXT_ENVIRONMENT--></span></body></html>';
         $document = CrmNext::document($html, $this->config('fr'));
         $assets = TestRegistration::URL . 'assets/crm-next/';
-        self::assertStringStartsWith('<html lang="fr"><head><base href="' . $assets . '"><meta name="robots" content="noindex,nofollow"><script>window.TriplanNextConfig={', $document);
+        self::assertStringStartsWith('<html lang="fr"><head><base href="' . $assets . '"><meta name="robots" content="noindex,nofollow"><script>window.CrmNextConfig=window.TriplanNextConfig={', $document);
         self::assertStringContainsString('<title>Accueil · CRM Next</title>', $document);
         self::assertStringContainsString('<link rel="stylesheet" href="' . $assets . 'app.css?v=v-app.css"><script src="' . $assets . 'i18n.js?v=v-i18n.js"></script><script src="/root.js"></script>', $document);
         self::assertStringContainsString('<script src="https://cdn.test/lib.js"></script><script src="../outside.js"></script>', $document);
@@ -78,6 +78,80 @@ final class RendererTest extends CrmNextTestCase
                 self::assertSame('CRM frontend bootstrap is missing or duplicated.', $error->getMessage());
             }
         }
+    }
+
+    public function testTheAssetVersionHashesTheBundleFilesOnTheServer(): void
+    {
+        // #1271: computed from the files instead of committed. The value matches the hash that build-crm-next.py
+        // wrote into bundle-manifest.json until then (text files with LF endings, the manifest left out).
+        $bundle = $this->bundle(['vendor/lazy.js' => "let value=1;\n", 'app.css' => "a{}\r\n", 'font.woff2' => "\r\n"]);
+        try {
+            self::assertSame('0cbdd5dec84b9c344aca', $this->assetVersion($bundle));
+            file_put_contents($bundle . '/bundle-manifest.json', '{"assetVersion":"0123456789abcdef0123"}');
+            self::assertSame('0cbdd5dec84b9c344aca', $this->assetVersion($bundle . '/'), 'the manifest does not count');
+            $this->rewrite($bundle . '/app.css', "a{}\n", 1);
+            self::assertSame('0cbdd5dec84b9c344aca', $this->assetVersion($bundle), 'text files are hashed with LF endings');
+            $this->rewrite($bundle . '/font.woff2', "\n", 2);
+            $binary = $this->assetVersion($bundle);
+            self::assertNotSame('0cbdd5dec84b9c344aca', $binary, 'binary files are hashed byte for byte');
+            $this->rewrite($bundle . '/vendor/lazy.js', "let value=2;\n", 3);
+            self::assertMatchesRegularExpression('/\A[a-f0-9]{20}\z/', $changed = $this->assetVersion($bundle));
+            self::assertNotSame($binary, $changed, 'a nested lazy dependency counts');
+            self::assertSame('', $this->assetVersion($bundle . '/missing'));
+        } finally {
+            $this->remove($bundle);
+        }
+    }
+
+    public function testTheAssetVersionIsReadAgainOnlyAfterABundleFileChanges(): void
+    {
+        $bundle = $this->bundle(['app.js' => "let app=1;\n"]);
+        try {
+            $version = $this->assetVersion($bundle);
+            // Unchanged files: the cached version, without reading them.
+            $GLOBALS['_wp_transients']['crm_next_asset_version']['value']['version'] = 'cached';
+            self::assertSame('cached', $this->assetVersion($bundle));
+            // A deployment that rewrites a file with the same content gives the same version.
+            $this->rewrite($bundle . '/app.js', "let app=1;\n", 1);
+            self::assertSame($version, $this->assetVersion($bundle));
+            // An added file counts.
+            file_put_contents($bundle . '/extra.css', '.extra{}');
+            self::assertNotSame($version, $this->assetVersion($bundle));
+        } finally {
+            $this->remove($bundle);
+        }
+    }
+
+    private function assetVersion(string $bundle): string
+    {
+        return (new \ReflectionMethod(CrmNext::class, 'assetVersion'))->invoke(null, $bundle);
+    }
+
+    /** @param array<string,string> $files */
+    private function bundle(array $files): string
+    {
+        $bundle = sys_get_temp_dir() . '/crm-next-version-' . bin2hex(random_bytes(6));
+        foreach ($files as $path => $content) {
+            if (!is_dir(dirname($bundle . '/' . $path))) mkdir(dirname($bundle . '/' . $path), 0777, true);
+            file_put_contents($bundle . '/' . $path, $content);
+        }
+        return $bundle;
+    }
+
+    /** Writes a file as a deployment would: new content and a later modification time. */
+    private function rewrite(string $file, string $content, int $later): void
+    {
+        file_put_contents($file, $content);
+        touch($file, time() + $later);
+        clearstatcache();
+    }
+
+    private function remove(string $directory): void
+    {
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST) as $item) {
+            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+        }
+        rmdir($directory);
     }
 
     private function config(string $locale): array

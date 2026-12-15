@@ -121,7 +121,8 @@ def _rooming(state, record_id):
     rooms = state['EDITION_ROOMING'][record_id] = _clean_rooms(state, record_id, state['EDITION_ROOMING'].get(record_id, []))
     confirmed, assigned, people = _confirmed(state, record_id), [lead for room in rooms for lead in room['lead_ids']], {row['id']: row for row in state['LEADS']}
     return {'rooming': {'rooms': rooms, 'confirmed_lead_ids': confirmed, 'assigned_lead_ids': assigned,
-                        'unassigned_lead_ids': [lead for lead in confirmed if lead not in assigned]},
+                        'unassigned_lead_ids': [lead for lead in confirmed if lead not in assigned],
+                        'dispatching_from_placement': bool(state.get('EDITION_ROOMS', {}).get(record_id))},
             'leads': [{'id': lead, 'first_name': people[lead]['first_name'], 'last_name': people[lead]['last_name'],
                        'age': people[lead]['age'], 'sex': people[lead]['sex']} for lead in confirmed]}
 

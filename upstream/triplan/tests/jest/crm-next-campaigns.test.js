@@ -1,0 +1,186 @@
+const fs=require('fs');
+const path=require('path');
+const source=fs.readFileSync(path.join(__dirname,'../../assets/crm-next/campaigns-page.js'),'utf8');
+const variable=(key,slot,name,label,sources,source,extra={})=>({key,slot,name,index:null,label,example:'',max:1024,sources,source,value:'',...extra});
+const desert={id:'m1',name:'promo_desert',language:'fr',category:'MARKETING',quality:'GREEN',header:{format:'IMAGE',text:''},body:'Bonjour {{1}}, -20 % sur {{2}}.',footer:'Triplan',
+  buttons:[{type:'URL',text:'Réserver'},{type:'OPT_OUT',text:'Arrêter les promotions'}],opt_out:true,
+  variables:[variable('body:1','body','1','Variable {{1}} du message',['first_name','last_name','city','preferences_url','literal'],'literal',{example:'Salma'}),
+    variable('body:2','body','2','Variable {{2}} du message',['first_name','last_name','city','preferences_url','literal'],'literal'),
+    variable('button:0','url','1','Fin du lien du bouton « Réserver »',['preferences_key','literal'],'literal',{index:0,max:2000})]};
+const plain={id:'m2',name:'promo_simple',language:'fr',category:'MARKETING',quality:'',header:{format:''},body:'Le désert vous attend.',footer:'',buttons:[{type:'OPT_OUT',text:'Arrêter les promotions'}],opt_out:true,variables:[]};
+const options={audiences:[{id:4,name:'Voyageurs',kind:'dynamic',count:2},{id:6,name:'Surf',kind:'dynamic',count:null}],templates:[desert,plain],
+  others:[{id:'u1',name:'suivi',language:'fr',category:'UTILITY',quality:'',reason:'Modèle utilitaire : une campagne envoie un modèle marketing.'}],
+  sources:{first_name:'Prénom du contact',last_name:'Nom du contact',city:'Ville du contact',preferences_url:'Lien « Mes préférences »',preferences_key:'Fin du lien « Mes préférences »',literal:'Texte fixe'},
+  topics:{group_trips:'Voyages en groupe',activities:'Activités'}};
+const saved={'body:1':{source:'first_name',value:'voyageur'},'body:2':{source:'literal',value:'Merzouga'},'button:0':{source:'literal',value:'desert-hiver'}};
+const campaign=(id,name,extra={})=>({id,name,channel:'whatsapp',channel_label:'WhatsApp',status:'draft',status_label:'Brouillon',note:'',audience_id:4,audience:'Voyageurs',topic:'group_trips',
+  template_id:'m1',template:'promo_desert · fr',variables:saved,media:'https://cdn.triplan.ma/desert.jpg',recipients_count:0,scheduled_at:'',launched_at:'',launched_by:'',started_at:'',finished_at:'',
+  paused_at:'',paused_by:'',stopped_at:'',stopped_by:'',created_at:'2026-12-13T09:00:00Z',created_by:'Admin Triplan',updated_at:'2026-12-13T09:00:00Z',updated_by:'Admin Triplan',
+  tested:{at:'',by:'',to:'',sent:false,result:'',current:false},approved:{at:'',by:'',count:0,current:false},...extra});
+const preview=(extra={})=>({count:2,contacts:6,reasons:[{reason:'no_address',label:'Sans adresse',count:3},{reason:'no_consent',label:'Sans consentement',count:1}],excluded:{},live:2,simulated:0,
+  sample:{text:'[Image]\n\nBonjour Nadia, -20 % sur Merzouga.\n\n_Triplan_',media:'https://cdn.triplan.ma/desert.jpg',media_kind:'image',buttons:['Réserver','Arrêter les promotions'],contact:'Nadia Alaoui'},
+  problems:[],limit:{limit:250,known:false,used:3,reserve:25,capacity:222},cost:null,threshold:100,...extra});
+const stats={pending:0,accepted:1,delivered:1,read:1,replied:0,failed:0,skipped:1,simulated:0,uncertain:0,cancelled:0,skipped_reasons:[{label:'Désinscription',count:1}],failed_reasons:[],
+  limit:{limit:250,known:false,used:4,reserve:25,capacity:221},cost:null};
+let host,request,notice,confirm,list,rows;
+
+beforeEach(()=>{
+  document.body.innerHTML='<div id="page"></div>';host=document.querySelector('#page');
+  history.replaceState(null,'','/CRM/campaigns');
+  window.TriplanNextConfig={baseUrl:'/CRM/'};
+  rows=[campaign(3,'Désert hiver'),campaign(2,'Surf été',{status:'done',status_label:'Terminée',recipients_count:2,launched_at:'2026-12-10T08:00:00Z',launched_by:'Admin Triplan',counts:{sent:1,skipped:1}})];
+  list={campaigns:rows,can_prepare:true,can_approve:true,can_send:true,sending:{enabled:true,paused:false},threshold:100,simulated:false,test_numbers:['212699000001'],statuses:{}};
+  notice=jest.fn();confirm=jest.fn().mockResolvedValue(true);
+  request=jest.fn(async(operation,signal,fields)=>{
+    if(operation==='list')return list;
+    if(operation==='options')return options;
+    if(operation==='preview')return preview();
+    if(operation==='save')return {...list,campaign:campaign(Number(fields.id)||9,fields.name,{template_id:fields.template_id,variables:JSON.parse(fields.variables),media:fields.media,updated_at:'2026-12-14T09:00:00Z'})};
+    if(operation==='test')return {sent:true,notice:'Test envoyé au +212699000001.',text:'…',campaign:campaign(3,'Désert hiver',{tested:{at:'2026-12-14T09:05:00Z',by:'Admin Triplan',to:'212699000001',sent:true,result:'',current:true}})};
+    if(operation==='launch')return {...list,notice:'Envoi lancé.',campaign:campaign(3,'Désert hiver',{status:'sending',status_label:'En cours',recipients_count:2,launched_at:'2026-12-14T09:06:00Z',launched_by:'Admin Triplan',counts:{queued:2}})};
+    if(operation==='get')return {campaign:{...rows.find(row=>row.id===Number(fields.id)),stats}};
+    if(operation==='pause')return {...list,notice:'Campagne en pause.',campaign:campaign(3,'Désert hiver',{status:'paused',status_label:'En pause',recipients_count:2,paused_at:'2026-12-14T09:07:00Z',paused_by:'Admin Triplan'})};
+    throw Error('unexpected '+operation);
+  });
+  delete window.TriplanNextCampaigns;window.eval(source);
+});
+afterEach(()=>{jest.useRealTimers();});
+const mount=async()=>{const page=window.TriplanNextCampaigns.mount(host,{request,notice,confirm});await page.ready;await wait();return page;};
+const wait=(ms=520)=>new Promise(resolve=>setTimeout(resolve,ms));
+const q=selector=>host.querySelector(selector);
+const text=node=>node.textContent.replace(/\s/g,' ').trim();
+const texts=selector=>[...host.querySelectorAll(selector)].map(text);
+const calls=operation=>request.mock.calls.filter(call=>call[0]===operation);
+const change=(node,value)=>{node.value=value;node.dispatchEvent(new Event('change',{bubbles:true}));};
+
+test('the first campaign opens as a draft with its message, recipients and send steps (#968)',async()=>{
+  await mount();
+  expect(texts('.campaign-item-name')).toEqual(['Désert hiver','Surf été']);
+  expect(q('[data-campaign-open="3"]').getAttribute('aria-current')).toBe('true');
+  expect(new URL(location.href).searchParams.get('campaign')).toBe('3');
+  expect([q('input[name="name"]').value,q('select[name="audience"]').value,q('select[name="topic"]').value,q('select[name="template"]').value]).toEqual(['Désert hiver','4','group_trips','m1']);
+  expect([...host.querySelectorAll('[data-variable-source]')].map(select=>select.value)).toEqual(['first_name','literal','literal']);
+  expect(q('[data-variable="body:1"] [data-variable-value]').value).toBe('voyageur');
+  expect(q('input[name="media"]').value).toBe('https://cdn.triplan.ma/desert.jpg');
+  expect(text(q('.campaign-others summary'))).toBe('1 modèle approuvé non utilisable');
+  // Preview of what is saved; the send panel shows who and what.
+  expect(calls('preview')[0][2]).toEqual(expect.objectContaining({audience_id:'4',topic:'group_trips',template_id:'m1',media:'https://cdn.triplan.ma/desert.jpg'}));
+  expect(JSON.parse(calls('preview')[0][2].variables)).toEqual(saved);
+  expect(text(q('.campaign-total'))).toBe('2destinataires sur WhatsApp');
+  expect(texts('.campaign-list-reasons li')).toEqual(['Sans adresse3','Sans consentement1']);
+  expect(text(q('.campaign-cost'))).toBe('Coût estimé : indisponible');
+  expect(text(q('.campaign-sample h4'))).toBe('Message de Nadia Alaoui');
+  expect(q('.campaign-bubble p').innerHTML).toBe('Bonjour Nadia, -20 % sur Merzouga.<br><br><em>Triplan</em>');
+  expect(texts('.campaign-bubble-buttons span')).toEqual(['Réserver','Arrêter les promotions']);
+  expect(q('[data-test-number]').value).toBe('+212699000001');
+  // Not tested yet: no launch; nothing changed: nothing to save.
+  expect(q('[data-campaign="launch"]').getAttribute('aria-disabled')).toBe('true');
+  expect(q('button[type="submit"]').getAttribute('aria-disabled')).toBe('true');
+  expect(text(q('[data-panel-status]'))).toBe('2 destinataires sur WhatsApp.');
+});
+
+test('another template brings its own variables; saving sends them with the version read (#968)',async()=>{
+  await mount();
+  change(q('select[name="template"]'),'m2');
+  expect(host.querySelectorAll('[data-variable]').length).toBe(0);
+  expect(q('input[name="media"]')).toBeNull();
+  expect(q('button[type="submit"]').hasAttribute('aria-disabled')).toBe(false);
+  // Changed and not saved: no test.
+  expect(q('[data-campaign="test"]').getAttribute('aria-disabled')).toBe('true');
+  await wait();
+  expect(calls('preview').at(-1)[2].template_id).toBe('m2');
+  change(q('select[name="template"]'),'m1');
+  change(q('[data-variable="body:1"] [data-variable-source]'),'preferences_url');
+  expect(q('[data-variable="body:1"] [data-variable-value]').closest('.field').hidden).toBe(true);
+  q('[data-campaign-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+  await wait(0);
+  const sent=calls('save')[0][2];
+  expect(sent).toEqual(expect.objectContaining({id:'3',name:'Désert hiver',audience_id:'4',template_id:'m1',media:'',version:'2026-12-13T09:00:00Z'}));
+  expect(JSON.parse(sent.variables)).toEqual({'body:1':{source:'preferences_url',value:''},'body:2':{source:'literal',value:''},'button:0':{source:'literal',value:''}});
+  expect(notice).toHaveBeenCalledWith('Campagne enregistrée.');
+  expect(q('button[type="submit"]').getAttribute('aria-disabled')).toBe('true');
+});
+
+test('a test then a confirmed launch with the count read opens the follow-up (#968)',async()=>{
+  await mount();
+  q('[data-campaign="test"]').click();
+  await wait(0);
+  expect(calls('test')[0][2]).toEqual({id:'3',number:'+212699000001'});
+  expect(notice).toHaveBeenCalledWith('Test envoyé au +212699000001.');
+  expect(q('[data-campaign="launch"]').hasAttribute('aria-disabled')).toBe(false);
+  q('[data-campaign="launch"]').click();
+  await wait(0);
+  expect(confirm.mock.calls[0][0]).toEqual(expect.objectContaining({title:'Lancer la campagne « Désert hiver » ?',confirmLabel:'Lancer'}));
+  expect(confirm.mock.calls[0][0].details).toEqual([{label:'Destinataires',value:'2'},{label:'Audience',value:'Voyageurs'},{label:'Modèle',value:'promo_desert · fr'},{label:'Envoi',value:'Maintenant'}]);
+  expect(calls('launch')[0][2]).toEqual({id:'3',when:'',expected:'2'});
+  await wait(0);
+  expect(notice).toHaveBeenCalledWith('Envoi lancé.');
+  expect(text(q('.campaign-follow-head h3'))).toBe('Désert hiver');
+  expect(text(q('.campaign-follow-head .campaign-status'))).toBe('En cours');
+  expect(q('[data-campaign-form]')).toBeNull();
+  expect(texts('.campaign-tile span')).toEqual(['Acceptés par Meta','Remis','Lus','Réponses','Échecs','Ignorés','En attente']);
+  expect(texts('.campaign-reasons li')).toEqual(['Désinscription1']);
+  expect(q('#campaign-panel-title').textContent).toBe('Suivi');
+
+  q('[data-campaign="pause"]').click();
+  await wait(0);
+  expect(calls('pause')[0][2]).toEqual({id:'3'});
+  expect(notice).toHaveBeenCalledWith('Campagne en pause.');
+  expect(q('[data-campaign="resume"]')).not.toBeNull();
+});
+
+test('a failed test shows its reason in the panel; scheduling needs a date (#968)',async()=>{
+  request.mockImplementation(async(operation)=>{
+    if(operation==='list')return list;
+    if(operation==='options')return options;
+    if(operation==='preview')return preview();
+    if(operation==='test')return {sent:false,notice:'Numéro WhatsApp invalide.',text:'',campaign:campaign(3,'Désert hiver')};
+    throw Error('unexpected '+operation);
+  });
+  await mount();
+  q('[data-test-number]').value='';
+  q('[data-campaign="test"]').click();
+  await wait(0);
+  expect(text(q('.campaign-panel .campaign-error'))).toBe('Saisissez le numéro qui reçoit le test.');
+  q('[data-test-number]').value='+212600000000';
+  q('[data-campaign="test"]').click();
+  await wait(0);
+  expect(text(q('.campaign-panel .campaign-error'))).toBe('Numéro WhatsApp invalide.');
+  const later=q('input[name="when"][value="later"]');later.checked=true;later.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(q('[data-launch-at]').closest('.field').hidden).toBe(false);
+  expect(text(q('[data-campaign="launch"]'))).toBe('Programmer');
+});
+
+test('above the threshold the approval step appears; without rights the page reads only (#968)',async()=>{
+  request.mockImplementation(async(operation)=>{
+    if(operation==='list')return list;
+    if(operation==='options')return options;
+    if(operation==='preview')return preview({count:140});
+    throw Error('unexpected '+operation);
+  });
+  await mount();
+  const approval=[...host.querySelectorAll('.campaign-step')].find(step=>step.querySelector('h4').textContent.includes('Validation'));
+  expect(text(approval.querySelector('.campaign-meta'))).toBe('Au-delà de 100 destinataires, une personne qui peut valider les campagnes valide celle-ci.');
+  expect(q('[data-campaign="approve"]')).not.toBeNull();
+
+  list={...list,can_prepare:false,can_approve:false,can_send:false};
+  document.body.innerHTML='<div id="page"></div>';host=document.querySelector('#page');
+  await mount();
+  expect(q('input[name="name"]').disabled).toBe(true);
+  expect(text(q('.campaign-note'))).toContain('Lecture seule');
+  expect(q('[data-campaign="new"]')).toBeNull();
+  expect(q('[data-campaign="approve"]')).toBeNull();
+  expect(q('[data-campaign="test"]')).toBeNull();
+  expect(text(q('.campaign-panel'))).toContain('Lancer demande le droit « Envoyer une campagne ».');
+});
+
+test('a finished campaign opens on its follow-up with its figures (#968)',async()=>{
+  history.replaceState(null,'','/CRM/campaigns?campaign=2');
+  await mount();
+  expect(q('[data-campaign-open="2"]').getAttribute('aria-current')).toBe('true');
+  expect(calls('get')[0][2]).toEqual({id:'2'});
+  expect(texts('.campaign-progress-label span')).toEqual(['2 sur 2 destinataires traités','100 %']);
+  expect(q('.campaign-bar').getAttribute('aria-valuenow')).toBe('100');
+  expect(q('[data-campaign="stop"]')).toBeNull();
+  expect(text(q('.campaign-panel .campaign-cost'))).toBe('Coût réel : indisponible');
+});

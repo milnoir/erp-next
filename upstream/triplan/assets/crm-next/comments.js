@@ -9,22 +9,18 @@
   const containsContent = html => { const test = node('div'); test.innerHTML = html; return Boolean(test.textContent.trim() || test.querySelector('img')); };
   // Provider threads (#645) keep the classic contract: triplan_prestataire_comments with id and text.
   const ACTIONS = {lead: ['triplan_business_comments', 'lead_id'], provider: ['triplan_prestataire_comments', 'id']};
-  async function request(kind, id, operation, values = {}) {
-    const config = window.TriplanNextConfig || {}, [action, key] = ACTIONS[kind] || ['triplan_' + kind + '_comments', 'object_id'];
+  // Through the shared transport (#1187), 60 s at most: the server's message, else « Impossible de traiter le
+  // commentaire. ». A refusal under 500 is `confirmed`, as is a request never sent; the core words a lost answer.
+  function request(kind, id, operation, values = {}) {
+    const [action, key] = ACTIONS[kind] || ['triplan_' + kind + '_comments', 'object_id'], failed = t('Impossible de traiter le commentaire.');
     if (kind === 'provider' && 'html' in values) { const {html, ...rest} = values; values = {...rest, text: html}; }
-    const body = new URLSearchParams({ action, nonce: config.nonce || '', [key]: id, operation, ...values });
-    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 60000);
-    try {
-      const response = await fetch(config.ajaxUrl, {method: 'POST', credentials: 'same-origin', body, signal: controller.signal});
-      const result = await response.json();
-      if (!response.ok || result.success !== true) throw Object.assign(new Error(result.data?.message || t('Impossible de traiter le commentaire.')), {confirmed: response.status < 500 && result.success === false, status: response.status});
-      return result.data;
-    } finally { clearTimeout(timer); }
+    return window.CrmNextTransport.read(action, {[key]: id, operation, ...values}, undefined, 'POST', {timeout: 60000, messages: {denied: failed, failed}});
   }
   function mount(host, record, options = {}) {
     if (host.__nextComments) return host.__nextComments;
     const kind = options.kind || record.kind || 'lead', id = Number(record.id);
-    if (!['lead', 'contact', 'edition', 'provider', 'task'].includes(kind) || !Number.isSafeInteger(id) || id <= 0) throw new Error(t('Fiche de commentaire invalide.'));
+    // « room »: a group or room of an accommodation's room map (#1164), triplan_room_comments.
+    if (!['lead', 'contact', 'edition', 'provider', 'task', 'room'].includes(kind) || !Number.isSafeInteger(id) || id <= 0) throw new Error(t('Fiche de commentaire invalide.'));
     const transport = options.request || ((operation, values) => request(kind, id, operation, values));
     const state = {rows: new Map(), count: 0, before: 0, more: false, loading: false, saving: false, moderating: false, forbidden: Boolean(record.trashed || record.raw?.post_status === 'trash'), pending: null, reply: null, html: '', editing: false, height: '', open: false, loaded: false, message: '', loadError: '', destroyed: false};
     let surface, input, composer, actions, publish, cancel, list, status, loadStatus, retry, more, count, replyBar, details, richObserver, add, painted='', generation=0;

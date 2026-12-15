@@ -12,10 +12,10 @@
   function position(){if(!card||!active?.isConnected){close();return;}const box=active.getBoundingClientRect(),rect=card.getBoundingClientRect();card.style.left=Math.max(8,Math.min(box.left,(document.documentElement.clientWidth||innerWidth)-rect.width-8))+'px';card.style.top=Math.max(8,box.bottom+rect.height+8>innerHeight?box.top-rect.height-6:box.bottom+6)+'px';}
   async function profile(id){
     const existing=cache.get(id);if(existing&&Date.now()-existing.at<60000)return existing.value;
-    const config=window.triplanRichEditorConfig||{},body=new FormData();body.append('action','triplan_rich_profile');body.append('nonce',config.nonce||'');body.append('user_id',id);
-    const response=await fetch(config.ajaxUrl,{method:'POST',credentials:'same-origin',body});const result=await response.json();
-    if(!response.ok||!result.success)throw new Error(result.data?.message||t('Profil indisponible.'));
-    cache.set(id,{at:Date.now(),value:result.data});return result.data;
+    // Through the shared transport (#1187), as multipart with the editor's nonce.
+    const config=window.triplanRichEditorConfig||{},body=new FormData(),failed=t('Profil indisponible.');body.append('user_id',id);
+    const data=await window.CrmNextTransport.read('triplan_rich_profile',body,undefined,'POST',{nonce:config.nonce,messages:{denied:failed,failed}});
+    cache.set(id,{at:Date.now(),value:data});return data;
   }
   async function show(node){
     clearTimeout(closeTimer);if(!published(node)||node===active)return;close();active=node;const current=++revision;

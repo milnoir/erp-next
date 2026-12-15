@@ -96,8 +96,10 @@ def definitions(page, stores):
                                  'fill_rate': 'Taux de remplissage', 'fill_lead_score': 'Score de remplissage',
                                  'cost_per_filled_place': 'Coût / place remplie'}
             defaults['metric'] = 'received'
-        result.append(dict(id=identifier, title=title, kind=kind, cols=cols, rows=rows,
-                           controls=list(controls), defaults=defaults, options=choices))
+        definition = dict(id=identifier, title=title, kind=kind, cols=cols, rows=rows, controls=list(controls), defaults=defaults, options=choices)
+        if identifier in {'ov_acquisition', 'mkt_overview'}:  # « Détails » → the costs page (#651), as Dashboards::definitions().
+            definition['link'] = {'page': 'dashboard-marketing-costs', 'label': 'Détails', 'title': 'Détails des coûts publicitaires'}
+        result.append(definition)
     return result
 
 

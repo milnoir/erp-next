@@ -12,6 +12,8 @@
   const FILE_TYPES='.pdf,.jpg,.jpeg,.png,.docx,.xlsx';
   let sequence=0;
   function create(section,record,options={}){
+    // « Plan des chambres » (#1164) has its own editor, with the same contract.
+    if(section==='rooms'){if(!window.TriplanRoomMap)throw Error('Éditeur indisponible. Rechargez la page.');return window.TriplanRoomMap.editor(record,options);}
     const root=document.createElement('div');root.className='destination-author provider-author';root.dataset.authorSection=section;
     const prefix='provider-edit-'+(++sequence),changed=()=>options.changed?.();
     let busy=false,dead=false,searchTimer=0,searchToken=0;

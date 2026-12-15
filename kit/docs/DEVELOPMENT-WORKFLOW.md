@@ -24,7 +24,8 @@ script has run.**
 |---|---|
 | Deploy staging | `bash scripts/deploy.sh staging` after a merge or push to `develop` |
 | Deploy production | `bash scripts/deploy.sh production` after a PR merge into `main` |
-| Test a commit, branch or PR | `bash scripts/server-test.sh [<commit>]` (default `HEAD`), a few minutes; agents run it in the background |
+| Test a commit, branch or PR | `bash scripts/server-test.sh [<commit>]` (default `HEAD`), a few minutes plus the queue; agents run it in the background |
+| See the test queue | `bash scripts/server-test.sh --queue`, or `--watch` to keep it on screen |
 | Deployed revision vs GitHub | `bash scripts/deploy.sh <staging or production> --status` |
 | Preview a deployment | `bash scripts/deploy.sh <staging or production> --dry-run` |
 | Weekly safety net | GitHub Actions `Tests` on `main` (`.github/workflows/test.yml`), scheduled |
@@ -65,13 +66,31 @@ deployment catches up a forgotten one.
 `scripts/server-test.sh` runs the steps and blocking rules of `.github/workflows/test.yml`
 on the server: a PHP lint on the production PHP version, the PHPUnit suites and Jest, with
 the blocking and non-blocking steps and the Node version read from the workflow file of the
-tested commit. Runs queue behind a lock and remove their files. When the commit is on
-GitHub, the result is posted as its commit status `server-tests`, which a pull request
-shows like a check.
+tested commit. When the commit is on GitHub, the result is posted as its commit status
+`server-tests`, which a pull request shows like a check.
 
+- One run tests at a time. The others wait in a first-come, first-served queue on the server
+  (`~/.{{PROJECT_SLUG}}-server-tests/`) for up to 3 hours, and remove their files when they
+  end. A shared host may stop long processes, so a run that has waited 40 minutes hands its
+  place to a fresh copy of itself. When a commit is run again, its previous log is kept as
+  `runs/<commit>.previous.log` for a day.
+- A queued run whose branch already has a newer commit queued behind it is not run: it exits
+  with code 3 and posts the status `error` (« Not run »); the newer commit's result is the
+  one that counts.
+- The run lives on the server, so a lost connection or a sleeping laptop does not stop it.
+  Running the script again for the same commit follows the queued or running test, or reuses
+  a pass from the last 24 hours, instead of queuing again. Exit code 255 means the connection
+  could not be restored: rerun to collect the result.
+- `bash scripts/server-test.sh --queue` shows the queue on the server: the run being tested and
+  its step, the runs waiting in order with their wait, runs of older copies of the script, and
+  the results of the last 24 hours with the median wait. `--watch` refreshes it every 15 seconds
+  until Ctrl-C.
 - Before merging any PR (to `develop` or `main`, hotfixes and ports included), run it on the
-  PR's head commit and merge only on `success`; run it again after new commits. A change
-  touching only Markdown or `docs/` may skip it.
+  PR's head commit and merge only on `success`; run it again after new commits. When every
+  file the commit changes (compared with `develop` or `main`, whichever is closer) is
+  Markdown, `docs/`, `design-system/`, `.agents/`, `.claude/` or an issue form, and no test
+  mentions any of them, the script skips the run and posts `success` itself; `--full` runs it
+  anyway. Tests that read a document keep its changes tested.
 - Shared hosting limits: `proc_open` may be disabled in the host's PHP (the script re-enables
   it for the CLI run only), `/tmp` may not execute files, and Jest runs in band.
 - Keep `.github/workflows/test.yml` identical on `main` and `develop`: GitHub reads the
@@ -90,7 +109,10 @@ shows like a check.
   `develop`. Merging or pushing to `develop` and deploying staging need explicit
   authorization; a standing authorization recorded in
   [WORKING-TOGETHER.md](WORKING-TOGETHER.md) counts and covers the staging deployment that
-  follows the merge.
+  follows the merge. Merge pinned to the tested head
+  (`gh pr merge --merge --match-head-commit <sha>`); if `develop` has moved and the PR needs a
+  new merge commit, run `server-tests` again on the new head. Failing tests and the other
+  gates in this file still stop for the owner.
 - Agents never commit, rebase, push or force-push `main` directly. An agent may merge a
   reviewed PR into `main` and deploy it (`bash scripts/deploy.sh production`) only after the
   owner grants production-merge permission in the chat. Ask before the first production merge

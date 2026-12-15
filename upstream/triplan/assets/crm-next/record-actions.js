@@ -10,5 +10,5 @@
       button.replaceChildren(icon);button.classList.add('section-action','icon-button');button.classList.remove('text-button');
     });
   }
-  window.PrototypeRecordActions={enhance};
+  window.CrmNextRecordActions={enhance};
 })();

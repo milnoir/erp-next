@@ -31,6 +31,6 @@
   reduced.addEventListener('change',stop);
   window.addEventListener('resize',stop);
   document.addEventListener('keydown',stop);
-  window.TriplanUiMotion={enabled,animate,layout,stop};
+  window.CrmNextUiMotion={enabled,animate,layout,stop};
 
 })();

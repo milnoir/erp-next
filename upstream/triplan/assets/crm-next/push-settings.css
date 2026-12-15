@@ -1,0 +1,71 @@
+/* « Notifications push » (#659, push-settings-page.js): full width, one table row per CRM user. Below 900px of page
+   width (container width) each user becomes a card: the lead types wrap as labelled boxes, the devices stack under
+   their label. On phones the page runs under the floating dock (--dock-space, styles.css). */
+.push-page { container:push / inline-size; display:flex; flex-direction:column; gap:var(--workspace-gap); height:100%; min-width:0; min-height:0; overflow:auto;
+  overscroll-behavior:contain; scrollbar-width:thin; padding-bottom:var(--dock-space,0px); }
+.push-page > * { flex:none; }
+.push-head h1 { margin:0; font-size:18px; line-height:1.3; }
+.push-head p { margin:4px 0 0; max-width:80ch; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.push-readonly { display:flex; align-items:center; gap:8px; width:fit-content; margin-top:10px !important; padding:8px 12px; border-radius:var(--radius); color:var(--text) !important;
+  background:var(--warning-surface); box-shadow:inset 0 0 0 1px var(--warning-border); }
+.push-error { max-width:none; }
+.push-error > i { color:var(--warning); font-size:20px; }
+.push-block { padding:4px 16px; }
+.push-page :is(button, input, a):focus-visible, .push-table tbody th:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+
+.push-table-wrap { overflow-x:auto; scrollbar-width:thin; }
+.push-table { width:100%; border-collapse:collapse; font-size:13px; }
+.push-table th, .push-table td { padding:9px 10px; border-bottom:1px solid var(--border); text-align:left; vertical-align:middle; }
+.push-table thead th { color:var(--muted); font-size:var(--type-meta); font-weight:600; white-space:nowrap; }
+.push-table thead th.push-type { min-width:76px; white-space:normal; line-height:1.3; }
+.push-table tbody th { min-width:170px; font-weight:400; }
+.push-table tbody th strong { display:block; font-weight:600; }
+.push-table tbody tr:last-child > * { border-bottom:0; }
+.push-muted { display:block; color:var(--muted); font-size:var(--type-meta); }
+.push-table tbody th .push-muted { white-space:nowrap; }
+.push-type { width:1%; text-align:center !important; }
+.push-check { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-width:32px; min-height:32px; }
+.push-check-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+.push-action { width:1%; text-align:right !important; white-space:nowrap; }
+.push-table-note { padding:18px 10px !important; color:var(--muted); text-align:center !important; }
+
+/* Devices: platform (with « inactif » in words), name and last update, then the test and remove buttons. */
+.push-devices { display:flex; flex-direction:column; gap:4px; min-width:240px; margin:0; padding:0; list-style:none; }
+.push-devices li { display:flex; align-items:center; gap:8px; min-width:0; }
+.push-platform { display:inline-flex; align-items:center; gap:5px; flex:none; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700;
+  color:var(--success); background:color-mix(in srgb, var(--success) 12%, transparent); }
+.push-platform.is-inactive { color:var(--muted); background:var(--field); }
+.push-device-name { display:flex; flex:1; flex-direction:column; min-width:0; }
+.push-device-name > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.push-device-name small { color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; }
+.push-device-actions { display:inline-flex; flex:none; gap:2px; }
+.push-page .icon-button.push-danger { color:var(--danger); }
+.push-page .icon-button.push-danger:hover:not([aria-disabled="true"]) { background:var(--danger-surface); }
+.push-page [aria-disabled="true"] { opacity:.55; cursor:not-allowed; }
+.push-skeleton .skeleton-bar { display:inline-block; vertical-align:middle; }
+
+@container push (max-width:899px) {
+  .push-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+  .push-table, .push-table tbody { display:block; }
+  .push-table tr { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap:0 12px; padding:12px 0; border-bottom:1px solid var(--border); }
+  .push-table tbody tr:last-child { border-bottom:0; }
+  .push-table :is(th, td) { padding:0; border:0; }
+  .push-table tbody th, .push-table td[data-label], .push-table .push-action, .push-table .push-table-note { grid-column:1 / -1; }
+  .push-table tbody th { padding-bottom:6px; }
+  .push-table tbody th .push-muted { white-space:normal; overflow-wrap:anywhere; }
+  .push-table td[data-label] { display:flex; align-items:baseline; gap:10px; padding:6px 0; }
+  .push-table td[data-label]::before { flex:none; content:attr(data-label); color:var(--muted); font-size:var(--type-meta); }
+  .push-table .push-devices-cell { flex-direction:column; align-items:stretch; gap:6px; }
+  .push-table .push-type { width:auto; text-align:left !important; }
+  .push-check { justify-content:flex-start; width:100%; min-height:36px; cursor:pointer; }
+  .push-check-label { position:static; width:auto; height:auto; overflow:visible; clip:auto; white-space:normal; }
+  .push-devices { min-width:0; }
+  .push-table .push-action { width:auto; padding-top:8px; text-align:left !important; }
+  .push-table .push-table-note { padding:18px 0 !important; }
+}
+@container push (max-width:639px) { .push-action .button { width:100%; } }
+@media (max-width:760px) {
+  .push-check, .push-action .button, .push-error .button { min-height:44px; }
+  .push-page .icon-button { width:44px; height:44px; }
+}
+@media (prefers-reduced-motion:reduce) { .push-page .fa-spin { animation:none; } }

@@ -1,6 +1,6 @@
 /* Public holidays on CRM Next calendars (#1047): the engine (fixed dates, religious dates computed with the
    Hijri calendar until a confirmed date replaces them) and the calendar overlay with its details popover.
-   The dates come from the datasets the application chooses (TriplanNextConfig.i18n.holidays, files
+   The dates come from the datasets the application chooses (CrmNextConfig.i18n.holidays, files
    holidays/<name>.js); none means no overlay and no switch. See docs/crm-next-core.md#public-holidays. */
 window.CrmNextHolidays = window.CrmNextHolidays || (() => {
   'use strict';
@@ -15,7 +15,7 @@ window.CrmNextHolidays = window.CrmNextHolidays || (() => {
   const text = value => value && typeof value === 'object'
     ? String(value[window.CrmNextI18n.locale] ?? value[window.CrmNextI18n.source] ?? '') : String(value ?? '');
   const chosen = () => {
-    const names = window.TriplanNextConfig?.i18n?.holidays;
+    const names = window.CrmNextConfig?.i18n?.holidays;
     return (Array.isArray(names) ? names : []).filter(name => typeof name === 'string' && /^[a-z][a-z0-9-]*$/.test(name));
   };
   const active = () => chosen().map(name => sets.get(name)).filter(Boolean);

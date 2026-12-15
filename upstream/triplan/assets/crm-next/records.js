@@ -45,5 +45,5 @@
     trigger.setAttribute('aria-controls',menu.id);trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded','true');menu.showPopover();position();
     menu.querySelector(focusable)?.focus({preventScroll:true});
   }
-  window.PrototypeRecords={empty,presence,openMenu,closeMenu:close};
+  window.CrmNextRecords={empty,presence,openMenu,closeMenu:close};
 })();

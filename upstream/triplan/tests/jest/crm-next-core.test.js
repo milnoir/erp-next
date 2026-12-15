@@ -34,10 +34,17 @@ function violations(sources = texts, isFile = bundleFile) {
     }
   }
   const problems = [];
+  // A module that names an earlier global the compatibility module provides lists that module in its uses (#1187).
+  const provider = manifest.legacyNames.module, earlier = new RegExp(manifest.legacyNames.pattern, 'g');
+  const quoted = new RegExp(`['"](${manifest.legacyNames.pattern})['"]`, 'g');
+  const provided = new Set((manifest.modules[provider]?.files || []).flatMap(rel => [...(sources.get(rel) || '').matchAll(quoted)].map(match => match[1])));
   for (const [rel, text] of sources) {
     const group = owner(rel);
     if (group === 'triplan') continue;
     const allowed = reachable(group);
+    if (group !== 'core' && group !== provider && !allowed.has(provider)) text.split('\n').forEach((line, index) => {
+      for (const word of [...new Set(line.match(earlier) || [])].sort()) if (provided.has(word)) problems.push(`${rel}:${index + 1}: ${group} file names the earlier global ${word}: list ${provider} in its uses`);
+    });
     text.split('\n').forEach((line, index) => {
       for (const word of new Set(line.match(/[A-Za-z_]\w{5,}/g) || [])) {
         const groups = defined.get(word);
@@ -79,4 +86,81 @@ test('Triplan words in core files never increase (vocabulary ratchet)', () => {
   const pattern = new RegExp(manifest.vocabulary.pattern, 'gi');
   const counts = Object.fromEntries(Object.keys(manifest.vocabulary.counts).map(name => [name, (fs.readFileSync(path.join(root, name), 'utf8').match(pattern) || []).length]));
   for (const [name, recorded] of Object.entries(manifest.vocabulary.counts)) expect({name, count: counts[name]}).toEqual({name, count: Math.min(counts[name], recorded)});
+});
+
+test('earlier global names in core files never increase (legacy-name ratchet, #1187)', () => {
+  // Every core script, listed or not: one that is not listed may name none.
+  const pattern = new RegExp(manifest.legacyNames.pattern, 'g'), recorded = manifest.legacyNames.counts;
+  const scripts = [...owners].filter(([name, group]) => group === 'core' && name.endsWith('.js') && present(name)).map(([name]) => name);
+  const counts = Object.fromEntries(scripts.map(name => [name, (fs.readFileSync(path.join(root, name), 'utf8').match(pattern) || []).length]));
+  for (const name of scripts) expect({name, count: counts[name]}).toEqual({name, count: Math.min(counts[name], recorded[name] || 0)});
+  expect(counts['workspace-host.js']).toBe(0);
+  expect(counts['hooks.js']).toBe(0);
+});
+
+test('core and module scripts never send more requests outside the transport (request ratchet, #1187)', () => {
+  const {pattern, ignore, counts} = manifest.ownRequests, expression = new RegExp(pattern, 'g');
+  const ignored = name => ignore.some(item => name === item || (item.endsWith('/') && name.startsWith(item)));
+  const scripts = [...owners.keys()].filter(name => name.endsWith('.js') && !ignored(name) && present(name));
+  for (const name of scripts) {
+    const count = (fs.readFileSync(path.join(root, name), 'utf8').match(expression) || []).length;
+    expect({name, count}).toEqual({name, count: Math.min(count, counts[name] || 0)});
+  }
+  for (const name of ['workspace-actions.js', 'workspace-preferences.js', 'collection-table.js', 'create-wizards.js']) expect(counts[name]).toBeUndefined();
+});
+
+test('a module that names an earlier global must use the compatibility module (#1187)', () => {
+  const [module, spec] = Object.entries(manifest.modules).find(([name, item]) => name !== manifest.legacyNames.module && item.files.some(rel => rel.endsWith('.js') && texts.has(rel)));
+  const rel = spec.files.find(name => name.endsWith('.js') && texts.has(name));
+  const sources = new Map(texts);
+  sources.set(rel, texts.get(rel) + '\nwindow.PrototypeControls.enhance(document.body);');
+  const uses = spec.uses;
+  spec.uses = (uses || []).filter(name => name !== manifest.legacyNames.module);
+  try {
+    expect(violations(sources)).toContainEqual(`${rel}:${sources.get(rel).split('\n').length}: ${module} file names the earlier global PrototypeControls: list ${manifest.legacyNames.module} in its uses`);
+  } finally { spec.uses = uses; }
+});
+
+const legacyModule = manifest.modules[manifest.legacyNames.module]?.files.find(rel => present(rel));
+(legacyModule ? describe : describe.skip)('compatibility module legacy-names (#1187)', () => {
+  const pairs = [['CrmNextConfig', 'TriplanNextConfig'], ['CrmNextControls', 'PrototypeControls'], ['CrmNextLayout', 'PrototypeLayout'], ['CrmNextTabs', 'PrototypeTabs']];
+  const reset = () => pairs.flat().forEach(name => { delete window[name]; });
+  const load = () => window.eval(fs.readFileSync(path.join(root, legacyModule), 'utf8'));
+  afterEach(() => { reset(); load(); });
+
+  test('each neutral name reads and writes its earlier name', () => {
+    const stub = {enhance: () => {}};
+    window.PrototypeControls = stub;
+    expect(window.CrmNextControls).toBe(stub);
+    const next = {enhance: () => {}};
+    window.CrmNextControls = next;
+    expect(window.PrototypeControls).toBe(next);
+    // A test or page that deletes and redefines the earlier name is still seen through the neutral one.
+    delete window.PrototypeControls;
+    expect(window.CrmNextControls).toBeUndefined();
+    window.PrototypeControls = stub;
+    expect(window.CrmNextControls).toBe(stub);
+  });
+
+  test('names set before or after it loads, under either name, resolve to the same object', () => {
+    reset();
+    const config = {user: {id: 7}}, controls = {enhance: () => {}}, kept = {kept: true};
+    window.TriplanNextConfig = config;       // earlier name before: the page bootstrap
+    window.CrmNextControls = controls;       // neutral name before
+    window.CrmNextLayout = {lost: true};      // both before: the earlier value is kept
+    window.PrototypeLayout = kept;
+    load();
+    expect(window.TriplanNextConfig).toBe(config);
+    expect(window.CrmNextConfig).toBe(config);
+    expect(window.PrototypeControls).toBe(controls);
+    expect(window.CrmNextControls).toBe(controls);
+    expect(window.CrmNextLayout).toBe(kept);
+    const tabs = {sync: () => {}}, later = {sync: () => {}};
+    window.PrototypeTabs = tabs;              // earlier name after
+    expect(window.CrmNextTabs).toBe(tabs);
+    window.CrmNextTabs = later;               // neutral name after
+    expect(window.PrototypeTabs).toBe(later);
+    load();                                   // loading twice changes nothing
+    expect([window.CrmNextTabs, window.CrmNextConfig, window.CrmNextControls]).toEqual([later, config, controls]);
+  });
 });

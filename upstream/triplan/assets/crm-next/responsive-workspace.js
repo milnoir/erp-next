@@ -16,9 +16,9 @@
       ['overview','[data-contact-block="overview"],.contact-grid > .detail-column:last-child > .card:first-child'],
       ['notes','[data-contact-block="notes"],.contact-grid > .detail-column:first-child > .card:last-child'],
       ['segment','[data-contact-block="segment"],.contact-grid > .detail-column:last-child > .card:nth-child(2)'],
-      ['history','[data-contact-block="history"],.contact-grid + .card'], ['consents','[data-contact-block="consents"]'], ['wallet','[data-contact-block="wallet"]'], ['duplicates','[data-contact-block="duplicates"]'], ['comments','[data-next-comments]']
+      ['history','[data-contact-block="history"],.contact-grid + .card'], ['messages','[data-contact-block="messages"]'], ['consents','[data-contact-block="consents"]'], ['identities','[data-contact-block="identities"]'], ['wallet','[data-contact-block="wallet"]'], ['duplicates','[data-contact-block="duplicates"]'], ['comments','[data-next-comments]']
     ],
-    edition: ['details','private','pricing','team','transport','hebergement','guide','communication','form','notes','appels','programme','encaissements','activites','depenses','bilan','travelers','rooming','comments']
+    edition: ['details','private','pricing','team','transport','hebergement','chambres','guide','communication','form','notes','appels','programme','encaissements','activites','depenses','bilan','travelers','placement','rooming','comments']
       .map(name=>[name,`.edition-details > [data-edition-block="${name}"]`]),
     user: ['identity','access','security'].map(name=>[name,`.user-details > [data-user-block="${name}"]`]),
     role: ['identity','team','access','menu','actions'].map(name=>[name,`.user-details > [data-user-block="${name}"]`]),
@@ -27,7 +27,7 @@
       .map(name=>[name,`.destination-details > [data-destination-block="${name}"]`]),
     activity: ['identity','offer','options','content','program','faq','seo','providers']
       .map(name=>[name,`.activity-details > [data-activity-block="${name}"]`]),
-    provider: ['identity','applicability','pricing','convention','contacts','comments','notes']
+    provider: ['identity','applicability','pricing','rooms','convention','contacts','comments','notes']
       .map(name=>[name,`.provider-details > [data-provider-block="${name}"]`]),
     // Task record (#655).
     task: ['mission','description','specs','relations','capacity','status','history','comments']
@@ -39,8 +39,8 @@
   const groupSelector='.user-edit-form,.crm-user-phone-fields,.user-action-editor,.identity-top,.contact-actions,.journey,.status-fields,.contact-status,.field-grid,.identity-read,.contact-notes,.contact-types,.contact-switches,.payment-buttons,.payment-net,.message-filters,[data-resize-group]';
   const excluded='.contact-disclosure,[data-next-comments],[data-provider-comments],#messages,.contact-history-list,.related-leads,.transaction-history,.edition-travelers,dialog,[contenteditable],.crm-choice-menu,.daterangepicker';
   const recordStates=new Map(),sessionChoices=new Map();
-  const preferences=()=>window.TriplanWorkspacePreferences;
-  const userScope=()=>String(window.TriplanNextConfig?.user?.id||0);
+  const preferences=()=>window.CrmNextWorkspacePreferences;
+  const userScope=()=>String(window.CrmNextConfig?.user?.id||0);
   const defaultCollapsed=(kind,name)=>preferences()?.get(kind,name)??sessionChoices.get(userScope()+'.'+kind+'.'+name)??name==='metadata';
   let blockSequence=0;
   // Section chrome owns presentation only. Move live nodes, never clone editors or forms.
@@ -60,14 +60,22 @@
       for(const block of blocks){
         const surface=block.node.matches('.card,details')?block.node:block.node.querySelector(':scope > .card');
         if(!surface||block.surface===surface&&surface.contains(block.heading))continue;
-        changed=true;
+        changed=true;const redraw=block.surface===surface;
         block.surface=surface;surface.classList.add('workspace-block-surface');
         block.native=surface.matches('details');
         let heading=surface.querySelector(':scope > .card-heading,:scope > summary');
         if(!heading){heading=document.createElement('div');heading.className='card-heading';const title=document.createElement('h3');title.textContent=block.name;heading.append(title);surface.prepend(heading);}
         heading.classList.add('workspace-block-heading');block.heading=heading;
         let body=surface.querySelector(':scope > .workspace-block-body');
-        if(!body){body=document.createElement('div');body.className='workspace-block-body';for(const child of [...surface.childNodes])if(child!==heading)body.append(child);surface.append(body);}
+        if(!body){
+          // A module that redrew its card (innerHTML) put its content back outside the body. Moving it blurs a focused
+          // control and resets inner scroll: both are put back.
+          const focused=surface.contains(document.activeElement)?document.activeElement:null;
+          const scrolled=redraw?[...surface.querySelectorAll('*')].filter(node=>node.scrollTop>0).map(node=>[node,node.scrollTop]):[];
+          body=document.createElement('div');body.className='workspace-block-body';for(const child of [...surface.childNodes])if(child!==heading)body.append(child);surface.append(body);
+          for(const [node,top] of scrolled)node.scrollTop=top;
+          if(focused?.isConnected&&document.activeElement!==focused)focused.focus({preventScroll:true});
+        }
         body.id ||= 'workspace-block-'+(++blockSequence);block.body=body;
         let trigger=heading.querySelector('.workspace-block-toggle');
         if(!trigger){
@@ -108,8 +116,8 @@
       }
     }
     function transition(block,change,scale=false){
-      window.PrototypeControls?.beforeResize?.(host);
-      const motion=window.PrototypeMotion,enabled=motion?.enabled(),targets=scale?[block.node]:blocks.map(item=>item.node);
+      window.CrmNextControls?.beforeResize?.(host);
+      const motion=window.CrmNextMotion,enabled=motion?.enabled(),targets=scale?[block.node]:blocks.map(item=>item.node);
       const before=enabled?targets.map(node=>[node,node.getBoundingClientRect()]):[];
       animations.forEach(animation=>animation.cancel());animations.clear();change();paint();
       // Read both layouts as batches. Only a deliberate section action scales a card;
@@ -265,7 +273,7 @@
       if(!nextWidth){cancel();previous=null;width=0;return;}
       const resized=width!=null&&nextWidth!==width;
       if(!resized&&nextHeight===height&&!dirty)return;
-      if(resized)window.PrototypeControls?.beforeResize?.(host);
+      if(resized)window.CrmNextControls?.beforeResize?.(host);
       const nextMode=getComputedStyle(grid).getPropertyValue('--record-columns').trim();
       if(nextMode!==mode||dirty)fillRows(nextMode);
       sections.sync(nextMode);
@@ -273,7 +281,7 @@
       // Offset geometry ignores outer pane transforms and scrolling. Inner positions
       // are local to their moving card, so parent and child motion never doubles up.
       const next=snapshot(),moves=[];
-      if(previous&&resized&&!sections.animating()&&window.PrototypeMotion?.enabled()){
+      if(previous&&resized&&!sections.animating()&&window.CrmNextMotion?.enabled()){
         const rearranged=nextMode!==mode||next.topology!==previous.topology;
         const textWrapped=items.some(({node})=>{const old=previous.rects.get(node),rect=next.rects.get(node);return old?.height&&rect?.height&&Math.abs(old.height-rect.height)>=10;});
         next.rects.forEach((rect,node)=>{
@@ -287,7 +295,7 @@
       }else cancel();
       // Complete every geometry/pose read before starting any animation writes.
       for(const {node,x,y} of moves){
-          const animation=window.PrototypeMotion.animate(node,[{transform:`translate(${x}px,${y}px)`},{transform:'none'}],{duration:180});
+          const animation=window.CrmNextMotion.animate(node,[{transform:`translate(${x}px,${y}px)`},{transform:'none'}],{duration:180});
           if(animation){running.set(node,animation);animation.finished?.catch(()=>{}).finally(()=>{if(running.get(node)===animation)running.delete(node);});}
       }
       previous=next;width=nextWidth;height=nextHeight;mode=nextMode;
@@ -306,5 +314,5 @@
     if(active&&active!==document.body&&active.isConnected&&document.activeElement!==active&&host.contains(active))active.focus({preventScroll:true});
     cleanup=()=>{observer.disconnect();mutations.disconnect();sections.destroy();if(frame!=null)cancelAnimationFrame(frame);cancel();};
   }
-  window.TriplanResponsiveWorkspace={attach,detach,forget:recordKey=>recordStates.delete(userScope()+':'+recordKey)};
+  window.CrmNextResponsiveWorkspace={attach,detach,forget:recordKey=>recordStates.delete(userScope()+':'+recordKey)};
 })();

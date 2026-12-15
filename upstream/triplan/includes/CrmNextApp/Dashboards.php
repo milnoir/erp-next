@@ -69,6 +69,8 @@ final class Dashboards
             ],
             'marketing'=>[
                 ['mkt_overview','Performance','performance',12,9,['range']],
+                // #1238: each campaign's cost per lead, arrival and requested destinations (renderer in ad-costs-campaigns.js).
+                ['mkt_campaigns','Campagnes','campaigns',12,10,['range']],
                 ['leads_trend','Leads reçus vs départ','chart',8,9,$trend],
                 ['mkt_comparison','Comparaison N-1','chart',4,9,['period','axis','month','quarter','metric','type']],
                 ['mkt_upcoming_fill','Remplissage des éditions à venir','upcoming',12,10,$upcoming],
@@ -107,7 +109,10 @@ final class Dashboards
                 $choices['metric'] = ['received'=>'Leads reçus','departure'=>'Leads au départ','cpl'=>'Coût par lead','fill_rate'=>'Taux de remplissage','fill_lead_score'=>'Score de remplissage','cost_per_filled_place'=>'Coût / place remplie'];
                 $defaults['metric'] = 'received';
             }
-            $result[] = compact('id','title','kind','cols','rows','controls','defaults') + ['options'=>$choices];
+            $definition = compact('id','title','kind','cols','rows','controls','defaults') + ['options'=>$choices];
+            // « Détails » of the classic Performance block: the costs page (#651), shown to those who may open it.
+            if (in_array($id, ['ov_acquisition','mkt_overview','mkt_campaigns'], true)) $definition['link'] = ['page'=>'dashboard-marketing-costs','label'=>'Détails','title'=>'Détails des coûts publicitaires'];
+            $result[] = $definition;
         }
         return $result;
     }
@@ -158,7 +163,7 @@ final class Dashboards
     {
         $result = [];
         $start = $f['start']??null; $end = $f['end']??null; $audience = $f['audience']??'all';
-        if ($definition['kind']==='performance' || $page==='sales' || $id==='ov_evaluation_rate') {
+        if (in_array($definition['kind'],['performance','campaigns'],true) || $page==='sales' || $id==='ov_evaluation_rate') {
             // Match ordinary analytics actions: legacy commercial/admin access or an
             // explicit configured grant, without relying on an unrelated request action.
             if (!array_intersect((array) wp_get_current_user()->roles,['administrator','commercial']) && !CrmAccess::explicitlyAllows(CrmNextDashboards::permission($page))) throw new \DomainException('Accès aux indicateurs commerciaux refusé.',403);
@@ -180,6 +185,10 @@ final class Dashboards
                 if (!empty($o['traffic']['message'])) $result['notices'][] = self::label($o['traffic']['message']);
                 if (count($o['spend_by_currency']??[])>1) $result['notices'][] = 'Cette période contient plusieurs devises. Les coûts unitaires ne sont pas calculés ensemble.';
             }
+        } elseif ($definition['kind']==='campaigns') {
+            // The cost per lead's campaign rows as « Coûts & publicités » shows them; nothing is recomputed.
+            $costs = AdSpendStore::getCpl($start,$end);
+            $result['rows'] = array_values($costs['campaigns']??[]); $result['currency'] = $costs['currency']??'MAD';
         } elseif ($definition['kind']==='upcoming') {
             // #1100: `rows` is the short list, `more` the « Voir plus » rows; titles are plain text from the store.
             $raw = Leads::getUpcomingEditionFillRates(10, ['start'=>$start ?: null,'end'=>$end ?: null,'destinations'=>$f['destinations']]);

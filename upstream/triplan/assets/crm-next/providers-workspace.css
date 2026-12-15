@@ -1,8 +1,8 @@
 /* Provider record (#645). Reads reuse the destination record classes from destinations-workspace.css. */
 .provider-workspace { min-width:0; }
 .provider-workspace .destination-identity { margin-bottom:var(--space-3,12px); }
-.provider-workspace :is([data-provider-block="pricing"],[data-provider-block="contacts"]) { --block-span:all; }
-#record-pane[data-workspace-mode="wide"] .provider-details > :is([data-provider-section="pricing"],[data-provider-section="contacts"]) { grid-column:1/-1; }
+.provider-workspace :is([data-provider-block="pricing"],[data-provider-block="rooms"],[data-provider-block="contacts"]) { --block-span:all; }
+#record-pane[data-workspace-mode="wide"] .provider-details > :is([data-provider-section="pricing"],[data-provider-section="rooms"],[data-provider-section="contacts"]) { grid-column:1/-1; }
 .provider-subtitle { margin:16px 0 8px; font-size:13px; }
 .provider-product-groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px 20px; margin-top:12px; }
 .provider-product-groups h4 { display:flex; align-items:center; gap:6px; margin:0 0 6px; font-size:13px; }

@@ -20,7 +20,7 @@
   }
   handle.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;event.preventDefault();handle.setPointerCapture(event.pointerId);handle.focus();
-    window.PrototypeMotion?.stop();
+    window.CrmNextMotion?.stop();
     const start=event.clientX, original=pane.clientWidth;document.body.classList.add('resizing-panes');
     const move=event=>{width=Math.max(300,Math.min(original+(event.clientX-start)*(swapped?-1:1),maximumWidth()));apply();};
     const end=()=>{handle.removeEventListener('pointermove',move);document.body.classList.remove('resizing-panes');persist();};
@@ -54,8 +54,8 @@
     setPage(page);
     app?.removeAttribute('data-layout-pending');
   }
-  window.PrototypeLayout={workspaceState(fullscreen,hasTabs,recordFullscreen=false){returnTabs.hidden=!fullscreen||!hasTabs;returnCollection.hidden=!recordFullscreen||fullscreen||!hasTabs;},page:()=>activePage,onResize:fn=>{callbacks.add(fn);return()=>callbacks.delete(fn);},setPage,prepare,refresh(){apply();notify();},
-    swap(){const change=()=>{swapped=!swapped;apply();persist();};window.PrototypeMotion?window.PrototypeMotion.layout([pane,document.querySelector('#workspace')],change):change();}
+  window.CrmNextLayout={workspaceState(fullscreen,hasTabs,recordFullscreen=false){returnTabs.hidden=!fullscreen||!hasTabs;returnCollection.hidden=!recordFullscreen||fullscreen||!hasTabs;},page:()=>activePage,onResize:fn=>{callbacks.add(fn);return()=>callbacks.delete(fn);},setPage,prepare,refresh(){apply();notify();},
+    swap(){const change=()=>{swapped=!swapped;apply();persist();};window.CrmNextMotion?window.CrmNextMotion.layout([pane,document.querySelector('#workspace')],change):change();}
   };
   // Each page's mount prepares its own pane (prepare()); until then the shell keeps its saved geometry.
   apply();

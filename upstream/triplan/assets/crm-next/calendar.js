@@ -19,7 +19,7 @@
     });
     root.querySelectorAll('.monthselect').forEach(node=>node.setAttribute('aria-label',t('Mois')));
     root.querySelectorAll('.yearselect').forEach(node=>node.setAttribute('aria-label',t('Année')));
-    window.PrototypeControls?.enhance(root);
+    window.CrmNextControls?.enhance(root);
   }
   $.fn.daterangepicker=function(options,...args){
     const result=original.call(this,typeof options==='object'?{showDropdowns:true,...options}:options,...args);
@@ -42,5 +42,5 @@
       decorate(picker);
     });return result;
   };
-  window.PrototypeCalendar={decorate};
+  window.CrmNextCalendarPicker={decorate};
 })();

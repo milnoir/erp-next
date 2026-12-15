@@ -38,7 +38,7 @@ test('workspace edits save real drafts, survive tabs, validate contacts and reta
     updateLead:jest.fn(async (_record,patch)=>{lead={...lead,...patch};return clone(lead);}),
     updateContact:jest.fn(async (_record,patch)=>{contact={...contact,...patch,name:[patch.firstName||contact.firstName,contact.lastName].join(' ')};return clone(contact);})
   };
-  window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,baseUrl:'http://localhost/CRM/',route:{page:'leads',pipeline:'group',query:{lead_id:41},title:'Leads'},navigation:{desktop:[]}};
+  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n',user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,baseUrl:'http://localhost/CRM/',route:{page:'leads',pipeline:'group',query:{lead_id:41},title:'Leads'},navigation:{desktop:[]}};
   window.TriplanNextData=api;
   window.PrototypeLeadDetails={tone:()=>'',gender:()=>''};
   window.PrototypeControls={release:()=>{},enhance:()=>{},updateLookup:(input,{items,value})=>{
@@ -60,9 +60,10 @@ test('workspace edits save real drafts, survive tabs, validate contacts and reta
   let resolveComment;
   window.fetch=jest.fn(async (_url,{body})=>body.get('operation')==='create'?new Promise(resolve=>{resolveComment=()=>resolve({ok:true,status:200,json:async()=>({success:true,data:{comment:{id:1,author:'Agent',html:body.get('html')},count:1}})});}):({ok:true,status:200,json:async()=>({success:true,data:{rows:[],count:0,before:0,has_more:false}})}));
   window.eval(read('vendor/contact-phone.js'));
-  window.eval(read('record-editor.js'));
+  window.eval(read('record-editor.js'));window.eval(read('record-types.js'));
   const createEditor=window.TriplanNextEditor.create;
   window.TriplanNextEditor.create=(kind,record,...args)=>{const session=createEditor(kind,record,...args);sessions.set(kind+':'+record.id,session);return session;};
+  window.eval(read('transport.js')); // after the fetch stub (#1187)
   window.eval(read('comments.js'));
   window.eval(read('format.js'));loadApp();
   const click = selector => document.querySelector(selector).click();

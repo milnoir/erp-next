@@ -11,7 +11,7 @@ const sent=call=>Object.fromEntries(call[1].body);
 
 describe('field team source',()=>{
   let api,fetchMock;
-  beforeEach(()=>{fetchMock=jest.fn();window.fetch=fetchMock;window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'normal'};window.eval(read('user-data.js'));window.eval(read('field-team-data.js'));api=window.TriplanNextFieldTeam;});
+  beforeEach(()=>{fetchMock=jest.fn();window.fetch=fetchMock;window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'normal'};window.eval(read('transport.js'));window.eval(read('user-data.js'));window.eval(read('field-team-data.js'));api=window.TriplanNextFieldTeam;});
   afterEach(()=>{for(const name of ['TriplanNextUsers','TriplanNextFieldTeam','TriplanNextConfig'])delete window[name];});
 
   test('lists the members as user records of the users module, without roles to manage',async()=>{

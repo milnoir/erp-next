@@ -1,0 +1,212 @@
+/* « WhatsApp » (#658, whatsapp-page.js): the classic journal on the shared collection table, its Excel filter, the
+   message's diagnostic, the resend of selected messages, « Mes relances », « Modèles » (the CRM template library) and
+   « Test d’envoi ». */
+#whatsapp-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
+.whatsapp-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.whatsapp-pipeline { display:flex; align-items:center; min-width:0; }
+.whatsapp-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
+/* « Filtre Excel »: a button that opens the file picker; the file input stays reachable by keyboard. */
+.whatsapp-excel-button { display:inline-flex; align-items:center; gap:6px; min-height:36px; white-space:nowrap; cursor:pointer; }
+.whatsapp-excel-button[hidden] { display:none; }
+.whatsapp-excel-button:focus-within { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.whatsapp-excel-button.is-busy { cursor:progress; opacity:.7; }
+.whatsapp-excel-button > i { color:var(--success); }
+/* « Mes relances »: its badge counts the resends still running. */
+.whatsapp-jobs-button { display:inline-flex; align-items:center; gap:6px; min-height:36px; white-space:nowrap; }
+.whatsapp-jobs-button[hidden] { display:none; }
+.whatsapp-jobs-count { min-width:18px; padding:0 5px; border-radius:999px; background:var(--accent); color:var(--surface); font-size:11px; font-weight:700; line-height:18px; text-align:center; font-variant-numeric:tabular-nums; }
+.whatsapp-jobs-count[hidden] { display:none; }
+.whatsapp-selection [data-whatsapp-resend] { display:inline-flex; align-items:center; gap:6px; }
+.whatsapp-selection[aria-busy] { cursor:progress; }
+.whatsapp-excel-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.whatsapp-excel-row[hidden] { display:none; }
+.whatsapp-excel-chip { display:inline-flex; align-items:center; gap:6px; max-width:100%; min-height:32px; padding:0 4px 0 10px; border:1px solid var(--border); border-radius:999px; background:var(--surface); font-size:12px; font-weight:600; }
+.whatsapp-excel-chip > i { color:var(--success); }
+.whatsapp-excel-chip > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.whatsapp-excel-chip .icon-button { width:28px; height:28px; }
+.whatsapp-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
+.whatsapp-load-error > span { flex:1; }
+.whatsapp-view { display:flex; flex:1; flex-direction:column; min-height:0; }
+.whatsapp-view[hidden] { display:none; }
+.whatsapp-data-block { position:relative; min-height:0; }
+/* Status and evaluation: the classic tones, in the table and in the filter sheet. */
+.whatsapp-status { display:inline-flex; align-items:center; gap:6px; min-height:22px; padding:0 8px; border-radius:999px; background:var(--field); color:var(--muted); font-size:12px; font-weight:600; white-space:nowrap; }
+.whatsapp-status.is-success, .status-cell.whatsapp-tone.is-success { background:color-mix(in srgb,var(--success) 12%,transparent); color:var(--success); }
+.whatsapp-status.is-info, .status-cell.whatsapp-tone.is-info { background:var(--accent-soft); color:var(--accent-ink); }
+.whatsapp-status.is-warning, .status-cell.whatsapp-tone.is-warning { background:var(--warning-surface); color:var(--text); box-shadow:inset 0 0 0 1px var(--warning-border); }
+.whatsapp-status.is-danger, .status-cell.whatsapp-tone.is-danger { background:var(--danger-surface); color:var(--danger); }
+td.whatsapp-wrap-cell { white-space:normal; overflow-wrap:anywhere; }
+.whatsapp-lead { display:inline-flex; align-items:baseline; gap:6px; min-width:0; color:var(--text); text-decoration:none; }
+a.whatsapp-lead:hover span, a.whatsapp-lead:focus-visible span { text-decoration:underline; }
+.whatsapp-lead strong { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.whatsapp-lead span { overflow-wrap:anywhere; }
+.whatsapp-entity { display:inline-block; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:middle; }
+.whatsapp-number, td.whatsapp-number-cell { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.whatsapp-error { color:var(--danger); }
+.table-region th.whatsapp-actions-cell, .table-region td.whatsapp-actions-cell { width:72px; min-width:72px; text-align:center; }
+/* Narrow panes: one card per message, its detail in reach. */
+.whatsapp-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
+.whatsapp-list::-webkit-scrollbar { display:none; }
+.whatsapp-list-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px; border-bottom:1px solid var(--border); cursor:pointer; }
+.whatsapp-list-row:last-child { border-bottom:0; }
+.whatsapp-list-select { display:flex; align-items:center; justify-content:center; min-width:24px; min-height:24px; cursor:pointer; }
+.whatsapp-list-main { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; font-size:12px; }
+.whatsapp-list-main > .whatsapp-lead { font-size:13px; }
+.whatsapp-list-meta { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--muted); overflow-wrap:anywhere; }
+.whatsapp-list-meta.whatsapp-error { color:var(--danger); }
+/* The message's diagnostic (dialog). */
+#modal.whatsapp-detail-dialog { width:min(720px,calc(100vw - 24px)); }
+.whatsapp-detail { display:flex; flex-direction:column; gap:16px; }
+.whatsapp-detail-error { display:flex; align-items:flex-start; gap:8px; margin:0; padding:10px 12px; border-radius:var(--radius); background:var(--danger-surface); color:var(--danger); overflow-wrap:anywhere; }
+.whatsapp-detail-error i { margin-top:2px; }
+.whatsapp-detail-facts { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px 16px; margin:0; }
+.whatsapp-detail-facts div { min-width:0; }
+.whatsapp-detail-facts dt { color:var(--muted); font-size:12px; }
+.whatsapp-detail-facts dd { margin:2px 0 0; overflow-wrap:anywhere; }
+.whatsapp-detail-response summary { cursor:pointer; font-size:12px; font-weight:700; color:var(--muted); }
+.whatsapp-detail-response pre { max-height:240px; margin:8px 0 0; padding:10px; overflow:auto; border-radius:var(--radius); background:var(--field); font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.whatsapp-detail-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+.whatsapp-detail-actions .button { display:inline-flex; align-items:center; gap:6px; text-decoration:none; }
+/* The resend confirmation: who receives the message, and why the others are left out. */
+#modal.whatsapp-resend-dialog, #modal.whatsapp-jobs-dialog { width:min(640px,calc(100vw - 24px)); }
+.whatsapp-resend { display:flex; flex-direction:column; gap:12px; }
+.whatsapp-resend > p { margin:0; }
+.whatsapp-resend-list, .whatsapp-resend-excluded ul, .whatsapp-job ul { display:flex; flex-direction:column; gap:6px; max-height:280px; margin:0; padding:0; overflow:auto; list-style:none; }
+.whatsapp-resend-list li { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:8px 10px; border-radius:var(--radius); background:var(--field); overflow-wrap:anywhere; }
+.whatsapp-resend-list li > span:last-child:not(.whatsapp-number) { flex-basis:100%; color:var(--muted); font-size:12px; }
+.whatsapp-resend-excluded summary, .whatsapp-job summary { cursor:pointer; font-size:12px; font-weight:700; color:var(--muted); }
+.whatsapp-resend-excluded ul { margin-top:8px; font-size:12px; color:var(--muted); }
+.whatsapp-resend-error { color:var(--danger); }
+.whatsapp-resend-error:empty { display:none; }
+/* « Mes relances »: one block per resend, its leads and their result. */
+.whatsapp-jobs { display:flex; flex-direction:column; gap:8px; }
+.whatsapp-jobs-empty { margin:0; color:var(--muted); }
+.whatsapp-job { padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius); }
+.whatsapp-job summary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; color:var(--text); }
+.whatsapp-job-counts { color:var(--muted); font-weight:600; }
+.whatsapp-job ul { margin-top:8px; font-size:12px; }
+.whatsapp-job li { display:flex; flex-wrap:wrap; gap:4px 10px; }
+.whatsapp-job li a { font-variant-numeric:tabular-nums; font-weight:700; }
+.whatsapp-job-detail { color:var(--muted); overflow-wrap:anywhere; }
+/* « Modèles »: the library (a table, cards under 768px), the usages and the template editor with its variables. */
+.whatsapp-templates { gap:var(--workspace-gap); overflow:auto; }
+.whatsapp-templates[aria-busy] { cursor:progress; }
+.whatsapp-library, .whatsapp-usages { display:flex; flex-direction:column; gap:12px; padding:16px; }
+.whatsapp-card-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.whatsapp-card-header h2 { margin:0; font-size:15px; }
+.whatsapp-card-header p { margin:4px 0 0; color:var(--muted); font-size:12px; }
+.whatsapp-card-header .button { display:inline-flex; align-items:center; gap:6px; }
+.whatsapp-count { color:var(--muted); font-weight:600; font-variant-numeric:tabular-nums; }
+.whatsapp-library-wrap { overflow-x:auto; }
+.whatsapp-library-table { width:100%; border-collapse:collapse; font-size:13px; }
+.whatsapp-library-table th { padding:8px 10px; border-bottom:1px solid var(--border); color:var(--muted); font-size:11px; font-weight:700; text-align:left; white-space:nowrap; }
+.whatsapp-library-table td { padding:10px; border-bottom:1px solid var(--border); vertical-align:top; }
+.whatsapp-library-table tr:last-child td { border-bottom:0; }
+.whatsapp-library-table td strong { display:block; overflow-wrap:anywhere; }
+.whatsapp-library-table td small { display:block; margin-top:2px; color:var(--muted); font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; overflow-wrap:anywhere; }
+.whatsapp-language { display:inline-block; padding:1px 7px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink); font-size:11px; font-weight:700; }
+.whatsapp-uses { display:flex; flex-wrap:wrap; gap:4px; }
+.whatsapp-use { display:inline-flex; align-items:center; min-height:24px; padding:0 8px; border:1px solid var(--border); border-radius:999px; color:var(--text); font-size:12px; text-decoration:none; }
+a.whatsapp-use { color:var(--accent-ink); }
+a.whatsapp-use:hover { background:var(--accent-soft); }
+.whatsapp-use.is-free { border-style:dashed; color:var(--muted); }
+.whatsapp-library-actions { width:1%; white-space:nowrap; text-align:right; }
+.whatsapp-library-actions .icon-button:disabled { opacity:.4; cursor:not-allowed; }
+.whatsapp-library-empty { padding:20px 10px; color:var(--muted); text-align:center; }
+.whatsapp-help { margin:0; color:var(--muted); font-size:12px; line-height:1.5; }
+.whatsapp-note { display:flex; gap:8px; }
+.whatsapp-note > i { margin-top:3px; }
+.whatsapp-help code { overflow-wrap:anywhere; }
+.whatsapp-usage { display:grid; gap:8px; padding-top:12px; border-top:1px solid var(--border); }
+.whatsapp-usage:first-of-type { padding-top:0; border-top:0; }
+.whatsapp-usage .whatsapp-field { max-width:520px; }
+.whatsapp-usage-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.whatsapp-check { display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; }
+.whatsapp-check input { width:16px; height:16px; margin:0; }
+.whatsapp-form-error { margin:0; color:var(--danger); font-size:12px; }
+.whatsapp-form-error:empty { display:none; }
+.whatsapp-editor-dialog { width:min(760px, calc(100vw - 24px)); }
+.whatsapp-template-editor { display:grid; gap:14px; }
+.whatsapp-template-editor .dialog-actions { margin-top:4px; }
+.whatsapp-editor-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 10px; }
+.whatsapp-field small { color:var(--muted); font-size:11px; }
+.whatsapp-field input[readonly] { background:var(--surface); color:var(--muted); }
+.whatsapp-mapping { display:grid; gap:10px; margin:0; padding:0; border:0; min-width:0; }
+.whatsapp-mapping legend { padding:0; margin-bottom:2px; font-size:13px; font-weight:700; }
+.whatsapp-mapping > .button { justify-self:start; display:inline-flex; align-items:center; gap:6px; }
+.whatsapp-mapping-rows { display:grid; gap:8px; }
+.whatsapp-mapping-rows:empty { display:none; }
+.whatsapp-mapping-row { display:grid; grid-template-columns:minmax(0,1fr) 110px minmax(0,1.4fr) auto; align-items:end; gap:8px; padding:10px; border:1px solid var(--border); border-radius:var(--radius); }
+.whatsapp-mapping-row [data-map-field] { grid-column:1 / span 2; }
+.whatsapp-mapping-row [data-map-field][hidden] { display:none; }
+.whatsapp-mapping-row > .icon-button { grid-column:4; grid-row:1; }
+/* « Test d’envoi »: the classic test card; its notice and feedback carry their tone in text and icon, not colour alone. */
+.whatsapp-test { gap:var(--workspace-gap); overflow:auto; }
+.whatsapp-test-card { display:flex; flex-direction:column; gap:14px; padding:16px; }
+.whatsapp-real-send { display:inline-flex; align-items:center; min-height:24px; padding:0 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink); font-size:11px; font-weight:700; white-space:nowrap; }
+.whatsapp-test-notice { display:flex; align-items:flex-start; gap:8px; margin:0; padding:10px 12px; border-radius:var(--radius); font-size:13px; }
+.whatsapp-test-notice > i { margin-top:3px; }
+.whatsapp-test-notice.is-ok { background:var(--accent-soft); color:var(--text); }
+.whatsapp-test-notice.is-ok > i { color:var(--success); }
+.whatsapp-test-notice.is-warning { border:1px solid var(--border); color:var(--text); }
+.whatsapp-test-notice.is-warning > i { color:var(--danger); }
+.whatsapp-test-form { display:grid; gap:14px; }
+.whatsapp-test-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 10px; align-items:start; }
+.whatsapp-test-fields > [hidden] { display:none; }
+.whatsapp-test-variables { margin:0; padding:12px; border:1px solid var(--border); border-radius:var(--radius); min-width:0; }
+.whatsapp-test-variables[hidden] { display:none; }
+.whatsapp-test-variables legend { padding:0 4px; font-size:13px; font-weight:700; }
+.whatsapp-test-values { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
+.whatsapp-test-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; }
+.whatsapp-test-actions .button { display:inline-flex; align-items:center; gap:6px; }
+.whatsapp-test-actions .button[aria-busy] { cursor:progress; }
+.whatsapp-test-feedback { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:10px 12px; border-radius:var(--radius); font-size:13px; overflow-wrap:anywhere; }
+.whatsapp-test-feedback[hidden] { display:none; }
+.whatsapp-test-feedback > span { flex:1 1 240px; }
+.whatsapp-test-feedback.is-success { background:var(--accent-soft); color:var(--text); }
+.whatsapp-test-feedback.is-danger { border:1px solid var(--danger); color:var(--danger); }
+.whatsapp-test-feedback .button { display:inline-flex; align-items:center; gap:6px; }
+.whatsapp-test-feedback .button[hidden] { display:none; }
+.whatsapp-test-links { display:flex; flex-wrap:wrap; gap:6px 16px; margin:0; padding-top:12px; border-top:1px solid var(--border); font-size:13px; }
+.whatsapp-test-links a { display:inline-flex; align-items:center; gap:6px; color:var(--accent-ink); }
+@media(min-width:768px) { .whatsapp-pipeline .crm-pipe-field { flex:0 0 auto; } }
+@media(max-width:767px) {
+  .whatsapp-list-header .pane-expand { display:none; }
+  .whatsapp-excel-button, .whatsapp-jobs-button { min-height:44px; }
+  .whatsapp-list-select { min-width:44px; min-height:44px; margin-left:-10px; }
+  .whatsapp-job summary, .whatsapp-resend-excluded summary { min-height:44px; }
+  .whatsapp-job li a { display:inline-flex; align-items:center; min-height:44px; }
+  .whatsapp-resend .dialog-actions .button { flex:1 1 0; min-height:44px; }
+  .whatsapp-excel-chip { min-height:44px; }
+  .whatsapp-excel-chip .icon-button, .whatsapp-list-row .icon-button { min-width:44px; min-height:44px; }
+  .whatsapp-list-main > a.whatsapp-lead { align-items:center; min-height:44px; }
+  .whatsapp-detail-actions .button { flex:1 1 100%; justify-content:center; min-height:44px; }
+  .whatsapp-detail-response summary { display:flex; align-items:center; min-height:44px; }
+  .whatsapp-detail-facts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 12px; }
+  .whatsapp-library, .whatsapp-usages { padding:14px 12px; }
+  .whatsapp-card-header .button, .whatsapp-usage-actions .button, .whatsapp-mapping > .button, .whatsapp-template-editor .dialog-actions .button { min-height:44px; }
+  .whatsapp-card-header .button { flex:1 1 100%; justify-content:center; }
+  .whatsapp-library-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+  .whatsapp-library-table, .whatsapp-library-table tbody, .whatsapp-library-table tr, .whatsapp-library-table td { display:block; }
+  .whatsapp-library-table tr { position:relative; padding:10px 96px 10px 0; border-bottom:1px solid var(--border); }
+  .whatsapp-library-table tr:last-child { border-bottom:0; }
+  .whatsapp-library-table td { padding:3px 0; border:0; }
+  .whatsapp-library-actions { position:absolute; top:6px; right:0; width:auto; }
+  .whatsapp-library-actions .icon-button { min-width:44px; min-height:44px; }
+  .whatsapp-library-empty { padding:16px 0; }
+  .whatsapp-use { min-height:44px; padding:0 12px; }
+  .whatsapp-check { min-height:44px; }
+  .whatsapp-check input { width:20px; height:20px; }
+  .whatsapp-usage .field select, .whatsapp-template-editor .field input, .whatsapp-template-editor .field select { min-height:44px; }
+  .whatsapp-editor-fields { grid-template-columns:minmax(0,1fr); }
+  .whatsapp-mapping-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
+  .whatsapp-mapping-row > label:nth-child(3), .whatsapp-mapping-row [data-map-field] { grid-column:1 / span 2; }
+  .whatsapp-mapping-row > .icon-button { grid-column:3; min-width:44px; min-height:44px; }
+  .whatsapp-template-editor .dialog-actions .button { flex:1 1 0; }
+  .whatsapp-test-card { padding:14px 12px; }
+  .whatsapp-test-fields { grid-template-columns:minmax(0,1fr); }
+  .whatsapp-test-form .field input, .whatsapp-test-form .field select { min-height:44px; }
+  .whatsapp-test-actions .button, .whatsapp-test-feedback .button { flex:1 1 100%; justify-content:center; min-height:44px; }
+  .whatsapp-test-links a { min-height:44px; }
+}
+@container list-pane (max-width:619px) { .whatsapp-list-header .pane-expand span { display:none; } .whatsapp-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:130px; } }

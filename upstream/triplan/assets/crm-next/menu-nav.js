@@ -76,7 +76,7 @@
     const children=item.children||[],current=options.current();
     const entries=children.map((child,index)=>({action:String(index),label:child.title,iconClass:child.icon||'fa-solid fa-circle',href:link(child),submenu:child.type==='submenu',current:!!current&&keys(child).includes(current)}));
     if(trail.length)entries.unshift({action:'back',label:t('Retour'),iconClass:'fa-solid fa-arrow-left'});
-    window.PrototypeRecords.openMenu(trigger,entries,action=>{
+    window.CrmNextRecords.openMenu(trigger,entries,action=>{
       if(action==='back'){open(trigger,trail.at(-1),trail.slice(0,-1));return;}
       const child=children[Number(action)];if(!child)return;
       if(child.type==='submenu')open(trigger,child,[...trail,item]);else options.run(child,trigger);
@@ -99,5 +99,5 @@
     header(navigation.header||[]);dock(navigation.mobile||[]);sync();
   }
 
-  window.TriplanNextMenuNav={compact,isCreate,mobile,actionAttributes,mount,sync};
+  window.CrmNextMenuNav={compact,isCreate,mobile,actionAttributes,mount,sync};
 })();

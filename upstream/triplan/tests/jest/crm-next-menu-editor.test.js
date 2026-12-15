@@ -84,6 +84,7 @@ describe('live menu editor',()=>{
       if(action==='crm_menus_save'){const menu=JSON.parse(body.get('menu'));library.menus=library.menus.map(row=>row.id===menu.id?{...row,...menu}:row);library.revision++;return respond({...library,saved_id:menu.id});}
       return respond({message:'?'},400);});
     confirm=jest.fn(async()=>true);notice=jest.fn();
+    window.eval(read('transport.js')); // captures the fetch stub above (#1187)
     window.eval(read('menu-editor.js'));editor=window.TriplanNextMenuEditor.mount(host,{notice,confirm});await editor.ready;await settle();
   });
   afterEach(()=>{editor.destroy();document.querySelectorAll('dialog').forEach(node=>node.remove());});

@@ -15,11 +15,12 @@
   const badgeText=count=>count>99?'99+':String(count);
 
   let options=null;
-  async function post(action,fields,signal){
-    const response=await fetch(options.ajaxUrl,{method:'POST',credentials:'same-origin',signal,body:new URLSearchParams({action,nonce:options.nonce,...fields})});
-    let result=null;try{result=await response.json();}catch{}
-    if(!response.ok||result?.success!==true)throw new Error(result?.data?.message||t('Impossible de charger les tâches. Réessayez.'));
-    return result.data;
+  // Through the shared transport (#1187): the server's message, else the panel's. A retry left without an answer is
+  // uncertain, as when it times out.
+  function post(action,fields,signal){
+    const failed=t('Impossible de charger les tâches. Réessayez.');
+    const offline=action==='retry_crm_user_task'?t('Réponse incertaine : actualisez le suivi avant de réessayer.'):undefined;
+    return window.CrmNextTransport.read(action,fields,signal,'POST',{nonce:options.nonce,messages:{offline,invalid:failed,denied:failed,failed}});
   }
 
   /** One anchored header panel: under its button on wide screens, a full-width sheet on phones. */

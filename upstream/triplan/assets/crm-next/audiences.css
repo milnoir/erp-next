@@ -1,0 +1,107 @@
+/* « Marketing › Audiences » (#963): the saved audiences, the criteria of the open one and its preview. Three columns
+   when the page is wide, the list beside the criteria and the preview below them when it is medium, one column when it
+   is narrow (container widths, so a narrow pane on a wide screen stacks too). Shared cards, fields, chips and buttons. */
+.audiences-page { container-type:inline-size; min-width:0; min-height:0; height:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.audiences { display:grid; grid-template-columns:minmax(220px,260px) minmax(0,1fr) minmax(280px,340px); grid-template-areas:"list editor preview"; align-items:start;
+  gap:var(--workspace-gap); width:100%; padding-bottom:16px; }
+.audience-list { grid-area:list; display:grid; gap:10px; min-width:0; padding:14px; }
+.audience-editor { grid-area:editor; display:grid; gap:12px; min-width:0; padding:16px 18px; }
+.audience-preview { grid-area:preview; display:grid; gap:12px; min-width:0; padding:16px; position:sticky; top:0; }
+.audiences .skeleton-bar:last-child { width:60%; }
+
+.audience-list-head, .audience-preview-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+.audience-list-head h3, .audience-preview-head h3 { margin:0; font-size:14px; line-height:1.4; }
+.audience-list-head .button { min-height:36px; }
+.audience-items { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.audience-item { display:grid; gap:2px; width:100%; min-height:44px; padding:8px 10px; border:0; border-radius:var(--control-radius); background:transparent;
+  color:var(--text); font:inherit; text-align:left; cursor:pointer; transition:background-color var(--motion-fast) var(--ease); }
+.audience-item:hover { background:var(--accent-soft); }
+.audience-item[aria-current="true"] { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent-ink); }
+.audience-item-name { overflow:hidden; font-size:13px; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
+.audience-item-rules { display:-webkit-box; overflow:hidden; color:var(--muted); font-size:var(--type-meta); line-height:1.4; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+.audience-item-meta { color:var(--muted); font-size:var(--type-meta); }
+.audience-empty { margin:0; color:var(--muted); font-size:13px; line-height:1.5; }
+
+.audience-form { display:grid; gap:16px; min-width:0; }
+.audience-name input { font-size:15px; font-weight:700; }
+.audience-group { display:grid; gap:8px; min-width:0; margin:0; padding:0; border:0; }
+.audience-group legend { margin-bottom:2px; padding:0; color:var(--text); font-size:13px; font-weight:700; }
+.audience-fields { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px 12px; min-width:0; }
+.audience-fields .field { min-width:0; margin:0; }
+.audience-trip { display:flex; gap:8px; min-width:0; }
+.audience-trip > .field:first-child { flex:1 1 auto; }
+/* With its months field the last trip takes two cells, so « Dans les derniers mois » is not cut. */
+.audience-trip:has(> .audience-months:not([hidden])) { grid-column:span 2; }
+.audience-months { flex:0 0 86px; }
+.audience-hint, .audience-meta { margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.45; }
+.audience-note { display:flex; align-items:flex-start; gap:8px; margin:0; padding:8px 10px; border-radius:var(--control-radius); background:var(--warning-surface); color:var(--text); font-size:13px; line-height:1.45; }
+.audience-note i { margin-top:3px; color:var(--warning); }
+.audience-origin { display:flex; align-items:flex-start; gap:8px; margin:0; padding:8px 10px; border-radius:var(--control-radius); background:var(--accent-soft); color:var(--text); font-size:13px; line-height:1.45; }
+.audience-origin i { margin-top:3px; color:var(--accent-ink); }
+/* Type of a new audience: two radio cards. */
+.audience-types { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
+.audience-type { display:flex; align-items:flex-start; gap:10px; min-height:44px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--control-radius); cursor:pointer;
+  transition:border-color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease); }
+.audience-type:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); }
+.audience-type:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+.audience-type > input { flex:none; margin-top:3px; }
+.audience-type strong { display:block; font-size:13px; }
+.audience-type small { display:block; margin-top:2px; color:var(--muted); font-size:var(--type-meta); line-height:1.4; }
+.audience-file { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; min-width:0; }
+.audience-file .button { min-height:44px; cursor:pointer; }
+.audience-file .button:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+.audience-file [data-import-file-name] { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.audience-import { display:grid; gap:6px; padding-bottom:10px; border-bottom:1px solid var(--border); }
+.audience-import ul { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.audience-import li { display:flex; justify-content:space-between; gap:8px; color:var(--muted); font-size:var(--type-meta); font-variant-numeric:tabular-nums; }
+.audience-import .audience-meta { overflow-wrap:anywhere; }
+.audience-actions { display:grid; gap:8px; }
+.audience-buttons { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.audience-buttons .button { min-height:44px; }
+.audience-buttons-end { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto; }
+.audiences .button.is-danger { border-color:var(--danger-border); background:var(--danger-surface); color:var(--danger); }
+.audiences .button.is-danger:hover:not(:disabled) { border-color:var(--danger); }
+.audiences .button:is(:disabled,[aria-disabled="true"]) { opacity:.55; cursor:default; }
+.audience-error { display:flex; align-items:flex-start; gap:8px; margin:0; padding:10px 12px; border:1px solid var(--danger-border); border-radius:var(--control-radius);
+  background:var(--danger-surface); color:var(--danger); font-size:var(--type-ui); line-height:1.45; }
+.audience-error i { margin-top:2px; }
+
+.audience-topic { width:170px; margin:0; }
+.audience-preview-body { display:grid; gap:12px; min-width:0; transition:opacity var(--motion-fast) var(--ease); }
+.audience-preview-body.is-stale { opacity:.55; }
+.audience-total { display:flex; align-items:baseline; gap:6px; }
+.audience-total strong { font-size:26px; line-height:1.1; font-variant-numeric:tabular-nums; }
+.audience-total span { color:var(--muted); font-size:13px; }
+.audience-reach { margin:0; color:var(--text); font-size:13px; }
+.audience-channel { display:grid; gap:6px; padding-top:10px; border-top:1px solid var(--border); }
+.audience-channel h4 { display:flex; align-items:center; gap:8px; margin:0; font-size:13px; }
+.audience-channel h4 strong { margin-left:auto; font-size:15px; font-variant-numeric:tabular-nums; }
+.audience-channel ul, .audience-sample ul { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.audience-channel li { display:flex; justify-content:space-between; gap:8px; color:var(--muted); font-size:var(--type-meta); font-variant-numeric:tabular-nums; }
+.audience-sample { display:grid; gap:6px; padding-top:10px; border-top:1px solid var(--border); }
+.audience-sample h4 { margin:0; font-size:13px; }
+.audience-sample li { display:flex; align-items:center; gap:8px; min-width:0; font-size:13px; }
+.audience-sample a { overflow:hidden; color:var(--accent-ink); text-overflow:ellipsis; white-space:nowrap; }
+.audience-sample-city { overflow:hidden; color:var(--muted); font-size:var(--type-meta); text-overflow:ellipsis; white-space:nowrap; }
+.audience-sample-reach { display:flex; flex:none; gap:6px; margin-left:auto; color:var(--muted); }
+
+/* 1100px: the page at 1440px with the menu open (1160px) keeps the preview beside the criteria. */
+@container (max-width:1099px) {
+  .audiences { grid-template-columns:minmax(200px,240px) minmax(0,1fr); grid-template-areas:"list editor" "list preview"; }
+  .audience-preview { position:static; }
+}
+@container (max-width:719px) {
+  .audiences { grid-template-columns:minmax(0,1fr); grid-template-areas:"list" "editor" "preview"; }
+  .audience-fields { grid-template-columns:minmax(0,1fr); }
+  .audience-trip:has(> .audience-months:not([hidden])) { grid-column:auto; }
+  .audience-buttons .button { flex:1 1 140px; justify-content:center; }
+  .audience-buttons-end { flex:1 1 100%; }
+  .audience-topic { width:150px; }
+}
+@media (max-width:767px) {
+  /* The end of the preview stays above the mobile dock. */
+  .app .audiences-page { padding-bottom:var(--dock-space,0px); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .audience-item, .audience-preview-body, .audience-type { transition:none; }
+}

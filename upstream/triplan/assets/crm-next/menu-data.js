@@ -7,15 +7,13 @@
   const titleKey=value=>String(value??'').trim().replace(/\s+/g,' ').toLowerCase();
   const failure=(message,details={})=>Object.assign(new Error(message),details);
 
+  // Through the shared transport (#1187), with the menus' wording. A save or delete without a usable answer is
+  // uncertain; a refusal (any status) or a request never sent is not, and an abort passes through.
   async function call(action,input={},{signal}={}){
-    const config=window.TriplanNextConfig||{},url=new URL(config.ajaxUrl||'',location.href);
-    if(!config.ajaxUrl||!config.nonce||url.origin!==location.origin)throw failure(t('Session indisponible. Reconnectez-vous.'));
-    const body=new URLSearchParams({action:'crm_menus_'+action,nonce:config.nonce,...input});
-    let response,result;
-    try{response=await fetch(url.href,{method:'POST',credentials:'same-origin',cache:'no-store',body,signal});result=await response.json();}
-    catch(error){if(error.name==='AbortError')throw error;throw failure(action==='list'?t('Menus indisponibles. Réessayez.'):t('Enregistrement non confirmé. Rechargez les menus avant de recommencer.'),{uncertain:action!=='list'});}
-    if(!response.ok||result?.success!==true)throw failure(result?.data?.message||t('La demande a échoué.'),{status:response.status});
-    return result.data;
+    const write=action!=='list',session=t('Session indisponible. Reconnectez-vous.'),failed=t('La demande a échoué.');
+    const lost=write?t('Enregistrement non confirmé. Rechargez les menus avant de recommencer.'):t('Menus indisponibles. Réessayez.');
+    try{return await window.CrmNextTransport.read('crm_menus_'+action,input,signal,'POST',{messages:{session,origin:session,offline:lost,invalid:lost,denied:failed,failed}});}
+    catch(error){if(error.name!=='AbortError'&&error.status===undefined&&!error.confirmed)error.uncertain=write;throw error;}
   }
   const list=options=>call('list',{catalogue:'1'},options);
   const save=(menu,revision)=>call('save',{revision:String(revision),menu:JSON.stringify({id:menu.id||'',name:menu.name,surfaces:menu.surfaces})});

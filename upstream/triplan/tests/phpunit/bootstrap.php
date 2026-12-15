@@ -63,5 +63,8 @@ if (!defined('TIKTOK_ACCESS_TOKEN'))    define('TIKTOK_ACCESS_TOKEN', 'test_toke
 // Triplan registers its rules on the CRM Next PHP core, as triplan-crm.php does at plugin load.
 \TriplanCRM\CrmNextApp\Registrations::boot();
 
+// Tests never query the DNS: every domain receives mail except the reserved `.invalid` ones (#974).
+\TriplanCRM\Marketing\EmailDomains::useLookup(static fn(string $domain): bool => !str_ends_with($domain, '.invalid'));
+
 // Moved core classes keep the test stubs of their old namespace (#1048).
 require_once __DIR__ . '/core-namespace-stubs.php';

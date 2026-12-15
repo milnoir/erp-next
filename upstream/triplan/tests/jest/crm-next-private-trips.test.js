@@ -73,7 +73,7 @@ describe('private trip creation wizard',()=>{
     HTMLDialogElement.prototype.showModal=function(){this.open=true;};HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new Event('close'));};
     window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.PrototypeMotion={animate:jest.fn()};
     window.fetch=jest.fn(async(_url,{body})=>response(body.get('operation')==='config'?{}:body.get('operation')==='lookup'?{items:[],more:false}:{id:301,type:'edition',message:'Fiche enregistrée.'}));
-    window.eval(read('create-wizards.js'));
+    window.eval(read('transport.js'));window.eval(read('create-wizards.js'));window.eval(read('record-types.js'));
   });
   afterEach(()=>{window.CrmCreate.destroy();});
   const input=name=>document.querySelector('.next-create-body [name="'+name+'"]');

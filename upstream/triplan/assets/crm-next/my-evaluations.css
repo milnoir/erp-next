@@ -1,0 +1,37 @@
+/* « Mes évaluations » (#649): the list (my-evaluations-page.js, on the shared collection table) and the read-only record
+   (my-evaluations.js). Scores, answers and the identity card come from evaluations.css. */
+#my-evaluations-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
+.my-evaluations-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.my-evaluations-data-block { position:relative; min-height:0; }
+.my-evaluations-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
+.my-evaluations-load-error > span { flex:1; }
+/* The open marker only takes room once the record's tab is open. */
+.my-evaluation-open-marker { display:none; color:var(--accent-ink); font-size:11px; margin-left:6px; }
+.is-open > .my-evaluation-open-marker { display:inline; }
+td.my-evaluations-wrap-cell { white-space:normal; }
+td.my-evaluations-wrap-cell .table-contact-link { white-space:normal; text-align:left; }
+.my-evaluations-text { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:220px; }
+/* Narrow panes: one card per evaluation with its global score. */
+.my-evaluations-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
+.my-evaluations-list::-webkit-scrollbar { display:none; }
+.my-evaluations-list-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px; border-bottom:1px solid var(--border); }
+.my-evaluations-list-row:last-child { border-bottom:0; }
+.my-evaluations-list-row:hover { background:var(--field); }
+.my-evaluations-list-row.is-open { background:var(--accent-soft); }
+.my-evaluations-list-row.is-selected { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent-ink); }
+.my-evaluations-list-main { display:flex; flex-direction:column; gap:6px; min-width:0; font-size:12px; }
+.my-evaluations-list-main > strong { font-size:13px; overflow-wrap:anywhere; }
+.my-evaluations-list-main .table-contact-link { font-weight:600; text-align:left; }
+.my-evaluations-list-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--muted); }
+@media(max-width:767px) {
+  .my-evaluations-list-header .pane-expand { display:none; }
+  .my-evaluations-list-row .table-contact-link { min-height:44px; display:inline-flex; align-items:center; }
+}
+@container list-pane (max-width:619px) { .my-evaluations-list-header .pane-expand span { display:none; } }
+
+/* Record: a score line reads « label … 8/10 »; an allowed skip shows its reason under « Non applicable ». */
+.my-evaluation-score-row { display:flex; align-items:center; gap:12px; justify-content:space-between; min-height:30px; }
+.my-evaluation-score-row > span { font-size:12px; line-height:1.45; }
+.my-evaluation-score-row strong { text-align:right; }
+.my-evaluation-na { display:block; margin-top:2px; font-size:11px; font-weight:400; color:var(--muted); }
+.evaluation-score[data-tone="neutral"] .my-evaluation-score-row strong { font-size:13px; color:var(--muted); }

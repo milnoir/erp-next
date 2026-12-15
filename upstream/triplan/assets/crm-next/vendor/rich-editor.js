@@ -15,17 +15,12 @@
   function locked(surface, input) {
     return surface.getAttribute('contenteditable') === 'false' || Boolean(surface.disabled || surface.readOnly || input?.disabled || input?.readOnly || surface.closest('fieldset[disabled], [inert]'));
   }
-  async function request(action, values = {}, file) {
-    const body = new FormData(); body.append('action', action); body.append('nonce', config().nonce || '');
+  // Through the shared transport (#1187), as multipart with the editor's nonce, 60 s at most.
+  function request(action, values = {}, file) {
+    const body = new FormData(), failed = t('Opération impossible. Réessayez.');
     Object.entries(values).forEach(([key, value]) => body.append(key, String(value)));
     if (file) body.append('image', file, file.name);
-    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 60000);
-    try {
-      const response = await fetch(config().ajaxUrl, {method:'POST', credentials:'same-origin', body, signal:controller.signal});
-      const result = await response.json();
-      if (!response.ok || !result.success) throw new Error(result.data?.message || t('Opération impossible. Réessayez.'));
-      return result.data;
-    } finally { clearTimeout(timer); }
+    return window.CrmNextTransport.read(action, body, undefined, 'POST', {nonce: config().nonce, timeout: 60000, messages: {denied: failed, failed}});
   }
   function members() {
     if (!memberPromise || Date.now() - membersAt > 300000) {

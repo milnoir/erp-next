@@ -1,0 +1,75 @@
+/* « Google Analytics 4 » and « Chargeur de campagnes Meta » (#666 part 2, ga4-loader-page.js, meta-loader-page.js): full
+   width, one card per step of the classic pages. Fields sit two per row when the page is wide and stack when it is
+   narrow (container widths); the report table scrolls inside its own region. On phones the page runs under the
+   floating dock (--dock-space, styles.css). */
+.al-page { container:loaders / inline-size; display:flex; flex-direction:column; gap:var(--workspace-gap); height:100%; min-width:0; min-height:0; overflow:auto;
+  overscroll-behavior:contain; scrollbar-width:thin; padding-bottom:var(--dock-space,0px); }
+.al-page > * { flex:none; }
+.al-head h1 { margin:2px 0 0; font-size:18px; line-height:1.3; }
+.al-head p { margin:4px 0 0; max-width:80ch; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.al-head .al-eyebrow { display:flex; align-items:center; gap:7px; margin:0; color:var(--accent-ink); font-size:var(--type-meta); font-weight:700; }
+.al-loading { padding:40px 20px; color:var(--muted); text-align:center; }
+.al-error > i { color:var(--warning); font-size:20px; }
+.al-page :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+
+.al-notice { margin:0; padding:10px 14px; border-radius:var(--radius); background:var(--accent-soft); color:var(--text); font-size:13px; line-height:1.5; }
+.al-notice.is-error { background:var(--danger-surface); box-shadow:inset 0 0 0 1px var(--danger-border); }
+.al-notice[hidden] { display:none; }
+
+.al-card { display:flex; flex-direction:column; gap:14px; min-width:0; }
+.al-card-head h2 { margin:0; font-size:15px; line-height:1.3; }
+.al-card-head p { margin:3px 0 0; max-width:90ch; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.al-form { display:flex; flex-direction:column; gap:14px; min-width:0; }
+.al-grid { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px 16px; }
+@container loaders (min-width:640px) { .al-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); } .al-grid > .al-wide { grid-column:1 / -1; } }
+@container loaders (min-width:1000px) { .al-grid.al-dates { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+.al-grid .field { min-width:0; }
+.al-grid .field textarea { resize:vertical; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; }
+.al-grid .field-hint { margin:0; line-height:1.5; }
+.al-check { display:flex; align-items:center; gap:10px; min-height:36px; color:var(--text); font-size:13px; cursor:pointer; }
+.al-check input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent-ink); }
+.al-check:has(input:disabled) { cursor:not-allowed; color:var(--muted); }
+.al-note { margin:0; max-width:90ch; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.al-note strong { color:var(--text); }
+.al-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.al-actions .al-inline { flex:0 1 260px; }
+.al-preview-bar { align-items:flex-end; }
+.al-link { display:inline-flex; align-items:center; gap:7px; min-height:36px; margin-left:auto; color:var(--accent-ink); font-size:13px; font-weight:600; text-decoration:none; }
+.al-link:hover { text-decoration:underline; }
+
+.al-progress { display:flex; flex-direction:column; gap:8px; }
+.al-progress p, .al-meta { margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.al-progress > p:first-child { color:var(--text); font-size:13px; }
+.al-meta:empty { display:none; }
+.al-progress progress { width:100%; height:8px; border:0; border-radius:999px; background:var(--field); overflow:hidden; accent-color:var(--accent-ink); }
+.al-progress progress::-webkit-progress-bar { background:var(--field); border-radius:999px; }
+.al-progress progress::-webkit-progress-value { background:var(--accent-ink); border-radius:999px; transition:width var(--motion-fast) var(--ease); }
+.al-progress progress::-moz-progress-bar { background:var(--accent-ink); border-radius:999px; }
+.al-progress progress[hidden], .al-progress label[hidden] { display:none; }
+.al-metrics { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; margin:0; }
+@container loaders (min-width:640px) { .al-metrics { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+.al-metrics > div { min-width:0; padding:10px 12px; border-radius:var(--radius); background:var(--field); }
+.al-metrics dt { color:var(--muted); font-size:var(--type-meta); line-height:1.4; }
+.al-metrics dd { margin:2px 0 0; color:var(--text); font-size:18px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.3; }
+
+.al-table { max-height:min(60vh, 560px); overflow:auto; border:1px solid var(--border); border-radius:var(--radius); scrollbar-width:thin; }
+.al-table[hidden] { display:none; }
+.al-table table { width:100%; border-collapse:collapse; font-size:13px; }
+.al-table th { position:sticky; top:0; z-index:1; padding:8px 12px; background:var(--surface); color:var(--muted); font-size:var(--type-meta); font-weight:600; text-align:left; white-space:nowrap;
+  box-shadow:inset 0 -1px 0 var(--border); }
+.al-table td { padding:7px 12px; border-top:1px solid var(--border); color:var(--text); white-space:nowrap; }
+.al-table tr:first-child td { border-top:0; }
+.al-table .is-number { text-align:right; font-variant-numeric:tabular-nums; }
+.al-pager { justify-content:flex-end; }
+
+@container loaders (max-width:639px) {
+  .al-actions .button { flex:1 1 100%; justify-content:center; }
+  .al-actions .al-inline { flex:1 1 100%; }
+  .al-link { margin-left:0; }
+  .al-pager .button { flex:1 1 0; }
+}
+@media (max-width:760px) {
+  .al-check, .al-actions .button, .al-link { min-height:44px; }
+  .al-page :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { min-height:44px; font-size:16px; }
+}
+@media (prefers-reduced-motion:reduce) { .al-progress progress::-webkit-progress-value { transition:none; } }

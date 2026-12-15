@@ -53,3 +53,27 @@
   .marketing-cap-form .field { flex:1 1 140px; width:auto; }
   .marketing-cap-form .button { flex:1 1 120px; justify-content:center; }
 }
+/* WhatsApp numbers (#1242). */
+.marketing-numbers { flex-direction:column; align-items:stretch; }
+.marketing-numbers-list { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.marketing-number { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 12px; padding:10px 12px; border:1px solid var(--border); border-radius:var(--control-radius); }
+.marketing-number-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; font-size:13px; }
+.marketing-number-head strong { overflow-wrap:anywhere; }
+.marketing-number-ids { display:flex; flex-wrap:wrap; gap:4px 16px; grid-column:1; margin:0; font-size:var(--type-meta); }
+.marketing-number-ids div { display:flex; gap:4px; min-width:0; }
+.marketing-number-ids dt { color:var(--muted); }
+.marketing-number-ids dd { margin:0; color:var(--text); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.marketing-number > .button, .marketing-number > .marketing-settings-meta { grid-column:2; grid-row:1 / span 2; min-height:44px; margin:0; display:flex; align-items:center; }
+.marketing-number-form { display:grid; gap:10px; min-width:0; }
+.marketing-number-form .marketing-delivery-fields { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.marketing-number-form .marketing-settings-meta { margin:0; color:var(--muted); font-size:var(--type-meta); }
+.marketing-numbers > .marketing-settings-meta { margin:0; color:var(--muted); font-size:var(--type-meta); }
+@media (max-width:760px) {
+  .marketing-number-form .marketing-delivery-fields { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:560px) {
+  .marketing-number { grid-template-columns:minmax(0,1fr); }
+  .marketing-number > .button, .marketing-number > .marketing-settings-meta { grid-column:1; grid-row:auto; justify-content:center; min-height:0; }
+  .marketing-number > .button { min-height:44px; }
+  .marketing-number-form .button { width:100%; justify-content:center; }
+}

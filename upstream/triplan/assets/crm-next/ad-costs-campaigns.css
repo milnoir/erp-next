@@ -1,0 +1,28 @@
+/* Campaign cost-per-lead table (ad-costs-campaigns.js): « Coûts & publicités » and the Marketing dashboard's
+   « Campagnes » block, so loaded with the shell. The other ad-costs tables reuse .ad-costs-table and .ad-costs-scroll. */
+.ad-costs-table { display:grid; gap:8px; min-width:0; }
+.ad-costs-scroll { position:relative; min-width:0; overflow-x:auto; scrollbar-width:thin; border:1px solid var(--border); border-radius:var(--radius-sm,8px); }
+.ad-costs-scroll:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.ad-costs-scroll table { width:100%; border-collapse:collapse; font-size:var(--type-ui); font-variant-numeric:tabular-nums; }
+.ad-costs-scroll :is(th,td) { padding:9px 10px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }
+.ad-costs-scroll thead th { color:var(--muted); font-size:11px; font-weight:600; background:var(--surface); }
+.ad-costs-scroll tbody th { font-weight:600; }
+.ad-costs-scroll tbody tr:last-child > * { border-bottom:0; }
+.ad-costs-scroll tfoot :is(th,td) { border-top:1px solid var(--border); border-bottom:0; font-weight:700; background:var(--field); }
+.ad-costs-scroll .ad-costs-empty { color:var(--muted); text-align:center; white-space:normal; }
+.ad-costs-scroll td.ad-costs-arrival { font-variant-numeric:tabular-nums; }
+.ad-costs-split,.ad-costs-key.is-later { background:color-mix(in srgb, var(--accent) 35%, var(--surface)); }
+.ad-costs-split > span,.ad-costs-key { background:var(--accent-ink); }
+.ad-costs-split { display:inline-block; width:64px; height:8px; margin-right:6px; overflow:hidden; border-radius:3px; vertical-align:middle; }
+.ad-costs-split > span { display:block; height:100%; }
+.ad-costs-key { display:inline-block; width:10px; height:10px; margin-right:5px; border-radius:2px; vertical-align:-1px; }
+.ad-costs-legend { display:flex; flex-wrap:wrap; gap:4px 14px; margin:0; color:var(--muted); font-size:var(--type-meta); }
+.ad-costs-scroll .ad-costs-dest-toggle { min-height:30px; padding:4px 10px; font-weight:600; }
+.ad-costs-dest-toggle:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.ad-costs-dest-toggle i { font-size:10px; transition:transform 180ms cubic-bezier(.23,1,.32,1); }
+.ad-costs-dest-toggle[aria-expanded="true"] i { transform:rotate(180deg); }
+.ad-costs-scroll tr.ad-costs-destinations > td { white-space:normal; background:var(--field); }
+.ad-costs-destinations-label { display:block; margin-bottom:6px; color:var(--muted); font-size:var(--type-meta); }
+.ad-costs-destinations ul { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
+@media (prefers-reduced-motion:reduce) { .ad-costs-dest-toggle i { transition:none; } }
+.dashboard-campaigns { align-content:start; }

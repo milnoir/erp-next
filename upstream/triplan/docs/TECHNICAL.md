@@ -12,6 +12,9 @@ optional non-applicable ratings. `Support/EvaluationForms` owns definitions and
 validation; `Support/EvaluationKpi` reports columns by ID while preserving the
 legacy score mapping. See [the reporting contract](EVALUATION-KPI.md) and
 [2026-11-18 verification](releases/2026-11-18-evaluation-question-kpis.md).
+On staging, CRM Next serves the « Formulaires d’évaluation » configuration page (#650): read through
+`CrmNextEvaluationForms` (`triplan_next_evaluation_forms`), saved through the classic actions; see
+[CRM-NEXT-EVALUATION-FORMS.md](CRM-NEXT-EVALUATION-FORMS.md).
 
 Group-trip duration counts inclusive calendar days. End is edition-date midnight
 plus duration; the departure clock affects start only. The normal reconciler
@@ -30,6 +33,8 @@ saving options. `ApiKeysAdmin::handleTestPayzone()` requires `manage_options`, A
 Keys module access and its dedicated nonce. The controller is
 `assets/js/admin/payzone-connection.js`; unsaved Payzone changes must be saved first.
 See [connection-test verification](releases/2026-10-16-payzone-connection-test.md).
+`ApiKeysAdmin::apply()` holds the API Keys save (validation, then writes); the classic form and the CRM Next page on
+staging (#666, [CRM-NEXT-API-KEYS.md](CRM-NEXT-API-KEYS.md)) both call it.
 
 This is a WordPress plugin, loaded by `triplan-crm.php`; it is not a standalone
 PHP application. Composer maps `TriplanCRM\` to `includes/` and `Models\` to
@@ -46,8 +51,9 @@ Check the workflow and lockfiles when changing dependency requirements.
 | `includes/Services/` | Business logic, including field money/events and notifications |
 | `includes/Field/`, `includes/Field/Rest/` | Flag, settings, CPTs, scoped field REST API and packet builder |
 | `includes/Commerce/` | Native catalog, pricing, stock, cart and checkout |
-| `includes/Marketing/` | v2 marketing module: switch, emergency stop, send rights and weekly cap (`MarketingGate`); consent per channel and topic, suppression list, contact consent history, personal « Mes préférences » links and rules (`Consent/`); the public page is `includes/Website/Marketing/PreferencesPage.php`; see [MARKETING.md](MARKETING.md) |
-| `includes/Messaging/Email/` | Email delivery service for every `wp_mail()`: the site's server or Amazon SES (`EmailRouting`), and the SES delivery events received through SNS (`SesEventsWebhook`, table `wp_triplan_email_events` in `EmailEventStore`); see [MARKETING.md](MARKETING.md#email-delivery-service-971) |
+| `includes/Marketing/` | v2 marketing module: switch, emergency stop, send rights and weekly cap (`MarketingGate`); consent per channel and topic, suppression list, contact consent history, personal « Mes préférences » links and rules (`Consent/`); contact identity register, so an address finds its contact, with shared addresses reported (`Identity/`, #961); saved audiences (dynamic criteria or fixed lists, imported or frozen), their preview and the recipients a campaign reaches on each channel (`Audience/`, #963); whether an address's domain can receive mail (`EmailDomains`, #974); the WhatsApp Business account's templates read from Meta, kept and updated by the webhook, and created, changed or deleted from the CRM, simulated outside production (`WhatsApp/`, #966); the public page is `includes/Website/Marketing/PreferencesPage.php`; see [MARKETING.md](MARKETING.md) |
+| `includes/Messaging/Email/` | Email delivery service for every `wp_mail()`: the site's server or Amazon SES (`EmailRouting`, which also adds the one-click unsubscribe headers of marketing emails, #974), and the SES delivery events received through SNS (`SesEventsWebhook`, table `wp_triplan_email_events` in `EmailEventStore`); see [MARKETING.md](MARKETING.md#email-delivery-service-971) |
+| `includes/Messaging/Journal/` | Unified message journal (#962): every message sent or received, on every channel, with its status and events (`MessageStore`, tables `wp_triplan_messages` and `wp_triplan_message_events`), fed by the email log, SES events, the WhatsApp log, Meta's WhatsApp webhook and its Page webhook for Instagram and Messenger (`MessageJournal`, `includes/Integrations/Meta/`, #979), with a one-time takeover of the old logs (`MessageJournalBackfill`), read by the lead's and contact's « Messages » cards and a message's steps (AJAX `triplan_message_events`); see [MARKETING.md](MARKETING.md#message-journal-962) |
 | `includes/CrmNext/` | CRM Next PHP core and generic modules (`CrmNext\`), shared with ERP Next; see [crm-next-core.md](crm-next-core.md#php-core-1048) and the [protocol](crm-next-protocol.md). Checked by `node scripts/check-crm-next-php.js` |
 | `includes/CrmNextApp/` | Triplan's registrations on the CRM Next PHP core (`Registrations::boot()`, called right after the autoloader): roles, page and AJAX module map, record action kinds, record presence rules and classic presence assets, preference sections and table keys, ACF field groups, object history rules (record types, lead context, payment filter, restore policy, display) and classic history assets, rich editor image scopes and the private file directory, media library public images, task types, object catalogue, capacity workflow and job sources, menu pages and additions, role edition team colours and staff phones, staff reset email, WhatsApp phone verification and the personal calendar, and the CRM Next page and sign-in (`Shell`: staging gate, plugin folder, brand, titles, lead pipelines, finance, contact segments, field app, team.triplan.ma) |
 | `admin/` | Internal CRM presentation and entry points |
@@ -71,6 +77,8 @@ rather than assuming a fixed table count or an application-wide no-SQL rule.
   keys/session revocation with editable `team_password_reset` email content.
 
 - CRM dashboard cohorts and KPI formulas: [DASHBOARD-METRICS.md](DASHBOARD-METRICS.md).
+- Shared programme FAQ library (`/CRM/faq-library`, copies into destination `qna`):
+  [PROGRAMME-FAQ-LIBRARY.md](PROGRAMME-FAQ-LIBRARY.md).
 - Booking, lead families, capacity, payments and callbacks:
   [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md).
 - Native commerce: [native-commerce.md](native-commerce.md). Public catalog/cart need
@@ -84,9 +92,18 @@ rather than assuming a fixed table count or an application-wide no-SQL rule.
   See [the newsletter release report](releases/2026-09-28-newsletter-cold-leads.md). On staging, CRM Next
   shows the list through `CrmNextNewsletter` (`triplan_next_newsletter`); see
   [its release note](releases/2026-12-04-crm-next-newsletter.md).
+- Mobile push notifications for new leads: `includes/Notifications/` (`LeadNotifier`, `NotificationApiHandler`,
+  `NotificationMigration`); classic settings page `admin/pages/notification-settings.php`. The CRM Next page on staging
+  (#659) is described in [CRM-NEXT-PUSH-SETTINGS.md](CRM-NEXT-PUSH-SETTINGS.md).
 - Recurring work and communications: [SCHEDULED-JOBS.md](SCHEDULED-JOBS.md).
   Action Scheduler is bundled through Composer. WhatsApp already has log, lifecycle,
   reminder and webhook wiring; it is not merely a future integration.
+- Lifecycles, built-in automations and custom workflows per lead type: [LIFECYCLE-WORKFLOW-MANAGER.md](LIFECYCLE-WORKFLOW-MANAGER.md).
+  On staging, CRM Next shows the page through `CrmNextLifecycles` (`triplan_next_lifecycles`) and saves through the
+  classic `triplan_journey`; see [CRM-NEXT-LIFECYCLES.md](CRM-NEXT-LIFECYCLES.md).
+- WhatsApp Cloud API in Meta (numbers, apps, system users, webhook fields), where each key lives and how to renew a
+  token: [WHATSAPP-CLOUD-API.md](WHATSAPP-CLOUD-API.md); helpers `scripts/whatsapp-token-check.sh` (read-only) and
+  `scripts/staging-whatsapp-key.sh` (hidden prompt, until #666).
 
 ## UI source of truth
 
@@ -212,6 +229,7 @@ The SEO AJAX contract and Open Graph/X metadata renderer are unchanged.
 Folders isolation shared by DestinationEditorPage and SEO. It loads after the CRM
 head in both editors; the destination picker behavior is unchanged.
 See [picker validation and rollout](releases/2026-10-07-seo-media-library.md).
+The CRM Next page on staging (#665) is described in [CRM-NEXT-SEO.md](CRM-NEXT-SEO.md).
 
 ## Evaluation response-rate performance
 
@@ -429,7 +447,8 @@ channel, requests, paid travellers, ledger net received, cost per paid traveller
 request → paid rate and median delay to first payment (hours under 48 h, then days). `Ga4CampaignFunnel` adds the website
 steps from GA4. Campaign grouping and lead matching are shared with `getCpl()` through
 `AdSpendStore::campaignSpend()` and `campaignsForLead()`. The block lives on
-`admin/pages/dashboard-marketing-costs.php` (`campaign-returns-block.js`). Definitions:
+`admin/pages/dashboard-marketing-costs.php` (`campaign-returns-block.js`); CRM Next shows the whole page with the
+same actions ([costs page](CRM-NEXT-DASHBOARDS.md#costs-page-651), v2 staging). Definitions:
 [metric contract](DASHBOARD-METRICS.md#campaign-returns--699); tests `CampaignReturnsTest`,
 `campaign-returns-block.test.js`.
 
@@ -484,6 +503,21 @@ provides protected AJAX and a resumable Action Scheduler worker. `MetaAdsClient`
 validates Graph responses; `MetaSpendWriter` shares account/campaign/day identity
 and transactions with normal sync. Schema 1.2.0 adds nullable unique identity
 metadata, preserving old rows. See [Meta contract](META-MARKETING.md).
+`MetaAdNames` (2026-12-14, #1226) names the Meta campaign, ad set and ad ids shown in the lead
+panel's metadata (`LeadPanelData::build`); tests `MetaAdNamesTest`, `LeadPanelDataTest`.
+On staging, the GA4 loader and the Meta campaign loader open in CRM Next over their unchanged actions (#666 part 2,
+[CRM-NEXT-ANALYTICS-LOADERS.md](CRM-NEXT-ANALYTICS-LOADERS.md)); the shell gives each action's nonce on its page only.
+`LeadLastAd` (2026-12-15, #1276) builds the lead tables' « Dernière pub cliquée » cell (`last_ad` in
+`Lead::build_table_item`) from the lead's `lead_last_ad_*` fields: platform · campaign · ad. It
+names Meta ids with `MetaAdNames::names($ids, false)` (saved names and synced spend, never a Meta
+request), leaves out an ad not named yet and keeps an unnamed campaign's id; test `LeadLastAdTest`.
+Its text filter uses the generic row match. The tables' saved-column keys moved to
+`groupTripLeadsColsV6` / `teambuildingLeadsColsV4` (`migrateColumnPrefs` adds the column).
+`CampaignDestinations` (2026-12-14, #1238) reads the destination a campaign advertises from
+its name for the cost per lead's « Par campagne » table (`AdSpendStore::getCpl`), shown on the
+costs page and in the Marketing Dashboard's « Campagnes » block (partial
+`admin/views/partials/dashboard-cpl-campaigns.php`); tests `CampaignDestinationsTest`,
+`MarketingCplLeadCountTest`, Jest `marketing-costs`, `marketing-dashboard-campaigns`.
 
 ### Messaging configuration (2026-10-12)
 

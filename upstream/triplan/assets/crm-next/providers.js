@@ -1,10 +1,12 @@
 /* Provider record (#645): every field the classic Prestataires dossier stores, scoped section editing (provider-editor.js)
-   and the team comments thread. */
+   and the team comments thread. An accommodation also shows its room map (#1164, room-map.js). */
 (() => {
   'use strict';
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
-  const titles={identity:'Informations générales',applicability:'Applicabilité',pricing:'Tarifs et facturation',convention:'Convention',contacts:'Contacts liés',comments:'Commentaires de l’équipe'};
+  const titles={identity:'Informations générales',applicability:'Applicabilité',pricing:'Tarifs et facturation',rooms:'Plan des chambres',convention:'Convention',contacts:'Contacts liés',comments:'Commentaires de l’équipe'};
+  // Only an accommodation has a room map.
+  const blocks=record=>Object.keys(titles).filter(key=>key!=='rooms'||record.type==='hebergement');
   const icons={hebergement:'hotel',transport:'bus',activite:'person-running',restaurant:'utensils',guide:'person-hiking'};
   const formulas={fixed:'Prix fixe',product:'Par produit',conditional:'Conditionnel'};
   const company=[['legalName','Raison sociale'],['ice','ICE'],['rc','Registre de commerce'],['taxId','Identifiant fiscal'],['cnss','CNSS'],['bank','Banque'],['rib','RIB'],['address','Adresse']];
@@ -78,11 +80,12 @@
       case 'pricing':return pricing(record);
       case 'convention':return convention(record);
       case 'contacts':return contacts(record);
+      case 'rooms':return window.TriplanRoomMap?window.TriplanRoomMap.render(record.rooms):empty('Plan des chambres indisponible. Rechargez la page.');
       default:return '';
     }
   }
   // Record fields each editable section shows: a draft conflicts only when its own fields changed.
-  const sources={identity:['name','type','city','phone','email'],applicability:['applicability'],pricing:['pricing','company','invoice'],convention:['convention','files'],contacts:['contacts']};
+  const sources={identity:['name','type','city','phone','email'],applicability:['applicability'],pricing:['pricing','company','invoice'],rooms:['rooms'],convention:['convention','files'],contacts:['contacts']};
   const editable=(record,key)=>record.canEdit===true&&!record.readOnly&&Boolean(sources[key]);
   function card(record,key){
     // The comments module renders its own card in this block (TriplanNextComments, classic prestataire thread).
@@ -93,18 +96,19 @@
   function render(record){
     const overview='<div class="destination-stats workspace-overview" data-resize-group>'+[['Note de l’équipe',record.score.value==null?'—':number(record.score.value)+' / 10'],['Contacts',String(record.contacts.length)],['Commentaires',String(record.commentsCount)]].map(([label,value])=>'<div><span>'+label+'</span><strong'+(label==='Commentaires'?' data-provider-comment-total':'')+'>'+esc(value)+'</strong></div>').join('')+'</div>';
     const badges='<span class="badge">'+esc(record.typeLabel)+'</span>'+(record.active?'':'<span class="badge neutral">Inactif</span>');
-    return '<div class="provider-workspace" data-provider-workspace="'+Number(record.id)+'"><section class="card destination-identity"><div class="identity-top"><span class="avatar">'+icon(icons[record.type]||'handshake')+'</span><div class="identity-title"><div class="identity-name"><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2>'+badges+'</div></div><div class="identity-actions"><span class="record-id">N° '+Number(record.id)+'<button type="button" class="copy-id" data-record-copy-id="'+Number(record.id)+'" aria-label="Copier le numéro du prestataire">'+icon('copy')+'</button></span></div></div>'+overview+'</section><div class="destination-live-sections provider-details">'+Object.keys(titles).map(key=>card(record,key)).join('')+notes(record)+'</div></div>';
+    return '<div class="provider-workspace" data-provider-workspace="'+Number(record.id)+'"><section class="card destination-identity"><div class="identity-top"><span class="avatar">'+icon(icons[record.type]||'handshake')+'</span><div class="identity-title"><div class="identity-name"><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2>'+badges+'</div></div><div class="identity-actions"><span class="record-id">N° '+Number(record.id)+'<button type="button" class="copy-id" data-record-copy-id="'+Number(record.id)+'" aria-label="Copier le numéro du prestataire">'+icon('copy')+'</button></span></div></div>'+overview+'</section><div class="destination-live-sections provider-details">'+blocks(record).map(key=>card(record,key)).join('')+notes(record)+'</div></div>';
   }
   function mount(host,initial,callbacks={}){
-    let record=initial,writing=false,uncertain=false,disposed=false,comments=null;
+    let record=initial,writing=false,uncertain=false,disposed=false,comments=null,rooms=null;
     const drafts=new Map(),controller=new AbortController(),api=callbacks.data||window.TriplanNextProviders;
     const emit=()=>callbacks.onChange?.();
     const canEdit=()=>record.canEdit===true&&(callbacks.canEdit?callbacks.canEdit():!record.readOnly);
     const panel=key=>host.querySelector('[data-provider-section="'+key+'"]');
     const uploading=()=>[...drafts.values()].some(state=>state.editor?.busy?.()||[...panel(state.section)?.querySelectorAll('[data-wys-editor]')||[]].some(node=>window.TriplanRichEditor?.isUploading?.(node)));
-    const busy=()=>writing||uploading()||[...drafts.values()].some(state=>state.loading)||Boolean(comments?.busy());
+    const busy=()=>writing||uploading()||[...drafts.values()].some(state=>state.loading)||Boolean(comments?.busy())||Boolean(rooms?.busy());
     const values=state=>state.editor?.values()||{};
-    const source=(next,key)=>JSON.stringify((sources[key]||[]).map(name=>next[name]??null));
+    // The room map has its own version: a new comment on a room does not make the plan draft stale.
+    const source=(next,key)=>JSON.stringify(key==='rooms'?next.rooms?.version??null:(sources[key]||[]).map(name=>next[name]??null));
     const formId=key=>'provider-'+Number(record.id)+'-'+key;
     const changedMessage='Cette section a changé. Votre brouillon est conservé ; annulez pour consulter la nouvelle version.';
     const lostMessage=()=>callbacks.getSession?.()?.error||'Reprenez la main avant de modifier ce prestataire.';
@@ -152,8 +156,8 @@
         else{state.conflict=true;error(state,changedMessage,true);}
       }
       const template=document.createElement('template');template.innerHTML=render({...record,readOnly:!canEdit()});
-      // The comments block keeps its live thread; notes appear or go with the record.
-      for(const selector of ['.destination-identity',...Object.keys(titles).filter(key=>key!=='comments').map(key=>'[data-provider-block="'+key+'"]')]){
+      // The comments and room map blocks keep their live threads; notes and the room map appear or go with the record.
+      for(const selector of ['.destination-identity',...Object.keys(titles).filter(key=>key!=='comments'&&key!=='rooms').map(key=>'[data-provider-block="'+key+'"]')]){
         const current=host.querySelector(selector),fresh=template.content.querySelector(selector),key=current?.dataset.providerBlock;
         if(!current||!fresh||drafts.has(key))continue;
         if(current.innerHTML===fresh.innerHTML)continue;
@@ -164,12 +168,17 @@
       if(currentNotes&&!freshNotes)currentNotes.remove();
       else if(freshNotes&&!currentNotes)host.querySelector('.provider-details')?.append(freshNotes);
       else if(currentNotes&&freshNotes&&currentNotes.innerHTML!==freshNotes.innerHTML)currentNotes.replaceChildren(...freshNotes.childNodes);
+      const currentRooms=panel('rooms'),freshRooms=template.content.querySelector('[data-provider-block="rooms"]');
+      if(freshRooms&&!currentRooms){host.querySelector('[data-provider-block="pricing"]')?.after(freshRooms);attachRooms();}
+      else if(!freshRooms&&currentRooms&&!drafts.has('rooms')&&rooms?.destroy()!==false){rooms=null;currentRooms.remove();}
+      else if(!drafts.has('rooms')){roomsPen();rooms?.update(record);}
       refreshPricing(false);total();lock();
     }
     function restore(key){
       const element=panel(key);if(!element)return;window.PrototypeControls?.release(element);
       const template=document.createElement('template');template.innerHTML=card({...record,readOnly:!canEdit()},key);
       element.replaceChildren(...template.content.firstElementChild.childNodes);element.querySelector('[data-provider-edit]')?.focus({preventScroll:true});
+      if(key==='rooms')attachRooms();
     }
     function finish(state){state.editor?.destroy();drafts.delete(state.section);restore(state.section);if(state.section==='applicability'||state.section==='identity')refreshPricing(state.section==='applicability');lock();emit();}
     async function cancel(state){
@@ -205,6 +214,8 @@
     }
     function startSection(key){
       if(!sources[key]||drafts.has(key)||!editable({...record,readOnly:!canEdit()},key)||writing||uncertain)return;
+      // The plan editor replaces the read view, with the room thread open in it.
+      if(key==='rooms'&&rooms){if(rooms.busy()||rooms.hasDraft()||rooms.destroy()===false){callbacks.notify?.('Publiez ou annulez le commentaire en cours avant de modifier le plan.');return;}rooms=null;}
       const state={section:key,version:record.version,source:source(record,key),original:{},loading:true,conflict:false};drafts.set(key,state);toolbar(state);
       const element=panel(key);element.dispatchEvent(new CustomEvent('workspace-block-reveal',{bubbles:true}));element.querySelector('[data-provider-body]').innerHTML=formMarkup(key);
       try{
@@ -225,6 +236,18 @@
       try{comments=window.TriplanNextComments.mount(element,record,{kind:'provider',notify:callbacks.notify,confirm:callbacks.confirm,onChange:()=>{if(!disposed){total();emit();}}});}
       catch(failure){element.querySelector('.provider-comment-count')?.replaceChildren(document.createTextNode(failure.message));}
     }
+    // The room map block is not redrawn on a sync (its thread stays open): only its pen follows the edit rights.
+    function roomsPen(){
+      const heading=panel('rooms')?.querySelector('.card-heading'),pen=heading?.querySelector('[data-provider-edit="rooms"]'),allowed=editable({...record,readOnly:!canEdit()},'rooms');
+      if(!heading||allowed===Boolean(pen))return;
+      if(pen){pen.remove();return;}
+      const template=document.createElement('template');template.innerHTML=card({...record,readOnly:false},'rooms');heading.querySelector('h3')?.after(template.content.querySelector('[data-provider-edit]'));
+    }
+    // Room map read view: each group or room opens its description and team thread.
+    function attachRooms(){
+      const element=panel('rooms');if(!element||rooms||drafts.has('rooms')||!window.TriplanRoomMap)return;
+      rooms=window.TriplanRoomMap.view(element,record,{notify:callbacks.notify,confirm:callbacks.confirm,onChange:()=>{if(!disposed)emit();}});
+    }
     host.addEventListener('click',event=>{
       const control=event.target.closest('[data-provider-edit],[data-provider-cancel],[data-provider-retry]');if(!control||control.disabled)return;
       event.preventDefault();const key=control.closest('[data-provider-section]')?.dataset.providerSection,state=drafts.get(key);
@@ -234,10 +257,10 @@
       else void retry(state);
     },{signal:controller.signal});
     host.addEventListener('submit',event=>void save(drafts.get(event.target.closest('[data-provider-section]')?.dataset.providerSection),event),{signal:controller.signal});
-    attachComments();lock();
-    return {sync,hasDraft:()=>drafts.size>0||Boolean(comments?.hasDraft()),busy,refresh:()=>comments?.refresh()??Promise.resolve(),
-      resume(){for(const state of drafts.values())window.TriplanRichEditor?.init(panel(state.section));const thread=host.querySelector('[data-provider-comments]');if(thread)window.TriplanRichEditor?.init(thread);lock();},
-      destroy(){if(busy())return false;disposed=true;drafts.forEach(state=>state.editor?.destroy());comments?.destroy();controller.abort();return true;}};
+    attachComments();attachRooms();lock();
+    return {sync,hasDraft:()=>drafts.size>0||Boolean(comments?.hasDraft())||Boolean(rooms?.hasDraft()),busy,refresh:()=>Promise.all([comments?.refresh(),rooms?.refresh()]),
+      resume(){for(const state of drafts.values())window.TriplanRichEditor?.init(panel(state.section));host.querySelectorAll('[data-provider-comments],[data-room-comments]').forEach(thread=>window.TriplanRichEditor?.init(thread));lock();},
+      destroy(){if(busy())return false;disposed=true;drafts.forEach(state=>state.editor?.destroy());comments?.destroy();rooms?.destroy();controller.abort();return true;}};
   }
   window.PrototypeProviders={render,mount,rich,titles,sections:Object.keys(titles)};
 })();

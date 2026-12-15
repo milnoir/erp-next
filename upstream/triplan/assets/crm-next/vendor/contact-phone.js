@@ -71,5 +71,5 @@
     line(t('Autres e-mails'), emails, 'mailto:');
     line(t('Autres téléphones'), phones, 'tel:');
   }
-  window.TriplanContactPhone={render,validate,renderOthers};
+  window.CrmNextContactPhone={render,validate,renderOthers};
 })();

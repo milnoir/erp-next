@@ -63,7 +63,7 @@ test('retained contact modules preserve independent drafts through lead saves, s
   window.PrototypeMotion = {animate: () => {}, layout: (_nodes, change) => change()};
   const sessions = [], controllers = [];
   window.eval(read('vendor/contact-phone.js'));
-  window.eval(read('record-editor.js'));
+  window.eval(read('record-editor.js'));window.eval(read('record-types.js'));
   const create = window.TriplanNextEditor.create;
   window.TriplanNextEditor.create = (...args) => {const session = create(...args);sessions.push(session);return session;};
   window.eval(read('format.js'));

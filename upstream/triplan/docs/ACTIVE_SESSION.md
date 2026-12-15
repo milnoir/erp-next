@@ -1,3 +1,796 @@
+# Lead tables: « Dernière pub cliquée » column — #1276 — 2026-12-15
+
+- Issue #1276 (`v1`), asked in chat as a hotfix: `hotfix/1276-lead-table-last-ad-20261215` from `main`, then
+  the `develop` port with the CRM Next lead list. Column `last_ad` (`LeadLastAd`) next to « UTM Source » in the
+  « Voyages de groupe » and « Business » tables and the CRM Next lead list; empty without an ad click. See the
+  [release note](releases/2026-12-14-last-ad-click.md).
+
+# GA4 loader and Meta campaign loader in the new CRM (v2) — #666 part 2 — 2026-12-14
+
+- Parity epic #621, wave 1. Branch `feature/666-crm-next-analytics-loaders-20261214` from `develop`; PR to `develop`.
+- `/CRM/ga4-loader` and `/CRM/meta-campaign-loader` open in CRM Next on staging (`ga4-loader-page.js`,
+  `meta-loader-page.js`, `analytics-loaders.css`) over the classic `triplan_ga4_loader` and
+  `triplan_meta_campaign_loader` actions, unchanged. The shell gives their nonces on each page only, to the
+  administrators with the page's right (`Shell::ga4Loader()`, `Shell::metaLoader()`). No server logic changed.
+  See [CRM-NEXT-ANALYTICS-LOADERS.md](CRM-NEXT-ANALYTICS-LOADERS.md) and the
+  [release note](releases/2026-12-14-crm-next-api-keys-part2.md).
+- Staging check is read-only: never save or test the GA4 connection, start, resume or stop a load.
+
+# Cycles de vie et workflows in the new CRM (v2) — #664 part 2 — 2026-12-14
+
+- Parity epic #621. Branch `feature/664-crm-next-lifecycles-editor-20261214` from part 1; PR to `develop` only.
+  Refs #664.
+- « Workflows » now edits the custom workflows in CRM Next: settings and start conditions, a diagram (drag cards,
+  connect output points, arrow keys, zoom, « Organiser »), the steps list, the inspector and « Simuler sans exécuter »
+  through the classic `triplan_journey` `simulate`, unchanged. See [CRM-NEXT-LIFECYCLES.md](CRM-NEXT-LIFECYCLES.md#workflow-editor-part-2)
+  and the [release note](releases/2026-12-14-crm-next-lifecycles-part2.md).
+- Not ported: the staging-only diagram of the built-in handlers (`NativeWorkflowMap`); its layout stays in the draft.
+
+# Formulaires d’évaluation in the new CRM (v2) — #650 — 2026-12-14
+
+- Parity epic #621. Branch `feature/650-crm-next-evaluation-forms-20261214` from `develop`; PR to `develop` only.
+  Refs #650.
+- `/CRM/evaluation-forms` in CRM Next: the six form types as tabs (`?type=`), each with its journey (flow line,
+  notes, email and WhatsApp links, the group-trip or activity / YouVIP / team WhatsApp workflow, the shared send
+  time with its example), the form editor (texts, questions: edit, hide, require, KPI, « non concerné », team scope,
+  reorder, remove, add) and a live preview. Reads through the new staging endpoint `triplan_next_evaluation_forms`
+  (`CrmNextEvaluationForms`); saves through the four classic actions unchanged. See
+  [CRM-NEXT-EVALUATION-FORMS.md](CRM-NEXT-EVALUATION-FORMS.md) and the
+  [release note](releases/2026-12-14-crm-next-evaluation-forms.md).
+- #650 then waits for the v2 launch (#622).
+
+# CRM Next asset version computed on the server (v2) — #1271 — 2026-12-15
+
+- Branch `feature/1271-crm-next-asset-version-20261215` from `develop`; PR to `develop` only. Refs #1271.
+- `assetVersion` is no longer in `assets/crm-next/bundle-manifest.json`: `CrmNext::config()` hashes the bundle on
+  the server (same value as before for the same files), cached by a file fingerprint. The build no longer writes it
+  and `build-crm-next.py --stamp` is gone. See [crm-next-core.md](crm-next-core.md#asset-version-1271) and the
+  [release note](releases/2026-12-15-crm-next-asset-version.md).
+
+# CRM Next core: « Not yet in the core » after phase 7 (v2, ERP Next phase 7) — #1187 close — 2026-12-15
+
+- Branch `docs/1187-crm-next-not-yet-in-core-20261215` from `develop`; PR to `develop` only. Refs #1187.
+- `docs/crm-next-core.md` « Not yet in the core » lists every core file the vocabulary ratchet still counts (713 words
+  after #1187), including the files #1187 did not cover, with what each holds. Docs only.
+
+# Cycles de vie et workflows in the new CRM (v2) — #664 part 1 — 2026-12-14
+
+- Parity epic #621. Branch `feature/664-crm-next-lifecycles-20261214` from `develop`; PR to `develop` only. Refs #664.
+- `/CRM/lifecycle-workflows` in CRM Next: lead types, « Cycle de vie » (advance states and statuses), the built-in
+  automations, the list of workflows and « Journal » (runs, lead filter, stop a waiting run), with the classic draft,
+  publication and reset. Reads through the new staging endpoint `triplan_next_lifecycles` (`CrmNextLifecycles`);
+  saves, journal and stop through the classic `triplan_journey`, unchanged. See
+  [CRM-NEXT-LIFECYCLES.md](CRM-NEXT-LIFECYCLES.md) and the [release note](releases/2026-12-14-crm-next-lifecycles-part1.md).
+
+# CRM Next « Notifications push » (v2, parity) — #659 — 2026-12-14
+
+- Parity epic #621, wave 1. Branch `feature/659-crm-next-push-settings-20261214` from `develop`; PR to `develop` only.
+- Configuration → Notifications opens in CRM Next: users × lead types, the devices, the test push and the removal.
+  Read through the new staging endpoint `triplan_next_push_settings` (`CrmNextPushSettings`); saves through the
+  classic `triplan_set_user_subscriptions`, `triplan_remove_device`, `triplan_send_test_push`, unchanged, via
+  `CrmNextTransport`. FCM tokens no longer reach the page (devices by id). No feature flag gates it; only
+  administrators save. See [CRM-NEXT-PUSH-SETTINGS.md](CRM-NEXT-PUSH-SETTINGS.md) and the
+  [release note](releases/2026-12-14-crm-next-push-settings.md).
+- Staging check is read-only: never send a test push, remove a device or change subscriptions there.
+
+# Clés API & intégrations in the new CRM (v2) — #666 part 1 — 2026-12-14
+
+- Parity epic #621. Branch `feature/666-crm-next-api-keys-20261214` from `develop`; PR to `develop` only. Refs #666.
+- `/CRM/api-keys` in CRM Next: one tab per provider and « Avis Google », sources and hints as on the classic page,
+  secrets never sent to the browser, the Meta keys, sync and audiences, the Payzone test, the reviews per level.
+  `triplan_next_api_keys` `read`/`save`; the save goes through `ApiKeysAdmin::apply()`, now shared with the classic
+  form. See [CRM-NEXT-API-KEYS.md](CRM-NEXT-API-KEYS.md) and the
+  [release note](releases/2026-12-14-crm-next-api-keys-part1.md).
+- Next: part 2, the GA4 loader and the Meta campaign loader.
+
+# Instagram et Messenger dans la boîte (v2) — #979 — 2026-12-14
+
+- Marketing epic #957 (#976). Branch `feature/979-inbox-instagram-messenger-20261214` from `develop`; PR to `develop`
+  only. Refs #979.
+- The Page's Messenger messages and the Instagram account's direct messages join `/CRM/inbox` beside WhatsApp:
+  Meta's Page webhook (`MetaMessagingWebhook`, objects `page` and `instagram`), the same journal and conversations
+  (channels `instagram`, `messenger`; schema 1.3.0, after #1242's 1.2.0, adds the person's name `label` and the
+  media `url`), story replies,
+  mentions kept as a link, shared posts, echoes from Business Suite (« Hors CRM (Meta) »), read marks, withdrawn
+  messages. Replies through the Page (`SocialReplies`, `MetaMessagingClient`): a response within 24 hours, then the
+  « agent humain » tag up to 7 days, text then one file, no templates. Off production only `TRIPLAN_INBOX_TEST_IDS`
+  receive. See [MARKETING.md](MARKETING.md#instagram-and-messenger-979) and the Meta setup in
+  [INSTAGRAM-MESSENGER.md](INSTAGRAM-MESSENGER.md); keys on staging with `scripts/staging-messaging-key.sh`.
+- Meta: standard access reaches only people with a role on the app. The « agent humain » tag and names on Messenger
+  need App Review. Staging (user's choice): the real Page « Triplan » and triplan.ma through the « Triplan staging »
+  app (Messenger use case added beside WhatsApp), standard access; token of the system user « Triplan CRM staging »,
+  60 days (renew by 2027-02-12). See [INSTAGRAM-MESSENGER.md](INSTAGRAM-MESSENGER.md#staging-setup-2026-12-14).
+- Staging test passed (2026-12-15): a Messenger message and an Instagram DM from the user reached `/CRM/inbox`; text
+  replies on both and an image on Instagram reached them, and Instagram marked them read. The user's two ids are
+  `TRIPLAN_INBOX_TEST_IDS`. Follow-up fix: the reply box clears the phone dock (all channels), and the Instagram
+  header shows « Instagram · @username » under the name instead of repeating it.
+- Next: linking conversations to contacts (#980), channel filters (#982); App Review before production.
+
+# CRM Next core: every core script under the earlier-name check (v2, ERP Next phase 7) — #1187 part 1 (close) — 2026-12-15
+
+- Branch `feature/1187-crm-next-core-refuses-earlier-names-20261215` from `develop`; PR to `develop` only. Refs #1187.
+- `build-crm-next.py --check-core` and `tests/jest/crm-next-core.test.js` check every core script for earlier global
+  names, not only those listed in `legacyNames`: an unlisted script, a new one included, may name none. Entries at 0
+  are removed; since #1268 every count was 0, so `legacyNames.counts` is empty and the check refuses any earlier
+  global name in the core. A Python test covers an unlisted script (refused), a listed count and a module file.
+
+# WhatsApp: several numbers, one role each (v2) — #1242 — 2026-12-14
+
+- Marketing epic #957. Branch `feature/1242-whatsapp-numbers-20261214` from `develop`; PR to `develop` only. Refs #1242.
+- The « Clés API » number stays the « Automatisations » number with no setting. « Réglages marketing › Numéros
+  WhatsApp » adds « Conversations » numbers once Meta confirms the ID in its account. The webhook files each message
+  and status under the number that received it; an unknown number is ignored and logged. The inbox tags each
+  conversation with its number and replies from it; evaluations, codes, edition groups and campaigns leave from the
+  automation number only. Templates (other accounts read only), quality, limits and costs read by number and account.
+  See [MARKETING.md](MARKETING.md#whatsapp-numbers-1242).
+- Schemas: WhatsApp log 2.1.0, journal 1.1.0, conversations 1.2.0 (unique key with the number), costs 1.1.0.
+- On staging since PR #1252. Meta gives one test number per portfolio, so the two numbers were checked with a
+  simulated « Conversations » number; setup and findings in
+  [WHATSAPP-CLOUD-API.md](WHATSAPP-CLOUD-API.md#two-numbers-chat-and-automations).
+- Next: a real second number (spare SIM) to prove sending from a « Conversations » number.
+
+# CRM Next core: no core file names an earlier global (v2, ERP Next phase 7) — #1187 part 1 — 2026-12-15
+
+- Branch `feature/1187-crm-next-neutral-ui-20261215` from `develop`; PR to `develop` only. Refs #1187.
+- `ui.js` (motion, copy, skeletons), `record-editor.js` and `create-wizards.js` use the neutral `CrmNext*` names.
+  Triplan keeps reading the earlier names through `legacy-names` (tested). Ratchet `legacyNames`: 11 → 0, every core
+  file at 0. See [crm-next-core.md](crm-next-core.md#neutral-names-1187).
+- Next: `--check-core` refuses earlier names in core files (core owner's last #1187 part 1 PR).
+
+# CRM Next core: the table files read the neutral names (v2, ERP Next phase 7) — #1187 part 1 — 2026-12-14
+
+- Branch `feature/1187-crm-next-neutral-tables-20261214` from `develop`; PR to `develop` only. Refs #1187.
+- `collection-table.js` and the `vendor/` table scripts (chrome, framework, export, date presets, range filters,
+  reservation dropdown) use the neutral `CrmNext*` names. The classic leads page's adapters they looked for
+  (`TriplanMobileLeads`, `TriplanLeadTable`, `TriplanLeadCalendar`), never defined in CRM Next, are the hooks
+  `mobileTable`, `tableDecorator` and `departureCalendar`; nothing provides them. The dropdowns' past-departures switch
+  is `CrmNextReservationScope` (alias `TriplanLeadEditionFilter`). Ratchet `legacyNames`: 42 → 11.
+- Next: `ui.js`, `create-wizards.js` and `record-editor.js` after #1187 part 5.
+
+# CRM Next core: the shell, workspace and controls read the neutral names (v2, ERP Next phase 7) — #1187 part 1 — 2026-12-14
+
+- Branch `feature/1187-crm-next-neutral-shell-20261214` from `develop`; PR to `develop` only. Refs #1187.
+- 18 core files switch to the neutral `CrmNext*` names, as readers and as definers: the shell, layout, tabs, records,
+  record actions, workspace actions, menu navigation, row menu, responsive workspace, controls, date picker, device
+  preview, host, transport, confirmation and the confirmation, pipeline and phone copies. Triplan keeps reading the
+  earlier names through `legacy-names` (tested). Ratchet `legacyNames`: 95 → 42.
+  See [crm-next-core.md](crm-next-core.md#neutral-names-1187).
+
+# CRM Next core sheet: Triplan rules to `triplan.css` (v2) — #1187 part 5 — 2026-12-14
+
+- ERP Next phase 7. Branch `feature/1187-core-styles-20261214` from `develop`; PR to `develop` only. Refs #1187.
+- 85 selectors move from `styles.css` to the top of `triplan.css`, in their order and at-rule blocks: rules for
+  markup only Triplan produces that no later core rule can tie with, and rules for Triplan classes nothing produces
+  any more (the earlier destination editor, edition switch, …). Triplan words in `styles.css`: 325 → 214 (ratchet).
+- No visible change: golden reference identical on every capture (light, dark, mobile). What stays and why:
+  [crm-next-core.md](crm-next-core.md#styles).
+- Next: the rules that tie with a later core rule only on disjoint regions need a region-by-region review.
+
+# CRM Next core: Triplan's record types out of the core (v2, ERP Next phase 7) — #1187 part 5 — 2026-12-14
+
+- Branches `feature/1187-record-types-*-20261214` from `develop`; PRs to `develop` only. Refs #1187.
+- Step 1, loading skeletons: `ui.js` keeps the neutral shapes and gains `CrmNextSkeleton.workspace(blocks)`; Triplan's
+  record skeletons move to the new Triplan file `record-types.js`, the editions list ones to `edition-page.js`. Ratchet
+  `vocabulary`: `ui.js` 30 → 0. New golden scenarios `loading-records` and `loading-editions`. See
+  [crm-next-core.md](crm-next-core.md#record-types-1187).
+- Step 2, record fields: `record-editor.js` reads each kind's fields, links, choices, rules and saves from the hook
+  `recordEditor:<kind>`; Triplan's types (leads, contacts, editions, consulted kinds) move to `record-types.js`, the
+  contacts module gives `contact` a default, and the seat hold becomes `session.write('setSeatBlock', active)`.
+  Ratchet `vocabulary`: `record-editor.js` 98 → 0. Its Jest suite splits into a portable core suite
+  (`crm-next-record-editor.test.js`, neutral kinds) and Triplan's (`crm-next-record-editor-triplan.test.js`).
+- Step 3, creation forms: `create-wizards.js` keeps the dialog, its helpers and the creation request; every form is a
+  `CrmCreate.register(kind, form)` (title and submit as text or function, `prepare`, default `load`, `render`,
+  `payload` and `create`). Triplan's leads, contacts and drivers, editions, destinations, activities and providers move
+  to `record-types.js`. Ratchet `vocabulary`: `create-wizards.js` 124 → 0. New golden scenario `create-forms`; the
+  Jest suite splits into a portable core suite (neutral forms) and Triplan's (`crm-next-create-wizards-triplan.test.js`).
+
+# CRM Next core: the compatibility module legacy-names, configuration under its neutral name (v2, ERP Next phase 7) — #1187 part 1 — 2026-12-14
+
+- Branch `feature/1187-crm-next-legacy-names-20261214` from `develop`; PR to `develop` only. Refs #1187.
+- The earlier global names leave `hooks.js` for a new compatibility module, `legacy-names.js` (module `legacy-names`,
+  loaded right after the dictionaries): each neutral `CrmNext*` name reads and writes its earlier name (38 pairs).
+  Modules that name an earlier global list it in `uses` (checked). The bootstrap and the preview set
+  `window.CrmNextConfig=window.TriplanNextConfig`. The configuration, assets, format, account menu and workspace
+  preferences use their neutral names in the core; six generated copies are renamed by the build. Ratchet
+  `legacyNames`: 166 → 116. See [crm-next-core.md](crm-next-core.md#neutral-names-1187).
+
+# CRM Next table core: no earlier global name left (v2, ERP Next phase 7) — #1187 part 1 (table core) — 2026-12-14
+
+- Branch `feature/1187-crm-next-table-core-names-20261214` from `develop`; PR to `develop` only. Refs #1187.
+- `vendor/table-core.js` reads the neutral names (`CrmNextTableChrome`, `CrmNextTableRangeFilters`, `CrmNextConfirm`,
+  `CrmNextAlerts`) and the hooks `mobileTable`, `tableDecorator` and `recordPanels` instead of Triplan's classic
+  adapters (`TriplanMobileLeads`, `TriplanLeadComponents`, `TriplanRecordPanels`), which CRM Next never defined.
+  Ratchets: earlier names 20 → 0 in the table core (core 116 → 96), Triplan words 121 → 116.
+- Next: the other core files' earlier names (#1187 part 1 PRs B, C, D), then `--check-core` refuses earlier names.
+
+# CRM Next dashboards: block kinds the application draws (v2) — #1238 core part — 2026-12-14
+
+- Branch `feature/1238-crm-next-dashboard-renderers-20261214` from `develop`; PR to `develop` only. Refs #1238.
+- `dashboards.js` reads the hook `dashboardRenderers` (`{[kind]: {html(payload, helpers), bind?(content, {id, payload})}}`)
+  before its built-in kinds; a renderer's cleanup runs before each repaint, reload, error and on page close. Nothing
+  provides it yet, so the dashboards are unchanged. Documented in docs/CRM-NEXT-DASHBOARDS.md and the README hook table.
+- Next: the Tracking owner adds the Marketing « Campagnes » block (kind `campaigns`) in Triplan's files only.
+
+# WhatsApp campaigns (v2) — #968 part 1 — 2026-12-14
+
+- Marketing epic #957. Branch `feature/968-whatsapp-campaigns-20261214` from `develop`; PR to `develop` only. Refs #968.
+- « Campagnes » (`/CRM/campaigns`): an approved marketing template sent to a saved audience. Each variable takes the
+  contact's first name, last name, city, « Mes préférences » link or a fixed text; a test first; approval above 100
+  recipients; now or at a date; batches with Action Scheduler within the daily limit; pause, resume, stop; consent
+  checked before each message; never sent twice after a crash; follow-up from Meta's reports through the journal.
+  Outside production only the test numbers receive. The « Arrêter les promotions » button withdraws the WhatsApp
+  consent. See [MARKETING.md](MARKETING.md#whatsapp-campaigns-968).
+- #969 part 2 answers the campaigns' cost, daily limit and quality filters; a template or number Meta rates low
+  pauses the campaign at its next batch.
+- Next: carousels and limited-time offers, click tracking, a small real campaign on staging to the test number.
+
+# CRM Next table core: the Triplan code CRM Next never ran leaves the copy (v2, ERP Next phase 7) — #1187 part 5 (table core) — 2026-12-14
+
+- Branch `feature/1187-crm-next-table-core-triplan-20261214` from `develop`; PR to `develop` only. Refs #1187.
+- `vendor/table-core.js` (CRM Next copy) drops the lead pipeline and payment helpers, its fixed status lists, the named
+  option sources (`filterConfig.optionsSource`: columns give `filterConfig.options`) and the lead trash change with its
+  pending-row filter; `vendor/export.js` drops that filter's guard. CRM Next never ran them (no caller, no column with
+  an `optionsSource`, leads trashed through `workspace-actions.js`); the classic CRM keeps its own sources. Debug log
+  prefix `[CrmNextTable]`. The English core dictionary drops the 39 entries only that code used; the tasks, users,
+  menus and calendar dictionaries now carry the four they had borrowed from it (« En attente », « Annulé », « Livré »,
+  « Supprimer »). Triplan words: table core 311 → 121, export 2 → 0 (core total 1,092); earlier names
+  29 → 20.
+- Next: the table core's last earlier names (the neutral names of #1187 part 1 and the `mobileTable` /
+  `tableDecorator` hooks), then `--check-core` refuses earlier names.
+
+# WhatsApp number quality and alerts (v2) — #969 part 2 — 2026-12-14
+
+- Marketing epic #957. Branch `feature/969-whatsapp-quality-alerts-20261214`; PR to `develop` only. Refs #969.
+- « Modèles WhatsApp » starts its line with the number's quality and messaging limit, counts templates of low quality
+  and those Meta stopped (« N modèles arrêtés » filters them), and lists the alerts of the last 7 days. A drop of the
+  number (quality, limit, flagged) or of a template (quality, paused, disabled) mails the team once and fires
+  `triplan_whatsapp_quality_drop`. Read after each synchronisation, hourly, and from Meta's
+  `phone_number_quality_update` webhook.
+- For the campaigns (#968): `WhatsAppQuality::blocker()` and answers to their four filters (daily limit, send
+  blocked, cost estimate, campaign cost). See [MARKETING.md](MARKETING.md#number-quality-and-alerts-part-2) and the
+  [release note](releases/2026-12-14-whatsapp-quality.md).
+- Waiting: a valid WhatsApp token on staging to see real readings, and the webhook field subscribed in Meta's app.
+
+# CRM Next portable tests (v2) — #1187 part 4 — 2026-12-14
+
+- ERP Next phase 7. Branch `feature/1187-crm-next-portable-tests-20261214` from `develop`; PR to `develop` only.
+  Refs #1187.
+- `crm-next-host.test.js` and `crm-next-i18n.test.js` test only the neutral core and are listed in
+  `tests/crm-next-portable.json`; their Triplan cases (Triplan's record kinds from `app.js`, `index.html` against the
+  core shell) moved to `crm-next-triplan.test.js` (Jest 23 tests before and after).
+- The dashboards module's PHP test is `tests/phpunit/CrmNext/DashboardsModuleTest.php` in the `crm-next` suite, on
+  the neutral registration (suite 57 → 61 tests). `LocaleTest` reads core dictionary entries only.
+- `scripts/crm-next-portable-tree.py` also runs the `crm-next` PHPUnit suite (with PHP installed), keeps the PHP
+  tests whose modules the tree has, and fails if PHP loaded a file from outside the tree.
+  See [crm-next-core.md](crm-next-core.md#portable-tooling).
+
+# Field app rooming (v2) — #1167 — 2026-12-14
+
+- Rooming rework #1163, part 4 of 4. Branch `feature/1167-field-rooming-20261214` from `develop`; PR to `develop`
+  only.
+- The field trip packet gains `rooming` (each hébergement's groups, chosen rooms and who sleeps where, or the free
+  rooms until one has chosen rooms). The field app's Présences tab shows it in a second view, « Chambres », by
+  hébergement, each traveller with the presence tick, also offline; a change is reported as « Chambres modifiées :
+  <hébergement> ». See
+  [field-module.md](field-module.md#who-sleeps-where--chambres--1167-2026-12-14-staging-only) and the
+  [release note](releases/2026-12-14-field-rooming.md).
+- Shared contract: `03-api-contract.md` in shared-context, with the mobile app's acknowledgment pending.
+
+# Programme FAQ library — #1210 — 2026-12-14
+
+- Issue #1210 (`v1`). Production first: PR #1214 (`hotfix/1210-programme-faq-library-20261214`), merged and deployed
+  2026-12-14 (`e4db0ecc`): classic `/CRM/faq-library` « Bibliothèque FAQ » and editor picker, copies into `qna`.
+- Port: branch `fix/1210-faq-library-develop-20261214` from `develop`, PR to `develop` only. Brings the production
+  files (inert on staging) and, in CRM Next « Questions globales », « Ajouter aux destinations » (all others or chosen,
+  linked rows) plus a one-time import of the production library. See
+  [PROGRAMME-FAQ-LIBRARY.md](PROGRAMME-FAQ-LIBRARY.md) and the
+  [release note](releases/2026-12-14-programme-faq-library-staging.md).
+
+# WhatsApp costs (v2) — #969 part 1 — 2026-12-14
+
+- Marketing epic #957. Branch `feature/969-whatsapp-quality-costs-20261214` from `develop`; PR to `develop` only.
+  Refs #969.
+- Every message Meta accepts is recorded with its category, delivery and Meta's pricing; « Modèles WhatsApp » shows
+  the month's estimated cost and free service messages, and « Coûts » details categories, campaigns, months, ad
+  conversations, Meta's own figures and the editable rates. `WhatsAppPricing::estimate()` is ready for the campaigns
+  (#968). See [MARKETING.md](MARKETING.md#whatsapp-costs-969) and the
+  [release note](releases/2026-12-14-whatsapp-costs.md).
+- Part 1 is on staging (PR #1213).
+
+# Sending domains and email reputation (v2) — #972 — 2026-12-14
+
+- Marketing epic #957. Branch `feature/972-email-auth-reputation-20261214` from `develop`; PR to `develop` only.
+- « Emails marketing » (`/CRM/marketing-emails`) shows each sending sub-domain's reputation from the SES events (rates
+  over 7, 30 or 90 days, tones, day by day) and its DNS (DMARC policy, bounce domain). SES events now keep the sending
+  domain (`sender_domain`, events table schema 1.1.0). See [MARKETING.md](MARKETING.md#sending-domains-and-reputation-972).
+- DMARC reports (owner's choice B, 2026-12-14): received by Amazon SES at `rua@dmarc.triplan.ma`, handed over by the
+  SNS intake, stored in `wp_triplan_dmarc_records` and listed per sender on the same page (branch
+  `feature/972-dmarc-reports-20261214`).
+- DNS plan in [EMAIL-DNS.md](EMAIL-DNS.md): nothing applied; every record waits for the owner's approval. Waiting on the
+  owner: sub-domain names, AWS account, SES identities (with `dmarc.triplan.ma`) and receipt rule, Google Postmaster Tools.
+
+# Edition placement (v2) — #1166 — 2026-12-11
+
+- Rooming rework #1163, part 3 of 4. Branch `feature/1166-room-placement-20261211` from `develop`; PR to `develop`
+  only.
+- The CRM Next edition record gains « Placement » after « Voyageurs »: per hébergement with chosen rooms (#1165),
+  the travellers and team still to place, the rooms by building or floor, drag and drop or « Déplacer », bookings
+  moved together, full rooms refused, « Single partagée » / « Chambre mixte » warnings.
+- Storage: edition meta `tp_edition_placement` (`EditionPlacement`). `triplan_next_edition` `placement` /
+  `placement_save`, under the edition lease and lock, with a version per hébergement.
+- Owner's decisions (2026-12-11): once rooms are chosen, the placement fills the leads' « Dispatching » from the
+  first hébergement of the list (same format); the old « Rooming » board stays for hébergements without a plan but
+  stops writing it. See [CRM-NEXT-EDITION-ACTIONS.md](CRM-NEXT-EDITION-ACTIONS.md#placement--1166) and the
+  [release note](releases/2026-12-11-crm-next-edition-placement.md).
+- Staging check done on test edition 208470 (2026-12-14); the field app follows in #1167.
+
+# Référencement (SEO) in the new CRM (v2) — #665 part 4 — 2026-12-12
+
+- Parity epic #621. Branch `feature/665-crm-next-seo-tabs-20261212` from `develop`; PR to `develop` only. Refs #665.
+- `/CRM/seo` in CRM Next gains the classic « Sitemap » (frequency, types, save and regenerate), « Backlinks » (cards,
+  list, add, edit, delete with confirmation) and « IA / LLM » (llms.txt introduction, AI robots in robots.txt, 30 days
+  of AI robot visits and AI referrals) tabs. `triplan_next_seo` `read` gives their data; saves use the six classic
+  actions unchanged. See [CRM-NEXT-SEO.md](CRM-NEXT-SEO.md) and the
+  [release note](releases/2026-12-12-crm-next-seo-part4.md).
+- With part 4, the five classic SEO tabs are in CRM Next; #665 waits for the v2 launch (#622).
+
+# WhatsApp inbox replies (v2) — #977 part 2 — 2026-12-12
+
+- Marketing epic #957. Branch `feature/977-inbox-replies-20261212` from `develop`; PR to `develop` only. Refs #977.
+- The inbox replies: a text or a file inside the 24-hour window, an approved template at any time (variables
+  prefilled, preview, marketing contract for marketing templates). Opening a conversation marks it read at WhatsApp.
+  Outside production only the numbers in « Clés API › Numéros de test de la boîte de réception » receive replies; the
+  others stay « Non envoyé ». See [MARKETING.md](MARKETING.md#inbox-977).
+- Next: the real-phone check on staging (valid WhatsApp token, tester's number in the test numbers), then received
+  emails (#978).
+
+# Référencement (SEO) in the new CRM (v2) — #665 part 3 — 2026-12-12
+
+- Parity epic #621. Branch `feature/665-crm-next-seo-20261211` from `develop`; PR to `develop` only. Refs #665.
+- `/CRM/seo` in CRM Next: the classic « Vue d’ensemble » (cards, Search Console readings with a chart per measure,
+  completion per type) and « Pages & produits » (static pages, objects by type with a search and a pager, SEO dialog
+  with the media library). Reads through the new staging endpoint `triplan_next_seo` (`CrmNextSeo`); saves through
+  the classic `triplan_seo_save_meta` and `triplan_seo_kpi_save`. `SeoRepository::objectCounts()` / `objects()` are
+  now shared with the classic page. See [CRM-NEXT-SEO.md](CRM-NEXT-SEO.md) and the
+  [release note](releases/2026-12-12-crm-next-seo-part3.md).
+- Follow-up fix (branch `fix/665-seo-object-titles-20261212`): object titles reach the page as plain text, so
+  « Lacs & Sommet » no longer shows as `&#038;`.
+- Part 4 (Sitemap, Backlinks, IA / LLM): see above.
+
+# WhatsApp inbox (v2) — #977 part 1 — 2026-12-11
+
+- Marketing epic #957. Branch `feature/977-inbox-whatsapp-20261211` from `develop`; PR to `develop` only. Refs #977.
+- « Boîte de réception » (`/CRM/inbox`) shows the WhatsApp conversations: one per number, fed by the message journal,
+  with status (Ouverte, En attente, Résolue), unread count, contact and lead, and the 24-hour window. Received photos,
+  videos, voice messages and documents are fetched from Meta within its 7 days and kept in the private directory. The
+  journal's past received messages become conversations once. Coexistence with the WhatsApp Business app studied. See
+  [MARKETING.md](MARKETING.md#inbox-977).
+- Next: part 2, replies (text and files in the window, a template outside it), mark as read, real-phone check; it
+  needs a valid WhatsApp token on staging.
+
+# CRM Next table core through the shared transport: #1187 part 3 done (v2, ERP Next phase 7) — #1187 part 3k — 2026-12-14
+
+- Branch `feature/1187-crm-next-table-core-transport-20261214` from `develop`; PR to `develop` only. Refs #1187.
+  The user approved moving the core's table files, lead behavior included (2026-12-12).
+- `vendor/table-core.js` sends its nine requests through `CrmNextTransport.read()` with the table nonce: option
+  lists, table preferences, lead trash change (same refusal and « Réponse incertaine » rules) and the built-in row
+  loader. Ratchet `ownRequests.counts` is empty: no core or module script sends a request itself.
+  `crm-next-table-requests.test.js` gains the table core's tests.
+- Next: #1187 part 4 (portable host and i18n suites, dashboards PHP test), then part 5.
+
+# CRM Next table files: export, range filters and edition choices through the shared transport (v2, ERP Next phase 7) — #1187 part 3j — 2026-12-14
+
+- Branch `feature/1187-crm-next-table-files-transport-20261212` from `develop`; PR to `develop` only. Refs #1187.
+  The user approved moving the core's table files, lead behavior included (2026-12-12).
+- `CrmNextTransport.read()` also takes a `URLSearchParams` (a copy is posted form-encoded, repeated keys kept, with
+  the action and nonce set on it). `vendor/export.js`, `vendor/table-range-filters.js` and
+  `vendor/reservation-dropdown.js` send through it with the table's own payload and nonce. Ratchet `ownRequests`:
+  1 script, 9 requests left (`vendor/table-core.js`). New portable suite `crm-next-table-requests`.
+- Next: `vendor/table-core.js`, then #1187 parts 4 and 5.
+
+# CRM Next rich editor module: its requests through the shared transport (v2, ERP Next phase 7) — #1187 part 3i — 2026-12-12
+
+- Branch `feature/1187-crm-next-rich-editor-transport-20261212` from `develop`; PR to `develop` only. Refs #1187.
+- `vendor/rich-editor.js`, `vendor/mention-cards.js` (CRM Next copies, never regenerated) and `live-rich-editor.js`
+  send through `CrmNextTransport.read()` with the rich nonce. Ratchet `ownRequests`: 4 scripts, 12 requests left,
+  all in the core's table files. New portable suite `crm-next-rich-requests`.
+- Next: the core's table files (ask the user first), then #1187 parts 4 and 5.
+
+# CRM Next dashboards module: its requests through the shared transport (v2, ERP Next phase 7) — #1187 part 3h — 2026-12-12
+
+- Branch `feature/1187-crm-next-dashboards-transport-20261212` from `develop`; PR to `develop` only. Refs #1187.
+- `dashboard-transport.js` sends through `CrmNextTransport.read()` (25 s at most) with the same checks, wording and
+  rules. Ratchet `ownRequests`: 7 scripts, 15 requests left. `crm-next-dashboard-transport.test.js` gains a wording
+  test.
+- Next: rich editor, then the core's table files.
+
+# CRM Next personal pages: their requests through the shared transport (v2, ERP Next phase 7) — #1187 part 3g — 2026-12-12
+
+- Branch `feature/1187-crm-next-personal-transport-20261212` from `develop`; PR to `develop` only. Refs #1187.
+- `personal-pages.js` (profile, calendar, avatar) sends through `CrmNextTransport.read()` with the same wording and
+  rules; a cancelled request stays an abort. Ratchet `ownRequests`: 8 scripts, 16 requests left. New portable suite
+  `crm-next-personal-requests.test.js`.
+- Next: dashboards, rich editor, then the core's table files.
+
+# CRM Next media module: its requests through the shared transport (v2, ERP Next phase 7) — #1187 part 3f — 2026-12-12
+
+- Branch `feature/1187-crm-next-media-transport-20261212` from `develop`; PR to `develop` only. Refs #1187.
+- The transport posts a `FormData` as it is (multipart, for files). `media-library.js` sends through it with the same
+  wording, timeouts (60 s, Drive 120 s) and rules. Ratchet `ownRequests`: 9 scripts, 17 requests left. New portable
+  suite `crm-next-media-requests.test.js`.
+- Next: personal pages, dashboards, rich editor, then the core's table files.
+
+# CRM Next comments module: its requests through the shared transport (v2, ERP Next phase 7) — #1187 part 3e — 2026-12-12
+
+- Branch `feature/1187-crm-next-comments-transport-20261212` from `develop`; PR to `develop` only. Refs #1187.
+- `comments.js` sends through `CrmNextTransport.read()` (60 s at most, as before). A refusal under 500 or a request
+  never sent frees the draft; any other failure keeps it with the same request key. A lost or unreadable list now
+  shows the core's wording instead of the browser or JavaScript text. Ratchet `ownRequests`: 10 scripts, 18 requests
+  left. New portable suite `crm-next-comment-requests.test.js`.
+- Next: media, personal pages, dashboards, rich editor, then the core's table files.
+
+# CRM Next tasks module: its requests through the shared transport (v2, ERP Next phase 7) — #1187 part 3d — 2026-12-12
+
+- Branch `feature/1187-crm-next-tasks-transport-20261212` from `develop`; PR to `develop` only. Refs #1187.
+- `task-data.js` (task records) and `task-center.js` (« Mes tâches » panel and bell) send through
+  `CrmNextTransport.read()`. The records keep their wording and the `confirmed`/`retry` flags; a relaunch left
+  without an answer now says « Réponse incertaine : actualisez le suivi avant de réessayer. » instead of the browser
+  text. Ratchet `ownRequests`: 11 scripts, 19 requests left. New portable suite `crm-next-task-data.test.js`.
+- Next: comments, media, personal pages, dashboards, rich editor, then the core's table files.
+
+# CRM Next menus module: its requests through the shared transport (v2, ERP Next phase 7) — #1187 part 3c — 2026-12-12
+
+- Branch `feature/1187-crm-next-menus-transport-20261212` from `develop`; PR to `develop` only. Refs #1187.
+- `menu-data.js` sends through `CrmNextTransport.read()` with the menus' wording: a save or delete without a usable
+  answer is uncertain, a refusal never is. The transport marks a request it never sent (no session, another site)
+  `confirmed`; the creation wizard no longer counts such a creation as uncertain. Ratchet `ownRequests`: 13 scripts,
+  21 requests left. New portable suite `crm-next-menu-data.test.js`.
+- Next: tasks, comments, media, personal pages, dashboards, rich editor, then the core's table files.
+
+# CRM Next users module: its requests through the shared transport (v2, ERP Next phase 7) — #1187 part 3b — 2026-12-11
+
+- Branch `feature/1187-crm-next-users-transport-20261211` from `develop`; PR to `develop` only. Refs #1187.
+- `user-data.js` sends through `CrmNextTransport.read()` with the users' own wording; an uncertain write stays
+  `uncertain` and `saved`, objects and `null` still travel as JSON. Ratchet `ownRequests`: 14 scripts, 22 requests
+  left. New portable suite `crm-next-user-data.test.js`.
+- Next: menus, tasks, comments, media, personal pages, dashboards, rich editor, then the core's table files.
+
+# CRM Next core: the core's requests through its transport (v2, ERP Next phase 7) — #1187 part 3a — 2026-12-11
+
+- Branch `feature/1187-crm-next-core-transport-20261211` from `develop`; PR to `develop` only. Refs #1187.
+- `CrmNextTransport.read()` gains `timeout`, `object` and `messages` (each caller keeps its wording) and marks
+  refusals `confirmed`. `workspace-actions.js`, `workspace-preferences.js`, `collection-table.js` and
+  `create-wizards.js` send through it. New ratchet `ownRequests` in `core-manifest.json`: 15 scripts, 23 requests
+  left. See [crm-next-core.md](crm-next-core.md#requests-1187).
+- Next: the modules one at a time (users, menus, tasks, comments, media, personal pages, dashboards, rich editor),
+  then the core's table files.
+
+# CRM Next core: the personal calendar's styles in its module (v2, ERP Next phase 7) — #1187 part 2 — 2026-12-11
+
+- Branch `feature/1187-crm-next-calendar-styles-20261211` from `develop`; PR to `develop` only. Refs #1187.
+- `personal-pages.css` now holds the personal calendar's dark theme, which it used to get from Triplan's
+  `edition-calendar.css` through the `personalPages` hook; Triplan's hook no longer adds styles and its file keeps
+  only the editions calendar. Nothing changes on screen. New golden scenario `dark-calendar` (also recorded by
+  other CRM Next applications with `--generic`).
+- Next: part 3, the shared transport for the modules that still send their own requests.
+
+# CRM Next core: neutral names, phone check in Triplan's part (v2, ERP Next phase 7) — #1187 part 1 — 2026-12-11
+
+- Branch `feature/1187-crm-next-core-names-20261211` from `develop`; PR to `develop` only. Refs #1187. Owned by
+  the « ERP Next core — owner » session.
+- `workspace-host.js` reads only neutral `CrmNext*` globals; `hooks.js` maps each to its earlier `Triplan*` /
+  `Prototype*` name, so the bootstrap, Triplan's code and its tests are unchanged. New part callbacks `prepare`
+  (before the shared pickers) and `validate` (stops a save); Triplan's part now fills and checks the lead/contact
+  phone, which the core no longer calls. New ratchet `legacyNames` in `core-manifest.json`. See
+  [crm-next-core.md](crm-next-core.md#neutral-names-1187).
+- Next: part 2 (calendar styles into the personal-pages module), then the shared transport, portable suites and
+  the remaining Triplan knowledge in the core.
+
+# Contenu du site in the new CRM (v2) — #665 part 2 rich editors — 2026-12-11
+
+- Parity epic #621. Branch `feature/665-crm-next-website-content-editors-20261211` from `develop`; PR to `develop`
+  only. Refs #665.
+- `/CRM/website-content` in CRM Next gains the classic rich editors: desktop menu, « À propos » cards, Business
+  activities (with card images) and B2B logos (upload, replace, title, description, order, 24 at most).
+  `CrmNextWebsiteContent::payload()` serves their data; saves go through the same `WebsiteContent::store()`. See
+  [WEBSITE-CONTENT-EDITOR.md](WEBSITE-CONTENT-EDITOR.md#in-the-new-crm-v2-staging--665) and the
+  [release note](releases/2026-12-11-crm-next-website-content-part2.md).
+- Follow-up fix (branch `fix/665-website-content-page-tab-20261211`): `page_tab` added to
+  `CrmNextApp\Shell::QUERY_KEYS`, so `?page_tab=` opens its page on the real server.
+- Next: SEO in parts 3 (overview, pages and products) and 4 (sitemap, backlinks, IA / llms.txt).
+
+# Contenu du site in the new CRM (v2) — #665 part 1 — 2026-12-11
+
+- Parity epic #621. Branch `feature/665-crm-next-website-content-20261211` from `develop`; PR to `develop` only.
+  Refs #665.
+- `/CRM/website-content` in CRM Next: the classic editor's pages, search, blocks, text and image fields, the
+  changed-only save and « Réinitialiser », through the new staging endpoint `triplan_next_website_content`
+  (`CrmNextWebsiteContent`) over `WebsiteContent::store()` / `resetPage()`, now shared with the classic form. See
+  [WEBSITE-CONTENT-EDITOR.md](WEBSITE-CONTENT-EDITOR.md#in-the-new-crm-v2-staging--665) and the
+  [release note](releases/2026-12-11-crm-next-website-content-part1.md).
+- Next: part 2 (menu, « À propos » collections, Business activities, B2B logos), then SEO in parts 3 and 4.
+
+# Edition rooms (v2) — #1165 — 2026-12-11
+
+- Rooming rework #1163, part 2 of 4. Branch `feature/1165-edition-rooms-20261211` from `develop`; PR to `develop`
+  only.
+- The CRM Next edition record gains « Chambres » after « Hébergement »: for each linked hébergement, the rooms
+  chosen in its plan (#1164), checked by room or by group, and a counter of places against the people to house
+  (confirmed travellers and the team assigned to that hébergement).
+- Storage: edition meta `tp_edition_rooms` (`EditionRooms`). `triplan_next_edition` `rooms` / `rooms_save`, under
+  the edition lease and lock, with a version per hébergement. See
+  [CRM-NEXT-EDITION-ACTIONS.md](CRM-NEXT-EDITION-ACTIONS.md#chambres--1165) and the
+  [release note](releases/2026-12-11-crm-next-edition-rooms.md).
+- On staging (PR #1178): test edition 208470 with the two « Test QA » hébergements; follow-up fix for the sticky
+  « Enregistrer » bar on phones (`bottom: 0`).
+- Next: #1166 (placement; ask before changing the Sheet « Dispatching » column), #1167 (field app).
+
+# WhatsApp in the new CRM (v2) — #658 part 4 « Test d’envoi » — 2026-12-11
+
+- Parity epic #621. Branch `feature/658-crm-next-whatsapp-test-send-20261211` from `develop`; PR to `develop` only.
+  Closes #658.
+- `/CRM/whatsapp` « Test d’envoi »: the classic test card (`test_evaluation_whatsapp`, Meta's hello_world or a library
+  template with test values), its configuration notice and the « Configuration Meta » / « Simulateur booking » links.
+  `Shell::whatsapp()` adds `test`. All of the classic WhatsApp page now exists in CRM Next on staging. See
+  [MESSAGING-CONFIGURATION.md](MESSAGING-CONFIGURATION.md#whatsapp-in-crm-next-v2-staging--658) and the
+  [release note](releases/2026-12-11-crm-next-whatsapp-part4.md).
+
+# WhatsApp in the new CRM (v2) — #658 part 3 « Modèles » — 2026-12-11
+
+- Parity epic #621. Branch `feature/658-crm-next-whatsapp-templates-20261211` from `develop`; PR to `develop` only.
+  Refs #658.
+- `/CRM/whatsapp` « Modèles »: the CRM template library (add, edit with variable mapping, remove when unused, under
+  the library revision) and the driver-sharing, phone-verification and edition-group invitation templates, on the
+  classic endpoints. `Shell::whatsapp()` adds the library; `CrmNextApp\Access` admits `triplan_edition_groups`. See
+  [MESSAGING-CONFIGURATION.md](MESSAGING-CONFIGURATION.md#whatsapp-in-crm-next-v2-staging--658) and the
+  [release note](releases/2026-12-11-crm-next-whatsapp-part3.md).
+- Follow-up `fix/658-whatsapp-group-template-choices-20261211`: the group invitation lists the whole library, as the
+  classic form; the server explains a refusal.
+- Next: part 4 (test send), which closes #658.
+
+# WhatsApp in the new CRM (v2) — #658 part 2 resends — 2026-12-11
+
+- Parity epic #621. Branch `feature/658-crm-next-whatsapp-resends-20261211` from `develop`; PR to `develop` only.
+  Refs #658.
+- `/CRM/whatsapp` « Journal »: selectable rows and cards, « Sélectionner les N messages » (classic `op=select`),
+  « Renvoyer » with the classic preview, a confirmation that keeps its request ID until the server answers (retry or
+  reload never sends twice), and « Mes relances » (classic `op=jobs`, refreshed while a resend runs). Classic
+  endpoints unchanged. See [MESSAGING-CONFIGURATION.md](MESSAGING-CONFIGURATION.md#whatsapp-in-crm-next-v2-staging--658)
+  and the [release note](releases/2026-12-11-crm-next-whatsapp-part2.md).
+- Next: part 3 (templates, driver sharing, OTP and edition groups), part 4 (test send).
+
+# WhatsApp in the new CRM (v2) — #658 part 1 « Journal » — 2026-12-11
+
+- Parity epic #621. Branch `feature/658-crm-next-whatsapp-20261211` from `develop`; PR to `develop` only. Refs #658.
+- `/CRM/whatsapp` in CRM Next: « Vue » (Journal / Modèles / Test d’envoi, kept in `?view=`). « Journal » is the
+  classic message log on the shared server table with the classic filters, sort, departure calendar hint, Excel filter
+  (kept in `?wa_excel=`) and the message's « Détail ». It calls the classic endpoints unchanged.
+- `CrmNextApp\Shell::whatsapp()` adds the filter choices, departure days and Excel filter label on that page only. See
+  [MESSAGING-CONFIGURATION.md](MESSAGING-CONFIGURATION.md#whatsapp-in-crm-next-v2-staging--658) and the
+  [release note](releases/2026-12-11-crm-next-whatsapp-part1.md).
+- Next: part 2 (selection, mass resends and their tracking), part 3 (templates, driver sharing, OTP and edition
+  groups), part 4 (test send). The marketing session's #966 « Modèles WhatsApp » (Meta templates) is a separate page.
+
+# WhatsApp carousel templates (v2) — #967 part 1 — 2026-12-11
+
+- Marketing epic #957. Branch `feature/967-whatsapp-carousel-templates-20261211` from `develop`; PR to `develop` only.
+  Refs #967.
+- « Modèles WhatsApp » creates and changes carousels: the message, then 2 to 10 cards sharing one structure (image or
+  video, optional text, 1 or 2 buttons), each with its sample and examples, previewed side by side. Writes reach Meta
+  only on `triplan.ma`. Study of Meta's limited-time offer template recorded. See
+  [MARKETING.md](MARKETING.md#whatsapp-templates-966).
+- Next: part 2, filling the cards from the catalogue when sending, with the campaigns (#968).
+
+# WhatsApp templates from Meta (v2) — #966 part 2 — 2026-12-11
+
+- Marketing epic #957. Branch `feature/966-whatsapp-templates-edit-20261211` from `develop`; PR to `develop` only.
+  Closes #966.
+- « Modèles WhatsApp » creates, changes and deletes templates: editor beside a live WhatsApp preview, variables linked
+  to CRM data with Meta's examples, header samples, Meta's rules and change limits, and the template joins the CRM
+  library once approved. Writes reach Meta only on `triplan.ma`; staging and the preview simulate them. See
+  [MARKETING.md](MARKETING.md#whatsapp-templates-966).
+
+# WhatsApp templates from Meta (v2) — #966 part 1 — 2026-12-11
+
+- Marketing epic #957, chosen by the user in chat. Branch `feature/966-whatsapp-templates-20261211` from `develop`; PR
+  to `develop` only.
+- « Marketing › Modèles WhatsApp » lists the account's templates as Meta holds them (status, quality, reason, message,
+  use in the CRM), synchronised on demand or when over an hour old, and kept current by Meta's template webhook fields.
+  It checks the token and its rights first. New key `META_WHATSAPP_BUSINESS_ACCOUNT_ID`. Read-only: nothing is created
+  or sent. See [MARKETING.md](MARKETING.md#whatsapp-templates-966).
+- Staging's WhatsApp token is refused by Meta (session invalidated); a system user's token is needed before the page
+  can show real templates. Next: part 2 (create, edit, delete with a phone preview).
+
+# Emails in the new CRM (v2) — #657 part 3 « Mise en page » — 2026-12-11
+
+- Parity epic #621. Branch `feature/657-crm-next-email-layouts-20261211` from `develop`; PR to `develop` only. Closes #657.
+- « Mise en page » in `/CRM/emails`: the layouts, « Nouvelle mise en page » (empty or copied), the open layout's name,
+  description, HTML envelope, « Mise en page active », preview and the emails that use it, and « Supprimer » for an
+  unused layout other than the default.
+- `CrmNextEmails` adds `layouts`, `save_layout`, `create_layout` and `delete_layout`; saves and deletions check the version
+  they read (409 otherwise). `EmailCatalogStore::forget()` lets template and layout saves read fresh rows under their
+  lock. See [email-trigger-map.md](email-trigger-map.md#emails-in-crm-next-v2-staging--657) and the
+  [release note](releases/2026-12-11-crm-next-emails-part3.md).
+
+# Room plan on accommodation records (v2) — #1164 — 2026-12-11
+
+- Rooming rework #1163, part 1 of 4. Branch `feature/1164-provider-room-map-20261211` from `develop`; PR to
+  `develop` only.
+- The CRM Next hébergement record gains « Plan des chambres »: groups and rooms with places, a description and a
+  team thread each, edited as one section with drag and drop, arrow keys and bulk room creation.
+- Storage: private `tp_room` posts (`RoomMap`), threads `triplan_room_comments` (`RoomComments`). Saved through
+  `triplan_next_provider` `section=rooms` under the record lease, with its own plan version. See
+  [CRM-NEXT-PROVIDERS.md](CRM-NEXT-PROVIDERS.md#plan-des-chambres--1164) and the
+  [release note](releases/2026-12-11-crm-next-room-map.md).
+- Next: #1165 (edition rooms), #1166 (placement), #1167 (field app; the shared field contract PR waits for it).
+
+# Emails in the new CRM (v2) — #657 part 2 « Modèles » — 2026-12-11
+
+- Parity epic #621. Branch `feature/657-crm-next-email-templates-20261211` from `develop`; PR to `develop` only.
+- « Modèles » in `/CRM/emails` (now the page's first view, as the classic page): Clients / Équipe, the classic
+  navigation, each variant's fields on the shared rich editor, the level picker of layered client emails
+  (« Personnaliser ici », « Revenir au contenu hérité »), the saved preview and « Envoyer un test ».
+- `CrmNextEmails` adds `templates`, `template`, `save`, `save_layer`, `reset_layer` and `test` over `EmailCenter`; each
+  save checks the version it read (409 otherwise). Trigger names written by later features now read in French in
+  « Suivi des envois ». See [email-trigger-map.md](email-trigger-map.md#emails-in-crm-next-v2-staging--657) and the
+  [release note](releases/2026-12-11-crm-next-emails-part2.md).
+- Not done yet: « Mise en page » (part 3). Template and category names keep the registry's unaccented French, as on
+  the classic page.
+
+# Emails in the new CRM (v2) — #657 part 1 — 2026-12-11
+
+- Parity epic #621. Branch `feature/657-crm-next-emails-20261211` from `develop`; PR to `develop` only.
+- `/CRM/emails` in CRM Next: the « Vue » choice (Modèles / Mise en page / Suivi des envois, kept in `?view=`), the
+  classic « Envois actifs / suspendus » switch, and « Suivi des envois »: the outbox on the shared server table with the
+  classic filters, the message as sent with its attempts, « Renvoyer » and « Annuler », each confirmed first.
+- New endpoint `triplan_next_emails` (`CrmNextEmails`: `list`, `system`), staging only, permission
+  `configuration.emails` plus the administrator or commercial role. Resend, cancel and the message body reuse the
+  classic actions. See [email-trigger-map.md](email-trigger-map.md#emails-in-crm-next-v2-staging--657) and the
+  [release note](releases/2026-12-11-crm-next-emails-part1.md).
+- Not done yet: « Modèles » (part 2) and « Mise en page » (part 3) show the « coming » message.
+
+# Email hygiene: one-click unsubscribe, bounces, domains, inactivity (v2) — #974 — 2026-12-11
+
+- Marketing epic #957, chosen by the user in chat. Branch `feature/974-email-hygiene-20261211` from `develop`; PR to
+  `develop` only.
+- `EmailRouting`: a marketing email has one recipient (`marketing_recipients` otherwise) and gets its `List-Unsubscribe`
+  / `List-Unsubscribe-Post` headers and a visible « Mes préférences » link.
+- Three temporary SES bounces in a row suppress an address (`soft_bounce`); a later delivery lifts it.
+- `EmailDomains` (MX check, cached, safe on a DNS outage) refuses newsletter signups and import lines on domains without
+  mail. Audiences leave out email addresses with a consent over 180 days old and no click in that time.
+- See [MARKETING.md](MARKETING.md#email-hygiene-974). Not done: a screen to lift suppressions; Gmail's DKIM check of the
+  headers waits for the authenticated subdomains (#972) and the AWS account.
+
+# Empty tables in the new CRM (v2) — #1158 — 2026-12-11
+
+- Branch `fix/1158-crm-next-empty-tables-20261211` from `develop`; PR to `develop` only.
+- Found by the #654 staging check: a wide table with no row showed only its headers and « Total : 0 ». The shared
+  table now shows the page's empty message under the header, or the table's own text. See
+  [DESIGN-CRM.md](DESIGN-CRM.md#collection-controls-and-loading-order--23-november-2026).
+- Pages with a card message pass it (`empty`): Boutique, Codes promo, Newsletter, Blacklist, Fidélité, Mes
+  évaluations, Évaluations équipe, Favoris. Leads and Tasks keep their own (`empty: false`).
+
+# Boutique in the new CRM (v2) — #654 part 3 — 2026-12-11
+
+- Branch `feature/654-crm-next-shop-promotions-settings-20261211` from `develop`; PR to `develop` only.
+- « Promotions »: list, promotion record tab (« Règle », « Validité et limites »), « Nouvelle promotion » and
+  « Archiver ». `discount_save` gains an optional `version` (409 on a promotion changed since it was read) and
+  `request_key` (one creation per form). Saving a promotion as active clears its archived flag (classic page too).
+  « Paramètres »: the classic form, with the migration report on a refused activation. See
+  [native-commerce.md](native-commerce.md#boutique-in-crm-next-v2-staging--654) and the
+  [release note](releases/2026-12-11-crm-next-shop-part3.md).
+- Staging checks: read real promotions and settings only; create, edit and archive one labelled, inactive test
+  promotion, left archived. Never save « Paramètres » on staging with native commerce on: it runs the real migration.
+
+# Boutique in the new CRM (v2) — #654 part 2 — 2026-12-10
+
+- Branch `feature/654-crm-next-shop-catalogue-20261210` from `develop`; PR to `develop` only.
+- « Catalogue »: product list, product record tab (five sections, each with its pen), shared media library
+  (`product` scope), « Nouveau produit » and « Archiver ». `product_save` gains an optional `version` (409 on a
+  product changed since it was read) and `request_key` (one creation per form). See
+  [native-commerce.md](native-commerce.md#boutique-in-crm-next-v2-staging--654) and the
+  [release note](releases/2026-12-10-crm-next-shop-part2.md).
+- Found on staging (PR #1155): page links need their key in `CrmNextApp\Shell::QUERY_KEYS` (`product_id`, and
+  `promotion_id` for #653); Jest tests that set the route directly miss it. Category names are decoded.
+- Next: part 3 (« Promotions » and « Paramètres »).
+- Staging checks: read real products only; create, edit and archive one labelled, hidden test product, left
+  archived.
+
+# Boutique in the new CRM (v2) — #654 part 1 — 2026-12-09
+
+- Issue #654 (`v2 — 2027`, Parité v2). Branch `feature/654-crm-next-shop-20261209` from `develop`; PR to
+  `develop` only.
+- `/CRM/commerce` in CRM Next: the « Vue » choice with a menu entry per tab, « Vue d’ensemble » and « Stock » with
+  « Ajuster le stock », over the unchanged `triplan_commerce_*` actions. `stock_adjust` gains an optional
+  `request_key` so a retry records one movement. See
+  [native-commerce.md](native-commerce.md#boutique-in-crm-next-v2-staging--654) and the
+  [release note](releases/2026-12-09-crm-next-shop-part1.md).
+- Next: part 2 (« Catalogue »: product record, images, prices, stock, creation, archive), then part 3 (« Promotions »
+  and « Paramètres »).
+- Staging checks: read real data only; adjust stock only on a labelled, hidden test product, archived afterwards.
+
+# Audiences (v2) — #963 part 1 — 2026-12-09
+
+- Branch `feature/963-audiences-20261209` from `develop`; PR to `develop` only.
+- `/CRM/audiences`: saved dynamic audiences (requests, contact and exclusion criteria), their preview per channel and
+  `Audiences::recipients()` for the campaigns (#968, #975). See [MARKETING.md](MARKETING.md#audiences-963).
+- Staging check (PR #1149): create, preview, topic, save and delete one test audience, left deleted. Follow-up
+  layout fix: three columns from a 1100px page (1440px with the menu open), the last trip with its months on two
+  cells, and the preview's end above the mobile dock.
+- Part 2 (branch `feature/963-audience-lists-20261209`): fixed lists (« Liste importée », « Figer ») with their
+  members table, and the engagement criteria « Dernier clic » and « Dernière réponse » from the message journal.
+  Staging check: a test number shared with a real contact brought that person into an import; a shared address now
+  goes first to a contact already in the list through another address.
+
+# Travel promotion codes in the new CRM (v2) — #653 — 2026-12-09
+
+- Issue #653 (`v2 — 2027`, Parité v2). Branch `feature/653-crm-next-promos-20261209` from `develop`; PR to
+  `develop` only.
+- `/CRM/travel-promotions` in CRM Next: indicators, states, list, record tab, « Nouveau code » and « Archiver », over
+  the new `triplan_travel_promotions`, which reuses the classic `TravelPromotionAdmin` validation, save and archive.
+  Discounts are unchanged. See
+  [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md#crm-next-codes-promo-v2-staging--653) and the
+  [release note](releases/2026-12-09-crm-next-travel-promotions.md).
+- Staging checks: read real codes only; create, change and archive one labelled, inactive test code, left archived.
+
+# Contact identity register (v2) — #961 — 2026-12-09
+
+- Branch `feature/961-contact-identities-20261209` from `develop`; PR to `develop` only.
+- New table `wp_triplan_contact_identities` (`includes/Marketing/Identity/`): every email and phone of every contact,
+  kept in step with the contact's fields, with a one-time WP-Cron backfill. An address finds its contact by the
+  conversation, the team's choice or uniqueness; a shared one stays unattached and is reported.
+- The message journal uses it for received WhatsApp messages and sent messages without a lead. The contact record
+  gets an « Identités » card with « Rattacher ici ». See [MARKETING.md](MARKETING.md#contact-identities-961).
+- Follow-up (branch `fix/961-layout-focus-20261209`): the record layout (`responsive-workspace.js`) keeps the focused
+  control and inner scroll when it wraps a card a module redrew; « Rattacher ici » used to drop the focus to the page.
+
+# Loyalty register in the new CRM (v2) — #652 — 2026-12-09
+
+- Issue #652 (`v2 — 2027`, Parité v2). Branch `feature/652-crm-next-loyalty-20261209` from `develop`; PR to
+  `develop` only.
+- `/CRM/loyalty` in CRM Next: the journal, the spending entries and the ranking with expiries, over the new read-only
+  `triplan_loyalty_register`. Cancellations, with a reason, use the unchanged `tp_loyalty_manage`. See
+  [LOYALTY.md](LOYALTY.md#crm-next-register-v2-staging--652) and the
+  [release note](releases/2026-12-09-crm-next-loyalty.md).
+- Staging checks only read: a cancellation changes a real contact's points. No cancellation on staging without the
+  owner's OK.
+
+# « Coûts & publicités » in the new CRM (v2) — #651 — 2026-12-09
+
+- Issue #651 (`v2 — 2027`, Parité v2). Branch `feature/651-crm-next-ad-costs-20261209` from `develop`; PR to
+  `develop` only.
+- `/CRM/dashboard-marketing-costs` in CRM Next with the four classic blocks over the unchanged `dashboard_*` actions,
+  and the « Détails » link of the Performance blocks. See
+  [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md#costs-page-651) and the
+  [release note](releases/2026-12-09-crm-next-ad-costs.md).
+- Staging checks: read, plus one labelled test spend entry removed afterwards. No real Meta sync without the owner's OK.
+
+# Unified message journal, part 2 (v2) — #962 — 2026-12-09
+
+- Branch `feature/962-message-timeline-20261209` from `develop`; PR to `develop` only.
+- The contact record gets a « Messages » card (`contact-messages.js`) with every message of the contact; a click on a
+  message of the lead's or contact's card opens its steps (`message-timeline.js`, AJAX `triplan_message_events`).
+  See [MARKETING.md](MARKETING.md#message-journal-962).
+
+# Unified message journal, part 1 (v2) — #962 — 2026-12-08
+
+- Branch `feature/962-message-journal-20261208` from `develop`; PR to `develop` only.
+- New tables `wp_triplan_messages` and `wp_triplan_message_events` (`includes/Messaging/Journal/`), fed by the email
+  log, SES events, the WhatsApp log and Meta's webhook. Received WhatsApp messages now keep their text and are tied to
+  the lead of the message they answer.
+- A WP-Cron takeover copies the old logs once; CRM Next's « Messages » card reads the journal when it is done.
+  Retention 24 months. See [MARKETING.md](MARKETING.md#message-journal-962).
+
+# « Mes évaluations » in the new CRM (v2) — #649 — 2026-12-08
+
+- Issue #649 (`v2 — 2027`, Parité v2): the accompagnateur's anonymous customer evaluations in CRM Next. Branch
+  `feature/649-crm-next-my-evaluations-20261208` from `develop`; PR to `develop` only. One part, no PHP change.
+- Local list with one column per question, filters and export; a read-only anonymous record (no number, copy, link
+  or menu). See [MY-EVALUATIONS.md](MY-EVALUATIONS.md#crm-next-page-v2-staging--649) and the
+  [release note](releases/2026-12-08-crm-next-my-evaluations.md).
+- Staging checks only read: the test administrator sees the evaluations of the editions assigned to that account,
+  possibly none.
+
 # Contacts module: the list, record and request (v2) — #1117 part 2 — 2026-12-08
 
 - ERP Next phase 6, part 4 of 4. Branch `feature/1117-crm-next-contacts-list-20261208` from `develop`; PR to

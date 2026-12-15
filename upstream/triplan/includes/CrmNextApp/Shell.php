@@ -15,8 +15,8 @@ use TriplanCRM\Support\Permissions;
 final class Shell
 {
     /** Route query values passed to the page, in this order. */
-    private const QUERY_KEYS = ['tab', 'segment', 'view', 'doc', 'id', 'lead_id', 'contact_id', 'edition_id', 'destination_id', 'activity_id', 'provider_id', 'evaluation_id', 'user_id', 'role_id', 'task_id', 'type_id', 'personal', 'preview', 'access_denied'];
-    private const TITLES = ['leads'=>'Leads', 'lead'=>'Lead', 'editions'=>'Éditions', 'edition'=>'Édition', 'destination'=>'Destinations', 'destination-edit'=>'Destination', 'destination-form'=>'Formulaires de réservation', 'activities'=>'Activités', 'menu-builder'=>'Menus', 'contacts'=>'Contacts', 'crm-contacts'=>'Contacts', 'dashboard'=>'Tableaux de bord', 'dashboard-lead'=>'Dashboard Leads', 'dashboard-sales'=>'Dashboard Ventes', 'dashboard-marketing'=>'Dashboard Marketing', 'home'=>'Accueil', 'profile'=>'Mon profil', 'calendar'=>'Mon calendrier', 'terrain'=>'Terrain', 'team-evaluation'=>'Évaluation équipe', 'tasks'=>'Tâches', 'task-types'=>'Types de tâches', 'blacklist-requests'=>'Demandes de blacklist', 'client-duplicates'=>'Doublons clients'];
+    private const QUERY_KEYS = ['tab', 'segment', 'view', 'doc', 'id', 'lead_id', 'contact_id', 'edition_id', 'destination_id', 'activity_id', 'provider_id', 'evaluation_id', 'promotion_id', 'product_id', 'user_id', 'role_id', 'task_id', 'type_id', 'personal', 'preview', 'access_denied', 'audience', 'group', 'scope_type', 'scope_key', 'layout', 'wa_excel', 'page_tab', 'type'];
+    private const TITLES = ['leads'=>'Leads', 'lead'=>'Lead', 'editions'=>'Éditions', 'edition'=>'Édition', 'destination'=>'Destinations', 'destination-edit'=>'Destination', 'destination-form'=>'Formulaires de réservation', 'activities'=>'Activités', 'menu-builder'=>'Menus', 'contacts'=>'Contacts', 'crm-contacts'=>'Contacts', 'dashboard'=>'Tableaux de bord', 'dashboard-lead'=>'Dashboard Leads', 'dashboard-sales'=>'Dashboard Ventes', 'dashboard-marketing'=>'Dashboard Marketing', 'home'=>'Accueil', 'profile'=>'Mon profil', 'calendar'=>'Mon calendrier', 'terrain'=>'Terrain', 'team-evaluation'=>'Évaluation équipe', 'tasks'=>'Tâches', 'task-types'=>'Types de tâches', 'blacklist-requests'=>'Demandes de blacklist', 'client-duplicates'=>'Doublons clients', 'team-evaluations'=>'Évaluations équipe', 'my-evaluations'=>'Mes évaluations', 'loyalty'=>'Fidélité', 'travel-promotions'=>'Codes promo', 'commerce'=>'Boutique', 'emails'=>'Emails', 'whatsapp'=>'WhatsApp', 'website-content'=>'Contenu du site', 'seo'=>'SEO', 'ga4-loader'=>'Google Analytics 4', 'meta-campaign-loader'=>'Chargeur de campagnes Meta', 'evaluation-forms'=>'Formulaires d’évaluation', 'lifecycle-workflows'=>'Cycles de vie et workflows', 'notification-settings'=>'Notifications push', 'api-keys'=>'Clés API', 'dashboard-marketing-costs'=>'Coûts & publicités'];
 
     public static function register(): void
     {
@@ -114,7 +114,43 @@ final class Shell
             'fieldApp' => $config['route']['page'] === CrmNextFieldApp::PAGE ? CrmNextFieldApp::config() : null,
             // Edition « Programme terrain » block (#832), with the field module on.
             'fieldProgramme' => CrmNextFieldApp::available(),
+            // « Boutique » (#654): the classic page's own nonce and the tabs this person may open, on that page only.
+            'commerce' => $config['route']['page'] === 'commerce' ? self::commerce() : null,
+            // « Emails » (#657): the classic switch of automatic emails, on that page only; the page reads it again with the outbox.
+            'emails' => $config['route']['page'] === 'emails' ? ['enabled' => \TriplanCRM\Classes\EmailDeliveryService::isSystemEnabled()] : null,
+            // « WhatsApp » (#658): the journal's filter choices and the Excel filter of the address, on that page only.
+            'whatsapp' => $config['route']['page'] === 'whatsapp' ? self::whatsapp((string) ($config['route']['query']['wa_excel'] ?? '')) : null,
+            // « Coûts & publicités » (#651): administrators edit the dollar cost and the spend, as on the classic page;
+            // the returns read the same destinations as the dashboards. The actions check each right again.
+            'adCosts' => $config['route']['page'] === 'dashboard-marketing-costs'
+                ? ['canEdit' => Permissions::currentUserHasAnyRole(['administrator']), 'destinations' => Dashboards::destinations('marketing')] : null,
+            // « Google Analytics 4 » and « Chargeur de campagnes Meta » (#666 part 2): the classic actions' own nonces, on their
+            // page only and only for the administrators the classic pages admit; the actions check both again.
+            'ga4Loader' => $config['route']['page'] === 'ga4-loader' ? self::ga4Loader() : null,
+            'metaLoader' => $config['route']['page'] === 'meta-campaign-loader' ? self::metaLoader() : null,
         ];
+    }
+
+    /** The classic GA4 loader's nonce and yesterday in the property's time zone (admin/pages/ga4-loader.php). */
+    public static function ga4Loader(): ?array
+    {
+        if (!current_user_can('manage_options') || !CrmAccess::allows(\TriplanCRM\Analytics\Ga4Config::PERMISSION)) return null;
+        return ['nonce' => wp_create_nonce(\TriplanCRM\Analytics\Ga4Loader::ACTION),
+            'yesterday' => (new \DateTimeImmutable(\TriplanCRM\Analytics\Ga4Config::today()))->modify('-1 day')->format('Y-m-d')];
+    }
+
+    /** The classic Meta campaign loader's nonce and the Meta tab of the API keys (admin/pages/meta-campaign-loader.php). */
+    public static function metaLoader(): ?array
+    {
+        if (!current_user_can('manage_options') || !CrmAccess::allows(\TriplanCRM\Analytics\MetaCampaignLoader::PERMISSION)) return null;
+        return ['nonce' => wp_create_nonce(\TriplanCRM\Analytics\MetaCampaignLoader::ACTION), 'keysUrl' => home_url('/CRM/api-keys?tab=meta')];
+    }
+
+    /** The classic Boutique's tabs and nonce (admin/pages/commerce.php): its AJAX actions check that nonce again. */
+    public static function commerce(): array
+    {
+        $tabs = array_values(array_filter(['overview', 'catalog', 'stock', 'discounts', 'settings'], static fn($tab) => CrmAccess::allows('commerce.commerce-' . $tab)));
+        return ['nonce' => wp_create_nonce(\TriplanCRM\Commerce\CommerceAdminAjax::NONCE_ACTION), 'tabs' => $tabs];
     }
 
     private static function contactSegment(array $query): string
@@ -127,6 +163,37 @@ final class Shell
             if (CrmAccess::allows($types::permission($type))) return $type;
         }
         return 'particulier';
+    }
+
+    /**
+     * « WhatsApp » (#658): what the classic page reads before its journal, the filter choices (every value found in
+     * the journal) and each edition's departure day; an Excel filter of the address (?wa_excel=) is checked as there:
+     * one expired, or another account's, is refused and never widens the journal. « Modèles » (part 3) reads the CRM
+     * template library as the classic section does (WhatsAppTemplateCatalog::payload(), its revision included), the CRM
+     * data a variable can take, and the edition groups' invitation template for those the classic page shows it to.
+     * « Test d’envoi » (part 4) says, as the classic card, whether Meta's sending keys are set and links the booking
+     * simulator where it runs.
+     */
+    private static function whatsapp(string $token): array
+    {
+        $excel = null;
+        if ($token !== '') {
+            try {
+                $filter = \TriplanCRM\Support\Recovery\WhatsAppLogRecovery::excel($token);
+                $excel = ['token' => $token, 'label' => $filter['filename'] . ' · ' . count($filter['ids']) . ' IDs uniques'];
+            } catch (\InvalidArgumentException $exception) { /* The journal's own request says why (WhatsAppLogRecovery::filters). */ }
+        }
+        $catalog = \TriplanCRM\Integrations\WhatsApp\WhatsAppTemplateCatalog::class;
+        $library = $catalog::payload();
+        $library['templates'] = (object) $library['templates'];
+        $groups = \TriplanCRM\Messaging\EditionGroups\Admin::allowed()
+            ? ['approved' => \TriplanCRM\Messaging\EditionGroups\ManualSettings::approved('customer'), 'inviteUrl' => home_url('/') . '?tp_wa_invite={{1}}'] : null;
+        return ['facets' => \TriplanCRM\Classes\WhatsAppLogStore::filterFacets(),
+            'departureDates' => (object) \TriplanCRM\Classes\WhatsAppLogStore::editionDepartureDates(), 'excel' => $excel,
+            'library' => $library, 'sources' => $catalog::SOURCES, 'groups' => $groups,
+            'test' => ['configured' => \TriplanCRM\Support\ApiKeys::effective('META_WHATSAPP_PHONE_NUMBER_ID') !== ''
+                && (\TriplanCRM\Support\ApiKeys::effective('META_WHATSAPP_ACCESS_TOKEN') !== '' || \TriplanCRM\Support\ApiKeys::effective('META_ACCESS_TOKEN') !== ''),
+                'simulator' => \TriplanCRM\Classes\BookingWorkflowSimulator::isAvailable()]];
     }
 
     /** @return list<array{slug:string,label:string}> */

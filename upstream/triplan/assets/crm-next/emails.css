@@ -1,0 +1,186 @@
+/* « Emails » (#657, emails-page.js): the outbox on the shared collection table, the global switch and the message detail;
+   « Modèles » (emails-templates.js): the classic navigation, the level picker and one editor card per variant;
+   « Mise en page » (emails-layouts.js) reuses that layout: the layouts, then the open one's card. */
+#emails-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
+.emails-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.emails-pipeline { display:flex; align-items:center; min-width:0; }
+.emails-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
+.emails-pipeline .crm-pipe-field[hidden], .emails-system[hidden] { display:none; }
+@media(min-width:768px) { .emails-pipeline .crm-pipe-field { flex:0 0 auto; } }
+/* The classic « Envois actifs / suspendus » switch: the state in words, then the switch. */
+.emails-system { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 10px; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--surface); color:var(--success); font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.emails-system.is-off { border-color:var(--warning-border); background:var(--warning-surface); color:var(--text); }
+.emails-system-state { display:inline-flex; align-items:center; gap:6px; }
+.emails-system.is-off .emails-system-state i { color:var(--warning); }
+.emails-system input:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.emails-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
+.emails-load-error > span { flex:1; }
+.emails-view { display:flex; flex:1; flex-direction:column; min-height:0; }
+.emails-view[hidden] { display:none; }
+.emails-data-block { position:relative; min-height:0; }
+/* Status: the classic tones. */
+.emails-status { display:inline-flex; align-items:center; gap:6px; min-height:22px; padding:0 8px; border-radius:999px; background:var(--field); color:var(--muted); font-size:12px; font-weight:600; white-space:nowrap; }
+.emails-status.is-success { background:color-mix(in srgb,var(--success) 12%,transparent); color:var(--success); }
+.emails-status.is-info { background:var(--accent-soft); color:var(--accent-ink); }
+.emails-status.is-warning { background:var(--warning-surface); color:var(--text); box-shadow:inset 0 0 0 1px var(--warning-border); }
+.emails-status.is-danger { background:var(--danger-surface); color:var(--danger); }
+td.emails-wrap-cell { white-space:normal; overflow-wrap:anywhere; }
+.emails-recipient { font-weight:600; overflow-wrap:anywhere; }
+.emails-template { display:inline-block; max-width:100%; padding:1px 6px; border-radius:6px; background:var(--field); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:middle; }
+.emails-number, td.emails-number-cell { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.emails-error { color:var(--danger); }
+td.emails-actions-cell { white-space:nowrap; }
+/* Three buttons (view, resend, cancel): the pinned column keeps room for all of them. */
+.table-region th.emails-actions-cell, .table-region td.emails-actions-cell { width:132px; min-width:132px; }
+.emails-actions { display:inline-flex; align-items:center; gap:4px; }
+.emails-actions .icon-button.is-danger { color:var(--danger); }
+/* Narrow panes: one card per message, its buttons in reach. */
+.emails-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
+.emails-list::-webkit-scrollbar { display:none; }
+.emails-list-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px; border-bottom:1px solid var(--border); }
+.emails-list-row:last-child { border-bottom:0; }
+.emails-list-main { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; font-size:12px; }
+.emails-list-main > strong { font-size:13px; }
+.emails-list-meta { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--muted); overflow-wrap:anywhere; }
+.emails-list-meta.emails-error { color:var(--danger); }
+/* The message detail (dialog): facts, attempts, then the message as sent. */
+#modal.emails-detail-dialog { width:min(760px,calc(100vw - 24px)); }
+.emails-detail { display:flex; flex-direction:column; gap:16px; }
+.emails-detail-note { margin:0; padding:12px 0; color:var(--muted); }
+.emails-detail-note.is-error { color:var(--danger); }
+.emails-detail-facts { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px 16px; margin:0; }
+.emails-detail-facts div { min-width:0; }
+.emails-detail-facts dt { color:var(--muted); font-size:12px; }
+.emails-detail-facts dd { margin:2px 0 0; overflow-wrap:anywhere; }
+.emails-detail-section h3 { margin:0 0 8px; font-size:13px; }
+.emails-attempts { display:flex; flex-direction:column; gap:6px; margin:0; padding:0; list-style:none; font-size:12px; }
+.emails-attempts li { display:flex; align-items:center; flex-wrap:wrap; gap:8px; color:var(--muted); }
+.emails-preview { display:block; width:100%; height:min(46vh,440px); border:1px solid var(--border); border-radius:var(--radius); background:#f4f7fc; }
+.emails-detail-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+.emails-detail-actions .button { display:inline-flex; align-items:center; gap:6px; }
+.emails-detail .button.is-danger, .emails-layout-delete .button.is-danger { border-color:var(--danger-border); background:var(--danger-surface); color:var(--danger); }
+.emails-detail .button.is-danger:hover:not(:disabled), .emails-layout-delete .button.is-danger:hover:not(:disabled) { border-color:var(--danger); }
+/* « Modèles »: navigation, then the open group; the editor scrolls, the navigation stays in view. */
+.emails-view[data-emails-view="template"], .emails-view[data-emails-view="layout"] { overflow:auto; min-height:0; container:emails-templates / inline-size; }
+.emails-templates { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--workspace-gap); align-items:start; min-width:0; }
+.emails-nav { display:flex; flex-direction:column; gap:12px; padding:12px; }
+.emails-audience { align-self:flex-start; }
+.emails-nav-list { display:none; }
+.emails-nav-heading { margin:8px 0 4px; color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+.emails-nav-list ul { display:flex; flex-direction:column; gap:2px; margin:0; padding:0; list-style:none; }
+.emails-nav-list button { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:34px; padding:6px 10px; border:0; border-radius:var(--control-radius); background:transparent; color:var(--text); font-size:var(--type-ui); text-align:left; transition:background-color 160ms ease-out,color 160ms ease-out; }
+.emails-nav-list button:hover { background:var(--field); }
+.emails-nav-list button[aria-current="true"] { background:var(--accent-soft); color:var(--accent-ink); font-weight:700; }
+.emails-nav-list button:focus-visible, .emails-level:focus-visible, .emails-crumb:focus-visible, .emails-fold summary:focus-visible, .emails-editor-head h2:focus-visible, .emails-template-title h2:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.emails-nav-count { flex:0 0 auto; min-width:22px; padding:0 6px; border-radius:999px; background:var(--field); color:var(--muted); font-size:11px; font-variant-numeric:tabular-nums; text-align:center; }
+@container emails-templates (min-width:760px) {
+  .emails-templates { grid-template-columns:220px minmax(0,1fr); }
+  .emails-nav { position:sticky; top:0; max-height:100%; overflow:auto; }
+  .emails-nav-select { display:none; }
+  .emails-nav-list { display:block; }
+}
+.emails-editor { position:relative; display:flex; flex-direction:column; gap:12px; min-width:0; min-height:240px; }
+.emails-editor-head h2 { margin:0; font-size:16px; }
+.emails-editor-head p { margin:4px 0 0; color:var(--muted); font-size:var(--type-meta); }
+.emails-unit { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.emails-unit[aria-busy] { cursor:progress; }
+.emails-template-skeleton { display:flex; flex-direction:column; gap:10px; }
+.emails-hint { margin:0; color:var(--muted); font-size:12px; }
+/* The level picker of a layered client email (classic « Héritage »). */
+.emails-levels { display:flex; flex-direction:column; gap:10px; padding:12px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.emails-levels-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.emails-levels-head h3 { display:inline-flex; align-items:center; gap:6px; margin:0; font-size:13px; }
+.emails-levels-head h3 i { color:var(--accent-ink); }
+.emails-levels-count { color:var(--muted); font-size:12px; }
+.emails-crumbs { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:12px; }
+.emails-crumbs i { color:var(--muted); font-size:10px; }
+.emails-crumbs [aria-current] { font-weight:700; }
+.emails-crumb { padding:2px 4px; border:0; border-radius:4px; background:transparent; color:var(--accent-ink); font-size:12px; text-decoration:underline; text-underline-offset:3px; }
+.emails-levels-row { display:grid; grid-template-columns:72px minmax(0,1fr); align-items:center; gap:8px; }
+.emails-levels-label { color:var(--muted); font-size:12px; font-weight:600; }
+.emails-levels-options { display:flex; flex-wrap:wrap; gap:6px; }
+.emails-level { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:4px 10px; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--text); font-size:12px; font-weight:600; transition:background-color 160ms ease-out,border-color 160ms ease-out; }
+.emails-level:hover { border-color:var(--accent-ink); }
+.emails-level.is-current { border-color:var(--accent-ink); background:var(--accent-soft); color:var(--accent-ink); }
+.emails-dot { width:7px; height:7px; border-radius:50%; background:var(--accent-ink); }
+.emails-levels-pick { max-width:420px; }
+/* One variant: its form, then its preview and test (side by side when the card is wide enough). */
+.emails-template-card { display:flex; flex-direction:column; gap:14px; container:emails-template / inline-size; }
+.emails-template-head { display:flex; align-items:flex-start; gap:10px; }
+.emails-template-title { flex:1; min-width:0; }
+.emails-template-title h3, .emails-template-title h2 { margin:0; font-size:14px; overflow-wrap:anywhere; }
+.emails-template-title p { margin:3px 0 0; color:var(--muted); font-size:12px; }
+.emails-chip { flex:0 0 auto; padding:2px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink); font-size:11px; font-weight:700; }
+.emails-chip.is-team { background:var(--field); color:var(--text); }
+.emails-template-body { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+@container emails-template (min-width:880px) { .emails-template-body { grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr); align-items:start; } .emails-template-aside { position:sticky; top:0; } }
+.emails-template-form, .emails-fields { display:flex; flex-direction:column; gap:12px; min-width:0; }
+.emails-fields { margin:0; padding:0; border:0; }
+.emails-fields[disabled] { opacity:.72; }
+.emails-label { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:var(--type-meta); }
+.emails-source { padding:0 6px; border-radius:999px; background:var(--field); color:var(--muted); font-size:11px; font-weight:600; }
+.emails-source.is-local { background:var(--accent-soft); color:var(--accent-ink); }
+.emails-banner { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 12px; border-radius:var(--radius); background:var(--field); }
+.emails-banner > i { color:var(--muted); }
+.emails-banner.is-local { background:var(--accent-soft); }
+.emails-banner.is-local > i { color:var(--accent-ink); }
+.emails-banner > span { display:flex; flex:1 1 220px; flex-direction:column; gap:2px; min-width:0; font-size:13px; }
+.emails-banner small, .emails-fold summary small { white-space:normal; overflow-wrap:anywhere; }
+.emails-banner small { color:var(--muted); font-size:12px; }
+.emails-banner .button { display:inline-flex; align-items:center; gap:6px; }
+.emails-variables { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+.emails-variables > :first-child { flex:1; min-width:0; max-width:320px; }
+.emails-variables .button { display:inline-flex; align-items:center; gap:6px; }
+.emails-rich .crm-email-source { min-height:200px; padding:10px; background:var(--surface); color:var(--text); font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.emails-rich-surface { min-height:200px; background:var(--surface); color:var(--text); }
+.emails-subsection { display:flex; flex-direction:column; gap:6px; }
+.emails-subsection h4, .emails-test h4, .emails-preview-bar h4 { margin:0; font-size:13px; }
+.emails-fold { border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.emails-fold summary { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:40px; padding:8px 12px; cursor:pointer; list-style:none; }
+.emails-fold summary::-webkit-details-marker { display:none; }
+.emails-fold summary > span { display:flex; flex-direction:column; min-width:0; }
+.emails-fold summary small { color:var(--muted); font-size:12px; }
+.emails-fold summary > i { color:var(--muted); transition:transform 180ms ease-out; }
+.emails-fold[open] summary > i { transform:rotate(180deg); }
+.emails-fold > .emails-rich { padding:0 12px 12px; }
+.emails-template-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
+.emails-switches { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px; }
+.emails-template-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+.emails-template-actions .button, .emails-test .button { display:inline-flex; align-items:center; gap:6px; }
+.emails-template-aside { display:flex; flex-direction:column; gap:14px; min-width:0; }
+.emails-template-preview { display:flex; flex-direction:column; gap:8px; }
+.emails-preview-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.emails-preview-subject { display:flex; align-items:baseline; gap:8px; margin:0; font-size:12px; }
+.emails-preview-subject span { color:var(--muted); }
+.emails-preview-subject strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.emails-preview-stage { display:flex; justify-content:center; padding:8px; border-radius:var(--radius); background:var(--field); }
+.emails-preview-stage .emails-preview { height:min(60vh,520px); transition:width 200ms ease-out; }
+.emails-preview-stage[data-device="mobile"] .emails-preview { width:min(375px,100%); }
+.emails-test { display:flex; flex-direction:column; gap:8px; padding-top:12px; border-top:1px solid var(--border); }
+.emails-test-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px; }
+.emails-test .button { align-self:flex-start; }
+/* « Mise en page »: « Nouvelle mise en page » under the list, then the open layout's emails and its deletion. */
+.emails-layout-create { border-top:1px solid var(--border); padding-top:12px; }
+.emails-layout-create > summary { display:inline-flex; align-items:center; gap:6px; cursor:pointer; list-style:none; }
+.emails-layout-create > summary::-webkit-details-marker { display:none; }
+.emails-layout-create > form { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+.emails-layout-create .button.primary { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.emails-layout-usage { display:flex; flex-direction:column; gap:8px; padding-top:12px; border-top:1px solid var(--border); }
+.emails-layout-usage h4 { margin:0; font-size:13px; }
+.emails-usage { display:flex; flex-direction:column; gap:4px; max-height:240px; margin:0; padding:0 12px 12px 30px; overflow:auto; font-size:12px; }
+.emails-layout-delete { display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
+.emails-layout-delete .button { display:inline-flex; align-items:center; gap:6px; }
+@media(prefers-reduced-motion:reduce) { .emails-nav-list button, .emails-level, .emails-fold summary > i, .emails-preview-stage .emails-preview { transition:none; } }
+@media(max-width:767px) {
+  .emails-list-header .pane-expand { display:none; }
+  .emails-system { min-height:44px; }
+  .emails-actions .icon-button { min-width:44px; min-height:44px; }
+  .emails-detail-actions .button { flex:1 1 100%; justify-content:center; min-height:44px; }
+  .emails-nav-list button, .emails-level, .emails-fold summary, .emails-template-actions .button, .emails-test .button, .emails-variables .button, .emails-banner .button, .emails-crumb,
+  .emails-layout-create > summary, .emails-layout-create .button, .emails-layout-delete .button { min-height:44px; }
+  .emails-layout-delete .button { align-self:stretch; justify-content:center; }
+  .emails-device button { min-width:44px; min-height:44px; }
+  .emails-template-actions .button, .emails-test .button { flex:1 1 100%; justify-content:center; }
+  .emails-levels-row { grid-template-columns:minmax(0,1fr); gap:4px; }
+}
+@container list-pane (max-width:619px) { .emails-list-header .pane-expand span { display:none; } .emails-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:130px; } }

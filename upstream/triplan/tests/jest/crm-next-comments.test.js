@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
-const source = fs.readFileSync(path.resolve(__dirname, '../../assets/crm-next/comments.js'), 'utf8');
+const read = name => fs.readFileSync(path.resolve(__dirname, '../../assets/crm-next', name), 'utf8');
+const source = read('comments.js');
 const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 let host, request, controllers;
 const row = (id, values = {}) => ({id, author: 'Équipe', html: '<p>Message ' + id + '</p>', created_label: '17/11/2026', root_id: id, ...values});
@@ -10,6 +11,8 @@ beforeEach(() => {
   Object.defineProperty(window.crypto, 'randomUUID', {configurable: true, value: jest.fn(() => '12345678-1234-1234-1234-123456789012')});
   window.TriplanRichEditor = {init: jest.fn(), getContent: surface => surface.innerHTML, setContent: (surface, value) => { surface.innerHTML = value; }, isUploading: () => false};
   request = jest.fn(async operation => operation === 'list' ? {rows: [row(1)], count: 1, before: 1, has_more: false} : {comment: row(2), count: 2});
+  // The transport captures fetch when it loads: it forwards to the stub a test installs (#1187).
+  {const own=window.fetch;window.fetch=(...args)=>window.fetch(...args);window.eval(read('transport.js'));window.fetch=own;}
   window.eval(source);
 });
 afterEach(() => { controllers.forEach(controller => controller.destroy()); delete window.TriplanRichEditor; });
@@ -63,6 +66,14 @@ test('production transport uses exact lead/contact endpoint and configured nonce
   window.fetch = jest.fn(async () => ({ok: true, status: 200, json: async () => ({success: true, data: {rows: [], count: 0, before: 0, has_more: false}})}));
   const controller = window.TriplanNextComments.mount(host, {id: 8}, {kind: 'contact'}); controllers.push(controller); await settle();
   const body = window.fetch.mock.calls[0][1].body; expect(body.get('action')).toBe('triplan_contact_comments'); expect(body.get('object_id')).toBe('8'); expect(body.get('nonce')).toBe('real-nonce'); expect(body.has('_crm_presence')).toBe(false);
+});
+
+test('a room thread of a room map uses its own endpoint and private rich scope (#1164)', async () => {
+  window.fetch = jest.fn(async () => ({ok: true, status: 200, json: async () => ({success: true, data: {rows: [], count: 0, before: 0, has_more: false}})}));
+  const controller = window.TriplanNextComments.mount(host, {id: 502}, {kind: 'room'}); controllers.push(controller); await settle();
+  const body = window.fetch.mock.calls[0][1].body; expect(body.get('action')).toBe('triplan_room_comments'); expect(body.get('object_id')).toBe('502');
+  expect(host.querySelector('[data-wys-field]').dataset.richScope).toBe('room-comment'); expect(host.querySelector('[data-wys-field]').dataset.richRecordId).toBe('502');
+  expect(() => window.TriplanNextComments.mount(document.createElement('div'), {id: 1}, {kind: 'chambre'})).toThrow('Fiche de commentaire invalide.');
 });
 
 test('a provider thread uses the classic prestataire endpoint: id, and the comment body as text (#645)', async () => {

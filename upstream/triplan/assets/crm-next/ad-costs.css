@@ -1,0 +1,114 @@
+/* « Coûts & publicités » (#651): one column of dashboard cards; wide tables scroll inside their own region. */
+.ad-costs-page { min-width:0; min-height:0; height:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.ad-costs { display:flex; flex-direction:column; gap:var(--workspace-gap,12px); width:100%; max-width:1240px; margin:0 auto; padding:2px 2px 16px; }
+.ad-costs-back { display:inline-flex; align-self:flex-start; align-items:center; gap:8px; min-height:32px; padding:0 4px; border-radius:var(--control-radius); color:var(--accent-ink); font-size:var(--type-ui); font-weight:600; text-decoration:none; }
+.ad-costs-back:hover { text-decoration:underline; }
+.ad-costs-back:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.ad-costs .ad-costs-block { grid-column:auto; grid-row:auto; min-height:0; }
+.ad-costs .ad-costs-block > header { justify-content:space-between; }
+.ad-costs .ad-costs-block .dashboard-block-content { overflow:visible; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+.ad-costs .ad-costs-block .dashboard-block-content > * { min-width:0; }
+.ad-costs-block.is-loading .dashboard-block-content > :not(.skeleton-bar) { opacity:.55; transition:opacity 180ms ease; }
+.ad-costs-block .dashboard-block-content > .skeleton-bar { width:60%; }
+.ad-costs-block .dashboard-block-content > .skeleton-bar:last-child { width:35%; }
+.ad-costs-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; min-width:0; }
+.ad-costs-range > span { display:flex; align-items:center; gap:8px; min-width:0; }
+.ad-costs-range input { width:250px; }
+.ad-costs-range:focus-within { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.ad-costs-range input:focus-visible { outline:0; }
+.ad-costs-select { min-width:0; }
+.ad-costs-select select { max-width:240px; }
+.ad-costs-sync-status { color:var(--muted); font-size:var(--type-meta); }
+.ad-costs-sync-status:empty { display:none; }
+/* Dollar cost. */
+.ad-costs-rate { display:grid; gap:10px; max-width:760px; }
+.ad-costs-rate-current { margin:0; font-size:15px; font-weight:700; }
+.ad-costs-rate-form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; }
+.ad-costs-rate-form .field { margin:0; }
+.ad-costs-affix { display:flex; align-items:center; gap:8px; min-height:36px; padding:0 10px; border:1px solid var(--control-border); border-radius:var(--control-radius); background:var(--field); color:var(--muted); font-size:var(--type-field); }
+.ad-costs-affix:focus-within { outline:2px solid var(--accent-ink); outline-offset:1px; }
+.ad-costs-affix input { width:96px; min-width:0; border:0; padding:6px 0; background:transparent; color:var(--text); font:inherit; font-variant-numeric:tabular-nums; }
+.ad-costs-affix input:focus-visible { outline:0; }
+.ad-costs-affix:has(input[aria-invalid="true"]) { border-color:var(--danger); }
+.ad-costs-help { margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.ad-costs-history summary { cursor:pointer; color:var(--accent-ink); font-size:var(--type-ui); font-weight:600; }
+.ad-costs-history summary:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; border-radius:4px; }
+.ad-costs-history ul { display:grid; gap:6px; margin:10px 0 0; padding:0; list-style:none; }
+.ad-costs-history li { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--border); font-size:var(--type-ui); }
+.ad-costs-history li span { color:var(--muted); }
+/* Messages. */
+.ad-costs-error,.ad-costs-failure p { display:flex; align-items:flex-start; gap:8px; margin:0; padding:10px 12px; border:1px solid var(--danger-border); border-radius:var(--control-radius); background:var(--danger-surface); color:var(--danger); font-size:var(--type-ui); line-height:1.45; }
+.ad-costs-error[hidden] { display:none; }
+.ad-costs-error i,.ad-costs-failure i { margin-top:2px; }
+.ad-costs-failure { display:grid; justify-items:start; gap:10px; }
+.ad-costs-note { margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.ad-costs-note strong { color:var(--text); }
+.ad-costs-note.is-warning { display:flex; gap:8px; padding:9px 12px; border-radius:var(--control-radius); background:#fbf1e4; color:var(--warning); }
+.ad-costs-notes { display:grid; gap:4px; margin:0; padding-left:18px; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+/* Figures. */
+.ad-costs .ad-costs-metrics { height:auto; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:18px 14px; align-content:start; }
+.ad-costs .ad-costs-metrics .dashboard-metric { height:auto; justify-content:start; }
+.ad-costs .ad-costs-metrics .dashboard-metric > strong { font-size:clamp(19px,2.4cqi,26px); white-space:normal; overflow-wrap:anywhere; }
+.ad-costs-tables { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.ad-costs-table h3,.ad-costs-funnel h3 { margin:0; font-size:12px; color:var(--muted); }
+/* Positioned, so the screen-reader labels inside stay within the scrolling region. */
+/* Campaign arrival and requested destinations (#1238). */
+.ad-costs-tables.is-stacked { grid-template-columns:minmax(0,1fr); }
+.ad-costs-platform { margin-left:4px; color:var(--muted); font-size:11px; font-weight:400; }
+.ad-costs-original { display:block; color:var(--muted); font-size:11px; }
+/* Funnel. */
+.ad-costs-funnel { display:grid; gap:10px; }
+.ad-costs-funnel-head { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:8px 12px; }
+.ad-costs-view { flex-direction:row; align-items:center; gap:8px; margin:0; }
+.ad-costs-view select { max-width:280px; }
+.ad-costs-steps { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin:0; padding:0; list-style:none; }
+.ad-costs-step { position:relative; display:grid; align-content:start; gap:4px; min-width:0; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius-sm,8px); }
+.ad-costs-step.is-crm { background:var(--field); }
+.ad-costs-step-source { color:var(--accent-ink); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+.ad-costs-step-label { color:var(--muted); font-size:var(--type-meta); }
+.ad-costs-step strong { font-size:18px; font-variant-numeric:tabular-nums; }
+.ad-costs-step-share { color:var(--muted); font-size:11px; }
+/* Spend. */
+.ad-costs-spend-form { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px 12px; align-items:end; }
+.ad-costs-spend-form .field { margin:0; min-width:0; }
+.ad-costs-spend-form .ad-costs-wide { grid-column:span 3; }
+.ad-costs-form-actions { display:flex; gap:8px; }
+.ad-costs-spend-form .ad-costs-error { grid-column:1/-1; }
+.ad-costs-row-actions { display:inline-flex; gap:2px; }
+.ad-costs-row-actions .icon-button { width:32px; min-width:32px; height:32px; }
+.ad-costs-spend-table tr.is-editing > td { background:var(--accent-surface,#eef6f8); }
+.ad-costs-spend-table td:last-child { width:1%; text-align:right; }
+@media (max-width:1023px) {
+  .ad-costs-tables { grid-template-columns:minmax(0,1fr); }
+  .ad-costs-steps { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .ad-costs-spend-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ad-costs-spend-form .ad-costs-wide { grid-column:1/-1; }
+}
+@media (max-width:767px) {
+  /* The last rows stay above the mobile dock. */
+  .app .ad-costs-page { padding-bottom:var(--dock-space,0px); }
+  .ad-costs .ad-costs-block > header { align-items:stretch; }
+  .ad-costs-tools { width:100%; justify-content:stretch; }
+  .ad-costs-tools > * { flex:1 1 100%; }
+  .ad-costs-range > span { flex:1; }
+  .ad-costs-range input { width:100%; }
+  .ad-costs-select select,.ad-costs-view select { max-width:none; width:100%; }
+  .ad-costs-tools .button,.ad-costs-rate-form .button,.ad-costs-form-actions .button,.ad-costs-failure .button { min-height:44px; justify-content:center; }
+  .ad-costs-tools .button { width:100%; }
+  .ad-costs-range { height:44px; }
+  .ad-costs-affix { min-height:44px; }
+  .ad-costs-affix input,.ad-costs-spend-form :is(input,select) { font-size:16px; }
+  .ad-costs-steps { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ad-costs-row-actions .icon-button { width:44px; min-width:44px; height:44px; }
+  .ad-costs-back { min-height:44px; }
+}
+@media (max-width:560px) {
+  .ad-costs-spend-form { grid-template-columns:minmax(0,1fr); }
+  .ad-costs-form-actions > .button { flex:1; }
+  .ad-costs-rate-form { flex-direction:column; align-items:stretch; }
+  .ad-costs-funnel-head { flex-direction:column; align-items:stretch; }
+  .ad-costs-view { flex-direction:column; align-items:stretch; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ad-costs-block.is-loading .dashboard-block-content > :not(.skeleton-bar) { transition:none; }
+}

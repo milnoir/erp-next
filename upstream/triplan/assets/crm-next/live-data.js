@@ -10,7 +10,7 @@
   const payments = {paid:'Payé',unpaid:'En attente',refunded:'Remboursé',pending_validation:'Paiement à valider'};
   const roomLabels = {not_requested:'Non demandée',requested:'Demandée',confirmed:'Confirmée',unavailable:'Indisponible',cancelled:'Annulée'};
   const filterNames = {name:'full_name',trip:'short_title',payment:'paid',gender:'sex',reserved:'reservation_date',reservationTime:'reservation_time',room:'single_status'};
-  const filterKeys = new Set(['id','full_name','first_name','last_name','email','phone','age','sex','short_title','reservation_date','reservation_time','date','departure','single_status','status','paid','first_payment_method','paiment_method','real_payment_method','explicit_source','utm_source','first_time','first_hike','client_note','sales_note','cancelation_reason','city','for','people','end_date','count','ca','voyage','organisation','activity_type','duration','requested_date']);
+  const filterKeys = new Set(['id','full_name','first_name','last_name','email','phone','age','sex','short_title','reservation_date','reservation_time','date','departure','single_status','status','paid','first_payment_method','paiment_method','real_payment_method','explicit_source','utm_source','last_ad','first_time','first_hike','client_note','sales_note','cancelation_reason','city','for','people','end_date','count','ca','voyage','organisation','activity_type','duration','requested_date']);
   const sortKeys = new Set(['id','full_name','first_name','last_name','email','phone','date','reservation_date','utm_source','city','for','people','organisation','activity_type','duration','requested_date']);
   const text = value => value == null ? '' : String(value);
   const array = value => Array.isArray(value) ? value : [];
@@ -58,7 +58,16 @@
     const methodLabels={cash:'Espèces',transfer:'Virement',online:'Carte bancaire',check:'Chèque',other:'Autre'};
     return {id:row.id,amount:number(row.amount),currency:text(row.currency),direction:text(row.direction),method,methodLabel:text(row.method_label||row.payment_method_label||methodLabels[method]||method),target,targetLabel:text(row.target_label||row.receiver_label||(target==='triplan'?'Triplan':target)),status:text(row.status),statusLabel:text(row.status_label||row.status),provider:text(row.provider),date:text(row.created_at||row.date),reference:text(row.reference||row.transaction_ref||row.transaction_id),author:text(row.author_name||row.user_name||row.author||row.executer),note:text(row.note||row.notes)};
   }
+  // The unified message journal (#962) once its takeover of the old logs is done; the two logs until then.
+  function journal(row) {
+    const source=object(row.message_journal);
+    return source.ready===true?source:null;
+  }
+  // A journal row; messageId opens its steps (message-timeline.js).
+  const journalRows=log=>array(log.rows).map(item=>{const incoming=item.direction==='in';return {id:'message-'+item.id,messageId:number(item.id),channel:({whatsapp:'WhatsApp',instagram:'Instagram',messenger:'Messenger'})[item.channel]||'Email',incoming,title:text(incoming?(item.text||item.title):item.title)||(({whatsapp:'Message WhatsApp',instagram:'Message Instagram',messenger:'Message Messenger'})[item.channel]||'Email'),date:text(item.created_at),source:text(item.source_label||item.source),status:text(item.status_label||item.status)};});
   function messages(row) {
+    const log=journal(row);
+    if(log)return journalRows(log);
     return [
       ...array(row.related_email_logs).map(log=>({id:'email-'+log.id,channel:'Email',title:text(log.subject||log.template_title),date:text(log.created_at),source:text(log.source_label||log.source),status:text(log.delivery_label||log.status_label||log.status)})),
       ...array(row.whatsapp_history?.rows).map(log=>({id:'whatsapp-'+log.id,channel:'WhatsApp',title:text(log.template_name||log.message_type),date:text(log.created_at),source:text(log.trigger_source),status:text(log.status)}))
@@ -97,7 +106,7 @@
       date:isoDate(Object.hasOwn(table,'date_key')?table.date_key:row.date_key||row.unformatted_date||row.date||row.activity_date||row.requested_date_key),dateLabel:text(row.date),
       reserved:isoDate(row.reservation_date_key||row.date_and_time||row.reservation_date),reservationTime:text(row.reservation_time),
       ageSegment:text(row.age_segment),first_payment_method:text(row.first_payment_method),real_payment_method:text(row.real_payment_method),
-      explicit_source:text(values.explicit_source??row.explicit_source),utm_source:text(row.utm_source),first_time:text(values.first_time??row.first_time),first_hike:text(values.first_hike??row.first_hike),
+      explicit_source:text(values.explicit_source??row.explicit_source),utm_source:text(row.utm_source),last_ad:text(row.last_ad),first_time:text(values.first_time??row.first_time),first_hike:text(values.first_hike??row.first_hike),
       custom_options:text(row.custom_options),customOptionRows:array(row.custom_option_rows),client_note:text(values.client_note??row.client_note??raw.notes),sales_note:text(row.sales_note??raw.inside_notes),cancelation_reason:text(row.cancelation_reason),
       whatsapp_group:Object.keys(object(row.whatsapp_group)).length?clone(row.whatsapp_group):null,
       city:text(row.city),for:text(row.for),people:text(row.people),end_date:isoDate(row.end_date),count:number(row.count),ca:number(row.ca),
@@ -110,7 +119,7 @@
       familyRootId:familyRoot,familySize,family:familySize,familyNames,familyMembers:familyNames,familyRootAvailable:family.root_available!==false,
       blacklisted:bool(row.blacklist),blacklistReason:text(row.blacklist_reason),trashed:row.post_status==='trash',
       note:text(table.sales_note??raw.inside_notes??row.sales_note),clientNote:text(values.client_note??table.client_note??raw.notes??row.client_note),pendingNote:'',cancelationReason:text(row.cancelation_reason),
-      messages:messages(row),messagesLoaded:Object.hasOwn(row,'related_email_logs')||Object.hasOwn(row,'whatsapp_history'),messageTotal:(array(row.related_email_logs).length+(number(row.whatsapp_history?.total)??array(row.whatsapp_history?.rows).length)),
+      messages:messages(row),messagesLoaded:Boolean(journal(row))||Object.hasOwn(row,'related_email_logs')||Object.hasOwn(row,'whatsapp_history'),messageTotal:journal(row)?(number(journal(row).total)??array(journal(row).rows).length):(array(row.related_email_logs).length+(number(row.whatsapp_history?.total)??array(row.whatsapp_history?.rows).length)),
       additional:Object.fromEntries(['explicit_source','first_time','first_hike','client_note','city','people','for','date_start','date_end','duration','activity_type'].filter(key=>Object.hasOwn(values,key)).map(key=>[key,text(values[key])])),additionalLoaded:Object.hasOwn(rawData,'values'),isHikeDestination:rawData.is_hike_destination===true,activityTypeChoices:array(rawData.activity_type_choices),
       metadata:Object.fromEntries(array(rawData.metadata).map(item=>[text(item.label||item.key),item.value])),metadataRows:array(rawData.metadata),origin:leadOrigin(rawData.origin),
       editionId:number(Object.hasOwn(table,'whatsapp_edition_id')?table.whatsapp_edition_id:row.edition??row.whatsapp_edition_id),evaluationStatus:text(row.evaluation_status_label||row.evaluation_status),detailsLoaded:detail,
@@ -171,7 +180,7 @@
   async function contactHistory(contactId,{signal}={}) {
     const data=await read('get_single_contact_tables',{contact_id:id(contactId),loyalty_view:'data'},signal);
     if(!Array.isArray(data?.leads))throw new Error('Historique du contact indisponible.');
-    return {leads:data.leads.map(row=>({id:id(row.id),trip:text(row.designation||row.destination),date:isoDate(row.date),reserved:isoDate(row.date),dateKind:'reservation',status:statuses[statusAliases[row.status]||row.status]||text(row.status_label||row.status),statusSlug:statusAliases[row.status]||text(row.status),pipeline:Object.keys(pipelines).find(key=>pipelines[key]===row.lead_type)||text(row.lead_type),paid:number(row.amount)})),duplicates:array(data.duplicates),wallet:data.loyalty&&typeof data.loyalty==='object'?data.loyalty:null,consents:data.consents&&typeof data.consents==='object'?data.consents:null,rewardLog:array(data.reward_log),leadCount:number(data.lead_count),lastLeadDate:isoDate(data.last_lead_date),duplicatesCount:number(data.duplicates_count)};
+    return {leads:data.leads.map(row=>({id:id(row.id),trip:text(row.designation||row.destination),date:isoDate(row.date),reserved:isoDate(row.date),dateKind:'reservation',status:statuses[statusAliases[row.status]||row.status]||text(row.status_label||row.status),statusSlug:statusAliases[row.status]||text(row.status),pipeline:Object.keys(pipelines).find(key=>pipelines[key]===row.lead_type)||text(row.lead_type),paid:number(row.amount)})),duplicates:array(data.duplicates),wallet:data.loyalty&&typeof data.loyalty==='object'?data.loyalty:null,consents:data.consents&&typeof data.consents==='object'?data.consents:null,identities:data.identities&&typeof data.identities==='object'?data.identities:null,messageJournal:data.messages&&typeof data.messages==='object'?{rows:journalRows(data.messages),total:number(data.messages.total)??array(data.messages.rows).length,ready:data.messages.ready===true}:null,rewardLog:array(data.reward_log),leadCount:number(data.lead_count),lastLeadDate:isoDate(data.last_lead_date),duplicatesCount:number(data.duplicates_count)};
   }
   function checkedPatch(patch,keys) {
     if(!patch||typeof patch!=='object'||Array.isArray(patch))throw new Error('Modifications invalides.');

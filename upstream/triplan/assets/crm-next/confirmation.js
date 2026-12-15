@@ -15,7 +15,7 @@
       content.append(rows);options.content=content;
     }
     const before=new Set(document.querySelectorAll('.crm-confirm'));
-    const result=window.TriplanConfirm.ask(options);
+    const result=window.CrmNextConfirm.ask(options);
     const dialog=[...document.querySelectorAll('.crm-confirm')].find(el=>!before.has(el));
     const abort=()=>dialog?.close();
     spec.signal?.addEventListener('abort',abort,{once:true});

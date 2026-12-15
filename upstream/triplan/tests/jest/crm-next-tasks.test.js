@@ -9,7 +9,10 @@ const task=extra=>window.TriplanNextTasks.task({id:41,title:'Test — Rappeler',
   items:[],permissions:{manage:false,work:true,review:false,validate:false},progress:{resolved:0,total:0},version:3,overdue:true,...extra});
 let host,data,controller,openRecord,notify;
 beforeEach(()=>{
-  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n'};delete window.TriplanNextTasks;delete window.PrototypeTasks;window.eval(read('task-data.js'));window.eval(read('tasks.js'));
+  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n'};delete window.TriplanNextTasks;delete window.PrototypeTasks;
+  // The transport captures fetch when it loads: it forwards to the stub each test installs (#1187).
+  {const own=window.fetch;window.fetch=(...args)=>window.fetch(...args);window.eval(read('transport.js'));window.fetch=own;}
+  window.eval(read('task-data.js'));window.eval(read('tasks.js'));
   window.crypto.randomUUID=jest.fn(()=>'key-'+window.crypto.randomUUID.mock.calls.length);
   window.TriplanNextComments={mount:jest.fn(()=>({busy:()=>false,hasDraft:()=>false,destroy:jest.fn()}))};
   data={mutate:jest.fn(),get:jest.fn(),history:jest.fn()};openRecord=jest.fn();notify=jest.fn();

@@ -97,5 +97,16 @@ CrmNextI18n.add('en', {
   "Aucun voyageur.": "No travellers.",
   "Aller à mon profil": "Go to my profile",
   "Aller à mon calendrier": "Go to my calendar",
-  "Espace personnel indisponible": "Personal space unavailable"
+  "Espace personnel indisponible": "Personal space unavailable",
+  "Départ": "Departure",
+  "Voyage en groupe": "Group trip",
+  "Business": "Business",
+  "Prénom": "First name",
+  "Nom": "Last name",
+  "Type": "Type",
+  "Lieu": "Location",
+  "Objectif": "Target",
+  "Prix ({currency})": "Price ({currency})",
+  "Voyageurs": "Travellers",
+  "Téléphone": "Phone"
 });

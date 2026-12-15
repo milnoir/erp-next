@@ -34,7 +34,7 @@ beforeEach(()=>{
     if(operation==='create'){created.push({payload:JSON.parse(body.get('payload')),key:body.get('request_key')});return reply({task:{id:77,title:'Créée',type:'general',status:'new',priority:'normal',assignees:[],version:1}});}
     return reply({message:'Inconnu'},422);
   });
-  for(const name of ['create-wizards.js','task-data.js','tasks.js','vendor/task-fields.js','vendor/task-titles.js','task-create.js'])window.eval(read(name));
+  for(const name of ['transport.js','create-wizards.js','task-data.js','tasks.js','vendor/task-fields.js','vendor/task-titles.js','task-create.js'])window.eval(read(name));
   notice=jest.fn();window.CrmCreate.configure({confirm:jest.fn(async()=>true),notify:notice});
 });
 afterEach(()=>{window.CrmCreate.destroy();delete window.CrmCreate;delete window.TriplanNextTasks;delete window.TriplanTaskFields;delete window.TriplanTaskTitles;delete window.fetch;});

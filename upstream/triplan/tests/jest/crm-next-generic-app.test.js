@@ -25,7 +25,7 @@ const APPLICATION = `(() => {
     render: note => '<header class="identity-top"><h2 id="record-name">' + note.name + '</h2></header>'});
   host.page('notes', {match: () => true, list: 'notes', mount: () => {
     W.region('notes', 'notes-page').hidden = false;
-    window.PrototypeLayout.prepare('notes', {hasTabs: false});
+    window.CrmNextLayout.prepare('notes', {hasTabs: false});
   }});
   W.extend({header() { window.NotesApi.headers = (window.NotesApi.headers || 0) + 1; }});
   host.start();
@@ -72,7 +72,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  window.PrototypeTabs?.destroy?.();
+  window.CrmNextTabs?.destroy?.();
   listeners.forEach(([target, type, callback, options]) => target.removeEventListener(type, callback, options));
   jest.restoreAllMocks(); Object.defineProperty(window, 'location', originalLocation);
   document.head.querySelectorAll('script,link').forEach(node => node.remove()); document.body.replaceChildren();
@@ -80,7 +80,7 @@ afterEach(() => {
 });
 
 async function boot() {
-  window.TriplanNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, environment: 'Test', baseUrl: 'http://localhost/CRM/', allowedPages: ['notes'],
+  window.CrmNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, environment: 'Test', baseUrl: 'http://localhost/CRM/', allowedPages: ['notes'],
     route: {page: 'notes', query: {}, title: 'Notes'}, navigation: {desktop: []}, creationTypes: {}};
   CORE_SCRIPTS.forEach(evaluate);
   MODULE_ENTRIES.forEach(evaluate);
@@ -133,7 +133,7 @@ test('a minimal application opens a task, a user and a role in tabs with core an
 });
 
 test('the calendar module mounts « Agenda » full width from its own files (#1116)', async () => {
-  window.TriplanNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: ['agenda'], route: {page: 'agenda', query: {}, title: 'Agenda'}, navigation: {desktop: []}, creationTypes: {}};
+  window.CrmNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: ['agenda'], route: {page: 'agenda', query: {}, title: 'Agenda'}, navigation: {desktop: []}, creationTypes: {}};
   const controller = {ready: Promise.resolve(), dirty: jest.fn(() => true), heartbeat: jest.fn(), destroy: jest.fn()};
   const append = document.head.append;
   document.head.append = node => { append.call(document.head, node); if (node.tagName === 'SCRIPT' && node.src.endsWith('/calendar-page.js')) window.CrmNextCalendar = {mount: jest.fn(() => controller)}; };
@@ -158,7 +158,7 @@ test('the calendar module mounts « Agenda » full width from its own files (#11
 });
 
 test('the contacts module lists its own contacts and opens one with its blocks, from its own files (#1117)', async () => {
-  window.TriplanNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: ['contacts'], route: {page: 'contacts', query: {}, title: 'Contacts'},
+  window.CrmNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: ['contacts'], route: {page: 'contacts', query: {}, title: 'Contacts'},
     navigation: {desktop: []}, creationTypes: {}, phoneCountries: [{code: '+33', country: 'France'}]};
   const row = {id: 60001, first_name: 'Amina', last_name: 'Test', gender: 'F', birthday: '', city: 'Lyon', address: '', notes: 'Rappeler', status: 'new', status_label: 'Nouveau', trashed: false,
     created: '2026-12-01', contact_phones: [], contact_emails: [{id: 'e1', label: '', email: 'amina@example.test', primary: true}], channels_version: 'v1', email: 'amina@example.test', phone: '', country_code: ''};
@@ -207,8 +207,35 @@ test('the contacts module lists its own contacts and opens one with its blocks, 
   window.CrmNextHooks.provide('contactsPage', undefined);
 });
 
+test('an application part fills a record before the shared pickers and can stop a full save (#1187)', async () => {
+  await boot();
+  const W = window.CrmNextWorkspace, order = [];
+  let allow = false;
+  const session = {readOnly: false, busy: false, state: 'editing', conflicts: [], options: {}, dirty: () => true, load: async () => {}, release: async () => {},
+    save: jest.fn(async () => ({id: 5, name: 'Mémo 5'})), saveFields: jest.fn(async () => ({id: 5, name: 'Mémo 5'}))};
+  window.CrmNextEditor = {create: (kind, record) => Object.assign(session, {kind, draft: record, record})};
+  window.CrmNextHost.kind('memo', {icon: 'note-sticky', label: 'mémo', editor: () => ({}), load: id => ({id: Number(id), name: 'Mémo ' + id}),
+    render: memo => '<header class="identity-top"><h2 id="record-name">' + memo.name + '</h2></header><select data-memo-choice><option value="a">A</option><option value="b">B</option></select>'});
+  const enhance = window.CrmNextControls.enhance;
+  jest.spyOn(window.CrmNextControls, 'enhance').mockImplementation(root => { order.push('controls:' + root.querySelector('[data-memo-choice]')?.value); return enhance(root); });
+  W.extend({
+    prepare(content, record, kind) { const choice = content.querySelector('[data-memo-choice]'); if (choice) { choice.value = 'b'; order.push('prepare:' + kind); } },
+    validate: (key, editor, fields) => { order.push('validate:' + key + ':' + (fields || 'all')); return allow; },
+  });
+  await W.open(5, 'memo'); await flush();
+  expect(order.slice(0, 2)).toEqual(['prepare:memo', 'controls:b']);
+
+  order.length = 0;
+  await W.save();
+  expect(order).toEqual(['validate:memo:5:all']);
+  expect(session.save).not.toHaveBeenCalled();
+  allow = true;
+  await W.save(); await flush();
+  expect(session.save).toHaveBeenCalledTimes(1);
+});
+
 test('the default kind opens bare ids; an unknown page lands on the pending page', async () => {
-  window.TriplanNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: [], route: {page: 'later', query: {}, title: 'Plus tard'}, navigation: {desktop: []}, creationTypes: {}};
+  window.CrmNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: [], route: {page: 'later', query: {}, title: 'Plus tard'}, navigation: {desktop: []}, creationTypes: {}};
   CORE_SCRIPTS.forEach(evaluate);
   MODULE_ENTRIES.forEach(evaluate);
   window.CrmNextHost.kind('note', {default: true, icon: 'note-sticky', label: 'note', load: id => window.NotesApi.get(Number(id)), render: note => '<h2 id="record-name">' + note.name + '</h2>'});

@@ -121,13 +121,18 @@
         params.set('start', String(offset));
         params.set('length', '200');
         params.set('draw', '0');
-        const response = await fetch(new URL('/wp-admin/admin-ajax.php', window.location.origin), {
-          method: 'POST', body: new URLSearchParams(params), signal,
-        });
-        if (!response.ok) throw new Error(t('Le chargement de l’export a échoué. Réessayez.'));
-        const result = await response.json(), data = result.data;
-        if (!result.success || !Array.isArray(data?.data) || !Number.isSafeInteger(Number(data.recordsFiltered)) || Number(data.recordsFiltered) < 0) {
-          throw new Error(data?.message || t('Réponse de tableau invalide. Actualisez puis réessayez.'));
+        // Through the shared transport (#1187), with the table's own payload and nonce. A refused page (HTTP 400 or
+        // more) or an unreadable one keeps « échoué »; a page refused with HTTP 200 keeps the server's message.
+        const failedLoad = t('Le chargement de l’export a échoué. Réessayez.'), invalid = t('Réponse de tableau invalide. Actualisez puis réessayez.');
+        let data;
+        try {
+          data = await window.CrmNextTransport.read(params.get('action') || '', params, signal, 'POST', {nonce: params.get('nonce') || undefined, messages: {invalid: failedLoad, denied: invalid, failed: invalid}});
+        } catch (error) {
+          if (error.status >= 400) throw new Error(failedLoad);
+          throw error;
+        }
+        if (!Array.isArray(data?.data) || !Number.isSafeInteger(Number(data.recordsFiltered)) || Number(data.recordsFiltered) < 0) {
+          throw new Error(data?.message || invalid);
         }
         const total = Number(data.recordsFiltered);
         if (expected !== undefined && expected !== total) throw new Error(t('Le tableau a changé pendant l’export. Relancez-le pour obtenir un fichier complet.'));
@@ -144,7 +149,6 @@
         offset += data.data.length; // Some endpoints cap a batch below 200.
         progress(offset, total);
       } while (offset < expected);
-      if (typeof window.filterPendingLeadTrashRows === 'function') rows = window.filterPendingLeadTrashRows(rows, dt._triplanRowIdPrefix);
     } else {
       rows = Array.from(dt.rows({ search: 'applied', order: 'applied', page: 'all' }).data());
     }
@@ -294,7 +298,7 @@
         abort(controller.signal);
         const slug = normal(dt._triplanTableElement?.id || 'tableau').replace(/[^a-z0-9_-]/g, '-') || 'tableau';
         download(blob, `${slug}-${new Date().toISOString().replace(/[:.]/g, '-')}.${format}`);
-        window.TriplanAlerts?.notify?.(dt._triplanTableElement, { completed: true, className: 'alert alert-success', message: t('{count} lignes exportées.', {count: number(rows.length)}) });
+        window.CrmNextAlerts?.notify?.(dt._triplanTableElement, { completed: true, className: 'alert alert-success', message: t('{count} lignes exportées.', {count: number(rows.length)}) });
         dialog.close();
       } catch (error) {
         if (error.name !== 'AbortError' && dialog.isConnected) {
@@ -354,5 +358,5 @@
     group.append(trigger, menu); host.append(group);
     return () => { dt._triplanExportDialog?.close(); group.remove(); };
   }
-  window.TriplanTableExport = { mount, open, columnsFor, snapshot, collectRows, valueFor, textValue };
+  window.CrmNextTableExport = { mount, open, columnsFor, snapshot, collectRows, valueFor, textValue };
 })();

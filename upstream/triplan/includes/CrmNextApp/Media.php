@@ -10,7 +10,8 @@ final class Media
     public static function register(): void
     {
         Hooks::add('media.public_parent_types', 'destination', 'activite', 'product', 'product_variation', 'edition', 'email_template');
-        Hooks::add('media.scope_types', ['destination' => 'destination', 'activity' => 'activite', 'edition' => 'edition']);
+        // The Boutique catalogue (#654) picks its product images here too: a product's own record scopes the library.
+        Hooks::add('media.scope_types', ['destination' => 'destination', 'activity' => 'activite', 'edition' => 'edition', 'product' => 'product']);
         Hooks::add('media.upload_roles', 'organisateur');
         // Trip programmes keep their galleries and activity HTML in ACF repeater rows (days_N_day_M_…).
         Hooks::provide('media.reference_fields', ['ids' => ['popular'], 'html' => ['description', 'short_description'],

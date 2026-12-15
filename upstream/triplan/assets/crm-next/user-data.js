@@ -4,17 +4,14 @@
   const {t}=window.CrmNextI18n;
   const fail=(message,details={})=>Object.assign(Error(message),details);
   const identity=(kind,id)=>{if(!['user','role'].includes(kind)||!(kind==='user'?/^[1-9]\d*$/:/^[a-z0-9_-]+$/).test(String(id)))throw Error(t('Fiche invalide.'));return {kind,id};};
+  // Through the shared transport (#1187), with the users' own wording. Objects (null included) travel as JSON; an
+  // uncertain write is also `saved`: the page treats it as possibly saved and asks for a re-read.
   async function request(operation,input={},options={}){
-    const config=window.TriplanNextConfig||{},url=new URL(config.ajaxUrl||'',location.href);
-    if(!config.ajaxUrl||!config.nonce||url.origin!==location.origin)throw Error(t('Session indisponible. Reconnectez-vous.'));
-    const body=new URLSearchParams({action:options.action||'triplan_next_users',operation,nonce:config.nonce});
-    Object.entries(input).forEach(([key,value])=>{if(value!==undefined)body.set(key,typeof value==='object'?JSON.stringify(value):String(value));});
-    let response,result;
-    try{response=await fetch(url.href,{method:'POST',credentials:'same-origin',cache:'no-store',body,signal:options.signal});result=await response.json();}
-    catch(error){if(error.name==='AbortError'&&!options.write)throw error;throw fail(options.write?t('Enregistrement non confirmé. Relisez la fiche avant de réessayer.'):t('Utilisateurs indisponibles.'),{cause:error,...(options.write?{uncertain:true,saved:true}:{})});}
-    if(!response.ok||result?.success!==true)throw fail(result?.data?.message||t('Réponse indisponible.'),{status:response.status,...(options.write&&(response.status>=500||result?.data?.uncertain||typeof result?.success!=='boolean')?{uncertain:true,saved:true}:{})});
-    if(!result.data||typeof result.data!=='object')throw fail(t('Réponse incomplète.'),options.write?{uncertain:true,saved:true}:{});
-    return result.data;
+    const values={operation};
+    Object.entries(input).forEach(([key,value])=>{if(value!==undefined)values[key]=typeof value==='object'?JSON.stringify(value):value;});
+    const unknown=t('Enregistrement non confirmé. Relisez la fiche avant de réessayer.'),lost=options.write?unknown:t('Utilisateurs indisponibles.'),session=t('Session indisponible. Reconnectez-vous.'),refused=t('Réponse indisponible.');
+    try{return await window.CrmNextTransport.read(options.action||'triplan_next_users',values,options.signal,'POST',{write:!!options.write,object:true,messages:{session,origin:session,offline:lost,invalid:lost,uncertain:unknown,denied:refused,failed:refused,incomplete:t('Réponse incomplète.')}});}
+    catch(error){if(error.uncertain)error.saved=true;throw error;}
   }
   function model(row){identity(row?.kind,row?.id);if(typeof row.version!=='string'||!row.version)throw Error(t('Version de la fiche indisponible.'));return {...row,detailsLoaded:true};}
   async function context(options={}){const value=await request('context',{},options);if(!Array.isArray(value.users)||!Array.isArray(value.role_rows)||!value.roles||!value.statuses)throw Error(t('Liste des utilisateurs incomplète.'));return {...value,users:value.users.map(model),role_rows:value.role_rows.map(model)};}

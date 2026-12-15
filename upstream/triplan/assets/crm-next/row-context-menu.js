@@ -27,7 +27,7 @@
   async function show(ref,point){
     if(!adapter||!ref?.row?.isConnected)return;
     close();const token=++sequence,currentAdapter=adapter,request=new AbortController();let items=[{action:'loading',label:t('Chargement des actions…'),icon:'ellipsis',disabled:true}];
-    const controller=window.TriplanNextActions.mount(document.createElement('div'),{id:ref.id},{kind:ref.kind,items:()=>items,run:action=>action==='retry'?show(ref,point):currentAdapter.run(ref,action),onClose:()=>{if(active?.controller===controller){sequence++;request.abort();}}});
+    const controller=window.CrmNextActions.mount(document.createElement('div'),{id:ref.id},{kind:ref.kind,items:()=>items,run:action=>action==='retry'?show(ref,point):currentAdapter.run(ref,action),onClose:()=>{if(active?.controller===controller){sequence++;request.abort();}}});
     active={controller,request};controller.open(ref.row,point);
     try{items=await currentAdapter.items(ref,{signal:request.signal});if(token!==sequence||request.signal.aborted)return;if(!ref.row.isConnected){close();return;}controller.refreshMenu?.();}
     catch(error){if(token!==sequence||request.signal.aborted)return;items=[{action:'retry',label:t('Réessayer'),icon:'rotate-right'}];currentAdapter.notice?.(error.message);controller.refreshMenu?.();}
@@ -35,5 +35,5 @@
   function context(event){if(event.shiftKey||!adapter)return;const ref=resolve(event.target);if(!ref)return;event.preventDefault();void show(ref,{x:event.clientX,y:event.clientY});}
   function keyboard(event){if(!adapter||!(event.key==='ContextMenu'||event.key==='F10'&&event.shiftKey))return;const ref=resolve(event.target);if(!ref)return;event.preventDefault();const box=event.target.getBoundingClientRect();void show(ref,{x:Math.min(box.left+12,innerWidth-24),y:box.bottom});}
   document.addEventListener('contextmenu',context);document.addEventListener('keydown',keyboard);
-  window.TriplanRowContextMenu={configure(value){close();adapter=value;},resolve,close,open:show};
+  window.CrmNextRowContextMenu={configure(value){close();adapter=value;},resolve,close,open:show};
 })();

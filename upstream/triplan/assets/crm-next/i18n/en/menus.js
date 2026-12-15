@@ -128,5 +128,7 @@ CrmNextI18n.add('en', {
   "Configuration existante": "Existing configuration",
   "Menus": "Menus",
   "Aller à l’éditeur de menus": "Go to the menu editor",
-  "Menus indisponibles": "Menus unavailable"
+  "Menus indisponibles": "Menus unavailable",
+  "Supprimer": "Delete",
+  "Dupliquer": "Duplicate"
 });

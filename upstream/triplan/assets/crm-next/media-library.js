@@ -46,13 +46,20 @@
     function feedback(message,error=false){status.textContent=message;status.setAttribute('role',error?'alert':'status');}
     function lock(value){if(closed){busy=false;return;}busy=value;children.querySelectorAll('button').forEach(node=>node.disabled=value);options.onBusy?.(value);dialog.setAttribute('aria-busy',String(value));close.disabled=cancel.disabled=settings.disabled=search.disabled=value;upload.disabled=drive.disabled=value||!canUpload;accept.disabled=value||!selected.size;nav.querySelectorAll('input,select,button').forEach(node=>node.disabled=value||(folderUncertain&&node.matches('.crm-media-folder-move,.crm-media-folder-heading .icon-button')));detail.querySelectorAll('input,textarea,select,button').forEach(node=>node.disabled=value||(!node.classList.contains('crm-media-back')&&(uncertain||(!current?.canEdit&&!node.closest('.crm-media-drive-config')))));if(!value)paintSelection();}
     let canUpload=false;
+    // Through the shared transport (#1187), always as multipart, 60 s at most (a Drive import 120 s). A change left
+    // without a usable answer is uncertain; a refusal is uncertain only when the server says so; a read its caller
+    // cancels passes through.
     async function request(operation,data={},signal){
       const body=data instanceof FormData?data:new FormData();if(!(data instanceof FormData))Object.entries(data).forEach(([key,value])=>body.append(key,typeof value==='object'?JSON.stringify(value):String(value)));
-      body.set('action','triplan_next_media');body.set('nonce',config.nonce||'');body.set('operation',operation);body.set('scope',context.scope);body.set('record_id',String(context.record_id||0));
-      const mutation=!['list','items'].includes(operation),controller=new AbortController(),forward=()=>controller.abort();if(signal?.aborted)controller.abort();else signal?.addEventListener('abort',forward,{once:true});const timeout=setTimeout(()=>controller.abort(),operation==='drive'?120000:60000);
-      try{let response;try{response=await fetch(config.ajaxUrl,{method:'POST',credentials:'same-origin',body,signal:controller.signal});}catch(error){if(error.name==='AbortError'&&!mutation&&signal?.aborted)throw error;throw Object.assign(new Error(mutation?t('Résultat non confirmé. Vérifiez la médiathèque avant de réessayer.'):t('Connexion interrompue. Réessayez.')),{uncertain:mutation});}let result;try{result=await response.json();}catch{throw Object.assign(new Error(t('Réponse non confirmée. Vérifiez la médiathèque avant de réessayer.')),{uncertain:mutation});}
-        if(!response.ok||result.success!==true)throw Object.assign(new Error(result.data?.message||t('Opération impossible. Réessayez.')),{uncertain:!!result.data?.uncertain,status:response.status});return result.data;
-      }finally{clearTimeout(timeout);signal?.removeEventListener('abort',forward);}
+      body.set('operation',operation);body.set('scope',context.scope);body.set('record_id',String(context.record_id||0));
+      const mutation=!['list','items'].includes(operation),lost=mutation?t('Résultat non confirmé. Vérifiez la médiathèque avant de réessayer.'):t('Connexion interrompue. Réessayez.'),failed=t('Opération impossible. Réessayez.');
+      try{return await window.CrmNextTransport.read('triplan_next_media',body,signal,'POST',{timeout:operation==='drive'?120000:60000,messages:{offline:lost,invalid:t('Réponse non confirmée. Vérifiez la médiathèque avant de réessayer.'),denied:failed,failed}});}
+      catch(error){
+        if(error.name==='AbortError'){if(!mutation&&signal?.aborted)throw error;throw Object.assign(new Error(lost),{uncertain:mutation});}
+        if(error.status!==undefined){error.uncertain=!!error.data?.uncertain;if(error.uncertain)error.confirmed=false;}
+        else if(!error.confirmed)error.uncertain=mutation;
+        throw error;
+      }
     }
     async function discard(){return !dirty||await confirm(t('Abandonner les modifications ?'),t('Les informations non enregistrées de cette image seront perdues.'));}
     async function exit(force=false){if(closed||(!force&&busy))return;if(!force&&!await discard())return;stopDrag();clearDropFeedback();releaseSegments();closed=true;sequence++;abort?.abort();clearTimeout(timer);picker?.setVisible(false);picker?.dispose?.();dialog.close();dialog.remove();options.onBusy?.(false);options.onClose?.();if(origin?.isConnected)origin.focus({preventScroll:true});}

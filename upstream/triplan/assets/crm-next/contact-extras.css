@@ -97,3 +97,41 @@
   .consent-history summary,.consent-lead { min-height:44px; }
   .consent-lead { display:inline-flex; align-items:center; }
 }
+/* A journal message opens its steps under it (#962): text, address, error and every step with its time. */
+button.message.is-expandable { background: none; border: 0; border-bottom: 1px solid #f0f3f5; color: inherit; font: inherit; cursor: pointer; transition: background-color 160ms ease-out; }
+button.message.is-expandable:hover,button.message.is-expandable[aria-expanded="true"] { background: var(--field); }
+button.message.is-expandable:focus-visible { outline-offset: -3px; }
+button.message.is-expandable[aria-expanded="true"] { border-bottom-color: transparent; border-radius: 8px 8px 0 0; }
+button.message.is-expandable:nth-last-child(2)[aria-expanded="false"] { border-bottom: 0; }
+.message-detail { display: grid; gap: 8px; padding: 2px 10px 12px 46px; margin-bottom: 4px; background: var(--field); border-radius: 0 0 8px 8px; font-size: var(--type-meta); line-height: 1.5; }
+.message-detail[hidden] { display: none; }
+.message-detail p { margin: 0; }
+.message-detail-text { font-size: var(--type-ui); white-space: pre-line; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
+.message-detail-meta,.message-detail-state { color: var(--muted); overflow-wrap: anywhere; }
+.message-detail-error,.message-detail-state.is-error { display: flex; gap: 6px; align-items: baseline; color: var(--danger); overflow-wrap: anywhere; }
+.message-steps { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.message-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+.message-steps time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.message-steps small { display: block; color: var(--muted); font-size: var(--type-meta); overflow-wrap: anywhere; }
+.message-detail-lead { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; background: none; border: 0; color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
+@media (max-width: 767px) { .message-detail { padding-left: 10px; } .message-detail-lead { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { button.message.is-expandable { transition: none; } }
+/* Contact record « Messages » (#962): the contact's messages, whatever the reservation; a row opens its steps. */
+.contact-messages-card .message-filters { margin: 0 0 10px; }
+.contact-messages-list { max-height: 440px; overflow: auto; overscroll-behavior: contain; padding: 0 3px 3px; scrollbar-width: thin; scrollbar-color: var(--control-border) transparent; }
+.contact-messages-card > .field-hint { margin: 10px 0 0; }
+/* Contact identities (contact-identities.js, #961): shared addresses, the other contacts, who receives the messages. */
+.identity-card > .field-hint { margin:0 0 10px; }
+.identity-list { margin:0; padding:0; list-style:none; }
+.identity-row { display:flex; flex-direction:column; gap:4px; min-width:0; padding:10px 0; border-top:1px solid var(--border); }
+.identity-row:first-child { padding-top:0; border-top:0; }
+.identity-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; min-width:0; }
+.identity-card .badge.is-warning { color:var(--warning); background:var(--warning-surface); }
+.identity-meta { margin:0; color:var(--muted); font-size:var(--type-meta); overflow-wrap:anywhere; }
+.identity-contact { padding:0; border:0; background:none; color:var(--accent-ink); font:inherit; text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
+.identity-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.identity-actions .text-button { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0; color:var(--accent-ink); font-weight:600; }
+.identity-actions .text-button:disabled { opacity:.55; cursor:progress; }
+.identity-contact:focus-visible,.identity-actions .text-button:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; border-radius:4px; }
+.identity-error { display:flex; align-items:flex-start; gap:6px; margin:0 0 10px; color:var(--danger); font-size:var(--type-meta); font-weight:600; }
+@media (max-width:767px) { .identity-actions .text-button { min-height:44px; } }

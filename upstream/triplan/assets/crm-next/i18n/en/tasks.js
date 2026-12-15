@@ -266,5 +266,9 @@ CrmNextI18n.add('en', {
   "Rechercher dans les tâches": "Search tasks",
   "Tâches indisponibles": "Tasks unavailable",
   "Leads": "Leads",
-  "Agrandir la liste": "Enlarge the list"
+  "Agrandir la liste": "Enlarge the list",
+  "En attente": "Pending",
+  "Annulé": "Cancelled",
+  "Livré": "Delivered",
+  "Type": "Type"
 });

@@ -11,6 +11,8 @@ beforeEach(()=>{
   HTMLDialogElement.prototype.close??=function(){this.open=false;this.dispatchEvent(new Event('close'));};
   profile={id:17,firstName:'Sara',lastName:'Test',login:'sara',name:'Sara <Test>',avatarUrl:'',passwordNonce:'n',phoneCountries:[{code:'+212',country:'Maroc'}],channels:{email:{value:'sara@example.test',verified:true,pending:{}},phone:{value:'',verified:false,pending:{}}}};
   api=jest.fn(async operation=>operation==='profile'?JSON.parse(JSON.stringify(profile)):{});
+  // The transport captures fetch when it loads: it forwards to the stub a test installs (#1187).
+  {const own=window.fetch;window.fetch=(...args)=>window.fetch(...args);window.eval(read('transport.js'));window.fetch=own;}
   window.eval(read('user-phone.js'));window.eval(read('account-menu.js'));window.eval(read('profile-avatar.js'));window.eval(read('personal-pages.js'));
 });
 afterEach(()=>{controller?.destroy();controller=null;document.getElementById('crm-account-menu')?.remove();});

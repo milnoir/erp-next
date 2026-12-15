@@ -65,8 +65,9 @@ final class LocaleTest extends CrmNextTestCase
 
     public function testTranslationUsesTheSharedDictionariesWithFrenchAsTheFallback(): void
     {
-        self::assertSame('Créer : Note', Locale::t('Créer : {label}', ['label' => 'Note'], '', 'fr'));
-        self::assertSame('Create: Note', Locale::t('Créer : {label}', ['label' => 'Note'], '', 'en'));
+        // Core entries only: the dictionaries of the modules an application leaves out are absent.
+        self::assertSame('Choisir : Note', Locale::t('Choisir : {label}', ['label' => 'Note'], '', 'fr'));
+        self::assertSame('Choose: Note', Locale::t('Choisir : {label}', ['label' => 'Note'], '', 'en'));
         self::assertSame('Su', Locale::t('Di', [], 'jour', 'en'));
         self::assertSame('Texte sans traduction 1096', Locale::t('Texte sans traduction 1096', [], '', 'en'));
         self::assertSame('1 {missing}', Locale::t('{count} {missing}', ['count' => 1], '', 'fr'));
@@ -88,10 +89,10 @@ final class LocaleTest extends CrmNextTestCase
         $this->offerEnglish();
         $this->signIn();
         Locale::save('en');
-        self::assertSame('General task', Locale::shown('Tâche générale', 'Tâche générale'));
-        self::assertSame('Mes tâches', Locale::shown('Mes tâches', 'Tâche générale'));
-        self::assertSame('Tâche générale', Locale::stored('General task', 'Tâche générale'));
-        self::assertSame('Other task', Locale::stored('Other task', 'Tâche générale'));
+        self::assertSame('My profile', Locale::shown('Mon profil', 'Mon profil'));
+        self::assertSame('Ma page', Locale::shown('Ma page', 'Mon profil'));
+        self::assertSame('Mon profil', Locale::stored('My profile', 'Mon profil'));
+        self::assertSame('Other page', Locale::stored('Other page', 'Mon profil'));
         self::assertSame(['out' => 'Sign out', 'none' => 'Texte sans traduction 1096'], Locale::labels(['out' => 'Se déconnecter', 'none' => 'Texte sans traduction 1096']));
     }
 

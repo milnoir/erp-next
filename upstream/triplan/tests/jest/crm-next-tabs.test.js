@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path');
 const source=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/tabs.js'),'utf8');
 let host,width,observer,disconnect,mobile,motion,selected,onSelect;
 const tab=(id,label='Lead '+id,trash=false)=>`<div class="record-tab${trash?' is-trash':''}" data-tab-id="${id}"><button data-open-key="${id}"><i class="fa-solid fa-${String(id).includes(':')?'address-card':'plane'}" aria-hidden="true"></i>${label}</button><button data-close="${id}" aria-label="Fermer">×</button></div>`;
-const sync=(options={})=>window.PrototypeTabs.sync({selected,onSelect,...options});
+const sync=(options={})=>window.CrmNextTabs.sync({selected,onSelect,...options});
 const advance=()=>jest.advanceTimersByTime(220);
 function pointer(target,type,x,y=10){const event=new Event(type,{bubbles:true,cancelable:true});Object.assign(event,{pointerId:1,clientX:x,clientY:y,button:0});target.dispatchEvent(event);}
 beforeEach(()=>{
@@ -19,10 +19,10 @@ beforeEach(()=>{
   HTMLElement.prototype.hidePopover=function(){this.__open=false;this.dispatchEvent(new Event('toggle'));};
   mobile={matches:false,addEventListener:jest.fn(),removeEventListener:jest.fn()};window.matchMedia=jest.fn(()=>mobile);
   disconnect=jest.fn();window.ResizeObserver=jest.fn(callback=>{observer=callback;return {observe:jest.fn(),disconnect};});
-  window.PrototypeMotion={enabled:()=>motion,animate:jest.fn(()=>({cancel:jest.fn()}))};
+  window.CrmNextMotion={enabled:()=>motion,animate:jest.fn(()=>({cancel:jest.fn()}))};
   onSelect=jest.fn(value=>{selected=value;sync();});window.eval(source);
 });
-afterEach(()=>{window.PrototypeTabs.destroy();jest.restoreAllMocks();jest.useRealTimers();delete HTMLElement.prototype.showPopover;delete HTMLElement.prototype.hidePopover;});
+afterEach(()=>{window.CrmNextTabs.destroy();jest.restoreAllMocks();jest.useRealTimers();delete HTMLElement.prototype.showPopover;delete HTMLElement.prototype.hidePopover;});
 
 test('overflow appears before navigation, lists all typed records and preserves trash/current semantics',()=>{
   selected='contact:9';sync();advance();const trigger=document.querySelector('.next-tabs-overflow');
@@ -54,7 +54,7 @@ test('centering clamps at strip edges and rapid selection cancels the older scro
 test('frequent chrome rebuilds retain one overflow trigger and settle only the current selection',()=>{
   sync();const trigger=document.querySelector('.next-tabs-overflow');
   for(const id of [5,2,4,1,3]){
-    observer();window.PrototypeTabs.cancel();host.innerHTML=[1,2,3,4,5].map(value=>tab(value)).join('');selected=id;sync();jest.advanceTimersByTime(16);
+    observer();window.CrmNextTabs.cancel();host.innerHTML=[1,2,3,4,5].map(value=>tab(value)).join('');selected=id;sync();jest.advanceTimersByTime(16);
   }
   advance();expect(host.scrollLeft).toBe(100);expect(document.querySelectorAll('.next-tabs-overflow')).toHaveLength(1);expect(document.querySelector('.next-tabs-overflow')).toBe(trigger);
   expect(document.querySelectorAll('[data-action="previous"]')).toHaveLength(1);expect(document.querySelectorAll('[data-action="next"]')).toHaveLength(1);
@@ -62,10 +62,10 @@ test('frequent chrome rebuilds retain one overflow trigger and settle only the c
 
 test('only an explicitly new tab pops once and keyboard/reduced motion settles immediately',()=>{
   sync();host.insertAdjacentHTML('beforeend',tab(6));selected=6;sync({newKey:6});
-  expect(window.PrototypeMotion.animate).toHaveBeenCalledTimes(1);expect(window.PrototypeMotion.animate).toHaveBeenCalledWith(host.lastChild,expect.any(Array),{duration:180});
-  const animation=window.PrototypeMotion.animate.mock.results[0].value;window.PrototypeTabs.cancel();expect(animation.cancel).toHaveBeenCalled();
-  sync({newKey:6});expect(window.PrototypeMotion.animate).toHaveBeenCalledTimes(1);
-  motion=false;host.insertAdjacentHTML('beforeend',tab(7));selected=7;sync({newKey:7});expect(host.scrollLeft).toBe(400);expect(window.PrototypeMotion.animate).toHaveBeenCalledTimes(1);
+  expect(window.CrmNextMotion.animate).toHaveBeenCalledTimes(1);expect(window.CrmNextMotion.animate).toHaveBeenCalledWith(host.lastChild,expect.any(Array),{duration:180});
+  const animation=window.CrmNextMotion.animate.mock.results[0].value;window.CrmNextTabs.cancel();expect(animation.cancel).toHaveBeenCalled();
+  sync({newKey:6});expect(window.CrmNextMotion.animate).toHaveBeenCalledTimes(1);
+  motion=false;host.insertAdjacentHTML('beforeend',tab(7));selected=7;sync({newKey:7});expect(host.scrollLeft).toBe(400);expect(window.CrmNextMotion.animate).toHaveBeenCalledTimes(1);
 });
 
 test('pointer drag still carries in two dimensions, commits order, suppresses its click and can cancel',()=>{
@@ -81,6 +81,6 @@ test('pointer drag still carries in two dimensions, commits order, suppresses it
 test('Alt+arrows reorder without motion, preserve focus and cleanup disconnects observers',()=>{
   motion=false;sync();const reordered=jest.fn();document.addEventListener('prototype:tabs-reorder',reordered);
   const opener=host.firstChild.querySelector('[data-open-key]');opener.focus();opener.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',altKey:true,bubbles:true}));
-  expect(reordered.mock.calls[0][0].detail).toEqual([2,1,'contact:9',4,5]);expect(document.activeElement).toBe(opener);expect(window.PrototypeMotion.animate).not.toHaveBeenCalled();
-  window.PrototypeTabs.destroy();expect(disconnect).toHaveBeenCalled();expect(document.querySelector('.next-tabs-overflow')).toBeNull();document.removeEventListener('prototype:tabs-reorder',reordered);
+  expect(reordered.mock.calls[0][0].detail).toEqual([2,1,'contact:9',4,5]);expect(document.activeElement).toBe(opener);expect(window.CrmNextMotion.animate).not.toHaveBeenCalled();
+  window.CrmNextTabs.destroy();expect(disconnect).toHaveBeenCalled();expect(document.querySelector('.next-tabs-overflow')).toBeNull();document.removeEventListener('prototype:tabs-reorder',reordered);
 });

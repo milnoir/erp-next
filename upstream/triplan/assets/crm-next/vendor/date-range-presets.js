@@ -8,7 +8,7 @@
   }
 
   if (root) {
-    root.TriplanDateRangePresets = api;
+    root.CrmNextDateRangePresets = api;
   }
 })(typeof window !== "undefined" ? window : this, function () {
   "use strict";

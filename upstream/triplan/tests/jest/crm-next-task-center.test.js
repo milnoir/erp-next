@@ -23,6 +23,7 @@ beforeEach(()=>{
     triplan_assignment_inbox:body=>({rows:body.get('operation')==='read'?[{id:2,message:'Deuxième',created_at:1764600000,url:'/CRM/tasks?task_id=2'}]:[{id:1,message:'Première',created_at:1764600000,url:'/CRM/tasks?task_id=1'},{id:2,message:'Deuxième',created_at:1764600000,url:'/CRM/tasks?task_id=2'}],has_more:body.get('operation')!=='read',before:1}),
   };
   window.fetch=jest.fn(async(_url,{body})=>{requests.push(body);return respond(responses[body.get('action')](body));});
+  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php'};window.eval(read('transport.js')); // after the stub (#1187)
   const matches=HTMLElement.prototype.matches;
   jest.spyOn(HTMLElement.prototype,'matches').mockImplementation(function(selector){return selector===':popover-open'?Boolean(this.__open):matches.call(this,selector);});
   HTMLElement.prototype.showPopover=function(){this.__open=true;const event=new Event('toggle');event.newState='open';this.dispatchEvent(event);};
@@ -95,6 +96,18 @@ test('retrying asks first, keeps the panel open after the modal confirmation and
   expect(sent('retry_crm_user_task')).toHaveLength(before);
 });
 
+test('a relaunch left without an answer is uncertain; a refusal shows the server message (#1187)',async()=>{
+  mount();await settle();
+  document.querySelector('.header-task').click();await settle();
+  const root=panel('next-task-center'),feedback=()=>root.querySelector('[data-task-feedback]').textContent;
+  root.querySelector('[data-task-tab="history"]').click();await settle();
+  window.fetch.mockImplementationOnce(async()=>{throw new TypeError('Failed to fetch');});
+  root.querySelector('[data-task-retry="2"]').click();await settle();
+  expect(feedback()).toBe('Réponse incertaine : actualisez le suivi avant de réessayer.');
+  window.fetch.mockImplementationOnce(async()=>respond({message:'Relance déjà en cours.'},409));
+  root.querySelector('[data-task-retry="2"]').click();await settle();
+  expect(feedback()).toBe('Relance déjà en cours.');
+});
 test('the bell lists unread notifications, marks one read and keeps focus in the list',async()=>{
   mount();await settle();
   const bell=document.querySelector('.header-bell');bell.click();await settle();

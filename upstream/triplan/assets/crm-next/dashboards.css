@@ -16,6 +16,10 @@
 .dashboard-content-skeleton .skeleton-bar:last-child { width:72%; height:28px; }
 .dashboard-content-skeleton .dashboard-chart-loading { inset:12px 0; }
 .dashboard-header-date > span { display:flex; align-items:center; gap:8px; }
+/* A block's link to its detail page (#651). */
+.dashboard-block-link { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0 8px; border-radius:var(--control-radius); color:var(--accent-ink); font-size:11px; font-weight:600; text-decoration:none; white-space:nowrap; }
+.dashboard-block-link:hover { background:var(--field); }
+.dashboard-block-link:focus-visible { outline:2px solid var(--accent-ink); outline-offset:1px; }
 .dashboard-header-date input { width:235px; }
 .dashboard-header-date:focus-within { outline:2px solid var(--accent-ink); outline-offset:2px; }
 .dashboard-header-date input:focus-visible { outline:0; }
@@ -94,6 +98,7 @@
 }
 @media (max-width:767px),(pointer:coarse) {
   .dashboard-block-tools :is(.icon-button,.list-filter-button),.dashboard-drag,.dashboard-toolbar .dashboard-config .icon-button { width:44px; min-width:44px; height:44px; min-height:44px; }
+  .dashboard-block-link { min-height:44px; }
   .dashboard-nav { width:100%; }
   .dashboard-nav button { flex:1; padding-inline:8px; font-size:12px; }
   .dashboard-header-date input,.dashboard-filter-form input,.dashboard-filter-form select { font-size:16px; }

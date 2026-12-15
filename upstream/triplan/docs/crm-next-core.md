@@ -12,8 +12,8 @@ The source of truth for the boundary is [`assets/crm-next/core-manifest.json`](.
 | Part | What | Rule |
 |---|---|---|
 | Core | The neutral shell (`shell.html`), the record workspace (`workspace-host.js`), layout, tabs, tables, record editor, presentation helpers, the three host files, shared styles, vendor libraries, fonts and icons | Reaches only core files |
-| Modules | `rich-editor`, `media`, `comments`, `tasks`, `users`, `menus`, `personal-pages`, `dashboards`, `calendar`, `contacts` | Reach the core, their own files and the modules listed in `uses` |
-| Triplan | Everything not listed: `app.js` (Triplan's kinds, pages and workspace part), its parts of `index.html` (in `scripts/build-crm-next.py`), lead list (`workspace.js`), lead/contact data (`live-data.js`), editions, destinations, activities, providers, evaluations, its contact kind and contacts page (`app.js`) and list columns (`contact-segments.js`), wishlists, booking forms, field app, payments, loyalty, `triplan.css`, `triplan-mark.svg` | May use anything |
+| Modules | `rich-editor`, `media`, `comments`, `tasks`, `users`, `menus`, `personal-pages`, `dashboards`, `calendar`, `contacts`; `legacy-names`, the compatibility module of the earlier global names ([Neutral names](#neutral-names-1187)) | Reach the core, their own files and the modules listed in `uses` |
+| Triplan | Everything not listed: `app.js` (Triplan's kinds, pages and workspace part), its parts of `index.html` (in `scripts/build-crm-next.py`), lead list (`workspace.js`), lead/contact data (`live-data.js`), editions, destinations, activities, providers, evaluations, its contact kind and contacts page (`app.js`) and list columns (`contact-segments.js`), its record types (`record-types.js`), wishlists, booking forms, field app, payments, loyalty, `triplan.css`, `triplan-mark.svg` | May use anything |
 
 "Reach" means naming a global another file defines (`window.X =`, `globalThis.X ||=`, …) or loading
 another bundle file by name (`'vendor/x.js'`). The lead list stays Triplan in this phase: it is built on
@@ -28,11 +28,16 @@ load before every other script:
 
 - `hooks.js` → `window.CrmNextHooks`: `provide(name, value)` and `get(name)`. A core file reads a hook
   when it needs it and keeps today's fallback when nothing is provided. Triplan provides `tone`,
-  `mediaCropPreview`, `calendarPalette`, `contactsPage` and `rowRecord:<region>`; `dashboardData` replaces the dashboards
-  module's own transport (`dashboard-transport.js`, used by Triplan); the
-  table in [`assets/crm-next/README.md`](../assets/crm-next/README.md) lists who reads and who provides each.
+  `mediaCropPreview`, `calendarPalette`, `contactsPage`, `rowRecord:<region>` and `recordEditor:<kind>` (see
+  [Record types](#record-types-1187)); `dashboardData` replaces the dashboards
+  module's own transport (`dashboard-transport.js`, used by Triplan); `mobileTable`, `tableDecorator`,
+  `recordPanels` and `departureCalendar` take the place of the classic pages' adapters and nothing provides them in
+  CRM Next; the table in [`assets/crm-next/README.md`](../assets/crm-next/README.md) lists who reads and who provides each.
+  Core globals have neutral `CrmNext*` names; the compatibility module `legacy-names` keeps their earlier names
+  for code that still uses them (see [Neutral names](#neutral-names-1187)).
 - `transport.js` → `window.CrmNextTransport`: `read(action, values, signal, method, options)` (the
-  admin-ajax envelope: nonce, same-origin check, `{success, data}`, uncertain-write rule),
+  admin-ajax envelope: nonce, same-origin check, `{success, data}`, uncertain-write rule; options `nonce`,
+  `keepalive`, `write`, `timeout`, `object` and `messages`, see [Requests](#requests-1187)),
   `presence(operation, payload, options)` and `unavailable()`.
 - `host.js` → `window.CrmNextHost`:
   - record kinds: `kind(name, spec)` with `default`, `prefix`, `textId`, `icon`, `label`, `shape`,
@@ -82,7 +87,7 @@ The entry file loads after the core and the modules' entry files. It registers, 
 
    | Field | Meaning |
    |---|---|
-   | `icon`, `label`, `shape`, `prefix`, `textId`, `scoped`, `access` | Tab icon, workspace label (`Fiche {label}`), loading skeleton, key prefix, string ids, record-scoped rights, users/roles |
+   | `icon`, `label`, `shape`, `prefix`, `textId`, `scoped`, `access` | Tab icon, workspace label (`Fiche {label}`), loading skeleton (a shape, see [Record types](#record-types-1187)), key prefix, string ids, record-scoped rights, users/roles |
    | `ensure()`, `setup()` | Load the kind's scripts once; prepare shared state before each open |
    | `load(id, options?)` | The record (`options` only from the row context menu) |
    | `loaded(record)`, `render(record)`, `rendered(record)` | After the load; the record's HTML; after the record modules are placed |
@@ -105,7 +110,9 @@ The entry file loads after the core and the modules' entry files. It registers, 
    `navAttributes`, `conflicts`, `options`, `placeholder`, `filters`, `pending`) comes from the first part that
    defines it; a callback runs for every part: `header()`, `boot()`, `sync(editor, dirty)`, `background(key,
    session)`, `refreshed(key)`, `beforeOpen()`, `saving(key, saved, fields)`, `saved(key, saved, fields)`,
-   `selected(selected, opened)`, `enhance(content, record, kind)`, `forget(key)`, `step()`, `home()`,
+   `selected(selected, opened)`, `prepare(content, record, kind)` (before the core enhances the record's
+   controls: fill what the shared pickers read), `enhance(content, record, kind)` (after it),
+   `validate(key, editor, fields)` (after the kind's own `validate`; `false` stops the save), `forget(key)`, `step()`, `home()`,
    `interacting()`, `busy(key)`, `unsaved()`, `click(target, event)` (`true` when handled) and `actions`
    (`{name: (button, record) => …}` for the application's `data-action` values).
 4. **Hooks** the modules read: `personalPages` (`route()` showing another route as « Mon profil » or
@@ -136,12 +143,92 @@ only, and opens a task, a user and a role in tabs:
     render: note => '<header class="identity-top"><h2 id="record-name">' + note.name + '</h2></header>'});
   host.page('notes', {match: () => true, list: 'notes', mount: () => {
     W.region('notes', 'notes-page').hidden = false;
-    window.PrototypeLayout.prepare('notes', {hasTabs: false});
+    window.CrmNextLayout.prepare('notes', {hasTabs: false});
   }});
   W.extend({header() { /* header tools */ }});
   host.start();
 })();
 ```
+
+### Record types (#1187)
+
+Some parts of every record kind are drawn or run by the core. An application describes them for its own kinds through
+the registry the core already reads for each part; Triplan's descriptions are in `record-types.js` (Triplan), loaded
+right after `create-wizards.js`.
+
+- **Loading skeleton** (`ui.js`): the kind's `shape` names a shape of `CrmNextSkeleton.shapes`, drawn over the record
+  while it loads. `CrmNextSkeleton.workspace(blocks)` draws a record skeleton: the identity card, then one card per
+  block `[title, shape, class]` with one of the core shapes (`form`, `summary`, `notes`, `messages`, …); a list of blocks
+  in place of a block forms the primary column. Titles are shown as given: pass them translated. The application adds
+  its shapes to `CrmNextSkeleton.shapes` after `ui.js` has loaded, as list pages add theirs (`taskList`, …):
+
+  ```js
+  const skeleton = window.CrmNextSkeleton;
+  skeleton.shapes.invoiceWorkspace = () => skeleton.workspace([[t('Client'), 'form'], [t('Lignes'), 'summary']]);
+  ```
+
+  Without a shape of its own a kind shows the core's `workspace`: the identity card, « Identité », « Vue d’ensemble »
+  and « Notes ». `contactWorkspace` is the layout the generic modules' kinds use (tasks, task types, users, roles,
+  contacts); it stays in the core. Triplan replaces `workspace` with its lead layout and adds `editionWorkspace`,
+  `destinationWorkspace`, `activityWorkspace`, `providerWorkspace` and `evaluationWorkspace`; its editions list adds
+  `editionList` and `editionTable` (`edition-page.js`).
+- **Record fields** (`record-editor.js`): the hook `recordEditor:<kind>` describes what a record's lease edits.
+  The editor reads it when a record opens, so provide it before (at load, or as a module does, before its first
+  page). Without one, the kind's records are leased with no editable field. Every key is optional:
+
+  | Key | Meaning |
+  |---|---|
+  | `fields` | The editable fields; a save sends only those that changed. |
+  | `empty` | `{field: value}` for a field the record lacks (else `''`). |
+  | `save` | The data API method that saves (`api[save](record, patch, {claims})`, default `update`). |
+  | `validate(patch, {record, draft, baseline, options, optionsLoading, optionsError})` | Throws the message that refuses a save, before any lease check or write. |
+  | `readOnly(record)` | `true`: the record is shown, never leased, and refreshes while open. |
+  | `links(record)` | Ids of other records leased with it; their revisions join its own claims. |
+  | `linked(record, api)` | Answers a promise of the linked record read with it, or nothing. |
+  | `join(record, linked, afterAction)` | Copies what the record shows from the linked one. |
+  | `options(record, api)` | Answers a loader `({draft, includeUnavailable, signal}) => choices` for the form. |
+  | `changed(field, value, {record, draft, baseline, options})` | Runs on every edit; answering `{options}` replaces the choices and reads them again. |
+  | `reload` | Fields whose change after a refresh or a cancelled section reads the choices again. |
+  | `retain` | Display values that only some reads return: kept when a refresh leaves them out. |
+  | `writes` | `{name: {readOnly, dirty}}`: other writes the record allows, run by `session.write(name, value)` through `api[name](record, value, {claims})`, never over unsaved changes, with the type's wording. |
+  | `messages` | The type's wording for `linkBusy`, `linkChanged`, `relatedInvalid`, `relatedDraft`, `relatedBusy`, `relatedVersion`; the core's neutral text otherwise. |
+
+  A guarded action's other records (`runAction(action, {ids})`) are read with the record's own kind. Triplan types
+  leads (contact link, departure and activity choices, blacklist, group and activity rules, the seat hold
+  `setSeatBlock`), contacts (blacklist and phone rules), editions (wording of their related editions) and its
+  consulted kinds (destinations, activities, providers, evaluations: read only when `canManage` is false). The
+  contacts module gives `contact` a default with its own fields when the application has none.
+- **Creation forms** (`create-wizards.js`): `CrmCreate.register(kind, form)` gives a kind its « Créer » form in the
+  shared creation dialog; a later registration of the same kind replaces the earlier one. A kind without a form does
+  not open (« Type de création indisponible. »). Every key is optional:
+
+  | Key | Meaning |
+  |---|---|
+  | `title`, `submit` | The dialog title and the submit label (« Créer » when empty): a text, or a function of the state. |
+  | `defaults(input)` | The form's opening values (`{title: ''}` without it); the caller's `defaults` then apply over them. |
+  | `prepare(values, input)` | Adjusts the opening values once both are merged. |
+  | `load(signal, values)` | The form's metadata (`state.metadata`); without it, the creation request's `config` operation. |
+  | `render(context)` | Draws the form; without it, one required « Titre » field. |
+  | `payload(state)` | The values sent, or throws the message that refuses them; without it, `{title}`. |
+  | `create(payload, requestKey)` | Writes the record; without it, the creation request's `create` operation with the payload and the request key. |
+
+  `render` receives `state` (`values`, `metadata`, `dirty`), `body`, `dialog`, `render()` and helpers: `field`,
+  `choiceRow` (radio or check boxes), `modeRow(label, items, onChange)` (a segmented `values.mode` kept through
+  renders), `lookup(host, label, kind, chosen, onSelect, {placeholder, minLength})` (the request's `lookup`
+  operation), `range(host, onChange, {first})` (a period in `values.start_date` and `values.end_date`), `child(kind,
+  done)` (another creation opened over the form, `done(result)` once created), `request(operation, values, signal)`,
+  `node`, `button`, `iconButton`, `disposable`, `setError`, `isActive()`, `format`, `weekly` and `id`. The creation
+  request is `triplan_next_creation` (`CreationService`), with the rule of [Requests](#requests-1187). Every form keeps
+  the dialog's abandon, busy and same-key retry behaviour. Triplan registers leads (travelers, nested contacts),
+  contacts (and drivers from an edition's transport), editions (destination calendar, several departures, private
+  YouVIP and Business trips), destinations, activities (and their duplication) and providers; modules register theirs
+  (tasks, the contacts module's contacts, the duplication of destinations and editions).
+
+With these three registries the vocabulary ratchet of `ui.js`, `record-editor.js` and `create-wizards.js` is 0. What
+stays in them on purpose: `contactWorkspace` (« Réservations » block) in `ui.js`, the skeleton the generic modules'
+kinds use; and the creation request's action name `triplan_next_creation` (a wire contract shared with
+`CreationService`). They read the core globals under their neutral names only (ratchet `legacyNames` 0, see
+[Neutral names](#neutral-names-1187)).
 
 ## Styles
 
@@ -151,6 +238,34 @@ edition, payment, …) and appears in no core or module file. A rule stayed in c
 could tie with it (same property, same specificity, possibly the same element), so the cascade cannot
 change; the vocabulary ratchet records what is left. The brand mark and colours of `.brand-symbol` are in
 `triplan.css`.
+
+Part 5 of #1187 (14 December 2026) moved 85 more selectors; the Triplan words in `styles.css` went from 325 to
+214 (ratchet `vocabulary.counts["styles.css"]`). They open `triplan.css`, in their original order and inside
+their original `@media` and `@container` blocks, so each still comes after every core rule it could tie with
+and before the older `triplan.css` rules. Two kinds moved:
+
+- rules for markup only Triplan code produces that no later core rule can tie with, such as the lead list
+  (`#lead-list`, `#lead-list .lead-row`), `.payment-summary strong` and `.crm-edition-cell-popup .crm-team-role-color`;
+- rules for Triplan-named classes that no CRM Next file produces any more: the earlier destination editor
+  (`.destination-nav`, `.destination-section`, `.destination-segment`, …), `.lead-status`, `.lead-payment`,
+  `.lead-search`, `.edition-grid`, `.edition-picker`, `.edition-operations` and the earlier edition switch
+  (`.crm-edition-switch`; CRM Next's copy of the edition editor uses `.crm-toggle`). They match nothing, so
+  moving them cannot change what is shown; they can be deleted later.
+
+What stays in `styles.css`, and why:
+
+- About 140 words: rules for Triplan markup that a later core rule of the same specificity could tie with on the
+  same element. Their subject is a shared element (`strong`, `span`, `summary`, `small`) or a shared class
+  (`.icon-button`, `.fa`, `.button`, `.dropdown-toggle`), or a component adds core classes to the same element at
+  run time: the lead row and record (family, notes, quick actions, related leads, reservation), payments,
+  loyalty, the edition list, pipelines, cells and resources, providers (status, menu, wizard), the destination
+  list and the trip filter. Moving one needs a review of the regions where the two rules can meet.
+- About 70 words: Triplan-named classes that core files produce, or may build from a prefix (`lead-${id}`) or a
+  data value, so the rules were left as core: the edition calendar
+  (`.edition-calendar*`, `.edition-month`, `.edition-kind-icon`, `data-edition-count`, `--trip-kind-color`), the
+  holiday label `.crm-editions-holiday-label`, the status tones `.current_trip`, `.past_trip`, `.youvip` and
+  `.group_trip`, `.lead-name` and `.field .evaluation`.
+- `:is()` lists that mix Triplan and core branches, and 7 words in comments beside rules that stay.
 
 Text on the accent colour uses the `--on-accent` token: `.primary` and the dark date picker's selected day
 (`styles.css`) and the confirmation button (`confirmation.css`). Triplan leaves it unset, so each rule
@@ -266,11 +381,19 @@ until a confirmed date replaces them, the day labels and the details popover, in
   (`--check-core`, the part any CRM Next application runs, see [Portable tooling](#portable-tooling)), then
   Triplan's own.
 - **Vocabulary ratchet**: `core-manifest.json` records, per core file, how many Triplan words
-  (`vocabulary.pattern`) it still contains, such as the lead and edition field scopes in
-  `record-editor.js`. The count may only go down. When a change adds one, move the Triplan part to a
+  (`vocabulary.pattern`) it still contains, such as the lead endpoints in
+  `vendor/table-core.js`. The count may only go down. When a change adds one, move the Triplan part to a
   Triplan file or a hook instead; when a count drops, lower it in the manifest. If the Triplan part
-  cannot move yet (for example a Triplan skeleton shape in `ui.js`), raise that file's count in
-  the same PR and say why in the PR description.
+  cannot move yet, raise that file's count in the same PR and say why in the PR description.
+- **Legacy-name ratchet** (#1187): `legacyNames` records, per core script, how many earlier global names
+  (`Triplan*`, `Prototype*`) it still contains. The count may only go down: use the neutral `CrmNext*` name
+  ([Neutral names](#neutral-names-1187)), lower the count when it drops and remove the entry at 0. The check covers
+  every core script, listed or not: a core script that is not listed, a new one included, may name none. Since #1187
+  the list is empty, so the check refuses any earlier name in the core.
+- **Request ratchet** (#1187): `ownRequests` records, per core or module script, how many requests it still
+  sends itself (`fetch(`, `$.ajax(`, `XMLHttpRequest`, `sendBeacon(`) instead of `CrmNextTransport.read()`. Every
+  script is checked, listed or not: one that is not listed may send none. `ignore` lists the transport itself and
+  third-party libraries. The count may only go down ([Requests](#requests-1187)).
 - **Dictionaries**: `build-crm-next.py --check` and `tests/jest/crm-next-i18n.test.js` fail when a dictionary is
   not strict JSON for its folder's locale, repeats an entry, changes a placeholder or adds markup, when a core or
   module file's `t()`/`tn()` literal or a static text of the core shell (`shell.html`) has no entry in its part's
@@ -286,7 +409,8 @@ until a confirmed date replaces them, the day labels and the details popover, in
   nothing outside what that part may use; the checks confirm it.
 - A core file that needs application behaviour reads a hook (`CrmNextHooks.get`) or a host registry,
   with a neutral fallback; the application file provides it.
-- New core globals use neutral `CrmNext*` names. Existing `Triplan*` and `Prototype*` names are kept.
+- Core globals use neutral `CrmNext*` names; the earlier `Triplan*` and `Prototype*` names live on only in the
+  compatibility module `legacy-names` (a new pair goes in its table).
 - New text in a core or module file goes through `t()`/`tn()` with its English entry in the part's dictionary.
   Triplan files may stay French.
 - Shared files are also listed in `OWNED` in `scripts/build-crm-next.py`, so a rebuild never
@@ -321,6 +445,25 @@ the `{success, data}` envelope, presence and revisions, the uncertain-outcome ru
   recorded in `tests/jest/fixtures/crm-next-php-class-baseline.json`, a list that may only shrink.
 - PHP parity is checked on staging with the read-only probe of `tests/browser/crm-next-php-parity/`, before
   and after each deploy; the golden reference does not run PHP.
+
+### Asset version (#1271)
+
+Files loaded on demand (`CrmNextAssets`, the rich editor's TinyMCE, the field app's `appVersion`) carry `?v=` from
+the configuration's `assetVersion`. `CrmNext::config()` computes it on the server, so Git holds no version and two
+bundle PRs no longer conflict on it: the first 20 hex characters of a SHA-256 over every file of `assets/crm-next/`
+(its path and content, text files with LF endings, `bundle-manifest.json` left out). A fingerprint of the files'
+paths, sizes and modification times keys the cached result (transient `crm_next_asset_version`), so the files are
+read again only after one is added, removed or rewritten. A deployment that copies no bundle file (`rsync
+--checksum` in `scripts/deploy.sh`) keeps the version; one that changes a bundle file changes it. One that rewrites
+files with the same content changes their modification times: that costs one rehash, and the version stays the
+same. Checking the fingerprint stats every bundle file (333 in Triplan, about 6 ms) on each page load. Nothing runs at
+build or deployment time, so a local WordPress and any application's deployment behave the same; the preview sets
+no version. Entry scripts and stylesheets keep their own `?v=` per file (hook `assets.version`).
+
+Until #1271 the build, or `build-crm-next.py --stamp` for another application, wrote the version into
+`bundle-manifest.json`, and `--check` refused a stale one. The value is unchanged for the same files. An
+application that copies the core drops its stamp step and its stale-stamp check; an `assetVersion` left in its
+manifest is ignored.
 
 ### PHP hooks
 
@@ -504,7 +647,8 @@ check are `CrmRoles::locked()` and `CrmRoles::canManage()` in the access core (m
 users); `CrmUsers::locked()` and `canManageRoles()` delegate to them. `personal-pages` (`CrmNextPersonal`, `CrmProfile`,
 `CrmAvatar`; uses `users`, which also holds the password service `CrmPassword`): Triplan's WhatsApp phone verification, its
 calendar of assigned editions are registered by `TriplanCRM\CrmNextApp\Personal` (the module serves the interface
-language itself through the core's `I18n\CrmNextLocale`); its staff reset email (catalog event `team_password_reset`)
+language itself through the core's `I18n\CrmNextLocale`, and `personal-pages.css` carries its calendar's dark theme,
+which came from Triplan's `edition-calendar.css` until #1187); its staff reset email (catalog event `team_password_reset`)
 is `TriplanCRM\Services\TeamPasswordEmail`. The ratchet records the wire key `whatsappReady` and the phone
 verification messages. `CrmNext\Core\Lock::run()` is
 the named database lock (`CreationService::locked()` delegates to it). The comment adapters (lead, contact, edition, task and provider
@@ -531,7 +675,8 @@ context: [keys]}`, through `renderer.config`) when it boots, so the front-end mo
 dashboards (`overview`, `lead`, `sales`, `marketing`), their blocks and indicators (`LeadAnalyticsStore`,
 `AdSpendStore`), the destination, year, month and quarter filters, the destinations and years lists and the commercial
 indicators' extra access rule are `TriplanCRM\CrmNextApp\Dashboards`. A project adds its own indicators with the five
-`dashboards.*` hooks; `dashboards.js` still knows the controls `destinations` and `year` by name (their choices come
+`dashboards.*` hooks and draws a block kind of its own with the front-end hook `dashboardRenderers` (#1238);
+`dashboards.js` still knows the controls `destinations` and `year` by name (their choices come
 from the context lists of the same names) and links an upcoming row to `edition/?edition_id=`.
 
 `calendar` (`CrmNextCalendar`, `CalendarEvents`, #1116, ERP Next phase 6): the « Agenda » page (route `agenda`,
@@ -615,20 +760,25 @@ Another CRM Next application (ERP Next) runs the same checks, tests and preview 
   files each PHP module lists under `files` (menus: `assets/data/menu-icons.json`);
 - the files of `tests/crm-next-portable.json`: this document and the protocol, the tooling, the preview fixtures of
   its modules, the Jest setup, the Jest suites and Python tests whose modules it has (each entry names them), the
-  PHPUnit bootstrap and `tests/phpunit/CrmNext/`.
+  PHPUnit bootstrap and the tests of `tests/phpunit/CrmNext/` whose modules it has (a test needs the modules whose
+  `CrmNext\Modules\<Folder>` namespace it uses).
 
 `python scripts/crm-next-portable-tree.py [--modules tasks] [--out DIR --keep]` assembles such a tree in a
 temporary folder, with a minimal shell page and no Triplan file, and runs the build checks, the PHP check, the
-listed Jest suites and the Python tests in it. `tests/jest/crm-next-triplan.test.js` checks that the list names
-existing files and known modules; the Triplan-only cases taken out of portable suites (classic holiday parity,
-edition editor assets, the shell page bootstrap) live there too.
+listed Jest suites, the Python tests and, when `php` is on the path and this checkout has its Composer packages,
+the `crm-next` PHPUnit suite in it; that run fails if PHP loaded a file from outside the tree other than
+PHPUnit's own. `--discover` tries every `crm-next-*` suite and Python test there: those that pass are the listed
+ones, the others test Triplan's pages, kinds and preview fixtures. `tests/jest/crm-next-triplan.test.js` checks
+that the list names existing files and known modules; the Triplan-only cases taken out of portable suites (classic
+holiday parity, edition editor assets, the shell page bootstrap, Triplan's record kinds on the shared host,
+`index.html` against the core shell) live there too.
 
 | Tool | Use in another application |
 |---|---|
-| `scripts/build-crm-next.py` | `--check-core [--bundle DIR]`: the core rules (reach, module uses, vocabulary ratchet, dictionaries) on the core and the modules present; a module of the manifest that is absent is skipped. `--stamp [--bundle DIR]`: write `assetVersion` into `bundle-manifest.json` without Triplan's build, then run the core checks. `--check` and the build stay Triplan's. |
+| `scripts/build-crm-next.py` | `--check-core [--bundle DIR]`: the core rules (reach, module uses, vocabulary ratchet, dictionaries) on the core and the modules present; a module of the manifest that is absent is skipped. `--check` and the build stay Triplan's. No step writes the asset version: the renderer computes it ([Asset version](#asset-version-1271)). |
 | `scripts/check-crm-next-php.js` | `--root DIR`, `--scan a,b` (default Triplan's `triplan-crm.php,includes,admin,public,config`), `--prefixes 'Acme\,CrmNext\'` (classes whose existence is checked), `--baseline FILE` (empty: none), `--protocol FILE`. A missing front-end manifest, baseline or protocol skips that rule with a note. A module whose `uses` or `files` are missing from the tree fails; ratchet entries of absent modules are ignored. |
-| Jest | `tests/jest/setup.js` loads bundle files only (`i18n.js`, `vendor/confirmations.js`, `hooks.js`, `host.js`). Triplan's `jest.config.js` runs `tests/jest/setup-triplan.js` first, which loads the classic confirmation and alert services, so the classic copy wins as on Triplan pages. |
-| PHPUnit | Suite `crm-next` (`tests/phpunit/CrmNext/`, `vendor/bin/phpunit --testsuite crm-next`) on the generic bootstrap `tests/phpunit/crm-next-bootstrap.php`: WordPress, ACF and Action Scheduler stubs and an autoloader for `CrmNext\` and `CrmNext\Tests\`. Triplan's `tests/phpunit/bootstrap.php` requires it first. Another application needs PHPUnit 11 and a `phpunit.xml` naming that bootstrap and folder. |
+| Jest | `tests/jest/setup.js` loads bundle files only (`i18n.js`, `legacy-names.js` when present, `vendor/confirmations.js`, `hooks.js`, `host.js`). Triplan's `jest.config.js` runs `tests/jest/setup-triplan.js` first, which loads the classic confirmation and alert services, so the classic copy wins as on Triplan pages. |
+| PHPUnit | Suite `crm-next` (`tests/phpunit/CrmNext/`, `vendor/bin/phpunit --testsuite crm-next`) on the generic bootstrap `tests/phpunit/crm-next-bootstrap.php`: WordPress, ACF and Action Scheduler stubs and an autoloader for `CrmNext\` and `CrmNext\Tests\`. Triplan's `tests/phpunit/bootstrap.php` requires it first. Another application needs PHPUnit 11 and a `phpunit.xml` naming that bootstrap and folder; the portable tree writes one. The module tests (`DashboardsModuleTest`, `ContactsModuleTest`, …) register their module's hooks on the neutral `TestRegistration`. |
 | Preview | `python scripts/preview-crm-next.py --port 5182 [--bundle DIR] [--app FILE\|none]` (or the variables `CRM_NEXT_PREVIEW_BUNDLE`, `CRM_NEXT_PREVIEW_APP`). The generic server serves the bundle, the core actions (nonce, presence, revisions, comments, workspace and table preferences) and the fixtures of the modules present in the bundle. The application module (default `scripts/crm_next_application.py`, Triplan's; `none`: a neutral application) runs inside the preview and calls `register_fixture(fn)`, `register_action(names, handler, post=)`, `register_route(fn)`, `register_upload(action, operation)`, `register_records(ids, sections, comments, comment_target, presence, reads)`, `application(home=, pages=, title=, navigation=, brand=, config=, config_order=, …)` and `configure(module, NAME=value)` to replace a module fixture's defaults. |
 | Golden reference | `capture.py --generic --server PATH [--server-arg OPTION] [--ready PATH]`: record another application's preview with the scenarios of the generic modules; `--compare` then compares two captures (see `tests/browser/crm-next-golden/README.md`). |
 
@@ -636,21 +786,159 @@ Triplan keeps its results: the preview with Triplan's application module answers
 (timestamps aside), the golden reference is unchanged and every Jest, Python and PHPUnit case still runs
 (the Triplan-only ones in `crm-next-triplan.test.js`).
 
+## Neutral names (#1187)
+
+Core globals were first named `Triplan*` or `Prototype*` (`TriplanNextConfig`, `PrototypeControls`, …). They have
+neutral `CrmNext*` names (table below), and core files move to them family by family; a new core global gets a
+neutral name. The ratchet `legacyNames` in `core-manifest.json` covers every core script, listed or not: a script
+that is not listed may name no earlier global, and an entry is removed when it reaches 0. Every count reached 0 with
+#1268 and the list is empty, so `build-crm-next.py --check-core` and `tests/jest/crm-next-core.test.js` refuse any
+earlier global name in the core, a new core script included.
+
+**Compatibility module `legacy-names`.** Triplan's code, its tests and the generic modules still use the earlier
+names. `legacy-names.js` (a module of `core-manifest.json`, not core) keeps them working. Direction: the neutral name is
+a window accessor and the value lives under the earlier name, so code that sets, deletes or redefines the earlier name
+is seen through the neutral one (Triplan's tests delete and reassign earlier names), and the same object answers to
+both names whichever script sets it first. Do not delete a neutral name where the earlier one is still read: that
+removes the accessor. A value set under either name before the file
+loads is kept; when both are set, the earlier name's value wins. It loads right after the dictionaries
+(`<!--CRM_NEXT_I18N-->`), before `hooks.js`: Triplan's `index.html` adds it there (`SHELL_AFTER`), and
+`tests/jest/setup.js` loads it after `i18n.js` when the bundle has it. A module that names an earlier global the
+compatibility module provides lists `legacy-names` in its `uses` (checked by `--check-core` and Jest), so an
+application that copies such a module gets it too.
+
+**Configuration.** The page bootstrap (`CrmNext::document()`, the preview) sets the configuration under both names,
+`window.CrmNextConfig=window.TriplanNextConfig={…}`, so `i18n.js` and the shell's inline line read `CrmNextConfig`
+before any script loads.
+
+| Neutral name | Earlier name | Defined by |
+|---|---|---|
+| `CrmNextConfig` | `TriplanNextConfig` | the page bootstrap |
+| `CrmNextAssets` | `TriplanNextAssets` | `assets.js` |
+| `CrmNextFormat` | `TriplanNextFormat` | `format.js` |
+| `CrmNextEditor` | `TriplanNextEditor` | `record-editor.js` |
+| `CrmNextActions` | `TriplanNextActions` | `workspace-actions.js` |
+| `CrmNextMenuNav` | `TriplanNextMenuNav` | `menu-nav.js` |
+| `CrmNextAvatar`, `CrmNextTheme`, `CrmNextAccountMenu` | `TriplanNextAvatar`, `TriplanTheme`, `TriplanAccountMenu` | `account-menu.js` |
+| `CrmNextWorkspacePreferences` | `TriplanWorkspacePreferences` | `workspace-preferences.js` |
+| `CrmNextResponsiveWorkspace` | `TriplanResponsiveWorkspace` | `responsive-workspace.js` |
+| `CrmNextRowContextMenu` | `TriplanRowContextMenu` | `row-context-menu.js` |
+| `CrmNextControls` | `PrototypeControls` | `controls.js` |
+| `CrmNextCalendarPicker` | `PrototypeCalendar` | `calendar.js` |
+| `CrmNextCopy`, `CrmNextMotion`, `CrmNextSkeleton` | `PrototypeCopy`, `PrototypeMotion`, `PrototypeSkeleton` | `ui.js` |
+| `CrmNextUiMotion` | `TriplanUiMotion` | `vendor/motion.js` |
+| `CrmNextLayout` | `PrototypeLayout` | `layout.js` |
+| `CrmNextRecordActions` | `PrototypeRecordActions` | `record-actions.js` |
+| `CrmNextRecords` | `PrototypeRecords` | `records.js` |
+| `CrmNextSegments` | `PrototypeSegments` | `segments.js` (the same object as `CrmNextUiSegments`) |
+| `CrmNextUiSegments` | `TriplanSegments` | `vendor/segments.js` |
+| `CrmNextShell` | `PrototypeShell` | `shell.js` |
+| `CrmNextTabs` | `PrototypeTabs` | `tabs.js` |
+| `CrmNextConfirm` | `TriplanConfirm` | `vendor/confirmations.js` (or the classic copy, loaded first) |
+| `CrmNextAlerts` | `TriplanAlerts` | `collection-table.js` (or the classic copy) |
+| `CrmNextReservationDropdown` | `TriplanReservationDropdown` | `vendor/reservation-dropdown.js` |
+| `CrmNextReservationScope` | `TriplanLeadEditionFilter` | `vendor/reservation-dropdown.js` (the dropdowns' past-departures switch) |
+| `CrmNextPipelineDropdown` | `TriplanPipelineDropdown` | `vendor/pipeline-dropdown.js` |
+| `CrmNextContactPhone` | `TriplanContactPhone` | `vendor/contact-phone.js` |
+| `CrmNextCollectionTable` | `PrototypeCollectionTable` | `collection-table.js` |
+| `CrmNextTableReorder` | `PrototypeTableReorder` | `table-reorder.js` |
+| `CrmNextTableChrome` | `TriplanDatatableChrome` | `vendor/table-chrome.js` |
+| `CrmNextTableFramework` | `TriplanAdminDatatableFramework` | `vendor/table-framework.js` |
+| `CrmNextTableExport`, `CrmNextTableExportFormats` | `TriplanTableExport`, `TriplanTableExportFormats` | `vendor/export.js`, `vendor/export-formats.js` |
+| `CrmNextDateRangePresets`, `CrmNextTableRangeFilters` | `TriplanDateRangePresets`, `TriplanTableRangeFilters` | `vendor/date-range-presets.js`, `vendor/table-range-filters.js` |
+
+**Generated copies.** Six core files are generated by `build-crm-next.py` from a source that keeps the earlier
+names; the build renames them (`NEUTRAL_COPIES`, pairs read from `legacy-names.js`): `table-reorder.js` and
+`segments.js` (from `prototypes/crm-leads/`), `vendor/motion.js`, `vendor/segments.js`, `vendor/export-formats.js`
+and `vendor/export-worker.js` (from the classic CRM; the export worker and its formats take the same name). Every other
+core file is edited in place (`OWNED`, `RUNTIME_SHARED`, or not built); none had to become a copy.
+
+**Removal.** The modules still read earlier names (count of names the compatibility module provides, 2026-12-14):
+`tasks` 88, `contacts` 43, `users` 42, `dashboards` 21, `personal-pages` 18, `media` 10, `calendar` 9, `menus` 7,
+`rich-editor` 4, `comments` 1. Their own globals (`PrototypeTasks`, `TriplanNextUsers`, …) are theirs and stay. Once
+the modules use the neutral names, they drop `legacy-names` from their `uses`; an application without Triplan's code
+then no longer copies it, and Triplan keeps it while its own code and tests use the earlier names.
+
+## Requests (#1187)
+
+Core and module scripts talk to the server through `CrmNextTransport.read()`, which owns the admin-ajax envelope
+([protocol](crm-next-protocol.md#transport)). A script keeps its own wording and rules through the options:
+
+- `messages`: its text for `session` (no nonce or URL), `origin` (another site), `offline` (no answer), `invalid`
+  (not JSON), `uncertain` (a write whose result is unknown), `denied` (401 or 403 without a server message),
+  `failed` (any other refusal without one) and `incomplete` (see `object`). A server message always wins.
+- `timeout`: milliseconds before the request aborts, as the caller's `signal` would.
+- `object`: the answer's `data` must be an object, otherwise the read fails with `incomplete`.
+- `write`: the uncertain-write rule ([protocol](crm-next-protocol.md#uncertain-outcome)); `nonce` replaces the page
+  nonce; `keepalive` lets the request outlive the page.
+
+`values` may be a `FormData`: it is posted as it is (multipart, files included), with the action and nonce set on it.
+
+A refusal carries `status`, `code`, `data` and `confirmed` (the server answered under 500 with `success: false`:
+nothing was saved). A request the transport never sent (no session, another site) is `confirmed` too. A script with
+another rule sets its flags on the error it receives: the creation wizard keeps a creation `uncertain` unless the
+server refused it with 400, 403, 404 or 422 or it was never sent, and lets an abort through.
+
+The transport captures `fetch` when it loads (later fixture replacements never reach live data), so a test stubs
+`window.fetch` first and then evaluates `transport.js`; a suite that installs its stub inside each test loads the
+transport with a stand-in that forwards to `window.fetch`. The ratchet `ownRequests` counts what is left; the core's
+own scripts (`workspace-actions.js`, `workspace-preferences.js`, `collection-table.js`, `create-wizards.js`) moved
+first, then the modules one at a time: `users` (`user-data.js`, which also marks an uncertain write `saved`), `menus`
+(`menu-data.js`: a save or delete without a usable answer is uncertain, a refusal never is) and `tasks`
+(`task-data.js` keeps « Action refusée. » and the `confirmed` and `retry` flags its forms read; in `task-center.js` a
+relaunch left without an answer is uncertain), `comments` (`comments.js`, 60 s at most: a refusal under 500 or a
+request never sent frees the draft, any other failure keeps it), `media` (`media-library.js`, always multipart: a
+change left without a usable answer is uncertain, a refusal only when the server says so), `personal-pages`
+(`personal-pages.js`: a refusal carries the server's data; a cancelled request stays an abort), `dashboards`
+(`dashboard-transport.js`, 25 s at most: a preference save left without an answer or refused with 500 or more is
+uncertain) and `rich-editor` (`vendor/rich-editor.js`, `vendor/mention-cards.js` and `live-rich-editor.js`, with
+the rich nonce: an upload of the image picker left without an answer is « non confirmé »). Those two `vendor/` files
+are the CRM Next copies (`RUNTIME_SHARED`, never regenerated); the classic CRM's sources keep their own `fetch`.
+Then the core's table files: `vendor/export.js` (the export's pages), `vendor/table-range-filters.js` (the departure
+calendar highlights) and `vendor/reservation-dropdown.js` (the lead form's edition choices) send the table's own
+payload, a `URLSearchParams` whose repeated keys the transport keeps, with its own nonce (`triplanAdminData.nonce`).
+Last, `vendor/table-core.js`: the table preferences (kept alive past the page) and its built-in row loader, which
+every CRM Next table replaces with its own `ajax` today (its Triplan option lists and lead trash change went through
+the transport too, then left the copy: see below). No core or module script sends a request itself any more: the
+ratchet's `counts` is empty, and a new script that does fails `--check-core`.
+
+The CRM Next copy of `vendor/table-core.js` no longer carries the Triplan code CRM Next never ran (#1187 part 5):
+the lead pipeline and payment helpers (`renderCrmStatus`, `renderCrmPaymentBadge`, `getCrmPipelineConfig`…), its
+fixed status lists, the named option sources (`filterConfig.optionsSource`; a column gives `filterConfig.options`,
+a list or a function returning one) and the lead trash change with its pending-row filter (CRM Next trashes leads
+through `workspace-actions.js`). The classic CRM keeps all of them in its own sources. Its Triplan words went from
+311 to 121, and `vendor/export.js` from 2 to 0.
+
+`vendor/table-core.js` reads no earlier global name either: the core's own objects by their neutral names
+(`CrmNextTableChrome`, `CrmNextTableRangeFilters`, `CrmNextConfirm`, `CrmNextAlerts`), and what Triplan's classic
+pages added through hooks (`getAdminDatatableHook(name)` reads `CrmNextHooks`): `mobileTable` (`isMobileTable(dt)`,
+`setLoading(table, loading)`, `syncSelection(dt)`), `tableDecorator` (`setLoading(table, loading)`) and
+`recordPanels` (`copyId(button, status)`, `bindActionMenu(button, menu)`). CRM Next provides none of them, so the
+table keeps its own behavior: its own loader, the clipboard copy of a row ID, the plain bulk-action menu.
+
 ## Not yet in the core
 
-- The record lifecycle is in the core since #1094, but `workspace-host.js` still reads Triplan-era names it
-  shares with the other core files (`TriplanNextConfig`, `TriplanNextEditor`, `TriplanContactPhone`,
-  `Prototype*`), and the contact phone check runs before every full save.
-- The personal calendar's edition stylesheet (`edition-calendar.css`, Triplan) reaches the personal-pages module
-  through the `personalPages` hook; the calendar's styles belong in the module.
-- About 25 modules keep their own request code instead of `CrmNextTransport.read`.
-- Not yet portable (#1096): the shell cases of `crm-next-i18n.test.js` (they read Triplan's shell page; the
-  neutral core shell comes with #1094), `crm-next-host.test.js` and the other suites that are not in
-  `tests/crm-next-portable.json`; the dashboards PHP module's test (#1095) is still Triplan's
-  `tests/phpunit/Support/CrmNextDashboardsModuleTest.php`, outside the `crm-next` suite.
-- Core files still contain Triplan knowledge recorded by the ratchet: `record-editor.js` field scopes,
-  `ui.js` skeleton shapes, `create-wizards.js` per-kind forms,
-  `vendor/table-core.js` lead endpoints, and the styles that could not move without a cascade risk.
+- The modules still read the earlier global names through `legacy-names` and define their own (`PrototypeTasks`,
+  `TriplanNextUsers`, …); no core file names them any more (ratchet `legacyNames` 0). The page bootstrap and the preview set the configuration under both names. `vendor/contact-phone.js` (Triplan's lead and contact
+  phone field) is in the core list but only Triplan uses it since #1187: Triplan's workspace part fills it
+  (`prepare`) and checks it before a full save (`validate`).
+- Core files still contain Triplan knowledge recorded by the ratchet (713 counted words after #1187):
+  - `vendor/table-core.js` (116 counted words, about half of them name joins the pattern matches, such as
+    `enableAdminDatatable…` read as « leAd »; the rest are Triplan's per-type preference keys such as
+    `activityLeadsCols`, the related-lead table state, the lead date helpers and the leads workspace markup), and the
+    styles that could not move without a cascade risk (214 words in `styles.css`, see [Styles](#styles));
+  - files #1187 did not cover: `vendor/table-chrome.css` (57: the leads pipeline pills, bulk menu and filter chips, the
+    editions table pipeline), `responsive-workspace.js` (51) and `responsive-workspace.css` (32) (Triplan's record kinds
+    and their sections: lead summary, payments, edition and evaluation details), `row-context-menu.js` (42: the pages
+    and record kinds behind a row), `vendor/reservation-dropdown.js` (40: the edition scope and lead choices),
+    `workspace-actions.js` (29: lead actions, WhatsApp, payments), `vendor/table-framework.js` (25: name joins such as
+    `scheduleAdminDatatable…`, and the pending lead trash rows), `controls.js` (21: edition, seats and trip filters),
+    `collection-table.js` (17: payment and lead tones, the lead ID copy), `shell.js` (14: the search provider's leads
+    and editions), `holidays.js` (10: the editions calendar's holiday markup), and under 10 each in
+    `vendor/table-range-filters.js`, `vendor/pipeline-dropdown.css`, `record-actions.js`, `vendor/table-chrome.js`,
+    `tabs.js`, `presentation.css`, `menu-nav.js`, `table-reorder.js`, `tabs-extra.css`, `vendor/confirmations.css` and
+    `vendor/export-formats.js`. Each goes the same way as #1187 part 5: a hook or a record-type specification, or
+    `triplan.css` for a rule that can move without a cascade risk.
 - PHP (#1048, all steps on staging since 8 December 2026): by the owner's decision, Triplan keeps
   `TeamRoutes` (team.triplan.ma), the classic CRM shell, record creation, its dashboard indicators, the edition calendar
   and WhatsApp verification. The PHP ratchet's remaining words can only go down by renaming wire or stored

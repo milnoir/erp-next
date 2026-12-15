@@ -27,5 +27,6 @@ CrmNextI18n.add('en', {
   "Commentaire restauré.": "Comment restored.",
   "Commentaires": "Comments",
   "Commentaires précédents": "Earlier comments",
-  "Annuler la réponse": "Cancel the reply"
+  "Annuler la réponse": "Cancel the reply",
+  "Équipe": "Team"
 });

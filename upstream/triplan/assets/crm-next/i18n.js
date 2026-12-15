@@ -1,9 +1,9 @@
 /* Shared core: interface language (#1047). French is the source language: t('Texte') returns the French text
    unless the user's locale has a translation. The renderer loads that locale's dictionaries (i18n/<locale>/*.js,
-   each calling CrmNextI18n.add) right after this file, and gives the settings in TriplanNextConfig.i18n. */
+   each calling CrmNextI18n.add) right after this file, and gives the settings in CrmNextConfig.i18n. */
 (() => {
   'use strict';
-  const settings = window.TriplanNextConfig?.i18n || {};
+  const settings = window.CrmNextConfig?.i18n || {};
   const source = 'fr';
   const locale = /^[a-z]{2}$/.test(settings.locale || '') ? settings.locale : source;
   const intl = typeof settings.intl?.[locale] === 'string' ? settings.intl[locale] : (locale === source ? 'fr-FR' : 'en-GB');

@@ -1,0 +1,79 @@
+/* « Codes promo » (#653): the list (travel-promotions-page.js, on the shared collection table) and the record
+   (travel-promotions.js). */
+#travel-promotions-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
+.promotion-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.promotion-pipeline { display:flex; align-items:center; min-width:0; }
+.promotion-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
+@media(min-width:768px) { .promotion-pipeline .crm-pipe-field { flex:0 0 auto; } }
+/* The classic page's four indicators, compact. */
+.promotion-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--workspace-gap); }
+.promotion-kpi { display:flex; align-items:center; gap:10px; min-width:0; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
+.promotion-kpi > i { display:grid; place-items:center; flex:none; width:30px; height:30px; border-radius:8px; background:var(--accent-soft); color:var(--accent-ink); font-size:13px; }
+.promotion-kpi > div { display:flex; flex-direction:column; min-width:0; }
+.promotion-kpi strong { font-size:18px; line-height:1.2; font-variant-numeric:tabular-nums; }
+.promotion-kpi span { font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@container list-pane (max-width:619px) { .promotion-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.promotion-data-block { position:relative; min-height:0; }
+.promotion-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
+.promotion-load-error > span { flex:1; }
+/* The open marker only takes room once the code's tab is open. */
+.promotion-open-marker { display:none; color:var(--accent-ink); font-size:11px; margin-left:6px; }
+.is-open > .promotion-open-marker { display:inline; }
+td.promotion-wrap-cell { white-space:normal; }
+td.promotion-wrap-cell .table-contact-link { white-space:normal; text-align:left; }
+td.promotion-number-cell { font-variant-numeric:tabular-nums; }
+.promotion-stack { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; }
+.promotion-note { display:block; font-size:11px; color:var(--muted); }
+.promotion-code { display:inline-flex; align-items:center; gap:4px; min-width:0; }
+.promotion-code code { padding:2px 6px; border-radius:6px; background:var(--field); color:var(--text); font-size:12px; font-weight:700; letter-spacing:.02em; overflow-wrap:anywhere; }
+.promotion-code .icon-button { flex:none; }
+.promotion-row-actions { display:flex; align-items:center; gap:4px; min-width:72px; }
+.promotion-archive:hover { color:var(--danger); }
+/* Narrow panes: one card per code, the actions stay in reach. */
+.promotion-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
+.promotion-list::-webkit-scrollbar { display:none; }
+.promotion-list-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:10px; padding:12px; border-bottom:1px solid var(--border); }
+.promotion-list-row:last-child { border-bottom:0; }
+.promotion-list-row:hover { background:var(--field); }
+.promotion-list-row.is-open { background:var(--accent-soft); }
+.promotion-list-row.is-selected { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent-ink); }
+.promotion-list-main { display:flex; flex-direction:column; gap:6px; min-width:0; font-size:12px; }
+.promotion-list-main > strong { font-size:13px; overflow-wrap:anywhere; }
+.promotion-list-main .table-contact-link { text-align:left; }
+.promotion-list-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--muted); overflow-wrap:anywhere; }
+@media(max-width:767px) {
+  .promotion-list-header .pane-expand { display:none; }
+  .promotion-list-row .table-contact-link { min-height:44px; display:inline-flex; align-items:center; }
+  .promotion-list-side .icon-button,.promotion-code .icon-button { min-width:44px; min-height:44px; }
+}
+@container list-pane (max-width:619px) { .promotion-list-header .pane-expand span { display:none; } .promotion-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:140px; } }
+
+.promotion-workspace { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
+/* No avatar: the heading takes the first column; « Autres actions » joins the number. */
+.promotion-identity .identity-top { grid-template-columns:minmax(0,1fr) auto; }
+.promotion-identity h2 { overflow-wrap:anywhere; }
+.promotion-kicker { margin:0 0 2px; font-size:12px; color:var(--muted); }
+.promotion-kicker i { margin-right:4px; }
+.promotion-identity-line { align-items:center; flex-wrap:wrap; }
+.promotion-identity .promotion-note { display:inline; margin:0; font-size:12px; }
+.promotion-card .card-heading { gap:8px; }
+.promotion-facts code { padding:1px 6px; border-radius:6px; background:var(--field); font-weight:700; }
+/* The classic form: two columns, wide fields and toggles across. */
+.promotion-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 10px; }
+.promotion-create { gap:14px; }
+.promotion-fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 10px; grid-column:1/-1; min-width:0; margin:0; padding:0; border:0; }
+.promotion-fieldset > legend { margin-bottom:8px; padding:0; font-size:13px; font-weight:700; color:var(--text); }
+.promotion-wide { grid-column:1/-1; }
+.promotion-form .field b { color:var(--danger); font-weight:600; }
+.promotion-hint { font-size:11px; line-height:1.45; color:var(--muted); }
+.promotion-code-input { display:flex; gap:6px; }
+.promotion-code-input input { flex:1; text-transform:uppercase; font-family:var(--font-mono,ui-monospace,monospace); }
+.promotion-code-input .button { flex:none; min-height:36px; }
+.promotion-usage { display:flex; align-items:center; gap:8px; margin:0; font-size:12px; color:var(--muted); }
+.promotion-usage strong { color:var(--text); font-variant-numeric:tabular-nums; }
+.promotion-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:6px 0; border-bottom:1px solid var(--border); font-size:12px; }
+.promotion-toggle > span { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.promotion-toggle strong { font-weight:600; color:var(--text); }
+.promotion-error { margin:0; color:var(--danger); font-size:12px; }
+.promotion-create .dialog-actions { display:flex; justify-content:flex-end; gap:8px; }
+@media(max-width:519px) { .promotion-form,.promotion-fieldset { grid-template-columns:minmax(0,1fr); } }

@@ -19,6 +19,10 @@ final class CrmNext
     private const QUERY_KEYS = ['tab', 'view', 'doc', 'id', 'user_id', 'role_id', 'task_id', 'type_id', 'preview', 'access_denied'];
     /** Shell texts when the application gives none (hook renderer.brand). */
     private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => ''];
+    /** Transient holding the last computed asset version and the file fingerprint it belongs to (#1271). */
+    private const VERSION_CACHE = 'crm_next_asset_version';
+    /** Bundle files hashed with LF line endings, so a Windows checkout gives the same version. */
+    private const TEXT_EXTENSIONS = ['js', 'css', 'html', 'json', 'svg', 'txt', 'md', 'map'];
 
     /** Whether CRM Next serves this site (App::available(), hook next.available). */
     public static function available(): bool
@@ -136,7 +140,7 @@ final class CrmNext
             'navigation' => $navigation,
             'baseUrl' => home_url('/CRM/'),
             'assetBase' => App::url('assets/crm-next/'),
-            'assetVersion' => self::assetVersion(@file_get_contents(App::path('assets/crm-next/bundle-manifest.json')) ?: ''),
+            'assetVersion' => self::assetVersion(App::path('assets/crm-next')),
             'logoutUrl' => $logout ? $logout() : wp_logout_url(),
             'environment' => self::brand()['environment'],
             // Interface language, number/date formats and currency (#1047).
@@ -147,14 +151,38 @@ final class CrmNext
         return $config;
     }
 
-    private static function assetVersion(string $manifest): string
+    /**
+     * The bundle's version for lazy-loaded files (#1271): the first 20 hex characters of a SHA-256 over every bundle
+     * file's path and content (text files with LF line endings), computed here instead of being committed. A cheap
+     * fingerprint of paths, sizes and modification times keys the cached result, so the files are read again only
+     * after one is added, removed or rewritten; a deployment that copies no bundle file keeps the version.
+     */
+    private static function assetVersion(string $bundle): string
     {
-        $data = json_decode($manifest, true);
-        $version = is_array($data) ? ($data['assetVersion'] ?? null) : null;
-        if (is_string($version) && preg_match('/\A[a-f0-9]{20}\z/', $version)) return $version;
-        // Older bundles still invalidate lazy assets when their entry document changes.
-        $entry = App::path('assets/crm-next/index.html');
-        return (string) (is_file($entry) ? filemtime($entry) : 0);
+        $bundle = rtrim($bundle, '/\\');
+        if (!is_dir($bundle)) return '';
+        $files = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($bundle, \FilesystemIterator::SKIP_DOTS)) as $file) {
+            // bundle-manifest.json held the committed version until #1271; an older copy of it must not count.
+            if ($file->isFile() && $file->getFilename() !== 'bundle-manifest.json') {
+                $files[str_replace('\\', '/', substr($file->getPathname(), strlen($bundle) + 1))] = $file;
+            }
+        }
+        ksort($files, SORT_STRING);
+        $fingerprint = hash_init('sha256');
+        foreach ($files as $path => $file) hash_update($fingerprint, $path . "\0" . $file->getSize() . "\0" . $file->getMTime() . "\n");
+        $key = hash_final($fingerprint);
+        $cached = get_transient(self::VERSION_CACHE);
+        if (is_array($cached) && ($cached['key'] ?? null) === $key && is_string($cached['version'] ?? null)) return $cached['version'];
+        $digest = hash_init('sha256');
+        foreach ($files as $path => $file) {
+            $content = (string) file_get_contents($file->getPathname());
+            if (in_array(strtolower($file->getExtension()), self::TEXT_EXTENSIONS, true)) $content = str_replace("\r\n", "\n", $content);
+            hash_update($digest, $path . "\0" . $content . "\0");
+        }
+        $version = substr(hash_final($digest), 0, 20);
+        set_transient(self::VERSION_CACHE, ['key' => $key, 'version' => $version], WEEK_IN_SECONDS);
+        return $version;
     }
 
     /** A versioned front-end file (hook assets.version: callable(file): version; else its modification time). */
@@ -190,7 +218,7 @@ final class CrmNext
         $locale = (string) ($config['i18n']['locale'] ?? CrmNextLocale::SOURCE);
         $html = CrmNextLocale::shell($html, $locale);
         $json = wp_json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-        $bootstrap = '<base href="' . esc_url($config['assetBase']) . '"><meta name="robots" content="noindex,nofollow"><script>window.TriplanNextConfig=' . $json . ';try{document.documentElement.dataset.theme=localStorage.getItem("triplan-next-theme")==="dark"?"dark":"light";}catch{}</script>';
+        $bootstrap = '<base href="' . esc_url($config['assetBase']) . '"><meta name="robots" content="noindex,nofollow"><script>window.CrmNextConfig=window.TriplanNextConfig=' . $json . ';try{document.documentElement.dataset.theme=localStorage.getItem("triplan-next-theme")==="dark"?"dark":"light";}catch{}</script>';
         $html = str_replace([self::BOOTSTRAP, '<!--TRIPLAN_NEXT_USER_NAME-->', '<!--TRIPLAN_NEXT_USER_INITIALS-->', '<!--TRIPLAN_NEXT_ENVIRONMENT-->', '<!--TRIPLAN_NEXT_PAGE_TITLE-->'], [$bootstrap, esc_html($config['user']['name']), esc_html($config['user']['initials']), esc_html($config['environment']), esc_html($config['route']['title'])], $html);
         // The page language and, after i18n.js, the locale's dictionaries (none in French).
         $html = str_replace(['<html lang="fr">', CrmNextLocale::TOKEN], ['<html lang="' . esc_attr($locale) . '">', CrmNextLocale::scripts($locale)], $html);

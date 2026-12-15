@@ -16,13 +16,13 @@ const entries=()=>[...menu().querySelectorAll('[role=menuitem]')].map(node=>node
 const mount=navigation=>N.mount({navigation,safeHref:href=>String(href).startsWith(location.origin)?href:'',current:()=>current,run,
   key:item=>item.page?item.page+(item.page==='leads'?':'+({groupTrip:'group',activities:'activity'}[item.query?.tab]||'group'):''):''});
 
-beforeAll(()=>{window.eval(read('records.js'));window.eval(read('menu-nav.js'));N=window.TriplanNextMenuNav;});
+beforeAll(()=>{window.eval(read('records.js'));window.eval(read('menu-nav.js'));N=window.CrmNextMenuNav;});
 beforeEach(()=>{
   const matches=HTMLElement.prototype.matches;
   jest.spyOn(HTMLElement.prototype,'matches').mockImplementation(function(selector){return selector===':popover-open'?Boolean(this.__open):matches.call(this,selector);});
   HTMLElement.prototype.showPopover=function(){this.__open=true;this.dispatchEvent(new Event('toggle'));};
   HTMLElement.prototype.hidePopover=function(){this.__open=false;this.dispatchEvent(new Event('toggle'));};
-  window.PrototypeRecords.closeMenu();
+  window.CrmNextRecords.closeMenu();
   document.querySelectorAll('body > :not(#record-actions)').forEach(node=>node.remove());
   document.body.insertAdjacentHTML('afterbegin','<div id="app" class="app"><header class="crm-header"><button class="mobile-nav-toggle" data-action="toggle-nav" aria-controls="sidebar"></button><div class="header-actions"><button class="header-task">Tâches</button><button class="button primary global-create" data-action="create">Créer</button><button class="header-profile">Compte</button></div></header></div><nav class="mobile-dock" hidden><button data-action="about">Compte</button></nav>');
   run=jest.fn();current='leads:group';

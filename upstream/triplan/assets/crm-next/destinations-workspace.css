@@ -92,6 +92,22 @@
 .destination-catalogue-row { display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid var(--border); padding:4px 0; }
 .destination-catalogue-row > .text-button { flex:1; text-align:left; padding:6px; white-space:normal; }
 .destination-catalogue-scope { color:var(--muted); font-size:12px; margin:0 0 10px; }
+.destination-catalogue-dialog form[hidden],.destination-catalogue-assign[hidden],.destination-catalogue-assign [hidden] { display:none; }
+/* #1210: add a global question to other destinations. */
+.destination-catalogue-row > .destination-catalogue-share { flex:0 0 auto; white-space:nowrap; padding:6px; }
+.destination-catalogue-assign { display:grid; gap:10px; }
+.destination-catalogue-assign h3 { margin:0; font-size:14px; }
+.destination-catalogue-assign__question { margin:0; font-weight:700; overflow-wrap:anywhere; }
+.destination-catalogue-assign__scope { display:flex; flex-wrap:wrap; gap:4px 16px; margin:0; padding:0; border:0; }
+.destination-catalogue-assign__scope label,.destination-catalogue-assign__list label { display:flex; align-items:center; gap:8px; min-height:36px; margin:0; cursor:pointer; }
+.destination-catalogue-assign__picker { display:grid; gap:6px; }
+.destination-catalogue-assign__list { max-height:240px; overflow:auto; margin:0; padding:0; list-style:none; border:1px solid var(--border); border-radius:var(--radius); scrollbar-width:thin; }
+.destination-catalogue-assign__list li { padding:0 8px; border-bottom:1px solid var(--border); }
+.destination-catalogue-assign__list li:last-child { border-bottom:0; }
+.destination-catalogue-assign__list span { flex:1; overflow-wrap:anywhere; }
+.destination-catalogue-assign__list small { color:var(--muted); font-size:12px; white-space:nowrap; }
+.destination-catalogue-assign [data-assign-result] { margin:0; font-weight:600; }
+@media (max-width:480px) { .destination-catalogue-row { flex-wrap:wrap; } .destination-catalogue-row > .text-button:first-child { flex-basis:100%; } }
 .destination-offer-field { display:flex; gap:4px; align-items:flex-end; }
 .destination-offer-field > label { flex:1; min-width:0; }
 .destination-offer-field small,.destination-payment-fields small { font-size:11px; font-weight:400; color:var(--muted); }

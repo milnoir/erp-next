@@ -43,6 +43,8 @@
         products:array(pricing.products).map(row=>({...product(row),price:amount(row?.price)})),
         capacityPrices:array(pricing.capacityPrices).map(row=>({...product(row),prices:array(row?.prices).map(cell=>({capacity:Number(cell?.capacity),price:amount(cell?.price)})).filter(cell=>Number.isFinite(cell.capacity))}))},
       company:{enabled:company.enabled===true,...Object.fromEntries(['legalName','ice','address','rib','bank','rc','taxId','cnss'].map(name=>[name,text(company[name])]))},
+      // Accommodations only: the room map with its own version (#1164); room-map.js normalizes its nodes.
+      rooms:record.rooms&&typeof record.rooms==='object'?{version:text(record.rooms.version),nodes:array(record.rooms.nodes)}:null,
       canEdit:record.canEdit===true,canManage:record.canManage===true,canTrash:record.canTrash===true,revisions:{[key]:Number(revision)},
       // Stored rules and prices as the classic editors expect them (editors only).
       edit:record.edit&&typeof record.edit==='object'?{applicability:object(record.edit.applicability),pricing:object(record.edit.pricing)}:null,

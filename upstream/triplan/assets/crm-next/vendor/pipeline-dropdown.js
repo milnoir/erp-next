@@ -59,5 +59,5 @@
     field.dispatchEvent(new CustomEvent('triplan:pipeline-select', {bubbles:true, detail:{group:field.dataset.pipeField, value:option.dataset.pipeValue}}));
   });
   window.addEventListener('resize', () => document.querySelectorAll('.crm-pipe-menu:popover-open').forEach(position));
-  window.TriplanPipelineDropdown = {set};
+  window.CrmNextPipelineDropdown = {set};
 })();
