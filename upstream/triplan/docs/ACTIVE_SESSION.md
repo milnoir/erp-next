@@ -46,6 +46,19 @@
   No change to `CrmFinanceConfig`, payments or Google Sheets. See [CRM-NEXT-FINANCE.md](CRM-NEXT-FINANCE.md) and the
   [release note](releases/2026-12-15-crm-next-finance.md).
 
+# Golden reference: `loading-records` stable — #1187 — 2026-12-15
+
+- Branch `fix/1187-golden-loading-records-20261215` from `develop`; PR to `develop` only. Test harness only, no app change.
+- `loading-records` differed when `develop` was compared with itself. Two timers caused it: the 15 s lease heartbeat
+  refreshes the comment toolbar to read-only under the skeleton, and the task center's 30 s badge rewrite leaves Chrome
+  reporting the header's auto margin as 0px. The scenario now refreshes the editor after each skeleton, and every capture
+  lays the page out afresh (`snapshot.js`). See [the golden README](../tests/browser/crm-next-golden/README.md#determinism).
+- The committed `reference/` was not re-recorded: it already predates later `assets/crm-next` changes, and
+  `--baseline` is the gate. On the same code, a recording with the new snapshot differs from the old one only where the
+  old one held a stale state: the `div.header-actions` line of `leads-shell` (`--my-tasks`, `--task-inbox`,
+  `--create-menu`, `--row-menu`), `loading-editions--table` and two `create-forms` captures, and the anti-aliasing of
+  the dialog title in eight `create-forms` screenshots (repainted after the fresh layout; same boxes and styles).
+
 # Simulateur de tracking in the new CRM (v2) — #667 — 2026-12-15
 
 - Parity epic #621, wave 2. Branch `feature/667-crm-next-tracking-simulator-20261215` from `develop`; PR to `develop`
@@ -89,7 +102,8 @@
 - #1282 on `feature/1282-ticket-email-20261215`: the group-trip payment email carries the ticket, built at each
   send (`TicketAttachment`).
 - #1283 on staging (PR #1294): `?billet=` in the field app, `GET /field/billets/{id}`, plain page before sign-in;
-  shared-context PR #30 (stacked on #29) awaits a human merge.
+  shared-context PR #30 merged into the shared contract's branch `v2` on 15 December (with #29 and #31; v2
+  contract work never goes to its `main`, #1347). Mobile acknowledgment still requested.
 - #1284 on staging (PRs #1306, #1308): scanner button on Présences, `BarcodeDetector` with jsQR 1.4.0 as fallback.
   Follow-up on `feature/1284-scan-toast-20261215`: one read closes the scanner; big toast coloured by outcome
   (green present, cyan another trip, red no ticket); the other-trip dialog becomes the blue toast.
@@ -99,8 +113,8 @@
 - Owner request: when a traveller is marked « Ne répond pas », the badge shows the mark's icon instead of the word,
   with a small counter of the time since. Branch `feature/1338-etat-counter-20261215`.
 - The server keeps the mark's time (`etat_terrain_depuis`), the packet sends `etat_depuis`, the `etat` event
-  takes an optional `depuis` so « Annuler » keeps the first time. Shared-context PR #31 (stacked on #30); mobile
-  acknowledgment requested. See [field-module.md](field-module.md) and the
+  takes an optional `depuis` so « Annuler » keeps the first time. Shared-context PR #31 merged into its branch
+  `v2`; mobile acknowledgment requested. See [field-module.md](field-module.md) and the
   [release note](releases/2026-12-15-etat-counter.md).
 
 # Lead tables: « Dernière pub cliquée » column — #1276 — 2026-12-15

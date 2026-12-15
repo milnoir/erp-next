@@ -80,6 +80,14 @@ computed-style digest, and a changed image, icon or font moves far more pixels.
   changes between the DOM dump and the screenshot, the capture is taken again.
 - Computed properties are hashed in sorted order (Chrome lists custom properties in a
   different order on each run).
+- The page is laid out afresh before each capture. After a partial relayout Chrome reports
+  stale used values: once the task center's 30 s poll rewrites its badge, the header's
+  `margin-left: auto` reads 0px while the box stays put. An adopted style sheet briefly sets
+  the inherited `tab-size` to 8.001 (no DOM mutation, nothing visible moves).
+- Under a loading skeleton the record is inert, but the rich editor notices only at its next
+  relevant change (the 15 s lease heartbeat re-renders the comments). `loading-records` calls
+  `TriplanRichEditor.init()` after each skeleton and waits for the read-only toolbar, so no
+  capture depends on when the heartbeat falls.
 - Ids numbered by a module counter on every mount (`lead-choice-N`, `workspace-block-N`, …;
   the list is `COUNTED` in `snapshot.js`) are renumbered in document order, because the
   count depends on how often a control remounted while data arrived.

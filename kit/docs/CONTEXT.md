@@ -68,7 +68,9 @@ If the project gets a mobile app or another client of its API, create a shared-c
 repository for the shared data model, the REST contract and cross-project conventions,
 with a dated changelog. Each project then reads the relevant contract and recent changelog
 entries before work that crosses that boundary, and records the other project's
-acknowledgment of a contract change only after verifying it.
+acknowledgment of a contract change only after verifying it. Its `main` describes production;
+while a version is kept on staging, that version's work reads and changes the contract on its
+own branch (see [A version kept on staging](DEVELOPMENT-WORKFLOW.md#a-version-kept-on-staging)).
 <!-- KICKOFF: if a shared-context repository exists, name it here and say how to locate its
 checkout; otherwise leave this paragraph as is. -->
 

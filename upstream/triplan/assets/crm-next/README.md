@@ -52,21 +52,23 @@ before every other script:
   `dashboard-host.js`, `menu-host.js`); `app.js` adds Triplan's with `CrmNextWorkspace.extend()`. The
   application contract is in [docs/crm-next-core.md](../../docs/crm-next-core.md#application-contract-1094).
 
-| Hook | Read by (core or module) | Provided by (Triplan) |
-|---|---|---|
-| `tone` | `collection-table.js`, `controls.js` (status and payment label tones) | `lead-details.js` |
-| `rowRecord:<region id>` | `row-context-menu.js` (records behind a table row) | `users-page.js` (`rowRecord:users-page`) |
-| `mediaCropPreview` | `media-crop.js` (public card preview while cropping) | `destination-photos.js` |
-| `calendarPalette` | `personal-pages.js` (edition colours) | `edition-data.js` |
-| `dashboardData` | `dashboards.js` (dashboard data source; without it, the module's `dashboard-transport.js`) | none (Triplan uses the module's transport) |
-| `dashboardRenderers` | `dashboards.js` (block kinds the application draws: `{[kind]: {html(payload, helpers), bind?(content, {id, payload})}}`, docs/CRM-NEXT-DASHBOARDS.md) | none yet (the Marketing « Campagnes » table, #1238) |
-| `personalPages` | `personal-host.js` (a route shown as a personal page, its extra styles) | `app.js` (the personal edition calendar route; no extra styles since #1187) |
-| `contactsPage` | `contacts-page.js` (the contacts list: its collection, statuses, columns, transport and creation; without it, the contacts module's own list from `contact-host.js`) | `contact-segments.js` (B2C, B2B and provider contacts) |
-| `mobileTable` | `vendor/table-core.js` and `vendor/table-chrome.js` (a table shown as a mobile list: `isMobileTable(dt)`, `mount(dt)`, optional `setLoading(table, loading)` and `syncSelection(dt)`) | none (Triplan's classic leads page had `TriplanMobileLeads`) |
-| `tableDecorator` | `vendor/table-core.js` and `vendor/table-chrome.js` (`mount(dt)` after the table chrome; optional `setLoading(table, loading)`: the decorator shows the loading state itself) | none (Triplan's classic leads page had `TriplanLeadComponents` and `TriplanLeadTable`) |
-| `recordPanels` | `vendor/table-core.js` (`copyId(button, status)` for a row ID, `bindActionMenu(button, menu)` for the bulk menu) | none (Triplan's classic record panels had `TriplanRecordPanels`) |
-| `recordEditor:<kind>` | `record-editor.js` (what a record lease edits for the kind: fields, links, choices, rules, saves; without it, no editable field) | `record-types.js` (leads, contacts, editions, destinations, activities, providers, evaluations); the contacts module's `contact-host.js` gives `contact` a default |
-| `departureCalendar` | `vendor/reservation-dropdown.js` (`mountDeparture(host, options)` beside a date dropdown) | none (Triplan's classic leads page had `TriplanLeadCalendar`) |
+Every hook the core and the generic modules read, with its value and what happens without it, is in
+[docs/crm-next-core.md](../../docs/crm-next-core.md#hooks-1297). What Triplan provides:
+
+| Hook | Provided by (Triplan) |
+|---|---|
+| `tone` | `lead-details.js` |
+| `rowRecord:<region id>` | none (the users module's `users-page.js` provides `rowRecord:users-page`) |
+| `recordEditor:<kind>` | `record-types.js` (leads, contacts, editions, destinations, activities, providers, evaluations) |
+| `calendarPalette` | `edition-data.js` |
+| `personalPages` | `app.js` (the personal edition calendar route; no extra styles since #1187) |
+| `usersDirectory` | `app.js` (« Accompagnateurs », #646) |
+| `contactsPage` | `contact-segments.js` (B2C, B2B and provider contacts) |
+| `mediaCropPreview` | `destination-photos.js` |
+| `dashboardRenderers` | `ad-costs-campaigns.js` (the Marketing « Campagnes » table, #1238) |
+| `dashboardData` | none (Triplan uses the module's transport) |
+| `workspaceLayout` | none (Triplan's sections are built into `responsive-workspace.js`) |
+| `mobileTable`, `tableDecorator`, `recordPanels`, `departureCalendar` | none (the classic pages' adapters, not used in CRM Next) |
 
 Record types (#1187, [docs](../../docs/crm-next-core.md#record-types-1187)): Triplan describes its record kinds in
 `record-types.js`, loaded right after `create-wizards.js`. Loading skeletons: each kind's `shape` names a shape of

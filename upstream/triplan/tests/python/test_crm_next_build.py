@@ -47,5 +47,30 @@ class CoreChecksTest(unittest.TestCase):
             'Use the CrmNext* name (docs/crm-next-core.md, « Neutral names »).',
         ])
 
+    def test_every_hook_the_core_reads_is_in_the_hook_reference(self):
+        # #1297: a hook read by the core or a module in the bundle is in « Hooks (#1297) », by name or by prefix; a
+        # helper may forward its argument; a module left out of the bundle is not checked.
+        target = self.build.TARGET
+        (target / 'vendor').mkdir()
+        manifest = {'core': ['core.js', 'vendor/table.js'], 'modules': {'extra': {'files': ['extra.js'], 'uses': []}}}
+        (target / 'core.js').write_text("window.CrmNextHooks.get('known');window.CrmNextHooks?.get('kind:'+kind);"
+                                        "window.CrmNextHooks.get('kind:contact');\n")
+        (target / 'vendor/table.js').write_text("function tableHook(name) {\n  return window.CrmNextHooks?.get(name);\n}\n"
+                                                "const hook = key => window.CrmNextHooks?.get(key);\n"
+                                                "tableHook('panel')?.mount();hook('panel');\n")
+        document = ('# Core\n\n### Hooks (#1297)\n\n| Hook | Read by |\n|---|---|\n| `known` | `core.js` |\n'
+                    '| `kind:<kind>` | `core.js` |\n| `panel` | `vendor/table.js` |\n\n## Next\n\n| `later` | x |\n')
+        self.assertEqual(self.build.hook_reference_problems(manifest, document), [])
+        (target / 'extra.js').write_text("window.CrmNextHooks.get('extraHook');window.CrmNextHooks.get('later');\n")
+        (target / 'core.js').write_text("window.CrmNextHooks.get(name);window.CrmNextHooks.get('kind');\n")
+        self.assertEqual(self.build.hook_reference_problems(manifest, document), [
+            'core.js: reads a hook through a computed name; name it with a string (docs/crm-next-core.md, « Hooks »)',
+            'core.js: reads the hook kind, missing from « Hooks (#1297) » in docs/crm-next-core.md',
+            'extra.js: reads the hook extraHook, missing from « Hooks (#1297) » in docs/crm-next-core.md',
+            'extra.js: reads the hook later, missing from « Hooks (#1297) » in docs/crm-next-core.md',
+        ])
+        self.assertEqual(self.build.hook_reference_problems(manifest, '# Core\n'), [
+            'docs/crm-next-core.md has no « Hooks (#1297) » table: every hook the core reads is described there'])
+
 if __name__ == '__main__':
     unittest.main()

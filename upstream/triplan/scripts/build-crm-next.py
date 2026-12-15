@@ -614,6 +614,62 @@ def dictionary_problems():
     return problems
 
 
+# Hooks (#1297): every hook a core or module file reads is in the table « Hooks (#1297) » of docs/crm-next-core.md,
+# which applications copy. A file reads a hook with CrmNextHooks.get('name') or 'prefix:' + value, or through a helper
+# that only forwards its argument (vendor/table-core.js, vendor/table-chrome.js).
+HOOK_DOC = ROOT / 'docs/crm-next-core.md'
+HOOK_READ = re.compile(r"CrmNextHooks\??\.get\(\s*(?:(['\"])([^'\"]*)\1\s*(\+)?|(\w*))")
+HOOK_HELPER = re.compile(r"function\s+(\w+)\s*\(\s*(\w+)\s*\)\s*\{\s*return\s+window\.CrmNextHooks\??\.get\(\s*\2\s*\)"
+                         r"|(?:const|let|var)\s+(\w+)\s*=\s*\(?\s*(\w+)\s*\)?\s*=>\s*window\.CrmNextHooks\??\.get\(\s*\4\s*\)")
+
+
+def hook_reference(document):
+    """The hook names of the table « Hooks (#1297) »; a name ending in <…> stands for every name with its prefix."""
+    match = re.search(r'^### Hooks \(#1297\)\n(.*?)(?=^#)', document + '\n#', re.S | re.M)
+    if not match:
+        return None
+    return {name for row in re.findall(r'^\|([^|\n]*)\|', match.group(1), re.M) for name in re.findall(r'`([^`]+)`', row)}
+
+
+def hook_reference_problems(manifest, document):
+    """Hooks read by the core or a module in the bundle but missing from the reference, or read by a computed name."""
+    reference = hook_reference(document)
+    if reference is None:
+        return ['docs/crm-next-core.md has no « Hooks (#1297) » table: every hook the core reads is described there']
+    prefixes = {name.split('<', 1)[0] for name in reference if '<' in name}
+    covered = lambda name, dynamic: name in prefixes if dynamic else name in reference or any(
+        name.startswith(prefix) and name != prefix for prefix in prefixes)
+    present = present_modules(manifest)
+    files = list(manifest['core']) + [name for module in sorted(present) for name in manifest['modules'][module]['files']]
+    problems = []
+    for rel in files:
+        path = TARGET / rel
+        if not rel.endswith('.js') or rel == 'hooks.js' or not path.is_file():
+            continue
+        source = path.read_text(encoding='utf-8')
+        helpers = HOOK_HELPER.findall(source)
+        reads, computed = [], 0
+        for match in HOOK_READ.finditer(source):
+            if match.group(1):
+                reads.append((match.group(2), bool(match.group(3))))
+            else:
+                computed += 1
+        for helper in {first or third for first, _, third, _ in helpers}:
+            for match in re.finditer(r'(?<!function )\b' + helper + r"\(\s*(?:(['\"])([^'\"]*)\1\s*(\+)?)?", source):
+                if match.group(1):
+                    reads.append((match.group(2), bool(match.group(3))))
+                elif not re.match(r'\w+\s*\)\s*\{', source[match.end():]):
+                    computed += 1
+        if computed > len(helpers):
+            problems.append(f"{rel}: reads a hook through a computed name; name it with a string "
+                            "(docs/crm-next-core.md, « Hooks »)")
+        for name, dynamic in sorted(set(reads)):
+            if not covered(name, dynamic):
+                shown = name + '<…>' if dynamic else name
+                problems.append(f"{rel}: reads the hook {shown}, missing from « Hooks (#1297) » in docs/crm-next-core.md")
+    return problems
+
+
 def shell_problems(manifest):
     """shell.html is a core file: it loads only core files, and index.html is exactly it with Triplan's parts."""
     shell = (TARGET / 'shell.html').read_text(encoding='utf-8')
@@ -654,7 +710,9 @@ def core_problems():
     for name in re.findall(r"['\"]([^'\"]+\.js)['\"]", worker):
         if not (TARGET / 'vendor' / name).is_file():
             problems.append(f'Missing export worker dependency: {name}')
-    problems += core_isolation(json.loads((TARGET / 'core-manifest.json').read_text(encoding='utf-8')))
+    manifest = json.loads((TARGET / 'core-manifest.json').read_text(encoding='utf-8'))
+    problems += core_isolation(manifest)
+    problems += hook_reference_problems(manifest, HOOK_DOC.read_text(encoding='utf-8') if HOOK_DOC.is_file() else '')
     return problems
 
 

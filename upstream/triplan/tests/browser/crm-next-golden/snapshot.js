@@ -4,6 +4,17 @@
 //   (and of ::before/::after when they render), so a stylesheet split that changes
 //   the cascade shows up on the exact element even when pixels look alike.
 (() => {
+  // After a partial relayout (content changed, size did not) Chrome reports stale used values: once the task center's
+  // poll rewrites its badge, the header's `margin-left: auto` reads 0px with the box unchanged, until something lays
+  // the header out again. Lay the whole page out afresh first: an adopted sheet (no DOM mutation) briefly sets the
+  // inherited tab-size to 8.001, which Chrome lays every element out again for while moving nothing visible (an unused
+  // custom property is not enough once a skeleton is shown).
+  const relayout = new CSSStyleSheet();
+  relayout.replaceSync(':root{tab-size:8.001}');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, relayout];
+  void document.documentElement.offsetWidth;
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== relayout);
+  void document.documentElement.offsetWidth;
   const SKIP_CONTENT = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
   // Each scenario's preview listens on its own port: absolute URLs must not depend on it.
   const ORIGIN = location.origin;

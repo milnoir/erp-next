@@ -78,6 +78,11 @@ ESCAPE = "(document.activeElement || document.body).dispatchEvent(new KeyboardEv
 LEADS = '/CRM/leads/?tab=groupTrip'
 # A loading skeleton drawn over a region, as while its data loads (ui.js); the next one on the same region replaces it.
 SKELETON = "window.CrmNextSkeleton.show(document.querySelector({!r}),{!r})".format
+# A skeleton makes the record inert, so its comment editor is read-only; the editor only notices at its next relevant
+# mutation (the 15 s lease heartbeat re-renders the comments). Refresh it through its public entry point so the toolbar
+# shows that state whenever the heartbeat falls.
+EDITOR_READONLY = until("document.querySelector('#record-content .crm-rich-toolbar')?.classList.contains('is-readonly')",
+                        nudge='window.TriplanRichEditor.init()')
 # A creation form opened over the page (create-wizards.js), once its metadata has loaded; the next one replaces it.
 CREATE = ("await window.CrmCreate.close(); void window.CrmCreate.open({!r},{{defaults:{}}})").format
 CREATED = ("document.querySelector('.next-create-dialog')?.open && !document.querySelector('.next-create-loading')"
@@ -186,7 +191,7 @@ SCENARIOS = [
     ('dark-calendar', '/CRM/calendar', 'desktop', 'dark', []),
     # Loading states (#1187 part 5): each record kind's skeleton over an open record, then the list skeletons.
     ('loading-records', LEADS + '&lead_id=1001', 'desktop', 'light', [('nocapture',)] + [
-        step for shape in RECORD_SHAPES for step in (js(SKELETON('#record-content', shape)), capture(shape))
+        step for shape in RECORD_SHAPES for step in (js(SKELETON('#record-content', shape)), EDITOR_READONLY, capture(shape))
     ] + [js(SKELETON('#lead-list', 'list')), capture('list')]),
     ('loading-editions', '/CRM/editions', 'desktop', 'light', [
         ('nocapture',),

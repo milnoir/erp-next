@@ -135,7 +135,9 @@ Do not treat dated feature notes as a current backlog.
 [milnoir/triplan-shared-context](https://github.com/milnoir/triplan-shared-context)
 holds the CRM/mobile field model, REST contract and cross-project conventions.
 Its README routes to files `01`–`06`; read the relevant contract and recent changelog
-entries when the task crosses that boundary. It is not a complete specification of
+entries when the task crosses that boundary. Its `main` describes production; v2 work reads
+and changes the contract on its branch `v2` (see
+[v2 stays on staging](DEVELOPMENT-WORKFLOW.md#v2-stays-on-staging)). It is not a complete specification of
 all public website, legacy CRM or commerce behavior.
 
 In the original Windows layout the CRM checkout is nested under a wrapper, so

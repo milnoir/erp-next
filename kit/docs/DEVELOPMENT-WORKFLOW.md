@@ -150,6 +150,10 @@ The owner may decide that a major version (a milestone such as a new interface) 
   work reaches `main` at that launch.
 - The only exit is the launch, which the owner must explicitly decide in the chat. The
   session's production-merge permission does not cover it.
+- The same holds in the shared-context repository, if the project has one: that version's
+  contract changes go to a branch named after the version, never to its `main`. Branch from
+  it, open the PR into it and leave the merge to a person. It merges into `main` only at the
+  launch. Rules for everyone (such as this one) still go to its `main`.
 
 <!-- KICKOFF: record here whether a version is kept on staging, its milestone and its
 paths; otherwise write "No version is currently kept on staging." -->

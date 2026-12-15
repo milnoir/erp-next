@@ -82,6 +82,65 @@ test('the check catches a core file that names an application global or loads an
   ]);
 });
 
+// Hooks (#1297): every hook a core or module file reads is in « Hooks (#1297) » of docs/crm-next-core.md, the
+// reference applications copy; a hook is read with a string name, directly or through a helper that forwards it.
+const hookDocument = path.join(__dirname, '../../docs/crm-next-core.md');
+const HOOK_READ = /CrmNextHooks\??\.get\(\s*(?:(['"])([^'"]*)\1\s*(\+)?|(\w*))/g;
+const HOOK_HELPER = /function\s+(\w+)\s*\(\s*(\w+)\s*\)\s*\{\s*return\s+window\.CrmNextHooks\??\.get\(\s*\2\s*\)|(?:const|let|var)\s+(\w+)\s*=\s*\(?\s*(\w+)\s*\)?\s*=>\s*window\.CrmNextHooks\??\.get\(\s*\4\s*\)/g;
+function hookReference(document) {
+  const section = /^### Hooks \(#1297\)\n([\s\S]*?)(?=^#)/m.exec(document + '\n#');
+  if (!section) return null;
+  return new Set([...section[1].matchAll(/^\|([^|\n]*)\|/gm)].flatMap(row => [...row[1].matchAll(/`([^`]+)`/g)].map(match => match[1])));
+}
+function hookProblems(sources = texts, document = fs.existsSync(hookDocument) ? fs.readFileSync(hookDocument, 'utf8') : '') {
+  const reference = hookReference(document);
+  if (!reference) return ['docs/crm-next-core.md has no « Hooks (#1297) » table: every hook the core reads is described there'];
+  const prefixes = new Set([...reference].filter(name => name.includes('<')).map(name => name.split('<')[0]));
+  const covered = (name, dynamic) => dynamic ? prefixes.has(name) : reference.has(name) || [...prefixes].some(prefix => name.startsWith(prefix) && name !== prefix);
+  const problems = [];
+  for (const [rel, source] of sources) {
+    const group = owner(rel);
+    if (rel === 'hooks.js' || (group !== 'core' && !presentModules.has(group)) || group === 'triplan') continue;
+    const helpers = [...source.matchAll(HOOK_HELPER)].map(match => match[1] || match[3]);
+    const reads = [];
+    let computed = 0;
+    for (const match of source.matchAll(HOOK_READ)) if (match[1]) reads.push([match[2], !!match[3]]); else computed++;
+    for (const helper of new Set(helpers)) {
+      for (const match of source.matchAll(new RegExp(`(?<!function )\\b${helper}\\(\\s*(?:(['"])([^'"]*)\\1\\s*(\\+)?)?`, 'g'))) {
+        if (match[1]) reads.push([match[2], !!match[3]]);
+        else if (!/^\w+\s*\)\s*\{/.test(source.slice(match.index + match[0].length))) computed++;
+      }
+    }
+    if (computed > helpers.length) problems.push(`${rel}: reads a hook through a computed name; name it with a string (docs/crm-next-core.md, « Hooks »)`);
+    const seen = new Set();
+    for (const [name, dynamic] of reads) {
+      const shown = dynamic ? name + '<…>' : name;
+      if (seen.has(shown) || covered(name, dynamic)) continue;
+      seen.add(shown);
+      problems.push(`${rel}: reads the hook ${shown}, missing from « Hooks (#1297) » in docs/crm-next-core.md`);
+    }
+  }
+  return problems.sort();
+}
+
+test('every hook a core or module file reads is described in the hook reference (#1297)', () => {
+  expect(hookProblems()).toEqual([]);
+});
+
+test('the hook check catches a hook missing from the reference and a hook read by a computed name', () => {
+  const sources = new Map(texts);
+  sources.set('format.js', texts.get('format.js') + "\nwindow.CrmNextHooks.get('probeHook');window.CrmNextHooks?.get('probePrefix:'+id);window.CrmNextHooks.get(name);");
+  expect(hookProblems(sources)).toEqual([
+    'format.js: reads a hook through a computed name; name it with a string (docs/crm-next-core.md, « Hooks »)',
+    'format.js: reads the hook probeHook, missing from « Hooks (#1297) » in docs/crm-next-core.md',
+    'format.js: reads the hook probePrefix:<…>, missing from « Hooks (#1297) » in docs/crm-next-core.md',
+  ]);
+  const document = fs.readFileSync(hookDocument, 'utf8');
+  expect(hookProblems(texts, document.replace(/^\| `usersDirectory` .*\n/m, ''))).toEqual(
+    presentModules.has('users') ? ['user-host.js: reads the hook usersDirectory, missing from « Hooks (#1297) » in docs/crm-next-core.md'] : []);
+  expect(hookProblems(texts, 'no table')).toEqual(['docs/crm-next-core.md has no « Hooks (#1297) » table: every hook the core reads is described there']);
+});
+
 test('Triplan words in core files never increase (vocabulary ratchet)', () => {
   const pattern = new RegExp(manifest.vocabulary.pattern, 'gi');
   const counts = Object.fromEntries(Object.keys(manifest.vocabulary.counts).map(name => [name, (fs.readFileSync(path.join(root, name), 'utf8').match(pattern) || []).length]));

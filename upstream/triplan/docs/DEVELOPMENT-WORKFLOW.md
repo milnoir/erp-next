@@ -145,6 +145,10 @@ It must not reach production until the v2 launch.
   reaches `main` at that launch.
 - The only exit is the v2 launch (#622): the user must explicitly decide it in the chat.
   The session's production-merge permission does not cover it.
+- The same holds in the shared contract (`milnoir/triplan-shared-context`, decided by the
+  user on 2026-12-15, #1347): v2 contract changes go to its branch `v2`, never to its `main`.
+  Branch from `v2`, open the PR into `v2` and leave the merge to a person. `v2` merges into
+  `main` only at the v2 launch. Rules for everyone (such as this one) still go to its `main`.
 
 ## Shared project files: identical on staging and production
 

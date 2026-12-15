@@ -26,14 +26,9 @@ Triplan's lead model. Triplan's contact kind and contacts page, built on Triplan
 Core files never name an application global. They reach the application through three core files that
 load before every other script:
 
-- `hooks.js` → `window.CrmNextHooks`: `provide(name, value)` and `get(name)`. A core file reads a hook
-  when it needs it and keeps today's fallback when nothing is provided. Triplan provides `tone`,
-  `mediaCropPreview`, `calendarPalette`, `contactsPage`, `rowRecord:<region>` and `recordEditor:<kind>` (see
-  [Record types](#record-types-1187)); `dashboardData` replaces the dashboards
-  module's own transport (`dashboard-transport.js`, used by Triplan); `mobileTable`, `tableDecorator`,
-  `recordPanels` and `departureCalendar` take the place of the classic pages' adapters and nothing provides them in
-  CRM Next; the table in [`assets/crm-next/README.md`](../assets/crm-next/README.md) lists who reads and who provides each.
-  Core globals have neutral `CrmNext*` names; the compatibility module `legacy-names` keeps their earlier names
+- `hooks.js` → `window.CrmNextHooks`: `provide(name, value)` and `get(name)`. A core or module file reads a hook
+  when it needs it and keeps its own behaviour when nothing is provided. [Hooks](#hooks-1297) lists every hook,
+  its value and what happens without it. Core globals have neutral `CrmNext*` names; the compatibility module `legacy-names` keeps their earlier names
   for code that still uses them (see [Neutral names](#neutral-names-1187)).
 - `transport.js` → `window.CrmNextTransport`: `read(action, values, signal, method, options)` (the
   admin-ajax envelope: nonce, same-origin check, `{success, data}`, uncertain-write rule; options `nonce`,
@@ -53,6 +48,32 @@ load before every other script:
 
 An application registers its kinds and pages in its own entry file (Triplan: `app.js`) and calls
 `start()`.
+
+### Hooks (#1297)
+
+Every hook that a core file or a generic module reads, with the value it expects. The application provides a hook
+with `CrmNextHooks.provide(name, value)` when its file loads, before the page starts. The core checks keep this table
+complete: `build-crm-next.py --check-core` and `tests/jest/crm-next-core.test.js` fail when a core or module file
+reads a hook missing from it, or reads one through a name that is not a literal string. A name ending in `<…>` covers
+every hook with that prefix.
+
+| Hook | Read by | Value | Without it |
+|---|---|---|---|
+| `tone` | `controls.js`, `collection-table.js` | `value => tone`: the label tone of a status or payment value the core does not know. A tone is one of `new`, `pending`, `no_answer`, `confirmed`, `current_trip`, `past_trip`, `canceled`, `paid`, `unpaid`, `refunded`, `pending_validation`, `interested` and `client`. | `new` for a status label; a filter option has no tone. |
+| `rowRecord:<region id>` | `row-context-menu.js` | `row => ({kind, id})` or `null`: the record behind a table row of that region (`CrmNextWorkspace.region(name, id)`). | The menu reads the row itself (its `data-id` or the table's row data). |
+| `recordEditor:<kind>` | `record-editor.js` | What a record lease edits for the kind: fields, links, choices, rules and saves. See [Record types](#record-types-1187). | No editable field. The contacts module provides `recordEditor:contact` itself when the application gives none. |
+| `workspaceLayout` | `responsive-workspace.js` | `kind => ({anchor, blocks: [[name, selector], …]})`, or `undefined` for the built-in sections. See [Application workspace sections](#application-workspace-sections). | The kind's built-in sections, if any. |
+| `departureCalendar` | `vendor/reservation-dropdown.js` | `{mountDeparture(host, options)}`: a departure calendar beside a date dropdown. | No calendar. |
+| `mobileTable` | `vendor/table-core.js`, `vendor/table-chrome.js` | `{isMobileTable(dt), mount(dt), setLoading?(table, loading), syncSelection?(dt)}`: a table shown as a mobile list. `setLoading` returns `true` when it showed the loading state itself. | The table stays a table, with its own loader. |
+| `tableDecorator` | `vendor/table-core.js`, `vendor/table-chrome.js` | `{mount(dt), setLoading?(table, loading)}`: called after the table chrome. `setLoading` returns `true` when it showed the loading state itself. | The table's own loader. |
+| `recordPanels` | `vendor/table-core.js` | `{copyId(button, status), bindActionMenu(button, menu)}`: a row ID's copy button and the bulk-action menu. | The clipboard copy of a row ID and the plain bulk-action menu. |
+| `contactsPage` | `contacts` module: `contacts-page.js` | The contacts list: `{noun, key, prefs, statusField, statuses, flags, export, list(input, signal), counts(signal), columns(helpers), reach(row), facts(row), canCreate()}`. | `contact-host.js` provides the module's own list (ID, name, phone, e-mail, city, creation date). |
+| `calendarPalette` | `personal-pages` module: `personal-pages.js` | `row => ({backgroundColor})`: the colour of an edition on the personal calendar (`row.statusCategory` is set). | Red when cancelled, green when ended, else the row's `color` or teal. |
+| `personalPages` | `personal-pages` module: `personal-host.js` | `{route(), styles}`: `route()` returns `{page, …}` to show the current route as a personal page, or `null`; `styles` is `{[page]: [stylesheet, …]}`. | Only « Mon profil » and « Mon calendrier ». |
+| `usersDirectory` | `users` module: `user-host.js` | `{page, list, skip, create, submit, hint, data()}`: a directory of some users on the application's own route. See [Entry file](#entry-file), step 4. | The users page shows every user. |
+| `mediaCropPreview` | `media` module: `media-crop.js` | `(stage, {record, variant, html, onReady, onError}) => viewer`: the public card around a photo being cropped. The viewer has `update(record)`, `setContent(visible)`, `setDevice(device)`, `geometry()` and `destroy()`. | The plain photo. |
+| `dashboardData` | `dashboards` module: `dashboards.js` | `{context(page, options), block(page, block, filters, options), save(page, patch, version, options)}`, each returning a promise of the server's answer. | The module's `dashboard-transport.js` (`CrmNextDashboardData`). |
+| `dashboardRenderers` | `dashboards` module: `dashboards.js` | `{[kind]: {html(payload, helpers), bind?(content, {id, payload})}}`: block kinds the application draws. `helpers` are `{id, title, esc, t, number, date, empty}`; `bind` may return a cleanup, called before the next paint and when the page closes. | A block of an unknown kind shows the empty state. |
 
 ## Application contract (#1094)
 
@@ -396,6 +417,9 @@ until a confirmed date replaces them, the day labels and the details popover, in
   sends itself (`fetch(`, `$.ajax(`, `XMLHttpRequest`, `sendBeacon(`) instead of `CrmNextTransport.read()`. Every
   script is checked, listed or not: one that is not listed may send none. `ignore` lists the transport itself and
   third-party libraries. The count may only go down ([Requests](#requests-1187)).
+- **Hooks** (#1297): `build-crm-next.py --check-core` and `tests/jest/crm-next-core.test.js` fail when a core file,
+  or a file of a module in the bundle, reads a hook missing from [Hooks](#hooks-1297), or reads one through a
+  computed name. A new hook goes into that table in the same change.
 - **Dictionaries**: `build-crm-next.py --check` and `tests/jest/crm-next-i18n.test.js` fail when a dictionary is
   not strict JSON for its folder's locale, repeats an entry, changes a placeholder or adds markup, when a core or
   module file's `t()`/`tn()` literal or a static text of the core shell (`shell.html`) has no entry in its part's
@@ -677,7 +701,7 @@ context: [keys]}`, through `renderer.config`) when it boots, so the front-end mo
 dashboards (`overview`, `lead`, `sales`, `marketing`), their blocks and indicators (`LeadAnalyticsStore`,
 `AdSpendStore`), the destination, year, month and quarter filters, the destinations and years lists and the commercial
 indicators' extra access rule are `TriplanCRM\CrmNextApp\Dashboards`. A project adds its own indicators with the five
-`dashboards.*` hooks and draws a block kind of its own with the front-end hook `dashboardRenderers` (#1238);
+`dashboards.*` hooks and draws a block kind of its own with the front-end hook `dashboardRenderers` (#1238, [Hooks](#hooks-1297));
 `dashboards.js` still knows the controls `destinations` and `year` by name (their choices come
 from the context lists of the same names) and links an upcoming row to `edition/?edition_id=`.
 
