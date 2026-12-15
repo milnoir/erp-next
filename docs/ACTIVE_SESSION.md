@@ -17,7 +17,7 @@
 - After this sync, Triplan `develop` moved to `aabe324` (#1314, WhatsApp campaign carousels):
   Triplan-only files and Triplan's notes, not taken, so `sync:check` reports ERP Next behind.
 - The public demo on Hostinger still has the old file until it is rebuilt and republished.
-  Not pushed; the owner decides.
+  Pushed with the owner's OK.
 
 # 2026-12-15 — Sync from Triplan phase 7 (#1187, #1271)
 
