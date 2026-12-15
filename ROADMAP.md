@@ -312,11 +312,6 @@ Triplan-specific (never in ERP Next):
     (`ui.js` missing); a reload fixed it. Probably a preview-only limit on Windows.
   - At phase 7: `QUERY_KEYS`, the duties, the placeholder and the preview server are unchanged.
 - Found while syncing phase 7 (2026-12-15), to raise in Triplan:
-  - the hook reference does not reach projects. The table of who reads and provides each hook is
-    in `assets/crm-next/README.md`, and the dashboard block contract is in
-    `docs/CRM-NEXT-DASHBOARDS.md`. Neither is in the core list or in
-    `tests/crm-next-portable.json`, and `crm-next-core.md` names `dashboardRenderers` without its
-    shape;
   - the generic modules still read earlier names (tasks 88, contacts 43, users 42…), so every
     project carries `legacy-names`; Triplan plans to move them to the neutral names;
   - in the preview, the task center's sample notifications link to tasks 1 to 3, which the task

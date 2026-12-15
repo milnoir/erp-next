@@ -1,3 +1,21 @@
+# 2026-12-15 — Sync from Triplan 28e64ac: hook reference (#1297)
+
+- Synced Triplan `develop` at `28e64ac`, which carries PR #1351: `docs/crm-next-core.md` has
+  « Hooks (#1297) », the 15 hooks the core and the generic modules read, with their values
+  (`dashboardRenderers` included). The point is removed from ROADMAP « Risks and open points »;
+  the kit's `app.js` now points to that section for hooks. Triplan's `assets/crm-next/README.md`
+  stays in the mirror only.
+- The hook check is portable and reads the project's own `docs/crm-next-core.md`. In both
+  assembled starters (every module; core only) the two Jest hook tests,
+  `build-crm-next.py --check-core` and `test_every_hook_the_core_reads_is_in_the_hook_reference`
+  pass. With the table removed in a scratch copy, `--check-core` fails (exit 1).
+- Also brought in: steadier golden captures (#1342, portable) and the shared-context `v2` branch
+  rule (#1347). The kit's `DEVELOPMENT-WORKFLOW.md` (« A version kept on staging ») and
+  `CONTEXT.md` carry that rule in generic words.
+- `check`, `sync:check`, `test:starter` (all modules: 59 suites, 591 tests; core only: 24
+  suites, 271 tests) and `test:demo` pass.
+- Not pushed; the owner decides.
+
 # 2026-12-15 — Sync from Triplan 24f62b0: library folders no longer ignored (#1305)
 
 - Synced Triplan `develop` at `24f62b0`, which carries PR #1346: Triplan's `.gitignore` now

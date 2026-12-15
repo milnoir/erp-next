@@ -33,7 +33,7 @@
   //   host.page('orders', {match: () => window.CrmNextConfig.route?.page === 'orders', list: 'commandes',
   //     opens: query => query.order_id ? 'order' : null,
   //     mount: () => { W.region('orders', 'orders-page').hidden = false; window.CrmNextLayout.prepare('orders', {hasTabs: true}); }});
-  // Optional hooks the core reads when provided (« Extension points » in docs/crm-next-core.md): for example
+  // Optional hooks the core reads when provided (« Hooks (#1297) » in docs/crm-next-core.md lists them all): for example
   // « dashboardRenderers », {[kind]: {html(payload, helpers), and optionally bind(content, {id, payload})}}, for
   // dashboard blocks the project draws itself.
 
