@@ -1,3 +1,30 @@
+# 2026-12-15 — Sync from Triplan phase 7 (#1187, #1271)
+
+- The owner asked for this sync. Synced Triplan `develop` at `87f2f8e`. Phase 7 ended at
+  `49d6101`. After it, #1278 added the server-test queue view and #1285 changed Triplan's lead
+  list only. Phase 7 is done in README and ROADMAP; see
+  [Phase 7](../ROADMAP.md#phase-7-core-separation).
+- `kit/scripts/crm-next.mjs` lost the `stamp` step and its stale-stamp check, because the
+  renderer now computes the bundle version. It removes an old `{assetVersion}` manifest and no
+  longer needs the `LocaleTest.php` exception.
+- The starter's `app.js` uses `CrmNextConfig` and `CrmNextLayout` and shows the record-type
+  contract. The public demo reads `CrmNextConfig`. The docs and the kickoff skill no longer
+  mention stamping. `legacy-names` is catalogued with the core.
+- Derived files reconciled: `DEVELOPMENT-WORKFLOW.md` and `WORKING-TOGETHER.md` describe the
+  server-test queue (`--queue`, `--watch`), the docs-only skip, `--full` and the pinned staging
+  merge. The new
+  `~/.triplan-server-tests/` folder is renamed by the copy rule. `AGENTS.md`, `TECHNICAL.md` and
+  `ACTIVE_SESSION.md` needed no generic change.
+- Checks: `npm run check` (29 tests; 185 links, 45 documents, 14 scripts, 12 modules),
+  `npm run sync:check`, `npm run test:starter` and `npm run test:demo` pass. All modules:
+  59 Jest suites (588 tests), 8 Python files, PHPUnit 74 tests. Core only: 24 suites
+  (268 tests), 2 Python files, PHPUnit 46 tests.
+- Demo: every module page loads with no new console error. Checked a contact record edit, the
+  « Créer un contact » form, a task record, and 375, 768, 1024 and 1440 px in light and dark,
+  French and `?locale=en`, with no overflow and no Triplan name.
+- New open points for Triplan are in ROADMAP « Found while syncing phase 7 ». Not pushed; the
+  owner decides.
+
 # 2026-12-14 — Client coordinator defaults
 
 - The [kickoff](../.agents/skills/erp-next-kickoff/SKILL.md) estimates issue complexity.

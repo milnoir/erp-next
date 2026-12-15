@@ -20,7 +20,7 @@ final class Modules
     }
 
     /**
-     * The « Créer » menu (TriplanNextConfig.creationTypes): the record kinds of the copied modules the user may open.
+     * The « Créer » menu (CrmNextConfig.creationTypes): the record kinds of the copied modules the user may open.
      * Add the project's own kinds here, each with a create form (CrmCreate.register) and a create spec in its kind.
      */
     public static function creationTypes(array $config): array

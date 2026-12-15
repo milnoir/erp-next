@@ -2,8 +2,9 @@
    The project's shell, assets/crm-next/index.html (written by scripts/crm-next.mjs), loads this file after the core
    and the generic modules' entry files, which register their own record kinds and pages (tasks, users, profile and
    calendar, dashboards, agenda, contacts, menus). A kind or page registered here with the same name replaces the
-   module's. Register the project's own here, then start. After any change in this folder, run
-   « node scripts/crm-next.mjs stamp » so browsers load the new version. */
+   module's. Register the project's own here, then start. Use the core's neutral names (CrmNextConfig, CrmNextLayout,
+   … : « Neutral names » in docs/crm-next-core.md), never the earlier Triplan* or Prototype* ones. Browsers load a
+   changed file without any step here: the renderer computes the bundle version from the deployed files. */
 (() => {
   'use strict';
   const host = window.CrmNextHost;
@@ -11,13 +12,27 @@
 
   // The project's record kinds: host.kind(name, spec), exactly one with « default: true » once the project has its
   // own records. Example:
-  //   host.kind('order', {default: true, icon: 'file-invoice', label: 'commande', shape: 'workspace',
+  //   host.kind('order', {default: true, icon: 'file-invoice', label: 'commande', shape: 'orderWorkspace',
   //     ensure: () => W.script('orders.js'), load: id => window.ProjectOrders.get(Number(id)),
   //     render: order => window.ProjectOrders.render(order)});
+  // What the core draws or runs for each kind comes from three registries (« Record types » in
+  // docs/crm-next-core.md; Triplan's own are in its record-types.js). Example for the same kind:
+  //   const {t} = window.CrmNextI18n, skeleton = window.CrmNextSkeleton;
+  //   // Its loading skeleton, named by the kind's « shape » (without one: the core's neutral « workspace »).
+  //   skeleton.shapes.orderWorkspace = () => skeleton.workspace([[t('Client'), 'form'], [t('Lignes'), 'summary']]);
+  //   // The fields its record lease edits (without this hook: none) and the data API method that saves them.
+  //   window.CrmNextHooks.provide('recordEditor:order', {fields: ['client', 'status', 'note'], save: 'update'});
+  //   // Its « Créer » form (without one, the kind does not open). Give « load » and « create »: without them the
+  //   // core sends Triplan's creation request (triplan_next_creation), which the project's server does not answer.
+  //   window.CrmCreate.register('order', {title: t('Créer une commande'), defaults: () => ({title: ''}),
+  //     load: async () => ({}), create: (payload, requestKey) => window.ProjectOrders.create(payload, requestKey)});
   // The project's pages, in priority order (the core registers « home »). Example:
-  //   host.page('orders', {match: () => window.TriplanNextConfig.route?.page === 'orders', list: 'commandes',
+  //   host.page('orders', {match: () => window.CrmNextConfig.route?.page === 'orders', list: 'commandes',
   //     opens: query => query.order_id ? 'order' : null,
-  //     mount: () => { W.region('orders', 'orders-page').hidden = false; window.PrototypeLayout.prepare('orders', {hasTabs: true}); }});
+  //     mount: () => { W.region('orders', 'orders-page').hidden = false; window.CrmNextLayout.prepare('orders', {hasTabs: true}); }});
+  // Optional hooks the core reads when provided (« Extension points » in docs/crm-next-core.md): for example
+  // « dashboardRenderers », {[kind]: {html(payload, helpers), and optionally bind(content, {id, payload})}}, for
+  // dashboard blocks the project draws itself.
 
   // The project's part of the shared workspace (header tools, extra actions, unsaved work…).
   W.extend({});

@@ -167,7 +167,7 @@ blocker. Never simulate an independent test by having the worker certify itself.
 Only proceed on `integrate`. Inspect the actual changes and evidence. Check for new live
 blockers. Follow [the deployment rules](DEVELOPMENT-WORKFLOW.md) and the owner's existing
 permissions. Serialize integration, server checks and staging. Preserve the tested commits
-in merge history. Rebuild generated files as needed with `node scripts/crm-next.mjs stamp`.
+in merge history. Check the CRM Next copies with `node scripts/crm-next.mjs check`.
 For changed heads, new integration fixes or new evidence, run `retest "<reason>"` and
 obtain a fresh pass before proceeding. Test each final PR head on the server. A test
 report grants no push, merge, staging or production permissions.

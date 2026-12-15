@@ -9,7 +9,7 @@ const site = fileURLToPath(new URL('../../.starter/live/site/', import.meta.url)
 const read = path => readFileSync(join(site, path), 'utf8');
 const html = read('index.html');
 const bundle = html.match(/<base href="\/(crm-[0-9a-f]+)\/">/)[1];
-const config = JSON.parse(html.match(/window\.TriplanNextConfig=(.+?);try\{/)[1]);
+const config = JSON.parse(html.match(/window\.CrmNextConfig=window\.TriplanNextConfig=(.+?);try\{/)[1]);
 for (const [lang, file] of [['fr', 'index.html'], ['en', 'en.html']]) {
   const page = read(file);
   assert.ok(page.includes('<html lang="' + lang + '">'));

@@ -38,8 +38,9 @@ the owner as part of kickoff approval. This example illustrates the format.
   other weights, heading rules, imagery and exclusions in the approved `guidance` list.
 - Set `PROJECT_NAME` to the agreed workspace name. Use `--brand <approved/brand.json>`
   on `scripts/apply-kit.mjs` at kickoff. Only selected assets, CSS and the approved
-  [identity guide](../kit/docs/VISUAL-IDENTITY.md) enter the project. The bundle is stamped
-  during assembly. Omitting the flag keeps the neutral starter for tests and the demo.
+  [identity guide](../kit/docs/VISUAL-IDENTITY.md) enter the project. The renderer versions
+  the bundle from its files, so no build step follows. Omitting the flag keeps the neutral
+  starter for tests and the demo.
 - Inspect the generated workspace in both themes and supported languages. Check the name,
   logo, font loading, buttons, focus, contrast and collapsed menu at all project widths.
   Sign-in, a public site, emails and PDFs can use different templates. Plan and verify each

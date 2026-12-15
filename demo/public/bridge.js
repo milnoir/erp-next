@@ -1,6 +1,6 @@
 // Runs before the deferred CRM scripts capture fetch. No form or record is sent to the host.
 (() => {
-  const config = window.TriplanNextConfig;
+  const config = window.CrmNextConfig;
   const titles = /*PAGE_TITLES*/{};
   const route = location.pathname.match(/^\/CRM\/([a-z0-9-]+)\/?$/)?.[1];
   const query = Object.fromEntries(new URLSearchParams(location.search));

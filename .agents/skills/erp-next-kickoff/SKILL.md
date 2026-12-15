@@ -205,8 +205,8 @@ work ready for later. Every later push follows the project's normal rules.
      (`Navigation::tree()`, keeping the keys the core fixes), currency and languages (`Shell`).
    - Check the generated CRM preview against the [identity checklist](../../../docs/BRANDING.md)
      at 375, 768, 1024 and 1440 px in light and dark modes. Check supported languages.
-     Run `node scripts/crm-next.mjs stamp` after any client asset edits, then verify with
-     `node scripts/crm-next.mjs check`. Record missing checks and remaining surfaces on the board.
+     After any client asset edits, verify the copies with `node scripts/crm-next.mjs check`.
+     Record missing checks and remaining surfaces on the board.
    - The project's record kinds and pages go in `assets/crm-next/app.js`, its dashboards and
      indicators in `includes/App/Modules.php` (the starter's example dashboard has none): write
      them as issues from the specifications, not at kickoff.

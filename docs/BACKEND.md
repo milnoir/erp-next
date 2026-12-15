@@ -70,7 +70,9 @@ The CRM page is CRM Next's application contract (Triplan #1094, « Application c
   (`CrmNextWorkspace.extend`), then calls `host.start()`. The generic modules register their own
   kinds and pages from their entry files. The project's other front-end files go beside them in
   `assets/crm-next/`, never in a copied file.
-- After any change in that folder, `node scripts/crm-next.mjs stamp` updates the bundle version.
+- No build step versions that folder: since Triplan #1271 the renderer computes the bundle version
+  from the deployed files (`CrmNext::assetVersion()`, cached until a file is added, removed or
+  rewritten), so browsers load changed files after the next deployment.
 
 `python scripts/preview-crm-next.py --port 5182` serves the CRM locally with synthetic data and no
 WordPress. `scripts/crm_next_application.py` (the project's file) gives it the project's name,

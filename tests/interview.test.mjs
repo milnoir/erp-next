@@ -56,7 +56,7 @@ test('personal shortcuts work from another directory and preserve unrelated skil
 const light = { accent: '#205746', 'accent-hover': '#153E32', 'on-accent': '#FFFFFF' };
 const dark = { accent: '#94D6B9', 'accent-hover': '#ACE6CB', 'on-accent': '#102E26' };
 
-test('kickoff applies an approved identity before stamping and leaves private files behind', t => {
+test('kickoff applies an approved identity and leaves private files behind', t => {
   const { home, run, interview } = sandbox(t);
   const { manifest } = interview('atelier-erp');
   const folder = dirname(manifest);

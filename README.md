@@ -160,13 +160,16 @@ runs the check every time; run the sync yourself after an important change in Tr
 | 4 | Split the PHP services behind the core and modules | Triplan `develop` | Done (#1048) |
 | 5 | WordPress plugin starter assembled from the synced core | ERP Next | Done (2026-12-08) |
 | 6 | New generic modules: calendar and contacts | Triplan, then ERP Next | Done (2026-12-08) |
+| 7 | Separate the core from Triplan's code; server-computed bundle version | Triplan, then ERP Next | Done (2026-12-15) |
 
 Phase 5 used three Triplan issues, synced at Triplan `e13a528`: #1094 (shell, application entry
 and record lifecycle in the core), #1095 (dashboards backend) and #1096 (portable preview and
 tests). The starter has been checked locally, not yet in a real WordPress: each project installs
 it on its own staging site. Phase 6 added the calendar (Triplan #1116) and contacts (#1117)
-modules, synced at Triplan `1ab9f10`; the starter wires both. Decisions, risks and open points
-are in [ROADMAP.md](ROADMAP.md).
+modules, synced at Triplan `1ab9f10`; the starter wires both. Phase 7 (Triplan #1187 and #1271,
+synced at `87f2f8e`) gave the core neutral `CrmNext*` names, one transport and a record-type
+contract, and the renderer now computes the bundle version: the starter has no stamp step.
+Decisions, risks and open points are in [ROADMAP.md](ROADMAP.md).
 
 ## Repository layout
 

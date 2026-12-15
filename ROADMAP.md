@@ -44,8 +44,8 @@ change.
   - the main file, `includes/autoloader.php` and the project's registrations in `includes/App/`
     (brand, languages, roles, access map, menu sections, the modules' hooks, the `/CRM/` route);
   - `kit/scripts/crm-next.mjs`, which copies the core and the chosen modules (front end and PHP)
-    byte for byte from the mirror, with the Jest suites for those files, stamps the bundle
-    version and writes the project's `crm-next.lock.json`;
+    byte for byte from the mirror, with the Jest suites for those files, and writes the project's
+    `crm-next.lock.json` (it also stamped the bundle version until phase 7);
   - a PHPUnit test of the starter with WordPress stubs, Composer and npm files with their
     lockfiles, an `.htaccess` allow-list and the deployment list;
   - after the sync of Triplan `e13a528` (#1094, #1095, #1096): the project's shell composed from
@@ -59,6 +59,9 @@ change.
   The interim front end (`index.html`, `src/`, `modules/` and their documents) was removed; it is
   still in Git history up to `4704bbc`, and Aventura copied it from `ef38967`. The starter has not
   been installed in a real WordPress from ERP Next: each project checks it on its own staging site.
+- Phase 7 is done (2026-12-15): Triplan finished separating the CRM Next core from its own code
+  (#1187) and computes the bundle version on the server (#1271); synced at Triplan `87f2f8e`
+  ([Phase 7](#phase-7-core-separation)).
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -74,6 +77,7 @@ change.
 | 4 | Split the PHP services behind the core and generic modules | triplan-crm `develop` | 2 (boundary) | Done (#1048) |
 | 5 | Assemble the ERP Next plugin starter from the synced core | erp-next | 2, 3, 4 | Done 2026-12-08 |
 | 6 | New generic modules: calendar and contacts | triplan-crm, then erp-next | 2 | Done 2026-12-08 |
+| 7 | Separate the core from Triplan's code: neutral names, one transport, record types, styles; server-computed bundle version | triplan-crm `develop`, then erp-next | 2, 5, 6 | Done 2026-12-15 (#1187, #1271) |
 
 All Triplan-side work is v2 work: it stays on `develop` (staging) like the rest of CRM Next and
 follows Triplan's rules (issues, PRs, server tests, staging verification).
@@ -198,6 +202,46 @@ contacts' record permission, history and presence, every CRM role admitted to re
 phone country codes, the « Créer » menu (contact and task) and the `contact_id` route key. The
 optional `workspaceLayout` hook lets a project's record kinds reuse the core's section controls.
 
+### Phase 7: core separation
+
+Done on 2026-12-15. Triplan's #1187 finished separating the CRM Next core from Triplan's code, on
+`develop` and staging, and #1271 moved the bundle version to the server. Both were synced into
+ERP Next at `87f2f8e` (phase 7 ends at `49d6101`; the next two merges are Triplan's
+server-test queue view and lead list):
+
+- **Neutral names.** Core globals are named `CrmNext*` (`CrmNextConfig`, `CrmNextLayout`,
+  `CrmNextSkeleton`…), and the page sets the configuration under both names. The earlier
+  `Triplan*` and `Prototype*` names live only in the module `legacy-names`. Every generic module
+  still lists it in its `uses`, so every project copies it until they move to the neutral names.
+  `build-crm-next.py --check-core` refuses an earlier name in the core.
+- **Requests.** Every core and module script talks to the server through
+  `CrmNextTransport.read()`; the check refuses a direct `fetch`, `$.ajax`, `XMLHttpRequest` or
+  `sendBeacon`.
+- **Record types.** Three registries describe what the core draws or runs for a kind: the
+  loading skeleton (`CrmNextSkeleton.shapes`), the fields a record lease edits (hook
+  `recordEditor:<kind>`) and the « Créer » form (`CrmCreate.register(kind, form)`). Triplan's own
+  are in its `record-types.js`, which is not copied.
+- **Tables.** Columns give their filter choices (`filterConfig.options`); the table copy lost the
+  lead helpers. New optional hooks: `mobileTable`, `tableDecorator`, `recordPanels`,
+  `departureCalendar` and, for dashboards, `dashboardRenderers`.
+- **Styles.** Rules for Triplan-only markup moved from `styles.css` to `triplan.css`, whose place a
+  project's `app.css` takes.
+- **Tests.** The host and i18n Jest suites and the dashboards module's PHPUnit test are portable;
+  a PHPUnit test needs only the modules whose classes it names.
+- **Bundle version (#1271).** The renderer hashes the bundle's files on the server and caches the
+  result; `bundle-manifest.json` no longer carries it.
+
+In ERP Next:
+
+- `kit/scripts/crm-next.mjs` no longer has the `stamp` command, the stale-stamp check or the
+  lock's `assetVersion`. It removes the `{assetVersion}` manifest that earlier versions wrote, and
+  it no longer needs its `LocaleTest.php` exception.
+- The starter's `app.js` uses the neutral names and shows the record-type contract. The public
+  demo reads `CrmNextConfig`. The docs and the kickoff skill no longer mention a stamp step.
+- `modules.json` lists `legacy-names` with the core.
+- The copy rule for `scripts/server-test.sh` also renames its new queue folder.
+- The workflow documents describe the server-test queue and the pinned staging merge.
+
 ## Module catalog (candidates)
 
 From the 2026-12-04 map of `assets/crm-next` (about 130 files):
@@ -226,33 +270,39 @@ Triplan-specific (never in ERP Next):
 
 ## Risks and open points
 
-- `vendor/table-core.js` (8,400 lines) is Triplan's classic table engine with lead endpoints
-  built in.
+- `vendor/table-core.js` (7,650 lines) is Triplan's classic table engine. Phase 7 removed its
+  lead pipeline and payment helpers, named option sources and lead trash. 116 Triplan words
+  remain: per-type preference keys, the related-lead table state, lead date helpers and the leads
+  workspace markup.
 - The build's string-replacement patches are brittle.
 - The bundle weighs 7.3 MB, including a 1.8 MB export library.
 - TinyMCE 4 is LGPL and end of life.
 - Colour tones are named after lead statuses (`confirmed`, `past_trip`).
-- `develop` is busy: `bundle-manifest.json` conflicts on most merges, and other sessions are
-  working on CRM Next (for example task editing). Coordinate before large refactors.
+- `develop` is busy, and other sessions are working on CRM Next (for example task editing).
+  Coordinate before large refactors. Since #1271 the bundle version no longer conflicts;
+  `bundle-manifest.json` still lists the runtime files.
 - There is no generic CRM design contract yet: Triplan's `docs/DESIGN-CRM.md` mixes the CRM Next
   foundation with Triplan's records and brand. The kit says a generic version is still to come;
   the owner decides whether Triplan splits it (like `crm-next-core.md`) or ERP Next derives one.
 - Triplan's `.gitignore` ignores `vendor/`, which also hides new files under
   `assets/crm-next/vendor/`; the kit adds an exception. Triplan may want the same exception.
-- Found while finishing phase 5 (2026-12-08), to raise in Triplan:
-  - the core still writes Triplan's teal and navy in places instead of tokens: the dashboard chart
-    palette (`dashboard-charts.js`, which the starter cannot change), and in `styles.css` the
-    account avatar, checked toggles and a dragged tab (the starter's `app.css` covers these);
-  - `tests/crm-next-portable.json` names the modules each Jest and Python suite needs, but not
-    each PHPUnit test: `crm-next.mjs` infers them from the classes a test uses, plus one known
-    case (`LocaleTest.php` needs the tasks module's English labels);
-  - the composed shell follows Triplan's own `index.html` for the module lines; a list of each
-    module's shell lines in the core manifest would remove that dependency;
-  - page headings (`config.route.title`) and the preview's default menu groups are not translated
-    in English;
-  - the module fixtures (tasks, users, calendar, dashboards) are Triplan's synthetic data and
-    mention leads and trip editions; the starter replaces only the dashboards'.
-- Found while syncing phase 6 (2026-12-08), to raise in Triplan:
+- Found while finishing phase 5 (2026-12-08), to raise in Triplan. Rechecked at phase 7
+  (`87f2f8e`):
+  - still open: the core still writes Triplan's teal and navy in places instead of tokens. These
+    are the dashboard chart palette (`dashboard-charts.js`, which the starter cannot change), and
+    in `styles.css` the account avatar, checked toggles and a dragged tab (the starter's `app.css`
+    covers these);
+  - **resolved by phase 7** (#1187 part 4): `tests/crm-next-portable.json` now states the
+    PHPUnit rule: a test needs the modules whose classes it names. `LocaleTest.php` uses core
+    entries only, so `crm-next.mjs` dropped its exception and the core-only starter runs it;
+  - still open: the composed shell follows Triplan's own `index.html` for the module lines; a
+    list of each module's shell lines in the core manifest would remove that dependency;
+  - still open: page headings (`config.route.title`) and the preview's default menu groups are
+    not translated in English (« Tâches » in the English demo);
+  - still open: the module fixtures (tasks, users, calendar, dashboards) are Triplan's synthetic
+    data and mention leads and trip editions; the starter replaces only the dashboards'.
+- Found while syncing phase 6 (2026-12-08), to raise in Triplan. None was resolved by phase 7
+  (rechecked at `87f2f8e`):
   - the renderer's default route keys (`CrmNext::QUERY_KEYS`) lack `contact_id`, which the
     contacts page reads to open a contact; the contacts module's duties in `crm-next-core.md` do
     not say so. The starter adds it through `renderer.query_keys`;
@@ -265,6 +315,24 @@ Triplan-specific (never in ERP Next):
   - the preview (`ThreadingHTTPServer`, default listen backlog of 5) refused a few of the shell's
     script requests on one page load in the demo, which then showed « Contacts indisponibles »
     (`ui.js` missing); a reload fixed it. Probably a preview-only limit on Windows.
+  - At phase 7: `QUERY_KEYS`, the duties, the placeholder and the preview server are unchanged,
+    and `contact-channels.js` did not change (the ✓ click was not retested).
+- Found while syncing phase 7 (2026-12-15), to raise in Triplan:
+  - the creation dialog's default request is `triplan_next_creation`, which Triplan's
+    `CreationService` answers. Nothing in `includes/CrmNext/` answers it. A project's form must
+    give its own `load` and `create`, or the core sends a request the project's server does not
+    answer. The `lookup` and `request()` helpers use the same action. The starter's `app.js` says
+    so;
+  - the hook reference does not reach projects. The table of who reads and provides each hook is
+    in `assets/crm-next/README.md`, and the dashboard block contract is in
+    `docs/CRM-NEXT-DASHBOARDS.md`. Neither is in the core list or in
+    `tests/crm-next-portable.json`, and `crm-next-core.md` names `dashboardRenderers` without its
+    shape;
+  - the generic modules still read earlier names (tasks 88, contacts 43, users 42…), so every
+    project carries `legacy-names`; Triplan plans to move them to the neutral names;
+  - in the preview, the task center's sample notifications link to tasks 1 to 3, which the task
+    fixture does not have: opening one shows « Tâche introuvable » and logs a 404. The fixture did
+    not change in phase 7.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;
