@@ -195,7 +195,9 @@
             continue;
           }
           if(row.type==='check_materiel'){for(const item of entry.packet.preparation?.materiel||[])if(item.id===String(payload.materiel_id)){item.fait=!!payload.value;item.fait_at=payload.value?row.recorded_at:null;}continue;}
-          if(row.type==='etat'){for(const person of entry.packet.participants||[])if(Number(person.lead_id)===Number(payload.lead_id))person.etat=String(payload.value||'');continue;}
+          if(row.type==='etat'){for(const person of entry.packet.participants||[])if(Number(person.lead_id)===Number(payload.lead_id)){
+            // The mark's time, as the server keeps it (#1338): the same mark keeps its first time.
+            const value=String(payload.value||'');person.etat_depuis=!value?null:person.etat===value&&person.etat_depuis?person.etat_depuis:(payload.depuis||row.recorded_at||null);person.etat=value;}continue;}
           // The departure place is the field's own change: the office-change baseline moves with it.
           if(row.type==='ville_depart'){for(const person of [...(entry.packet.participants||[]),...(entry.seen?.participants||[])])if(Number(person.lead_id)===Number(payload.lead_id))person.ville_depart=String(payload.value||'');continue;}
           if(row.type==='annulation'){

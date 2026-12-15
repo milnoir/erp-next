@@ -1,4 +1,5 @@
 """Exercise only the loopback preview's synthetic in-memory editing contracts."""
+import base64
 from datetime import date, timedelta
 import importlib.util
 import io
@@ -958,6 +959,52 @@ class PreviewTest(unittest.TestCase):
         save({'keys': {}, 'keys_clear': {'PAYZONE_API_SECRET': '1'}})
         self.assertFalse(self.edition_request('triplan_test_payzone_connection')['connected'])
 
+    def test_triplan_options_read_saves_the_message_and_posts_the_classic_forms(self):
+        # « Options Triplan » (#663): the read, the classic WhatsApp message save, and the four classic forms posted with the
+        # read's hidden fields, each answered like its admin-post handler (a redirect with its flag, or nothing saved).
+        data = self.edition_request('triplan_next_triplan_options', operation='read')
+        self.assertEqual((data['payment']['singleSupplement'], data['payment']['avance'], data['payment']['avanceInternational']), ('350', '500', ''))
+        self.assertEqual(data['payment']['bank']['iban'], 'MA00000111222333444555666777')
+        self.assertEqual([part['fields']['action'] for part in (data['payment'], data['variables'], data['terms'], data['legal'])],
+                         ['triplan_save_booking_advance_options', 'triplan_save_site_variables', 'triplan_save_booking_terms', 'triplan_save_legal_notice'])
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_triplan_options', operation='save')
+        self.assertEqual(self.edition_request('triplan_wa_group_message', message='  Salut {lead_first_name} : {group_link}  ')['message'], 'Salut {lead_first_name} : {group_link}')
+        for message in ('Sans lien', 'Salut {inconnu} {group_link}'):
+            with self.subTest(message=message), self.assertRaises(self.preview.PreviewError) as refused:
+                self.edition_request('triplan_wa_group_message', message=message)
+            self.assertEqual(refused.exception.status, 422)
+        sent = []
+        self.handler.send_response = lambda status: sent.append(('status', status))
+        self.handler.send_header = lambda name, value: sent.append((name, value))
+        self.handler.end_headers = lambda: None
+        self.handler.wfile = io.BytesIO()
+
+        def post(part, **values):
+            sent.clear()
+            self.handler.dispatch_api({**data[part]['fields'], **values})
+            return dict(sent)
+
+        bank = {'bank_transfer[' + key + ']': value for key, value in data['payment']['bank'].items()}
+        answer = post('payment', **{'payment_methods[1]': 'transfer', 'bank_transfer_mode': 'manual_followup', 'group_trip_single_supplement': '0', 'avance': '600',
+                                    'avance_international': '250', **bank, 'bank_transfer[iban]': ''})
+        self.assertEqual((answer['status'], answer['Location']), (302, '/CRM/triplan-options?booking_advance_saved=1'))
+        payment = self.edition_request('triplan_next_triplan_options', operation='read')['payment']
+        self.assertEqual((payment['methods'], payment['transferMode'], payment['singleSupplement'], payment['avance'], payment['avanceInternational']),
+                         (['transfer'], 'manual_followup', '0', '600', '250'))
+        self.assertEqual(payment['bank']['iban'], 'MA00000111222333444555666777')
+        self.assertEqual(post('payment', avance='')['Location'], '/CRM/triplan-options?booking_advance_error=invalid')
+        self.assertEqual(post('payment', avance='700', group_trip_single_supplement='-5')['status'], 500)
+        self.assertEqual(post('payment', avance='700', _wpnonce='expiré')['status'], 403)
+        self.assertEqual(self.edition_request('triplan_next_triplan_options', operation='read')['payment']['avance'], '600')
+        self.assertEqual(post('variables', **{'vars[company_name]': ' Triplan SA '})['Location'], '/CRM/triplan-options?site_variables_saved=1')
+        self.assertEqual(post('terms', triplan_booking_terms_cgv='<p>CGV</p>')['Location'], '/CRM/triplan-options?booking_terms_saved=1')
+        self.assertEqual(post('legal', triplan_legal_notice='<p>Mentions</p>')['Location'], '/CRM/triplan-options?legal_notice_saved=1')
+        after = self.edition_request('triplan_next_triplan_options', operation='read')
+        fields = {field['key']: field['value'] for group in after['variables']['groups'] for field in group['fields']}
+        self.assertEqual((fields['company_name'], fields['company_email']), ('Triplan SA', 'contact@example.test'))
+        self.assertEqual((after['terms']['content'], after['legal']['content']), ('<p>CGV</p>', '<p>Mentions</p>'))
+
     def test_whatsapp_journal_filters_sorts_and_keeps_an_excel_filter(self):
         # « WhatsApp » (#658 part 1): the classic journal endpoint, its column filters and the Excel filter; nothing is sent.
         result = self.edition_request('whatsapp_logs_datatable', start='0', length='20')
@@ -1152,6 +1199,88 @@ class PreviewTest(unittest.TestCase):
         self.handler.command = 'GET'
         with self.assertRaises(self.preview.PreviewError):
             call(mode='review', tab_id=mine, target='3004', source='3005')
+
+    def test_explicit_sources_merge_in_batches_then_restore_from_the_history(self):
+        """« Sources explicites » (#635): list, preview, apply by cursor, history and its details, restore."""
+        call = lambda **values: self.edition_request('data_recovery_explicit_sources', **values)
+        catalog = call(mode='list')
+        self.assertEqual((catalog['total'], catalog['missing']), (50, 4))
+        groups = {group['value']: group for group in catalog['groups']}
+        self.assertEqual(groups['Facebook']['count'], 14)
+        with self.assertRaises(self.preview.PreviewError):
+            call(mode='preview', sources=json.dumps([groups['facebook']['id']]), target='<b>Facebook</b>')
+        plan = call(mode='preview', sources=json.dumps([groups['facebook']['id'], groups['FB']['id']]), target='Facebook')
+        self.assertEqual((plan['affected'], plan['destination_count'], plan['after_count']), (9, 14, 23))
+        with self.assertRaises(self.preview.PreviewError):
+            call(mode='apply', plan=plan['plan'], signature=plan['signature'], cursor='0')
+        self.handler.command = 'GET'
+        with self.assertRaises(self.preview.PreviewError) as refused:
+            call(mode='apply', plan=plan['plan'], signature=plan['signature'], cursor='0', confirmed='1')
+        self.assertEqual(refused.exception.status, 405)
+        self.handler.command = 'POST'
+        cursor, complete, updated = 0, False, 0
+        while not complete:
+            result = call(mode='apply', plan=plan['plan'], signature=plan['signature'], cursor=str(cursor), confirmed='1')
+            self.assertGreater(result['cursor'], cursor)
+            cursor, complete, updated = result['cursor'], result['complete'], updated + result['updated']
+        self.assertEqual(updated, 9)
+        self.assertEqual({group['value']: group['count'] for group in call(mode='list')['groups']}['Facebook'], 23)
+        history = call(mode='history', page='1')
+        self.assertEqual((history['total'], history['pages'], len(history['items'])), (24, 2, 20))
+        latest = history['items'][0]
+        self.assertEqual((latest['target'], latest['affected'], latest['restored']), ('Facebook', 9, 0))
+        self.assertEqual(call(mode='history', status='restored')['items'][0]['id'], 'test-batch-01')
+        self.assertEqual(call(mode='history', status='partial')['items'][0]['id'], 'test-batch-02')
+        self.assertEqual(call(mode='history_details', batch='test-batch-00', page='2')['items'][0]['lead_id'], 8150)
+        review = call(mode='restore_preview', batch=latest['id'])
+        self.assertEqual((review['affected'], review['restored']), (9, 0))
+        cursor, complete = 0, False
+        while not complete:
+            result = call(mode='restore', plan=review['plan'], signature=review['signature'], cursor=str(cursor), confirmed='1')
+            cursor, complete = result['cursor'], result['complete']
+        self.assertEqual({group['value']: group['count'] for group in call(mode='list')['groups']}['Facebook'], 14)
+        self.assertEqual(call(mode='history', page='1')['items'][0]['restored'], 9)
+
+    def test_data_recovery_tools_answer_with_the_classic_shapes(self):
+        """« Migrations & corrections techniques » (#668): evaluations, accommodation, phones and contacts."""
+        workbook = [{'name': 'evaluations.xlsx', 'size': 2048}]
+        self.assertIn(('data_recovery_evaluation_migration', None), self.preview.UPLOADS)
+        inspect = self.edition_request('data_recovery_evaluation_destinations', mode='inspect', __files=workbook)
+        self.assertEqual(inspect['sheets'][0]['suggested_column'], 1)
+        names = self.edition_request('data_recovery_evaluation_destinations', mode='analyse', sheet='0', column='1', __files=workbook)
+        self.assertTrue(base64.b64decode(names['xlsx']).startswith(b'PK'))
+        self.assertEqual(names['summary']['unresolved_names'], 3)
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('data_recovery_evaluation_editions', mode='inspect', __files=[{'name': 'notes.csv', 'size': 12}])
+        editions = self.edition_request('data_recovery_evaluation_editions', mode='analyse', column='2', __files=workbook)
+        self.assertEqual([row['state'] for row in editions['mappings']], ['matched', 'missing', 'invalid_date'])
+        verified = self.edition_request('data_recovery_evaluation_migration', stage='editions', mode='correct', __files=workbook,
+                                        changes=json.dumps([{'kind': 'edition_date', 'id': 'm2', 'value': '2026-04-03'}]))
+        self.assertEqual((verified['mappings'][1]['state'], verified['summary']['missing']), ('matched', 0))
+        migration = lambda **values: self.edition_request('data_recovery_evaluation_migration', **values)
+        guides = migration(stage='guides', mode='analyse', column='3', __files=workbook)
+        self.assertFalse(guides['ready'])
+        corrected = migration(stage='guides', mode='correct', changes=json.dumps([{'kind': 'guide_name', 'id': 'g2', 'value': 'Test Salma; Test Yassine'}]), __files=workbook)
+        self.assertTrue(corrected['ready'])
+        final = migration(stage='import', mode='analyse', allow_unlinked_editions='1', __files=workbook)
+        cursor, complete, created = 0, False, 0
+        while not complete:
+            result = migration(stage='import', mode='apply', confirmed='1', plan=final['plan'], signature=final['signature'], cursor=str(cursor))
+            cursor, complete, created = result['cursor'], result['complete'], created + len(result['results'])
+        self.assertEqual(created, final['summary']['to_create'])
+        accommodation = lambda mode, **values: self.edition_request('data_recovery_edition_accommodation', mode=mode, input=json.dumps(values))
+        self.assertEqual(len(accommodation('catalog', destination=5101)['providers']), 2)
+        dry = accommodation('dry', destination=5101, provider=8301, status='Traité', capacity='', cost='', perPerson=True)
+        ready = [row['id'] for row in dry['rows'] if row['state'] == 'ready']
+        first = accommodation('apply', plan=dry['plan'], signature=dry['signature'], selected=ready, cursor=0, confirmed=True)
+        self.assertEqual((first['cursor'], first['complete'], first['rows'][0]['state']), (10, False, 'updated'))
+        phones = self.edition_request('data_recovery_lead_phones_dry', cursor='0', until='0', format='xlsx')
+        self.assertFalse(phones['done'])
+        self.assertTrue(self.edition_request('data_recovery_lead_phones_dry', cursor='1', until='7600', format='xlsx')['done'])
+        self.assertIn('xlsx', self.edition_request('data_recovery_lead_phones_export', rows=json.dumps(phones['rows'])))
+        self.assertEqual(self.edition_request('data_recovery_lead_phones_apply', __files=workbook)['summary']['updated'], 2)
+        report = self.edition_request('data_recovery_contacts_dry')
+        self.assertEqual(self.edition_request('data_recovery_contacts_apply', csv=report['csv'])['summary']['updated'], 3)
 
     def test_contact_duplicates_merge_and_unlink_under_both_contact_leases(self):
         tables = self.edition_request('get_single_contact_tables', contact_id='2001')

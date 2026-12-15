@@ -77,7 +77,8 @@
     ],
     "queue-monitor": [
       ["in this checkout of the Triplan repository", "in this checkout of the {{PROJECT_NAME}} repository"],
-      ["~/Documents/Triplan_workspace/Triplan-CRM/Triplan-CRM", "~/Documents/{{PLUGIN_DIR}}"]
+      ["~/Documents/Triplan_workspace/Triplan-CRM/Triplan-CRM", "~/Documents/{{PLUGIN_DIR}}"],
+      ["https://github.com/milnoir/triplan-crm", "https://github.com/{{GITHUB_REPO}}"]
     ],
     "ui-rules": [
       ["triplan-emil-design-eng", "{{PROJECT_SLUG}}-emil-design-eng"],

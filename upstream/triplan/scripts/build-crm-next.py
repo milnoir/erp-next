@@ -127,6 +127,11 @@ OWNED.update({'lifecycles-page.js', 'lifecycles.css'})
 OWNED.update({'push-settings-page.js', 'push-settings.css'})
 # « Clés API & intégrations » (#666): the classic API keys page, loaded on its own page only.
 OWNED.update({'api-keys-page.js', 'api-keys.css'})
+# « Sources explicites » (#635) and « Migrations & corrections techniques » (#668): the classic DRY / Recovery pages, loaded
+# on their own pages only, with client-duplicates.css (#638) for the shared DRY page primitives.
+OWNED.update({'explicit-sources-page.js', 'data-recovery-page.js', 'data-recovery-evaluations.js', 'data-recovery.css'})
+# « Options Triplan » (#663): the classic options page, loaded on its own page only.
+OWNED.update({'triplan-options-page.js', 'triplan-options.css'})
 # « Finance » (#662): the classic payment methods and targets editor, loaded on its own page only.
 OWNED.update({'finance-page.js', 'finance.css'})
 # « Marketing › Réglages » (#959), loaded on its own page only.

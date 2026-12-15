@@ -18,7 +18,7 @@ final class Access
         'configuration.lifecycle-workflows' => 'triplan_next_lifecycles save_crm_pipeline_config test_evaluation_automation',
         'configuration.evaluation-forms' => 'triplan_next_evaluation_forms save_whatsapp_evaluation_schedule save_whatsapp_evaluation_workflow save_evaluation_form save_evaluation_type_workflow',
         'configuration.finance' => 'save_crm_finance_config',
-        'configuration.triplan-options' => 'triplan_save_booking_advance_options triplan_save_google_reviews_options triplan_save_site_variables',
+        'configuration.triplan-options' => 'triplan_next_triplan_options triplan_save_booking_advance_options triplan_save_google_reviews_options triplan_save_site_variables',
         'configuration.website-content' => 'triplan_next_website_content triplan_save_website_content triplan_reset_website_content_page triplan_upload_b2b_logo triplan_upload_website_image',
         'configuration.seo' => 'triplan_next_seo triplan_llms_regenerate triplan_ai_policy_save triplan_ai_stats',
         'developer-settings.api-keys' => 'triplan_next_api_keys triplan_save_api_keys triplan_test_payzone_connection',

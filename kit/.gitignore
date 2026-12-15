@@ -28,8 +28,13 @@ log/
 
 # ── WordPress & vendor ──────────────────────────────────────
 vendor/
-# CRM Next's own third-party files are part of the plugin (scripts/crm-next.mjs copies them).
+# Library folders committed with the plugin: without these exceptions, a new file in them is
+# silently ignored and missing from commits and deployments. CRM Next's own third-party files
+# are in assets/crm-next/vendor/ (scripts/crm-next.mjs copies them). Composer's vendor/ and
+# node_modules/ stay ignored.
 !assets/crm-next/vendor/
+!assets/vendor/
+!assets/js/vendor/
 node_modules/
 
 # ── OS & editor junk ────────────────────────────────────────

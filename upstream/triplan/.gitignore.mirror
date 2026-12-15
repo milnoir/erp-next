@@ -24,6 +24,11 @@ log/
 
 # ── WordPress & vendor ──────────────────────────────────────
 vendor/
+# Library folders committed with the plugin (#1305): without these exceptions, a new file
+# in them is silently ignored and missing from commits, deployments and ERP Next.
+!assets/crm-next/vendor/
+!assets/vendor/
+!assets/js/vendor/
 node_modules/
 
 # ── OS & editor junk ────────────────────────────────────────

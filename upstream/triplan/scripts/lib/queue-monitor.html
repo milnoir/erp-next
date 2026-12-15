@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0b0c0d,#eef1f3);--mute:light-dark(#4f5960,#9aa5ae);--line:light-dark(#c3cbd1,#30373d);--wait:light-dark(#9ea8b0,#56616a);--red:#e8251a;--inv:light-dark(#fff,#0b0c0d)}
+:root{color-scheme:light dark;--go:light-dark(#12a150,#4ade80);--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0b0c0d,#eef1f3);--mute:light-dark(#4f5960,#9aa5ae);--line:light-dark(#c3cbd1,#30373d);--wait:light-dark(#9ea8b0,#56616a);--red:#e8251a;--inv:light-dark(#fff,#0b0c0d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -21,7 +21,9 @@ header *{-webkit-app-region:no-drag;app-region:no-drag}
 h1{font-size:26px;line-height:1.05;margin:0}
 #status{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
 #status i{width:9px;height:9px;border-radius:50%;background:var(--wait)}
-#status.live i{background:var(--ink)}#status.err i{background:var(--red)}
+#status.live i{background:var(--go);box-shadow:0 0 0 3px color-mix(in srgb,var(--go) 22%,transparent),0 0 10px 1px color-mix(in srgb,var(--go) 75%,transparent)}#status.err i{background:var(--red)}
+@media(prefers-reduced-motion:no-preference){#status.live i{animation:glow 2.4s ease-in-out infinite}@keyframes glow{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--go) 12%,transparent),0 0 16px 3px color-mix(in srgb,var(--go) 60%,transparent)}}}
+a.gh{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}a.gh:hover{text-decoration-color:currentColor}
 main{padding:0 max(4vw,16px) 48px;max-width:1240px;margin:0 auto}
 #banner{display:none;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 16px;margin-bottom:16px;border-radius:6px;background:var(--ink);color:var(--inv)}
 #banner.on{display:flex}#banner p{margin:0;flex:1 1 280px}
@@ -138,6 +140,16 @@ details button{border:1px solid var(--line);background:var(--panel);color:var(--
 
   const nowS = () => (live ? Date.now() / 1000 - skew : data.now);
   const short = (sha) => String(sha || '').slice(0, 8);
+  // Commits and branches open GitHub in a new tab: the commit, or the pull requests of the branch.
+  const GH = 'https://github.com/milnoir/triplan-crm';
+  const gh = (url, html, title) => `<a class="gh" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(title)}">${html}</a>`;
+  const commit = (sha) => /^[0-9a-f]{7,40}$/i.test(sha || '')
+    ? gh(`${GH}/commit/${sha}`, `<code>${esc(short(sha))}</code>`, `Open commit ${short(sha)} on GitHub`) : `<code>${esc(short(sha))}</code>`;
+  const branch = (b) => b && b !== '?' && b !== '-'
+    ? gh(`${GH}/pulls?q=${encodeURIComponent('is:pr head:' + b)}`, esc(b), `${b}: open its pull request on GitHub`) : esc(b || '?');
+  // The clock redraws every second: only replace what changed, so a link is not swapped
+  // out under the pointer or the keyboard focus.
+  const paint = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
   const clock = (s) => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const ago = (s) => (s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : Math.floor(s / 3600) + ' h ago');
   const hm = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -155,21 +167,22 @@ details button{border:1px solid var(--line);background:var(--panel);color:var(--
       const i = STEPS.indexOf(t.step);
       const el = t.started ? n - t.started : null;
       h = `<p class="k">Testing now</p>
-        <div class="big${el == null ? ' word' : ''}">${el == null ? esc(t.step || 'Starting') : clock(el)}</div>
-        <p class="br" title="${esc(t.branch)}">${esc(t.branch)}</p>
-        <p class="meta"><code>${esc(short(t.sha))}</code> · waited ${t.waited ?? '?'} min${usual != null ? ` · tests usually take about ${usual} min` : ''}</p>
+        <div class="big${el == null ? ' word' : ''}" id="clock">${el == null ? esc(t.step || 'Starting') : ''}</div>
+        <p class="br">${branch(t.branch)}</p>
+        <p class="meta">${commit(t.sha)} · waited ${t.waited ?? '?'} min${usual != null ? ` · tests usually take about ${usual} min` : ''}</p>
         <div class="steps">${STEPS.map((s, j) => `<div class="${j < i ? 'done' : j === i ? 'now' : ''}"></div>`).join('')}</div>
         <div class="sl">${SHORT.map((s, j) => `<span class="${j === i ? 'now' : ''}">${s}</span>`).join('')}</div>`;
     } else if (o) {
       h = `<p class="k">Testing now</p><div class="big word">Older copy</div>
-        <p class="br">Commit <code>${esc(short(o.sha))}</code></p>
+        <p class="br">Commit ${commit(o.sha)}</p>
         <p class="meta">This run comes from a branch that does not have the new script yet, so its branch, step and time are unknown.</p>`;
     } else {
       const last = data.runs[0];
       h = `<p class="k">Testing now</p><div class="big word">Idle</div>
         <p class="meta">${last ? `Nothing is testing. The last run finished ${ago(n - last.end)}.` : 'No run in the last 24 hours.'}</p>`;
     }
-    $('readout').innerHTML = h;
+    paint($('readout'), h);
+    if (t && t.started) $('clock').textContent = clock(n - t.started);
   }
 
   function renderQueue(n) {
@@ -178,13 +191,13 @@ details button{border:1px solid var(--line);background:var(--panel);color:var(--
     if (!w.length && !data.olderWaiting) h += '<p class="meta">A new run starts testing at once.</p>';
     h += w.map((q, i) => {
       const m = Math.max(0, Math.floor((n - q.joined) / 60));
-      return `<div class="strip"><span class="pos">${i + 1}</span><span class="br" title="${esc(q.branch)}">${esc(q.branch)}</span>
+      return `<div class="strip"><span class="pos">${i + 1}</span><span class="br">${branch(q.branch)}</span>
         <span class="meta">${m} min${q.behindOlder ? ' · behind an older copy' : ''}</span>
         <div class="bar"><i class="${m >= 30 ? 'long' : ''}" style="width:${Math.min(100, (m / 60) * 100)}%"></i><b title="40 min: hands over to a fresh copy"></b></div></div>`;
     }).join('');
     if (data.olderWaiting) h += `<div class="strip"><span class="pos">+${data.olderWaiting}</span><span class="br">Older copies of the script</span><span class="meta">wait on the shared lock</span></div>`;
     h += '<p class="cap">Bars fill over an hour and turn red after 30 min. At the 40 min tick a waiting run hands its place to a fresh copy of itself, because the host stops processes after an hour. After 3 hours a run gives up.</p>';
-    $('queue').innerHTML = h;
+    paint($('queue'), h);
   }
 
   function renderDay(n) {
@@ -223,12 +236,12 @@ details button{border:1px solid var(--line);background:var(--panel);color:var(--
     $('axis').innerHTML = ticks.join('');
     for (const h of [2, 6, 24]) $('r' + h).setAttribute('aria-pressed', String(h === range));
 
-    $('results').innerHTML = `<thead><tr><th>Finished</th><th>Result</th><th>Branch</th><th>Commit</th><th>Tests</th><th>Waited</th><th>Summary</th></tr></thead><tbody>${
+    paint($('results'), `<thead><tr><th>Finished</th><th>Result</th><th>Branch</th><th>Commit</th><th>Tests</th><th>Waited</th><th>Summary</th></tr></thead><tbody>${
       R.slice(0, 15).map((r) => `<tr><td>${hm(r.end)} <span class="meta">${ago(n - r.end)}</span></td><td><span class="chip ${cls(r)}">${label(r)}</span></td>
-        <td class="br" title="${esc(r.branch)}">${esc(r.branch || '?')}</td><td><code>${esc(short(r.sha))}</code></td>
+        <td class="br">${branch(r.branch)}</td><td>${commit(r.sha)}</td>
         <td class="n">${testMin(r) ?? '–'}${testMin(r) == null ? '' : ' min'}</td><td class="n">${r.waited ?? '–'}${r.waited == null ? '' : ' min'}</td>
         <td class="meta">${esc(r.result === 'not run' ? 'A newer commit of the branch was queued' : r.result === 'stopped' ? 'Ended without a result' : r.summary || '')}</td></tr>`).join('')
-    }</tbody>`;
+    }</tbody>`);
   }
 
   function renderStatus() {

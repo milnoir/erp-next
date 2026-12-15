@@ -279,12 +279,37 @@
       for(const row of sync.pending(editionId))if(row.state==='pending'&&row.type===type){const id=Number(row.payload?.lead_id);if(state.has(id))state.set(id,{arrived:!!row.payload.value,waiting:true});}
       return state;
     }
-    /** « Ne répond pas » or « Abandon » (#1059): the server's mark, then the marks still waiting on this device. */
+    /** « Ne répond pas » or « Abandon » (#1059) and since when (#1338): the server's mark, then the marks still waiting on this device. */
     function etatOf(people){
-      const state=new Map(people.map(row=>[Number(row.lead_id),{value:String(row.etat||''),waiting:false}]));
-      for(const row of sync.pending(editionId))if(row.state==='pending'&&row.type==='etat'){const id=Number(row.payload?.lead_id);if(state.has(id))state.set(id,{value:String(row.payload.value||''),waiting:true});}
+      const state=new Map(people.map(row=>[Number(row.lead_id),{value:String(row.etat||''),since:row.etat?String(row.etat_depuis||''):'',waiting:false}]));
+      for(const row of sync.pending(editionId))if(row.state==='pending'&&row.type==='etat'){
+        const id=Number(row.payload?.lead_id),was=state.get(id),value=String(row.payload.value||'');
+        if(was)state.set(id,{value,since:!value?'':was.value===value&&was.since?was.since:String(row.payload.depuis||row.recorded_at||''),waiting:true});
+      }
       return state;
     }
+    /** Time since a mark: « 4:07 » within the hour, then « 1 h 05 », then days; '' without a readable time. */
+    function sinceText(iso){
+      const at=Date.parse(iso||'');if(!Number.isFinite(at))return '';
+      const seconds=Math.max(0,Math.floor((Date.now()-at)/1000)),pad=value=>String(value).padStart(2,'0');
+      return seconds<3600?Math.floor(seconds/60)+':'+pad(seconds%60):seconds<86400?Math.floor(seconds/3600)+' h '+pad(Math.floor(seconds%3600/60)):plural(Math.floor(seconds/86400),'jour','jours');
+    }
+    /** The mark beside the name: « Ne répond pas » as its icon with the time since (2026-12-15, #1338), « Abandon » as text. */
+    function etatBadge(mark){
+      const etat=mark?.value||'';if(!ETATS[etat])return '';
+      if(etat!=='ne_repond_pas')return ' <span class="badge neutral">'+esc(ETATS[etat])+'</span>';
+      const time=sinceText(mark.since);
+      return ' <span class="badge amber field-etat-badge" title="'+esc(ETATS[etat])+'">'+icon(ETAT_ICONS[etat])+'<span class="visually-hidden">'+esc(ETATS[etat])+(time?' depuis ':'')+'</span>'
+        +(time?'<span class="field-etat-timer" data-field-since="'+esc(mark.since)+'">'+esc(time)+'</span>':'')+'</span>';
+    }
+    /** The counters tick every second, on Présences only, without repainting the list. */
+    let etatTimer=0;
+    function tickEtats(){
+      const nodes=view==='checkin'&&!document.hidden&&!destroyed?host.querySelectorAll('[data-field-since]'):[];
+      if(!nodes.length){clearInterval(etatTimer);etatTimer=0;return;}
+      for(const node of nodes){const text=sinceText(node.dataset.fieldSince);if(node.textContent!==text)node.textContent=text;}
+    }
+    function startEtats(){if(!etatTimer&&view==='checkin'&&!document.hidden&&host.querySelector('[data-field-since]'))etatTimer=setInterval(tickEtats,1000);}
     /** Each traveller's departure place, with a change still waiting on this device (#1059). */
     function placesOf(people){
       const state=new Map(people.map(row=>[Number(row.lead_id),String(row.ville_depart||'').trim()]));
@@ -312,7 +337,7 @@
       const actions=locked?[]:[...(isStaff(row)?[]:Object.entries(ETATS).map(([key,label])=>'<button type="button" class="field-swipe-action is-'+key+'" data-field-etat="'+key+'" data-field-lead="'+id+'" aria-pressed="'+(etat===key)+'" aria-label="'+esc(label+' : '+name)+'" title="'+esc(label)+'">'+icon(ETAT_ICONS[key])+'</button>')),placeSelect(row,place,names,packet)];
       return '<li class="field-presence-row'+(arrived?' is-arrived':'')+(etat==='abandon'?' is-out':'')+'" data-field-row="'+id+'"><div class="field-swipe'+(swipeOpen===id&&actions.length?' is-open':'')+'" style="--field-swipe:'+(actions.length*52)+'px">'
         +'<div class="field-presence-line"'+(actions.length?' data-field-swipe="'+id+'"':'')+'><button type="button" class="field-check" data-field-check="'+id+'" aria-pressed="'+arrived+'" aria-label="'+esc('Présent : '+name)+'"'+(locked?' disabled':'')+'>'+(arrived?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'</button>'
-        +'<span class="field-row-main"><strong>'+esc(name)+(isStaff(row)?' <span class="badge neutral">Équipe</span>':'')+(ETATS[etat]?' <span class="badge '+(etat==='abandon'?'neutral':'amber')+'">'+esc(ETATS[etat])+'</span>':'')+'</strong><span class="field-row-meta">'+personTag(row)+'<span>'+esc(details)+'</span></span></span>'
+        +'<span class="field-row-main"><strong>'+esc(name)+(isStaff(row)?' <span class="badge neutral">Équipe</span>':'')+etatBadge(marks.get(id))+'</strong><span class="field-row-meta">'+personTag(row)+'<span>'+esc(details)+'</span></span></span>'
         +(notes.length?'<button type="button" class="icon-button field-note-badge" data-field-note="'+id+'" aria-expanded="'+open+'"'+(open?' aria-controls="field-note-'+id+'"':'')+' aria-label="'+esc('Note : '+name)+'" title="Note">'+icon('comment-dots')+'</button>':'')
         +call(row.telephone,name)+whatsapp(row.telephone,name)+'</div>'
         +(actions.length?'<div class="field-swipe-actions" role="group" aria-label="'+esc('Options : '+name)+'">'+actions.join('')+'</div>':'')+'</div>'
@@ -332,7 +357,7 @@
       const arrived=!!ctx.state.get(id)?.arrived,etat=ctx.marks.get(id)?.value||'',name=row.nom_complet||person.nom||'Voyageur';
       return '<li class="field-presence-row field-room-person'+(arrived?' is-arrived':'')+(etat==='abandon'?' is-out':'')+'" data-field-row="'+id+'"><div class="field-presence-line">'
         +'<button type="button" class="field-check" data-field-check="'+id+'" aria-pressed="'+arrived+'" aria-label="'+esc('Présent : '+name)+'"'+(ctx.locked?' disabled':'')+'>'+(arrived?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'</button>'
-        +'<span class="field-row-main"><strong>'+esc(name)+(isStaff(row)?' <span class="badge neutral">Équipe</span>':'')+(ETATS[etat]?' <span class="badge '+(etat==='abandon'?'neutral':'amber')+'">'+esc(ETATS[etat])+'</span>':'')+'</strong></span></div></li>';
+        +'<span class="field-row-main"><strong>'+esc(name)+(isStaff(row)?' <span class="badge neutral">Équipe</span>':'')+etatBadge(ctx.marks.get(id))+'</strong></span></div></li>';
     }
     /** A room: its name, places left and travellers present, its description, then who sleeps there. */
     function roomBlock(room,ctx){
@@ -442,6 +467,7 @@
       list.innerHTML=view==='rooms'?roomsView(packet,state,marks,locked):people.length?checkList(people,state,marks,places,locked,names,packet):empty('users','Aucun voyageur','');
       if(focus)q(focus)?.focus({preventScroll:true});
       if(before)slide(list,before);
+      startEtats();
     }
     /** The departure places as tabs (2026-12-08): the indicator slides under the place chosen, as the CRM's segmented controls. */
     function placeIndicator(){
@@ -453,7 +479,7 @@
     function toggleArrival(id,moved,tone=''){
       const packet=packetNow(),people=packet.participants||[],person=people.find(row=>Number(row.lead_id)===id);
       if(!person||closed(packet.edition))return;
-      const arrived=!presence(people).get(id)?.arrived,was=etatOf(people).get(id)?.value||'',entries=[{type:'check_depart',payload:{lead_id:id,value:arrived}}];
+      const arrived=!presence(people).get(id)?.arrived,mark=etatOf(people).get(id),was=mark?.value||'',wasSince=mark?.since||'',entries=[{type:'check_depart',payload:{lead_id:id,value:arrived}}];
       if(arrived&&was)entries.push({type:'etat',payload:{lead_id:id,value:''}});
       // The ticked row moves down: the focus goes on to the next traveller to check.
       const buttons=[...host.querySelectorAll('[data-field-check]')],next=arrived?buttons[buttons.findIndex(button=>Number(button.dataset.fieldCheck)===id)+1]?.dataset.fieldCheck:'';
@@ -463,7 +489,7 @@
       toast((arrived?'Présent : ':'Présence retirée : ')+(person.nom_complet||'Voyageur'),{glyph:arrived?'circle-check':'rotate-left',tone:arrived?tone:'',ms:arrived&&tone?7000:undefined,undo:()=>{
         const back=[{type:'check_depart',payload:{lead_id:id,value:!arrived}}];
         // Undoing « présent » also brings back the mark it cleared (#1059).
-        if(arrived&&ETATS[was])back.push({type:'etat',payload:{lead_id:id,value:was}});
+        if(arrived&&ETATS[was])back.push({type:'etat',payload:{lead_id:id,value:was,...(wasSince?{depuis:wasSince}:{})}});
         if(record(back))toast('Pointage annulé.',{glyph:'rotate-left'});
       }});
     }
@@ -594,7 +620,7 @@
     function setEtat(id,value,moved){
       const packet=packetNow(),people=packet.participants||[],person=people.find(row=>Number(row.lead_id)===id);
       if(!person||isStaff(person)||closed(packet.edition)||!ETATS[value])return;
-      const was=etatOf(people).get(id)?.value||'',here=!!presence(people).get(id)?.arrived,next=was===value?'':value,entries=[{type:'etat',payload:{lead_id:id,value:next}}];
+      const mark=etatOf(people).get(id),was=mark?.value||'',wasSince=mark?.since||'',here=!!presence(people).get(id)?.arrived,next=was===value?'':value,entries=[{type:'etat',payload:{lead_id:id,value:next}}];
       if(next==='abandon'&&here)entries.push({type:'check_depart',payload:{lead_id:id,value:false}});
       const keyboard=!!document.activeElement?.closest?.('.field-swipe-actions');
       try{sync.recordAll(editionId,entries);}catch(error){notice(error.message);return;}
@@ -602,7 +628,7 @@
       swipeOpen=0;if(keyboard)q('[data-field-check="'+id+'"]')?.focus({preventScroll:true});
       updateCheckin(moved);
       toast((next?ETATS[next]+' : ':'Plus de marque : ')+(person.nom_complet||'Voyageur'),{glyph:next?ETAT_ICONS[next]:'rotate-left',undo:()=>{
-        const back=[{type:'etat',payload:{lead_id:id,value:was}}];
+        const back=[{type:'etat',payload:{lead_id:id,value:was,...(was&&wasSince?{depuis:wasSince}:{})}}];
         if(next==='abandon'&&here)back.push({type:'check_depart',payload:{lead_id:id,value:true}});
         if(record(back))toast('Marque annulée.',{glyph:'rotate-left'});
       }});
@@ -1566,9 +1592,17 @@
         +(action?'<button type="button" class="field-toast-undo" data-field-toast-undo>'+esc(action.label)+'</button>':'')
         +'<svg class="field-toast-timer" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"></circle><circle class="field-toast-ring" cx="10" cy="10" r="8" pathLength="100" style="animation-duration:'+ms+'ms"></circle></svg>';
       node.classList.add('is-open');
+      liftFabs(tone?node:null);
       toastTimer=setTimeout(closeToast,ms);
     }
-    function closeToast(){clearTimeout(toastTimer);toastTimer=0;undoAction=null;const node=q('[data-field-toast]');if(node){node.classList.remove('is-open','is-held');node.replaceChildren();}}
+    /** An open ticket toast lifts the scan and call buttons above it, so the next traveller can be scanned at once. */
+    function liftFabs(node){
+      const app=q('.field-app');if(!app)return;
+      if(!node){app.classList.remove('has-ticket-toast');app.style.removeProperty('--field-toast-lift');return;}
+      app.style.setProperty('--field-toast-lift',Math.ceil((parseFloat(getComputedStyle(node).bottom)||0)+node.offsetHeight+12)+'px');
+      app.classList.add('has-ticket-toast');
+    }
+    function closeToast(){liftFabs(null);clearTimeout(toastTimer);toastTimer=0;undoAction=null;const node=q('[data-field-toast]');if(node){node.classList.remove('is-open','is-held');node.replaceChildren();}}
     /** The toast waits while a finger, the pointer or the keyboard is on it, then takes up where it was. */
     function holdToast(hold){
       const node=q('[data-field-toast]');if(!node?.classList.contains('is-open'))return;
@@ -1831,7 +1865,7 @@
     // A receipt photo lives in this page only: leaving before it is sent would lose it.
     window.addEventListener('beforeunload',event=>{if(sync.receipts().some(row=>row.state==='waiting')||preparing.size){event.preventDefault();event.returnValue='';}},{signal:events.signal});
     // The camera is free again as soon as the app leaves the screen.
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)closeScanner();},{signal:events.signal});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)closeScanner();else startEtats();},{signal:events.signal});
     const route=()=>{const url=new URL(location.href);return {id:Number(url.searchParams.get('edition_id'))||0,vue:url.searchParams.get('vue')||'',client:Number(url.searchParams.get('voyageur'))||0};};
     window.addEventListener('popstate',()=>{const {id,vue,client}=route();void show(id,{push:false,vue,client});},{signal:events.signal});
     unsubscribe=sync.subscribe(state=>{
@@ -1863,7 +1897,7 @@
         const packet=view==='trip'?sync.cached(editionId)?.packet:null,now=packet&&stepNow(packet.programme||[],packet.edition,new Date());
         if(packet&&(now?now.index+now.state:'')!==shownStep)refreshTrip();
       },
-      destroy(){closeScanner();destroyed=true;document.documentElement.classList.remove('field-mode');events.abort();read?.abort();clearTimeout(toastTimer);clearReceipt();unsubscribe();if(!provided)sync.destroy();host.classList.remove('field-page');host.replaceChildren();}
+      destroy(){closeScanner();clearInterval(etatTimer);destroyed=true;document.documentElement.classList.remove('field-mode');events.abort();read?.abort();clearTimeout(toastTimer);clearReceipt();unsubscribe();if(!provided)sync.destroy();host.classList.remove('field-page');host.replaceChildren();}
     };
   }
   window.TriplanNextFieldApp={mount};

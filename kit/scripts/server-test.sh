@@ -6,7 +6,7 @@
 # wait their turn in a first-come, first-served queue on the host.
 #
 #   bash scripts/server-test.sh [<commit-ish>] [--no-status] [--full]
-#   bash scripts/server-test.sh --queue | --watch | --json | --web
+#   bash scripts/server-test.sh --queue | --watch | --json | --web [--no-open]
 #
 # Tests the committed tree of <commit-ish> (default HEAD), never uncommitted edits.
 # When the commit is on GitHub, the result is posted as its commit status
@@ -19,7 +19,8 @@
 # --queue shows the host's queue: the run being tested and its step, the runs waiting
 # in order, and the results of the last 24 hours. --watch refreshes it every 15 s;
 # --json prints the same data as JSON, for tools such as the queue monitor app;
-# --web opens that page (scripts/lib/queue-monitor.html) live in the browser.
+# --web opens that page (scripts/lib/queue-monitor.html) live in the browser;
+# --no-open only serves it, for the Queue monitor app.
 # Policy: docs/DEVELOPMENT-WORKFLOW.md « Tests ».
 set -euo pipefail
 
@@ -27,6 +28,7 @@ ref=HEAD
 post=1
 full=0
 view=
+open=1
 for arg in "$@"; do
   case $arg in
     --no-status) post=0 ;;
@@ -35,7 +37,8 @@ for arg in "$@"; do
     --watch) view=watch ;;
     --json) view=json ;;
     --web) view=web ;;
-    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --no-open) open=0 ;;
+    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) ref=$arg ;;
   esac
 done
@@ -135,13 +138,14 @@ if [ -n "$view" ]; then
   queue() { { declare -f remote_queue; printf 'remote_queue %q\n' "$1"; } | server_ssh "bash -s"; }
   [ "$view" != json ] || { queue json; exit; }
   # --web: this computer serves the visual page on 127.0.0.1 and rewrites its queue.json
-  # every 15 s, until Ctrl-C. The page comes from this checkout, else from develop or main.
+  # every 15 s, until Ctrl-C. The page comes from this checkout when the script runs from
+  # it, else (tq, the Queue monitor app) from develop, then main.
   if [ "$view" = web ]; then
     command -v python3 > /dev/null || { echo "--web needs python3." >&2; exit 2; }
     page=scripts/lib/queue-monitor.html
     web=$(mktemp -d)
     trap 'kill $(jobs -p) 2> /dev/null; rm -rf "${web:?}"' EXIT
-    if [ -f "$page" ]; then cp "$page" "$web/index.html"
+    if [ "$0" -ef scripts/server-test.sh ] && [ -f "$page" ]; then cp "$page" "$web/index.html"
     else git show "origin/develop:$page" > "$web/index.html" 2> /dev/null || git show "origin/main:$page" > "$web/index.html" \
       || { echo "No $page in this checkout or on develop or main." >&2; exit 2; }
     fi
@@ -153,7 +157,7 @@ if [ -n "$view" ]; then
     done
     [ -n "${url:-}" ] || { echo "Could not start the local web server (ports 8765-8769 busy?)." >&2; exit 1; }
     echo "Test queue live at $url (refreshes every 15 s; Ctrl-C to stop)."
-    open "$url" 2> /dev/null || xdg-open "$url" > /dev/null 2>&1 || true
+    [ "$open" = 0 ] || open "$url" 2> /dev/null || xdg-open "$url" > /dev/null 2>&1 || true
     wait
     exit 0
   fi

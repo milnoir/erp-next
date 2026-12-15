@@ -37,8 +37,9 @@
 .campaign-fields { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px 12px; min-width:0; }
 .campaign-variables { display:grid; gap:10px; min-width:0; }
 /* One variable: what it is, where its value comes from, the text. */
-.campaign-variable { display:grid; grid-template-columns:minmax(150px,1fr) minmax(170px,1fr) minmax(170px,1.2fr); align-items:center; gap:8px 10px; min-width:0; }
-.campaign-variable:has(> .field[hidden]) { grid-template-columns:minmax(150px,1fr) minmax(170px,2.2fr); }
+/* Its minimums fit the editor column beside the send panel (about 456 px from 720 px wide up). */
+.campaign-variable { display:grid; grid-template-columns:minmax(100px,.8fr) minmax(150px,1.1fr) minmax(150px,1.1fr); align-items:center; gap:8px 10px; min-width:0; }
+.campaign-variable:has(> .field[hidden]) { grid-template-columns:minmax(100px,.8fr) minmax(170px,2.2fr); }
 .campaign-variable-label { display:grid; gap:2px; min-width:0; font-size:13px; }
 .campaign-variable-label small { overflow:hidden; color:var(--muted); font-size:var(--type-meta); text-overflow:ellipsis; white-space:nowrap; }
 /* A carousel (#967): one block per card, its media link first. */

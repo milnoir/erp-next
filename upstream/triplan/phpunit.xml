@@ -95,7 +95,9 @@
             <file>tests/phpunit/Support/CrmNextEvaluationFormsTest.php</file>
             <file>tests/phpunit/Support/CrmNextLifecyclesTest.php</file>
             <file>tests/phpunit/Support/CrmNextPushSettingsTest.php</file>
+            <file>tests/phpunit/Support/CrmNextTriplanOptionsTest.php</file>
             <file>tests/phpunit/Support/CrmNextApiKeysTest.php</file>
+            <file>tests/phpunit/Support/CrmNextDataRecoveryTest.php</file>
             <file>tests/phpunit/Support/CrmNextFinanceTest.php</file>
             <file>tests/phpunit/Support/NavigationMemoryTest.php</file>
             <directory>tests/phpunit/Newsletter</directory>
@@ -197,7 +199,9 @@
             <exclude>tests/phpunit/Support/CrmNextEvaluationFormsTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextLifecyclesTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextPushSettingsTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextTriplanOptionsTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextApiKeysTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextDataRecoveryTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextFinanceTest.php</exclude>
             <exclude>tests/phpunit/Services/PrivateTripsTest.php</exclude>
             <exclude>tests/phpunit/Support/ContactClientStatsTest.php</exclude>

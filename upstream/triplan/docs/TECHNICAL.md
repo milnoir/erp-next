@@ -99,6 +99,9 @@ rather than assuming a fixed table count or an application-wide no-SQL rule.
 - Mobile push notifications for new leads: `includes/Notifications/` (`LeadNotifier`, `NotificationApiHandler`,
   `NotificationMigration`); classic settings page `admin/pages/notification-settings.php`. The CRM Next page on staging
   (#659) is described in [CRM-NEXT-PUSH-SETTINGS.md](CRM-NEXT-PUSH-SETTINGS.md).
+- « Options Triplan » (`/CRM/triplan-options`: WhatsApp group message, group-trip payment defaults, site variables,
+  CGV, legal notices): the CRM Next page on staging (#663) posts the classic forms unchanged; see
+  [CRM-NEXT-TRIPLAN-OPTIONS.md](CRM-NEXT-TRIPLAN-OPTIONS.md).
 - Recurring work and communications: [SCHEDULED-JOBS.md](SCHEDULED-JOBS.md).
   Action Scheduler is bundled through Composer. WhatsApp already has log, lifecycle,
   reminder and webhook wiring; it is not merely a future integration.
@@ -513,6 +516,8 @@ metadata, preserving old rows. See [Meta contract](META-MARKETING.md).
 panel's metadata (`LeadPanelData::build`); tests `MetaAdNamesTest`, `LeadPanelDataTest`.
 On staging, the GA4 loader and the Meta campaign loader open in CRM Next over their unchanged actions (#666 part 2,
 [CRM-NEXT-ANALYTICS-LOADERS.md](CRM-NEXT-ANALYTICS-LOADERS.md)); the shell gives each action's nonce on its page only.
+On staging, « Sources explicites » and « Migrations & corrections techniques » open in CRM Next over the unchanged
+`data_recovery_*` handlers (#635, #668 part, [CRM-NEXT-DATA-RECOVERY.md](CRM-NEXT-DATA-RECOVERY.md)).
 The tracking simulator opens there too over the unchanged `tracking_diagnostics` and `tracking_simulate` actions (#667,
 [CRM-NEXT-TRACKING-SIMULATOR.md](CRM-NEXT-TRACKING-SIMULATOR.md)).
 `LeadLastAd` (2026-12-15, #1276) builds the lead tables' « Dernière pub cliquée » cell (`last_ad` in

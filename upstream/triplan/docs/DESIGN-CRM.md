@@ -77,6 +77,10 @@ The [« Doublons clients » page](CRM-NEXT-CLIENT-DUPLICATES.md) (#638) is a sco
 its rows are contact pairs, not records, and a comparison holds its own 3-minute pair reservation instead
 of a record lease. It composes the shared segments, choice pickers, empty state, skeleton, toast,
 confirmation dialog and the contact record's merge builder.
+The [data recovery pages](CRM-NEXT-DATA-RECOVERY.md) (#635, #668) are scoped full-width exceptions for the same
+reason: « Sources explicites » works on source labels and merge batches, and « Migrations & corrections techniques »
+is a list of step-by-step tools (DRY, check, Recovery), not records. They compose the shared segments, empty state,
+toast and confirmation dialog; the tool list is a vertical tablist that becomes a horizontal strip under 900 px.
 The [B2C contacts adapter](CRM-NEXT-CONTACTS.md) is a server collection on the same
 foundation, with Leads-style status pills (computed client status) and a separate trash.
 The [activities adapter](CRM-NEXT-ACTIVITIES.md) (#643) puts the classic Activités catalogue on the
@@ -870,6 +874,12 @@ attention banner retained. Internal capacity outcomes still guard late payments.
 - Render payment methods and transfer processing as selectable cards, while preserving native checkbox/radio inputs and their existing POST names.
 - Long editors remain full-width; payment and inheritance may share a two-column desktop row and collapse to one column below 1024px.
 - The custom `/CRM/triplan-options` route must use native button markup and cannot rely on WordPress admin-only helpers such as `submit_button()`.
+- CRM Next (#663, `triplan-options-page.js`, `triplan-options.css`): one tab per section (WhatsApp, Paiement, Variables du
+  site, CGV, Mentions légales), each section a card and a native form with its own sticky save bar. Payment methods and
+  transfer handling are choice cards over native inputs; the inheritance panel sits beside the payment form when the
+  page is 1000 px wide or more (container width), under it otherwise. Short amounts and bank numbers keep a readable
+  width (520 px at most). A tab with unsaved changes shows a dot with a text alternative. Targets are 44 px and inputs
+  16 px on phones; tabs and save buttons take the full width below 640 px (container width).
 
 ### Cards
 ```css

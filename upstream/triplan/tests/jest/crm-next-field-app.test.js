@@ -627,7 +627,8 @@ describe('field app screens',()=>{
     expect(outbox().slice(2).map(entry=>[entry.type,entry.payload])).toEqual([['check_depart',{lead_id:9911,value:true}],['etat',{lead_id:9911,value:''}]]);
     expect(row().classList.contains('is-out')).toBe(false);
     host.querySelector('[data-field-toast-undo]').click();
-    expect(outbox().slice(4).map(entry=>[entry.type,entry.payload])).toEqual([['check_depart',{lead_id:9911,value:false}],['etat',{lead_id:9911,value:'abandon'}]]);
+    // The mark comes back with its own time (#1338).
+    expect(outbox().slice(4).map(entry=>[entry.type,entry.payload])).toEqual([['check_depart',{lead_id:9911,value:false}],['etat',{lead_id:9911,value:'abandon',depuis:outbox()[1].recorded_at}]]);
     expect(row().classList.contains('is-out')).toBe(true);expect(host.querySelector('[data-field-toast]').textContent).toContain('Pointage annulé.');
     // The departure place: picked among the edition's places, then undone.
     const select=()=>row().querySelector('[data-field-place-select]');
@@ -653,6 +654,47 @@ describe('field app screens',()=>{
     expect(host.querySelector('[data-field-tab="trip"]').getAttribute('aria-current')).toBe('page');
     window.history.replaceState(null,'','/');
   });
+  test('présences: « Ne répond pas » is its icon with the time since, ticking each second, kept from the server and through « Annuler » (#1338)',async()=>{
+    jest.setSystemTime(new Date('2026-08-07T19:03:16+01:00'));
+    const base=packet();base.participants.push({lead_id:9913,nom_complet:'Nâdia Alaoui',type:'client',telephone:'',ville_depart:'Rabat',chambre:'',total_paye:0,reliquat_du:0,check_call:false,check_depart:false,
+      etat:'ne_repond_pas',etat_depuis:'2026-08-07T19:00:00+01:00'});
+    base.participants[0].etat='abandon';base.participants[0].etat_depuis='2026-08-07T18:00:00+01:00';
+    server=async url=>url.endsWith('/packet')?json(200,base):json(500,{});
+    window.history.replaceState(null,'','/?edition_id=318&vue=presences');
+    const data=await mount({edition_id:'318'});
+    const badge=id=>host.querySelector('[data-field-row="'+id+'"] .field-row-main strong .badge:not(.neutral), [data-field-row="'+id+'"] .field-row-main strong .badge.neutral:not(:first-child)');
+    const timer=id=>host.querySelector('[data-field-row="'+id+'"] [data-field-since]');
+    // The server's time (19:00 local, the test clock 19:03:16): the icon, the time for screen readers, no visible words.
+    const mark=host.querySelector('[data-field-row="9913"] .field-etat-badge');
+    expect(!!mark.querySelector('.fa-phone-slash')).toBe(true);
+    expect(mark.querySelector('.visually-hidden').textContent).toBe('Ne répond pas depuis ');
+    expect(timer(9913).textContent).toBe('3:16');
+    // « Abandon » keeps its words.
+    expect(host.querySelector('[data-field-row="9911"] .field-etat-badge')).toBeNull();
+    expect(host.querySelector('[data-field-row="9911"]').textContent).toContain('Abandon');
+    // It ticks without repainting the row.
+    const row=host.querySelector('[data-field-row="9913"]');
+    jest.advanceTimersByTime(1000);expect(timer(9913).textContent).toBe('3:17');
+    jest.advanceTimersByTime(60*60*1000);expect(timer(9913).textContent).toBe('1 h 03');
+    expect(host.querySelector('[data-field-row="9913"]')).toBe(row);
+    // Present clears the mark; « Annuler » brings it back with its first time, not the time of the undo.
+    host.querySelector('[data-field-check="9913"]').click();await settle();
+    expect(timer(9913)).toBeNull();
+    host.querySelector('[data-field-toast-undo]').click();await settle();
+    expect(outbox().at(-1)).toMatchObject({type:'etat',payload:{lead_id:9913,value:'ne_repond_pas',depuis:'2026-08-07T19:00:00+01:00'}});
+    expect(timer(9913).dataset.fieldSince).toBe('2026-08-07T19:00:00+01:00');
+    // Another tab stops the counters; Présences again starts them (back within the hour, where seconds show).
+    jest.setSystemTime(new Date('2026-08-07T19:05:00+01:00'));
+    host.querySelector('[data-field-tab="trip"]').click();await settle();
+    jest.advanceTimersByTime(1000);
+    const frozen=timer(9913)?.textContent;jest.advanceTimersByTime(5000);
+    expect(timer(9913)?.textContent).toBe(frozen);
+    host.querySelector('[data-field-tab="checkin"]').click();await settle();
+    const before=timer(9913).textContent;jest.advanceTimersByTime(2000);
+    expect(timer(9913).textContent).not.toBe(before);
+    data.destroy();
+  });
+
   test('the step under way comes first with its consignes; a tick works without network (#832)',async()=>{
     jest.setSystemTime(new Date('2026-08-08T10:15:00'));
     let programme=dated();

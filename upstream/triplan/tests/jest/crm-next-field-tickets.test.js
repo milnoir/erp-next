@@ -43,8 +43,12 @@ describe('ticket link in the field app',()=>{
     expect(host.querySelector('[data-field-check="9911"]').getAttribute('aria-pressed')).toBe('true');
     expect(toastText()).toContain('Présent : Sara <b>Chihab</b>');expect(toastTone()).toBe('present');
     expect(calls.some(url=>url.includes('/billets/'))).toBe(false);
+    // The scan button steps above the open ticket toast, and back down with the small toast.
+    const app=host.querySelector('.field-app');
+    expect(app.classList.contains('has-ticket-toast')).toBe(true);expect(app.style.getPropertyValue('--field-toast-lift')).toMatch(/^\d+px$/);
     host.querySelector('[data-field-toast-undo]').click();
     expect(toastText()).toContain('Pointage annulé.');expect(toastTone()).toBe('');
+    expect(app.classList.contains('has-ticket-toast')).toBe(false);expect(app.style.getPropertyValue('--field-toast-lift')).toBe('');
     expect(data.pending(318).filter(row=>row.type==='check_depart').map(row=>row.payload.value)).toEqual([true,false]);
     data.destroy();
   });
@@ -155,6 +159,7 @@ describe('ticket scanner on Présences (#1284)',()=>{
     expect(document.activeElement).toBe(button);
     expect(checks()).toEqual([{lead_id:9911,value:true}]);
     expect(toastText()).toContain('Présent : Sara <b>Chihab</b>');expect(toastTone()).toBe('present');
+    expect(host.querySelector('.field-app').classList.contains('has-ticket-toast')).toBe(true);
     codes.push(link(9911));await frame();await frame();
     expect(checks()).toHaveLength(1);expect(camera).toHaveBeenCalledTimes(1);codes.length=0;
     // Until the button again: already present stays dark, a code that is no ticket is red; each read closes the camera.

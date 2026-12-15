@@ -77,8 +77,10 @@ result is posted as its commit status `server-tests`, which a pull request shows
   until Ctrl-C, and `--json` prints the same data as JSON for tools. `--web` serves the visual
   page `scripts/lib/queue-monitor.html` on `127.0.0.1` and opens it in the browser: it shows the
   run being tested and its steps, the waiting runs, a timeline and recent results, refreshed every
-  15 seconds until Ctrl-C. The same page is the « Test queue » Claude artifact, which can be live
-  only as an installed desktop app allowed to run commands.
+  15 seconds until Ctrl-C. Commits and branches open GitHub in a new tab (the commit, or the
+  branch's pull requests). `--no-open` only serves the page, for a launcher such as a Mac app.
+  The same page is the « Test queue » Claude artifact, which can be live only as an installed
+  desktop app allowed to run commands.
 - Before merging any PR (to `develop` or `main`, hotfixes and ports included), run it on the
   PR's head commit and merge only on `success`; run it again after new commits. When every
   file the commit changes (compared with `develop` or `main`, whichever is closer) is

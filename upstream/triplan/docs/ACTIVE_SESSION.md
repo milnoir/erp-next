@@ -1,3 +1,23 @@
+# CRM Next data recovery pages (v2) — #635, #668 part — 2026-12-15
+
+- Branch `feature/635-crm-next-data-recovery-20261215` from `develop`. `/CRM/explicit-sources` and `/CRM/data-recovery`
+  in CRM Next over the classic `data_recovery_*` handlers, unchanged. See
+  [CRM-NEXT-DATA-RECOVERY.md](CRM-NEXT-DATA-RECOVERY.md) and the
+  [release note](releases/2026-12-15-crm-next-data-recovery.md). Pushed; PR to `develop`.
+- Staging check stays read-only: open the pages and run analyses only. Opening « Historique » is a read there: the
+  archive table and its install flag already exist on staging (checked 2026-12-15).
+
+# Options Triplan in the new CRM (v2) — #663 — 2026-12-15
+
+- Parity epic #621, P3. Branch `feature/663-crm-next-triplan-options-20261215` from `develop`; PR to `develop`.
+- `/CRM/triplan-options` opens in CRM Next on staging (`triplan-options-page.js`, `triplan-options.css`) over the new
+  read-only `triplan_next_triplan_options`. Saves stay classic: `triplan_wa_group_message` and the four admin-post
+  forms, posted unchanged. No save, validation or payment code changed. See
+  [CRM-NEXT-TRIPLAN-OPTIONS.md](CRM-NEXT-TRIPLAN-OPTIONS.md) and the
+  [release note](releases/2026-12-15-crm-next-triplan-options.md).
+- To report, not changed: the payment form keeps its `edit_posts` right while the other sections need
+  `manage_options`; `triplan_save_booking_terms` and `triplan_save_legal_notice` stay outside the CRM Next page map.
+
 # WhatsApp carousel cards from the catalogue (v2) — #967 — 2026-12-15
 
 - Marketing epic #957. Branch `feature/967-carousel-catalogue-20261215` from `develop`; PR to `develop` only. Refs #967.
@@ -7,6 +27,8 @@
   wait, a running campaign pauses. See [MARKETING.md](MARKETING.md#whatsapp-campaigns-968).
 - Staging: PR #1326 lets template writes reach Meta's test account (`TRIPLAN_WHATSAPP_TEST_ACCOUNT_ID`, set);
   `triplan_prochains_departs_carrousel` (3 cards, links `https://staging.triplan.ma/{{1}}`) is approved by Meta.
+- Card photos from the media library now go to Meta as media ids (`CampaignMedia`, branch
+  `fix/967-carousel-media-ids-20261215`): each new carousel's first send by link had failed with error 131000.
 
 # Tracking simulator: nothing to Meta, TikTok test events only — #1324 — 2026-12-15
 
@@ -71,6 +93,15 @@
 - #1284 on staging (PRs #1306, #1308): scanner button on Présences, `BarcodeDetector` with jsQR 1.4.0 as fallback.
   Follow-up on `feature/1284-scan-toast-20261215`: one read closes the scanner; big toast coloured by outcome
   (green present, cyan another trip, red no ticket); the other-trip dialog becomes the blue toast.
+
+# Field app: counter in the « Ne répond pas » badge (v2) — #1338 — 2026-12-15
+
+- Owner request: when a traveller is marked « Ne répond pas », the badge shows the mark's icon instead of the word,
+  with a small counter of the time since. Branch `feature/1338-etat-counter-20261215`.
+- The server keeps the mark's time (`etat_terrain_depuis`), the packet sends `etat_depuis`, the `etat` event
+  takes an optional `depuis` so « Annuler » keeps the first time. Shared-context PR #31 (stacked on #30); mobile
+  acknowledgment requested. See [field-module.md](field-module.md) and the
+  [release note](releases/2026-12-15-etat-counter.md).
 
 # Lead tables: « Dernière pub cliquée » column — #1276 — 2026-12-15
 
