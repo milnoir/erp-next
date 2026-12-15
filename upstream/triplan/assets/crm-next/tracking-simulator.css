@@ -1,0 +1,65 @@
+/* « Simulateur de tracking » (#667, tracking-simulator-page.js): the page frame, cards, fields and actions are the
+   loaders' (.al-*, analytics-loaders.css, loaded with this file). Here: the map of the tracking chain and the result
+   steps. The nine nodes are an ordered list: one column below 560 px of page width, two below 900 px, three above
+   (container widths), with a chevron between neighbours of a row and an arrow down in one column. Every state pairs
+   an icon with its text, never colour alone. */
+.ts-page a { color:var(--accent-ink); font-weight:600; }
+.ts-page a:hover { text-decoration:underline; }
+.ts-page .button[aria-disabled="true"] { opacity:.65; cursor:progress; }
+
+.ts-state { display:inline-flex; align-items:center; gap:5px; min-width:0; padding:3px 8px; border-radius:999px; background:var(--field); color:var(--muted);
+  font-size:var(--type-meta); font-weight:700; line-height:1.4; white-space:nowrap; }
+.ts-state.is-ok { background:var(--accent-soft); color:var(--accent-ink); }
+.ts-state.is-warning { background:var(--warning-surface); color:var(--warning); }
+.ts-state.is-error { background:var(--danger-surface); color:var(--danger); }
+
+.ts-alert { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 14px; border-radius:var(--radius); background:var(--danger-surface);
+  box-shadow:inset 0 0 0 1px var(--danger-border); }
+.ts-alert[hidden] { display:none; }
+.ts-alert p { flex:1 1 240px; margin:0; color:var(--text); font-size:13px; line-height:1.5; }
+.ts-alert .button[hidden] { display:none; }
+
+.ts-map { --ts-gap:22px; display:grid; grid-template-columns:minmax(0, 1fr); gap:var(--ts-gap); margin:0; padding:0; list-style:none; counter-reset:ts-node; }
+.ts-node { position:relative; display:flex; flex-direction:column; gap:6px; min-width:0; padding:12px 14px; border:1px solid var(--border); border-radius:var(--radius);
+  background:var(--surface); counter-increment:ts-node; }
+.ts-node-top { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+.ts-node-icon { display:inline-flex; align-items:center; gap:8px; color:var(--accent-ink); font-size:15px; }
+.ts-node-icon::before { content:counter(ts-node); display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--field);
+  color:var(--muted); font-size:11px; font-weight:700; }
+.ts-node h3 { margin:0; color:var(--text); font-size:14px; line-height:1.35; }
+.ts-node-desc { margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.ts-node-detail { margin:auto 0 0; color:var(--text); font-size:13px; font-weight:600; line-height:1.45; overflow-wrap:anywhere; }
+.ts-node-detail:empty { display:none; }
+.ts-node-test { margin:0; }
+.ts-node-test[hidden] { display:none; }
+.ts-map[aria-busy="true"] .ts-node-detail { color:var(--muted); }
+/* The chain: an arrow down between nodes in one column, a chevron to the right neighbour otherwise. */
+.ts-node:not(:last-child)::after { content:''; position:absolute; left:50%; bottom:calc(-1 * var(--ts-gap) / 2 - 4px); width:8px; height:8px;
+  border-right:2px solid var(--muted); border-bottom:2px solid var(--muted); transform:translateX(-50%) rotate(45deg); opacity:.6; }
+@container loaders (min-width:560px) {
+  .ts-map { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .ts-node:not(:last-child)::after { left:auto; right:calc(-1 * var(--ts-gap) / 2 - 4px); top:50%; bottom:auto; transform:translateY(-50%) rotate(-45deg); }
+  .ts-node:nth-child(2n)::after { display:none; }
+}
+@container loaders (min-width:900px) {
+  .ts-map { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  .ts-node:nth-child(2n)::after { display:block; }
+  .ts-node:nth-child(3n)::after { display:none; }
+}
+
+.ts-results { display:flex; flex-direction:column; gap:10px; padding-top:14px; border-top:1px solid var(--border); }
+.ts-results[hidden] { display:none; }
+.ts-results h3 { margin:0; font-size:14px; line-height:1.35; }
+.ts-results-status { margin:0; color:var(--text); font-size:13px; line-height:1.5; }
+.ts-results-status.is-error { padding:10px 14px; border-radius:var(--radius); background:var(--danger-surface); box-shadow:inset 0 0 0 1px var(--danger-border); }
+.ts-steps { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; border:1px solid var(--border); border-radius:var(--radius); }
+.ts-steps:empty { display:none; }
+.ts-step { display:grid; grid-template-columns:minmax(0, 1fr); gap:4px 12px; align-items:start; padding:10px 14px; border-top:1px solid var(--border); }
+.ts-step:first-child { border-top:0; }
+.ts-step .ts-state { justify-self:start; }
+.ts-step-label { color:var(--text); font-size:13px; font-weight:700; line-height:1.45; }
+.ts-step-detail { color:var(--muted); font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
+@container loaders (min-width:760px) {
+  .ts-step { grid-template-columns:118px minmax(160px, 15rem) minmax(0, 1fr); }
+}
+@media (max-width:760px) { .ts-alert .button { min-height:44px; } }

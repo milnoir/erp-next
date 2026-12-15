@@ -692,6 +692,29 @@ class PreviewTest(unittest.TestCase):
         self.assertEqual((last['job']['status'], last['job']['campaigns'], last['job']['inserted']), ('importing', 7, 212))
         self.assertEqual(meta(operation='cancel', job_id=started['job']['id'])['job']['status'], 'cancelled')
 
+    def test_tracking_simulator_answers_the_classic_diagnostics_and_simulation(self):
+        # « Simulateur de tracking » (#667): the classic snapshot (nine nodes in the map's order) and simulation (eight
+        # steps; since #1324 Meta's two steps are checks, so ok, error and idle), POST only; nothing leaves the preview.
+        # « panne » answers a server error.
+        nodes = self.edition_request('tracking_diagnostics')['nodes']
+        self.assertEqual([node['key'] for node in nodes], list(self.preview.TRACKING_SIMULATOR_FIXTURE.NODE_ORDER))
+        self.assertEqual({node['status'] for node in nodes}, {'active', 'warning', 'idle'})
+        visits = next(node['detail'] for node in nodes if node['key'] == 'visit')
+        steps = self.edition_request('tracking_simulate', utm_source='', utm_campaign='rafting_2026')['steps']
+        self.assertEqual(len(steps), 8)
+        self.assertEqual(steps[0]['detail'], 'utm_source=simulation, utm_campaign=rafting_2026')
+        self.assertEqual({step['status'] for step in steps}, {'ok', 'error', 'idle'})
+        self.assertEqual([step['label'] for step in steps[4:7]], ['CAPI Meta · Pixel', 'CAPI Meta · Jeton', 'CAPI TikTok · Lead'])
+        self.assertEqual(self.edition_request('tracking_simulate', utm_source=' meta ')['steps'][0]['detail'], 'utm_source=meta')
+        self.assertNotEqual(next(node['detail'] for node in self.edition_request('tracking_diagnostics')['nodes'] if node['key'] == 'visit'), visits)
+        with self.assertRaises(self.preview.PreviewError) as raised:
+            self.edition_request('tracking_simulate', utm_source='panne')
+        self.assertEqual(raised.exception.status, 500)
+        self.handler.command = 'GET'
+        for action in ('tracking_diagnostics', 'tracking_simulate'):
+            with self.subTest(action=action), self.assertRaises(self.preview.PreviewError):
+                self.edition_request(action)
+
     def test_push_settings_read_save_remove_and_test_as_the_classic_page(self):
         # « Notifications push » (#659): the users with their devices, then the classic saves; nothing is sent.
         data = self.edition_request('triplan_next_push_settings', operation='read')
@@ -713,6 +736,41 @@ class PreviewTest(unittest.TestCase):
                                ('triplan_set_user_subscriptions', {'user_id': 'x'}), ('triplan_next_push_settings', {'operation': 'save'})):
             with self.subTest(action=action, values=values), self.assertRaises(self.preview.PreviewError):
                 self.edition_request(action, **values)
+
+    def test_finance_page_config_and_classic_save_keep_crm_finance_config_rules(self):
+        # « Finance » (#662): the rows as CrmFinanceConfig exports them, then save_crm_finance_config as the classic action.
+        page = self.preview.APPLICATION['page_config']('finance', {})
+        self.assertEqual(page['financeEditor'], {'canEdit': True})
+        self.assertFalse(self.preview.APPLICATION['page_config']('finance', {'preview': 'lecture'})['financeEditor']['canEdit'])
+        self.assertNotIn('financeEditor', self.preview.APPLICATION['page_config']('api-keys', {}))
+        methods, targets = page['finance']['methods'], page['finance']['targets']
+        self.assertEqual(list(methods), ['online', 'cash', 'transfer', 'check', 'other'])
+        self.assertEqual((methods['check']['label'], methods['check']['enabled']), ('Chèque', False))
+        self.assertEqual(list(targets), ['triplan', 'associe_a', 'associe_b', 'reliquat', 'caisse'])
+        self.assertEqual(list(targets['triplan']), ['slug', 'label', 'icon', 'enabled', 'order', 'aliases'])
+        save = lambda payload: self.edition_request('save_crm_finance_config', finance=json.dumps(payload))
+        # A removed default comes back with its default values; an added row stays; the order sorts; a blank slug takes the label.
+        config = save({'methods': {'cash': {'slug': 'cash', 'label': 'Espèces', 'icon': 'fa-coins', 'enabled': 0, 'order': 5},
+                                   '': {'slug': '', 'label': 'Bon Cadeau', 'icon': '', 'enabled': 1, 'order': '-3'}}, 'targets': {}})['config']
+        self.assertEqual(list(config['methods']), ['bon-cadeau', 'cash', 'online', 'transfer', 'check', 'other'])
+        self.assertEqual(config['methods']['bon-cadeau'], {'slug': 'bon-cadeau', 'label': 'Bon Cadeau', 'icon': 'fa-circle-question', 'enabled': True, 'order': 0, 'aliases': []})
+        self.assertEqual((config['methods']['cash']['enabled'], config['methods']['cash']['aliases']), (False, ['cod', 'especes']))
+        self.assertEqual(config['methods']['check']['label'], 'Cheque')
+        self.assertEqual(list(config['targets']), ['triplan', 'associe_a', 'associe_b', 'reliquat'])
+        self.assertEqual(self.preview.APPLICATION['page_config']('finance', {})['finance'], config)
+        reset = save({})['config']
+        self.assertEqual([row['label'] for row in reset['methods'].values()], ['En ligne', 'Especes', 'Virement', 'Cheque', 'Autre'])
+        self.handler.command = 'GET'
+        for values in ({'finance': '{}'},):
+            with self.subTest(command='GET'), self.assertRaises(self.preview.PreviewError):
+                self.edition_request('save_crm_finance_config', **values)
+        self.handler.command = 'POST'
+        for raw, status in (('pas du json', 400), ('"texte"', 400), (json.dumps({'targets': {'x': {'label': '#refus'}}}), 403), (json.dumps({'methods': {'x': {'label': '#echec'}}}), 500)):
+            with self.subTest(raw=raw):
+                with self.assertRaises(self.preview.PreviewError) as caught:
+                    self.edition_request('save_crm_finance_config', finance=raw)
+                self.assertEqual(caught.exception.status, status)
+        self.assertEqual(list(self.preview.APPLICATION['page_config']('finance', {})['finance']['methods']), ['online', 'cash', 'transfer', 'check', 'other'])
 
     def test_seo_reads_lists_objects_and_saves_as_the_classic_page(self):
         # « Référencement (SEO) » (#665 part 3): the overview, one page of a type, then the classic meta and reading saves.

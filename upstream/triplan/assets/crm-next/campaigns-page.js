@@ -1,5 +1,7 @@
 /* « Marketing › Campagnes » (#968): WhatsApp campaigns. The list, the open campaign (its draft: audience, consent theme,
-   approved marketing template, a source for each variable, the media link; or, once launched, what happened to its
+   approved marketing template, a source for each variable, the media link, and for a carousel (#967) each card's content
+   from the catalogue (a departure, a destination or an activity, whose photo, name, date, price, places and tracked link
+   the card's variables may take), media link and variables; or, once launched, what happened to its
    messages) and the send panel (recipients now, the message as the first one reads it, the cost when known, the daily
    limit, the test, the approval above the threshold, the launch now or later). All over triplan_marketing_campaigns;
    the server evaluates every number and decides every right. The form is drawn once per opened campaign, so the preview
@@ -15,6 +17,9 @@
   // WhatsApp's *bold* and _italic_, on escaped text.
   const bubble = text => esc(text).replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>').replace(/(^|\s)_([^_\n]+)_(?=\s|$)/g, '$1<em>$2</em>').replace(/\n/g, '<br>');
   const MEDIA = {IMAGE:'Image', VIDEO:'Vidéo', DOCUMENT:'Document'};
+  // Whether a source takes a typed value (a fixed text, or the text used when a contact has none): not « Mes préférences », not the catalogue.
+  const typed = source => !['preferences_url', 'preferences_key'].includes(source) && !String(source).startsWith('item_');
+  const placeholder = (source, media) => media ? 'https://…' : source === 'literal' ? 'Texte' : 'Si absent : texte de remplacement';
   const RUNNING = ['scheduled', 'sending'];
   const PREVIEW_DELAY = 450;
   const POLL = 15000;
@@ -43,6 +48,8 @@
     let choices = {audiences:[], templates:[], others:[], sources:{}, topics:{}};
     let current = null, draft = null, saved = '', busy = '', error = '', stepError = '';
     let preview = null, previewError = '', previewing = false, timer = 0, pending = null, poll = 0;
+    // The catalogue's choices for a carousel's cards, read once when a carousel is chosen.
+    let catalogue = null, catalogueLoading = false, catalogueError = '';
 
     host.innerHTML = '<div class="campaigns-page"><div class="campaigns" aria-busy="true">'
       +'<aside class="card campaign-list" aria-labelledby="campaign-list-title"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></aside>'
@@ -86,26 +93,66 @@
           : '<p class="campaign-empty">Aucune campagne.'+(rights.can_prepare ? ' Créez la première avec « Nouvelle ».' : '')+'</p>');
     }
 
-    // The variables of the chosen template, with the draft's choices.
+    // The variables of the chosen template, with the draft's choices; a carousel's cards each in their own block.
     function variablesHtml(lock) {
       const chosen = template();
       if (!chosen) return '';
-      const rows = chosen.variables.map(variable => {
+      const row = variable => {
         const choice = draft.variables[variable.key] || {source:variable.source, value:variable.value};
+        // Inside its card's block, a card's variable drops « de la carte N » from what is shown.
+        const shown = Number.isInteger(variable.card) ? variable.label.replace(/ de la carte \d+$/, '') : variable.label;
+        // A card's content: one choice of the catalogue, which its other variables may take from.
+        if (variable.slot === 'card_item') return itemHtml(variable, shown, choice.value || '', lock);
         const source = variable.sources.includes(choice.source) ? choice.source : variable.source;
-        const preferences = source === 'preferences_url' || source === 'preferences_key';
-        return '<div class="campaign-variable" data-variable="'+esc(variable.key)+'"><span class="campaign-variable-label">'+esc(variable.label)
+        const media = variable.slot === 'card_media';
+        return '<div class="campaign-variable'+(media ? ' is-media' : '')+'" data-variable="'+esc(variable.key)+'"><span class="campaign-variable-label">'+esc(shown)
           +(variable.example ? '<small>Exemple Meta : '+esc(variable.example)+'</small>' : '')+'</span>'
           +'<label class="field"><span class="sr-only">Source de '+esc(variable.label)+'</span><select data-variable-source'+lock+'>'
           +variable.sources.map(key => '<option value="'+esc(key)+'"'+(key === source ? ' selected' : '')+'>'+esc(choices.sources[key] || key)+'</option>').join('')+'</select></label>'
-          +'<label class="field"'+(preferences ? ' hidden' : '')+'><span class="sr-only">'+(source === 'literal' ? 'Texte' : 'Texte si absent')+' pour '+esc(variable.label)+'</span>'
-          +'<input data-variable-value maxlength="'+variable.max+'" value="'+esc(choice.value || '')+'" placeholder="'+(source === 'literal' ? 'Texte' : 'Si absent : texte de remplacement')+'"'+lock+'></label></div>';
-      }).join('');
+          +'<label class="field"'+(typed(source) ? '' : ' hidden')+'><span class="sr-only">'+(media ? 'Lien https' : source === 'literal' ? 'Texte' : 'Texte si absent')+' pour '+esc(variable.label)+'</span>'
+          +'<input data-variable-value'+(media ? ' type="url" inputmode="url"' : '')+' maxlength="'+variable.max+'" value="'+esc(choice.value || '')+'" placeholder="'+placeholder(source, media)+'"'+lock+'></label></div>';
+      };
+      const rows = chosen.variables.filter(variable => variable.card === null || variable.card === undefined).map(row).join('');
+      const cards = [];
+      for (const variable of chosen.variables) if (Number.isInteger(variable.card)) (cards[variable.card] ||= []).push(variable);
+      const carousel = cards.length ? '<div class="campaign-cards">'+cards.map((items, card) => '<fieldset class="campaign-card"><legend>Carte '+(card + 1)+'</legend>'
+        +'<div class="campaign-variables">'+items.map(row).join('')+'</div></fieldset>').join('')+'</div>'
+        +'<p class="campaign-hint">Le contenu choisi est relu à chaque envoi : photo, nom, date, prix, places et lien suivi de la campagne. Un départ complet ou retiré met la campagne en pause. '
+        +'Un lien d’image saisi doit être public (JPEG ou PNG jusqu’à 5 Mo, MP4 jusqu’à 16 Mo).</p>'+(catalogueError ? '<p class="campaign-hint is-error" role="alert">'+esc(catalogueError)+'</p>' : '') : '';
       const media = chosen.header?.format && MEDIA[chosen.header.format]
         ? '<label class="field">Lien https '+({IMAGE:'de l’image', VIDEO:'de la vidéo', DOCUMENT:'du document'})[chosen.header.format]+'<input name="media" type="url" inputmode="url" maxlength="2000" value="'+esc(draft.media)+'" placeholder="https://…"'+lock+'></label>' : '';
-      return '<fieldset class="campaign-group"><legend>Message</legend>'+(rows ? '<div class="campaign-variables">'+rows+'</div>' : '<p class="campaign-hint">Ce modèle n’a pas de variable.</p>')+media
+      return '<fieldset class="campaign-group"><legend>Message</legend>'+(rows ? '<div class="campaign-variables">'+rows+'</div>' : cards.length ? '' : '<p class="campaign-hint">Ce modèle n’a pas de variable.</p>')+media+carousel
         +'<p class="campaign-hint">Un contact sans la valeur reçoit le texte de remplacement ; sans texte, il est ignoré. '
         +(chosen.opt_out ? 'Le bouton « Arrêter les promotions » retire le consentement WhatsApp de la personne.' : 'Sans bouton « Arrêter les promotions », une variable doit porter le lien « Mes préférences ».')+'</p></fieldset>';
+    }
+
+    // A card's content: the catalogue's departures, destinations and activities; a saved choice no longer offered stays shown.
+    function itemHtml(variable, shown, value, lock) {
+      const groups = catalogue?.groups || [];
+      const known = groups.some(group => group.items.some(item => item.value === value));
+      const option = item => '<option value="'+esc(item.value)+'"'+(item.value === value ? ' selected' : '')+'>'+esc(item.label)+'</option>';
+      return '<div class="campaign-variable is-item" data-variable="'+esc(variable.key)+'" data-source="catalogue"><label class="field">'+esc(shown)
+        +'<select data-variable-value'+(catalogue ? lock : ' disabled')+'><option value="">'+(catalogue ? 'Aucun : valeurs saisies ci-dessous' : catalogueLoading ? 'Chargement du catalogue…' : 'Catalogue indisponible')+'</option>'
+        +(value && !known ? option({value, label:catalogue ? 'Plus proposé : '+value : value}) : '')
+        +groups.filter(group => group.items.length).map(group => '<optgroup label="'+esc(group.label)+'">'+group.items.map(option).join('')+'</optgroup>').join('')+'</select></label></div>';
+    }
+
+    // Read once, when a carousel's cards first need it; the cards are drawn again with the choices.
+    async function loadCatalogue() {
+      if (catalogue || catalogueLoading || !template()?.variables.some(variable => variable.slot === 'card_item')) return;
+      catalogueLoading = true; catalogueError = '';
+      try { catalogue = await request('catalogue', signal); }
+      catch (failure) { if (failure.name === 'AbortError') return; catalogueError = failure.message; }
+      catalogueLoading = false;
+      redrawMessage();
+    }
+
+    function redrawMessage() {
+      const message = editor.querySelector('[data-campaign-message]');
+      if (!message) return;
+      window.PrototypeControls?.release?.(message);
+      message.innerHTML = variablesHtml(editable() ? '' : ' disabled');
+      window.PrototypeControls?.enhance?.(message);
     }
 
     function renderEditor() {
@@ -135,6 +182,7 @@
         +'<div class="campaign-actions" data-campaign-actions></div></form>';
       window.PrototypeControls?.enhance?.(editor);
       renderActions();
+      void loadCatalogue();
     }
 
     function renderActions() {
@@ -205,15 +253,24 @@
         +(p.sample.media_kind ? '<div class="campaign-bubble-media">'+icon(p.sample.media_kind === 'image' ? 'image' : p.sample.media_kind === 'video' ? 'film' : 'file-lines')
           +'<span>'+esc(p.sample.media || 'Lien du média à donner')+'</span></div>' : '')
         +'<p>'+bubble(p.sample.text.replace(/^\[(Image|Vidéo|Document)\]\n\n/, ''))+'</p>'
-        +(p.sample.buttons?.length ? '<div class="campaign-bubble-buttons">'+p.sample.buttons.map(text => '<span>'+esc(text)+'</span>').join('')+'</div>' : '')+'</div></div>' : '';
+        +(p.sample.buttons?.length ? '<div class="campaign-bubble-buttons">'+p.sample.buttons.map(text => '<span>'+esc(text)+'</span>').join('')+'</div>' : '')+'</div>'
+        +(p.sample.cards?.length ? '<div class="campaign-sample-cards" role="list" aria-label="Cartes du carrousel">'+p.sample.cards.map((card, index) => '<div class="campaign-bubble" role="listitem">'
+          +(card.media && card.media_kind === 'image' ? '<img class="campaign-card-photo" src="'+esc(card.media)+'" alt="" loading="lazy">'
+            : '<div class="campaign-bubble-media">'+icon(card.media_kind === 'video' ? 'film' : 'image')+'<span>'+esc(card.media || 'Carte '+(index + 1)+' : image à choisir')+'</span></div>')
+          +(card.text ? '<p>'+bubble(card.text)+'</p>' : '')
+          +(card.buttons?.length ? '<div class="campaign-bubble-buttons">'+card.buttons.map((text, button) => '<span'+(card.links?.[button] ? ' title="'+esc(card.links[button])+'"' : '')+'>'+esc(text)+'</span>').join('')+'</div>' : '')
+          +(card.links?.find(Boolean) ? '<p class="campaign-card-link">'+icon('link')+'<span>'+esc(card.links.find(Boolean))+'</span></p>' : '')+'</div>').join('')+'</div>' : '')+'</div>' : '';
       const problems = p.problems?.length ? '<ul class="campaign-problems">'+p.problems.map(text => '<li>'+icon('triangle-exclamation')+'<span>'+esc(text)+'</span></li>').join('')+'</ul>' : '';
       const ready = stored && !p.problems?.length;
+      // A test to a test number may go without the opt-out the launch requires.
+      const testable = stored && !(p.test_problems || p.problems || []).length;
       const testTo = item?.tested?.to ? '+'+item.tested.to : testNumbers[0] ? '+'+testNumbers[0] : '';
       const test = !rights.can_prepare ? '' : '<div class="campaign-step"><h4>'+icon(tested ? 'circle-check' : 'paper-plane')+'<span>Test</span></h4>'
         +(item?.tested?.at ? '<p class="campaign-meta">'+(tested ? 'Testé' : 'Message changé depuis le test')+' : le '+esc(when(item.tested.at))+(item.tested.to ? ' vers +'+esc(item.tested.to) : '')
           +(item.tested.sent ? '' : ' · échec : '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">Obligatoire avant le lancement.</p>')
         +'<div class="campaign-inline"><label class="field"><span class="sr-only">Numéro du test</span><input data-test-number type="tel" inputmode="tel" autocomplete="off" value="'+esc(testTo)+'" placeholder="+212…"></label>'
-        +'<button type="button" class="button" data-campaign="test"'+(busy || !ready ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
+        +'<button type="button" class="button" data-campaign="test"'+(busy || !testable ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
+        +(testable && !ready && stored ? '<p class="campaign-hint">Un test vers un numéro de test reste possible ; le lancement attend la correction ci-dessus.</p>' : '')
         +(simulated ? '<p class="campaign-hint">Hors production, seuls les numéros de test (« Clés API ») reçoivent un message.</p>' : '')+'</div>';
       const approval = !approvalNeeded ? '' : '<div class="campaign-step"><h4>'+icon(approved ? 'circle-check' : 'user-check')+'<span>Validation</span></h4>'
         +'<p class="campaign-meta">'+(approved ? 'Validée le '+esc(when(item.approved.at))+' par '+esc(item.approved.by)+' pour '+plural(item.approved.count, 'destinataire', 'destinataires')+'.'
@@ -257,10 +314,11 @@
       if (chosen !== draft.template_id) { draft.template_id = chosen; draft.variables = {}; draft.media = ''; return 'template'; }
       if (form.elements.media) draft.media = form.elements.media.value;
       form.querySelectorAll('[data-variable]').forEach(row => {
-        const source = row.querySelector('[data-variable-source]').value, input = row.querySelector('[data-variable-value]');
+        const source = row.querySelector('[data-variable-source]')?.value || row.dataset.source || 'literal', input = row.querySelector('[data-variable-value]');
         draft.variables[row.dataset.variable] = {source, value:input.value};
-        input.closest('.field').hidden = source === 'preferences_url' || source === 'preferences_key';
-        input.placeholder = source === 'literal' ? 'Texte' : 'Si absent : texte de remplacement';
+        if (input.tagName === 'SELECT') return;
+        input.closest('.field').hidden = !typed(source);
+        input.placeholder = placeholder(source, row.classList.contains('is-media'));
       });
       return '';
     }
@@ -290,7 +348,7 @@
       signal.addEventListener('abort', () => controller.abort(), {once:true});
       try {
         const data = await request('preview', controller.signal, {audience_id:String(draft.audience_id || ''), topic:draft.topic, template_id:draft.template_id,
-          variables:JSON.stringify(variablesOf()), media:draft.media.trim()});
+          variables:JSON.stringify(variablesOf()), media:draft.media.trim(), name:draft.name.trim()});
         if (pending !== controller) return;
         preview = data; previewError = '';
       } catch (failure) {
@@ -472,10 +530,8 @@
       if (read() === 'template') {
         // Another template: its variables and media replace the previous ones.
         draft.variables = variablesOf();
-        const message = editor.querySelector('[data-campaign-message]');
-        window.PrototypeControls?.release?.(message);
-        message.innerHTML = variablesHtml(editable() ? '' : ' disabled');
-        window.PrototypeControls?.enhance?.(message);
+        redrawMessage();
+        void loadCatalogue();
       }
       renderActions(); lockSteps(); schedulePreview();
     }, {signal});

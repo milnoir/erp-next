@@ -8,9 +8,19 @@ const desert={id:'m1',name:'promo_desert',language:'fr',category:'MARKETING',qua
     variable('body:2','body','2','Variable {{2}} du message',['first_name','last_name','city','preferences_url','literal'],'literal'),
     variable('button:0','url','1','Fin du lien du bouton « Réserver »',['preferences_key','literal'],'literal',{index:0,max:2000})]};
 const plain={id:'m2',name:'promo_simple',language:'fr',category:'MARKETING',quality:'',header:{format:''},body:'Le désert vous attend.',footer:'',buttons:[{type:'OPT_OUT',text:'Arrêter les promotions'}],opt_out:true,variables:[]};
-const options={audiences:[{id:4,name:'Voyageurs',kind:'dynamic',count:2},{id:6,name:'Surf',kind:'dynamic',count:null}],templates:[desert,plain],
+// A carousel (#967): the message, then two cards, each with its content from the catalogue, its image and its text's variable.
+const cardSources=['item_name','item_date','item_price','item_places','first_name','last_name','city','literal'];
+const carousel={id:'c1',name:'carrousel',language:'fr',category:'MARKETING',quality:'',header:{format:''},body:'Bonjour {{1}}, nos départs.',footer:'',buttons:[],opt_out:true,
+  variables:[variable('body:1','body','1','Variable {{1}} du message',['first_name','last_name','city','preferences_url','literal'],'first_name',{card:null}),
+    ...[0,1].flatMap(card=>[variable('card:'+card+':item','card_item','','Contenu de la carte '+(card+1),['catalogue'],'catalogue',{card,max:40}),
+      variable('card:'+card+':media','card_media','','Image de la carte '+(card+1),['item_photo','literal'],'item_photo',{card,max:2000}),
+      variable('card:'+card+':body:1','card_body','1','Variable {{1}} de la carte '+(card+1),cardSources,'literal',{card,max:160})])]};
+const catalogue={groups:[{kind:'edition',label:'Prochains départs',items:[{value:'edition:41',label:'Départ · 9 janv. 2027 · Merzouga · Plus que 4 places'}]},
+  {kind:'destination',label:'Destinations',items:[{value:'destination:7',label:'Destination · Merzouga'}]},{kind:'activity',label:'Activités',items:[]}]};
+const options={audiences:[{id:4,name:'Voyageurs',kind:'dynamic',count:2},{id:6,name:'Surf',kind:'dynamic',count:null}],templates:[desert,plain,carousel],
   others:[{id:'u1',name:'suivi',language:'fr',category:'UTILITY',quality:'',reason:'Modèle utilitaire : une campagne envoie un modèle marketing.'}],
-  sources:{first_name:'Prénom du contact',last_name:'Nom du contact',city:'Ville du contact',preferences_url:'Lien « Mes préférences »',preferences_key:'Fin du lien « Mes préférences »',literal:'Texte fixe'},
+  sources:{first_name:'Prénom du contact',last_name:'Nom du contact',city:'Ville du contact',preferences_url:'Lien « Mes préférences »',preferences_key:'Fin du lien « Mes préférences »',literal:'Texte fixe',
+    catalogue:'Contenu du catalogue',item_photo:'Photo du contenu',item_name:'Nom du contenu',item_date:'Date du départ',item_price:'Prix du contenu',item_places:'Places restantes',item_link:'Lien du contenu, avec suivi'},
   topics:{group_trips:'Voyages en groupe',activities:'Activités'}};
 const saved={'body:1':{source:'first_name',value:'voyageur'},'body:2':{source:'literal',value:'Merzouga'},'button:0':{source:'literal',value:'desert-hiver'}};
 const campaign=(id,name,extra={})=>({id,name,channel:'whatsapp',channel_label:'WhatsApp',status:'draft',status_label:'Brouillon',note:'',audience_id:4,audience:'Voyageurs',topic:'group_trips',
@@ -34,6 +44,7 @@ beforeEach(()=>{
   request=jest.fn(async(operation,signal,fields)=>{
     if(operation==='list')return list;
     if(operation==='options')return options;
+    if(operation==='catalogue')return catalogue;
     if(operation==='preview')return preview();
     if(operation==='save')return {...list,campaign:campaign(Number(fields.id)||9,fields.name,{template_id:fields.template_id,variables:JSON.parse(fields.variables),media:fields.media,updated_at:'2026-12-14T09:00:00Z'})};
     if(operation==='test')return {sent:true,notice:'Test envoyé au +212699000001.',text:'…',campaign:campaign(3,'Désert hiver',{tested:{at:'2026-12-14T09:05:00Z',by:'Admin Triplan',to:'212699000001',sent:true,result:'',current:true}})};
@@ -99,6 +110,69 @@ test('another template brings its own variables; saving sends them with the vers
   expect(JSON.parse(sent.variables)).toEqual({'body:1':{source:'preferences_url',value:''},'body:2':{source:'literal',value:''},'button:0':{source:'literal',value:''}});
   expect(notice).toHaveBeenCalledWith('Campagne enregistrée.');
   expect(q('button[type="submit"]').getAttribute('aria-disabled')).toBe('true');
+});
+
+test('a carousel shows one block per card: its content from the catalogue, its image and variables, saved and previewed with its link (#967)',async()=>{
+  await mount();
+  change(q('select[name="template"]'),'c1');
+  await wait(0);
+  expect(texts('.campaign-card legend')).toEqual(['Carte 1','Carte 2']);
+  expect(calls('catalogue')).toHaveLength(1);
+  // The content comes first in each card, grouped as the catalogue gives it; an empty group is left out.
+  const item=q('[data-variable="card:0:item"] select[data-variable-value]');
+  expect([text(item.closest('label')).startsWith('Contenu'),[...item.querySelectorAll('optgroup')].map(group=>group.label),[...item.options].map(option=>option.value)])
+    .toEqual([true,['Prochains départs','Destinations'],['','edition:41','destination:7']]);
+  // The image takes the content's photo; a typed link shows only once chosen.
+  const media=q('[data-variable="card:1:media"]');
+  expect([media.querySelector('[data-variable-source]').value,media.querySelector('[data-variable-value]').closest('.field').hidden]).toEqual(['item_photo',true]);
+  change(media.querySelector('[data-variable-source]'),'literal');
+  const link=media.querySelector('[data-variable-value]');
+  expect([link.closest('.field').hidden,link.type,link.placeholder]).toEqual([false,'url','https://…']);
+  link.value='https://cdn.triplan.ma/chefchaouen.jpg';link.dispatchEvent(new Event('input',{bubbles:true}));
+  expect(text(q('[data-variable="card:0:body:1"] .campaign-variable-label'))).toBe('Variable {{1}}');
+  change(item,'edition:41');
+  change(q('[data-variable="card:0:body:1"] [data-variable-source]'),'item_name');
+  expect(q('[data-variable="card:0:body:1"] [data-variable-value]').closest('.field').hidden).toBe(true);
+  q('input[name="name"]').value='Départs d’hiver';q('input[name="name"]').dispatchEvent(new Event('input',{bubbles:true}));
+  q('[data-campaign-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+  await wait(0);
+  expect(JSON.parse(calls('save')[0][2].variables)).toEqual({'body:1':{source:'first_name',value:''},'card:0:item':{source:'catalogue',value:'edition:41'},
+    'card:0:media':{source:'item_photo',value:''},'card:0:body:1':{source:'item_name',value:''},'card:1:item':{source:'catalogue',value:''},
+    'card:1:media':{source:'literal',value:'https://cdn.triplan.ma/chefchaouen.jpg'},'card:1:body:1':{source:'literal',value:''}});
+
+  // The preview gets the campaign's name for the links, and shows each card's photo and tracked link.
+  const tracked='https://staging.triplan.ma/destination/merzouga/?edition_id=41&utm_source=msg_wa&utm_medium=social-media&utm_campaign=departs-dhiver&utm_content=carte-1';
+  request.mockImplementation(async(operation)=>operation==='preview'?preview({sample:{text:'Bonjour Nadia, nos départs.',media:'',media_kind:'',buttons:[],contact:'',
+    cards:[{media_kind:'image',media:'https://staging.triplan.ma/wp-content/uploads/merzouga.jpg',text:'Cap sur Merzouga',buttons:['Réserver','Arrêter les promotions'],links:[tracked,'']},
+      {media_kind:'image',media:'',text:'',buttons:['Réserver'],links:['']}]}}):list);
+  q('select[name="audience"]').dispatchEvent(new Event('change',{bubbles:true}));
+  await wait();
+  expect(calls('preview').at(-1)[2].name).toBe('Départs d’hiver');
+  expect([...host.querySelectorAll('.campaign-sample-cards .campaign-card-photo')].map(img=>[img.getAttribute('src'),img.getAttribute('alt')]))
+    .toEqual([['https://staging.triplan.ma/wp-content/uploads/merzouga.jpg','']]);
+  expect(texts('.campaign-sample-cards .campaign-bubble-media span')).toEqual(['Carte 2 : image à choisir']);
+  expect([texts('.campaign-sample-cards .campaign-card-link span'),q('.campaign-sample-cards .campaign-bubble-buttons span').title]).toEqual([[tracked],tracked]);
+});
+
+test('a card keeps a saved content the catalogue no longer offers, so the problem stays visible (#967)',async()=>{
+  rows[0]=campaign(3,'Départs',{template_id:'c1',template:'carrousel · fr',variables:{'card:0:item':{source:'catalogue',value:'edition:99'}}});
+  await mount();
+  await wait(0);
+  const item=q('[data-variable="card:0:item"] select[data-variable-value]');
+  expect([item.value,item.selectedOptions[0].textContent]).toEqual(['edition:99','Plus proposé : edition:99']);
+});
+
+test('without a way to leave, the test stays possible and the launch waits (#967)',async()=>{
+  request.mockImplementation(async(operation)=>{
+    if(operation==='list')return list;
+    if(operation==='options')return options;
+    if(operation==='preview')return preview({problems:['Le message doit permettre de se désinscrire.'],test_problems:[]});
+    throw Error('unexpected '+operation);
+  });
+  await mount();
+  expect(q('[data-campaign="test"]').hasAttribute('aria-disabled')).toBe(false);
+  expect(q('[data-campaign="launch"]').getAttribute('aria-disabled')).toBe('true');
+  expect(text(q('.campaign-panel'))).toContain('Un test vers un numéro de test reste possible ; le lancement attend la correction ci-dessus.');
 });
 
 test('a test then a confirmed launch with the count read opens the follow-up (#968)',async()=>{

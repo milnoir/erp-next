@@ -16,7 +16,7 @@ final class Shell
 {
     /** Route query values passed to the page, in this order. */
     private const QUERY_KEYS = ['tab', 'segment', 'view', 'doc', 'id', 'lead_id', 'contact_id', 'edition_id', 'destination_id', 'activity_id', 'provider_id', 'evaluation_id', 'promotion_id', 'product_id', 'user_id', 'role_id', 'task_id', 'type_id', 'personal', 'preview', 'access_denied', 'audience', 'group', 'scope_type', 'scope_key', 'layout', 'wa_excel', 'page_tab', 'type'];
-    private const TITLES = ['leads'=>'Leads', 'lead'=>'Lead', 'editions'=>'Éditions', 'edition'=>'Édition', 'destination'=>'Destinations', 'destination-edit'=>'Destination', 'destination-form'=>'Formulaires de réservation', 'activities'=>'Activités', 'menu-builder'=>'Menus', 'contacts'=>'Contacts', 'crm-contacts'=>'Contacts', 'dashboard'=>'Tableaux de bord', 'dashboard-lead'=>'Dashboard Leads', 'dashboard-sales'=>'Dashboard Ventes', 'dashboard-marketing'=>'Dashboard Marketing', 'home'=>'Accueil', 'profile'=>'Mon profil', 'calendar'=>'Mon calendrier', 'terrain'=>'Terrain', 'team-evaluation'=>'Évaluation équipe', 'tasks'=>'Tâches', 'task-types'=>'Types de tâches', 'blacklist-requests'=>'Demandes de blacklist', 'client-duplicates'=>'Doublons clients', 'team-evaluations'=>'Évaluations équipe', 'my-evaluations'=>'Mes évaluations', 'loyalty'=>'Fidélité', 'travel-promotions'=>'Codes promo', 'commerce'=>'Boutique', 'emails'=>'Emails', 'whatsapp'=>'WhatsApp', 'website-content'=>'Contenu du site', 'seo'=>'SEO', 'ga4-loader'=>'Google Analytics 4', 'meta-campaign-loader'=>'Chargeur de campagnes Meta', 'evaluation-forms'=>'Formulaires d’évaluation', 'lifecycle-workflows'=>'Cycles de vie et workflows', 'notification-settings'=>'Notifications push', 'api-keys'=>'Clés API', 'dashboard-marketing-costs'=>'Coûts & publicités'];
+    private const TITLES = ['leads'=>'Leads', 'lead'=>'Lead', 'editions'=>'Éditions', 'edition'=>'Édition', 'destination'=>'Destinations', 'destination-edit'=>'Destination', 'destination-form'=>'Formulaires de réservation', 'activities'=>'Activités', 'menu-builder'=>'Menus', 'contacts'=>'Contacts', 'crm-contacts'=>'Contacts', 'dashboard'=>'Tableaux de bord', 'dashboard-lead'=>'Dashboard Leads', 'dashboard-sales'=>'Dashboard Ventes', 'dashboard-marketing'=>'Dashboard Marketing', 'home'=>'Accueil', 'profile'=>'Mon profil', 'calendar'=>'Mon calendrier', 'terrain'=>'Terrain', 'team-evaluation'=>'Évaluation équipe', 'tasks'=>'Tâches', 'task-types'=>'Types de tâches', 'blacklist-requests'=>'Demandes de blacklist', 'client-duplicates'=>'Doublons clients', 'team-evaluations'=>'Évaluations équipe', 'my-evaluations'=>'Mes évaluations', 'loyalty'=>'Fidélité', 'travel-promotions'=>'Codes promo', 'commerce'=>'Boutique', 'emails'=>'Emails', 'whatsapp'=>'WhatsApp', 'website-content'=>'Contenu du site', 'seo'=>'SEO', 'ga4-loader'=>'Google Analytics 4', 'meta-campaign-loader'=>'Chargeur de campagnes Meta', 'tracking-simulator'=>'Simulateur de tracking', 'evaluation-forms'=>'Formulaires d’évaluation', 'lifecycle-workflows'=>'Cycles de vie et workflows', 'notification-settings'=>'Notifications push', 'api-keys'=>'Clés API', 'finance'=>'Finance', 'dashboard-marketing-costs'=>'Coûts & publicités'];
 
     public static function register(): void
     {
@@ -128,7 +128,15 @@ final class Shell
             // page only and only for the administrators the classic pages admit; the actions check both again.
             'ga4Loader' => $config['route']['page'] === 'ga4-loader' ? self::ga4Loader() : null,
             'metaLoader' => $config['route']['page'] === 'meta-campaign-loader' ? self::metaLoader() : null,
+            // « Finance » (#662): the rows are `finance` above; only administrators save, as save_crm_finance_config checks again.
+            'financeEditor' => $config['route']['page'] === 'finance' ? self::financeEditor() : null,
         ];
+    }
+
+    /** « Finance » (#662): whether save_crm_finance_config admits this person (the administrator role, as the action checks). */
+    public static function financeEditor(): array
+    {
+        return ['canEdit' => in_array('administrator', (array) wp_get_current_user()->roles, true)];
     }
 
     /** The classic GA4 loader's nonce and yesterday in the property's time zone (admin/pages/ga4-loader.php). */

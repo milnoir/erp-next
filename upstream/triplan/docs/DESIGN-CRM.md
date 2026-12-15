@@ -796,6 +796,18 @@ attention banner retained. Internal capacity outcomes still guard late payments.
 - The GA4 report table scrolls inside its own focusable region with a sticky header; numbers align right. Targets
   are 44 px and inputs 16 px on phones; buttons take the full width below 640 px.
 
+### Simulateur de tracking
+
+- CRM Next (#667, `tracking-simulator-page.js`, `tracking-simulator.css`, inside the loaders' `.al-*` frame): full
+  width, two cards. The nine nodes of the tracking chain are numbered cards in an ordered list: one column below
+  560 px of page width with an arrow down between them, two below 900 px, three above (container widths), with a
+  chevron to the next card of the row.
+- Each node and step shows its state as a pill with an icon and words (« Actif », « À vérifier », « En attente »,
+  « Échec »), never colour alone; after a simulation a second « Test : … » pill marks the node. Server details are
+  shown as sent, as text.
+- The steps are one bordered list: state, label and detail side by side from 760 px of page width, stacked below.
+  While a simulation runs the button stays focusable (`aria-disabled`). Targets are 44 px and inputs 16 px on phones.
+
 ### Formulaires d’évaluation
 
 - CRM Next (#650, `evaluation-forms-page.js`, `evaluation-forms.css`): full width, one tab per form type as the SEO
@@ -838,6 +850,17 @@ attention banner retained. Internal capacity outcomes still guard late payments.
   one fieldset each (name, ad account, token, primary radio, remove); a removed key is dimmed until the save.
 - The save bar is sticky at the bottom and above the mobile dock; its status line reads out the result. Targets are
   44 px and inputs 16 px on phones; tabs and save buttons take the full width below 640 px (container width).
+
+### Finance
+
+- CRM Next (#662, `finance-page.js`, `finance.css`): full width, one card per list (payment methods, then payment
+  targets) with its count, then a table: slug, label, icon field with its preview on the left, « Actif », order and a
+  red trash `.icon-button` named « Retirer … ». « Ajouter … » sits under each table.
+- Below 720 px of page width (container width) each row becomes a small form: slug and label side by side, the icon
+  on its own line, then « Actif », the order and the remove button; the labels become visible. A slug that a later
+  row repeats gets an amber border and a line saying that row will not be saved.
+- The save bar is sticky at the bottom and above the mobile dock, « Réinitialiser » then « Enregistrer »; its status
+  line reads out unsaved changes and the result. Targets are 44 px and inputs 16 px on phones and touch screens.
 
 ### Options Triplan
 

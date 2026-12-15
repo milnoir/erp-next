@@ -41,7 +41,17 @@
 .campaign-variable:has(> .field[hidden]) { grid-template-columns:minmax(150px,1fr) minmax(170px,2.2fr); }
 .campaign-variable-label { display:grid; gap:2px; min-width:0; font-size:13px; }
 .campaign-variable-label small { overflow:hidden; color:var(--muted); font-size:var(--type-meta); text-overflow:ellipsis; white-space:nowrap; }
+/* A carousel (#967): one block per card, its media link first. */
+.campaign-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px; min-width:0; }
+.campaign-card { display:grid; gap:8px; min-width:0; margin:0; padding:10px 12px; border:1px solid var(--border); border-radius:var(--control-radius); }
+.campaign-card legend { padding:0 4px; font-size:13px; font-weight:700; }
+.campaign-card .campaign-variable { grid-template-columns:minmax(0,1fr); }
+.campaign-variable.is-media .field { display:grid; gap:4px; font-size:13px; }
+/* A card's content from the catalogue (#967): first in its block, its choice drives the card. */
+.campaign-variable.is-item { padding-bottom:8px; border-bottom:1px solid var(--border); }
+.campaign-variable.is-item .field { display:grid; gap:4px; font-size:13px; font-weight:600; }
 .campaign-hint, .campaign-meta { margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.45; }
+.campaign-hint.is-error { color:var(--danger); }
 .campaign-meta i { margin-right:4px; }
 .campaign-note { display:flex; align-items:flex-start; gap:8px; margin:0; padding:8px 10px; border-radius:var(--control-radius); background:var(--warning-surface); color:var(--text); font-size:13px; line-height:1.45; }
 .campaign-note i { margin-top:3px; color:var(--warning); }
@@ -88,14 +98,22 @@
 .campaign-cost i { color:var(--muted); }
 .campaign-sample { display:grid; gap:6px; padding-top:10px; border-top:1px solid var(--border); }
 .campaign-sample h4, .campaign-step h4 { display:flex; align-items:center; gap:8px; margin:0; font-size:13px; }
-/* The message as WhatsApp shows it: a received bubble, its buttons below. */
-.campaign-bubble { display:grid; gap:0; max-width:100%; overflow:hidden; border:1px solid var(--border); border-radius:10px; background:var(--surface); }
+/* The message as WhatsApp shows it: a received bubble, its buttons below. One column no wider than the bubble, so a
+   long media link is cut with an ellipsis instead of widening the text past the bubble (#967). */
+.campaign-bubble { display:grid; grid-template-columns:minmax(0,1fr); gap:0; max-width:100%; overflow:hidden; border:1px solid var(--border); border-radius:10px; background:var(--surface); }
 .campaign-bubble p { margin:0; padding:10px 12px; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
 .campaign-bubble-media { display:flex; align-items:center; gap:8px; padding:10px 12px; background:var(--field); color:var(--muted); font-size:var(--type-meta); }
 .campaign-bubble-media span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .campaign-bubble-buttons { display:grid; border-top:1px solid var(--border); }
 .campaign-bubble-buttons span { padding:8px 12px; color:var(--accent-ink); font-size:13px; font-weight:600; text-align:center; }
 .campaign-bubble-buttons span + span { border-top:1px solid var(--border); }
+/* A carousel's cards after the message, scrolled sideways as WhatsApp does. */
+.campaign-sample-cards { display:flex; gap:8px; padding-bottom:4px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:thin; }
+.campaign-sample-cards .campaign-bubble { flex:0 0 78%; align-content:start; scroll-snap-align:start; }
+/* A card's photo (cropped to a banner, like the phone's card), and the tracked link its button opens. */
+.campaign-card-photo { display:block; width:100%; aspect-ratio:1.91 / 1; object-fit:cover; background:var(--field); }
+.campaign-bubble .campaign-card-link { display:flex; align-items:center; gap:6px; padding:6px 12px 8px; border-top:1px solid var(--border); color:var(--muted); font-size:var(--type-meta); }
+.campaign-card-link span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .campaign-problems { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
 .campaign-problems li { display:flex; align-items:flex-start; gap:8px; color:var(--warning); font-size:13px; line-height:1.45; }
 .campaign-problems i { margin-top:3px; }

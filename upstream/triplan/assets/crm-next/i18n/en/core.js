@@ -272,6 +272,7 @@ CrmNextI18n.add('en', {
   "Réessayer la confirmation": "Retry the confirmation",
   "Fermer": "Close",
   "Type de création indisponible.": "Creation type unavailable.",
+  "Requête de création indisponible.": "Creation request unavailable.",
   "Titre": "Title",
   "Non renseigné": "Not specified",
   "Homme": "Male",

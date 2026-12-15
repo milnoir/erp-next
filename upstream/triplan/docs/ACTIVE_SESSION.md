@@ -1,3 +1,51 @@
+# WhatsApp carousel cards from the catalogue (v2) — #967 — 2026-12-15
+
+- Marketing epic #957. Branch `feature/967-carousel-catalogue-20261215` from `develop`; PR to `develop` only. Refs #967.
+- Each carousel card in « Campagnes » takes a content from the catalogue (an upcoming departure, a destination or an
+  activity); its photo, name, date, price, places and link with the campaign's UTM are read at each send
+  (`CampaignCatalogue`). Anything stale (full, past, unpublished, photo not JPEG/PNG) is a problem: the test and launch
+  wait, a running campaign pauses. See [MARKETING.md](MARKETING.md#whatsapp-campaigns-968).
+- Staging: PR #1326 lets template writes reach Meta's test account (`TRIPLAN_WHATSAPP_TEST_ACCOUNT_ID`, set);
+  `triplan_prochains_departs_carrousel` (3 cards, links `https://staging.triplan.ma/{{1}}`) is approved by Meta.
+
+# Tracking simulator: nothing to Meta, TikTok test events only — #1324 — 2026-12-15
+
+- Issue #1324 (`v1`), reported by the Parity session (#667 port) and chosen as a hotfix in chat:
+  `hotfix/1324-simulator-test-events-20261215` from `main`, then the `develop` port. The simulator sends nothing to Meta (Meta keeps
+  test-coded events for targeting; owner's choice) and sends TikTok a Lead only with the new key
+  `TIKTOK_TEST_EVENT_CODE`. See the [release note](releases/2026-12-15-tracking-simulator-test-events.md).
+
+# CRM Next « Finance » — #662 — 2026-12-15
+
+- Issue #662 (`v2 — 2027`, parity epic #621, wave 2). Branch `feature/662-crm-next-finance-20261215` from `develop`,
+  PR to `develop`; the parity coordinator lands it.
+- `/CRM/finance` in CRM Next: payment methods and targets editor (`finance-page.js`, `finance.css`) over the shell's
+  `finance` configuration and the unchanged `save_crm_finance_config`; `Shell::financeEditor()` gives the edit right.
+  No change to `CrmFinanceConfig`, payments or Google Sheets. See [CRM-NEXT-FINANCE.md](CRM-NEXT-FINANCE.md) and the
+  [release note](releases/2026-12-15-crm-next-finance.md).
+
+# Simulateur de tracking in the new CRM (v2) — #667 — 2026-12-15
+
+- Parity epic #621, wave 2. Branch `feature/667-crm-next-tracking-simulator-20261215` from `develop`; PR to `develop`
+  only. Refs #667.
+- `/CRM/tracking-simulator` in CRM Next: the map of the tracking chain (nine nodes with their live state) and the
+  simulation (utm_source, utm_campaign, confirmation, result steps that also mark their node), over the classic
+  `tracking_diagnostics` and `tracking_simulate` actions, unchanged. Only server change: the page title. See
+  [CRM-NEXT-TRACKING-SIMULATOR.md](CRM-NEXT-TRACKING-SIMULATOR.md) and the
+  [release note](releases/2026-12-15-crm-next-tracking-simulator.md).
+- Staging check is read-only: never run the simulation (it sends events to Meta and TikTok).
+
+# WhatsApp campaigns send carousels (v2) — #967 part 2 — 2026-12-15
+
+- Marketing epic #957. Branch `feature/967-whatsapp-carousel-sending-20261215` from `develop`; PR to `develop` only.
+  Refs #967.
+- « Campagnes » sends an approved carousel: each card takes its image or video link and its variables, typed per
+  campaign (filling from the catalogue is a later part). The send panel shows the cards. A test to a registered test
+  number may go without « Arrêter les promotions » (user's decision); the launch still needs it. See
+  [MARKETING.md](MARKETING.md#whatsapp-campaigns-968).
+- Meta documents a media id for card headers; the campaigns send a `link`, as for a media header. The staging test
+  with Meta's sample `jaspers_market_media_carousel_v1` checks it.
+
 # Composer security advisories — 2026-12-15
 
 - `composer audit` on `develop` reported 9 advisories (PhpSpreadsheet 5.9.0, Guzzle 8.0.1 via `google/auth`).
@@ -18,10 +66,11 @@
   [TICKETS.md](TICKETS.md).
 - #1282 on `feature/1282-ticket-email-20261215`: the group-trip payment email carries the ticket, built at each
   send (`TicketAttachment`).
-- #1283 on `feature/1283-ticket-link-20261215`: `?billet=` in the field app, `GET /field/billets/{id}`, plain page
-  before sign-in; shared-context PR #30 (stacked on #29).
-- #1284 on `feature/1284-ticket-scanner-20261215`: scanner button on Présences, camera in the page,
-  `BarcodeDetector` with jsQR 1.4.0 vendored as fallback.
+- #1283 on staging (PR #1294): `?billet=` in the field app, `GET /field/billets/{id}`, plain page before sign-in;
+  shared-context PR #30 (stacked on #29) awaits a human merge.
+- #1284 on staging (PRs #1306, #1308): scanner button on Présences, `BarcodeDetector` with jsQR 1.4.0 as fallback.
+  Follow-up on `feature/1284-scan-toast-20261215`: one read closes the scanner; big toast coloured by outcome
+  (green present, cyan another trip, red no ticket); the other-trip dialog becomes the blue toast.
 
 # Lead tables: « Dernière pub cliquée » column — #1276 — 2026-12-15
 

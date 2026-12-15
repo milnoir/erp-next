@@ -1,0 +1,83 @@
+/* « Finance » (#662, finance-page.js): full width, the payment methods then the payment targets, one table row per
+   method or target, the save bar fixed under the lists. Below 720px of page width (container width) each row becomes
+   a small form: slug and label, the icon with its preview, then « Actif », the order and the remove button. On phones
+   the page runs under the floating dock (--dock-space, styles.css). */
+.fin-page { container:finance / inline-size; display:flex; flex-direction:column; gap:var(--workspace-gap); height:100%; min-width:0; min-height:0; overflow:auto;
+  overscroll-behavior:contain; scrollbar-width:thin; padding-bottom:var(--dock-space,0px); }
+.fin-page > * { flex:none; }
+.fin-head p { margin:0; max-width:80ch; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.fin-page code { padding:1px 5px; border-radius:4px; background:var(--field); color:var(--text); font-size:.92em; }
+.fin-readonly { display:flex; align-items:center; gap:8px; width:fit-content; margin-top:10px !important; padding:8px 12px; border-radius:var(--radius); color:var(--text) !important;
+  background:var(--warning-surface); box-shadow:inset 0 0 0 1px var(--warning-border); }
+.fin-page :is(button, input):focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+
+.fin-section { display:flex; flex-direction:column; gap:12px; }
+.fin-section-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.fin-section-head h2 { margin:0; font-size:16px; line-height:1.3; }
+.fin-section-head p { margin:3px 0 0; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.fin-count { flex:none; padding:3px 8px; border-radius:999px; background:var(--field); color:var(--muted); font-size:var(--type-meta); font-weight:600; white-space:nowrap; }
+
+.fin-table { width:100%; border-collapse:collapse; font-size:13px; }
+.fin-table th, .fin-table td { padding:6px 8px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+.fin-table thead th { padding-top:0; color:var(--muted); font-size:var(--type-meta); font-weight:600; white-space:nowrap; }
+.fin-table tbody tr:last-child > * { border-bottom:0; }
+.fin-table :is(th, td):first-child { padding-left:0; }
+.fin-table :is(th, td):last-child { padding-right:0; }
+.fin-col-slug { width:18%; }
+.fin-col-icon { width:30%; }
+.fin-col-enabled { width:64px; text-align:center !important; }
+.fin-col-order { width:96px; }
+.fin-col-remove { width:44px; text-align:right !important; }
+.fin-cell-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+.fin-table input:not([type="checkbox"]) { width:100%; min-width:0; min-height:36px; padding:7px 9px; border:1px solid var(--control-border); border-radius:var(--control-radius);
+  background:var(--field); color:var(--text); font:inherit; font-size:var(--type-field); }
+.fin-table input::placeholder { color:var(--muted); }
+.fin-table input:disabled { opacity:.6; cursor:not-allowed; }
+.fin-table input[aria-describedby] { border-color:var(--warning); }
+.fin-icon-field { display:flex; align-items:stretch; min-width:0; }
+.fin-icon-preview { display:grid; flex:none; place-items:center; width:36px; border:1px solid var(--control-border); border-right:0; border-radius:var(--control-radius) 0 0 var(--control-radius);
+  background:var(--surface); color:var(--accent-ink); font-size:14px; }
+.fin-icon-field input { border-radius:0 var(--control-radius) var(--control-radius) 0 !important; }
+.fin-check { display:inline-flex; align-items:center; justify-content:center; gap:10px; min-width:36px; min-height:36px; cursor:pointer; }
+.fin-check input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent-ink); }
+.fin-check:has(input:disabled) { cursor:not-allowed; }
+.fin-hint { margin:4px 0 0; color:var(--warning); font-size:var(--type-meta); line-height:1.4; }
+.fin-hint[hidden], .fin-empty[hidden] { display:none; }
+.fin-page .fin-remove { color:var(--danger); }
+.fin-page .fin-remove:hover:not([aria-disabled="true"]) { background:var(--danger-surface); }
+.fin-page [aria-disabled="true"] { opacity:.55; cursor:not-allowed; }
+.fin-empty { margin:0; padding:14px; border-radius:var(--control-radius); background:var(--field); color:var(--muted); font-size:13px; }
+.fin-section-foot .button { width:fit-content; }
+
+.fin-savebar { position:sticky; bottom:0; z-index:2; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px 16px; padding:12px 16px;
+  border-radius:var(--radius); background:var(--surface); box-shadow:0 -1px 0 var(--border), 0 -6px 16px #0b1f2e14; }
+.fin-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.fin-status { flex:1 1 240px; margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.fin-status:empty { display:none; }
+.fin-status[data-tone="success"] { color:var(--success); }
+.fin-status[data-tone="warn"] { color:var(--warning); }
+.fin-status[data-tone="danger"] { color:var(--danger); }
+
+@container finance (max-width:719px) {
+  .fin-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+  .fin-table, .fin-table tbody { display:block; }
+  .fin-table tr { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) auto; gap:8px 12px; padding:12px 0; border-bottom:1px solid var(--border); }
+  .fin-table tbody tr:last-child { border-bottom:0; }
+  .fin-table :is(th, td), .fin-table :is(th, td):is(:first-child, :last-child) { width:auto; padding:0; border:0; text-align:left !important; }
+  .fin-table .fin-col-label { grid-column:2 / -1; }
+  .fin-table .fin-col-icon { grid-column:1 / -1; }
+  .fin-table :is(.fin-col-enabled, .fin-col-remove) { align-self:end; }
+  .fin-cell-label { position:static; display:block; width:auto; height:auto; margin-bottom:4px; overflow:visible; clip:auto; color:var(--muted); font-size:var(--type-meta); white-space:normal; }
+  .fin-check { justify-content:flex-start; width:100%; }
+  .fin-check .fin-cell-label { margin:0; color:var(--text); font-size:13px; }
+  .fin-savebar { justify-content:stretch; }
+  .fin-actions { width:100%; }
+  .fin-actions .button { flex:1 1 0; justify-content:center; }
+}
+/* Phones and touch screens (as the shell's pointer:coarse rule): 44px targets, 16px inputs (no zoom on focus). */
+@media (max-width:760px), (pointer:coarse) {
+  .fin-check, .fin-actions .button, .fin-section-foot .button { min-height:44px; }
+  .fin-page .icon-button { width:44px; height:44px; }
+  .fin-table input:not([type="checkbox"]) { min-height:44px; font-size:16px; }
+  .fin-icon-preview { width:44px; }
+}

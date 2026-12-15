@@ -89,9 +89,11 @@
     relatedBusy:'Une édition liée est en cours de modification par un autre utilisateur.',relatedVersion:'Version de l’édition liée indisponible.'}});
 
   // Creation forms (create-wizards.js, CrmCreate.register): Triplan's « Créer » dialogs, answered by CreationService
-  // through the core's creation request. A module's form of the same kind registered later replaces Triplan's.
+  // through the core's creation request, whose action Triplan names here (#1296). A module's form of the same kind
+  // registered later replaces Triplan's.
   const create=window.CrmCreate;
   if(typeof create?.register!=='function')return;
+  create.configure({action:'triplan_next_creation'});
   const contactLabel=id=>'Contact #'+id;
   create.register('lead',{title:'Créer un lead',
     defaults:()=>({kind:'group_trip',mode:'single',status:'new',travelers:[{contact_id:''}],_contacts:[]}),

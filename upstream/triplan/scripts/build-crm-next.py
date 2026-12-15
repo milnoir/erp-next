@@ -117,6 +117,8 @@ OWNED.update({'website-content-page.js', 'website-content.css'})
 OWNED.update({'seo-page.js', 'seo.css'})
 # « Google Analytics 4 » and « Chargeur de campagnes Meta » (#666 part 2): the classic loaders, loaded on their own pages only.
 OWNED.update({'ga4-loader-page.js', 'meta-loader-page.js', 'analytics-loaders.css'})
+# « Simulateur de tracking » (#667): the classic tracking map and simulation, loaded on its own page only.
+OWNED.update({'tracking-simulator-page.js', 'tracking-simulator.css'})
 # « Formulaires d’évaluation » (#650): the classic evaluation forms configuration, loaded on its own page only.
 OWNED.update({'evaluation-forms-page.js', 'evaluation-forms.css'})
 # « Cycles de vie et workflows » (#664): the classic lifecycle and workflow manager, loaded on its own page only.
@@ -125,6 +127,8 @@ OWNED.update({'lifecycles-page.js', 'lifecycles.css'})
 OWNED.update({'push-settings-page.js', 'push-settings.css'})
 # « Clés API & intégrations » (#666): the classic API keys page, loaded on its own page only.
 OWNED.update({'api-keys-page.js', 'api-keys.css'})
+# « Finance » (#662): the classic payment methods and targets editor, loaded on its own page only.
+OWNED.update({'finance-page.js', 'finance.css'})
 # « Marketing › Réglages » (#959), loaded on its own page only.
 OWNED.update({'marketing-settings.js', 'marketing-settings.css'})
 # « Marketing › Audiences » (#963), loaded on its own page only.

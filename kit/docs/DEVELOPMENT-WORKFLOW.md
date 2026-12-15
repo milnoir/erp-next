@@ -25,7 +25,7 @@ script has run.**
 | Deploy staging | `bash scripts/deploy.sh staging` after a merge or push to `develop` |
 | Deploy production | `bash scripts/deploy.sh production` after a PR merge into `main` |
 | Test a commit, branch or PR | `bash scripts/server-test.sh [<commit>]` (default `HEAD`), a few minutes plus the queue; agents run it in the background |
-| See the test queue | `bash scripts/server-test.sh --queue`, or `--watch` to keep it on screen |
+| See the test queue | `bash scripts/server-test.sh --queue`, `--watch` to keep it on screen, or `--web` for the live visual page in the browser |
 | Deployed revision vs GitHub | `bash scripts/deploy.sh <staging or production> --status` |
 | Preview a deployment | `bash scripts/deploy.sh <staging or production> --dry-run` |
 | Weekly safety net | GitHub Actions `Tests` on `main` (`.github/workflows/test.yml`), scheduled |
@@ -84,7 +84,10 @@ tested commit. When the commit is on GitHub, the result is posted as its commit 
 - `bash scripts/server-test.sh --queue` shows the queue on the server: the run being tested and
   its step, the runs waiting in order with their wait, runs of older copies of the script, and
   the results of the last 24 hours with the median wait. `--watch` refreshes it every 15 seconds
-  until Ctrl-C, and `--json` prints the same data as JSON for tools.
+  until Ctrl-C, and `--json` prints the same data as JSON for tools. `--web` serves the visual
+  page `scripts/lib/queue-monitor.html` on `127.0.0.1` and opens it in the browser: it shows the
+  run being tested and its steps, the waiting runs, a timeline and recent results, refreshed every
+  15 seconds until Ctrl-C.
 - Before merging any PR (to `develop` or `main`, hotfixes and ports included), run it on the
   PR's head commit and merge only on `success`; run it again after new commits. When every
   file the commit changes (compared with `develop` or `main`, whichever is closer) is

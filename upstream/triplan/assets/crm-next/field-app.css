@@ -316,6 +316,24 @@ html:not(.field-mode) .field-toast { bottom:calc(16px + env(safe-area-inset-bott
 .field-toast-timer .field-toast-ring { stroke:#fff; stroke-dasharray:100; stroke-dashoffset:0; animation:field-toast-ring linear forwards; }
 .field-toast.is-held .field-toast-ring { animation-play-state:paused; }
 @keyframes field-toast-ring { to { stroke-dashoffset:100; } }
+/* A ticket's outcome (2026-12-15): bigger, and coloured so the leader reads it at a glance: green newly present, Triplan
+   cyan another trip (midnight text: white on cyan is 2.35:1), red not a ticket; « Déjà présent », closed and offline stay dark. */
+.field-toast.is-ticket { width:min(480px,calc(100% - 16px)); min-height:64px; gap:12px; padding:10px 12px 10px 16px; border-radius:16px; font-size:17px; font-weight:600; line-height:1.3; box-shadow:0 10px 28px #0b223940; }
+.field-toast.is-ticket .field-toast-text { gap:12px; }
+/* Its button gets its own row under the text, so a long trip keeps the toast's width (staging check at 375 px). */
+.field-toast.is-ticket { display:grid; grid-template-columns:minmax(0,1fr) auto; row-gap:0; }
+.field-toast.is-ticket .field-toast-text { grid-row:1; grid-column:1; }
+.field-toast.is-ticket .field-toast-timer { grid-row:1; grid-column:2; }
+.field-toast.is-ticket .field-toast-undo { grid-row:2; grid-column:1 / -1; justify-self:start; margin-left:26px; }
+.field-toast.is-ticket .field-toast-text > i { flex:0 0 auto; font-size:24px; }
+.field-toast.is-ticket .field-toast-timer { flex-basis:24px; width:24px; height:24px; }
+.field-toast[data-tone="present"] { background:#15803d; }
+.field-toast[data-tone="invalid"] { background:#b42318; }
+.field-toast[data-tone="trip"] { background:#1bbaca; color:#0b2239; }
+.field-toast[data-tone="trip"] .field-toast-undo { color:#0b2239; }
+.field-toast[data-tone="trip"] .field-toast-undo:focus-visible { outline-color:#0b2239; }
+.field-toast[data-tone="trip"] .field-toast-timer circle { stroke:#0b223940; }
+.field-toast[data-tone="trip"] .field-toast-timer .field-toast-ring { stroke:#0b2239; }
 /* Présences (#1059): a check moves the row down; options open under the traveller. */
 .field-rows li.field-presence-row { display:block; padding:0; }
 /* Swiped to the left (2026-12-08): « Ne répond pas », « Abandon » and the departure place behind the row. */

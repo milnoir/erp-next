@@ -75,6 +75,10 @@
       [".triplan-server-tests", ".{{PROJECT_SLUG}}-server-tests"],
       ["triplan-tests-", "{{PROJECT_SLUG}}-tests-"]
     ],
+    "queue-monitor": [
+      ["in this checkout of the Triplan repository", "in this checkout of the {{PROJECT_NAME}} repository"],
+      ["~/Documents/Triplan_workspace/Triplan-CRM/Triplan-CRM", "~/Documents/{{PLUGIN_DIR}}"]
+    ],
     "ui-rules": [
       ["triplan-emil-design-eng", "{{PROJECT_SLUG}}-emil-design-eng"],
       ["the Triplan mountain mark (`assets/crm-next/assets/triplan-mark.svg`, cropped from the public logo)", "the project mark (`assets/crm-next/assets/{{PROJECT_SLUG}}-mark.svg`)"],
@@ -98,7 +102,8 @@
     { "from": ".github/workflows/test.yml", "to": "kit/.github/workflows/test.yml" },
     { "from": "scripts/deploy.sh", "to": "kit/scripts/deploy.sh", "rules": "deploy" },
     { "from": "scripts/server-test.sh", "to": "kit/scripts/server-test.sh", "rules": "deploy" },
-    { "from": "scripts/lib/", "to": "kit/scripts/lib/" },
+    { "from": "scripts/lib/", "to": "kit/scripts/lib/", "except": ["queue-monitor.html"] },
+    { "from": "scripts/lib/queue-monitor.html", "to": "kit/scripts/lib/queue-monitor.html", "rules": "queue-monitor" },
     { "from": "scripts/validate-project-skills.py", "to": "kit/scripts/validate-project-skills.py", "rules": "skill" },
     { "from": "scripts/requirements-skills.txt", "to": "kit/scripts/requirements-skills.txt" },
     { "from": "docs/crm-ui-evolution/RULES.md", "to": "kit/docs/crm-ui-evolution/RULES.md", "rules": "ui-rules" }

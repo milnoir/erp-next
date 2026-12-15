@@ -18,7 +18,7 @@ beforeEach(()=>{
   window.CrmNextControls={enhance:jest.fn(),release:jest.fn()};window.CrmNextMotion={animate:jest.fn()};
   answers={config:{groups:[{value:'a',label:'Groupe A'},{value:'b',label:'Groupe B'}]},lookup:{items:[{id:3,label:'Client trois'}],more:false},create:{id:40,message:'Créée'}};
   window.fetch=jest.fn(async(_url,{body})=>reply(answers[body.get('operation')]));
-  window.eval(transport);window.eval(source);confirm=jest.fn(async()=>true);notice=jest.fn();window.CrmCreate.configure({confirm,notify:notice});
+  window.eval(transport);window.eval(source);confirm=jest.fn(async()=>true);notice=jest.fn();window.CrmCreate.configure({confirm,notify:notice,action:'app_creation'});
 });
 afterEach(()=>{window.CrmCreate.destroy();delete window.CrmCreate;delete window.fetch;jest.useRealTimers();});
 const $=selector=>document.querySelector(selector);
@@ -31,14 +31,14 @@ test('a kind without a registered form does not open',async()=>{
   expect(window.CrmCreate.isOpen()).toBe(false);
 });
 
-test('a form that only names its title asks a « Titre » and sends it through the creation request',async()=>{
+test('a form that only names its title asks a « Titre » and sends it through the application\'s creation request',async()=>{
   window.CrmCreate.register('note',{title:'Créer une note'});
   const onCreated=jest.fn(),completion=window.CrmCreate.open('note',{onCreated});await flush();
   expect($('h2').textContent).toBe('Créer une note');expect($('[type="submit"]').textContent).toBe('Créer');
-  expect(calls('config')).toEqual([expect.objectContaining({type:'note',operation:'config',nonce:'nonce'})]);
+  expect(calls('config')).toEqual([expect.objectContaining({action:'app_creation',type:'note',operation:'config',nonce:'nonce'})]);
   expect($('[name="title"]').required).toBe(true);expect($('[name="title"]').value).toBe('');
   input('title','Relance');submit();await flush();
-  expect(calls('create')).toEqual([expect.objectContaining({type:'note',payload:JSON.stringify({title:'Relance'}),request_id:expect.any(String)})]);
+  expect(calls('create')).toEqual([expect.objectContaining({action:'app_creation',type:'note',payload:JSON.stringify({title:'Relance'}),request_id:expect.any(String)})]);
   expect(await completion).toMatchObject({id:40});expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({id:40}));
   expect(notice).toHaveBeenCalledWith('Créée','success');expect(document.activeElement.id).toBe('opener');
 });
@@ -111,6 +111,18 @@ test('a form registered later replaces the earlier one of the same kind',async()
   window.CrmCreate.open('note');await flush();
   expect($('h2').textContent).toBe('Nouvelle note');expect($('[name="title"]')).toBeNull();input('subject','Atlas');submit();await flush();
   expect(calls('create')[0].payload).toBe(JSON.stringify({subject:'Atlas'}));
+});
+
+test('without an application action, a form that needs the creation request refuses and sends nothing (#1296)',async()=>{
+  window.CrmCreate.configure({action:''});window.CrmCreate.register('note',{title:'Créer une note'});
+  const completion=window.CrmCreate.open('note');await flush();
+  expect(fetch).not.toHaveBeenCalled();expect($('.next-create-error').textContent).toBe('Requête de création indisponible.');
+  expect($('.next-create-body button').textContent).toBe('Réessayer');expect(window.CrmCreate.hasDraft()).toBe(false);
+  expect(await window.CrmCreate.close()).toBe(true);expect(await completion).toBeNull();
+  // A form that loads and creates through its own requests needs no application action.
+  window.CrmCreate.register('memo',{title:'Créer un mémo',load:async()=>({}),create:async()=>({id:41})});
+  const own=window.CrmCreate.open('memo');await flush();input('title','Relance');submit();await flush();
+  expect(fetch).not.toHaveBeenCalled();expect(await own).toMatchObject({id:41});
 });
 
 test('the core request keeps an unknown result uncertain with the same key; a refusal takes a fresh key',async()=>{

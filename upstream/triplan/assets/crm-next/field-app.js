@@ -450,7 +450,7 @@
       indicator.style.width=selected.offsetWidth+'px';indicator.style.transform='translateX('+selected.offsetLeft+'px)';
     }
     /** Present or not (#831); present also clears « Ne répond pas » and « Abandon »: the traveller came (#1059). */
-    function toggleArrival(id,moved){
+    function toggleArrival(id,moved,tone=''){
       const packet=packetNow(),people=packet.participants||[],person=people.find(row=>Number(row.lead_id)===id);
       if(!person||closed(packet.edition))return;
       const arrived=!presence(people).get(id)?.arrived,was=etatOf(people).get(id)?.value||'',entries=[{type:'check_depart',payload:{lead_id:id,value:arrived}}];
@@ -460,7 +460,7 @@
       try{sync.recordAll(editionId,entries);}catch(error){notice(error.message);return;}
       updateCheckin(moved);
       if(document.activeElement?.dataset?.fieldCheck===String(id)&&next)q('[data-field-check="'+next+'"]')?.focus({preventScroll:true});
-      toast((arrived?'Présent : ':'Présence retirée : ')+(person.nom_complet||'Voyageur'),{glyph:arrived?'circle-check':'rotate-left',undo:()=>{
+      toast((arrived?'Présent : ':'Présence retirée : ')+(person.nom_complet||'Voyageur'),{glyph:arrived?'circle-check':'rotate-left',tone:arrived?tone:'',ms:arrived&&tone?7000:undefined,undo:()=>{
         const back=[{type:'check_depart',payload:{lead_id:id,value:!arrived}}];
         // Undoing « présent » also brings back the mark it cleared (#1059).
         if(arrived&&ETATS[was])back.push({type:'etat',payload:{lead_id:id,value:was}});
@@ -469,6 +469,8 @@
     }
     // ── Tickets (#1283): a ticket's QR code holds /CRM/terrain/?billet=<lead id> ───────────────────────
     const TICKET_UNKNOWN='Billet non reconnu : réservation introuvable ou annulée.';
+    /** A ticket's outcome in the big toast (2026-12-15): green newly present, Triplan blue another trip, red no ticket, dark otherwise. */
+    const ticketToast=(text,tone,glyph,options={})=>toast(text,{tone,glyph,ms:5000,...options});
     /** The trip saved on this device where the ticket's traveller is, or 0. */
     function ticketTrip(leadId){
       for(const trip of sync.cachedTrips()?.rows||[])if((sync.cached(trip.id)?.packet?.participants||[]).some(row=>Number(row.lead_id)===leadId))return Number(trip.id);
@@ -480,44 +482,42 @@
      */
     async function openTicket(raw){
       const leadId=Number(raw)||0;
-      if(!(leadId>0)){toast(TICKET_UNKNOWN,{glyph:'triangle-exclamation'});return;}
+      if(!(leadId>0)){ticketToast(TICKET_UNKNOWN,'invalid','circle-xmark');return;}
       let tripId=ticketTrip(leadId);
       if(!tripId){
         let found=null;
         try{found=await sync.ticket(leadId,events.signal);}
         catch(error){
           if(destroyed||error.name==='AbortError')return;
-          if(error.status===404)toast(TICKET_UNKNOWN,{glyph:'triangle-exclamation'});
-          else if(error.offline)toast('Hors ligne : voyageur absent de vos voyages enregistrés. Réessayez avec du réseau.',{glyph:'wifi'});
+          if(error.status===404)ticketToast(TICKET_UNKNOWN,'invalid','circle-xmark');
+          else if(error.offline)ticketToast('Hors ligne : voyageur absent de vos voyages enregistrés. Réessayez avec du réseau.','info','wifi');
           else notice(error.message);
           return;
         }
         if(destroyed)return;
-        if(!found?.mine){void otherTrip(found||{});return;}
+        if(!found?.mine){otherTrip(found||{});return;}
         tripId=Number(found.edition?.id)||0;
       }
       if(editionId!==tripId||view!=='checkin')await show(tripId,{vue:VUES.checkin,focus:false});
       if(destroyed||editionId!==tripId)return;
       const packet=packetNow(),people=packet.participants||[],person=people.find(row=>Number(row.lead_id)===leadId);
-      if(!person){toast(TICKET_UNKNOWN,{glyph:'triangle-exclamation'});return;}
-      if(closed(packet.edition)){toast('Voyage clôturé : le pointage est fermé.',{glyph:'lock'});return;}
-      if(presence(people).get(leadId)?.arrived){toast('Déjà présent : '+(person.nom_complet||'Voyageur'),{glyph:'circle-check'});return;}
-      toggleArrival(leadId);
+      if(!person){ticketToast(TICKET_UNKNOWN,'invalid','circle-xmark');return;}
+      if(closed(packet.edition)){ticketToast('Voyage clôturé : le pointage est fermé.','info','lock');return;}
+      if(presence(people).get(leadId)?.arrived){ticketToast('Déjà présent : '+(person.nom_complet||'Voyageur'),'info','user-check');return;}
+      toggleArrival(leadId,false,'present');
     }
-    /** The traveller of another trip: which trip, its dates and its leaders, with a call to the first one who has a phone. */
-    async function otherTrip(found){
+    /** The traveller of another trip, in the blue toast: which trip, its dates and its leaders, with a call to the first one who has a phone. */
+    function otherTrip(found){
       const edition=found.edition||{},leaders=(found.accompagnateurs||[]).filter(row=>String(row.nom||'').trim());
       const trip=[edition.destination||'un autre voyage',edition.date_depart?range(edition.date_depart,edition.date_retour):''].filter(Boolean).join(' · ');
       const names=leaders.map(row=>String(row.nom).trim()),caller=leaders.find(row=>phoneHref(row.telephone));
       const text=(found.nom||'Ce voyageur')+' voyage sur '+trip+(names.length?' avec '+names.join(' et ')+'.':' (pas encore d’accompagnateur).');
-      if(!window.CrmConfirm){toast(text,{glyph:'circle-info',ms:8000});return;}
-      const content=document.createElement('p');content.className='field-ticket-other';content.textContent=text;
-      const call=await window.CrmConfirm.open({title:'Voyageur d’un autre voyage',content,cancelLabel:'OK',choices:caller?[{value:'call',label:'Appeler '+String(caller.nom).trim().split(/\s+/)[0]}]:[],signal:events.signal});
-      if(call==='call'&&!destroyed)window.location.assign(phoneHref(caller.telephone));
+      const action=caller?{label:'Appeler '+String(caller.nom).trim().split(/\s+/)[0],run:()=>{if(!destroyed)window.location.assign(phoneHref(caller.telephone));}}:null;
+      ticketToast(text,'trip','route',{ms:9000,action});
     }
 
-    // ── Ticket scanner on Présences (#1284): the back camera reads tickets until « Fermer » ───────────────
-    const SCAN_HINT='Placez le QR code du billet dans le cadre.',SCAN_EVERY=200,SCAN_REPEAT=4000;
+    // ── Ticket scanner on Présences (#1284): the back camera reads one code, then closes until the button again ──
+    const SCAN_HINT='Placez le QR code du billet dans le cadre.',SCAN_EVERY=200;
     let scanner=null,jsqrLoading=null;
     const canScan=()=>!!navigator.mediaDevices?.getUserMedia;
     /** The lead id in a ticket's link (…/CRM/terrain/?billet=<id>), or 0 for any other code. */
@@ -549,7 +549,7 @@
     const stopStream=session=>{for(const track of session?.stream?.getTracks?.()||[])track.stop();};
     async function openScanner(){
       if(scanner||!canScan())return;
-      const session={stream:null,timer:0,read:null,last:'',lastAt:0,busy:false};scanner=session;
+      const session={stream:null,timer:0,read:null};scanner=session;
       q('[data-field-scanner]').hidden=false;q('.field-app').classList.add('is-scanning');scanInert(true);scanStatus(SCAN_HINT);
       q('[data-field-scan-close]').focus({preventScroll:true});
       try{
@@ -566,27 +566,22 @@
           :error?.message==='jsqr'?'Le lecteur de QR code n’a pas pu se charger. Réessayez avec du réseau.':'La caméra n’a pas pu démarrer.');
       }
     }
-    /** A frame every 200 ms; none while a ticket is being handled or a dialog asks something. */
+    /** A frame every 200 ms until a code is read. */
     function scanLoop(session){
       session.timer=setTimeout(async()=>{
         if(scanner!==session)return;
-        if(!session.busy&&!document.querySelector('dialog[open]')){
-          let text='';try{text=await session.read(q('[data-field-scanner-video]'));}catch{}
-          if(scanner!==session)return;
-          if(text)await scanned(session,text);
-        }
-        if(scanner===session)scanLoop(session);
+        let text='';try{text=await session.read(q('[data-field-scanner-video]'));}catch{}
+        if(scanner!==session)return;
+        if(text){await scanned(text);return;}
+        scanLoop(session);
       },SCAN_EVERY);
     }
-    async function scanned(session,text){
-      // A ticket held in the frame counts once: again only after another code, or 4 s out of view, so the toast keeps its « Annuler ».
-      const seen=text===session.last&&Date.now()-session.lastAt<SCAN_REPEAT;
-      session.last=text;session.lastAt=Date.now();
-      if(seen)return;
-      const id=ticketOf(text);
-      if(!id){scanStatus('Ce code n’est pas un billet Triplan.');return;}
-      scanStatus(SCAN_HINT);navigator.vibrate?.(40);
-      session.busy=true;try{await openTicket(id);}finally{session.busy=false;}
+    /** Any code read closes the camera first, so it is read once; the big toast then says what it was (2026-12-15). */
+    async function scanned(text){
+      closeScanner();
+      const id=ticketOf(text);navigator.vibrate?.(id?40:[60,50,60]);
+      if(!id){ticketToast('Ce code n’est pas un billet Triplan.','invalid','circle-xmark');return;}
+      await openTicket(id);
     }
     function closeScanner(){
       const session=scanner;if(!session)return;
@@ -1561,12 +1556,14 @@
     }
 
     // ── Toast (2026-12-08): what was just done, over the tabs, with « Annuler » and a ring that empties until it goes ──
-    function toast(text,{undo=null,glyph='circle-check',ms=undo?6000:3500}={}){
+    function toast(text,{undo=null,action=undo&&{label:'Annuler',run:undo},glyph='circle-check',tone='',ms=action?6000:3500}={}){
       const node=q('[data-field-toast]');if(!node||destroyed)return;
-      clearTimeout(toastTimer);undoAction=undo;toastLeft=ms;toastAt=Date.now();
+      clearTimeout(toastTimer);undoAction=action?.run||null;toastLeft=ms;toastAt=Date.now();
       node.classList.remove('is-held');
+      // A ticket's outcome is bigger and coloured by its tone; every other toast stays the small dark one.
+      node.classList.toggle('is-ticket',!!tone);if(tone)node.dataset.tone=tone;else delete node.dataset.tone;
       node.innerHTML='<span class="field-toast-text">'+icon(glyph)+'<span>'+esc(text)+'</span></span>'
-        +(undo?'<button type="button" class="field-toast-undo" data-field-toast-undo>Annuler</button>':'')
+        +(action?'<button type="button" class="field-toast-undo" data-field-toast-undo>'+esc(action.label)+'</button>':'')
         +'<svg class="field-toast-timer" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"></circle><circle class="field-toast-ring" cx="10" cy="10" r="8" pathLength="100" style="animation-duration:'+ms+'ms"></circle></svg>';
       node.classList.add('is-open');
       toastTimer=setTimeout(closeToast,ms);

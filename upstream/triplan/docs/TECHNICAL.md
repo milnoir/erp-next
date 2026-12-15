@@ -81,6 +81,8 @@ rather than assuming a fixed table count or an application-wide no-SQL rule.
   [PROGRAMME-FAQ-LIBRARY.md](PROGRAMME-FAQ-LIBRARY.md).
 - Booking, lead families, capacity, payments and callbacks:
   [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md).
+- Payment methods and targets (`CrmFinanceConfig`, option `crm_finance_config`; classic page `admin/pages/finance.php`):
+  the CRM Next page on staging (#662) is described in [CRM-NEXT-FINANCE.md](CRM-NEXT-FINANCE.md).
 - Native commerce: [native-commerce.md](native-commerce.md). Public catalog/cart need
   the root flag, their respective rollout flags and completed migration readiness.
   Missing WooCommerce can activate registration fallback, not bypass those public gates.
@@ -511,6 +513,8 @@ metadata, preserving old rows. See [Meta contract](META-MARKETING.md).
 panel's metadata (`LeadPanelData::build`); tests `MetaAdNamesTest`, `LeadPanelDataTest`.
 On staging, the GA4 loader and the Meta campaign loader open in CRM Next over their unchanged actions (#666 part 2,
 [CRM-NEXT-ANALYTICS-LOADERS.md](CRM-NEXT-ANALYTICS-LOADERS.md)); the shell gives each action's nonce on its page only.
+The tracking simulator opens there too over the unchanged `tracking_diagnostics` and `tracking_simulate` actions (#667,
+[CRM-NEXT-TRACKING-SIMULATOR.md](CRM-NEXT-TRACKING-SIMULATOR.md)).
 `LeadLastAd` (2026-12-15, #1276) builds the lead tables' « Dernière pub cliquée » cell (`last_ad` in
 `Lead::build_table_item`) from the lead's `lead_last_ad_*` fields: platform · campaign · ad. It
 names Meta ids with `MetaAdNames::names($ids, false)` (saved names and synced spend, never a Meta

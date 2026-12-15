@@ -218,16 +218,18 @@ right after `create-wizards.js`.
   operation), `range(host, onChange, {first})` (a period in `values.start_date` and `values.end_date`), `child(kind,
   done)` (another creation opened over the form, `done(result)` once created), `request(operation, values, signal)`,
   `node`, `button`, `iconButton`, `disposable`, `setError`, `isActive()`, `format`, `weekly` and `id`. The creation
-  request is `triplan_next_creation` (`CreationService`), with the rule of [Requests](#requests-1187). Every form keeps
-  the dialog's abandon, busy and same-key retry behaviour. Triplan registers leads (travelers, nested contacts),
+  request follows the rule of [Requests](#requests-1187); its action is the application's, named with
+  `CrmCreate.configure({action})` (Triplan: `triplan_next_creation`, answered by `CreationService`, set in
+  `record-types.js`). The core names none (#1296): without an action, a form that needs the request (no `load`, no
+  `create`, or a `lookup` or `request()`) shows « Requête de création indisponible. » and sends nothing; a form with
+  its own `load` and `create` needs none. Every form keeps the dialog's abandon, busy and same-key retry behaviour. Triplan registers leads (travelers, nested contacts),
   contacts (and drivers from an edition's transport), editions (destination calendar, several departures, private
   YouVIP and Business trips), destinations, activities (and their duplication) and providers; modules register theirs
   (tasks, the contacts module's contacts, the duplication of destinations and editions).
 
 With these three registries the vocabulary ratchet of `ui.js`, `record-editor.js` and `create-wizards.js` is 0. What
 stays in them on purpose: `contactWorkspace` (« Réservations » block) in `ui.js`, the skeleton the generic modules'
-kinds use; and the creation request's action name `triplan_next_creation` (a wire contract shared with
-`CreationService`). They read the core globals under their neutral names only (ratchet `legacyNames` 0, see
+kinds use. They read the core globals under their neutral names only (ratchet `legacyNames` 0, see
 [Neutral names](#neutral-names-1187)).
 
 ## Styles

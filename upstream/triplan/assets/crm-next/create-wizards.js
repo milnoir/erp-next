@@ -1,4 +1,4 @@
-/* CRM Next initialization UI. CreationService owns validation, side effects and durable receipts. */
+/* CRM Next initialization UI. The application's creation request owns validation, side effects and durable receipts. */
 (() => {
   'use strict';
   const {t,tn}=window.CrmNextI18n;
@@ -7,7 +7,9 @@
   // contacts module's contacts #1117). Every key is optional: title and submit (a text, or a function of the state),
   // defaults(input) and prepare(values, input) for the opening values, load(signal, values) for the form's metadata,
   // render(context), payload(state) and create(payload, requestKey). Without them a form asks a « Titre » and sends it
-  // through the creation request below. Every form keeps this dialog's abandon, busy and same-key retry behaviour.
+  // through the creation request below, whose action the application names with configure({action}) (Triplan:
+  // record-types.js); without one, such a form shows a refusal and sends nothing (#1296). Every form keeps this
+  // dialog's abandon, busy and same-key retry behaviour.
   const adapters={};
   const node=(tag,className,text)=>{const item=document.createElement(tag);if(className)item.className=className;if(text!==undefined)item.textContent=text;return item;};
   const id=()=>window.crypto?.randomUUID?.()||'crm-create-'+Date.now()+'-'+Math.random().toString(36).slice(2);
@@ -22,7 +24,8 @@
   // (400, 403, 404, 422), it was never sent (`confirmed`) or the caller aborted it.
   async function request(type,operation,values={},signal){
     const unavailable=t('Réponse indisponible. Réessayez la même demande.'),failed=t('La demande a échoué.');
-    try{return await window.CrmNextTransport.read('triplan_next_creation',{type,operation,...values},signal,'POST',{messages:{offline:unavailable,invalid:unavailable,denied:failed,failed}});}
+    if(!settings.action)throw new Error(t('Requête de création indisponible.'));
+    try{return await window.CrmNextTransport.read(settings.action,{type,operation,...values},signal,'POST',{messages:{offline:unavailable,invalid:unavailable,denied:failed,failed}});}
     catch(error){
       if(error.name==='AbortError')throw error;
       error.uncertain=error.status===undefined?operation==='create'&&!error.confirmed:error.data?.uncertain===true||(operation==='create'&&![400,403,404,422].includes(error.status));

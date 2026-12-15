@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test queue</title>
+<meta name="claude:search" content="A monitor of a server test queue. It shows the run being tested with its step and elapsed time, the runs waiting in order with wait bars, a timeline of the last hours and a table of recent results. It works like a CI status board or build monitor; it is live when served by the test script on this computer or run as a desktop app.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "menu-bar"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0b0c0d,#eef1f3);--mute:light-dark(#4f5960,#9aa5ae);--line:light-dark(#c3cbd1,#30373d);--wait:light-dark(#9ea8b0,#56616a);--red:#e8251a;--inv:light-dark(#fff,#0b0c0d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big,.pos,.fig b{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:16px max(4vw,16px) 12px;-webkit-app-region:drag;app-region:drag}
+header *{-webkit-app-region:no-drag;app-region:no-drag}
+.app header{padding-top:40px}
+h1{font-size:26px;line-height:1.05;margin:0}
+#status{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
+#status i{width:9px;height:9px;border-radius:50%;background:var(--wait)}
+#status.live i{background:var(--ink)}#status.err i{background:var(--red)}
+main{padding:0 max(4vw,16px) 48px;max-width:1240px;margin:0 auto}
+#banner{display:none;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 16px;margin-bottom:16px;border-radius:6px;background:var(--ink);color:var(--inv)}
+#banner.on{display:flex}#banner p{margin:0;flex:1 1 280px}
+button{font:600 16px Inter,system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:4px;cursor:pointer}
+.primary{border:0;background:var(--red);color:#fff}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.top{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:16px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border-radius:6px;padding:20px}
+.k{margin:0;color:var(--mute);font-size:14px}
+.big{font-size:clamp(56px,9vw,92px);line-height:1;margin:8px 0 12px;font-variant-numeric:tabular-nums}
+.big.word{font-size:clamp(44px,6vw,64px)}
+.br{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+.meta{color:var(--mute);font-size:14px;margin:2px 0 0}
+.steps,.sl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.steps{margin:20px 0 6px}.steps div{height:10px;border-radius:2px;background:var(--line)}
+.steps .done{background:var(--ink)}.steps .now{background:var(--red)}
+.sl span{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sl .now{color:var(--ink);font-weight:600}
+@media(prefers-reduced-motion:no-preference){.steps .now{animation:p 1.6s ease-in-out infinite}@keyframes p{50%{opacity:.45}}}
+h2{font-size:22px;line-height:1.1;margin:0 0 6px;display:flex;align-items:baseline;gap:10px}
+h2 small{font:400 15px Inter,system-ui,sans-serif;color:var(--mute)}
+.strip{display:grid;grid-template-columns:2em minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.pos{font-size:24px;line-height:1}
+.bar{grid-column:2/4;position:relative;height:8px;border-radius:4px;background:var(--line)}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ink)}.bar i.long{background:var(--red)}
+.bar b{position:absolute;left:66.67%;top:-4px;bottom:-4px;width:2px;background:var(--mute)}
+.cap{color:var(--mute);font-size:14px;margin:12px 0 0}
+section{margin-top:28px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;margin:14px 0 18px}
+.fig b{display:block;font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}.fig b.red{color:var(--red)}
+.fig span{color:var(--mute);font-size:14px}
+.seg{display:flex;gap:0;margin:0 0 12px}
+.seg button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:0;font-weight:400}
+.seg button:first-child{border-radius:4px 0 0 4px}.seg button:last-child{border-radius:0 4px 4px 0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--inv);border-color:var(--ink)}
+.tl{position:relative;padding-bottom:2px}
+.row{position:relative;height:9px;margin:3px 0}
+.row span{position:absolute;top:0;bottom:0;border-radius:2px}
+.w{background:var(--wait)}.w.live{background:repeating-linear-gradient(90deg,var(--wait) 0 5px,transparent 5px 8px)}
+.t{background:var(--ink)}.t.failed,.t.stopped{background:var(--red)}.t.live{background:var(--red)}
+.axis{position:relative;height:24px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.axis span{position:absolute;top:3px;transform:translateX(-50%);white-space:nowrap}
+.axis span:last-child{transform:translateX(-100%)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:13px;font-weight:600;color:var(--mute);border-top:0}
+td.br{max-width:22em}td.n{white-space:nowrap}
+code{font:14px ui-monospace,Menlo,monospace}
+.chip{display:inline-block;padding:1px 8px;border-radius:3px;font-size:13px;font-weight:600;white-space:nowrap}
+.chip.passed{background:var(--ink);color:var(--inv)}.chip.failed,.chip.stopped{background:var(--red);color:#fff}.chip.notrun{box-shadow:inset 0 0 0 1px var(--mute)}
+details{margin-top:28px;color:var(--mute);font-size:14px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+details form{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+details input{flex:1 1 320px;font:16px Inter,system-ui,sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink)}
+details button{border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}td.br{max-width:none;white-space:normal}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <h1>Test queue</h1>
+  <div id="status" role="status"><i></i><span>Hostinger test host</span></div>
+</header>
+<main>
+  <div id="banner"><p id="bannerText"></p><button id="bannerBtn" class="primary" type="button" hidden></button><button id="bannerBtn2" class="primary" type="button" hidden></button></div>
+  <div class="top">
+    <div class="panel" id="readout" aria-live="polite"></div>
+    <div class="panel" id="queue"></div>
+  </div>
+  <section>
+    <h2 id="dayTitle">Last 24 hours</h2>
+    <div class="figs" id="figs"></div>
+    <div class="panel">
+      <div class="seg" role="group" aria-label="Time range">
+        <button type="button" id="r2" data-h="2">2 h</button><button type="button" id="r6" data-h="6">6 h</button><button type="button" id="r24" data-h="24">24 h</button>
+      </div>
+      <div class="tl" id="tl"></div>
+      <div class="axis" id="axis"></div>
+      <p class="cap">Each line is one run, oldest at the top: grey while it waits, black while it tests, red if it failed or is testing now.</p>
+    </div>
+  </section>
+  <section>
+    <h2>Recent results</h2>
+    <div class="panel scroll"><table class="stack" id="results"></table></div>
+  </section>
+  <details id="settings">
+    <summary>Where the app reads the queue</summary>
+    <p>It runs the copy of <code>scripts/server-test.sh</code> on <code>develop</code> with <code>--json</code>, in this checkout of the Triplan repository, every 15 seconds while the window is open (every minute while it is hidden).</p>
+    <form id="repoForm"><label for="repo" hidden>Repository folder</label><input id="repo" autocomplete="off" spellcheck="false"><button type="submit">Save</button></form>
+  </details>
+</main>
+<script type="application/json" id="snap">null</script>
+<script>
+{
+  const STEPS = ['PHP lint', 'Composer install', 'PHPUnit field', 'PHPUnit legacy', 'Jest'];
+  const SHORT = ['Lint', 'Composer', 'Field', 'Legacy', 'Jest'];
+  const REPO_KEY = 'tq-repo', RANGE_KEY = 'tq-range';
+  const DEFAULT_REPO = '~/Documents/Triplan_workspace/Triplan-CRM/Triplan-CRM';
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+  // Three ways to get data: queue.json from `server-test.sh --web` (a page served on this
+  // computer), the test script run by the installed desktop app, or the snapshot saved in
+  // the artifact.
+  const WEB = /^https?:$/.test(location.protocol) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  const SNAP = JSON.parse($('snap').textContent);
+  let data = SNAP || { now: Math.floor(Date.now() / 1000), olderWaiting: 0, queue: [], runs: [] };
+  let live = false, skew = 0, error = '', updated = 0;
+  let range = Number(store.get(RANGE_KEY, '6')) || 6;
+  let desktop = null, repo = store.get(REPO_KEY, DEFAULT_REPO), home = '';
+
+  const nowS = () => (live ? Date.now() / 1000 - skew : data.now);
+  const short = (sha) => String(sha || '').slice(0, 8);
+  const clock = (s) => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const ago = (s) => (s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : Math.floor(s / 3600) + ' h ago');
+  const hm = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y); return b[Math.floor((b.length - 1) / 2)]; };
+  const testMin = (r) => (r.waited == null ? null : Math.max(0, Math.round((r.end - r.uploaded) / 60 - r.waited)));
+  const cls = (r) => (r.result === 'not run' ? 'notrun' : r.result);
+  const label = (r) => ({ passed: 'Passed', failed: 'Failed', stopped: 'No result', 'not run': 'Not run' })[r.result] || r.result;
+
+  function renderReadout(n) {
+    const t = data.queue.find((q) => q.state === 'testing');
+    const o = data.queue.find((q) => q.state === 'older');
+    const usual = median(data.runs.filter((r) => r.result === 'passed').map(testMin).filter((x) => x != null));
+    let h;
+    if (t) {
+      const i = STEPS.indexOf(t.step);
+      const el = t.started ? n - t.started : null;
+      h = `<p class="k">Testing now</p>
+        <div class="big${el == null ? ' word' : ''}">${el == null ? esc(t.step || 'Starting') : clock(el)}</div>
+        <p class="br" title="${esc(t.branch)}">${esc(t.branch)}</p>
+        <p class="meta"><code>${esc(short(t.sha))}</code> · waited ${t.waited ?? '?'} min${usual != null ? ` · tests usually take about ${usual} min` : ''}</p>
+        <div class="steps">${STEPS.map((s, j) => `<div class="${j < i ? 'done' : j === i ? 'now' : ''}"></div>`).join('')}</div>
+        <div class="sl">${SHORT.map((s, j) => `<span class="${j === i ? 'now' : ''}">${s}</span>`).join('')}</div>`;
+    } else if (o) {
+      h = `<p class="k">Testing now</p><div class="big word">Older copy</div>
+        <p class="br">Commit <code>${esc(short(o.sha))}</code></p>
+        <p class="meta">This run comes from a branch that does not have the new script yet, so its branch, step and time are unknown.</p>`;
+    } else {
+      const last = data.runs[0];
+      h = `<p class="k">Testing now</p><div class="big word">Idle</div>
+        <p class="meta">${last ? `Nothing is testing. The last run finished ${ago(n - last.end)}.` : 'No run in the last 24 hours.'}</p>`;
+    }
+    $('readout').innerHTML = h;
+  }
+
+  function renderQueue(n) {
+    const w = data.queue.filter((q) => q.state === 'waiting');
+    let h = `<h2>Waiting <small>${w.length ? w.length + (w.length === 1 ? ' run' : ' runs') : 'nobody'}</small></h2>`;
+    if (!w.length && !data.olderWaiting) h += '<p class="meta">A new run starts testing at once.</p>';
+    h += w.map((q, i) => {
+      const m = Math.max(0, Math.floor((n - q.joined) / 60));
+      return `<div class="strip"><span class="pos">${i + 1}</span><span class="br" title="${esc(q.branch)}">${esc(q.branch)}</span>
+        <span class="meta">${m} min${q.behindOlder ? ' · behind an older copy' : ''}</span>
+        <div class="bar"><i class="${m >= 30 ? 'long' : ''}" style="width:${Math.min(100, (m / 60) * 100)}%"></i><b title="40 min: hands over to a fresh copy"></b></div></div>`;
+    }).join('');
+    if (data.olderWaiting) h += `<div class="strip"><span class="pos">+${data.olderWaiting}</span><span class="br">Older copies of the script</span><span class="meta">wait on the shared lock</span></div>`;
+    h += '<p class="cap">Bars fill over an hour and turn red after 30 min. At the 40 min tick a waiting run hands its place to a fresh copy of itself, because the host stops processes after an hour. After 3 hours a run gives up.</p>';
+    $('queue').innerHTML = h;
+  }
+
+  function renderDay(n) {
+    const R = data.runs;
+    const waits = R.map((r) => r.waited).filter((x) => x != null);
+    const med = median(waits), max = waits.length ? Math.max(...waits) : null;
+    const tm = median(R.filter((r) => r.result === 'passed').map(testMin).filter((x) => x != null));
+    const bad = R.filter((r) => r.result === 'failed' || r.result === 'stopped').length;
+    $('dayTitle').textContent = R.length ? `Last 24 hours: ${R.length} runs, median wait ${med ?? '?'} min` : 'Last 24 hours: no runs';
+    const figs = [
+      ['Passed', R.filter((r) => r.result === 'passed').length],
+      ['Failed', bad, bad ? 'red' : ''],
+      ['Not run, newer commit', R.filter((r) => r.result === 'not run').length],
+      ['Longest wait', max == null ? '–' : max + ' min', max >= 30 ? 'red' : ''],
+      ['Median test time', tm == null ? '–' : tm + ' min'],
+    ];
+    $('figs').innerHTML = figs.map(([k, v, c]) => `<div class="fig"><b class="${c || ''}">${esc(v)}</b><span>${esc(k)}</span></div>`).join('');
+
+    const span = range * 3600, from = n - span;
+    const pct = (x) => Math.max(0, Math.min(100, ((x - from) / span) * 100));
+    const rows = [
+      ...R.map((r) => ({ s: r.uploaded, w: r.waited == null ? r.end : Math.min(r.end, r.uploaded + r.waited * 60), e: r.end, c: cls(r), tip: `${r.branch || '?'} · ${label(r)} · waited ${r.waited ?? '?'} min · ${hm(r.uploaded)}–${hm(r.end)}` })),
+      ...data.queue.filter((q) => q.state !== 'older' && q.joined).map((q) => ({ s: Math.min(q.joined, n), w: q.state === 'testing' ? q.started || n : n, e: n, c: 'live', tip: `${q.branch} · ${q.state} now · joined ${hm(q.joined)}` })),
+    ].filter((x) => x.e >= from).sort((a, b) => a.s - b.s);
+    $('tl').innerHTML = rows.length
+      ? rows.map((x) => {
+          const a = pct(x.s), b = pct(x.w), c = pct(x.e);
+          const test = x.e > x.w ? `<span class="t ${x.c}" style="left:${b}%;width:${Math.max(0.4, c - b)}%"></span>` : (x.c === 'failed' || x.c === 'stopped' ? `<span class="t ${x.c}" style="left:${Math.max(0, c - 0.4)}%;width:0.4%"></span>` : '');
+          return `<div class="row" title="${esc(x.tip)}"><span class="w${x.c === 'live' ? ' live' : ''}" style="left:${a}%;width:${Math.max(0, b - a)}%"></span>${test}</div>`;
+        }).join('')
+      : '<p class="meta">No run in this window.</p>';
+    const step = range <= 2 ? 1800 : range <= 6 ? 3600 : 3 * 3600;
+    const ticks = [];
+    for (let t = Math.ceil(from / step) * step; t < n - step / 3; t += step) ticks.push(`<span style="left:${pct(t)}%">${hm(t)}</span>`);
+    ticks.push(`<span style="left:100%">${live ? 'now' : hm(n)}</span>`);
+    $('axis').innerHTML = ticks.join('');
+    for (const h of [2, 6, 24]) $('r' + h).setAttribute('aria-pressed', String(h === range));
+
+    $('results').innerHTML = `<thead><tr><th>Finished</th><th>Result</th><th>Branch</th><th>Commit</th><th>Tests</th><th>Waited</th><th>Summary</th></tr></thead><tbody>${
+      R.slice(0, 15).map((r) => `<tr><td>${hm(r.end)} <span class="meta">${ago(n - r.end)}</span></td><td><span class="chip ${cls(r)}">${label(r)}</span></td>
+        <td class="br" title="${esc(r.branch)}">${esc(r.branch || '?')}</td><td><code>${esc(short(r.sha))}</code></td>
+        <td class="n">${testMin(r) ?? '–'}${testMin(r) == null ? '' : ' min'}</td><td class="n">${r.waited ?? '–'}${r.waited == null ? '' : ' min'}</td>
+        <td class="meta">${esc(r.result === 'not run' ? 'A newer commit of the branch was queued' : r.result === 'stopped' ? 'Ended without a result' : r.summary || '')}</td></tr>`).join('')
+    }</tbody>`;
+  }
+
+  function renderStatus() {
+    const s = $('status');
+    s.className = error ? 'err' : live ? 'live' : '';
+    s.querySelector('span').textContent = error
+      ? `Can't read the queue: ${error}`
+      : live ? `Live · updated ${new Date(updated).toLocaleTimeString()}` : SNAP ? `Not live: snapshot from ${hm(data.now)}` : 'Connecting to the host…';
+  }
+
+  function render() { const n = nowS(); renderStatus(); renderReadout(n); renderQueue(n); renderDay(n); }
+  function tick() { if (live) { const n = nowS(); renderReadout(n); renderQueue(n); } }
+
+  function banner(text, btn, onClick, btn2, onClick2) {
+    $('banner').classList.toggle('on', !!text);
+    $('bannerText').textContent = text || '';
+    for (const [id, t, f] of [['bannerBtn', btn, onClick], ['bannerBtn2', btn2, onClick2]]) {
+      const b = $(id); b.hidden = !t; b.textContent = t || ''; b.onclick = f || null;
+    }
+  }
+
+  for (const h of [2, 6, 24]) $('r' + h).addEventListener('click', () => { range = h; store.set(RANGE_KEY, String(h)); renderDay(nowS()); });
+  $('repo').value = repo;
+  $('repoForm').addEventListener('submit', (e) => { e.preventDefault(); repo = $('repo').value.trim() || DEFAULT_REPO; store.set(REPO_KEY, repo); if (desktop?.childProcess) poll(true); });
+  render();
+
+  // ---- Desktop app: run the script, menu bar item, Dock badge ----
+  function run(cmd) {
+    return new Promise((resolve, reject) => {
+      const cwd = repo.replace(/^~(?=\/|$)/, home);
+      const p = desktop.childProcess.spawn('/bin/zsh', ['-lc', cmd], { cwd });
+      let out = '', err = '';
+      const timer = setTimeout(() => p.kill().catch(() => {}), 45000);
+      p.stdout.on('data', (c) => { out += c; });
+      p.stderr.on('data', (c) => { err += c; });
+      p.on('error', (e) => { clearTimeout(timer); reject(e); });
+      p.on('close', (code) => { clearTimeout(timer); code === 0 ? resolve(out) : reject(new Error((err || out).trim().split('\n').pop() || `exit ${code}`)); });
+    });
+  }
+
+  let busy = false, lastFetch = 0, timer = 0;
+  async function poll(now) {
+    clearTimeout(timer);
+    if (busy) return;
+    busy = true;
+    const fetch = Date.now() - lastFetch > 600000;
+    try {
+      const out = await run(`${fetch ? 'git fetch -q origin develop 2>/dev/null; ' : ''}bash <(git show origin/develop:scripts/server-test.sh) --json`);
+      if (fetch) lastFetch = Date.now();
+      const d = JSON.parse(out.trim().split('\n').pop());
+      if (!d || !Array.isArray(d.queue) || !Array.isArray(d.runs)) throw new Error('unexpected answer');
+      data = d; skew = Date.now() / 1000 - d.now; live = true; error = ''; updated = Date.now();
+    } catch (e) {
+      const m = String(e?.message || e);
+      error = /Unknown commit: --json/.test(m) ? 'the script on develop has no --json yet' : /ENOENT/.test(m) ? 'repository folder not found (see the settings below)' : m.slice(0, 160);
+    }
+    busy = false;
+    render(); menuBar();
+    timer = setTimeout(poll, document.visibilityState === 'visible' ? 15000 : 60000);
+  }
+
+  function trayIcon() {
+    const c = document.createElement('canvas'); c.width = c.height = 36;
+    const x = c.getContext('2d'); x.fillStyle = '#000';
+    [[4, 6, 28], [4, 15, 21], [4, 24, 14]].forEach(([l, t, w]) => x.fillRect(l, t, w, 6));
+    return c.toDataURL('image/png');
+  }
+  function dockIcon() {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d');
+    const rr = (l, t, w, h, r) => { x.beginPath(); x.roundRect ? x.roundRect(l, t, w, h, r) : x.rect(l, t, w, h); x.fill(); };
+    x.fillStyle = '#16191c'; rr(10, 10, 236, 236, 54);
+    x.fillStyle = '#e8251a'; rr(52, 66, 152, 30, 8);
+    x.fillStyle = '#eef1f3'; rr(52, 113, 114, 30, 8); rr(52, 160, 76, 30, 8);
+    return c.toDataURL('image/png');
+  }
+  let trayIconUrl = '';
+  function menuBar() {
+    if (!desktop?.tray) return;
+    const n = nowS();
+    const t = data.queue.find((q) => q.state === 'testing');
+    const older = data.queue.some((q) => q.state === 'older');
+    const w = data.queue.filter((q) => q.state === 'waiting').length + (data.olderWaiting || 0);
+    const step = t ? SHORT[STEPS.indexOf(t.step)] || 'Testing' : older ? 'Testing' : '';
+    const title = error ? 'Queue ?' : [step && (t?.started ? `${step} ${Math.floor((n - t.started) / 60)} min` : step), w ? `${w} waiting` : '', !step && !w ? 'Idle' : ''].filter(Boolean).join(' · ');
+    trayIconUrl ||= trayIcon();
+    desktop.tray.set({ icon: trayIconUrl, title, toolTip: error ? `Can't read the queue: ${error}`.slice(0, 100) : 'Server tests on the Hostinger host', click: () => desktop.window.show().catch(() => {}) }).catch(() => {});
+    desktop.app.dock.setBadge(w ? String(w) : '').catch(() => {});
+  }
+
+  async function startLive() {
+    banner('');
+    try { home = await desktop.os.homedir(); } catch {}
+    poll();
+    setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy) poll(); });
+  }
+
+  let webSkew = Infinity, webNow = 0;
+  async function webPoll() {
+    try {
+      const r = await fetch('queue.json', { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status === 404 ? 'waiting for the first answer from the host' : `HTTP ${r.status}`);
+      const d = await r.json();
+      if (!d || !Array.isArray(d.queue) || !Array.isArray(d.runs)) throw new Error('unexpected answer');
+      // The smallest gap between this clock and the host's answer is the clock offset;
+      // the file is rewritten every 15 seconds, so an older answer means a stale file.
+      webSkew = Math.min(webSkew, Date.now() / 1000 - d.now);
+      const age = Date.now() / 1000 - webSkew - d.now;
+      const fresh = d.now !== webNow;
+      data = d; webNow = d.now; skew = webSkew; live = true; updated = (d.now + webSkew) * 1000;
+      error = age > 75 ? `no new answer from the host for ${Math.round(age / 60)} min` : '';
+      fresh ? render() : renderStatus();
+    } catch (e) {
+      error = e instanceof TypeError ? 'the local server has stopped: run tq --web again' : String(e?.message || e);
+      renderStatus();
+    }
+    setTimeout(webPoll, 5000);
+  }
+
+  async function checkAccess(tries = 0) {
+    let st = {}, fault = '';
+    try { st = (await desktop.permissions.state()) || {}; } catch (e) { fault = String(e?.message || e); }
+    const full = st['full-access'];
+    if (full === 'granted') { clearTimeout(accessTimer); return startLive(); }
+    if (full === 'prompt') {
+      banner('To show the queue live, the app runs the test script on this Mac every 15 seconds. That needs full access; a menu bar item shows the queue too.', 'Start live view', async () => {
+        const got = await desktop.permissions.request(['full-access', 'menu-bar']).catch(() => ({}));
+        if (got['full-access'] === 'granted') startLive(); else checkAccess();
+      });
+    } else if (full === 'denied') {
+      banner('Full access was turned off, so the app shows the snapshot below. Turn it on to see the queue live.', 'Open permissions', () => desktop.permissions.manage().then(() => checkAccess(), () => {}));
+    } else {
+      // Show what the app reports, so the cause can be told apart: every permission
+      // unavailable (not signed in yet, another organization selected) or only full access.
+      const states = fault ? `error ${fault}` : Object.entries(st).map(([k, v]) => `${k}: ${v}`).join(', ') || 'no answer';
+      // Other permissions answer but full access does not: Claude refuses it for this app
+      // or account. Waiting will not change that.
+      if (!fault && st['menu-bar'] && st['menu-bar'] !== 'unavailable') {
+        clearTimeout(accessTimer);
+        return banner('Claude does not allow this app to run commands on this account, so it cannot show the queue live. Run tq --web in a terminal for this page live in your browser; below is a snapshot.');
+      }
+      const more = tries < 12 ? 'It checks again every 5 seconds.' : 'It has stopped checking: quit the app with Cmd+Q and open it again, or use Permissions.';
+      if (tries >= 2) banner(`The app cannot run commands. Claude reports ${states}. ${more}`, 'Permissions…', () => desktop.permissions.manage().then(() => checkAccess(), (e) => banner(`Permissions could not open: ${e?.message || e}`, 'Try again', () => checkAccess())), 'Try again', () => checkAccess());
+      clearTimeout(accessTimer);
+      if (tries < 12) accessTimer = setTimeout(() => checkAccess(tries + 1), 5000);
+    }
+  }
+  let accessTimer = 0;
+
+  async function offerInstall() {
+    const state = await desktop?.install?.state().catch(() => 'unavailable');
+    const open = state === 'installed' && desktop.install.open;
+    if (open || state === 'available') {
+      banner(open ? 'This copy is not live. Run tq --web in a terminal for this page live in your browser, or open the installed app if Claude lets it run commands.' : 'This copy is not live. Run tq --web in a terminal for this page live in your browser, or install it as an app if Claude lets apps run commands on your account.', open ? 'Open app' : 'Install as app', () =>
+        desktop.install[open ? 'open' : 'request']().then((r) => { if (r !== 'opened' && r !== 'cancelled') offerInstall(); }, () => {}));
+    } else if (state === 'installed') {
+      banner('This copy is not live. Run tq --web in a terminal to open this page live in your browser.');
+    } else {
+      banner('This copy is not live. Run tq --web in a terminal to open this page live in your browser.');
+    }
+  }
+
+  (async () => {
+    if (WEB) {
+      $('settings').hidden = true;
+      webPoll();
+      setInterval(tick, 1000);
+      return;
+    }
+    desktop = window.claude?.use ? await window.claude.use('desktop').catch(() => null) : null;
+    if (desktop?.childProcess) {
+      document.documentElement.classList.add('app');
+      desktop.app.dock.setIcon(dockIcon()).catch(() => {});
+      desktop.window.setOptions({ titleBarStyle: 'hiddenInset', dragHeight: 40, width: 1120, height: 820, minWidth: 380, minHeight: 480 }).catch(() => {});
+      checkAccess();
+    } else {
+      offerInstall();
+    }
+  })();
+}
+</script>
+</body>
+</html>
