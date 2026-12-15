@@ -309,14 +309,10 @@ Triplan-specific (never in ERP Next):
   - the duties do not say which roles to admit in `presence.roles` when a project creates its
     roles in the CRM; the starter admits every CRM role (`CrmRoles::manageable()`);
   - the channel card's e-mail placeholder is « nom@exemple.ma », a Moroccan domain;
-  - in the channel card (« Contact » block), after typing in a phone or e-mail field, the first
-    click on ✓ is lost and only a second click saves, at every width. Identity and notes save on
-    the first click. Seen in the demo on 2026-12-08;
   - the preview (`ThreadingHTTPServer`, default listen backlog of 5) refused a few of the shell's
     script requests on one page load in the demo, which then showed « Contacts indisponibles »
     (`ui.js` missing); a reload fixed it. Probably a preview-only limit on Windows.
-  - At phase 7: `QUERY_KEYS`, the duties, the placeholder and the preview server are unchanged,
-    and `contact-channels.js` did not change (the ✓ click was not retested).
+  - At phase 7: `QUERY_KEYS`, the duties, the placeholder and the preview server are unchanged.
 - Found while syncing phase 7 (2026-12-15), to raise in Triplan:
   - the creation dialog's default request is `triplan_next_creation`, which Triplan's
     `CreationService` answers. Nothing in `includes/CrmNext/` answers it. A project's form must

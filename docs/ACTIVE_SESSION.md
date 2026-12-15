@@ -1,3 +1,24 @@
+# 2026-12-15 — Sync from Triplan c1efb42: Contacts card ✓ click (#1300)
+
+- Synced Triplan `develop` at `c1efb42`, which carries PR #1313: the « Contact » card now saves
+  on the first ✓ click after typing in a phone or e-mail field. The point is removed from
+  ROADMAP « Risks and open points ».
+- Only `contact-channels.js` reaches projects. The other files are Triplan-only: the ticket PDF
+  and field-app scanner (#1280–#1284, jsQR vendored), the last-ad lead filter (#1276) and
+  Triplan's notes. The kit's `server-test.sh` gained `--json`; the kit workflow doc says so.
+- The new Jest cases for #1300 are in the mirror, but `crm-next-contact-channels.test.js` is not
+  in Triplan's portable list, so projects do not run them.
+- Checked in the demo with real clicks: a phone, then an e-mail, then ✓ once; each time the
+  field's change fired before the click, the click landed and the card closed with
+  « Contact enregistré ». No console error. `check`, `sync:check`, `test:starter` (all modules
+  and core only) and `test:demo` pass.
+- Projects' copy of `scripts/build-crm-next.py` now names jsQR among its shared files. Harmless:
+  a project runs only its check, which passes.
+- After this sync, Triplan `develop` moved to `aabe324` (#1314, WhatsApp campaign carousels):
+  Triplan-only files and Triplan's notes, not taken, so `sync:check` reports ERP Next behind.
+- The public demo on Hostinger still has the old file until it is rebuilt and republished.
+  Not pushed; the owner decides.
+
 # 2026-12-15 — Sync from Triplan phase 7 (#1187, #1271)
 
 - The owner asked for this sync. Synced Triplan `develop` at `87f2f8e`. Phase 7 ended at
