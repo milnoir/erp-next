@@ -284,8 +284,6 @@ Triplan-specific (never in ERP Next):
 - There is no generic CRM design contract yet: Triplan's `docs/DESIGN-CRM.md` mixes the CRM Next
   foundation with Triplan's records and brand. The kit says a generic version is still to come;
   the owner decides whether Triplan splits it (like `crm-next-core.md`) or ERP Next derives one.
-- Triplan's `.gitignore` ignores `vendor/`, which also hides new files under
-  `assets/crm-next/vendor/`; the kit adds an exception. Triplan may want the same exception.
 - Found while finishing phase 5 (2026-12-08), to raise in Triplan. Rechecked at phase 7
   (`87f2f8e`):
   - still open: the core still writes Triplan's teal and navy in places instead of tokens. These

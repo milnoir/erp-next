@@ -1,3 +1,30 @@
+# 2026-12-15 — Sync from Triplan 24f62b0: library folders no longer ignored (#1305)
+
+- Synced Triplan `develop` at `24f62b0`, which carries PR #1346: Triplan's `.gitignore` now
+  re-includes `assets/crm-next/vendor/`, `assets/vendor/` and `assets/js/vendor/` after
+  `vendor/`. The point is removed from ROADMAP « Risks and open points ».
+- `.gitignore`:
+  - projects use the kit's derived `.gitignore`, never Triplan's. It already re-included
+    `assets/crm-next/vendor/`. That exception is kept, and the kit now has Triplan's three
+    exceptions and comment;
+  - checked in a Git copy of the assembled starter: its 34 CRM Next vendor files are tracked, new
+    files in the three folders show in `git status`, and Composer's `vendor/` and `node_modules/`
+    stay ignored;
+  - the sync still stores Triplan's Git control files with a `.mirror` suffix. For `.gitignore`
+    it is no longer needed: under Triplan's old rules 45 mirror files in `assets/crm-next/vendor/`
+    would be hidden, under the new ones none. It is kept for the three `.gitattributes` files and
+    any later Triplan ignore rule.
+- Only the kit's own files and Triplan's `build-crm-next.py` (Triplan pages added to its list)
+  reach projects. The queue monitor links commits and branches to GitHub: a new rule in the
+  « queue-monitor » set maps its Triplan repository URL to `{{GITHUB_REPO}}`; `server-test.sh
+  --web` gains `--no-open`. Everything else is Triplan-only: the data recovery and explicit
+  sources pages (#635, #668), « Options Triplan » (#663), the field app's « Ne répond pas »
+  counter (#1338) and scan button (#1284), campaign fixes (#967), the app review note (#979)
+  and Triplan's notes.
+- `check`, `sync:check`, `test:starter` (all modules: 59 suites, 589 tests; core only: 24
+  suites, 269 tests) and `test:demo` pass.
+- Not pushed; the owner decides.
+
 # 2026-12-15 — Sync from Triplan 2832777: no default creation request (#1296)
 
 - Synced Triplan `develop` at `2832777`, which carries PR #1332: the core no longer sends
