@@ -314,11 +314,6 @@ Triplan-specific (never in ERP Next):
     (`ui.js` missing); a reload fixed it. Probably a preview-only limit on Windows.
   - At phase 7: `QUERY_KEYS`, the duties, the placeholder and the preview server are unchanged.
 - Found while syncing phase 7 (2026-12-15), to raise in Triplan:
-  - the creation dialog's default request is `triplan_next_creation`, which Triplan's
-    `CreationService` answers. Nothing in `includes/CrmNext/` answers it. A project's form must
-    give its own `load` and `create`, or the core sends a request the project's server does not
-    answer. The `lookup` and `request()` helpers use the same action. The starter's `app.js` says
-    so;
   - the hook reference does not reach projects. The table of who reads and provides each hook is
     in `assets/crm-next/README.md`, and the dashboard block contract is in
     `docs/CRM-NEXT-DASHBOARDS.md`. Neither is in the core list or in

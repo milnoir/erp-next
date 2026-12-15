@@ -22,8 +22,11 @@
   //   skeleton.shapes.orderWorkspace = () => skeleton.workspace([[t('Client'), 'form'], [t('Lignes'), 'summary']]);
   //   // The fields its record lease edits (without this hook: none) and the data API method that saves them.
   //   window.CrmNextHooks.provide('recordEditor:order', {fields: ['client', 'status', 'note'], save: 'update'});
-  //   // Its « Créer » form (without one, the kind does not open). Give « load » and « create »: without them the
-  //   // core sends Triplan's creation request (triplan_next_creation), which the project's server does not answer.
+  //   // Its « Créer » form (without one, the kind does not open). With its own « load » and « create », a form needs
+  //   // no creation request. A form without them, or that uses the dialog's « lookup » or « request() », goes through
+  //   // the application's creation request: name its AJAX action with window.CrmCreate.configure({action: '…'}) once
+  //   // the project's server answers it. Until then such a form says « Requête de création indisponible. » and sends
+  //   // nothing. This starter names none: the tasks and contacts forms bring their own « load » and « create ».
   //   window.CrmCreate.register('order', {title: t('Créer une commande'), defaults: () => ({title: ''}),
   //     load: async () => ({}), create: (payload, requestKey) => window.ProjectOrders.create(payload, requestKey)});
   // The project's pages, in priority order (the core registers « home »). Example:

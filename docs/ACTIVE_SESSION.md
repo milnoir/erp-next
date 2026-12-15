@@ -1,3 +1,26 @@
+# 2026-12-15 — Sync from Triplan 2832777: no default creation request (#1296)
+
+- Synced Triplan `develop` at `2832777`, which carries PR #1332: the core no longer sends
+  `triplan_next_creation`. The application names its creation action with
+  `CrmCreate.configure({action})`; without one, a form that needs the request says « Requête de
+  création indisponible. » and sends nothing. The point is removed from ROADMAP « Risks and open
+  points ».
+- Starter choice: no action. Its server answers no creation request, and the two forms it
+  registers (tasks, contacts) bring their own `load` and `create`. The `app.js` note now states
+  the contract and when to call `configure`.
+- Files reaching projects: `create-wizards.js`, the English core texts, `crm-next-core.md`,
+  `build-crm-next.py` (Triplan's own pages added to its list) and the portable create-wizards
+  test (one more case). The kit's `server-test.sh` gained `--web`, served from
+  `scripts/lib/queue-monitor.html`; a new copy rule set (« queue-monitor ») replaces that page's
+  Triplan repository name and checkout path. The kit workflow doc says so. Everything else is
+  Triplan-only: WhatsApp carousel campaigns (#967), the finance page (#662), the tracking
+  simulator (#667), the scanner toast (#1284), simulator test events (#1324) and Triplan's notes.
+- Demo: « Créer un contact » and « Créer une tâche » open with their fields, no refusal, no failed
+  request and no creation request; a throwaway form without `load` and `create` shows the
+  refusal and sends nothing. `check`, `sync:check`, `test:starter` (all modules: 59 suites, 589
+  tests; core only: 24 suites, 269 tests) and `test:demo` pass.
+- Not pushed; the owner decides.
+
 # 2026-12-15 — Sync from Triplan c1efb42: Contacts card ✓ click (#1300)
 
 - Synced Triplan `develop` at `c1efb42`, which carries PR #1313: the « Contact » card now saves
