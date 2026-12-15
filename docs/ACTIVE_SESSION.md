@@ -19,7 +19,7 @@
   request and no creation request; a throwaway form without `load` and `create` shows the
   refusal and sends nothing. `check`, `sync:check`, `test:starter` (all modules: 59 suites, 589
   tests; core only: 24 suites, 269 tests) and `test:demo` pass.
-- Not pushed; the owner decides.
+- Pushed with the owner's OK.
 
 # 2026-12-15 — Sync from Triplan c1efb42: Contacts card ✓ click (#1300)
 
