@@ -5,7 +5,9 @@
       docs/crm-next-core.md); links with a placeholder are skipped.
    2. Every script parses.
    3. The module catalog (modules.json) matches the mirrored CRM Next manifests and the README, and the starter's
-      test values (tests/starter/values.json) name only available modules and fill every placeholder. */
+      test values (tests/starter/values.json) name only available modules and fill every placeholder. Triplan's
+      compatibility module of the earlier global names (core-manifest.json « legacyNames.module », Triplan #1298) is
+      not offered to projects: the catalog never names it. */
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -56,7 +58,9 @@ for (const file of scripts) {
 const { modules } = json('modules.json');
 const ids = new Set(modules.map((module) => module.id));
 if (ids.size !== modules.length) errors.push('modules.json has duplicate ids');
-const front = json('upstream/triplan/assets/crm-next/core-manifest.json').modules;
+const frontManifest = json('upstream/triplan/assets/crm-next/core-manifest.json');
+const front = frontManifest.modules;
+const compatibility = frontManifest.legacyNames?.module;
 const php = json('upstream/triplan/includes/CrmNext/manifest.json').modules;
 const manifestNames = new Set([...Object.keys(front), ...Object.keys(php)]);
 const catalogNames = new Set(modules.flatMap((module) => module.crmNext ?? []));
@@ -65,9 +69,10 @@ for (const module of modules) {
   for (const id of module.dependsOn ?? []) if (!ids.has(id)) errors.push(`modules.json: ${module.id} depends on an unknown module "${id}"`);
   for (const name of module.crmNext ?? []) if (!manifestNames.has(name)) errors.push(`modules.json: ${module.id} names "${name}", which no CRM Next manifest has`);
   if (module.status === 'available' && module.id !== 'core' && !(module.crmNext ?? []).length) errors.push(`modules.json: ${module.id} is available but names no CRM Next module`);
+  if (compatibility && (module.crmNext ?? []).includes(compatibility)) errors.push(`modules.json: ${module.id} names "${compatibility}", Triplan's compatibility module, which projects do not copy`);
   if (!readme.includes(`| ${module.name.en} `)) errors.push(`README.md: the module table has no row for "${module.name.en}"`);
 }
-for (const name of manifestNames) if (!catalogNames.has(name)) errors.push(`modules.json: CRM Next module "${name}" is missing from the catalog`);
+for (const name of manifestNames) if (!catalogNames.has(name) && name !== compatibility) errors.push(`modules.json: CRM Next module "${name}" is missing from the catalog`);
 const starter = json('tests/starter/values.json');
 for (const id of starter.modules) {
   const module = modules.find((entry) => entry.id === id);

@@ -211,9 +211,11 @@ server-test queue view and lead list):
 
 - **Neutral names.** Core globals are named `CrmNext*` (`CrmNextConfig`, `CrmNextLayout`,
   `CrmNextSkeleton`…), and the page sets the configuration under both names. The earlier
-  `Triplan*` and `Prototype*` names live only in the module `legacy-names`. Every generic module
-  still lists it in its `uses`, so every project copies it until they move to the neutral names.
-  `build-crm-next.py --check-core` refuses an earlier name in the core.
+  `Triplan*` and `Prototype*` names live only in the module `legacy-names`, which is Triplan's.
+  Since Triplan #1298 (synced at `a6293d4`) the generic modules use the neutral names too, and
+  none lists `legacy-names` in its `uses`, so projects no longer copy it.
+  `build-crm-next.py --check-core` refuses an earlier name in the core or a module, and a module
+  that lists `legacy-names`.
 - **Requests.** Every core and module script talks to the server through
   `CrmNextTransport.read()`; the check refuses a direct `fetch`, `$.ajax`, `XMLHttpRequest` or
   `sendBeacon`.
@@ -238,7 +240,8 @@ In ERP Next:
   it no longer needs its `LocaleTest.php` exception.
 - The starter's `app.js` uses the neutral names and shows the record-type contract. The public
   demo reads `CrmNextConfig`. The docs and the kickoff skill no longer mention a stamp step.
-- `modules.json` lists `legacy-names` with the core.
+- `modules.json` listed `legacy-names` with the core until #1298; the catalog no longer names
+  it, and `npm run check` refuses it there.
 - The copy rule for `scripts/server-test.sh` also renames its new queue folder.
 - The workflow documents describe the server-test queue and the pinned staging merge.
 
@@ -312,8 +315,6 @@ Triplan-specific (never in ERP Next):
     (`ui.js` missing); a reload fixed it. Probably a preview-only limit on Windows.
   - At phase 7: `QUERY_KEYS`, the duties, the placeholder and the preview server are unchanged.
 - Found while syncing phase 7 (2026-12-15), to raise in Triplan:
-  - the generic modules still read earlier names (tasks 88, contacts 43, users 42…), so every
-    project carries `legacy-names`; Triplan plans to move them to the neutral names;
   - in the preview, the task center's sample notifications link to tasks 1 to 3, which the task
     fixture does not have: opening one shows « Tâche introuvable » and logs a 404. The fixture did
     not change in phase 7.

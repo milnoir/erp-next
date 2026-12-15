@@ -1,3 +1,30 @@
+# 2026-12-15 — Sync from Triplan a6293d4: generic modules use the neutral names (#1298)
+
+- Synced Triplan `develop` at `a6293d4` (PRs #1358 to #1391). Every generic module script uses
+  only `CrmNext*` names, `legacyNames.counts` is empty, and no module lists `legacy-names` in its
+  `uses`. The workshop alias files `dashboard-layout.js` and `dashboard-motion.js` are gone from
+  the mirror.
+- `legacy-names` is Triplan's, and projects no longer copy it: `scripts/crm-next.mjs` copies a
+  module only when it is chosen or used, and nothing uses it now. A project assembled from the
+  previous ERP Next commit and then updated loses `legacy-names.js`, `dashboard-layout.js` and
+  `dashboard-motion.js` (« 3 removed »), its shell has no line for them, and
+  `crm-next.mjs check` passes. No copied script names an earlier global.
+- `modules.json` no longer names `legacy-names` with the core. `npm run check` skips the
+  compatibility module named by `core-manifest.json` (`legacyNames.module`) and refuses it in
+  the catalog. The public demo's smoke test reads the page configuration by its neutral name
+  only. The kit's `app.js`, the starter and its tests named no earlier global.
+- ROADMAP: the « Neutral names » bullet is updated and the open point about the generic modules'
+  earlier names is removed.
+- Also brought in, Triplan-only: the « Rôles » page (#661), « Historique des fiches », « Docs »
+  and « Tâches planifiées » (#668), the inbox's contact and lead link (#977) and the HR brief
+  (#1367). `kit/docs/TECHNICAL.md` and `ACTIVE_SESSION.md` were reconciled with no edit.
+- `check`, `sync:check`, `test:starter` (all modules: 59 suites, 591 tests; core only: 24
+  suites, 271 tests; in each, the 2 `legacy-names` tests skip because the module is not copied)
+  and `test:demo` pass. In the demo, every module page opens with no console error, the dashboard
+  layout editor resizes a block from the keyboard and cancels, and the only earlier global is
+  `TriplanNextConfig`, which the core's page bootstrap still sets.
+- Not pushed; the owner decides.
+
 # 2026-12-15 — Sync from Triplan 28e64ac: hook reference (#1297)
 
 - Synced Triplan `develop` at `28e64ac`, which carries PR #1351: `docs/crm-next-core.md` has
@@ -14,7 +41,7 @@
   `CONTEXT.md` carry that rule in generic words.
 - `check`, `sync:check`, `test:starter` (all modules: 59 suites, 591 tests; core only: 24
   suites, 271 tests) and `test:demo` pass.
-- Not pushed; the owner decides.
+- Pushed: `origin/main` had these commits when the #1298 sync started.
 
 # 2026-12-15 — Sync from Triplan 24f62b0: library folders no longer ignored (#1305)
 

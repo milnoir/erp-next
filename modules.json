@@ -8,12 +8,11 @@
       "required": true,
       "status": "available",
       "dependsOn": ["menus"],
-      "crmNext": ["legacy-names"],
       "triplan": {
         "frontend": ["core-manifest.json « core »: i18n, hooks, transport, host, shell, layout, tabs, account menu, tables, record editor, controls, confirmation, create wizards, styles and vendor/"],
         "backend": ["includes/CrmNext/Core/: renderer and sign-in, access and roles, history, presence, preferences, interface language"]
       },
-      "notes": "Copied with the menus module (the core draws navigation from it). The record lifecycle (workspace-host.js) and the neutral shell (shell.html) are in the core since Triplan #1094; the starter composes the project's shell from it and brings its own entry (app.js) and brand (app.css). Since Triplan #1187 (phase 7) core globals have neutral CrmNext* names; « legacy-names » keeps the earlier Triplan* and Prototype* names for the generic modules that still read them, so every project copies it through their uses. The project's own code uses the neutral names."
+      "notes": "Copied with the menus module (the core draws navigation from it). The record lifecycle (workspace-host.js) and the neutral shell (shell.html) are in the core since Triplan #1094; the starter composes the project's shell from it and brings its own entry (app.js) and brand (app.css). Core globals have neutral CrmNext* names since Triplan #1187 (phase 7), and the generic modules' since #1298. « legacy-names », the module that keeps the earlier Triplan* and Prototype* names, is Triplan's: no generic module lists it in its uses, so projects do not copy it. The project's own code uses the neutral names."
     },
     {
       "id": "menus",
