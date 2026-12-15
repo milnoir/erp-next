@@ -22,8 +22,10 @@
 - Demo: every module page loads with no new console error. Checked a contact record edit, the
   « Créer un contact » form, a task record, and 375, 768, 1024 and 1440 px in light and dark,
   French and `?locale=en`, with no overflow and no Triplan name.
-- New open points for Triplan are in ROADMAP « Found while syncing phase 7 ». Not pushed; the
-  owner decides.
+- New open points for Triplan are in ROADMAP « Found while syncing phase 7 ».
+- Pushed with the owner's OK: `main` at `6699c72`, with the six earlier kickoff and demo
+  commits. On this Mac, Git needs `-c http.sslbackend=secure-transport` for fetch and push,
+  because the clone's config names Windows' `schannel`.
 
 # 2026-12-14 — Client coordinator defaults
 
