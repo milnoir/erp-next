@@ -1,3 +1,57 @@
+# CRM Next « Rôles » direct page (v2) — #661 — 2026-12-15
+
+- Parity epic #621, last open parity task. Branch `feature/661-crm-next-roles-20261215` from `develop`; PR to
+  `develop` only. Refs #661.
+- `/CRM/roles` redirected to the dashboard (`access_denied=1`), even for administrators: `roles` had no right.
+  `Access::pagePermission()` now maps it to `users` (`configuration.users`), the shell titles it « Rôles », and
+  `public/pages/roles.php` lets the router render it. `?role_id=` opens a role; `app.js` marks « Utilisateurs » in
+  the menu there. No core change.
+- No right changes for anyone: the page admits exactly who `/CRM/users` admits. Module rights stay the assigned
+  menu, as in production. See [CRM-ACCESS.md](CRM-ACCESS.md#direct--rôles--page-661-2026-12-15) and the
+  [release note](releases/2026-12-15-crm-next-roles.md).
+- Staging check stays read-only: open `/CRM/roles` and a role, compare with `/CRM/users?tab=roles`; never save.
+
+# CRM Next « Historique des fiches » (v2) — #668 — 2026-12-15
+
+- Parity epic #621, P3. Branch `feature/668-crm-next-object-history-20261215` from `develop`; PR to `develop` only.
+- `/CRM/object-history` opens in CRM Next on staging (`object-history-page.js`, `object-history.css`) over the unchanged
+  `triplan_object_history` action: filters, versions, compare, restore preview and restore. The only PHP change is
+  `Shell::objectHistory()` (record types, capture flag) and the page title. See
+  [CRM-NEXT-OBJECT-HISTORY.md](CRM-NEXT-OBJECT-HISTORY.md) and the
+  [release note](releases/2026-12-15-crm-next-object-history.md).
+- Staging check stays read-only: browse and compare only, never restore.
+
+# CRM Next « Tâches planifiées » (v2) — #668 part — 2026-12-15
+
+- Parity epic #621, P3. Branch `feature/668-crm-next-cron-audit-20261215` from `develop`; PR to `develop`.
+- `/CRM/cron-audit` opens in CRM Next on staging (`cron-audit-page.js`, `cron-audit.css`) over the new read-only
+  `triplan_next_cron_audit`; runs post the classic `run_scheduled_action_now`, unchanged. See
+  [CRM-NEXT-CRON-AUDIT.md](CRM-NEXT-CRON-AUDIT.md) and the
+  [release note](releases/2026-12-15-crm-next-cron-audit.md).
+- Staging check stays read-only: never press « Exécuter » or « Tester » there, it runs the real job.
+- PR #1354 merged and deployed. Its staging check found the queue and history tables too narrow at 1024 px: branch
+  `fix/668-cron-audit-table-width-20261215` stacks them below 900 px of page width (CSS only).
+
+# HR module (v2): requirements brief and epic — #1367 — 2026-12-15
+
+- Branch `docs/1367-hr-brief-20261215` from `develop`; PR to `develop` only. Refs #1367.
+- Feature interview with the user: a Triplan-only HR module for office staff and accompagnateurs. The brief
+  [HR.md](HR.md) holds the decisions and requirements RH-01 to RH-23 (accompagnateur pay, employee file, salaried
+  payroll, accompagnateur cash balance); leave and absences is deferred. Epic #1367, sub-issues #1368–#1377, all in
+  « Nouveau » with category « Prestataires & équipe »; priorities are proposals awaiting the user.
+- Nothing built yet. Waiting on: the staff spreadsheet's headers (#1370), the accountant's payroll rules (#1375),
+  the extras cost rule with the field app owner session (#1371). Owner: the pinned « HR management for Triplan CRM
+  v2 » session.
+
+# CRM Next « Docs » (v2) — #668 part — 2026-12-15
+
+- Parity epic #621, wave 3. Branch `feature/668-crm-next-docs-20261215` from `develop`; PR to `develop` only. Refs #668.
+- `/CRM/docs` and `/CRM/docs?doc=<slug>` open in CRM Next (`docs-page.js`, `docs.css`) over the new read-only
+  `triplan_next_docs` (`CrmNextDocs`), which renders the classic partials unchanged behind each guide's own
+  `docs.<slug>` right. The guide texts are not copied; the tracking guide stays the tracking owner's. See
+  [CRM-NEXT-DOCS.md](CRM-NEXT-DOCS.md) and the [release note](releases/2026-12-15-crm-next-docs.md).
+- Staging check is read-only: open the list, each guide and the SEO page's guide links.
+
 # CRM Next data recovery pages (v2) — #635, #668 part — 2026-12-15
 
 - Branch `feature/635-crm-next-data-recovery-20261215` from `develop`. `/CRM/explicit-sources` and `/CRM/data-recovery`
@@ -6,6 +60,17 @@
   [release note](releases/2026-12-15-crm-next-data-recovery.md). Pushed; PR to `develop`.
 - Staging check stays read-only: open the pages and run analyses only. Opening « Historique » is a read there: the
   archive table and its install flag already exist on staging (checked 2026-12-15).
+
+# Lead without a type opens instead of a 500 (`get_single_lead`) — 2026-12-15
+
+- Found during the #1187 staging checks. Branch `feature/get-single-lead-no-item-type-20261215` from `develop`; PR to
+  `develop`. No issue filed. The user confirmed the behavior in chat: a lead with no `item_type` term returns
+  `item_type: ''`.
+- `AdminAjaxHandler::get_single_lead` read `wp_get_post_terms(...)[0]`, which is null without a term; the status label call
+  then threw a TypeError (HTTP 500). Status labels now fall back to the default pipeline (`groupTrip`), and the product,
+  activity and group-trip blocks are skipped. Staging leads without a type: 98928 and trashed 208297–208303. Test:
+  `tests/phpunit/Classes/GetSingleLeadItemTypeTest.php` (field suite).
+- `main` has the same code (lines 2039–2044): a production fix needs a separate `hotfix/*` and the user's permission.
 
 # Options Triplan in the new CRM (v2) — #663 — 2026-12-15
 
@@ -17,6 +82,14 @@
   [release note](releases/2026-12-15-crm-next-triplan-options.md).
 - To report, not changed: the payment form keeps its `edit_posts` right while the other sections need
   `manage_options`; `triplan_save_booking_terms` and `triplan_save_legal_notice` stay outside the CRM Next page map.
+
+# Inbox « Associer »: a conversation's contact and lead (v2) — #977 — 2026-12-15
+
+- Marketing epic #957. Branch `feature/977-inbox-link-contact-lead-20261215` from `develop`; PR to `develop` only.
+- In « Boîte de réception », « Associer » (or the pen) ties a conversation to a contact found by name, e-mail or phone
+  and to one of its leads or none (`InboxLinks`). The conversation and its messages take them, the identity register
+  remembers the contact for the address, and a later WhatsApp status keeps a message's links. See
+  [MARKETING.md](MARKETING.md#inbox-977).
 
 # WhatsApp carousel cards from the catalogue (v2) — #967 — 2026-12-15
 

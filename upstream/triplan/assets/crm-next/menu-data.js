@@ -146,7 +146,7 @@
   }
 
   /** CrmNavigation::compact and ::mobile live in menu-nav.js, shared with the shell. */
-  const {compact,isCreate,mobile}=window.TriplanNextMenuNav;
+  const {compact,isCreate,mobile}=window.CrmNextMenuNav;
 
-  window.TriplanNextMenus={SURFACES,MAX_DEPTH,MAX_ITEMS,ADMIN,clone,titleKey,list,save,remove,locate,canPlace,move,step,insert,update,removeItem,uniqueId,problems,accessChanges,compact,isCreate,mobile,lock,total};
+  window.CrmNextMenuData={SURFACES,MAX_DEPTH,MAX_ITEMS,ADMIN,clone,titleKey,list,save,remove,locate,canPlace,move,step,insert,update,removeItem,uniqueId,problems,accessChanges,compact,isCreate,mobile,lock,total};
 })();

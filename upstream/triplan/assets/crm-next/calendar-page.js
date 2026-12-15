@@ -32,7 +32,7 @@
     const data=window.CrmNextCalendarData,events=new AbortController(),q=selector=>host.querySelector(selector);
     let calendar,holidays,releaseSegments,read,loading,resizeFrame,observer,destroyed=false,ready=false,lastHeartbeat=Date.now(),busy=false,draft=null;
     let sources=[],members=[],items=[],range=null,today='';
-    const storageKey='crm-next-agenda:'+(window.TriplanNextConfig?.user?.id||0);
+    const storageKey='crm-next-agenda:'+(window.CrmNextConfig?.user?.id||0);
     const saved=(()=>{try{return JSON.parse(sessionStorage.getItem(storageKey)||'{}')||{};}catch{return {};}})();
     const narrow=()=>host.clientWidth<768;
     let view=Object.hasOwn(VIEWS,saved.view)?saved.view:(narrow()?'list':'month'),scope=saved.scope==='mine'?'mine':'team',hidden=new Set(Array.isArray(saved.hidden)?saved.hidden:[]),showHolidays=saved.holidays!==false,date=/^\d{4}-\d{2}-\d{2}$/.test(saved.date||'')?saved.date:null;
@@ -42,7 +42,7 @@
 
     function shell(){
       host.classList.add('crm-agenda-page');
-      const segments=window.PrototypeSegments;
+      const segments=window.CrmNextSegments;
       host.innerHTML='<div class="crm-agenda"><header class="crm-agenda-toolbar"><div data-agenda-views>'+segments.html(t('Affichage'),[['month',t('Mois')],['week',t('Semaine')],['list',t('Liste')]],view,{name:'agenda-view'})+'</div><div data-agenda-scope>'+segments.html(t('Éléments'),[['team',t('Équipe')],['mine',t('Les miens')]],scope,{name:'agenda-scope'})+'</div><button type="button" class="button primary crm-agenda-create" data-agenda-create>'+icon('plus')+'<span>'+t('Nouvel événement')+'</span></button></header>'
         +'<section class="data-block crm-agenda-block"><div class="edition-calendar crm-agenda-calendar" data-agenda-calendar></div><p class="crm-agenda-empty" role="status" hidden>'+t('Aucun élément pour cette période.')+'</p></section>'
         +'<footer class="edition-calendar-footer crm-agenda-footer"><nav class="edition-month" aria-label="'+t('Navigation du calendrier')+'"><button type="button" class="icon-button" data-agenda-step="-1" aria-label="'+t('Période précédente')+'">'+icon('chevron-left')+'</button><span data-agenda-title role="status"></span><button type="button" class="icon-button" data-agenda-step="1" aria-label="'+t('Période suivante')+'">'+icon('chevron-right')+'</button><button type="button" class="text-button" data-agenda-today>'+t('Aujourd’hui')+'</button></nav><button type="button" class="icon-button" data-editions-calendar-settings-toggle popovertarget="agenda-settings" aria-expanded="false" aria-label="'+t('Options du calendrier')+'" title="'+t('Options du calendrier')+'">'+icon('sliders')+'</button></footer><p class="crm-agenda-status" data-agenda-status role="alert" hidden></p></div>'
@@ -65,7 +65,7 @@
     }
     async function load(quiet=false){
       if(destroyed||!range)return;read?.abort();read=new AbortController();const signal=read.signal;
-      if(!quiet){loading?.();loading=window.PrototypeSkeleton?.show(q('[data-agenda-calendar]'),'calendar',{month:range.start});}
+      if(!quiet){loading?.();loading=window.CrmNextSkeleton?.show(q('[data-agenda-calendar]'),'calendar',{month:range.start});}
       try{
         const result=await data.range({...range,scope,sources:sources.map(source=>source.key).filter(key=>!hidden.has(key))},signal);if(destroyed||signal.aborted)return;
         items=Array.isArray(result.items)?result.items:[];paint();
@@ -87,7 +87,7 @@
       const top=Math.max(8,Math.min(rect.bottom+6,window.innerHeight-popover.offsetHeight-8));popover.style.top=top+'px';popover.style.maxHeight=Math.max(0,window.innerHeight-top-8)+'px';
     }
     function showItem(item,anchor){
-      const popover=q('#agenda-item'),source=sourceOf(item.source),href=item.url?window.CrmNextHost.safeHref(item.url,window.TriplanNextConfig?.baseUrl||location.href):'';
+      const popover=q('#agenda-item'),source=sourceOf(item.source),href=item.url?window.CrmNextHost.safeHref(item.url,window.CrmNextConfig?.baseUrl||location.href):'';
       popover.innerHTML='<header><h2 id="agenda-item-title">'+esc(item.title)+'</h2><button type="button" class="icon-button" data-agenda-item-close aria-label="'+t('Fermer')+'">'+icon('xmark')+'</button></header><dl class="workspace-facts"><div><dt>'+t('Quand')+'</dt><dd>'+esc(period(item))+'</dd></div><div><dt>'+t('Source')+'</dt><dd>'+esc(source?.label||item.source)+'</dd></div>'+(item.details||[]).map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>'+(href?'<a class="button soft crm-agenda-open" href="'+esc(href)+'">'+icon('arrow-up-right-from-square')+'<span>'+t('Ouvrir')+'</span></a>':'');
       popover.dataset.anchor=item.id;popover.showPopover();position(popover,anchor);popover.querySelector('[data-agenda-item-close]').focus();
     }
@@ -142,7 +142,7 @@
         catch(error){if(error.uncertain){draft=null;dialog?.close();notify(error.message);void load(true);}else fail(error.message);}
         finally{busy=false;lock(false);}
       });
-      function lock(state){form.querySelectorAll('input,select,textarea,button').forEach(node=>{if(node.type==='time'&&allDay.checked)return;node.disabled=state;});window.PrototypeControls?.enhance(form);}
+      function lock(state){form.querySelectorAll('input,select,textarea,button').forEach(node=>{if(node.type==='time'&&allDay.checked)return;node.disabled=state;});window.CrmNextControls?.enhance(form);}
       form.addEventListener('submit',async submitEvent=>{
         submitEvent.preventDefault();if(busy||!form.reportValidity())return;alert.hidden=true;
         const fields=form.elements,whole=fields.allDay.checked;
@@ -158,7 +158,7 @@
     }
 
     async function start(){
-      shell();loading=window.PrototypeSkeleton?.show(q('[data-agenda-calendar]'),'calendar',{month:date||undefined});
+      shell();loading=window.CrmNextSkeleton?.show(q('[data-agenda-calendar]'),'calendar',{month:date||undefined});
       try{
         const [context]=await Promise.all([data.config(events.signal),window.FullCalendar?null:script('assets/fullcalendar/index.global.min.js'),(window.CrmNextHolidays?Promise.resolve():script('holidays.js')).then(()=>window.CrmNextHolidays.ready(script))]);if(destroyed)return;
         sources=context.sources||[];members=context.members||[];today=context.today||day(new Date());drawSources();
@@ -174,7 +174,7 @@
         calendar.render();ready=true;holidays?.sync('calendar');observer=new ResizeObserver(size);observer.observe(q('.crm-agenda-block'));await load();
       }catch(error){loading?.();loading=null;if(!destroyed)status(error.message);if(!calendar)throw error;}
     }
-    function step(direction){if(!calendar)return;closeItem();direction<0?calendar.prev():calendar.next();window.PrototypeMotion?.animate(q('[data-agenda-calendar]'),[{opacity:.65,transform:'translateX('+(direction*20)+'px)'},{opacity:1,transform:'none'}],{duration:180});}
+    function step(direction){if(!calendar)return;closeItem();direction<0?calendar.prev():calendar.next();window.CrmNextMotion?.animate(q('[data-agenda-calendar]'),[{opacity:.65,transform:'translateX('+(direction*20)+'px)'},{opacity:1,transform:'none'}],{duration:180});}
 
     host.addEventListener('click',event=>{
       const button=event.target.closest('button');if(!button)return;

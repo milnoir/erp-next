@@ -28,14 +28,14 @@ beforeEach(()=>{
   window.crypto.randomUUID=()=>String(++uuid).padStart(8,'0')+'-aaaa-4bbb-8ccc-dddddddddddd';
   Element.prototype.getClientRects=function(){return this.closest('[hidden]')?[]:[{}];};
   config={admin:true,field_kinds:FIELD_KINDS,relation_types:RELATIONS,type_icons:ICONS,type_definitions:{capacity_increase:clone(capacity),[quality.id]:clone(quality)}};
-  window.TriplanNextTasks={config:jest.fn(async()=>config),call:jest.fn(async(_operation,payload)=>store(payload))};
-  window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};
+  window.CrmNextTaskData={config:jest.fn(async()=>config),call:jest.fn(async(_operation,payload)=>store(payload))};
+  window.CrmNextControls={enhance:jest.fn(),release:jest.fn()};
   for(const file of ['assets/crm-next/vendor/task-titles.js','assets/crm-next/task-types.js','assets/crm-next/task-type-editor.js'])window.eval(read(file));
 });
 async function open(type,options={}){
-  const record=await window.TriplanNextTaskTypes.get(type.id),host=document.querySelector('#host');
-  host.innerHTML=window.PrototypeTaskTypes.render(record);
-  const controller=window.PrototypeTaskTypes.mount(host.querySelector('.task-type-workspace'),record,options);
+  const record=await window.CrmNextTaskTypeData.get(type.id),host=document.querySelector('#host');
+  host.innerHTML=window.CrmNextTaskTypes.render(record);
+  const controller=window.CrmNextTaskTypes.mount(host.querySelector('.task-type-workspace'),record,options);
   const block=key=>host.querySelector('[data-task-type-block="'+key+'"]');
   const edit=key=>{block(key).querySelector('[data-type-edit]').click();return block(key).querySelector('[data-type-form="'+key+'"]');};
   const save=async key=>{block(key).querySelector('[data-type-save]').click();await flush();};
@@ -43,7 +43,7 @@ async function open(type,options={}){
   return {record,controller,block,edit,save,error,host};
 }
 const fire=(node,type)=>node.dispatchEvent(new Event(type,{bubbles:true}));
-const sent=()=>window.TriplanNextTasks.call.mock.calls.map(call=>call[1]);
+const sent=()=>window.CrmNextTaskData.call.mock.calls.map(call=>call[1]);
 
 test('each section saves the whole type with its draft, its version and a request key',async()=>{
   const notify=jest.fn(),onSaved=jest.fn();const {controller,block,edit,save,host}=await open(quality,{notify,onSaved});
@@ -53,7 +53,7 @@ test('each section saves the whole type with its draft, its version and a reques
   form.elements.title.value='  Contrôle qualité renforcé ';form.elements.active.value='0';
   form.elements.color.value='#abcdef';fire(form.elements.color,'input');expect(form.querySelector('[data-type-color-value]').textContent).toBe('#abcdef');
   await save('identity');
-  expect(window.TriplanNextTasks.call).toHaveBeenCalledWith('type_save',{...clone(quality),title:'Contrôle qualité renforcé',color:'#abcdef',active:false},{request_key:'00000001-aaaa-4bbb-8ccc-dddddddddddd'},{write:true});
+  expect(window.CrmNextTaskData.call).toHaveBeenCalledWith('type_save',{...clone(quality),title:'Contrôle qualité renforcé',color:'#abcdef',active:false},{request_key:'00000001-aaaa-4bbb-8ccc-dddddddddddd'},{write:true});
   expect(host.querySelector('#record-name').textContent).toBe('Contrôle qualité renforcé');expect(host.querySelector('[data-type-summary]').textContent).toBe('ArchivéVersion 33 champs');
   expect(block('identity').querySelector('[data-type-form]')).toBeNull();expect(document.activeElement).toBe(block('identity').querySelector('[data-type-edit]'));
   expect(notify).toHaveBeenCalledWith('Type enregistré.');expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({id:quality.id,version:3,active:false}));
@@ -98,7 +98,7 @@ test('a broken condition or capacity mapping is refused before sending, and the 
   expect(document.activeElement).toBe(form.querySelector('[data-type-path="0"] summary'));
   await save('fields');
   expect(error('fields')).toBe('« Prestataire contrôlé » : la condition doit utiliser un choix unique situé avant ce champ.');
-  expect(block('fields').querySelector('[data-type-form]')).not.toBeNull();expect(window.TriplanNextTasks.call).not.toHaveBeenCalled();
+  expect(block('fields').querySelector('[data-type-form]')).not.toBeNull();expect(window.CrmNextTaskData.call).not.toHaveBeenCalled();
   block('fields').querySelector('[data-type-cancel]').click();expect(block('fields').querySelectorAll('[data-type-body] > ol > li')).toHaveLength(3);
 
   const automation=edit('automation'),kind=automation.querySelector('[data-type-a="kind"]');kind.value='capacity_increase';fire(kind,'change');
@@ -106,7 +106,7 @@ test('a broken condition or capacity mapping is refused before sending, and the 
   repeater.value='checks';fire(repeater,'change');
   expect(automation.querySelector('[data-type-a="edition"]').options).toHaveLength(1);expect(document.activeElement).toBe(automation.querySelector('[data-type-a="repeater"]'));
   await save('automation');
-  expect(error('automation')).toBe('Associez un groupe répétable, son édition et sa capacité, ou choisissez « Aucune automatisation ».');expect(window.TriplanNextTasks.call).not.toHaveBeenCalled();
+  expect(error('automation')).toBe('Associez un groupe répétable, son édition et sa capacité, ou choisissez « Aucune automatisation ».');expect(window.CrmNextTaskData.call).not.toHaveBeenCalled();
 });
 
 test('capacity automation keeps its mapping, and can be turned off',async()=>{
@@ -131,20 +131,20 @@ test('the automatic title inserts variables at the caret and shows a sample',asy
 
 test('an unconfirmed save freezes its section and is replayed with the same key; cancelling reads the type again',async()=>{
   const {controller,edit,save,block,error,host}=await open(quality);let answer='uncertain';
-  window.TriplanNextTasks.call.mockImplementation(async(_operation,payload)=>{if(answer==='uncertain')throw Object.assign(Error(UNCERTAIN),{confirmed:false,retry:true});return store(payload);});
+  window.CrmNextTaskData.call.mockImplementation(async(_operation,payload)=>{if(answer==='uncertain')throw Object.assign(Error(UNCERTAIN),{confirmed:false,retry:true});return store(payload);});
   const form=edit('identity');form.elements.title.value='Contrôle qualité v3';
   await save('identity');
   const button=block('identity').querySelector('[data-type-save]');
   expect(error('identity')).toBe(UNCERTAIN);expect(form.elements.title.disabled).toBe(true);expect(button.disabled).toBe(false);expect(button.title).toBe('Réessayer sans doublon');
   expect(host.querySelector('[data-type-edit="fields"]').disabled).toBe(true);expect(controller.hasDraft()).toBe(true);
   answer='saved';await save('identity');
-  const [first,second]=window.TriplanNextTasks.call.mock.calls;expect(second).toEqual(first);
+  const [first,second]=window.CrmNextTaskData.call.mock.calls;expect(second).toEqual(first);
   expect(host.querySelector('#record-name').textContent).toBe('Contrôle qualité v3');expect(host.querySelector('[data-type-edit="fields"]').disabled).toBe(false);
 
   answer='uncertain';const objects=edit('objects');objects.elements.no_objects.click();await save('objects');
-  const reads=window.TriplanNextTasks.config.mock.calls.length;
+  const reads=window.CrmNextTaskData.config.mock.calls.length;
   block('objects').querySelector('[data-type-cancel]').click();await flush();
-  expect(block('objects').querySelector('[data-type-form]')).toBeNull();expect(window.TriplanNextTasks.config.mock.calls.length).toBe(reads+1);
+  expect(block('objects').querySelector('[data-type-form]')).toBeNull();expect(window.CrmNextTaskData.config.mock.calls.length).toBe(reads+1);
   expect(controller.hasDraft()).toBe(false);expect(host.querySelector('[data-type-edit="objects"]').disabled).toBe(false);
 });
 
@@ -161,14 +161,14 @@ test('a type changed elsewhere: 409 offers a reload that keeps drafts, and chang
   await save('title');expect(sent()[1]).toMatchObject({version:3,title:'Renommé ailleurs',title_rule:{enabled:true,template:'{{type}} — {{field:scope}}'}});
   // A newer version from the list: an open section it changed is put in conflict too.
   const automation=edit('automation');
-  controller.sync(window.TriplanNextTaskTypes.record({...clone(quality),version:9,automation:{kind:'capacity_increase'}},config));
+  controller.sync(window.CrmNextTaskTypeData.record({...clone(quality),version:9,automation:{kind:'capacity_increase'}},config));
   expect(error('automation')).toBe('Cette section a changé. Votre brouillon est conservé ; annulez pour consulter la nouvelle version.');expect(automation.isConnected).toBe(true);
   block('identity').querySelector('[data-type-cancel]').click();expect(block('identity').querySelector('[data-type-body]').textContent).toContain('Version9');
 });
 
 test('the preview follows the fields being edited, and the saved type again on cancel',async()=>{
-  const destroy=jest.fn();window.TriplanTaskFields={mount:jest.fn(()=>({destroy}))};
-  const {edit,block}=await open(quality),last=()=>window.TriplanTaskFields.mount.mock.calls.at(-1)[1];
+  const destroy=jest.fn();window.CrmNextTaskFields={mount:jest.fn(()=>({destroy}))};
+  const {edit,block}=await open(quality),last=()=>window.CrmNextTaskFields.mount.mock.calls.at(-1)[1];
   block('preview').querySelector('[data-type-preview]').click();expect(last().definition.fields).toHaveLength(3);
   const form=edit('fields');form.querySelector('[data-type-act="add-field"][data-type-parent=""]').click();
   expect(last().definition.fields).toHaveLength(4);expect(block('preview').textContent).toContain('Aperçu avec les champs en cours de modification.');
@@ -177,7 +177,7 @@ test('the preview follows the fields being edited, and the saved type again on c
 });
 
 test('a save in flight keeps the record and blocks other sections',async()=>{
-  let finish;window.TriplanNextTasks.call.mockImplementation((_operation,payload)=>new Promise(resolve=>{finish=()=>resolve(store(payload));}));
+  let finish;window.CrmNextTaskData.call.mockImplementation((_operation,payload)=>new Promise(resolve=>{finish=()=>resolve(store(payload));}));
   const {controller,edit,block,host}=await open(quality),form=edit('identity');
   block('identity').querySelector('[data-type-save]').click();await flush();
   expect(controller.busy()).toBe(true);expect(controller.destroy()).toBe(false);expect(form.getAttribute('aria-busy')).toBe('true');
@@ -187,7 +187,7 @@ test('a save in flight keeps the record and blocks other sections',async()=>{
 });
 
 test('a blank type starts as the classic builder does',()=>{
-  const E=window.PrototypeTaskTypeEditor,draft=E.blank({type_icons:ICONS});
+  const E=window.CrmNextTaskTypeEditor,draft=E.blank({type_icons:ICONS});
   expect(draft).toEqual({id:'custom_00000001aaaa',version:0,title:'',name:'',icon:'fa-list-check',color:'#2563eb',active:true,allow_objects:true,object_types:[],fields:[],title_rule:{enabled:false,template:''},automation:{kind:'standard'},catalogue:{type_icons:ICONS}});
   expect(E.form('identity',draft,{},{create:true})).not.toContain('name="active"');
   expect(E.part('objects',quality)).toBe(JSON.stringify([true,['edition','prestataire']]));

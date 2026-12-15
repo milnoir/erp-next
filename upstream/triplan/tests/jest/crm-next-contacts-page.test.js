@@ -11,14 +11,14 @@ beforeEach(()=>{
   window.structuredClone=value=>JSON.parse(JSON.stringify(value));
   document.body.innerHTML='<section class="list-pane"><section id="contacts-page"></section></section><dialog id="modal"></dialog>';width=900;requests=[];documentSelections=0;
   Object.defineProperty(document.querySelector('.list-pane'),'clientWidth',{configurable:true,get:()=>width});Object.defineProperty(window,'innerWidth',{configurable:true,value:1440});window.MutationObserver=class{observe(){}disconnect(){}};
-  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n0nce'};window.TriplanNextFormat={numericDate:value=>value.split('-').reverse().join('/')};
+  window.CrmNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n0nce'};window.CrmNextFormat={numericDate:value=>value.split('-').reverse().join('/')};
   window.fetch=jest.fn(async(_url,{body})=>{requests.push(body);const action=body.get('action');return {ok:true,json:async()=>action==='get_contacts_pipeline_counts'?{success:true,data:{counts:{prospect:6404,client:8839,client_fidele:982,all:16225,trash:3,email_verified:7100,marketing_consent:5200,new:40,interested:12}}}:{success:true,data:{draw:1,recordsTotal:16225,recordsFiltered:2,data:[row(41),row(42,{trip_count:1,client_status:'client',client_status_label:'Client'})]}}};});
-  window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.PrototypeLayout={onResize:fn=>{resize=fn;return jest.fn();}};window.PrototypeRecords={empty:({title})=>'<p>'+title+'</p>'};window.PrototypeSkeleton={shapes:{},table:jest.fn(),show:jest.fn(()=>jest.fn())};window.PrototypeTableReorder={mount:jest.fn()};
-  window.PrototypeCollectionTable={arrangeToolbar:jest.fn(),dependencies:jest.fn(async()=>{}),toolbar:jest.fn(),capabilities:jest.fn(),scrollbar:jest.fn(),copyIds:jest.fn(),filters:jest.fn(),selection:(bar,count)=>{bar.hidden=!count;},zoom:jest.fn()};
+  window.CrmNextControls={enhance:jest.fn(),release:jest.fn()};window.CrmNextLayout={onResize:fn=>{resize=fn;return jest.fn();}};window.CrmNextRecords={empty:({title})=>'<p>'+title+'</p>'};window.CrmNextSkeleton={shapes:{},table:jest.fn(),show:jest.fn(()=>jest.fn())};window.CrmNextTableReorder={mount:jest.fn()};
+  window.CrmNextCollectionTable={arrangeToolbar:jest.fn(),dependencies:jest.fn(async()=>{}),toolbar:jest.fn(),capabilities:jest.fn(),scrollbar:jest.fn(),copyIds:jest.fn(),filters:jest.fn(),selection:(bar,count)=>{bar.hidden=!count;},zoom:jest.fn()};
   window.setAdminDatatableBulkSelection=(table,ids)=>table._triplanSelectedIds=new Set(ids);window.clearAdminDatatableBulkSelection=table=>table._triplanSelectedIds.clear();
-  window.TriplanAdminDatatableFramework={mount:jest.fn(options=>{config=options;const element=document.createElement('table');element.innerHTML='<tbody></tbody>';document.querySelector('#contact-datatable').append(element);let onDraw=()=>{};dt={data:[],_triplanSelectedIds:new Set(),_triplanColFilters:{},_triplanSortState:{col:'revenue',dir:'asc'},_triplanTableElement:element,columns:{adjust:jest.fn()},on:(_event,fn)=>{onDraw=fn;},row:node=>({data:()=>dt.data.find(item=>String(item.id)===node.dataset.id)}),ajax:{reload:jest.fn((callback,reset)=>{dt.lastReset=reset;return options.serverDatatableOverrides.ajax({draw:1,start:0,length:20,search:{value:''}},response=>{dt.response=response;dt.data=response.data;element.querySelector('tbody').innerHTML=dt.data.map(item=>'<tr data-id="'+item.id+'"></tr>').join('');onDraw();});})}};dt.ajax.reload();return {getDatatable:()=>dt,destroy:jest.fn()};})};
-  window.TriplanDatatableChrome={mount:table=>{const toolbar=document.createElement('div'),menu=document.createElement('div'),footer=document.createElement('div');toolbar.innerHTML='<button class="crm-table-filter-toggle">Filtres</button>';menu.innerHTML='<div class="crm-table-display-settings"></div>';return table._triplanChrome={toolbar,menu,footer};}};
-  window.eval(source);page=window.PrototypeContactsPage;adapter={open:jest.fn(),modal:jest.fn(),notice:jest.fn()};page.mount(adapter);
+  window.CrmNextTableFramework={mount:jest.fn(options=>{config=options;const element=document.createElement('table');element.innerHTML='<tbody></tbody>';document.querySelector('#contact-datatable').append(element);let onDraw=()=>{};dt={data:[],_triplanSelectedIds:new Set(),_triplanColFilters:{},_triplanSortState:{col:'revenue',dir:'asc'},_triplanTableElement:element,columns:{adjust:jest.fn()},on:(_event,fn)=>{onDraw=fn;},row:node=>({data:()=>dt.data.find(item=>String(item.id)===node.dataset.id)}),ajax:{reload:jest.fn((callback,reset)=>{dt.lastReset=reset;return options.serverDatatableOverrides.ajax({draw:1,start:0,length:20,search:{value:''}},response=>{dt.response=response;dt.data=response.data;element.querySelector('tbody').innerHTML=dt.data.map(item=>'<tr data-id="'+item.id+'"></tr>').join('');onDraw();});})}};dt.ajax.reload();return {getDatatable:()=>dt,destroy:jest.fn()};})};
+  window.CrmNextTableChrome={mount:table=>{const toolbar=document.createElement('div'),menu=document.createElement('div'),footer=document.createElement('div');toolbar.innerHTML='<button class="crm-table-filter-toggle">Filtres</button>';menu.innerHTML='<div class="crm-table-display-settings"></div>';return table._triplanChrome={toolbar,menu,footer};}};
+  window.eval(source);page=window.CrmNextContactsPage;adapter={open:jest.fn(),modal:jest.fn(),notice:jest.fn()};page.mount(adapter);
   document.addEventListener('triplan:pipeline-select',()=>documentSelections++);
 });
 afterEach(()=>page.destroy());
@@ -31,7 +31,7 @@ test('B2C list asks the server for computed figures and keeps an exportable requ
   expect(Object.fromEntries(body)).toMatchObject({action:'get_contacts',nonce:'n0nce',contact_type:'particulier',client_stats:'1',datatable_mode:'1',order_col:'revenue',order_dir:'asc'});
   expect(body.has('status')).toBe(false);expect(body.has('client_status')).toBe(false);
   expect(dt._triplanFilterPayload).toMatchObject({action:'get_contacts',nonce:'n0nce',contact_type:'particulier',client_stats:'1'});
-  expect(window.PrototypeCollectionTable.capabilities).toHaveBeenCalledWith(dt,{export:true});
+  expect(window.CrmNextCollectionTable.capabilities).toHaveBeenCalledWith(dt,{export:true});
 });
 
 test('status pills show server counts and filter without reloading the Leads workspace',async()=>{
@@ -85,8 +85,8 @@ test('server errors offer a retry instead of fabricated rows',async()=>{
 });
 
 const remount=(segment,extra={})=>{
-  page.destroy();window.TriplanNextConfig={...window.TriplanNextConfig,route:{query:{segment}},...extra};
-  window.eval(source);page=window.PrototypeContactsPage;page.mount(adapter);
+  page.destroy();window.CrmNextConfig={...window.CrmNextConfig,route:{query:{segment}},...extra};
+  window.eval(source);page=window.CrmNextContactsPage;page.mount(adapter);
 };
 
 test('B2B list keeps the contact pipeline, company and production filters (#636)',async()=>{
@@ -115,7 +115,7 @@ test('B2B list keeps the contact pipeline, company and production filters (#636)
   expect(bodyOf('get_contacts').at(-1).get('status')).toBe('client');
   expect(document.querySelector('[data-contacts-trash]').getAttribute('aria-pressed')).toBe('false');
   page.filters(jest.fn());
-  expect(window.PrototypeCollectionTable.filters.mock.calls.at(-1)[2].tones.status('interested')).toBe('interested');
+  expect(window.CrmNextCollectionTable.filters.mock.calls.at(-1)[2].tones.status('interested')).toBe('interested');
 });
 
 test('email and consent filters combine with the status and show their counts',async()=>{

@@ -1,8 +1,8 @@
 const fs=require('fs'),path=require('path'),source=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/dashboard-charts.js'),'utf8');
 let C,reduced;
 const spec=patch=>({type:'line',labels:['Novembre'],datasets:[{label:'Coût / lead',data:[5.25]}],format:'money',currency:'EUR',...patch});
-beforeEach(()=>{document.body.replaceChildren();document.documentElement.dataset.input='pointer';document.documentElement.classList.remove('reduce-motion');reduced={matches:false,addEventListener:jest.fn()};window.matchMedia=()=>reduced;window.eval(source);C=window.PrototypeDashboardCharts;});
-afterEach(()=>{delete window.Chart;delete window.PrototypeDashboardCharts;});
+beforeEach(()=>{document.body.replaceChildren();document.documentElement.dataset.input='pointer';document.documentElement.classList.remove('reduce-motion');reduced={matches:false,addEventListener:jest.fn()};window.matchMedia=()=>reduced;window.eval(source);C=window.CrmNextDashboardCharts;});
+afterEach(()=>{delete window.Chart;delete window.CrmNextDashboardCharts;});
 test('money formatting preserves cents and currency without inventing an unknown currency or zero',()=>{
   expect(C.format(5.25,{format:'money',currency:'EUR'})).toBe('5,25 EUR');expect(C.format(0,{format:'money',currency:'MAD'})).toBe('0,00 MAD');expect(C.format(.05,{format:'money'})).toBe('0,05');
   for(const value of [null,undefined,'',NaN])expect(C.format(value,{format:'money',currency:'MAD'})).toBe('—');

@@ -86,7 +86,7 @@ computed-style digest, and a changed image, icon or font moves far more pixels.
   the inherited `tab-size` to 8.001 (no DOM mutation, nothing visible moves).
 - Under a loading skeleton the record is inert, but the rich editor notices only at its next
   relevant change (the 15 s lease heartbeat re-renders the comments). `loading-records` calls
-  `TriplanRichEditor.init()` after each skeleton and waits for the read-only toolbar, so no
+  `CrmNextRichEditor.init()` after each skeleton and waits for the read-only toolbar, so no
   capture depends on when the heartbeat falls.
 - Ids numbered by a module counter on every mount (`lead-choice-N`, `workspace-block-N`, …;
   the list is `COUNTED` in `snapshot.js`) are renumbered in document order, because the

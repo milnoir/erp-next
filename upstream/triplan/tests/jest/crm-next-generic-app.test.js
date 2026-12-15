@@ -50,10 +50,10 @@ beforeEach(() => {
   window.ResizeObserver = class { observe() {} disconnect() {} };
   window.structuredClone = value => JSON.parse(JSON.stringify(value));
   window.crypto.randomUUID = () => 'generic-key';
-  for (const name of ['TriplanNextTasks', 'PrototypeTasks', 'PrototypeTaskPage', 'TriplanNextUsers', 'PrototypeUsers', 'PrototypeUsersPage', 'CrmNextWorkspace', 'TriplanNextApp', 'TriplanNextData', 'PrototypeWorkspace']) delete window[name];
+  for (const name of ['CrmNextTaskData', 'CrmNextTasks', 'CrmNextTaskPage', 'CrmNextUserData', 'CrmNextUsers', 'CrmNextUsersPage', 'CrmNextWorkspace', 'TriplanNextApp', 'TriplanNextData', 'PrototypeWorkspace']) delete window[name];
   window.NotesApi = {get: jest.fn(async id => ({id, name: 'Note ' + id}))};
   taskApi = {config: jest.fn(async () => ({statuses: {in_progress: 'En cours'}, types: {general: 'Tâche générale'}, priorities: {normal: 'Normale'}, members: [{id: 9, name: 'Agent'}, {id: 8, name: 'Responsable'}]})),
-    get: jest.fn(async () => window.TriplanNextTasks.task(task)), history: jest.fn(async () => [])};
+    get: jest.fn(async () => window.CrmNextTaskData.task(task)), history: jest.fn(async () => [])};
   usersApi = {context: jest.fn(async () => ({roles: {commercial: 'Commercial'}, statuses: {team: 'Team'}, phone_countries: [], can_manage_roles: true, menu_library: {revision: 2, menus: []}, action_catalog: []})),
     get: jest.fn(async (kind, id) => ({...(kind === 'role' ? role : user), id: kind === 'role' ? String(id) : Number(id)}))};
   // The modules load their scripts on first use: data adapters are stubbed, record renderers are the real ones.
@@ -62,11 +62,11 @@ beforeEach(() => {
     append(node); if (node.tagName !== 'SCRIPT') return;
     // assets.js (core) turns a file name into its versioned URL.
     const name = new URL(node.getAttribute('src'), 'http://localhost/').pathname.slice(1); loaded.push(name);
-    if (name === 'task-data.js') { evaluate(name); Object.assign(window.TriplanNextTasks, taskApi); }
+    if (name === 'task-data.js') { evaluate(name); Object.assign(window.CrmNextTaskData, taskApi); }
     else if (name === 'tasks.js' || name === 'users.js') evaluate(name);
-    else if (name === 'user-data.js') window.TriplanNextUsers = usersApi;
-    else if (name === 'task-page.js') window.PrototypeTaskPage = {mount: jest.fn(), selected: jest.fn()};
-    else if (name === 'users-page.js') window.PrototypeUsersPage = {mount: jest.fn(), selected: jest.fn(), hasPending: () => false};
+    else if (name === 'user-data.js') window.CrmNextUserData = usersApi;
+    else if (name === 'task-page.js') window.CrmNextTaskPage = {mount: jest.fn(), selected: jest.fn()};
+    else if (name === 'users-page.js') window.CrmNextUsersPage = {mount: jest.fn(), selected: jest.fn(), hasPending: () => false};
     node.onload();
   });
 });
@@ -172,7 +172,7 @@ test('the contacts module lists its own contacts and opens one with its blocks, 
     if (node.tagName !== 'SCRIPT') return;
     const name = new URL(node.src).pathname.slice(1);
     if (name === 'contact-data.js') { evaluate(name); Object.assign(window.CrmNextContactData, {config, contact, presence}); }
-    else if (name === 'contacts-page.js') window.PrototypeContactsPage = page;
+    else if (name === 'contacts-page.js') window.CrmNextContactsPage = page;
     else if (name === 'contact-record.js' || name === 'contact-channels.js') evaluate(name);
   };
   CORE_SCRIPTS.forEach(evaluate);
@@ -203,7 +203,7 @@ test('the contacts module lists its own contacts and opens one with its blocks, 
   expect(document.querySelector('#record-content [data-contact-channels] h3').textContent).toBe('Contact');
   expect(document.querySelector('#record-content [data-contact-notes] .crm-contact-notes').textContent).toBe('Rappeler');
   expect([...evaluated, ...loaded].map(ownerOf).filter(owner => owner === 'triplan')).toEqual([]);
-  ['CrmNextContactData', 'CrmNextContactRecord', 'CrmNextContactChannels', 'PrototypeContactsPage'].forEach(name => delete window[name]);
+  ['CrmNextContactData', 'CrmNextContactRecord', 'CrmNextContactChannels', 'CrmNextContactsPage'].forEach(name => delete window[name]);
   window.CrmNextHooks.provide('contactsPage', undefined);
 });
 

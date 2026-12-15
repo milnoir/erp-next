@@ -12,7 +12,7 @@ Object.assign(window,new Function(helpers.map(name=>{const start=core.indexOf(`f
 window.eval(read('vendor/table-range-filters.js'));
 let controls=[];
 beforeEach(()=>{
-  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'next-nonce'};
+  window.CrmNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'next-nonce'};
   window.fetch=jest.fn(async()=>ok({dates:{}}));window.eval(read('transport.js'));controls=[];
 });
 afterEach(()=>controls.forEach(control=>control.close?.()));

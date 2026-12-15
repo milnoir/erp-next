@@ -10,15 +10,15 @@ const sent = () => fetchMock.mock.calls.map(call => Object.fromEntries(call[1].b
 
 let fetchMock, api;
 beforeEach(() => {
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page'};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page'};
   fetchMock = jest.fn();
   window.fetch = fetchMock;
   window.eval(read('transport.js')); // the transport captures fetch when it loads
-  delete window.TriplanNextTasks;
+  delete window.CrmNextTaskData;
   window.eval(read('task-data.js'));
-  api = window.TriplanNextTasks;
+  api = window.CrmNextTaskData;
 });
-afterEach(() => { delete window.TriplanNextTasks; delete window.CrmNextTransport; });
+afterEach(() => { delete window.CrmNextTaskData; delete window.CrmNextTransport; });
 
 test('fields travel as before; empty extras stay out', async () => {
   fetchMock.mockResolvedValue(answer(200, {success: true, data: {rows: [], more: false}}));
@@ -58,9 +58,9 @@ test('a refusal under 500 is confirmed, with the server message or « Action ref
 });
 
 test('without a session nothing is sent and the write is confirmed', async () => {
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php'};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php'};
   await expect(write()).rejects.toMatchObject({message: 'Session indisponible. Reconnectez-vous.', confirmed: true});
-  window.TriplanNextConfig = {ajaxUrl: 'https://elsewhere.example/wp-admin/admin-ajax.php', nonce: 'page'};
+  window.CrmNextConfig = {ajaxUrl: 'https://elsewhere.example/wp-admin/admin-ajax.php', nonce: 'page'};
   await expect(write()).rejects.toMatchObject({message: 'Session indisponible. Reconnectez-vous.', confirmed: true});
   expect(fetchMock).not.toHaveBeenCalled();
 });

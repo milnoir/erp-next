@@ -56,6 +56,30 @@
 .inbox-links span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .inbox-links a:first-child { flex:none; }
 .inbox-unlinked { color:var(--muted); }
+/* « Associer » (#977): the chat's contact and lead, chosen by the team. */
+.inbox-links { align-items:center; }
+.inbox-associate { flex:none; }
+.inbox-associate.is-text { display:inline-flex; align-items:center; gap:5px; min-height:24px; padding:0; border:0; background:none; color:var(--accent-ink); font:inherit; font-weight:600; cursor:pointer; }
+.inbox-associate.is-text:hover span { text-decoration:underline; }
+.inbox-associate.icon-button { width:24px; height:24px; min-height:24px; }
+.inbox-link-form { display:grid; gap:14px; min-width:0; padding:16px 18px 18px; }
+.inbox-link-group { display:grid; gap:8px; min-width:0; margin:0; padding:0; border:0; }
+.inbox-link-group legend { margin-bottom:8px; padding:0; color:var(--muted); font-size:var(--type-meta); font-weight:600; }
+.inbox-link-options { display:grid; gap:4px; max-height:min(220px,30dvh); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.inbox-link-options[aria-busy="true"] { opacity:.6; }
+.inbox-link-option { display:flex; align-items:flex-start; gap:10px; padding:8px 10px; border:1px solid var(--border); border-radius:var(--control-radius); cursor:pointer;
+  transition:border-color 160ms var(--ease), background-color 160ms var(--ease); }
+.inbox-link-option:hover { background:var(--field); }
+.inbox-link-option:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); }
+.inbox-link-option:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+.inbox-link-option input { flex:none; margin:2px 0 0; accent-color:var(--accent); }
+.inbox-link-option > span { display:grid; gap:2px; min-width:0; }
+.inbox-link-label { overflow-wrap:anywhere; font-weight:600; }
+.inbox-link-detail, .inbox-link-empty { color:var(--muted); font-size:var(--type-meta); overflow-wrap:anywhere; }
+.inbox-link-empty { margin:0; padding:6px 2px; }
+.inbox-link-lead { display:grid; gap:6px; min-width:0; }
+.inbox-link-lead[aria-busy="true"] { opacity:.6; }
+.inbox-link-lead .field-hint { margin:0; }
 .inbox-status { flex:none; width:170px; margin:0; }
 
 .inbox-messages { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:12px 14px; background:var(--field); }
@@ -173,9 +197,12 @@ html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog[open
   .inbox-compose-text textarea { min-height:44px; padding-block:10px; }
   .inbox-template-dialog :is(.field input,.field select,.modal-actions .button,.dialog-header .icon-button) { min-height:44px; }
   .inbox-template-dialog .dialog-header .icon-button { width:44px; }
+  .inbox-associate.is-text, .inbox-link-option { min-height:44px; }
+  .inbox-associate.icon-button { width:44px; height:44px; min-height:44px; }
+  .inbox-link-option { align-items:center; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .inbox-item, .inbox-compose-row .icon-button { transition:none; }
+  .inbox-item, .inbox-compose-row .icon-button, .inbox-link-option { transition:none; }
   html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog { transition:none; translate:none; }
 }
 /* The number a conversation belongs to (#1242). */

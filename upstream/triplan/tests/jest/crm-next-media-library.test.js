@@ -20,13 +20,13 @@ beforeEach(()=>{
   localStorage.clear();reducedMotion.matches=false;document.documentElement.dataset.input='keyboard';document.documentElement.classList.remove('reduce-motion');
   document.body.replaceChildren();window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};window.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new Event('close'));};
   Object.defineProperty(window.crypto,'randomUUID',{configurable:true,value:jest.fn(()=> 'test-uuid-12345678901234567890')});
-  window.TriplanNextConfig={ajaxUrl:'/ajax',nonce:'test-nonce'};rows=[item(7),item(8)];requests=[];confirm=jest.fn(async()=>true);
+  window.CrmNextConfig={ajaxUrl:'/ajax',nonce:'test-nonce'};rows=[item(7),item(8)];requests=[];confirm=jest.fn(async()=>true);
   api=jest.fn(async(op,body)=>op==='list'?{items:rows,folders:[{id:3,name:'Montagne',parent:0,count:2},{id:4,name:'Atlas',parent:3,count:0},{id:5,name:'Mer',parent:0,count:0}],foldersVersion:'tree-v1',folderTotals:{all:2,unfiled:0},page:1,pages:1,total:rows.length,canUpload:true,canOrganize:true,drive:{configured:false,canConfigure:false}}:op==='items'?{items:JSON.parse(body.get('ids')).map(id=>rows.find(row=>row.id===id))}:{});
   window.fetch=jest.fn(async(url,options)=>{requests.push(options.body);return response(await api(options.body.get('operation'),options.body));});
   window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/transport.js'),'utf8')); // after the fetch stub (#1187)
   window.eval(source);
 });
-afterEach(async()=>{await library?.remove?.();window.TriplanUiMotion.stop();document.body.replaceChildren();delete window.CrmMediaLibrary;delete window.google;delete window.gapi;delete window.PrototypeControls;});
+afterEach(async()=>{await library?.remove?.();window.CrmNextUiMotion.stop();document.body.replaceChildren();delete window.CrmMediaLibrary;delete window.google;delete window.gapi;delete window.CrmNextControls;});
 const open=async options=>{library=window.CrmMediaLibrary.open({scope:'destination',recordId:42,confirm,...options});await tick();};
 test('list rows show server-local update time and verified editor as literal accessible text',async()=>{
   rows=[item(7,{lastUpdate:{at:'2026-11-23T13:30:00Z',formatted:'23/11/2026 14:30',editor:{id:2,name:'Amina <équipe>'}}})];
@@ -209,7 +209,7 @@ test('metadata save captures enabled fields before locking and preserves literal
   const body=requests.find(row=>row.get('operation')==='save');expect(JSON.parse(body.get('input'))).toEqual({title:'Montagne \\ Atlas',alt:'Vue réelle',caption:'Légende',description:'Description',folder:3,version:'v1'});expect(library.hasDraft()).toBe(false);
 });
 test('generated shared-dropdown radio fields never enter the SEO payload',async()=>{
-  window.PrototypeControls={enhance:root=>{const radio=document.createElement('input');radio.type='radio';radio.name='generated-choice-22';radio.value='100';radio.checked=true;root.querySelector('form').append(radio);}};await open();library.element.querySelector('[data-image-id="7"]').click();await tick();edit('alt','Browser metadata');api.mockImplementationOnce(async(op,body)=>({item:item(7,{...JSON.parse(body.get('input')),version:'v2'})}));submit();await tick();const body=requests.find(row=>row.get('operation')==='save');expect(Object.keys(JSON.parse(body.get('input'))).sort()).toEqual(['alt','caption','description','folder','title','version']);
+  window.CrmNextControls={enhance:root=>{const radio=document.createElement('input');radio.type='radio';radio.name='generated-choice-22';radio.value='100';radio.checked=true;root.querySelector('form').append(radio);}};await open();library.element.querySelector('[data-image-id="7"]').click();await tick();edit('alt','Browser metadata');api.mockImplementationOnce(async(op,body)=>({item:item(7,{...JSON.parse(body.get('input')),version:'v2'})}));submit();await tick();const body=requests.find(row=>row.get('operation')==='save');expect(Object.keys(JSON.parse(body.get('input'))).sort()).toEqual(['alt','caption','description','folder','title','version']);
 });
 test('compact detail view returns to images without losing its metadata draft',async()=>{
   await open();library.element.querySelector('[data-image-id="7"]').click();await tick();const node=edit('alt','Mobile draft');expect(library.element.querySelector('.crm-media-layout').classList.contains('is-detail')).toBe(true);click('Images');await tick();expect(library.element.querySelector('.crm-media-layout').classList.contains('is-detail')).toBe(false);library.element.querySelector('[data-image-id="7"]').click();await tick();expect(library.element.querySelector('[name=alt]')).toBe(node);expect(node.value).toBe('Mobile draft');expect(library.hasDraft()).toBe(true);

@@ -8,23 +8,23 @@ const config={statuses:{new:'Nouvelle',in_progress:'En cours',blocked:'Bloquée'
   members:[{id:9,name:'Agent'},{id:8,name:'Responsable'},{id:7,name:'Organisatrice'}],type_definitions:{}};
 const DUE=Date.UTC(2027,0,4,8,30,37)/1000;
 const iso=seconds=>new Date(seconds*1000).toISOString().replace('.000Z','Z');
-const task=extra=>window.TriplanNextTasks.task({id:41,title:'Test — Rappeler',type:'general',status:'in_progress',priority:'high',due_at:DUE,updated_at:2,created_at:1,owner_id:8,creator_id:9,reviewer_id:0,
+const task=extra=>window.CrmNextTaskData.task({id:41,title:'Test — Rappeler',type:'general',status:'in_progress',priority:'high',due_at:DUE,updated_at:2,created_at:1,owner_id:8,creator_id:9,reviewer_id:0,
   assignee_ids:[8,9],assignees:[{id:8,name:'Responsable'},{id:9,name:'Agent'}],watcher_ids:[7],instructions:'<p>Texte</p>',relations:[{type:'lead',key:'1001',label:'Lead &#8211; 1001',url:'/CRM/lead?lead_id=1001'}],
   items:[],permissions:{manage:true,work:true,review:false,validate:false},progress:{resolved:0,total:0},version:3,...extra});
 let host,data,controller,notify;
 beforeEach(()=>{
-  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n'};delete window.TriplanNextTasks;delete window.PrototypeTasks;delete window.TriplanTaskFields;
+  window.CrmNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n'};delete window.CrmNextTaskData;delete window.CrmNextTasks;delete window.CrmNextTaskFields;
   // The transport captures fetch when it loads: it forwards to the stub each test installs (#1187).
   {const own=window.fetch;window.fetch=(...args)=>window.fetch(...args);window.eval(read('transport.js'));window.fetch=own;}
   window.eval(read('task-data.js'));window.eval(read('tasks.js'));
   window.crypto.randomUUID=jest.fn(()=>'key-'+window.crypto.randomUUID.mock.calls.length);
-  window.TriplanNextComments={mount:jest.fn(()=>({busy:()=>false,hasDraft:()=>false,destroy:jest.fn()}))};
-  window.TriplanRichEditor={init:jest.fn(),getContent:jest.fn(surface=>surface.innerHTML),isUploading:jest.fn(()=>false)};
+  window.CrmNextComments={mount:jest.fn(()=>({busy:()=>false,hasDraft:()=>false,destroy:jest.fn()}))};
+  window.CrmNextRichEditor={init:jest.fn(),getContent:jest.fn(surface=>surface.innerHTML),isUploading:jest.fn(()=>false)};
   data={mutate:jest.fn(),get:jest.fn(),history:jest.fn(),lookup:jest.fn()};notify=jest.fn();
   document.body.innerHTML='<div id="record"></div>';host=document.querySelector('#record');
 });
-afterEach(()=>{controller?.destroy();controller=null;delete global.fetch;delete window.TriplanReservationDropdown;});
-function mount(record=task()){host.innerHTML=window.PrototypeTasks.render(record);controller=window.PrototypeTasks.mount(host.querySelector('.task-workspace'),record,{config,data,notify,openRecord:jest.fn()});return controller;}
+afterEach(()=>{controller?.destroy();controller=null;delete global.fetch;delete window.CrmNextReservationDropdown;});
+function mount(record=task()){host.innerHTML=window.CrmNextTasks.render(record);controller=window.CrmNextTasks.mount(host.querySelector('.task-workspace'),record,{config,data,notify,openRecord:jest.fn()});return controller;}
 const block=key=>host.querySelector('[data-task-block="'+key+'"]');
 const pen=key=>block(key).querySelector('[data-task-edit]');
 const editor=key=>block(key).querySelector('[data-task-form]');
@@ -71,9 +71,9 @@ test('the mission refuses an owner outside the assignees and a date without time
 
 test('the description edits rich text in the task scope and saves what the editor holds',async()=>{
   mount();pen('description').click();const form=editor('description');
-  expect([form.dataset.richScope,form.dataset.richRecordId]).toEqual(['task','41']);expect(window.TriplanRichEditor.init).toHaveBeenCalledWith(block('description').querySelector('[data-task-body]'));
+  expect([form.dataset.richScope,form.dataset.richRecordId]).toEqual(['task','41']);expect(window.CrmNextRichEditor.init).toHaveBeenCalledWith(block('description').querySelector('[data-task-body]'));
   form.querySelector('[data-wys-editor]').innerHTML='<p>Nouveau texte</p>';
-  window.TriplanRichEditor.isUploading.mockReturnValueOnce(true);save('description');
+  window.CrmNextRichEditor.isUploading.mockReturnValueOnce(true);save('description');
   expect(alertOf('description').textContent).toContain('Attendez la fin de l’envoi de l’image.');expect(data.mutate).not.toHaveBeenCalled();
   data.mutate.mockResolvedValue(task({instructions:'<p>Nouveau texte</p>',version:4}));save('description');await flush();
   expect(data.mutate.mock.calls[0][1].payload).toMatchObject({instructions:'<p>Nouveau texte</p>',title:'Test — Rappeler',deadline:iso(DUE),assignee_ids:[8,9]});
@@ -112,11 +112,11 @@ test('a status change waits for the open edits, and the heartbeat leaves them al
 
 test('type answers and links use the classic form with the task lookups and decoded labels',async()=>{
   let settings;const control={validate:jest.fn(()=>''),values:jest.fn(()=>({scope:'trip'})),destroy:jest.fn()};
-  window.TriplanTaskFields={mount:jest.fn((node,value)=>{settings=value;node.textContent='Formulaire';return control;})};
+  window.CrmNextTaskFields={mount:jest.fn((node,value)=>{settings=value;node.textContent='Formulaire';return control;})};
   const definition={title:'Contrôle',allow_objects:true,object_types:['edition'],fields:[{id:'scope',label:'Périmètre',kind:'select',required:true,options:[{value:'trip',label:'Voyage'}]}]};
   mount(task({type:'quality',type_definition:definition,custom_values:{scope:'trip',edition:{key:'3001',label:'Akida &#8211; Imsfrane'}},extra_relations:[{type:'edition',key:'3002',label:'Côte &#038; Mer',url:'/CRM/edition?edition_id=3002'}]}));
   pen('specs').click();
-  expect(window.TriplanTaskFields.mount).toHaveBeenCalledWith(block('specs').querySelector('[data-task-fields]'),expect.objectContaining({definition,relationTypes:config.relation_types,lockedCapacity:[]}));
+  expect(window.CrmNextTaskFields.mount).toHaveBeenCalledWith(block('specs').querySelector('[data-task-fields]'),expect.objectContaining({definition,relationTypes:config.relation_types,lockedCapacity:[]}));
   expect(settings.values.edition.label).toBe('Akida – Imsfrane');expect(settings.relations).toEqual([{type:'edition',key:'3002',label:'Côte & Mer'}]);
   data.lookup.mockResolvedValue({items:[],more:false});await settings.lookup('upcoming_edition','Atlas',2,'signal');expect(data.lookup).toHaveBeenCalledWith('upcoming_edition','Atlas',2,'signal');
   settings.relations.push({type:'edition',key:'',label:''});
@@ -133,7 +133,7 @@ test('type answers and links use the classic form with the task lookups and deco
 
 test('the vendored type form keeps saved capacity rows and edits dates in the CRM Next calendar',async()=>{
   const dropdowns=[];
-  window.TriplanReservationDropdown={create:jest.fn((node,options)=>{const button=document.createElement('button');button.type='button';button.className='dropdown-toggle';button.textContent=options.selectedLabel||options.placeholder||'';node.append(button);dropdowns.push({node,options});return {destroy:jest.fn()};})};
+  window.CrmNextReservationDropdown={create:jest.fn((node,options)=>{const button=document.createElement('button');button.type='button';button.className='dropdown-toggle';button.textContent=options.selectedLabel||options.placeholder||'';node.append(button);dropdowns.push({node,options});return {destroy:jest.fn()};})};
   window.eval(read('vendor/task-fields.js'));
   const definition={title:'Augmenter la capacité',allow_objects:true,object_types:['edition'],automation:{kind:'capacity_increase',repeater:'editions',edition:'edition',capacity:'capacity'},fields:[
     {id:'editions',label:'Éditions concernées',kind:'repeater',required:true,fields:[{id:'edition',label:'Édition à venir',kind:'object',required:true,object_type:'edition',upcoming:true},{id:'capacity',label:'Capacité totale souhaitée',kind:'number',required:true,min:1,integer:true}]},
@@ -156,6 +156,6 @@ test('the vendored type form keeps saved capacity rows and edits dates in the CR
 
 test('the data layer reads the task picker catalogue',async()=>{
   global.fetch=jest.fn(async()=>({ok:true,status:200,json:async()=>({success:true,data:{rows:[{id:3001,label:'Atlas'}],more:true}})}));
-  await expect(window.TriplanNextTasks.lookup('upcoming_edition','Atl',2)).resolves.toEqual({items:[{id:3001,label:'Atlas'}],more:true});
+  await expect(window.CrmNextTaskData.lookup('upcoming_edition','Atl',2)).resolves.toEqual({items:[{id:3001,label:'Atlas'}],more:true});
   const body=global.fetch.mock.calls[0][1].body;expect([body.get('operation'),JSON.parse(body.get('payload'))]).toEqual(['lookup',{type:'upcoming_edition',search:'Atl',page:2}]);
 });

@@ -39,7 +39,7 @@
       +'<p class="task-hint task-edit-wide" data-type-kinds-hint'+(none?' hidden':'')+'>'+t('Aucune sélection : tous les types sont autorisés. Cette règle s’applique aussi aux champs « Objet lié ».')+'</p>';
   }
   function titleRule(record){
-    const rule=record.title_rule||{enabled:false,template:''},variables=window.TriplanTaskTitles?.variables(record,record.catalogue?.relation_types||{})||[];
+    const rule=record.title_rule||{enabled:false,template:''},variables=window.CrmNextTaskTitles?.variables(record,record.catalogue?.relation_types||{})||[];
     return check(t('Proposer un titre à la création'),'name="enabled"',rule.enabled===true)
       +'<div class="task-type-title-editor task-edit-wide" data-type-title-editor'+(rule.enabled?'':' hidden')+'>'
       +field(t('Structure du titre'),'<textarea name="template" rows="3" maxlength="500" placeholder="'+t('Ex. Préparer {{objects}}')+'"'+(rule.enabled?' required':'')+'>'+esc(rule.template||'')+'</textarea>',true)
@@ -145,7 +145,7 @@
   }
   // Wires a section form; `changed` reports every edit (draft state, preview).
   function bind(section,form,state,record,{changed=()=>{}}={}){
-    const enhance=node=>window.PrototypeControls?.enhance(node),release=node=>window.PrototypeControls?.release(node);
+    const enhance=node=>window.CrmNextControls?.enhance(node),release=node=>window.CrmNextControls?.release(node);
     const target=node=>{if(node?.tagName!=='SELECT')return node;const toggle=node.nextElementSibling?.querySelector?.('.dropdown-toggle');return toggle&&toggle.getClientRects().length?toggle:node;};
     if(section==='identity'){
       form.addEventListener('input',event=>{if(event.target.name==='color')form.querySelector('[data-type-color-value]').textContent=safeColor(event.target.value);changed();});
@@ -158,7 +158,7 @@
     }
     if(section==='title'){
       const template=form.elements.namedItem('template'),sample=form.querySelector('[data-type-title-sample]');
-      const known=new Map((window.TriplanTaskTitles?.variables(record,record.catalogue?.relation_types||{})||[]).map(row=>[row.value,row.label]));
+      const known=new Map((window.CrmNextTaskTitles?.variables(record,record.catalogue?.relation_types||{})||[]).map(row=>[row.value,row.label]));
       // The classic builder's sample: {{type}} reads the type's title, other variables their label.
       const paint=()=>{sample.textContent=template.value.replace(/\{\{\s*([^{}]+?)\s*\}\}/gu,(_,token)=>token.trim()==='type'?record.name:'['+(known.get(token.trim())||t('Variable indisponible'))+']')||t('Votre titre apparaîtra ici.');};
       form.addEventListener('input',event=>{if(event.target===template)paint();changed();});
@@ -251,5 +251,5 @@
     return {id:key('custom_'),version:0,title:'',name:'',icon:'fa-list-check',color:'#2563eb',active:true,allow_objects:true,object_types:[],fields:[],title_rule:{enabled:false,template:''},automation:{kind:'standard'},catalogue};
   }
 
-  window.PrototypeTaskTypeEditor={editable,part,start,form,capture,bind,blank};
+  window.CrmNextTaskTypeEditor={editable,part,start,form,capture,bind,blank};
 })();

@@ -2,7 +2,7 @@
 (() => {
   const {t}=window.CrmNextI18n;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  window.triplanRichEditorConfig={tinyBase:'assets/tinymce',ajaxUrl:window.TriplanNextConfig?.ajaxUrl,nonce:window.TriplanNextConfig?.richNonce||''};
+  window.triplanRichEditorConfig={tinyBase:'assets/tinymce',ajaxUrl:window.CrmNextConfig?.ajaxUrl,nonce:window.CrmNextConfig?.richNonce||''};
   const allowed=new Set('P BR STRONG B EM I U S SPAN A UL OL LI BLOCKQUOTE H1 H2 H3 H4 IMG'.split(' '));
   function clean(html){
     const source=document.createElement('template');source.innerHTML=String(html||'');
@@ -34,10 +34,10 @@
   function composer(html='',{name='commentDraft',scope='lead',readonly=false,label=t('Commentaire interne')}={}){
     return `<div class="prototype-rich" data-comment-composer data-comment-editing="${html?'true':'false'}"><div data-wys-field data-rich-scope="${scope}"><textarea hidden data-wys-input data-rich-value name="${name}" ${name==='commentDraft'?'data-comment-draft':''} ${readonly?'disabled':''}>${esc(clean(html))}</textarea><div data-wys-editor contenteditable="${!readonly}" role="textbox" aria-multiline="true" aria-label="${esc(label)}" data-placeholder="${esc(label)}…">${clean(html)}</div></div><span class="rich-error" role="status"></span></div>`;
   }
-  function read(root){const surface=root.querySelector('[data-wys-editor]');return clean(window.TriplanRichEditor?.getContent(surface)??surface?.innerHTML??'');}
-  document.addEventListener('focusin',event=>{const root=event.target.closest('[data-comment-composer]');if(root&&event.target.closest('[contenteditable=true]')){root.dataset.commentEditing='true';window.TriplanRichEditor?.init(root);}});
+  function read(root){const surface=root.querySelector('[data-wys-editor]');return clean(window.CrmNextRichEditor?.getContent(surface)??surface?.innerHTML??'');}
+  document.addEventListener('focusin',event=>{const root=event.target.closest('[data-comment-composer]');if(root&&event.target.closest('[contenteditable=true]')){root.dataset.commentEditing='true';window.CrmNextRichEditor?.init(root);}});
   // Local media chooser: nothing is uploaded or sent to WordPress.
-  window.TriplanRichMedia={open({onSelect,onClose}){
+  window.CrmNextRichMedia={open({onSelect,onClose}){
     const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/gif,image/webp';input.hidden=true;document.body.append(input);
     const remove=()=>input.remove();input.addEventListener('cancel',()=>{remove();onClose?.();});
     input.addEventListener('change',async()=>{
@@ -46,5 +46,5 @@
       const reader=new FileReader();reader.onload=()=>{const image=new Image();image.onload=()=>{onSelect({url:reader.result,width:image.width,height:image.height,alt:file.name});onClose?.();};image.src=reader.result;};reader.readAsDataURL(file);
     });input.click();return {remove};
   }};
-  window.PrototypeRich={clean,text,composer,read,display:comment=>comment.html?clean(comment.html):`<p>${esc(typeof comment==='string'?comment:comment.text)}</p>`};
+  window.CrmNextRich={clean,text,composer,read,display:comment=>comment.html?clean(comment.html):`<p>${esc(typeof comment==='string'?comment:comment.text)}</p>`};
 })();

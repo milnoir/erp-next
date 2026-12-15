@@ -13,7 +13,7 @@ function makeSession(initial) {
   return api;
 }
 function load(settings={}) {
-  window.TriplanNextConfig={phoneCountries:[{code:'+33',country:'France'},{code:'+212',country:'Maroc'}],...settings};
+  window.CrmNextConfig={phoneCountries:[{code:'+33',country:'France'},{code:'+212',country:'Maroc'}],...settings};
   if(settings.i18n){bundle('i18n.js');bundle('i18n/en/core.js');bundle('i18n/en/contacts.js');}
   bundle('contact-channels.js');
 }
@@ -24,7 +24,7 @@ beforeEach(()=>{
     contactPhones:[{id:'p1',label:'Mobile',country_code:'+212',number:'600000000',whatsapp:true}],
     contactEmails:[{id:'e1',label:'',email:'a@example.test',primary:true}]};
   session=makeSession(record);
-  window.TriplanNextEditor={create:jest.fn(()=>session)};window.TriplanNextFormat={date:value=>value};window.PrototypeControls={enhance(){},release(){}};
+  window.CrmNextEditor={create:jest.fn(()=>session)};window.CrmNextFormat={date:value=>value};window.CrmNextControls={enhance(){},release(){}};
   load();
 });
 afterEach(()=>{controller?.destroy();controller=null;});
@@ -47,7 +47,7 @@ test('a linked card opens the linked contact\'s own session; links and opening c
   controller=window.CrmNextContactChannels.mount(host,{id:5,contactId:8},{linked:{},api,canEdit:()=>true});
   await flush();
   expect(api.contact).toHaveBeenCalledWith(8);
-  expect(window.TriplanNextEditor.create).toHaveBeenCalledWith('contact',expect.objectContaining({id:8}),api,expect.any(Object));
+  expect(window.CrmNextEditor.create).toHaveBeenCalledWith('contact',expect.objectContaining({id:8}),api,expect.any(Object));
   expect(host.querySelector('h3').textContent).toBe('Contact lié');
   expect(host.querySelector('.contact-quick-summary dd.gender-indicator--female').textContent).toBe('Femme');
   expect(host.querySelector('[data-contact-link],[data-contact-open]')).toBeNull();

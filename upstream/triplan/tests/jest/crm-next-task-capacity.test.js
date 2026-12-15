@@ -10,24 +10,24 @@ const iso=seconds=>new Date(seconds*1000).toISOString().replace('.000Z','Z');
 const ready={edition_id:3001,label:'Test — Atlas',capacity_at_request:24,requested_capacity:28,status:'ready',confirmed_capacity:28,applied_capacity:0,reason:'',
   confirmations:[{provider_id:8101,contact:'Accueil Test',capacity:28,called_at:CALLED,note:'Deux minibus.'}]};
 const waiting={edition_id:3002,label:'Test — Côte',capacity_at_request:17,requested_capacity:22,status:'pending',confirmed_capacity:0,applied_capacity:0,reason:'',confirmations:[]};
-const task=extra=>window.TriplanNextTasks.task({id:41,title:'Test — Places',type:'capacity_increase',workflow:'capacity_increase',status:'in_progress',priority:'normal',due_at:0,updated_at:2,created_at:1,
+const task=extra=>window.CrmNextTaskData.task({id:41,title:'Test — Places',type:'capacity_increase',workflow:'capacity_increase',status:'in_progress',priority:'normal',due_at:0,updated_at:2,created_at:1,
   owner_id:8,creator_id:9,reviewer_id:0,assignee_ids:[8,9],assignees:[{id:8,name:'Organisatrice'},{id:9,name:'Agent'}],watcher_ids:[],instructions:'',relations:[],items:[ready,waiting],
   permissions:{manage:true,work:true,review:false,validate:true},progress:{resolved:0,total:2},version:3,...extra});
 const providers=[{id:8101,label:'Test — Transport Atlas'},{id:8102,label:'Test — Riad'}];
 const editions=[{id:3001,label:'Test — Atlas',capacity:24},{id:3003,label:'Test — Désert',capacity:20}];
 let host,data,controller,notify,pickers;
 beforeEach(()=>{
-  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n'};delete window.TriplanNextTasks;delete window.PrototypeTasks;window.eval(read('task-data.js'));window.eval(read('tasks.js'));
+  window.CrmNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n'};delete window.CrmNextTaskData;delete window.CrmNextTasks;window.eval(read('task-data.js'));window.eval(read('tasks.js'));
   window.crypto.randomUUID=jest.fn(()=>'key-'+window.crypto.randomUUID.mock.calls.length);
-  window.TriplanNextComments={mount:jest.fn(()=>({busy:()=>false,hasDraft:()=>false,destroy:jest.fn()}))};
+  window.CrmNextComments={mount:jest.fn(()=>({busy:()=>false,hasDraft:()=>false,destroy:jest.fn()}))};
   pickers=[];
-  window.TriplanReservationDropdown={create:jest.fn((node,settings)=>{node.innerHTML='<button type="button" class="dropdown-toggle">'+(settings.selectedLabel||settings.placeholder)+'</button>';const control={settings,destroy:jest.fn()};pickers.push(control);return control;})};
+  window.CrmNextReservationDropdown={create:jest.fn((node,settings)=>{node.innerHTML='<button type="button" class="dropdown-toggle">'+(settings.selectedLabel||settings.placeholder)+'</button>';const control={settings,destroy:jest.fn()};pickers.push(control);return control;})};
   data={mutate:jest.fn(),get:jest.fn(),history:jest.fn(),edition:jest.fn(async(id,edition)=>({id:edition,label:'Test',capacity:17,version:'v17'})),
     lookup:jest.fn(async(type,search)=>({items:(type==='prestataire'?providers:editions).filter(row=>!/^\d+$/.test(search)||String(row.id)===search),more:false}))};
   notify=jest.fn();document.body.innerHTML='<div id="record"></div>';host=document.querySelector('#record');
 });
-afterEach(()=>{controller?.destroy();controller=null;delete window.TriplanReservationDropdown;});
-function mount(record=task(),extra={}){host.innerHTML=window.PrototypeTasks.render(record);controller=window.PrototypeTasks.mount(host.querySelector('.task-workspace'),record,{config,data,notify,openRecord:jest.fn(),...extra});return controller;}
+afterEach(()=>{controller?.destroy();controller=null;delete window.CrmNextReservationDropdown;});
+function mount(record=task(),extra={}){host.innerHTML=window.CrmNextTasks.render(record);controller=window.CrmNextTasks.mount(host.querySelector('.task-workspace'),record,{config,data,notify,openRecord:jest.fn(),...extra});return controller;}
 const block=()=>host.querySelector('[data-task-block="capacity"]');
 const card=id=>block().querySelector('[data-task-item="'+id+'"]');
 const actions=id=>[...card(id).querySelectorAll('.task-item-actions button')].map(button=>button.textContent.trim());

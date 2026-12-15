@@ -97,8 +97,12 @@
             <file>tests/phpunit/Support/CrmNextPushSettingsTest.php</file>
             <file>tests/phpunit/Support/CrmNextTriplanOptionsTest.php</file>
             <file>tests/phpunit/Support/CrmNextApiKeysTest.php</file>
+            <file>tests/phpunit/Support/CrmNextCronAuditTest.php</file>
             <file>tests/phpunit/Support/CrmNextDataRecoveryTest.php</file>
             <file>tests/phpunit/Support/CrmNextFinanceTest.php</file>
+            <file>tests/phpunit/Support/CrmNextObjectHistoryTest.php</file>
+            <file>tests/phpunit/Support/CrmNextRolesTest.php</file>
+            <file>tests/phpunit/Support/CrmNextDocsTest.php</file>
             <file>tests/phpunit/Support/NavigationMemoryTest.php</file>
             <directory>tests/phpunit/Newsletter</directory>
             <file>tests/phpunit/Models/ContactTest.php</file>
@@ -163,6 +167,7 @@
             <file>tests/phpunit/Website/PublicLegacyAssetsTest.php</file>
             <file>tests/phpunit/Website/Booking/BookingPhoneNumberTest.php</file>
             <file>tests/phpunit/Website/Booking/DestinationConfirmationPageTest.php</file>
+            <file>tests/phpunit/Classes/GetSingleLeadItemTypeTest.php</file>
             <!-- Last: the core caches its icon list on first read, so Triplan's menu tests read it with Triplan's labels first. -->
             <directory>tests/phpunit/CrmNext</directory>
         </testsuite>
@@ -201,8 +206,12 @@
             <exclude>tests/phpunit/Support/CrmNextPushSettingsTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextTriplanOptionsTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextApiKeysTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextCronAuditTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextDataRecoveryTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextFinanceTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextObjectHistoryTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextRolesTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextDocsTest.php</exclude>
             <exclude>tests/phpunit/Services/PrivateTripsTest.php</exclude>
             <exclude>tests/phpunit/Support/ContactClientStatsTest.php</exclude>
             <exclude>tests/phpunit/Services/AssignmentsTest.php</exclude>
@@ -294,6 +303,7 @@
             <exclude>tests/phpunit/Website/SiteAuthHandlerTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/BookingPhoneNumberTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/DestinationConfirmationPageTest.php</exclude>
+            <exclude>tests/phpunit/Classes/GetSingleLeadItemTypeTest.php</exclude>
         </testsuite>
     </testsuites>
 

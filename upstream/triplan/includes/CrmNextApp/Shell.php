@@ -16,7 +16,7 @@ final class Shell
 {
     /** Route query values passed to the page, in this order. */
     private const QUERY_KEYS = ['tab', 'segment', 'view', 'doc', 'id', 'lead_id', 'contact_id', 'edition_id', 'destination_id', 'activity_id', 'provider_id', 'evaluation_id', 'promotion_id', 'product_id', 'user_id', 'role_id', 'task_id', 'type_id', 'personal', 'preview', 'access_denied', 'audience', 'group', 'scope_type', 'scope_key', 'layout', 'wa_excel', 'page_tab', 'type'];
-    private const TITLES = ['leads'=>'Leads', 'lead'=>'Lead', 'editions'=>'Éditions', 'edition'=>'Édition', 'destination'=>'Destinations', 'destination-edit'=>'Destination', 'destination-form'=>'Formulaires de réservation', 'activities'=>'Activités', 'menu-builder'=>'Menus', 'contacts'=>'Contacts', 'crm-contacts'=>'Contacts', 'dashboard'=>'Tableaux de bord', 'dashboard-lead'=>'Dashboard Leads', 'dashboard-sales'=>'Dashboard Ventes', 'dashboard-marketing'=>'Dashboard Marketing', 'home'=>'Accueil', 'profile'=>'Mon profil', 'calendar'=>'Mon calendrier', 'terrain'=>'Terrain', 'team-evaluation'=>'Évaluation équipe', 'tasks'=>'Tâches', 'task-types'=>'Types de tâches', 'blacklist-requests'=>'Demandes de blacklist', 'client-duplicates'=>'Doublons clients', 'team-evaluations'=>'Évaluations équipe', 'my-evaluations'=>'Mes évaluations', 'loyalty'=>'Fidélité', 'travel-promotions'=>'Codes promo', 'commerce'=>'Boutique', 'emails'=>'Emails', 'whatsapp'=>'WhatsApp', 'website-content'=>'Contenu du site', 'seo'=>'SEO', 'ga4-loader'=>'Google Analytics 4', 'meta-campaign-loader'=>'Chargeur de campagnes Meta', 'tracking-simulator'=>'Simulateur de tracking', 'evaluation-forms'=>'Formulaires d’évaluation', 'lifecycle-workflows'=>'Cycles de vie et workflows', 'notification-settings'=>'Notifications push', 'api-keys'=>'Clés API', 'explicit-sources'=>'Sources explicites', 'data-recovery'=>'Migrations & corrections techniques', 'triplan-options'=>'Options Triplan', 'finance'=>'Finance', 'dashboard-marketing-costs'=>'Coûts & publicités'];
+    private const TITLES = ['leads'=>'Leads', 'lead'=>'Lead', 'editions'=>'Éditions', 'edition'=>'Édition', 'destination'=>'Destinations', 'destination-edit'=>'Destination', 'destination-form'=>'Formulaires de réservation', 'activities'=>'Activités', 'menu-builder'=>'Menus', 'contacts'=>'Contacts', 'crm-contacts'=>'Contacts', 'dashboard'=>'Tableaux de bord', 'dashboard-lead'=>'Dashboard Leads', 'dashboard-sales'=>'Dashboard Ventes', 'dashboard-marketing'=>'Dashboard Marketing', 'home'=>'Accueil', 'profile'=>'Mon profil', 'calendar'=>'Mon calendrier', 'terrain'=>'Terrain', 'team-evaluation'=>'Évaluation équipe', 'tasks'=>'Tâches', 'task-types'=>'Types de tâches', 'roles'=>'Rôles', 'blacklist-requests'=>'Demandes de blacklist', 'client-duplicates'=>'Doublons clients', 'team-evaluations'=>'Évaluations équipe', 'my-evaluations'=>'Mes évaluations', 'loyalty'=>'Fidélité', 'travel-promotions'=>'Codes promo', 'commerce'=>'Boutique', 'emails'=>'Emails', 'whatsapp'=>'WhatsApp', 'website-content'=>'Contenu du site', 'seo'=>'SEO', 'ga4-loader'=>'Google Analytics 4', 'meta-campaign-loader'=>'Chargeur de campagnes Meta', 'tracking-simulator'=>'Simulateur de tracking', 'evaluation-forms'=>'Formulaires d’évaluation', 'lifecycle-workflows'=>'Cycles de vie et workflows', 'notification-settings'=>'Notifications push', 'api-keys'=>'Clés API', 'cron-audit'=>'Tâches planifiées', 'explicit-sources'=>'Sources explicites', 'data-recovery'=>'Migrations & corrections techniques', 'triplan-options'=>'Options Triplan', 'finance'=>'Finance', 'object-history'=>'Historique des fiches', 'docs'=>'Docs', 'dashboard-marketing-costs'=>'Coûts & publicités'];
 
     public static function register(): void
     {
@@ -84,6 +84,10 @@ final class Shell
             $route['query']['segment'] = self::contactSegment($route['query']);
             $route['title'] = ['particulier'=>'Contacts B2C', 'entreprise'=>'Contacts B2B', 'prestataire'=>'Contacts prestataires'][$route['query']['segment']];
         }
+        // « Docs » (#668): an open guide is titled by its own name; the page already checked its docs.<slug> right.
+        if ($route['page'] === 'docs' && ($guide = \TriplanCRM\Support\Docs\DocsRegistry::get(sanitize_key((string) ($route['query']['doc'] ?? ''))))) {
+            $route['title'] = $guide['title'];
+        }
         return $route;
     }
 
@@ -139,7 +143,16 @@ final class Shell
             'dataRecovery' => $config['route']['page'] === 'data-recovery' ? self::dataRecovery() : null,
             // « Finance » (#662): the rows are `finance` above; only administrators save, as save_crm_finance_config checks again.
             'financeEditor' => $config['route']['page'] === 'finance' ? self::financeEditor() : null,
+            // « Historique des fiches » (#668): what the classic page renders itself, on that page only. The action keeps its own
+            // administrator check; the page shows nothing else to others (`canViewRevisions`).
+            'objectHistory' => $config['route']['page'] === 'object-history' ? self::objectHistory() : null,
         ];
+    }
+
+    /** « Historique des fiches » (#668): the record types of the type filter and the capture failure flag, as the classic page reads them. */
+    public static function objectHistory(): array
+    {
+        return ['types' => (object) \CrmNext\Core\History\ObjectSnapshot::types(), 'captureError' => (bool) get_option('triplan_object_history_error')];
     }
 
     /** « Finance » (#662): whether save_crm_finance_config admits this person (the administrator role, as the action checks). */

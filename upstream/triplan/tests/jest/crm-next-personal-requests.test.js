@@ -7,13 +7,13 @@ const LOST = 'Réponse indisponible. Vérifiez l’état de votre compte avant d
 
 let fetchMock, request;
 beforeEach(() => {
-  window.TriplanNextConfig = {user: {id: 17}, ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page', route: {query: {}}};
+  window.CrmNextConfig = {user: {id: 17}, ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page', route: {query: {}}};
   fetchMock = jest.fn();
   window.fetch = fetchMock;
   window.eval(read('transport.js')); // the transport captures fetch when it loads
   window.eval(read('user-phone.js'));
   window.eval(read('personal-pages.js'));
-  request = window.TriplanNextPersonalPage.request;
+  request = window.CrmNextPersonalPage.request;
 });
 afterEach(() => { delete window.CrmNextTransport; });
 const sent = () => fetchMock.mock.calls.map(call => Object.fromEntries(call[1].body));
@@ -59,10 +59,10 @@ test('a refusal carries the server data; it is uncertain when the server says so
 });
 
 test('without a session nothing is sent and nothing is uncertain', async () => {
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php'};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php'};
   const missing = await request('profile').catch(error => error);
   expect(missing.message).toBe('Session indisponible. Reconnectez-vous.'); expect(missing.uncertain).toBeUndefined();
-  window.TriplanNextConfig = {ajaxUrl: 'https://elsewhere.example/wp-admin/admin-ajax.php', nonce: 'page'};
+  window.CrmNextConfig = {ajaxUrl: 'https://elsewhere.example/wp-admin/admin-ajax.php', nonce: 'page'};
   await expect(request('profile')).rejects.toThrow('Session indisponible. Reconnectez-vous.');
   expect(fetchMock).not.toHaveBeenCalled();
 });

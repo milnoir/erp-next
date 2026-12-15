@@ -1,0 +1,85 @@
+/* « Docs » (#668, docs-page.js): the guides list and one guide, full width. A guide's body is its classic partial: the
+   crm-doc__* classes below give it CRM Next's tokens (light and dark) instead of the classic stylesheet. Each table
+   sits in its own region (.docs-table); four columns or more (.is-wide) keep 560 px and scroll there. Long code wraps anywhere in the text; in a table it
+   breaks only at the <wbr> docs-page.js puts after « _ . - / ». On phones the page runs under the floating dock
+   (--dock-space, styles.css). */
+.docs-page { container:docs / inline-size; display:flex; flex-direction:column; gap:var(--workspace-gap); height:100%; min-width:0; min-height:0; overflow:auto;
+  overscroll-behavior:contain; scrollbar-width:thin; padding-bottom:var(--dock-space,0px); }
+.docs-page > * { flex:none; }
+.docs-page :is(a, button, [tabindex]):focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.docs-head h1 { margin:2px 0 0; font-size:18px; line-height:1.3; }
+.docs-head p { margin:4px 0 0; max-width:80ch; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.docs-head .docs-eyebrow { display:flex; align-items:center; gap:7px; margin:0; color:var(--accent-ink); font-size:var(--type-meta); font-weight:700; }
+.docs-loading { padding:40px 20px; color:var(--muted); text-align:center; }
+.docs-error > i, .docs-empty > i { color:var(--warning); font-size:20px; }
+.docs-empty > i { color:var(--muted); }
+.docs-icon { display:grid; flex:none; place-items:center; width:38px; height:38px; border-radius:var(--control-radius); background:var(--accent-soft); color:var(--accent-ink); font-size:16px; }
+
+/* The list */
+.docs-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:var(--workspace-gap); margin:0; padding:0; list-style:none; }
+.docs-grid > li { display:flex; min-width:0; }
+.docs-card { display:flex; flex:1; flex-direction:column; gap:10px; min-width:0; padding:16px; border:1px solid transparent; border-radius:var(--radius); background:var(--surface);
+  color:var(--text); text-decoration:none; transition:border-color var(--motion-fast) var(--ease); }
+.docs-card:hover { border-color:var(--accent); }
+.docs-card-text { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.docs-card-text strong { font-size:14px; line-height:1.35; }
+.docs-card-text span { color:var(--muted); font-size:var(--type-ui); line-height:1.5; }
+.docs-card-cta { display:inline-flex; align-items:center; gap:6px; margin-top:auto; color:var(--accent-ink); font-size:var(--type-ui); font-weight:700; }
+
+/* One guide */
+.docs-back { display:inline-flex; align-items:center; gap:7px; width:fit-content; min-height:36px; color:var(--muted); font-size:var(--type-ui); font-weight:700; text-decoration:none; }
+.docs-back:hover { color:var(--accent-ink); }
+.docs-article { width:100%; max-width:960px; min-width:0; padding:20px 24px; border-radius:var(--radius); background:var(--surface); }
+.docs-article-head { display:flex; align-items:center; gap:12px; min-width:0; margin-bottom:4px; padding-bottom:14px; border-bottom:1px solid var(--border); }
+.docs-article-head h1 { margin:0; min-width:0; font-size:18px; line-height:1.3; overflow-wrap:anywhere; }
+
+/* The guide body: the classic partial's markup */
+.crm-doc { color:var(--text); font-size:13px; line-height:1.6; overflow-wrap:break-word; }
+.crm-doc > :first-child { margin-top:12px; }
+.crm-doc p { margin:0 0 10px; }
+.crm-doc__lead { color:var(--muted); font-size:14px; }
+.crm-doc h2 { margin:24px 0 8px; font-size:15px; line-height:1.35; }
+.crm-doc h3 { margin:16px 0 6px; font-size:13px; line-height:1.35; }
+.crm-doc :is(ul, ol) { margin:4px 0 12px; padding-left:20px; }
+.crm-doc li { margin-bottom:4px; }
+.crm-doc a { color:var(--accent-ink); text-decoration:underline; text-underline-offset:2px; }
+.crm-doc code { padding:1px 5px; border-radius:4px; background:var(--field); color:var(--text); font-size:.92em; overflow-wrap:anywhere; }
+.crm-doc em { font-style:italic; }
+
+.crm-doc__flow { display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; margin:16px 0 8px; }
+.crm-doc__flow-node { position:relative; display:flex; flex:1 1 130px; flex-direction:column; gap:2px; min-width:0; padding:10px 12px; border:1px solid var(--border);
+  border-radius:var(--control-radius); background:var(--field); }
+.crm-doc__flow-num { position:absolute; top:6px; right:9px; color:var(--muted); font-size:13px; font-weight:800; }
+.crm-doc__flow-node strong { font-size:13px; }
+.crm-doc__flow-node em { color:var(--muted); font-size:var(--type-meta); font-style:normal; }
+.crm-doc__flow-arrow { display:flex; align-items:center; color:var(--muted); }
+
+.docs-table { max-width:100%; margin:8px 0 16px; overflow-x:auto; border-radius:var(--control-radius); scrollbar-width:thin; }
+.crm-doc__table { width:100%; border-collapse:collapse; font-size:var(--type-ui); }
+.docs-table.is-wide .crm-doc__table { min-width:560px; }
+.docs-table code { overflow-wrap:normal; }
+.crm-doc__table :is(th, td) { padding:8px 10px; border:1px solid var(--border); text-align:left; vertical-align:top; }
+.crm-doc__table th { background:var(--field); color:var(--muted); font-size:var(--type-meta); font-weight:700; letter-spacing:.03em; text-transform:uppercase; }
+
+.crm-doc__chip { display:inline-block; padding:1px 7px; border-radius:999px; background:var(--accent-soft); color:var(--accent-ink); font-size:var(--type-meta); font-weight:700; white-space:nowrap; }
+.crm-doc__chip--srv { background:color-mix(in srgb, var(--success) 14%, var(--surface)); color:var(--success); }
+.crm-doc__ok { color:var(--success); font-weight:700; }
+.crm-doc__todo { color:var(--warning); font-weight:700; }
+.crm-doc__callout { margin:12px 0; padding:12px 14px; border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:var(--control-radius); background:var(--field); }
+.crm-doc__callout--accent { border-left-color:var(--success); background:color-mix(in srgb, var(--success) 8%, var(--surface)); }
+.crm-doc__note { display:flex; gap:8px; align-items:baseline; padding:10px 12px; border-radius:var(--control-radius); background:var(--accent-soft); color:var(--text); }
+.crm-doc__note > i { color:var(--accent-ink); }
+.crm-doc__foot { margin-top:20px; color:var(--muted); font-size:var(--type-ui); }
+
+@container docs (max-width:639px) {
+  .docs-card { flex-direction:row; align-items:center; gap:12px; padding:14px; }
+  .docs-card-cta { margin:0; }
+  .docs-card-cta > span { display:none; }
+  .docs-article { padding:16px; }
+  .crm-doc__flow-arrow { display:none; }
+}
+@media (max-width:760px) {
+  .docs-back { min-height:44px; }
+  .docs-card { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) { .docs-card { transition:none; } }

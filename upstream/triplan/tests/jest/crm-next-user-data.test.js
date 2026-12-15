@@ -7,14 +7,14 @@ const aborted = () => Object.assign(new Error('aborted'), {name: 'AbortError'});
 
 let fetchMock, api;
 beforeEach(() => {
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page'};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page'};
   fetchMock = jest.fn();
   window.fetch = fetchMock;
   window.eval(read('transport.js')); // the transport captures fetch when it loads
   window.eval(read('user-data.js'));
-  api = window.TriplanNextUsers;
+  api = window.CrmNextUserData;
 });
-afterEach(() => { delete window.TriplanNextUsers; delete window.CrmNextTransport; });
+afterEach(() => { delete window.CrmNextUserData; delete window.CrmNextTransport; });
 
 test('fields travel as before: objects and null as JSON, undefined left out, the action and nonce of the page', async () => {
   fetchMock.mockResolvedValue(answer(200, {success: true, data: {ok: true}}));
@@ -60,9 +60,9 @@ test('a write whose result is unknown is uncertain and saved; a refusal under 50
 });
 
 test('without a session nothing is sent', async () => {
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php'};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php'};
   await expect(api.request('context')).rejects.toThrow('Session indisponible. Reconnectez-vous.');
-  window.TriplanNextConfig = {ajaxUrl: 'https://elsewhere.example/wp-admin/admin-ajax.php', nonce: 'page'};
+  window.CrmNextConfig = {ajaxUrl: 'https://elsewhere.example/wp-admin/admin-ajax.php', nonce: 'page'};
   await expect(api.request('context')).rejects.toThrow('Session indisponible. Reconnectez-vous.');
   expect(fetchMock).not.toHaveBeenCalled();
 });

@@ -1,14 +1,14 @@
 /* Dashboards module transport (#1095): real analytics and account-scoped, versioned preferences over
-   triplan_next_dashboards. The pages and the lists the context adds come from TriplanNextConfig.dashboards. */
+   triplan_next_dashboards. The pages and the lists the context adds come from CrmNextConfig.dashboards. */
 (() => {
   'use strict';
   const {t}=window.CrmNextI18n;
-  const settings=()=>window.TriplanNextConfig?.dashboards||{};
+  const settings=()=>window.CrmNextConfig?.dashboards||{};
   function failure(message, extra = {}) { return Object.assign(new Error(message), extra); }
   // Through the shared transport (#1187), 25 s at most. A preference save left without a usable answer, or refused
   // with 500 or more, is uncertain; a read its caller cancels stays an abort; any other lost read is « interrompue ».
   async function request(page, operation, values = {}, {signal} = {}) {
-    const config = window.TriplanNextConfig || {};
+    const config = window.CrmNextConfig || {};
     if (!(settings().pages||[]).some(item=>item.key===page) || !config.ajaxUrl || !config.nonce) throw failure(t('Session du tableau de bord indisponible.'));
     const fields = {page,operation}, write = operation === 'save_preferences', incomplete = t('Réponse du tableau de bord incomplète.'), failed = t('Chargement impossible. Réessayez.');
     for (const [key,value] of Object.entries(values)) if (value !== undefined) fields[key] = typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -29,6 +29,6 @@
   window.CrmNextDashboardData = {
     context:(page,options)=>request(page,'context',{},options),
     block:(page,block,filters,options)=>request(page,'block',{block,filters},options),
-    save:(page,patch,version,options)=>request(page,'save_preferences',{patch,version,user_id:window.TriplanNextConfig?.user?.id},options)
+    save:(page,patch,version,options)=>request(page,'save_preferences',{patch,version,user_id:window.CrmNextConfig?.user?.id},options)
   };
 })();

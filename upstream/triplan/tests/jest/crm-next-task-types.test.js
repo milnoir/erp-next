@@ -19,22 +19,22 @@ let config;
 beforeEach(()=>{
   document.body.innerHTML='<div id="host"></div>';
   config={admin:true,field_kinds:FIELD_KINDS,relation_types:RELATIONS,type_icons:ICONS,type_definitions:{capacity_increase:capacity,[quality.id]:quality,[archived.id]:archived}};
-  window.TriplanNextTasks={config:jest.fn(async()=>config)};window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};
+  window.CrmNextTaskData={config:jest.fn(async()=>config)};window.CrmNextControls={enhance:jest.fn(),release:jest.fn()};
   window.eval(read('assets/crm-next/vendor/task-titles.js'));window.eval(read('assets/crm-next/task-types.js'));
 });
 async function open(type,options={}){
-  const record=await window.TriplanNextTaskTypes.get(type.id),host=document.querySelector('#host');
-  host.innerHTML=window.PrototypeTaskTypes.render(record);
-  const controller=window.PrototypeTaskTypes.mount(host.querySelector('.task-type-workspace'),record,options);
+  const record=await window.CrmNextTaskTypeData.get(type.id),host=document.querySelector('#host');
+  host.innerHTML=window.CrmNextTaskTypes.render(record);
+  const controller=window.CrmNextTaskTypes.mount(host.querySelector('.task-type-workspace'),record,options);
   const block=key=>host.querySelector('[data-task-type-block="'+key+'"] [data-type-body]');
   return {record,controller,block,host};
 }
 
 test('the catalogue is read fresh, for administrators only, with list summaries',async()=>{
-  const {types}=await window.TriplanNextTaskTypes.context();
-  expect(window.TriplanNextTasks.config).toHaveBeenCalledWith({fresh:true,signal:undefined});
+  const {types}=await window.CrmNextTaskTypeData.context();
+  expect(window.CrmNextTaskData.config).toHaveBeenCalledWith({fresh:true,signal:undefined});
   expect(types.map(type=>[type.id,type.name,type.kind])).toEqual([['capacity_increase','Augmenter la capacité','task-type'],[quality.id,'Contrôle qualité','task-type'],[archived.id,'Type sans titre','task-type']]);
-  const T=window.TriplanNextTaskTypes;
+  const T=window.CrmNextTaskTypeData;
   expect(types.map(T.objects)).toEqual(['Édition','Édition, Prestataire','Aucun']);
   expect(types.map(T.automation)).toEqual(['Augmenter la capacité des éditions','Aucune automatisation','Aucune automatisation']);
   expect(types.map(T.count)).toEqual(['1 champ','3 champs','0 champ']);
@@ -77,11 +77,11 @@ test('an archived type with unsafe presentation values falls back to safe ones',
 });
 
 test('the form preview mounts the type form read-only, and hides again',async()=>{
-  const destroy=jest.fn();window.TriplanTaskFields={mount:jest.fn(()=>({destroy}))};
+  const destroy=jest.fn();window.CrmNextTaskFields={mount:jest.fn(()=>({destroy}))};
   const {block}=await open(capacity),button=block('preview').querySelector('[data-type-preview]');
   button.click();
-  expect(window.TriplanTaskFields.mount).toHaveBeenCalledWith(block('preview').querySelector('[data-type-preview-area] > div'),expect.objectContaining({readonly:true,values:{editions:[{}]},relations:[],relationTypes:RELATIONS}));
-  await expect(window.TriplanTaskFields.mount.mock.calls[0][1].lookup()).resolves.toEqual({items:[],more:false});
+  expect(window.CrmNextTaskFields.mount).toHaveBeenCalledWith(block('preview').querySelector('[data-type-preview-area] > div'),expect.objectContaining({readonly:true,values:{editions:[{}]},relations:[],relationTypes:RELATIONS}));
+  await expect(window.CrmNextTaskFields.mount.mock.calls[0][1].lookup()).resolves.toEqual({items:[],more:false});
   expect(button.getAttribute('aria-expanded')).toBe('true');expect(button.textContent).toBe(' Masquer l’aperçu');
   button.click();expect(destroy).toHaveBeenCalled();expect(block('preview').querySelector('[data-type-preview-area]').hidden).toBe(true);expect(button.getAttribute('aria-expanded')).toBe('false');
 });

@@ -11,7 +11,7 @@
     return text+(kind==='percent'?' %':money&&currency?' '+currency:'');
   }
   function library(){if(window.Chart)return Promise.resolve(window.Chart);if(loading)return loading;
-    loading=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=window.TriplanNextAssets?.url('vendor/chartjs.min.js')||'vendor/chartjs.min.js';script.onload=()=>resolve(window.Chart);script.onerror=()=>{script.remove();loading=null;reject(new Error('Chart.js indisponible'));};document.head.append(script);});return loading;
+    loading=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=window.CrmNextAssets?.url('vendor/chartjs.min.js')||'vendor/chartjs.min.js';script.onload=()=>resolve(window.Chart);script.onerror=()=>{script.remove();loading=null;reject(new Error('Chart.js indisponible'));};document.head.append(script);});return loading;
   }
   function config(spec){const pie=['pie','doughnut'].includes(spec.type),horizontal=!!spec.horizontal&&!pie,theme=getComputedStyle(document.documentElement),muted=theme.getPropertyValue('--muted').trim()||'#586a78',border=theme.getPropertyValue('--border').trim()||'#dce5eb',surface=theme.getPropertyValue('--surface').trim()||'#fff';
     const result={type:spec.type,data:{labels:spec.labels,datasets:spec.datasets.map((set,i)=>({...set,backgroundColor:pie?palette:palette[i%palette.length]+(spec.type==='line'?'20':''),borderColor:pie?surface:palette[i%palette.length],borderWidth:pie?2:spec.type==='line'?2:0,borderRadius:4,maxBarThickness:48,pointRadius:2,pointHoverRadius:4,tension:.25,fill:false}))},options:{responsive:true,maintainAspectRatio:false,locale:window.CrmNextI18n.intl,indexAxis:horizontal?'y':'x',animation:spec.animate!==false&&motion()?{duration:200,easing:'easeOutQuart'}:false,transitions:{active:{animation:{duration:motion()?160:0}},resize:{animation:{duration:0}}},layout:{padding:pie?4:0},plugins:{legend:{display:pie||spec.datasets.length>1,position:'bottom',labels:{color:muted,boxWidth:8,boxHeight:8,usePointStyle:true,padding:12,font:{family:'Inter',size:11}}},tooltip:{backgroundColor:'#182f42',padding:10,cornerRadius:6,titleFont:{family:'Inter'},bodyFont:{family:'Inter'},callbacks:{label:item=>{
@@ -31,5 +31,5 @@
   function settle(){for(const chart of charts.values()){if(!chart.options.animation)continue;chart.stop();chart.options.animation=false;chart.options.transitions.active.animation.duration=0;chart.update('none');}}
   document.addEventListener('keydown',settle);reduced.addEventListener?.('change',()=>{if(reduced.matches)settle();});
   document.addEventListener('crm:theme-change',()=>{for(const chart of charts.values()){const next=config({...chart.$crmSpec,animate:false});chart.options=next.options;chart.data.datasets=next.data.datasets;chart.update('none');}});
-  window.PrototypeDashboardCharts={render,clear,config,motion,format};
+  window.CrmNextDashboardCharts={render,clear,config,motion,format};
 })();

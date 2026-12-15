@@ -26,9 +26,9 @@ before every other script:
   `number()` and `money()` in the user's locale (#1047). The renderer puts the locale's dictionaries
   (`i18n/<locale>/<part>.js`) at `<!--CRM_NEXT_I18N-->` right after it. Triplan offers French only, so its
   pages load none; see [docs/crm-next-core.md](../../docs/crm-next-core.md#interface-language).
-- `legacy-names.js`, the compatibility module `legacy-names` (#1187): the earlier `Triplan*`/`Prototype*` names
-  of the core globals (`CrmNextConfig`, `CrmNextControls`, …) for Triplan's code and the modules that still use
-  them; loaded right after the dictionaries ([neutral names](../../docs/crm-next-core.md#neutral-names-1187)).
+- `legacy-names.js`, Triplan's compatibility module `legacy-names` (#1187, #1298): the earlier `Triplan*`/`Prototype*`
+  names of the core and module globals (`CrmNextConfig`, `CrmNextControls`, …) for Triplan's code; no generic module
+  lists it in its `uses`; loaded right after the dictionaries ([neutral names](../../docs/crm-next-core.md#neutral-names-1187)).
 - `hooks.js` (`window.CrmNextHooks`): `provide(name, value)` and `get(name)`. A core file reads a hook
   when it needs it, with a neutral fallback; a Triplan file provides it when it loads.
 - `transport.js` (`window.CrmNextTransport`): `read()` (the admin-ajax envelope: nonce, same-origin

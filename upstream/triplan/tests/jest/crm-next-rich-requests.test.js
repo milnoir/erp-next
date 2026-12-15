@@ -11,17 +11,17 @@ let handlers,editor,status;
 // The profile card listens on the document: it is loaded once, and the transport is read when a card opens.
 window.eval(read('vendor/mention-cards.js'));
 beforeEach(()=>{
-  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'next-nonce',richNonce:'rich-nonce'};
+  window.CrmNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'next-nonce',richNonce:'rich-nonce'};
   window.triplanRichEditorConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'rich-nonce'};
   window.fetch=jest.fn(async()=>result({}));window.eval(transport);
   document.body.innerHTML='<form><div data-wys-field data-rich-scope="destination" data-rich-record-id="42"><textarea data-wys-input hidden><p>Bonjour</p></textarea><div data-wys-editor contenteditable="true"><p>Bonjour @Sa</p></div></div></form>';
-  delete window.TriplanRichEditor;delete window.tinymce;delete window.TriplanRichMedia;window.eval(editorSource);window.TriplanRichEditor.init();handlers={};
+  delete window.CrmNextRichEditor;delete window.tinymce;delete window.CrmNextRichMedia;window.eval(editorSource);window.CrmNextRichEditor.init();handlers={};
   const element=document.querySelector('[data-wys-editor]'),text=element.querySelector('p').firstChild,range=document.createRange();range.setStart(text,text.length);range.collapse(true);
   editor={getElement:()=>element,getBody:()=>element,on:(names,handler)=>names.split(' ').forEach(name=>handlers[name]=handler),addButton:jest.fn(),notificationManager:{open:jest.fn()},execCommand:jest.fn(),
     selection:{getRng:()=>range,getBookmark:jest.fn(()=>({})),moveToBookmark:jest.fn()},setProgressState:jest.fn(),focus:jest.fn(),undoManager:{transact:change=>change()},insertContent:jest.fn(),fire:jest.fn()};
-  window.TriplanRichEditor.attach(editor);status=document.querySelector('.crm-rich-status');
+  window.CrmNextRichEditor.attach(editor);status=document.querySelector('.crm-rich-status');
 });
-afterEach(()=>{jest.useRealTimers();handlers.remove?.();window.TriplanRichEditor.destroy();window.TriplanMentionCards.destroy();});
+afterEach(()=>{jest.useRealTimers();handlers.remove?.();window.CrmNextRichEditor.destroy();window.CrmNextMentionCards.destroy();});
 async function upload(){handlers.drop({dataTransfer:{files:[photo()]},preventDefault:jest.fn(),stopImmediatePropagation:jest.fn()});await flush();}
 test('an image upload posts the file with the editor nonce, then inserts the image',async()=>{
   window.fetch.mockResolvedValue(result({url:'/wp-content/uploads/photo.jpg',width:800,height:600}));await upload();
@@ -56,14 +56,14 @@ test('a member list that cannot be read keeps the editor wording',async()=>{
   expect(document.querySelector('.crm-rich-mentions').textContent).toBe('Liste indisponible. Retapez @ pour réessayer.');
 });
 describe('profile card of a published mention',()=>{
-  const open=async(id='7')=>{document.body.innerHTML=`<p><span class="crm-mention" data-mention-id="${id}">@Sara</span></p>`;window.TriplanMentionCards.init();document.querySelector('[data-mention-id]').focus();await flush();return document.querySelector('.crm-mention-card');};
+  const open=async(id='7')=>{document.body.innerHTML=`<p><span class="crm-mention" data-mention-id="${id}">@Sara</span></p>`;window.CrmNextMentionCards.init();document.querySelector('[data-mention-id]').focus();await flush();return document.querySelector('.crm-mention-card');};
   test('reads the profile with the editor nonce',async()=>{
     window.fetch.mockResolvedValue(result({id:7,name:'Sara',roles:['Commercial'],status_label:'Team',phone:''}));const card=await open();
     const body=window.fetch.mock.calls[0][1].body;expect(['action','nonce','user_id'].map(key=>body.get(key))).toEqual(['triplan_rich_profile','rich-nonce','7']);
     expect(card.textContent).toContain('Sara');
   });
   test('a refusal shows the server message, or the card wording',async()=>{
-    window.fetch.mockResolvedValueOnce(result({message:'Profil privé.'},403,false));expect((await open('7')).textContent).toBe('Profil privé.');window.TriplanMentionCards.close();
+    window.fetch.mockResolvedValueOnce(result({message:'Profil privé.'},403,false));expect((await open('7')).textContent).toBe('Profil privé.');window.CrmNextMentionCards.close();
     window.fetch.mockResolvedValueOnce(result({},403,false));expect((await open('8')).textContent).toBe('Profil indisponible.');
   });
   test('a lost answer is said plainly',async()=>{

@@ -80,9 +80,9 @@ LEADS = '/CRM/leads/?tab=groupTrip'
 SKELETON = "window.CrmNextSkeleton.show(document.querySelector({!r}),{!r})".format
 # A skeleton makes the record inert, so its comment editor is read-only; the editor only notices at its next relevant
 # mutation (the 15 s lease heartbeat re-renders the comments). Refresh it through its public entry point so the toolbar
-# shows that state whenever the heartbeat falls.
+# shows that state whenever the heartbeat falls. The earlier name serves --baseline runs of commits before #1298.
 EDITOR_READONLY = until("document.querySelector('#record-content .crm-rich-toolbar')?.classList.contains('is-readonly')",
-                        nudge='window.TriplanRichEditor.init()')
+                        nudge='(window.CrmNextRichEditor || window.TriplanRichEditor).init()')
 # A creation form opened over the page (create-wizards.js), once its metadata has loaded; the next one replaces it.
 CREATE = ("await window.CrmCreate.close(); void window.CrmCreate.open({!r},{{defaults:{}}})").format
 CREATED = ("document.querySelector('.next-create-dialog')?.open && !document.querySelector('.next-create-loading')"

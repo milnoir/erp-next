@@ -117,7 +117,7 @@ test('read-only evaluation never acquires ownership or offers correction control
 
 test.each([['dashboard','overview'],['dashboard-lead','lead'],['dashboard-sales','sales'],['dashboard-marketing','marketing']])('%s isolates the lazy dashboard runtime from record collections',async(page,key)=>{
   await boot({page,initial:false});
-  expect(loadedScripts).toEqual(['vendor/dashboard-layout.js','vendor/dashboard-motion.js','dashboard-layout.js','dashboard-motion.js','dashboard-charts.js','dashboard-transport.js','dashboards.js']);
+  expect(loadedScripts).toEqual(['vendor/dashboard-layout.js','vendor/dashboard-motion.js','dashboard-charts.js','dashboard-transport.js','dashboards.js']);
   expect(dashboardMount).toHaveBeenCalledTimes(1);expect(dashboardActivate).toHaveBeenCalledWith(key);
   expect(document.querySelector('#split-layout').hidden).toBe(true);expect(document.querySelector('#dashboards-page').hidden).toBe(false);
   expect(leadApi.list).not.toHaveBeenCalled();expect(leadApi.presence).not.toHaveBeenCalled();expect(sessions).toHaveLength(0);

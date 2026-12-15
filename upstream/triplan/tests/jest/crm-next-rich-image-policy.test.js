@@ -3,14 +3,14 @@ const source=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/vendo
 let api,handlers,editor;
 beforeEach(()=>{
   document.body.innerHTML='<form><div data-wys-field data-rich-images="false" data-rich-scope="destination" data-rich-record-id="42"><textarea data-wys-input hidden><p>Existing<img src="/old.jpg"></p></textarea><div data-wys-editor contenteditable="true"><p>Existing<img src="/old.jpg"></p></div></div></form>';
-  delete window.TriplanRichEditor;delete window.tinymce;window.eval(source);api=window.TriplanRichEditor;api.init();handlers={};
+  delete window.CrmNextRichEditor;delete window.tinymce;window.eval(source);api=window.CrmNextRichEditor;api.init();handlers={};
   const element=document.querySelector('[data-wys-editor]');editor={getElement:()=>element,getBody:()=>element,on:(names,handler)=>names.split(' ').forEach(name=>handlers[name]=handler),addButton:jest.fn(),notificationManager:{open:jest.fn()}};
-  window.TriplanRichMedia={open:jest.fn()};api.attach(editor);
+  window.CrmNextRichMedia={open:jest.fn()};api.attach(editor);
 });
-afterEach(()=>{handlers.remove?.();api.destroy();delete window.TriplanRichEditor;delete window.TriplanRichMedia;});
+afterEach(()=>{handlers.remove?.();api.destroy();delete window.CrmNextRichEditor;delete window.CrmNextRichMedia;});
 test('program steps preserve existing content, hide image insertion and retain text controls',()=>{
   expect(document.querySelector('[aria-label="Média"]')).toBeNull();expect(document.querySelector('[aria-label="Gras"]')).not.toBeNull();
-  expect(document.querySelector('textarea').value).toContain('/old.jpg');editor.__openRichMedia();expect(window.TriplanRichMedia.open).not.toHaveBeenCalled();
+  expect(document.querySelector('textarea').value).toContain('/old.jpg');editor.__openRichMedia();expect(window.CrmNextRichMedia.open).not.toHaveBeenCalled();
 });
 test('pasted text survives while inline pasted images and dropped files are blocked',()=>{
   const paste={content:'<p>Text<img src="/new.jpg"></p><picture><img src="/other.jpg"></picture>'};handlers.PastePreProcess(paste);expect(paste.content).toBe('<p>Text</p>');

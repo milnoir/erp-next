@@ -19,9 +19,9 @@ beforeAll(()=>{bundle('calendar-data.js');bundle('calendar-page.js');});
 beforeEach(()=>{
   sessionStorage.clear();
   document.body.innerHTML='<main id="agenda"></main><dialog id="modal"><h2 id="modal-title"></h2><div id="modal-body"></div></dialog>';host=document.querySelector('main');
-  window.TriplanNextConfig={user:{id:17},baseUrl:'http://localhost/CRM/'};
-  window.PrototypeSegments={html:(label,items,value,{name})=>'<div role="group" aria-label="'+label+'" data-name="'+name+'">'+items.map(([key,text])=>'<button type="button" data-value="'+key+'">'+text+'</button>').join('')+'</div>',mount:()=>jest.fn()};
-  window.PrototypeSkeleton={show:jest.fn(()=>jest.fn())};
+  window.CrmNextConfig={user:{id:17},baseUrl:'http://localhost/CRM/'};
+  window.CrmNextSegments={html:(label,items,value,{name})=>'<div role="group" aria-label="'+label+'" data-name="'+name+'">'+items.map(([key,text])=>'<button type="button" data-value="'+key+'">'+text+'</button>').join('')+'</div>',mount:()=>jest.fn()};
+  window.CrmNextSkeleton={show:jest.fn(()=>jest.fn())};
   window.ResizeObserver=class{observe(){}disconnect(){}};
   window.CrmNextHolidays={ready:async()=>[],mount:jest.fn(()=>({sync:jest.fn(),dayCellDidMount(){},dayCellWillUnmount(){}}))};
   window.FullCalendar={Calendar};

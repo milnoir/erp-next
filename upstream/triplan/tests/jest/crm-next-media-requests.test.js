@@ -16,7 +16,7 @@ beforeEach(() => {
   document.body.replaceChildren();
   window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   window.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')); };
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page'};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page'};
   Object.defineProperty(window.crypto, 'randomUUID', {configurable: true, value: jest.fn(() => 'upload-key')});
   fetchMock = jest.fn();
   window.fetch = fetchMock;

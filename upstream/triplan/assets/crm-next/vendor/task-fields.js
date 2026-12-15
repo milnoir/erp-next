@@ -26,7 +26,7 @@
     function disposeControls(){controls.forEach(c=>c.destroy?.());controls=[];}
     function changed(){onChange();}
     function rerender(focus){changed();render();if(focus)host.querySelector('[data-field-id="'+focus+'"] button, [data-field-id="'+focus+'"] input')?.focus();}
-    function dropdown(parent,options,disabled=false){const node=el('div','task-create-choice choice-control');parent.append(node);const control=window.TriplanReservationDropdown.create(node,{floating:true,...options});controls.push(control);const caption=parent.querySelector('label[for]');if(caption)node.querySelector('button').id=caption.htmlFor;if(readonly||disabled)node.querySelectorAll('button,input').forEach(input=>input.disabled=true);return node;}
+    function dropdown(parent,options,disabled=false){const node=el('div','task-create-choice choice-control');parent.append(node);const control=window.CrmNextReservationDropdown.create(node,{floating:true,...options});controls.push(control);const caption=parent.querySelector('label[for]');if(caption)node.querySelector('button').id=caption.htmlFor;if(readonly||disabled)node.querySelectorAll('button,input').forEach(input=>input.disabled=true);return node;}
     function wrap(parent,field,path){const node=el('div','task-schema-field');node.dataset.fieldId=field.id;const label=el('label','task-create-label',field.label+(field.required?' *':''));label.htmlFor=uid+'-'+path;node.append(label);parent.append(node);return node;}
     function draw(parent,fields,data,path='',locked=false) {
       fields.forEach(field=>{
@@ -46,7 +46,7 @@
           node.firstChild.remove();const controllers=[];
           const name=(uid+'-'+key).replaceAll('.','_'),dateValues={[name]:value||''};
           const w={values:dateValues,controllers,dialog:settings.dialog||host.closest('dialog')||host,dirty:false};
-          window.TriplanNextDatePicker.mount(w,node,{name,label:field.label,required:field.required,change:()=>update(dateValues[name])});
+          window.CrmNextTaskDatePicker.mount(w,node,{name,label:field.label,required:field.required,change:()=>update(dateValues[name])});
           node.querySelector('.crm-create-date-clear')?.addEventListener('click',()=>update(dateValues[name]));
           node.querySelectorAll('button').forEach(n=>n.disabled=disabled);controls.push({destroy:()=>controllers.forEach(c=>c.abort())});
         } else if(field.kind==='object') {
@@ -87,5 +87,5 @@
     function render(){if(disposed)return;disposeControls();host.replaceChildren();host.classList.add('task-schema');const grid=el('div','task-schema-grid');host.append(grid);draw(grid,definition.fields,values);if(settings.objects!==false)extraObjects();if(!grid.children.length&&!allowed(definition,relationTypes).length)host.append(el('p','task-create-hint',t('Ce type ne demande aucune information supplémentaire.')));}
     render();return {destroy:()=>{disposed=true;disposeControls();},validate:()=>validate(definition.fields,values,definition,relationTypes),values:()=>clean(definition.fields,values,definition,relationTypes)};
   }
-  window.TriplanTaskFields={mount,clean,validate,allowed};
+  window.CrmNextTaskFields={mount,clean,validate,allowed};
 })();

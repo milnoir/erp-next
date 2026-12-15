@@ -10,17 +10,17 @@ const UNCERTAIN = 'Confirmation non reçue. Vérifiez l’enregistrement avec le
 let host, fetchMock, controllers;
 beforeEach(() => {
   document.body.innerHTML = ''; host = document.createElement('div'); document.body.append(host); controllers = [];
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page'};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page'};
   Object.defineProperty(window.crypto, 'randomUUID', {configurable: true, value: jest.fn(() => '12345678-1234-1234-1234-123456789012')});
-  window.TriplanRichEditor = {init: jest.fn(), getContent: surface => surface.innerHTML, setContent: (surface, value) => { surface.innerHTML = value; }, isUploading: () => false};
+  window.CrmNextRichEditor = {init: jest.fn(), getContent: surface => surface.innerHTML, setContent: (surface, value) => { surface.innerHTML = value; }, isUploading: () => false};
   fetchMock = jest.fn();
   window.fetch = fetchMock;
   window.eval(read('transport.js')); // the transport captures fetch when it loads
   window.eval(read('comments.js'));
 });
-afterEach(() => { controllers.forEach(controller => controller.destroy()); jest.useRealTimers(); delete window.TriplanRichEditor; delete window.CrmNextTransport; });
+afterEach(() => { controllers.forEach(controller => controller.destroy()); jest.useRealTimers(); delete window.CrmNextRichEditor; delete window.CrmNextTransport; });
 async function mount(kind = 'lead') {
-  const controller = window.TriplanNextComments.mount(host, {id: 42}, {kind}); controllers.push(controller); await settle(); return controller;
+  const controller = window.CrmNextComments.mount(host, {id: 42}, {kind}); controllers.push(controller); await settle(); return controller;
 }
 const loadStatus = () => host.querySelector('.next-comments-content > p[role="status"]:not(.next-comment-status)').textContent;
 const status = () => host.querySelector('.next-comment-status').textContent;
@@ -56,7 +56,7 @@ test('a refused or lost list says why', async () => {
 test('a list without an answer after 60 s is aborted', async () => {
   jest.useFakeTimers();
   fetchMock.mockImplementationOnce((_url, {signal}) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), {name: 'AbortError'})))));
-  const controller = window.TriplanNextComments.mount(host, {id: 42}, {kind: 'lead'}); controllers.push(controller); await settle();
+  const controller = window.CrmNextComments.mount(host, {id: 42}, {kind: 'lead'}); controllers.push(controller); await settle();
   jest.advanceTimersByTime(59999); await settle(); expect(loadStatus()).toBe('');
   jest.advanceTimersByTime(1); await settle(); expect(loadStatus()).toBe('aborted');
 });
@@ -64,7 +64,7 @@ test('a list without an answer after 60 s is aborted', async () => {
 test('without a session nothing is sent and the draft is freed', async () => {
   fetchMock.mockResolvedValueOnce(empty);
   const controller = await mount(); type('<p>Suivi</p>');
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php'};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php'};
   await controller.submit();
   expect(fetchMock).toHaveBeenCalledTimes(1); expect(controller.pending).toBeNull();
   expect(status()).toBe('Session indisponible. Rechargez la page pour vous reconnecter.');

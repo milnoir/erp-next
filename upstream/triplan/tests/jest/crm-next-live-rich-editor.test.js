@@ -8,13 +8,13 @@ const response = data => ({ok: true, status: 200, json: async () => ({success: t
 let media, select, closed, busy;
 beforeEach(() => {
   document.body.innerHTML = '';
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', richNonce: 'private-rich-nonce', assetBase: 'https://staging.triplan.ma/plugin/assets/crm-next/'};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', richNonce: 'private-rich-nonce', assetBase: 'https://staging.triplan.ma/plugin/assets/crm-next/'};
   HTMLDialogElement.prototype.showModal = function () { this.open = true; }; HTMLDialogElement.prototype.close = function () { this.open = false; };
   window.fetch = jest.fn(async () => response([])); select = jest.fn(); closed = jest.fn(); busy = jest.fn();
   window.eval(transport); window.eval(source);
 });
 afterEach(() => media?.remove());
-function open() { media = window.TriplanRichMedia.open({context: {scope: 'contact-comment', record_id: 8}, onSelect: select, onClose: closed, onBusy: busy}); }
+function open() { media = window.CrmNextRichMedia.open({context: {scope: 'contact-comment', record_id: 8}, onSelect: select, onClose: closed, onBusy: busy}); }
 
 test('shared editor uses promoted TinyMCE assets and real private media scope', async () => {
   open(); await settle();
@@ -39,7 +39,7 @@ test('uploads go to the existing protected endpoint and keep modal locked until 
 });
 
 test('unsupported uploads and unsaved parents fail before mutation', async () => {
-  expect(() => window.TriplanRichMedia.open({context: {scope: 'contact-comment', record_id: 0}})).toThrow(/Enregistrez/);
+  expect(() => window.CrmNextRichMedia.open({context: {scope: 'contact-comment', record_id: 0}})).toThrow(/Enregistrez/);
   open(); await settle(); const input = document.querySelector('input[type=file]'); Object.defineProperty(input, 'files', {configurable: true, value: [new File(['script'], 'bad.svg', {type: 'image/svg+xml'})]}); input.dispatchEvent(new Event('change')); await settle();
   expect(window.fetch).toHaveBeenCalledTimes(1); expect(document.body.textContent).toContain('10 Mo maximum');
 });
@@ -47,12 +47,12 @@ test('unsupported uploads and unsaved parents fail before mutation', async () =>
 
 test('public website editors use the reusable library while comments stay private',()=>{
   const handle={remove:jest.fn()};window.CrmMediaLibrary={open:jest.fn(()=>handle),pick:jest.fn()};
-  const ctx={scope:'destination',record_id:42};media=window.TriplanRichMedia.open({context:ctx,onSelect:select,onClose:closed});
+  const ctx={scope:'destination',record_id:42};media=window.CrmNextRichMedia.open({context:ctx,onSelect:select,onClose:closed});
   expect(media).toBe(handle);expect(window.fetch).not.toHaveBeenCalled();
   const options=window.CrmMediaLibrary.open.mock.calls[0][0];expect(options.context).toEqual(ctx);expect(options.multiple).toBe(false);
   options.onSelect([{id:3,url:'/public.jpg'}]);expect(select).toHaveBeenCalledWith({id:3,url:'/public.jpg'});
-  expect(window.TriplanRichMedia.publicScope({scope:'edition-comment'})).toBe(false);
-  const file=new File(['image'],'photo.jpg',{type:'image/jpeg'});window.TriplanRichMedia.pickUpload(ctx,file);
+  expect(window.CrmNextRichMedia.publicScope({scope:'edition-comment'})).toBe(false);
+  const file=new File(['image'],'photo.jpg',{type:'image/jpeg'});window.CrmNextRichMedia.pickUpload(ctx,file);
   expect(window.CrmMediaLibrary.pick).toHaveBeenCalledWith({context:ctx,initialFile:file,multiple:false});
   delete window.CrmMediaLibrary;
 });

@@ -32,19 +32,47 @@ class CoreChecksTest(unittest.TestCase):
         (target / 'extra.css').write_text('.extra{}\n')
         self.assertEqual(self.build.core_isolation(manifest), [])
 
-    def test_a_core_script_that_is_not_listed_may_name_no_earlier_global(self):
-        # #1187: the legacy-name ratchet covers every core script, listed or not; module files are not core.
+    def test_a_core_or_module_script_that_is_not_listed_may_name_no_earlier_global(self):
+        # #1187, #1298: the legacy-name ratchet covers every core script and every script of a module in the bundle,
+        # listed or not; the compatibility module and Triplan's own files are not counted.
         target = self.build.TARGET
-        manifest = {'core': ['core.js', 'older.js'], 'modules': {'extra': {'files': ['extra.js'], 'uses': []}},
-                    'legacyNames': {'pattern': r'\b(?:Triplan|Prototype)[A-Z]\w*', 'counts': {'older.js': 1}}}
+        manifest = {'core': ['core.js', 'older.js'],
+                    'modules': {'extra': {'files': ['extra.js', 'later.js'], 'uses': []},
+                                'legacy': {'files': ['legacy.js'], 'uses': []},
+                                'absent': {'files': ['absent.js'], 'uses': []}},
+                    'legacyNames': {'pattern': r'\b(?:Triplan|Prototype)[A-Z]\w*', 'module': 'legacy',
+                                    'counts': {'older.js': 1, 'later.js': 1}}}
         (target / 'core.js').write_text('window.CrmNextThing = {};\n')
         (target / 'older.js').write_text('window.TriplanOlder?.run();\n')
-        (target / 'extra.js').write_text('window.PrototypeExtra = {};\n')
+        (target / 'extra.js').write_text('window.CrmNextExtra = {};\n')
+        (target / 'later.js').write_text('window.PrototypeLater = {};\n')
+        (target / 'legacy.js').write_text("const earlier = {CrmNextThing: 'TriplanThing'};\n")
+        (target / 'application.js').write_text('window.TriplanApplication = {};\n')
         self.assertEqual(self.build.core_isolation(manifest), [])
         (target / 'core.js').write_text('window.CrmNextThing = window.TriplanThing;\n')
+        (target / 'extra.js').write_text('window.PrototypeExtra = {};\n')
         self.assertEqual(self.build.core_isolation(manifest), [
             'core.js: 1 earlier global names (Triplan*, Prototype*), the ratchet allows 0. '
             'Use the CrmNext* name (docs/crm-next-core.md, « Neutral names »).',
+            'extra.js: 1 earlier global names (Triplan*, Prototype*), the ratchet allows 0. '
+            'Use the CrmNext* name (docs/crm-next-core.md, « Neutral names »).',
+        ])
+
+    def test_no_module_but_the_compatibility_module_lists_it_in_its_uses(self):
+        # #1298: the compatibility module is Triplan's; a generic module never lists it.
+        target = self.build.TARGET
+        manifest = {'core': ['core.js'],
+                    'modules': {'extra': {'files': ['extra.js'], 'uses': []},
+                                'legacy': {'files': ['legacy.js'], 'uses': []}},
+                    'legacyNames': {'pattern': r'\b(?:Triplan|Prototype)[A-Z]\w*', 'module': 'legacy', 'counts': {}}}
+        (target / 'core.js').write_text('window.CrmNextThing = {};\n')
+        (target / 'extra.js').write_text('window.CrmNextThing.run();\n')
+        (target / 'legacy.js').write_text("const earlier = {CrmNextThing: 'TriplanThing'};\n")
+        self.assertEqual(self.build.core_isolation(manifest), [])
+        manifest['modules']['extra']['uses'] = ['legacy']
+        self.assertEqual(self.build.core_isolation(manifest), [
+            "core-manifest.json: module extra lists legacy in its uses; the compatibility module is Triplan's. "
+            'Use the CrmNext* names (docs/crm-next-core.md, « Neutral names »).',
         ])
 
     def test_every_hook_the_core_reads_is_in_the_hook_reference(self):

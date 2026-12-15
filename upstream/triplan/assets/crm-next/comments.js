@@ -24,7 +24,7 @@
     const transport = options.request || ((operation, values) => request(kind, id, operation, values));
     const state = {rows: new Map(), count: 0, before: 0, more: false, loading: false, saving: false, moderating: false, forbidden: Boolean(record.trashed || record.raw?.post_status === 'trash'), pending: null, reply: null, html: '', editing: false, height: '', open: false, loaded: false, message: '', loadError: '', destroyed: false};
     let surface, input, composer, actions, publish, cancel, list, status, loadStatus, retry, more, count, replyBar, details, richObserver, add, painted='', generation=0;
-    const rich = () => window.TriplanRichEditor;
+    const rich = () => window.CrmNextRichEditor;
     const capture = () => { if (surface) { state.html = rich()?.getContent(surface) ?? surface.innerHTML; state.height = surface.style.height; } };
     const uploading = () => Boolean(surface && rich()?.isUploading?.(surface));
     const busy = () => state.saving || state.moderating || uploading();
@@ -97,14 +97,14 @@
       };
       [...groups.values()].sort((a, b) => a.latest - b.latest).forEach(group => { const thread = node('section', undefined, 'next-comment-thread'); thread.setAttribute('aria-label', t('Discussion')); if (group.root) thread.append(renderRow(group.root)); if (group.replies.length) { const replies = node('div', undefined, 'next-comment-replies'); group.replies.forEach(row => replies.append(renderRow(row))); thread.append(replies); } list.append(thread); });
       if (!groups.size && state.loaded) list.append(node('p', t('Aucun commentaire.'), 'empty-copy'));
-      window.TriplanMentionCards?.init(list);
+      window.CrmNextMentionCards?.init(list);
       list.scrollTop=scrollTop;
       if(focusId){const row=list.querySelector(`[data-comment-id="${Number(focusId)}"]`),target=(focusAction?row?.querySelector(`[data-comment-action="${focusAction}"]`):row?.querySelectorAll('button,a,[tabindex]')[focusIndex])||row;if(target){if(target===row)target.tabIndex=-1;target.focus({preventScroll:true});}}
     }
     async function load(older = false, {quiet=false} = {}) {
       if (state.loading || state.destroyed || state.forbidden) return;
       const version=generation;
-      state.loading = true; if(!quiet)state.loadError = ''; if (list) { list.setAttribute('aria-busy', 'true'); if (!state.loaded&&!quiet) { painted='';list.innerHTML = window.PrototypeSkeleton?.shapes?.messages?.() || ''; list.append(node('span', t('Chargement des commentaires…'), 'sr-only')); } } sync();
+      state.loading = true; if(!quiet)state.loadError = ''; if (list) { list.setAttribute('aria-busy', 'true'); if (!state.loaded&&!quiet) { painted='';list.innerHTML = window.CrmNextSkeleton?.shapes?.messages?.() || ''; list.append(node('span', t('Chargement des commentaires…'), 'sr-only')); } } sync();
       try {
         const result = await transport('list', {known_ids: JSON.stringify([...state.rows.keys()].slice(-500)), ...(older ? {before: state.before} : {})});
         if (state.destroyed||version!==generation) return; merge(result); state.loaded = true;state.loadError='';
@@ -180,5 +180,5 @@
     host.__nextComments = api; mounted.add(api); resume(); void load(); return api;
   }
   window.addEventListener('beforeunload', event => { if ([...mounted].some(item => item.busy() || item.hasDraft())) { event.preventDefault(); event.returnValue = ''; } });
-  window.TriplanNextComments = {mount};
+  window.CrmNextComments = {mount};
 })();

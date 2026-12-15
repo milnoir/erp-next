@@ -15,7 +15,7 @@
   const reduced=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function mount(host,{notice=()=>{},confirm=spec=>window.CrmConfirm.open(spec)}={}){
-    const M=window.TriplanNextMenus,events=new AbortController(),signal=events.signal;
+    const M=window.CrmNextMenuData,events=new AbortController(),signal=events.signal;
     let library=null,catalogue={icons:{},pages:[],actions:[]},canManage=false,menuId=null,draft=null,baseline=null,device='desktop',busy=false,destroyed=false,drag=null,problems=[],loadError='';
     // Canvas state kept across renders: folded sub-menus, the sub-menu open in the phone and the settings panel.
     const collapsed=new Set();let panel=null,phoneOpen=null,suppressClick=false;
@@ -236,12 +236,12 @@
       const menu=current(),roles=menu?.roles||[],isNew=draft&&!draft.id,admin=draft?.id===M.ADMIN;
       const active=document.activeElement&&host.contains(document.activeElement)?document.activeElement:null;
       const focus=active?{node:active.closest('[data-node]')?.dataset.node,surface:active.closest('[data-node]')?.dataset.surface,part:active.hasAttribute('data-grip')?'[data-grip]':active.hasAttribute('data-collapse')?'[data-collapse]':'[data-edit]',key:active.dataset.menuKey}:null;
-      window.PrototypeControls?.release(host);
+      window.CrmNextControls?.release(host);
       host.innerHTML='<section class="menu-editor" aria-label="'+t('Éditeur de menus')+'" aria-busy="'+busy+'">'
         +'<header class="menu-editor-toolbar"><label class="field menu-picker"><span class="sr-only">'+t('Menu')+'</span><select data-menu-select data-menu-key="select">'
         +library.menus.map(row=>'<option value="'+esc(row.id)+'"'+(row.id===menuId&&!isNew?' selected':'')+'>'+esc(row.name)+'</option>').join('')+(isNew?'<option value="" selected>'+t('{name} (nouveau)',{name:esc(draft.name)})+'</option>':'')+'</select></label>'
         +(canManage?'<div class="menu-editor-actions"><button type="button" class="icon-button" data-menu-key="new" data-menu-new aria-label="'+t('Nouveau menu')+'" title="'+t('Nouveau menu')+'">'+icon('plus')+'</button><button type="button" class="icon-button" data-menu-key="duplicate" data-menu-duplicate aria-label="'+t('Dupliquer ce menu')+'" title="'+t('Dupliquer')+'"'+(draft?'':' disabled')+'>'+icon('copy')+'</button><button type="button" class="icon-button" data-menu-key="rename" data-menu-rename aria-label="'+t('Renommer ce menu')+'" title="'+t('Renommer')+'"'+(draft?'':' disabled')+'>'+icon('pen')+'</button><button type="button" class="icon-button" data-menu-key="delete" data-menu-delete aria-label="'+t('Supprimer ce menu')+'" title="'+(admin?t('Le menu Administrateur est protégé'):roles.length?t('Réaffectez les rôles avant de supprimer'):t('Supprimer'))+'"'+(!draft||isNew||admin||roles.length?' disabled':'')+'>'+icon('trash-can')+'</button></div>':'')
-        +window.PrototypeSegments.html(t('Affichage'),[['desktop',t('Ordinateur')],['mobile',t('Mobile')]],device,{attribute:'data-menu-device',controlled:true})
+        +window.CrmNextSegments.html(t('Affichage'),[['desktop',t('Ordinateur')],['mobile',t('Mobile')]],device,{attribute:'data-menu-device',controlled:true})
         +'<span class="menu-editor-status" role="status">'+(busy?t('Enregistrement…'):dirty()?t('Modifications non enregistrées'):'')+'</span>'
         +(canManage?'<div class="menu-editor-save"><button type="button" class="button" data-menu-key="cancel" data-menu-cancel'+(dirty()&&!busy?'':' disabled')+'>'+t('Annuler')+'</button><button type="button" class="button primary" data-menu-key="save" data-menu-save'+(dirty()&&!busy?'':' disabled')+'>'+t('Enregistrer')+'</button></div>':'')+'</header>'
         +'<p class="menu-editor-meta">'+(draft?t('Utilisé par : {roles}',{roles:roles.length?roles.map(role=>esc(role.name)).join(', '):t('aucun rôle')}):t('Aucun menu'))+(canManage?' · <span id="menu-move-help">'+t('Glissez un élément par sa poignée pour le déplacer, ou au clavier Alt + ↑/↓ (Alt + ←/→ dans les barres), Alt + → pour entrer dans le sous-menu précédent, Alt + ← pour en sortir. Cliquez un élément pour le régler.')+'</span>':' · '+t('Lecture seule'))+'</p>'
@@ -251,7 +251,7 @@
       // « Créer » keeps the centre column of the dock, like CrmNavigation::mobile.
       const dock=host.querySelector('[data-dock]'),slots=dock?[...dock.children].filter(child=>!child.matches('p')):[],create=slots.findIndex(child=>child.querySelector('.is-create'));
       if(create>=0)slots.forEach((child,index)=>{child.style.gridColumn=String(3+index-create);});
-      window.PrototypeSegments.mount(host);window.PrototypeControls?.enhance(host);drawIcons();
+      window.CrmNextSegments.mount(host);window.CrmNextControls?.enhance(host);drawIcons();
       if(focus){const target=focus.node?host.querySelector('[data-node="'+CSS.escape(focus.node)+'"][data-surface="'+focus.surface+'"] '+focus.part)||host.querySelector('[data-node="'+CSS.escape(focus.node)+'"][data-surface="'+focus.surface+'"] [data-edit]'):focus.key?host.querySelector('[data-menu-key="'+focus.key+'"]'):null;target?.focus({preventScroll:true});}
     }
 
@@ -403,7 +403,7 @@
     window.addEventListener('beforeunload',event=>{if(dirty()||busy){event.preventDefault();event.returnValue='';}},{signal});
 
     const ready=load();
-    return {ready,reload:()=>load(),hasDraft:()=>dirty(),hasPending:()=>busy,destroy(){destroyed=true;events.abort();ghost?.remove();indicator?.remove();window.PrototypeControls?.release(host);}};
+    return {ready,reload:()=>load(),hasDraft:()=>dirty(),hasPending:()=>busy,destroy(){destroyed=true;events.abort();ghost?.remove();indicator?.remove();window.CrmNextControls?.release(host);}};
   }
-  window.TriplanNextMenuEditor={mount};
+  window.CrmNextMenuEditor={mount};
 })();

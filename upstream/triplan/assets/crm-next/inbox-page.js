@@ -452,10 +452,149 @@
       }, {once:true});
       void load();
     }
+    // « Associer »: a contact found by name, e-mail or phone, then one of its leads or none.
+    function openAssociate(trigger) {
+      const id = current, conversation = thread?.conversation, controller = new AbortController(), abort = () => controller.abort();
+      if (!conversation) return;
+      let contact = conversation.contact ? {id:conversation.contact.id, label:conversation.contact.name, detail:''} : null;
+      let lead = conversation.lead?.id || 0, busy = false, timer = 0, searching = null, leadsLoading = null;
+      const dialog = document.createElement('dialog');
+      dialog.className = 'inbox-template-dialog inbox-link-dialog';
+      dialog.setAttribute('aria-labelledby', 'inbox-link-title');
+      const start = conversation.channel === 'whatsapp' ? conversation.phone : '';
+      dialog.innerHTML = '<header class="dialog-header"><h2 id="inbox-link-title">Associer la conversation</h2><button type="button" class="icon-button" data-link-close aria-label="Fermer">'+icon('xmark')+'</button></header>'
+        +'<form class="inbox-link-form" data-link-form novalidate>'
+        +'<fieldset class="inbox-link-group"><legend>Contact</legend><label class="search">'+icon('magnifying-glass')+'<input type="search" data-link-search value="'+esc(start)+'" placeholder="Nom, e-mail ou téléphone" aria-label="Rechercher un contact" autocomplete="off"></label>'
+        +'<div class="inbox-link-options" data-link-contacts aria-live="polite"></div></fieldset>'
+        +'<div class="inbox-link-lead" data-link-leads aria-live="polite"></div>'
+        +'<p class="inbox-template-error" role="alert" data-link-error hidden></p>'
+        +'<div class="modal-actions"><button type="button" class="button" data-link-close>Annuler</button><button type="submit" class="button primary" data-link-save>'+icon('check')+'<span>Enregistrer</span></button></div></form>';
+      document.body.append(dialog);
+      dialog.showModal();
+      signal.addEventListener('abort', abort, {once:true});
+      const contactsBox = dialog.querySelector('[data-link-contacts]'), leadsBox = dialog.querySelector('[data-link-leads]'), input = dialog.querySelector('[data-link-search]');
+      const error = message => { const node = dialog.querySelector('[data-link-error]'); node.textContent = message; node.hidden = !message; };
+      const message = (box, text) => { box.innerHTML = '<p class="inbox-link-empty">'+esc(text)+'</p>'; };
+      const option = (name, item, checked) => '<label class="inbox-link-option"><input type="radio" name="'+name+'" value="'+item.id+'"'+(checked ? ' checked' : '')+'>'
+        +'<span><span class="inbox-link-label">'+esc(item.label)+'</span>'+(item.detail ? '<span class="inbox-link-detail">'+esc(item.detail)+'</span>' : '')+'</span></label>';
+      const save = () => { dialog.querySelector('[data-link-save]').disabled = busy || !contact; };
+      // The lead: the shared dropdown, drawn again for each contact; « Aucun lead » first.
+      function leadField(items, placeholder = '') {
+        leadsBox.innerHTML = '<label class="field"><span>Lead</span><select data-link-lead'+(placeholder ? ' disabled' : '')+'>'
+          +(placeholder ? '<option value="0">'+esc(placeholder)+'</option>' : '<option value="0">Aucun lead</option>'+items.map(item => '<option value="'+item.id+'"'+(item.id === lead ? ' selected' : '')+'>'
+            +esc(item.label)+(item.detail ? ' · '+esc(item.detail) : '')+'</option>').join(''))+'</select></label>'
+          +(!placeholder && !items.length ? '<p class="field-hint">Ce contact n’a pas de lead.</p>' : '');
+        window.PrototypeControls?.enhance?.(leadsBox);
+      }
+      function renderContacts(items) {
+        // The chosen contact stays first, even when the search no longer finds it.
+        const rows = contact && !items.some(item => item.id === contact.id) ? [contact, ...items] : items;
+        if (!rows.length) { message(contactsBox, input.value.trim().length < 2 ? 'Tapez au moins 2 caractères.' : 'Aucun contact trouvé.'); return; }
+        contactsBox.innerHTML = rows.map(item => option('contact', item, item.id === contact?.id)).join('');
+      }
+      async function searchContacts() {
+        searching?.abort();
+        const query = input.value.trim(), ask = searching = new AbortController();
+        if (query.length < 2) { renderContacts([]); return; }
+        contactsBox.setAttribute('aria-busy', 'true');
+        try {
+          const data = await request('contacts', ask.signal, {search:query});
+          if (ask === searching && dialog.open) renderContacts(data.items || []);
+        } catch (failure) {
+          if (failure.name !== 'AbortError') message(contactsBox, failure.message);
+        } finally { if (ask === searching) contactsBox.removeAttribute('aria-busy'); }
+      }
+      async function loadLeads() {
+        leadsLoading?.abort();
+        if (!contact) { leadField([], 'Choisissez d’abord un contact'); return; }
+        const ask = leadsLoading = new AbortController(), contactId = contact.id;
+        leadsBox.setAttribute('aria-busy', 'true');
+        leadField([], 'Chargement des leads…');
+        try {
+          const data = await request('leads', ask.signal, {contact_id:String(contactId)});
+          if (ask !== leadsLoading || !dialog.open) return;
+          const items = data.items || [];
+          if (!items.some(item => item.id === lead)) lead = 0;
+          leadField(items);
+        } catch (failure) {
+          if (failure.name !== 'AbortError') message(leadsBox, failure.message);
+        } finally { if (ask === leadsLoading) leadsBox.removeAttribute('aria-busy'); }
+      }
+      async function submit() {
+        if (busy || !contact) return;
+        busy = true;
+        dialog.setAttribute('aria-busy', 'true');
+        dialog.querySelectorAll('button,input').forEach(node => { node.disabled = true; });
+        error('');
+        try {
+          const data = await request('link', controller.signal, {id:String(id), contact_id:String(contact.id), lead_id:String(lead)});
+          busy = false;
+          dialog.close();
+          if (id === current && thread) { thread.conversation = data.conversation; renderHead(); }
+          notice(data.conversation.lead ? 'Conversation associée à '+data.conversation.contact.name+' et à son lead.' : 'Conversation associée à '+data.conversation.contact.name+'.');
+          void loadList({quiet:true});
+        } catch (failure) {
+          if (failure.name === 'AbortError') return;
+          busy = false;
+          dialog.removeAttribute('aria-busy');
+          dialog.querySelectorAll('button,input').forEach(node => { node.disabled = false; });
+          save();
+          error(failure.message);
+        }
+      }
+      dialog.addEventListener('input', event => {
+        if (!event.target.matches('[data-link-search]')) return;
+        clearTimeout(timer);
+        timer = setTimeout(() => void searchContacts(), SEARCH_DELAY);
+      });
+      dialog.addEventListener('change', event => {
+        const target = event.target;
+        if (target.name === 'contact') {
+          const row = target.closest('.inbox-link-option');
+          contact = {id:Number(target.value), label:row.querySelector('.inbox-link-label').textContent, detail:row.querySelector('.inbox-link-detail')?.textContent || ''};
+          lead = contact.id === conversation.contact?.id ? conversation.lead?.id || 0 : 0;
+          error('');
+          save();
+          void loadLeads();
+        } else if (target.matches('[data-link-lead]')) lead = Number(target.value);
+      });
+      dialog.addEventListener('submit', event => { event.preventDefault(); void submit(); });
+      dialog.addEventListener('click', event => {
+        if (event.target === dialog) { if (!busy) dialog.close(); return; }
+        if (event.target.closest('[data-link-close]') && !busy) dialog.close();
+      });
+      dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+      dialog.addEventListener('close', () => {
+        clearTimeout(timer);
+        controller.abort(); searching?.abort(); leadsLoading?.abort();
+        signal.removeEventListener('abort', abort);
+        window.PrototypeControls?.release?.(dialog);
+        dialog.remove();
+        (trigger?.isConnected ? trigger : id === current ? pane.querySelector('[data-inbox-associate]') : null)?.focus();
+      }, {once:true});
+      renderContacts([]);
+      save();
+      void loadLeads();
+      if (start) void searchContacts();
+      input.focus();
+      input.select();
+    }
+    // The head again, after « Associer » or when someone else changed the contact or the lead; the status keeps its place.
+    function renderHead() {
+      const head = pane.querySelector('.inbox-head');
+      if (!head || !thread) return;
+      const refocus = document.activeElement?.matches?.('[data-inbox-associate]');
+      head.outerHTML = headHtml(thread.conversation);
+      window.PrototypeControls?.enhance?.(pane.querySelector('.inbox-head'));
+      if (refocus) pane.querySelector('[data-inbox-associate]')?.focus();
+    }
     function headHtml(conversation) {
       // The name is the title: the contact link says where it goes, the lead link gets the room for its label.
       const links = [conversation.contact ? '<a href="'+esc(conversation.contact.url)+'" title="'+esc(conversation.contact.name)+'">'+icon('address-card', 'regular')+'<span>Fiche contact</span></a>' : '<span class="inbox-unlinked">Contact non identifié</span>',
-        conversation.lead ? '<a href="'+esc(conversation.lead.url)+'" title="'+esc(conversation.lead.label)+'">'+icon('suitcase')+'<span>'+esc(conversation.lead.label)+'</span></a>' : ''].filter(Boolean).join('');
+        conversation.lead ? '<a href="'+esc(conversation.lead.url)+'" title="'+esc(conversation.lead.label)+'">'+icon('suitcase')+'<span>'+esc(conversation.lead.label)+'</span></a>' : '',
+        // « Associer »: the team ties the chat to a contact and one of its leads (#977).
+        conversation.contact ? '<button type="button" class="icon-button inbox-associate" data-inbox-associate aria-label="Changer le contact ou le lead" title="Changer le contact ou le lead">'+icon('pen')+'</button>'
+          : '<button type="button" class="inbox-associate is-text" data-inbox-associate>'+icon('link')+'<span>Associer</span></button>'].filter(Boolean).join('');
       return '<header class="inbox-head"><button type="button" class="icon-button inbox-back" data-inbox-back aria-label="Retour aux conversations">'+icon('arrow-left')+'</button>'
         +avatar(conversation)
         +'<div class="inbox-who"><h2 dir="auto" tabindex="-1" data-inbox-title>'+esc(conversation.name)+'</h2><span class="inbox-phone" dir="auto">'
@@ -515,6 +654,7 @@
       }
       const conversation = data.conversation;
       const statusChanged = conversation.status !== thread.conversation.status;
+      const linksChanged = conversation.contact?.id !== thread.conversation.contact?.id || conversation.lead?.id !== thread.conversation.lead?.id || conversation.name !== thread.conversation.name;
       const composerChanged = conversation.window?.open !== thread.conversation.window?.open || conversation.window?.human_agent !== thread.conversation.window?.human_agent
         || data.composer?.live !== thread.composer?.live || (data.composer?.blocked || '') !== (thread.composer?.blocked || '');
       thread.conversation = conversation;
@@ -522,7 +662,8 @@
       pane.querySelector('[data-inbox-window]').outerHTML = windowHtml(conversation);
       // The window opened or closed: text or template. A draft and a file being sent stay.
       if (composerChanged && !sending) renderComposer();
-      if (statusChanged) { const select = pane.querySelector('[data-inbox-status]'); if (select && document.activeElement !== select) select.value = conversation.status; }
+      if (linksChanged && !pane.querySelector('.inbox-head')?.contains(document.activeElement)) renderHead();
+      else if (statusChanged) { const select = pane.querySelector('[data-inbox-status]'); if (select && document.activeElement !== select) select.value = conversation.status; }
     }
     async function loadThread(id, {quiet = false, older = false} = {}) {
       threadRequest?.abort();
@@ -630,6 +771,7 @@
       if (target.matches('[data-inbox-attach]')) { pane.querySelector('[data-inbox-file]')?.click(); return; }
       if (target.matches('[data-inbox-detach]')) { attachment = null; renderAttachment(); pane.querySelector('[data-inbox-text]')?.focus(); return; }
       if (target.matches('[data-inbox-templates]')) { openTemplates(target); return; }
+      if (target.matches('[data-inbox-associate]')) { openAssociate(target); return; }
       if (target.matches('[data-inbox-retry]')) void retry(target);
     }, {signal});
     host.addEventListener('submit', event => { if (event.target.matches('[data-inbox-compose]')) { event.preventDefault(); void send(event.target); } }, {signal});

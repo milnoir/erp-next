@@ -10,7 +10,7 @@
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
   const copy=value=>JSON.parse(JSON.stringify(value));
   let sequence=0;
-  const countries=window.TriplanNextConfig?.phoneCountries||[];
+  const countries=window.CrmNextConfig?.phoneCountries||[];
   function field(label,key,value,type='text',extra='') {
     return '<label class="field">'+esc(label)+'<input data-contact-identity="'+key+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
   }
@@ -24,7 +24,7 @@
   }
   function identityView(record) {
     const gender='gender-indicator--'+(record.genderCode==='F'?'female':record.genderCode==='M'?'male':'unknown');
-    return '<dl class="identity-read workspace-facts contact-quick-summary">'+[[t('Prénom'),record.firstName],[t('Nom'),record.lastName],[t('Date de naissance'),record.birthday?window.TriplanNextFormat.date(record.birthday):''],[t('Genre'),record.gender,gender]].map(([label,value,css])=>'<div><dt>'+label+'</dt><dd'+(css?' class="'+css+'"':'')+'>'+esc(value||'—')+'</dd></div>').join('')+'</dl>';
+    return '<dl class="identity-read workspace-facts contact-quick-summary">'+[[t('Prénom'),record.firstName],[t('Nom'),record.lastName],[t('Date de naissance'),record.birthday?window.CrmNextFormat.date(record.birthday):''],[t('Genre'),record.gender,gender]].map(([label,value,css])=>'<div><dt>'+label+'</dt><dd'+(css?' class="'+css+'"':'')+'>'+esc(value||'—')+'</dd></div>').join('')+'</dl>';
   }
   function rowsEdit(rows,type,uid) {
     const phone=type==='phones',heading=phone?t('Téléphones'):t('Emails'),selection=phone?'whatsapp':'primary';
@@ -72,23 +72,23 @@
       // runs this function: a new icon would detach the pressed node, and the browser would then drop the click (#1300).
       const glyph=editing?'check':'pen';edit.setAttribute('aria-pressed',String(editing));edit.setAttribute('aria-label',label);if(!edit.querySelector(':scope > .fa-'+glyph))edit.innerHTML=icon(glyph);edit.title=label;
       const save=host.querySelector('[data-contact-save]');if(save)save.disabled=locked()||!session?.dirty();
-      if(body.children.length)window.PrototypeControls?.enhance?.(body);
+      if(body.children.length)window.CrmNextControls?.enhance?.(body);
     }
     function render() {
       if(dead)return;
-      const draft=get();window.PrototypeControls?.release?.(body);
+      const draft=get();window.CrmNextControls?.release?.(body);
       if(loading||!draft){shown='';body.innerHTML='<div class="contact-channels-skeleton" role="status" aria-label="'+t('Chargement du contact')+'"><span></span><span></span><span></span></div>'+(failure?'<p class="contact-inline-error" role="status">'+esc(failure)+'</p><button type="button" class="button" data-contact-recover>'+t('Réessayer')+'</button>':'');syncLock();return;}
       const identity=linked?(editing?'<div class="field-grid contact-quick-identity" data-resize-group>'+field(t('Prénom'),'firstName',draft.firstName,'text','required maxlength="80" autocomplete="given-name"')+field(t('Nom'),'lastName',draft.lastName,'text','maxlength="80" autocomplete="family-name"')+field(t('Date de naissance'),'birthday',draft.birthday,'date','data-calendar')+'<label class="field">'+t('Genre')+'<select data-contact-identity="genderCode"><option value="">'+t('Non renseigné')+'</option><option value="M"'+(draft.genderCode==='M'?' selected':'')+'>'+t('Homme')+'</option><option value="F"'+(draft.genderCode==='F'?' selected':'')+'>'+t('Femme')+'</option></select></label></div>':identityView(draft)):'';
       const labels={contactPhones:t('Téléphones'),contactEmails:t('Emails'),firstName:t('Prénom'),lastName:t('Nom'),birthday:t('Date de naissance'),genderCode:t('Genre')};
       body.innerHTML=identity+(editing?'<div class="contact-channel-editor" data-resize-group>'+rowsEdit(draft.contactPhones||[],'phones',uid)+rowsEdit(draft.contactEmails||[],'emails',uid)+'</div>':rowsView(draft))+'<div class="contact-inline-status" role="status">'+esc(failure||session.error||'')+'</div>'+(linked&&session.readOnly&&!working?'<button type="button" class="button" data-contact-recover>'+t('Reprendre le contact')+'</button>':'')+(linked&&session.conflicts?.length?'<div class="contact-inline-conflicts">'+session.conflicts.map(conflict=>'<div><span>'+esc(labels[conflict.field]||conflict.field)+'</span><button type="button" data-contact-resolve="'+esc(conflict.field)+'" data-choice="server">'+t('Garder la version enregistrée')+'</button><button type="button" data-contact-resolve="'+esc(conflict.field)+'" data-choice="local">'+t('Garder mon brouillon')+'</button></div>').join('')+'</div>':'');
-      shown=snapshot();syncLock();window.PrototypeControls?.enhance?.(body);
+      shown=snapshot();syncLock();window.CrmNextControls?.enhance?.(body);
     }
     async function connect(id) {
       const ticket=++generation;loading=true;failure='';render();
       const previous=session;session=null;if(previous)await previous.release();
       try {
         const contact=await api.contact(id);if(dead||ticket!==generation)return;
-        session=window.TriplanNextEditor.create('contact',contact,api,{onChange:(_value,reason)=>{if(dead)return;if(reason==='field'||reason==='ownership')syncLock();else if(!body.contains(document.activeElement)||reason!=='background')render();options.onChange?.();}});
+        session=window.CrmNextEditor.create('contact',contact,api,{onChange:(_value,reason)=>{if(dead)return;if(reason==='field'||reason==='ownership')syncLock();else if(!body.contains(document.activeElement)||reason!=='background')render();options.onChange?.();}});
         await session.load();
       }catch(error){if(ticket===generation)failure=error.message;}
       finally{if(ticket===generation){loading=false;render();options.onChange?.();}}
@@ -152,7 +152,7 @@
       syncLock,hasDraft:()=>linked&&!!session?.dirty(),busy:()=>loading||working||!!(linked&&session?.busy),
       validate:()=>{if(!session)return true;validate(get());return true;},
       refresh:async()=>{if(linked&&session&&!session.busy&&!working&&!body.contains(document.activeElement))await session.refresh();},
-      destroy(){dead=true;++generation;window.PrototypeControls?.release?.(body);host.removeEventListener('input',change);host.removeEventListener('change',change);host.removeEventListener('click',click);if(linked)void session?.release();},
+      destroy(){dead=true;++generation;window.CrmNextControls?.release?.(body);host.removeEventListener('input',change);host.removeEventListener('change',change);host.removeEventListener('click',click);if(linked)void session?.release();},
     };
   }
   window.CrmNextContactChannels={mount,validate,rowsView};

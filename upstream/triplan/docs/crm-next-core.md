@@ -12,7 +12,7 @@ The source of truth for the boundary is [`assets/crm-next/core-manifest.json`](.
 | Part | What | Rule |
 |---|---|---|
 | Core | The neutral shell (`shell.html`), the record workspace (`workspace-host.js`), layout, tabs, tables, record editor, presentation helpers, the three host files, shared styles, vendor libraries, fonts and icons | Reaches only core files |
-| Modules | `rich-editor`, `media`, `comments`, `tasks`, `users`, `menus`, `personal-pages`, `dashboards`, `calendar`, `contacts`; `legacy-names`, the compatibility module of the earlier global names ([Neutral names](#neutral-names-1187)) | Reach the core, their own files and the modules listed in `uses` |
+| Modules | `rich-editor`, `media`, `comments`, `tasks`, `users`, `menus`, `personal-pages`, `dashboards`, `calendar`, `contacts`; `legacy-names`, Triplan's compatibility module of the earlier global names, which no other module lists in its `uses` ([Neutral names](#neutral-names-1187)) | Reach the core, their own files and the modules listed in `uses` |
 | Triplan | Everything not listed: `app.js` (Triplan's kinds, pages and workspace part), its parts of `index.html` (in `scripts/build-crm-next.py`), lead list (`workspace.js`), lead/contact data (`live-data.js`), editions, destinations, activities, providers, evaluations, its contact kind and contacts page (`app.js`) and list columns (`contact-segments.js`), its record types (`record-types.js`), wishlists, booking forms, field app, payments, loyalty, `triplan.css`, `triplan-mark.svg` | May use anything |
 
 "Reach" means naming a global another file defines (`window.X =`, `globalThis.X ||=`, …) or loading
@@ -28,8 +28,8 @@ load before every other script:
 
 - `hooks.js` → `window.CrmNextHooks`: `provide(name, value)` and `get(name)`. A core or module file reads a hook
   when it needs it and keeps its own behaviour when nothing is provided. [Hooks](#hooks-1297) lists every hook,
-  its value and what happens without it. Core globals have neutral `CrmNext*` names; the compatibility module `legacy-names` keeps their earlier names
-  for code that still uses them (see [Neutral names](#neutral-names-1187)).
+  its value and what happens without it. Core and module globals have neutral `CrmNext*` names; Triplan's compatibility module `legacy-names` keeps their
+  earlier names for Triplan's code (see [Neutral names](#neutral-names-1187)).
 - `transport.js` → `window.CrmNextTransport`: `read(action, values, signal, method, options)` (the
   admin-ajax envelope: nonce, same-origin check, `{success, data}`, uncertain-write rule; options `nonce`,
   `keepalive`, `write`, `timeout`, `object` and `messages`, see [Requests](#requests-1187)),
@@ -139,7 +139,7 @@ The entry file loads after the core and the modules' entry files. It registers, 
 4. **Hooks** the modules read: `personalPages` (`route()` showing another route as « Mon profil » or
    « Mon calendrier », `styles: {page: [stylesheets]}`); `usersDirectory` (a directory of some users on the
    application's own route: `{page, list, skip, create, submit, hint, data()}`, where `data()` resolves to a source with
-   `TriplanNextUsers`' contract — `context`, `get`, `save`, `action`, `invite` — and the users page then shows that
+   `CrmNextUserData`'s contract — `context`, `get`, `save`, `action`, `invite` — and the users page then shows that
    source's users only: no roles tab, its own filters, table settings and create form; a user with
    `identity_readonly` edits only « Rôles et accès »; Triplan's « Accompagnateurs », #646). The dashboards module reads its route pages from its own
    configuration (`TriplanNextConfig.dashboards.pages`, #1095).
@@ -408,11 +408,12 @@ until a confirmed date replaces them, the day labels and the details popover, in
   `vendor/table-core.js`. The count may only go down. When a change adds one, move the Triplan part to a
   Triplan file or a hook instead; when a count drops, lower it in the manifest. If the Triplan part
   cannot move yet, raise that file's count in the same PR and say why in the PR description.
-- **Legacy-name ratchet** (#1187): `legacyNames` records, per core script, how many earlier global names
-  (`Triplan*`, `Prototype*`) it still contains. The count may only go down: use the neutral `CrmNext*` name
-  ([Neutral names](#neutral-names-1187)), lower the count when it drops and remove the entry at 0. The check covers
-  every core script, listed or not: a core script that is not listed, a new one included, may name none. Since #1187
-  the list is empty, so the check refuses any earlier name in the core.
+- **Legacy-name ratchet** (#1187, modules since #1298): `legacyNames` records, per core or module script, how many
+  earlier global names (`Triplan*`, `Prototype*`) it still contains. The count may only go down: use the neutral
+  `CrmNext*` name ([Neutral names](#neutral-names-1187)), lower the count when it drops and remove the entry at 0. The
+  check covers every core script and every script of a module in the bundle, listed or not: one that is not listed, a
+  new one included, may name none. The compatibility module itself is not counted. No core script is listed since
+  #1187 and no module script since #1298, so the check refuses any earlier name in the core and the modules.
 - **Request ratchet** (#1187): `ownRequests` records, per core or module script, how many requests it still
   sends itself (`fetch(`, `$.ajax(`, `XMLHttpRequest`, `sendBeacon(`) instead of `CrmNextTransport.read()`. Every
   script is checked, listed or not: one that is not listed may send none. `ignore` lists the transport itself and
@@ -435,8 +436,9 @@ until a confirmed date replaces them, the day labels and the details popover, in
   nothing outside what that part may use; the checks confirm it.
 - A core file that needs application behaviour reads a hook (`CrmNextHooks.get`) or a host registry,
   with a neutral fallback; the application file provides it.
-- Core globals use neutral `CrmNext*` names; the earlier `Triplan*` and `Prototype*` names live on only in the
-  compatibility module `legacy-names` (a new pair goes in its table).
+- Core and module globals use neutral `CrmNext*` names; the earlier `Triplan*` and `Prototype*` names live on only in
+  Triplan's compatibility module `legacy-names` (a new pair goes in its table when Triplan's code reads the earlier
+  name). No module lists it in its `uses` (#1298).
 - New text in a core or module file goes through `t()`/`tn()` with its English entry in the part's dictionary.
   Triplan files may stay French.
 - Shared files are also listed in `OWNED` in `scripts/build-crm-next.py`, so a rebuild never
@@ -819,19 +821,20 @@ neutral `CrmNext*` names (table below), and core files move to them family by fa
 neutral name. The ratchet `legacyNames` in `core-manifest.json` covers every core script, listed or not: a script
 that is not listed may name no earlier global, and an entry is removed when it reaches 0. Every count reached 0 with
 #1268 and the list is empty, so `build-crm-next.py --check-core` and `tests/jest/crm-next-core.test.js` refuse any
-earlier global name in the core, a new core script included.
+earlier global name in the core, a new core script included. Since #1298 the ratchet also covers module scripts, and
+the modules move to the neutral names one by one (« Removal » below).
 
-**Compatibility module `legacy-names`.** Triplan's code, its tests and the generic modules still use the earlier
-names. `legacy-names.js` (a module of `core-manifest.json`, not core) keeps them working. Direction: the neutral name is
+**Compatibility module `legacy-names`.** Triplan's code and its tests still use the earlier names; the core and the
+generic modules use only the neutral ones (#1298). `legacy-names.js` (a module of `core-manifest.json`, not core) keeps them working. Direction: the neutral name is
 a window accessor and the value lives under the earlier name, so code that sets, deletes or redefines the earlier name
 is seen through the neutral one (Triplan's tests delete and reassign earlier names), and the same object answers to
 both names whichever script sets it first. Do not delete a neutral name where the earlier one is still read: that
 removes the accessor. A value set under either name before the file
 loads is kept; when both are set, the earlier name's value wins. It loads right after the dictionaries
 (`<!--CRM_NEXT_I18N-->`), before `hooks.js`: Triplan's `index.html` adds it there (`SHELL_AFTER`), and
-`tests/jest/setup.js` loads it after `i18n.js` when the bundle has it. A module that names an earlier global the
-compatibility module provides lists `legacy-names` in its `uses` (checked by `--check-core` and Jest), so an
-application that copies such a module gets it too.
+`tests/jest/setup.js` loads it after `i18n.js` when the bundle has it. The compatibility module is Triplan's: no other
+module lists `legacy-names` in its `uses` (checked by `--check-core` and Jest), and no module script names an earlier
+global (the legacy-name ratchet), so an application built from the generic modules does not copy it.
 
 **Configuration.** The page bootstrap (`CrmNext::document()`, the preview) sets the configuration under both names,
 `window.CrmNextConfig=window.TriplanNextConfig={…}`, so `i18n.js` and the shell's inline line read `CrmNextConfig`
@@ -872,6 +875,18 @@ before any script loads.
 | `CrmNextTableFramework` | `TriplanAdminDatatableFramework` | `vendor/table-framework.js` |
 | `CrmNextTableExport`, `CrmNextTableExportFormats` | `TriplanTableExport`, `TriplanTableExportFormats` | `vendor/export.js`, `vendor/export-formats.js` |
 | `CrmNextDateRangePresets`, `CrmNextTableRangeFilters` | `TriplanDateRangePresets`, `TriplanTableRangeFilters` | `vendor/date-range-presets.js`, `vendor/table-range-filters.js` |
+| `CrmNextRichEditor`, `CrmNextMentionCards` | `TriplanRichEditor`, `TriplanMentionCards` | module `rich-editor`: `vendor/rich-editor.js`, `vendor/mention-cards.js` (#1298) |
+| `CrmNextRichMedia`, `CrmNextRich` | `TriplanRichMedia`, `PrototypeRich` | module `rich-editor`: `live-rich-editor.js` (the preview's: `rich-editor.js`) (#1298) |
+| `CrmNextComments` | `TriplanNextComments` | module `comments`: `comments.js` (#1298) |
+| `CrmNextMenuData`, `CrmNextMenuEditor` | `TriplanNextMenus`, `TriplanNextMenuEditor` (no pair: only the module read them) | module `menus`: `menu-data.js`, `menu-editor.js` (#1298) |
+| `CrmNextContactsPage` | `PrototypeContactsPage` | module `contacts`: `contacts-page.js` (#1298) |
+| `CrmNextUserData`, `CrmNextUserPhone` | `TriplanNextUsers`, `TriplanNextUserPhone` | module `users`: `user-data.js`, `user-phone.js` (#1298) |
+| `CrmNextUsers`, `CrmNextUsersPage`, `CrmNextAvatarEditor` | `PrototypeUsers`, `PrototypeUsersPage`, `TriplanNextAvatarEditor` (no pair: only modules read them) | module `users`: `users.js`, `users-page.js`, `profile-avatar.js` (#1298) |
+| `CrmNextPersonalPage` | `TriplanNextPersonalPage` (no pair: only the module read it) | module `personal-pages`: `personal-pages.js` (#1298) |
+| `CrmNextDashboards`, `CrmNextDashboardCharts` | `PrototypeDashboards`, `PrototypeDashboardCharts` | module `dashboards`: `dashboards.js`, `dashboard-charts.js` (#1298) |
+| `CrmNextDashboardLayout`, `CrmNextDashboardMotion` | `TriplanDashboardLayout` and `PrototypeDashboardLayout`, `TriplanDashboardMotion` and `PrototypeDashboardMotion` (no pair: only the module read them; the classic dashboards keep their sources) | module `dashboards`: `vendor/dashboard-layout.js`, `vendor/dashboard-motion.js` (#1298; the workshop's alias files `dashboard-layout.js` and `dashboard-motion.js` are no longer built) |
+| `CrmNextTaskPage`, `CrmNextTaskTypesPage` | `PrototypeTaskPage`, `PrototypeTaskTypesPage` | module `tasks`: `task-page.js`, `task-types-page.js` (#1298) |
+| `CrmNextTaskData`, `CrmNextTasks`, `CrmNextTaskCenter`, `CrmNextTaskTypeData`, `CrmNextTaskTypes`, `CrmNextTaskTypeEditor`, `CrmNextTaskDatePicker`, `CrmNextTaskFields`, `CrmNextTaskTitles` | `TriplanNextTasks`, `PrototypeTasks`, `TriplanNextTaskCenter`, `TriplanNextTaskTypes`, `PrototypeTaskTypes`, `PrototypeTaskTypeEditor`, `TriplanNextDatePicker`, `TriplanTaskFields`, `TriplanTaskTitles` (no pair: only the module read them; the classic task files keep `TriplanTaskFields` and `TriplanTaskTitles`) | module `tasks`: `task-data.js`, `tasks.js`, `task-center.js`, `task-types.js`, `task-type-editor.js`, `vendor/task-fields.js`, `vendor/task-titles.js` (#1298) |
 
 **Generated copies.** Six core files are generated by `build-crm-next.py` from a source that keeps the earlier
 names; the build renames them (`NEUTRAL_COPIES`, pairs read from `legacy-names.js`): `table-reorder.js` and
@@ -879,11 +894,17 @@ names; the build renames them (`NEUTRAL_COPIES`, pairs read from `legacy-names.j
 and `vendor/export-worker.js` (from the classic CRM; the export worker and its formats take the same name). Every other
 core file is edited in place (`OWNED`, `RUNTIME_SHARED`, or not built); none had to become a copy.
 
-**Removal.** The modules still read earlier names (count of names the compatibility module provides, 2026-12-14):
-`tasks` 88, `contacts` 43, `users` 42, `dashboards` 21, `personal-pages` 18, `media` 10, `calendar` 9, `menus` 7,
-`rich-editor` 4, `comments` 1. Their own globals (`PrototypeTasks`, `TriplanNextUsers`, …) are theirs and stay. Once
-the modules use the neutral names, they drop `legacy-names` from their `uses`; an application without Triplan's code
-then no longer copies it, and Triplan keeps it while its own code and tests use the earlier names.
+**Removal (#1298).** The modules move to the neutral names one by one, with their portable tests. A module's own
+globals (`PrototypeTasks`, `TriplanNextUsers`, …) take a `CrmNext*` name too, and the pair goes into
+`legacy-names.js`, so Triplan's code keeps the earlier name. A module that names no earlier global drops
+`legacy-names` from its `uses`; an application without Triplan's code then no longer copies the compatibility
+module, and Triplan keeps it while its own code and tests use the earlier names. The compatibility module's table
+names other modules' globals without using them, so the isolation check does not count it. Done: `media`,
+`rich-editor` (the golden harness refreshes the editor through `CrmNextRichEditor`), `comments`, `calendar`,
+`menus`, `contacts`, `users`, `personal-pages`, `dashboards`, `tasks`. A module global that only modules read takes
+its neutral name with no pair. Since 2026-12-15 no module script names an earlier global (`legacyNames.counts` is
+empty) and no module lists `legacy-names` in its `uses`; `--check-core` and Jest refuse a module that lists it.
+`crm-next-portable-tree.py --modules <module>` checks a project without the compatibility module.
 
 ## Requests (#1187)
 
@@ -944,8 +965,8 @@ table keeps its own behavior: its own loader, the clipboard copy of a row ID, th
 
 ## Not yet in the core
 
-- The modules still read the earlier global names through `legacy-names` and define their own (`PrototypeTasks`,
-  `TriplanNextUsers`, …); no core file names them any more (ratchet `legacyNames` 0). The page bootstrap and the preview set the configuration under both names. `vendor/contact-phone.js` (Triplan's lead and contact
+- The page bootstrap and the preview set the configuration under both names (`CrmNextConfig` and Triplan's
+  `TriplanNextConfig`, [Neutral names](#neutral-names-1187)). `vendor/contact-phone.js` (Triplan's lead and contact
   phone field) is in the core list but only Triplan uses it since #1187: Triplan's workspace part fills it
   (`prepare`) and checks it before a full save (`validate`).
 - Core files still contain Triplan knowledge recorded by the ratchet (713 counted words after #1187):

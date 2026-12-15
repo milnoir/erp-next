@@ -44,7 +44,7 @@
     const preview=window.CrmNextHooks.get('mediaCropPreview');
     if(options.previewHtml&&preview){stage.classList.add('has-public-card');viewer=preview(stage,{record:draftRecord(),variant:options.variant||'normal',html:options.previewHtml,onReady:ready,onError:failed});}
     else{photo.onload=ready;photo.onerror=failed;photo.src=url.href;}
-    paint();dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});dialog.showModal();if(window.PrototypeMotion?.enabled())entry=window.PrototypeMotion.animate(dialog,[{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:180});stage.focus({preventScroll:true});
+    paint();dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});dialog.showModal();if(window.CrmNextMotion?.enabled())entry=window.CrmNextMotion.animate(dialog,[{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:180});stage.focus({preventScroll:true});
     return {remove:()=>finish(null),element:dialog};
   }
   function pick(options={}){let controller;const pending=new Promise((resolve,reject)=>{try{controller=open({...options,onSelect:value=>resolve(value)});}catch(error){reject(error);}});pending.remove=()=>controller?.remove();return pending;}

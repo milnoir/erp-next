@@ -55,7 +55,7 @@ Check the workflow and lockfiles when changing dependency requirements.
 | `includes/Messaging/Email/` | Email delivery service for every `wp_mail()`: the site's server or Amazon SES (`EmailRouting`, which also adds the one-click unsubscribe headers of marketing emails, #974), and the SES delivery events received through SNS (`SesEventsWebhook`, table `wp_triplan_email_events` in `EmailEventStore`); see [MARKETING.md](MARKETING.md#email-delivery-service-971) |
 | `includes/Messaging/Journal/` | Unified message journal (#962): every message sent or received, on every channel, with its status and events (`MessageStore`, tables `wp_triplan_messages` and `wp_triplan_message_events`), fed by the email log, SES events, the WhatsApp log, Meta's WhatsApp webhook and its Page webhook for Instagram and Messenger (`MessageJournal`, `includes/Integrations/Meta/`, #979), with a one-time takeover of the old logs (`MessageJournalBackfill`), read by the lead's and contact's « Messages » cards and a message's steps (AJAX `triplan_message_events`); see [MARKETING.md](MARKETING.md#message-journal-962) |
 | `includes/CrmNext/` | CRM Next PHP core and generic modules (`CrmNext\`), shared with ERP Next; see [crm-next-core.md](crm-next-core.md#php-core-1048) and the [protocol](crm-next-protocol.md). Checked by `node scripts/check-crm-next-php.js` |
-| `includes/CrmNextApp/` | Triplan's registrations on the CRM Next PHP core (`Registrations::boot()`, called right after the autoloader): roles, page and AJAX module map, record action kinds, record presence rules and classic presence assets, preference sections and table keys, ACF field groups, object history rules (record types, lead context, payment filter, restore policy, display) and classic history assets, rich editor image scopes and the private file directory, media library public images, task types, object catalogue, capacity workflow and job sources, menu pages and additions, role edition team colours and staff phones, staff reset email, WhatsApp phone verification and the personal calendar, and the CRM Next page and sign-in (`Shell`: staging gate, plugin folder, brand, titles, lead pipelines, finance, contact segments, field app, team.triplan.ma) |
+| `includes/CrmNextApp/` | Triplan's registrations on the CRM Next PHP core (`Registrations::boot()`, called right after the autoloader): roles, page and AJAX module map, record action kinds, record presence rules and classic presence assets, preference sections and table keys, ACF field groups, object history rules (record types, lead context, payment filter, restore policy, display) and classic history assets, rich editor image scopes and the private file directory, media library public images, task types, object catalogue, capacity workflow and job sources, menu pages and additions, role edition team colours and staff phones, staff reset email, WhatsApp phone verification and the personal calendar, and the CRM Next page and sign-in (`Shell`: staging gate, plugin folder, brand, titles, lead pipelines, finance, object history page, contact segments, field app, team.triplan.ma) |
 | `admin/` | Internal CRM presentation and entry points |
 | `public/website-pages/` | Public page wrappers |
 | `includes/Shortcodes/Website/Containers/`, `includes/Website/Containers/` | Public components |
@@ -71,7 +71,8 @@ rather than assuming a fixed table count or an application-wide no-SQL rule.
 ## Main behavior references
 
 - Shared WYSIWYG fields, native TinyMCE adapters, scoped images and team mentions: [CRM-RICH-EDITOR.md](CRM-RICH-EDITOR.md).
-- Users, role permission tree, profile verification and own calendar: [CRM-ACCESS.md](CRM-ACCESS.md).
+- Users, role permission tree, profile verification and own calendar: [CRM-ACCESS.md](CRM-ACCESS.md);
+  CRM Next's direct `/CRM/roles` page (#661) is in its [Direct « Rôles » page](CRM-ACCESS.md#direct--rôles--page-661-2026-12-15) section.
 - Staff password changes/recovery: `includes/Services/CrmPassword.php`,
   `admin/pages/password.php`, `assets/js/admin/users/password.js`; native WordPress
   keys/session revocation with editable `team_password_reset` email content.
@@ -518,8 +519,16 @@ On staging, the GA4 loader and the Meta campaign loader open in CRM Next over th
 [CRM-NEXT-ANALYTICS-LOADERS.md](CRM-NEXT-ANALYTICS-LOADERS.md)); the shell gives each action's nonce on its page only.
 On staging, « Sources explicites » and « Migrations & corrections techniques » open in CRM Next over the unchanged
 `data_recovery_*` handlers (#635, #668 part, [CRM-NEXT-DATA-RECOVERY.md](CRM-NEXT-DATA-RECOVERY.md)).
+« Historique des fiches » opens there too over the unchanged `triplan_object_history` action (#668,
+[CRM-NEXT-OBJECT-HISTORY.md](CRM-NEXT-OBJECT-HISTORY.md)); the shell adds `objectHistory` (record types, capture flag)
+on that page only.
+« Docs » opens there too: `CrmNextDocs` (`triplan_next_docs`) renders the `DocsRegistry` guides' classic partials behind
+their own `docs.<slug>` rights (#668 part, [CRM-NEXT-DOCS.md](CRM-NEXT-DOCS.md)).
 The tracking simulator opens there too over the unchanged `tracking_diagnostics` and `tracking_simulate` actions (#667,
 [CRM-NEXT-TRACKING-SIMULATOR.md](CRM-NEXT-TRACKING-SIMULATOR.md)).
+« Tâches planifiées » opens there too: the read-only `triplan_next_cron_audit` (`CrmNextCronAudit`) projects
+`ScheduledJobsAudit::snapshot()`, and runs go through the unchanged `run_scheduled_action_now` (#668,
+[CRM-NEXT-CRON-AUDIT.md](CRM-NEXT-CRON-AUDIT.md)).
 `LeadLastAd` (2026-12-15, #1276) builds the lead tables' « Dernière pub cliquée » cell (`last_ad` in
 `Lead::build_table_item`) from the lead's `lead_last_ad_*` fields: platform · campaign · ad. It
 names Meta ids with `MetaAdNames::names($ids, false)` (saved names and synced spend, never a Meta

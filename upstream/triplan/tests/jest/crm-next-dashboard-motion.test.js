@@ -5,7 +5,7 @@ beforeEach(()=>{
   document.documentElement.dataset.input='pointer';document.documentElement.classList.remove('reduce-motion');callbacks=new Map();serial=0;now=0;
   jest.spyOn(performance,'now').mockImplementation(()=>now);requestFrame=window.requestAnimationFrame;cancelFrame=window.cancelAnimationFrame;
   window.requestAnimationFrame=jest.fn(callback=>{callbacks.set(++serial,callback);return serial;});window.cancelAnimationFrame=jest.fn(id=>callbacks.delete(id));window.matchMedia=()=>({matches:false,addEventListener(){}});
-  window.eval(source);motion=window.TriplanDashboardMotion;
+  window.eval(source);motion=window.CrmNextDashboardMotion;
 });
 afterEach(()=>{motion.stop();window.requestAnimationFrame=requestFrame;window.cancelAnimationFrame=cancelFrame;jest.restoreAllMocks();document.body.replaceChildren();});
 function frame(time){now=time;const pending=[...callbacks.values()];callbacks.clear();pending.forEach(callback=>callback(time));}

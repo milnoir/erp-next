@@ -7,15 +7,15 @@ const menu = {id: 'm1', name: 'Ventes', surfaces: {header: [], desktop: [], mobi
 
 let fetchMock, api;
 beforeEach(() => {
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page'};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php', nonce: 'page'};
   fetchMock = jest.fn();
   window.fetch = fetchMock;
   window.eval(read('transport.js')); // the transport captures fetch when it loads
   window.eval(read('menu-nav.js'));
   window.eval(read('menu-data.js'));
-  api = window.TriplanNextMenus;
+  api = window.CrmNextMenuData;
 });
-afterEach(() => { delete window.TriplanNextMenus; delete window.CrmNextTransport; });
+afterEach(() => { delete window.CrmNextMenuData; delete window.CrmNextTransport; });
 
 test('fields travel as before', async () => {
   fetchMock.mockResolvedValue(answer(200, {success: true, data: {menus: [], revision: 3}}));
@@ -57,11 +57,11 @@ test('a save or delete without a usable answer is uncertain; a refusal is not', 
 });
 
 test('without a session nothing is sent and nothing is uncertain', async () => {
-  window.TriplanNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php'};
+  window.CrmNextConfig = {ajaxUrl: '/wp-admin/admin-ajax.php'};
   const missing = await api.save(menu, 3).catch(error => error);
   expect(missing.message).toBe('Session indisponible. Reconnectez-vous.');
   expect(missing.uncertain).toBeUndefined();
-  window.TriplanNextConfig = {ajaxUrl: 'https://elsewhere.example/wp-admin/admin-ajax.php', nonce: 'page'};
+  window.CrmNextConfig = {ajaxUrl: 'https://elsewhere.example/wp-admin/admin-ajax.php', nonce: 'page'};
   await expect(api.list()).rejects.toThrow('Session indisponible. Reconnectez-vous.');
   expect(fetchMock).not.toHaveBeenCalled();
 });

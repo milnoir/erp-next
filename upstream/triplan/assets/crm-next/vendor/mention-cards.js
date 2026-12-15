@@ -37,6 +37,6 @@
   document.addEventListener('keydown',event=>{if(event.key==='Escape'){close();}else if(['Enter',' '].includes(event.key)&&published(event.target)){event.preventDefault();void show(event.target);}});
   window.addEventListener('resize',position);window.addEventListener('scroll',position,true);
   function ready(){init();observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)init(node);})));observer.observe(document.body,{childList:true,subtree:true});}
-  window.TriplanMentionCards={init,close,destroy:()=>{observer?.disconnect();close();cache.clear();}};
+  window.CrmNextMentionCards={init,close,destroy:()=>{observer?.disconnect();close();cache.clear();}};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 })();

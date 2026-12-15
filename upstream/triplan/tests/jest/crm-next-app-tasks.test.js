@@ -13,39 +13,39 @@ beforeEach(()=>{
   document.body.innerHTML=read('index.html').split('<body>')[1].split('</body>')[0];
   [document,window].forEach(target=>{const add=target.addEventListener.bind(target);jest.spyOn(target,'addEventListener').mockImplementation((type,callback,options)=>{listeners.push([target,type,callback,options]);add(type,callback,options);});});
   HTMLDialogElement.prototype.showModal=function(){this.open=true;};HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new Event('close'));};
-  delete window.TriplanConfirm;window.eval(fs.readFileSync(path.join(__dirname,'../../assets/js/admin/confirmations.js'),'utf8'));window.eval(read('confirmation.js'));
+  delete window.CrmNextConfirm;window.eval(fs.readFileSync(path.join(__dirname,'../../assets/js/admin/confirmations.js'),'utf8'));window.eval(read('confirmation.js'));
   window.matchMedia=()=>({matches:false,addEventListener:()=>{},removeEventListener:()=>{}});window.ResizeObserver=class{observe(){}disconnect(){}};window.crypto.randomUUID=()=>'task-key';window.structuredClone=value=>JSON.parse(JSON.stringify(value));
-  for(const name of ['TriplanNextTasks','PrototypeTasks','PrototypeTaskPage'])delete window[name];
+  for(const name of ['CrmNextTaskData','CrmNextTasks','CrmNextTaskPage'])delete window[name];
   window.TriplanNextData={statuses:{},payments:{},lead:jest.fn(),contact:jest.fn(),counts:async()=>({}),list:jest.fn(async()=>({rows:[],total:0,filtered:0})),contactHistory:async()=>({leads:[]}),presence:jest.fn(async()=>({records:{}}))};
   window.CrmCreate={configure:jest.fn(),open:jest.fn(async()=>{})};
-  window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.TriplanPipelineDropdown={set:jest.fn()};window.TriplanContactPhone={render:jest.fn(),validate:()=>true};
-  window.PrototypeRecordActions={enhance:jest.fn()};window.PrototypeLayout={prepare:jest.fn(),workspaceState:jest.fn(),setPage:jest.fn(),refresh:jest.fn(),swap:jest.fn()};
+  window.CrmNextControls={enhance:jest.fn(),release:jest.fn()};window.CrmNextPipelineDropdown={set:jest.fn()};window.CrmNextContactPhone={render:jest.fn(),validate:()=>true};
+  window.CrmNextRecordActions={enhance:jest.fn()};window.CrmNextLayout={prepare:jest.fn(),workspaceState:jest.fn(),setPage:jest.fn(),refresh:jest.fn(),swap:jest.fn()};
   window.PrototypeWorkspace={setProvider:jest.fn(),reload:jest.fn(async()=>{}),update:jest.fn(),selected:jest.fn(),filters:jest.fn()};
-  window.TriplanUiMotion={enabled:()=>false,animate:jest.fn(),layout:(_nodes,change)=>change()};
-  window.TriplanNextComments={mount:jest.fn((host,record,options)=>{commentMounts.push({record,options});return {busy:()=>false,hasDraft:()=>false,resume:()=>{},destroy:()=>{}};})};
+  window.CrmNextUiMotion={enabled:()=>false,animate:jest.fn(),layout:(_nodes,change)=>change()};
+  window.CrmNextComments={mount:jest.fn((host,record,options)=>{commentMounts.push({record,options});return {busy:()=>false,hasDraft:()=>false,resume:()=>{},destroy:()=>{}};})};
   taskApi={config:jest.fn(async()=>({statuses:{in_progress:'En cours',blocked:'Bloquée',completed:'Terminée',canceled:'Annulée'},types:{general:'Tâche générale'},priorities:{normal:'Normale'},members:[{id:9,name:'Agent'},{id:8,name:'Responsable'}]})),
-    get:jest.fn(async()=>window.TriplanNextTasks.task(task())),mutate:jest.fn(async()=>window.TriplanNextTasks.task(task({status:'blocked',status_reason:'Attente',version:4}))),history:jest.fn(async()=>[])};
+    get:jest.fn(async()=>window.CrmNextTaskData.task(task())),mutate:jest.fn(async()=>window.CrmNextTaskData.task(task({status:'blocked',status_reason:'Attente',version:4}))),history:jest.fn(async()=>[])};
   pageApi={mount:jest.fn(),activate:jest.fn(async()=>true),reload:jest.fn(async()=>true),selected:jest.fn(),invalidate:jest.fn(),hasPending:()=>false,hasDraft:()=>false,search:jest.fn(async()=>[{id:41,name:'Test — Rappeler'}]),filters:jest.fn(()=>({}))};
   const append=document.head.append.bind(document.head);jest.spyOn(document.head,'append').mockImplementation(node=>{
     append(node);if(node.tagName!=='SCRIPT')return;const name=node.getAttribute('src');loaded.push(name);
-    if(name==='task-data.js'){window.eval(read(name));Object.assign(window.TriplanNextTasks,taskApi);}
+    if(name==='task-data.js'){window.eval(read(name));Object.assign(window.CrmNextTaskData,taskApi);}
     else if(name==='tasks.js')window.eval(read(name));
-    else if(name==='task-page.js')window.PrototypeTaskPage=pageApi;
+    else if(name==='task-page.js')window.CrmNextTaskPage=pageApi;
     node.onload();
   });
 });
 async function boot(query={task_id:41}){
-  window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,allowedPages:['tasks','leads'],baseUrl:'http://localhost/CRM/',route:{page:'tasks',pipeline:'group',query,title:'Tâches'},navigation:{desktop:[]},creationTypes:{}};
+  window.CrmNextConfig={user:{id:9,name:'Agent',initials:'A'},canManageRecords:true,allowedPages:['tasks','leads'],baseUrl:'http://localhost/CRM/',route:{page:'tasks',pipeline:'group',query,title:'Tâches'},navigation:{desktop:[]},creationTypes:{}};
   for(const name of ['format.js','ui.js','records.js','lead-details.js','tabs.js','shell.js','record-editor.js','record-types.js'])window.eval(read(name));
-  const create=window.TriplanNextEditor.create;window.TriplanNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
-  jest.spyOn(window.PrototypeShell,'setSearchProvider');
+  const create=window.CrmNextEditor.create;window.CrmNextEditor.create=(...args)=>{const result=create(...args);sessions.push(result);return result;};
+  jest.spyOn(window.CrmNextShell,'setSearchProvider');
   loadApp();await flush();
 }
-afterEach(async()=>{await Promise.all(sessions.map(session=>session.release()));window.PrototypeTabs?.destroy?.();listeners.forEach(([target,type,callback,options])=>target.removeEventListener(type,callback,options));jest.clearAllTimers();jest.restoreAllMocks();jest.useRealTimers();Object.defineProperty(window,'location',originalLocation);delete window.CrmCreate;document.head.querySelectorAll('script,link').forEach(node=>node.remove());document.body.replaceChildren();});
+afterEach(async()=>{await Promise.all(sessions.map(session=>session.release()));window.CrmNextTabs?.destroy?.();listeners.forEach(([target,type,callback,options])=>target.removeEventListener(type,callback,options));jest.clearAllTimers();jest.restoreAllMocks();jest.useRealTimers();Object.defineProperty(window,'location',originalLocation);delete window.CrmCreate;document.head.querySelectorAll('script,link').forEach(node=>node.remove());document.body.replaceChildren();});
 
 test('the bell link opens the task in a tab with its comments, and no record lease',async()=>{
   await boot();
-  expect(window.PrototypeLayout.prepare).toHaveBeenCalledWith('tasks',{hasTabs:true});
+  expect(window.CrmNextLayout.prepare).toHaveBeenCalledWith('tasks',{hasTabs:true});
   expect(loaded).toEqual(['task-data.js','vendor/task-fields.js','vendor/task-titles.js','tasks.js','task-page.js','task-create.js']);expect(pageApi.activate).toHaveBeenCalled();
   expect(taskApi.get).toHaveBeenCalledWith(41);expect(document.querySelector('#record-name').textContent).toBe('Test — Rappeler');
   expect(document.querySelector('.task-workspace [data-task-block="mission"]').textContent).toContain('Responsable');
@@ -73,7 +73,7 @@ test('« Créer une tâche » opens the composer, then the created task in a tab
   // #655: the page's create button and the header menu both go through openCreate('task').
   const open=jest.fn(async(kind,options)=>{await options.onCreated({id:41,message:'Tâche créée.'});return {id:41};});
   window.CrmCreate={open,configure:jest.fn(),hasPending:()=>false,hasDraft:()=>false,isOpen:()=>false};
-  await boot({});window.TriplanNextConfig.creationTypes={task:{label:'Tâche',icon:'fa-list-check'}};pageApi.reload.mockClear();
+  await boot({});window.CrmNextConfig.creationTypes={task:{label:'Tâche',icon:'fa-list-check'}};pageApi.reload.mockClear();
   const adapter=pageApi.mount.mock.calls[0][0],button=document.createElement('button');document.body.append(button);
   adapter.create(button);await flush();
   expect(open).toHaveBeenCalledWith('task',expect.objectContaining({returnFocus:button}));

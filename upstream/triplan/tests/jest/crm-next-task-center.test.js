@@ -7,7 +7,7 @@ let requests,responses,confirm,intervals;
 function respond(data,status=200){return {ok:status<400,status,json:async()=>({success:status<400,data})};}
 function mount(taskCenter=true){
   window.eval(read('task-center.js'));
-  window.TriplanNextTaskCenter.mount({ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n0nce',taskCenter,confirm});
+  window.CrmNextTaskCenter.mount({ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n0nce',taskCenter,confirm});
 }
 const panel=id=>document.getElementById(id);
 const sent=action=>requests.filter(body=>body.get('action')===action);
@@ -23,13 +23,13 @@ beforeEach(()=>{
     triplan_assignment_inbox:body=>({rows:body.get('operation')==='read'?[{id:2,message:'Deuxième',created_at:1764600000,url:'/CRM/tasks?task_id=2'}]:[{id:1,message:'Première',created_at:1764600000,url:'/CRM/tasks?task_id=1'},{id:2,message:'Deuxième',created_at:1764600000,url:'/CRM/tasks?task_id=2'}],has_more:body.get('operation')!=='read',before:1}),
   };
   window.fetch=jest.fn(async(_url,{body})=>{requests.push(body);return respond(responses[body.get('action')](body));});
-  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php'};window.eval(read('transport.js')); // after the stub (#1187)
+  window.CrmNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php'};window.eval(read('transport.js')); // after the stub (#1187)
   const matches=HTMLElement.prototype.matches;
   jest.spyOn(HTMLElement.prototype,'matches').mockImplementation(function(selector){return selector===':popover-open'?Boolean(this.__open):matches.call(this,selector);});
   HTMLElement.prototype.showPopover=function(){this.__open=true;const event=new Event('toggle');event.newState='open';this.dispatchEvent(event);};
   HTMLElement.prototype.hidePopover=function(){this.__open=false;const event=new Event('toggle');event.newState='closed';this.dispatchEvent(event);};
-  window.PrototypeSegments={html:(label,items,value,{attribute})=>'<div class="crm-segments" role="group" aria-label="'+label+'">'+items.map(([key,text])=>'<button type="button" '+attribute+'="'+key+'" aria-pressed="'+(key===value)+'">'+text+'</button>').join('')+'</div>',mount:()=>()=>{}};
-  window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};
+  window.CrmNextSegments={html:(label,items,value,{attribute})=>'<div class="crm-segments" role="group" aria-label="'+label+'">'+items.map(([key,text])=>'<button type="button" '+attribute+'="'+key+'" aria-pressed="'+(key===value)+'">'+text+'</button>').join('')+'</div>',mount:()=>()=>{}};
+  window.CrmNextControls={enhance:jest.fn(),release:jest.fn()};
   intervals=[];jest.spyOn(window,'setInterval').mockImplementation((callback,delay)=>{intervals.push([callback,delay]);return intervals.length;});
 });
 afterEach(()=>{jest.restoreAllMocks();delete HTMLElement.prototype.showPopover;delete HTMLElement.prototype.hidePopover;document.querySelectorAll('.next-header-panel').forEach(node=>node.remove());});
@@ -71,7 +71,7 @@ test('the panel lists current and past tasks with status, progress, details and 
   expect(failed.querySelector('.next-task-error').textContent).toBe('Numéro invalide');
   expect(failed.querySelector('dd:last-of-type').textContent).toBe('Numéro invalide');
   expect(root.querySelector('[data-task-tab="history"]').getAttribute('aria-pressed')).toBe('true');
-  const select=root.querySelector('[data-task-category]');expect(window.PrototypeControls.enhance).toHaveBeenCalledWith(root);
+  const select=root.querySelector('[data-task-category]');expect(window.CrmNextControls.enhance).toHaveBeenCalledWith(root);
   select.value='email';select.dispatchEvent(new Event('change'));await settle();
   expect(sent('get_crm_user_tasks').at(-1).get('category')).toBe('email');
   root.querySelector('[data-task-close]').click();

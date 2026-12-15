@@ -2,8 +2,8 @@
 (() => {
   'use strict';
   const {t} = window.CrmNextI18n;
-  const config = window.TriplanNextConfig || {};
-  const asset = name => window.TriplanNextAssets?.url(name) || new URL(name, config.assetBase || document.baseURI).href;
+  const config = window.CrmNextConfig || {};
+  const asset = name => window.CrmNextAssets?.url(name) || new URL(name, config.assetBase || document.baseURI).href;
   window.triplanRichEditorConfig = {ajaxUrl: config.ajaxUrl, nonce: config.richNonce,
     tinyBase: new URL('assets/tinymce', config.assetBase || document.baseURI).href,
     tinyScript: asset('assets/tinymce/tinymce.min.js'), contentCss: asset('vendor/rich-content.css'),
@@ -15,7 +15,7 @@
     const failed = t('Média indisponible. Réessayez.'), unknown = upload ? t('Ajout non confirmé. Vérifiez la médiathèque avant de réessayer.') : undefined;
     return window.CrmNextTransport.read(action, values, signal, 'POST', {nonce: config.richNonce, messages: {offline: unknown, invalid: unknown, denied: failed, failed}});
   }
-  window.TriplanRichMedia = {open({context, onSelect, onClose, onBusy, anchor}) {
+  window.CrmNextRichMedia = {open({context, onSelect, onClose, onBusy, anchor}) {
     if (!context?.scope || !Number(context.record_id)) throw new Error(t('Enregistrez la fiche avant d’ajouter une image.'));
     const dialog = node('dialog', undefined, 'next-media-dialog'), header = node('div', undefined, 'dialog-header'), title = node('h2', t('Média'));
     title.id = 'next-media-title'; dialog.setAttribute('aria-labelledby', title.id);
@@ -64,12 +64,12 @@
     dialog.showModal(); search.focus(); void load(); return {remove: () => remove(true)};
   }};
   const publicScope=context=>['destination','activity','edition','email','options'].includes(context?.scope);
-  const privateOpen=window.TriplanRichMedia.open;
-  window.TriplanRichMedia.open=options=>{
+  const privateOpen=window.CrmNextRichMedia.open;
+  window.CrmNextRichMedia.open=options=>{
     if(!publicScope(options.context))return privateOpen(options);
     if(!window.CrmMediaLibrary)throw Error(t('Médiathèque indisponible. Rechargez la page.'));
     return window.CrmMediaLibrary.open({...options,multiple:false,returnFocus:options.anchor,onSelect:items=>options.onSelect?.(items[0])});
   };
-  window.TriplanRichMedia.publicScope=publicScope;
-  window.TriplanRichMedia.pickUpload=(context,file)=>window.CrmMediaLibrary.pick({context,initialFile:file,multiple:false});
+  window.CrmNextRichMedia.publicScope=publicScope;
+  window.CrmNextRichMedia.pickUpload=(context,file)=>window.CrmMediaLibrary.pick({context,initialFile:file,multiple:false});
 })();

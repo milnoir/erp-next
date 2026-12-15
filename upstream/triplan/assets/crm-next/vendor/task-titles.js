@@ -29,5 +29,5 @@
     const text=(type.title_rule?.template||'').replace(/\{\{\s*([^{}]+?)\s*\}\}/gu,(_,token)=>[...new Set(tokens.get(token.trim())||[])].join(', ')).replace(/\s+/gu,' ').trim();
     const chars=Array.from(text);return chars.length>180?chars.slice(0,179).join('')+'…':text;
   }
-  window.TriplanTaskTitles={variables,render};
+  window.CrmNextTaskTitles={variables,render};
 })();

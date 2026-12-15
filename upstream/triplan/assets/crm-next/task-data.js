@@ -42,7 +42,7 @@
   async function list(filters,{signal}={}){
     const {data}=await call('list',filters,{start:filters.start,length:filters.length},{signal});
     if(!Array.isArray(data.rows)||!Number.isFinite(Number(data.total)))throw Error(t('Nombre de tâches indisponible.'));
-    const payload={action:ACTION,nonce:window.TriplanNextConfig?.nonce||'',operation:'list',payload:JSON.stringify(filters)};
+    const payload={action:ACTION,nonce:window.CrmNextConfig?.nonce||'',operation:'list',payload:JSON.stringify(filters)};
     return {rows:data.rows.map(row),total:Number(data.total),counts:Object.fromEntries(Object.entries(data.counts||{}).map(([key,value])=>[key,Math.max(0,int(value))])),payload};
   }
   async function get(id,{signal}={}){const {data}=await call('read',{}, {id},{signal});if(!data.task)throw Error(t('Tâche indisponible.'));return task(data.task);}
@@ -53,5 +53,5 @@
   // The edition's current capacity and version (TaskService::edition), read before calls are logged against it.
   async function edition(id,editionId,{signal}={}){const {data}=await call('edition',{edition_id:editionId},{id},{signal});return {id:int(data.id),label:text(data.label),capacity:int(data.capacity),version:text(data.version)};}
   async function lookup(type,search='',page=1,signal){const {data}=await call('lookup',{type,search,page},{}, {signal});return {items:Array.isArray(data.rows)?data.rows:[],more:data.more===true};}
-  window.TriplanNextTasks={call,config,list,get,history,mutate,lookup,edition,row,task};
+  window.CrmNextTaskData={call,config,list,get,history,mutate,lookup,edition,row,task};
 })();

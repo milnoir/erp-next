@@ -8,22 +8,22 @@ const context=page=>({page,today:'2026-11-23',timezone:'Africa/Casablanca',userI
 const payload=id=>id==='sales_product_statuses'?{kind:'pipeline',metrics:[],groups:[],rows:[{type:'group_trip',label:'Voyages de groupe',total:12,counts:{new:9,pending:3}}],statuses:[{key:'new',label:'Nouveaux',short:'Nouveaux'},{key:'pending',label:'En cours',short:'En cours'}],notices:[]}:id==='leads_trend'?{kind:'chart',metrics:[],groups:[],chart:{type:'line',labels:['Lundi','Mardi'],datasets:[{label:'Reçus',data:[4,6]},{label:'Départ',data:[1,3]}],format:'number',currency:null},notices:[]}:{kind:'metrics',metrics:[{key:'rate',label:'Taux',value:null,format:'percent'}],groups:[],notices:[]};
 const click=selector=>{const button=root.querySelector(selector);if(!button)throw Error('Missing '+selector);button.click();};
 const keyboard=(node,key)=>node.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-beforeAll(()=>{window.eval(read('vendor/segments.js'));window.matchMedia=()=>({matches:false,addEventListener(){}});window.eval(read('dashboard-charts.js'));formatValue=window.PrototypeDashboardCharts.format;});
+beforeAll(()=>{window.eval(read('vendor/segments.js'));window.matchMedia=()=>({matches:false,addEventListener(){}});window.eval(read('dashboard-charts.js'));formatValue=window.CrmNextDashboardCharts.format;});
 beforeEach(()=>{
   delete window.jQuery;delete window.$;delete window.moment;
   document.body.innerHTML='<section id="dashboards-page"></section>';root=document.querySelector('section');observers=[];
   Object.defineProperty(document,'hidden',{configurable:true,value:false});
   window.ResizeObserver=class{constructor(callback){this.callback=callback;this.nodes=[];observers.push(this);}observe(node){this.nodes.push(node);}disconnect(){}};
-  window.TriplanNextConfig={baseUrl:'/CRM/',allowedPages:['dashboard','dashboard-lead','dashboard-sales','dashboard-marketing'],user:{id:42},dashboards:{pages:[['overview','dashboard','Vue d’ensemble'],['lead','dashboard-lead','Leads'],['sales','dashboard-sales','Ventes'],['marketing','dashboard-marketing','Marketing']].map(([key,page,label])=>({key,page,label})),context:['destinations','years']}};
-  window.PrototypeSegments=window.TriplanSegments;window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.TriplanNextFormat={date:value=>value};
-  window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/vendor/dashboard-layout.js'),'utf8'));window.PrototypeDashboardLayout=window.TriplanDashboardLayout;
-  chart=window.PrototypeDashboardCharts={render:jest.fn(),clear:jest.fn(),format:formatValue};motion=window.PrototypeDashboardMotion={count:jest.fn(),enter:jest.fn(()=>()=>{})};
+  window.CrmNextConfig={baseUrl:'/CRM/',allowedPages:['dashboard','dashboard-lead','dashboard-sales','dashboard-marketing'],user:{id:42},dashboards:{pages:[['overview','dashboard','Vue d’ensemble'],['lead','dashboard-lead','Leads'],['sales','dashboard-sales','Ventes'],['marketing','dashboard-marketing','Marketing']].map(([key,page,label])=>({key,page,label})),context:['destinations','years']}};
+  window.CrmNextSegments=window.CrmNextUiSegments;window.CrmNextControls={enhance:jest.fn(),release:jest.fn()};window.CrmNextFormat={date:value=>value};
+  window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/vendor/dashboard-layout.js'),'utf8'));window.CrmNextDashboardLayout=window.CrmNextDashboardLayout;
+  chart=window.CrmNextDashboardCharts={render:jest.fn(),clear:jest.fn(),format:formatValue};motion=window.CrmNextDashboardMotion={count:jest.fn(),enter:jest.fn(()=>()=>{})};
   definitionRows=[trend(),definition('sales_product_statuses','pipeline'),definition('leads_loyalty_rate','metrics',['year'],{year:2026})];contexts={};notice=jest.fn();
   D=window.TriplanNextDashboards={context:jest.fn(async page=>copy(contexts[page]||(contexts[page]=context(page)))),block:jest.fn(async(page,id)=>payload(id)),save:jest.fn(async(page,patch,version)=>{const current=contexts[page];if(version!==current.version)throw Object.assign(Error('Conflict'),{status:409});current.preferences={...current.preferences,...copy(patch)};current.version='v'+(Number(version.slice(1))+1);return {version:current.version,preferences:copy(current.preferences)};})};
-  window.CrmNextHooks.provide('dashboardData',D);window.eval(source);window.PrototypeDashboards.mount({notice,modal(title,html){const dialog=document.createElement('dialog');dialog.innerHTML=html;dialog.setAttribute('aria-label',title);document.body.append(dialog);dialog.showModal();}});
+  window.CrmNextHooks.provide('dashboardData',D);window.eval(source);window.CrmNextDashboards.mount({notice,modal(title,html){const dialog=document.createElement('dialog');dialog.innerHTML=html;dialog.setAttribute('aria-label',title);document.body.append(dialog);dialog.showModal();}});
 });
-afterEach(async()=>{root?.querySelector('[data-dashboard-config=cancel]')?.click();await tick();window.PrototypeDashboards.deactivate();document.body.replaceChildren();delete window.PrototypeDashboards;delete window.TriplanNextDashboards;});
-const activate=async(page='lead')=>{await window.PrototypeDashboards.activate(page);await tick();};
+afterEach(async()=>{root?.querySelector('[data-dashboard-config=cancel]')?.click();await tick();window.CrmNextDashboards.deactivate();document.body.replaceChildren();delete window.CrmNextDashboards;delete window.TriplanNextDashboards;});
+const activate=async(page='lead')=>{await window.CrmNextDashboards.activate(page);await tick();};
 test.each(['overview','lead','sales','marketing'])('activates %s from live context and renders real-shaped pipeline, chart and unknown metric',async page=>{
   await activate(page);expect(D.context).toHaveBeenCalledWith(page);expect(root.querySelectorAll('[data-dashboard-block]')).toHaveLength(3);
   expect(chart.render).toHaveBeenCalledWith(expect.any(HTMLElement),expect.objectContaining({type:'line',labels:['Lundi','Mardi']}));
@@ -32,7 +32,7 @@ test.each(['overview','lead','sales','marketing'])('activates %s from live conte
   expect(root.querySelector('[data-dashboard-data]')).toBeNull();
 });
 test('context loading immediately shows a noninteractive dashboard skeleton then replaces it with actual definitions',async()=>{
-  let finish;D.context.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));const pending=window.PrototypeDashboards.activate('overview');
+  let finish;D.context.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));const pending=window.CrmNextDashboards.activate('overview');
   expect(D.context).toHaveBeenCalledWith('overview');const placeholder=root.querySelector('.dashboard-page-skeleton');expect(placeholder.getAttribute('role')).toBe('status');expect(placeholder.querySelector('.dashboard-toolbar')).not.toBeNull();expect(placeholder.querySelectorAll('.dashboard-block')).toHaveLength(4);expect(placeholder.querySelector('button,input,select,a')).toBeNull();expect(placeholder.textContent.trim()).toBe('');expect(D.block).not.toHaveBeenCalled();
   finish(context('overview'));await pending;await tick();expect(root.querySelector('.dashboard-page-skeleton')).toBeNull();expect(D.block).toHaveBeenCalledTimes(3);
 });
@@ -57,7 +57,7 @@ test('inline filter rebuild restores the actual shared dropdown query, open stat
     trigger.focus();select.value='day';select.dispatchEvent(new Event('change',{bubbles:true}));await tick();select=host.querySelector('[name=granularity]');choice=select.nextElementSibling;expect(document.activeElement).toBe(choice.querySelector('.dropdown-toggle'));
     choice.querySelector('.dropdown-toggle').click();const search=choice.querySelector('input[type=search]');search.value='Jour';search.dispatchEvent(new Event('input',{bubbles:true}));search.focus();
     select.value='auto';select.dispatchEvent(new Event('change',{bubbles:true}));await tick();const replacement=host.querySelector('[name=granularity]').nextElementSibling;expect(replacement.querySelector('.dropdown-toggle').getAttribute('aria-expanded')).toBe('true');expect(replacement.querySelector('input[type=search]').value).toBe('Jour');expect(document.activeElement).toBe(replacement.querySelector('input[type=search]'));
-  }finally{window.PrototypeControls.release(document.body);window.MutationObserver=NativeObserver;}
+  }finally{window.CrmNextControls.release(document.body);window.MutationObserver=NativeObserver;}
 });
 test('layout edits are drafts; keyboard reorder and quarter widths save once and neighbour heights stay independent',async()=>{
   await activate();click('[data-dashboard-config=start]');
@@ -65,12 +65,12 @@ test('layout edits are drafts; keyboard reorder and quarter widths save once and
   keyboard(first.querySelector('[data-drag-block]'),'End');expect(root.querySelector('.dashboard-grid').lastElementChild).toBe(first);expect(D.save).not.toHaveBeenCalled();
   const resize=second.querySelector('[data-resize=e]');for(let i=0;i<3;i++)keyboard(resize,'ArrowLeft');expect(second.style.getPropertyValue('--block-cols')).toBe('3');
   keyboard(second.querySelector('[data-resize=s]'),'ArrowDown');const neighbor=root.querySelector('[data-dashboard-block=leads_loyalty_rate]');expect(second.style.getPropertyValue('--block-rows')).toBe('7');expect(neighbor.style.getPropertyValue('--block-rows')).toBe('6');
-  expect(window.PrototypeDashboards.deactivate()).toBe(false);click('[data-dashboard-config=save]');await tick();
-  expect(D.save).toHaveBeenCalledTimes(1);expect(D.save.mock.calls[0][1].layout[0]).toEqual({id:'sales_product_statuses',cols:3,rows:7});expect(window.PrototypeDashboards.isEditing()).toBe(false);expect(notice).toHaveBeenCalledWith('Disposition enregistrée');
+  expect(window.CrmNextDashboards.deactivate()).toBe(false);click('[data-dashboard-config=save]');await tick();
+  expect(D.save).toHaveBeenCalledTimes(1);expect(D.save.mock.calls[0][1].layout[0]).toEqual({id:'sales_product_statuses',cols:3,rows:7});expect(window.CrmNextDashboards.isEditing()).toBe(false);expect(notice).toHaveBeenCalledWith('Disposition enregistrée');
 });
 test('cancel restores the saved layout and leaves no preference mutation',async()=>{
   await activate();click('[data-dashboard-config=start]');keyboard(root.querySelector('[data-dashboard-block=leads_trend] [data-drag-block]'),'End');click('[data-dashboard-config=cancel]');
-  expect(root.querySelector('.dashboard-grid').firstElementChild.dataset.dashboardBlock).toBe('leads_trend');expect(D.save).not.toHaveBeenCalled();expect(window.PrototypeDashboards.isEditing()).toBe(false);
+  expect(root.querySelector('.dashboard-grid').firstElementChild.dataset.dashboardBlock).toBe('leads_trend');expect(D.save).not.toHaveBeenCalled();expect(window.CrmNextDashboards.isEditing()).toBe(false);
 });
 test('desktop and mobile configurations keep separate drafts, save together and cancel together',async()=>{
   await activate();expect(root.querySelector('.dashboard-device-switch').hidden).toBe(true);click('[data-dashboard-config=start]');expect(root.querySelector('.dashboard-device-switch').hidden).toBe(false);
@@ -118,7 +118,7 @@ test('filter writes serialize versions and latest block response wins',async()=>
 });
 test('unconfirmed layout save retains draft and cannot repeat until explicit preference reconciliation',async()=>{
   await activate();click('[data-dashboard-config=start]');keyboard(root.querySelector('[data-dashboard-block=leads_trend] [data-drag-block]'),'End');D.save.mockRejectedValueOnce(Object.assign(Error('Résultat non confirmé'),{uncertain:true}));click('[data-dashboard-config=save]');await tick();
-  expect(root.querySelector('.dashboard-grid').lastElementChild.dataset.dashboardBlock).toBe('leads_trend');expect(window.PrototypeDashboards.isEditing()).toBe(true);expect(root.querySelector('[data-dashboard-config=save]').disabled).toBe(true);expect(notice).not.toHaveBeenCalledWith('Disposition enregistrée');
+  expect(root.querySelector('.dashboard-grid').lastElementChild.dataset.dashboardBlock).toBe('leads_trend');expect(window.CrmNextDashboards.isEditing()).toBe(true);expect(root.querySelector('[data-dashboard-config=save]').disabled).toBe(true);expect(notice).not.toHaveBeenCalledWith('Disposition enregistrée');
   click('[data-dashboard-config=save]');await tick();expect(D.save).toHaveBeenCalledTimes(1);contexts.lead.version='v8';click('[data-dashboard-reconcile]');await tick();expect(root.querySelector('[data-dashboard-config=save]').disabled).toBe(false);expect(root.querySelector('.dashboard-grid').lastElementChild.dataset.dashboardBlock).toBe('leads_trend');click('[data-dashboard-config=save]');await tick();expect(D.save.mock.calls.at(-1)[2]).toBe('v8');
 });
 test('failed filter persistence reconciles displayed values to canonical filters while retaining only the active layout draft',async()=>{
@@ -140,12 +140,12 @@ test('accessible chart values and metric values retain currency precision and un
 });
 test('quiet heartbeat preserves unchanged chart DOM and skips while editing or a dialog is open',async()=>{
   await activate();const node=root.querySelector('.dashboard-chart'),renders=chart.render.mock.calls.length,counts=motion.count.mock.calls.length,initial=D.block.mock.calls.length;
-  await window.PrototypeDashboards.heartbeat();await tick();expect(D.block.mock.calls.length).toBe(initial+3);expect(root.querySelector('.dashboard-chart')).toBe(node);expect(chart.render).toHaveBeenCalledTimes(renders);expect(motion.count).toHaveBeenCalledTimes(counts);
-  click('[data-dashboard-config=start]');await window.PrototypeDashboards.heartbeat();expect(D.block.mock.calls.length).toBe(initial+3);click('[data-dashboard-config=cancel]');click('[data-dashboard-filter=leads_trend]');await window.PrototypeDashboards.heartbeat();expect(D.block.mock.calls.length).toBe(initial+3);
+  await window.CrmNextDashboards.heartbeat();await tick();expect(D.block.mock.calls.length).toBe(initial+3);expect(root.querySelector('.dashboard-chart')).toBe(node);expect(chart.render).toHaveBeenCalledTimes(renders);expect(motion.count).toHaveBeenCalledTimes(counts);
+  click('[data-dashboard-config=start]');await window.CrmNextDashboards.heartbeat();expect(D.block.mock.calls.length).toBe(initial+3);click('[data-dashboard-config=cancel]');click('[data-dashboard-filter=leads_trend]');await window.CrmNextDashboards.heartbeat();expect(D.block.mock.calls.length).toBe(initial+3);
 });
 test('page switch rejects stale context and block requests without flashing another dashboard',async()=>{
-  let finish;D.context.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));const first=window.PrototypeDashboards.activate('lead');await window.PrototypeDashboards.activate('sales');await tick();finish({...context('lead'),definitions:[definition('old','metrics')]});await first;await tick();expect(root.getAttribute('aria-label')).toBe('Ventes');expect(root.querySelector('[data-dashboard-block=old]')).toBeNull();
-  const pending=[];D.block.mockImplementation((page,id,filters,options)=>new Promise(resolve=>pending.push({resolve,options})));click('[data-dashboard-block=leads_trend] [data-segment-value=bar]');await tick();expect(window.PrototypeDashboards.deactivate()).toBe(true);expect(pending[0].options.signal.aborted).toBe(true);pending[0].resolve(payload('leads_trend'));await tick();expect(root.hidden).toBe(true);
+  let finish;D.context.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));const first=window.CrmNextDashboards.activate('lead');await window.CrmNextDashboards.activate('sales');await tick();finish({...context('lead'),definitions:[definition('old','metrics')]});await first;await tick();expect(root.getAttribute('aria-label')).toBe('Ventes');expect(root.querySelector('[data-dashboard-block=old]')).toBeNull();
+  const pending=[];D.block.mockImplementation((page,id,filters,options)=>new Promise(resolve=>pending.push({resolve,options})));click('[data-dashboard-block=leads_trend] [data-segment-value=bar]');await tick();expect(window.CrmNextDashboards.deactivate()).toBe(true);expect(pending[0].options.signal.aborted).toBe(true);pending[0].resolve(payload('leads_trend'));await tick();expect(root.hidden).toBe(true);
 });
 test('one failed block has a scoped retry and does not prevent other blocks rendering',async()=>{
   const actual=D.block.getMockImplementation();D.block.mockImplementation(async(...args)=>{if(args[1]==='leads_trend')throw Error('Analytique indisponible');return actual(...args);});await activate();
@@ -155,14 +155,14 @@ test('a block linked to a page shows « Détails » only when the account may op
   definitionRows[2].link={page:'dashboard-marketing-costs',label:'Détails',title:'Détails des coûts publicitaires'};
   await activate('marketing');expect(root.querySelector('[data-dashboard-block=leads_trend] .dashboard-block-link')).toBeNull();
   expect(root.querySelector('[data-dashboard-block=leads_loyalty_rate] .dashboard-block-link')).toBeNull();
-  window.PrototypeDashboards.deactivate();window.TriplanNextConfig.allowedPages=[...window.TriplanNextConfig.allowedPages,'dashboard-marketing-costs'];await activate('marketing');
+  window.CrmNextDashboards.deactivate();window.CrmNextConfig.allowedPages=[...window.CrmNextConfig.allowedPages,'dashboard-marketing-costs'];await activate('marketing');
   const link=root.querySelector('[data-dashboard-block=leads_loyalty_rate] .dashboard-block-link');
   expect(link.getAttribute('href')).toBe('/CRM/dashboard-marketing-costs');expect(link.getAttribute('aria-label')).toBe('Détails des coûts publicitaires');expect(link.textContent.trim()).toBe('Détails');
   expect(link.closest('.dashboard-block-tools')).not.toBeNull();expect(root.querySelectorAll('.dashboard-block-link')).toHaveLength(1);
 });
 test('the dashboards navigation and page label come from the configured pages the account may open (#1095)',async()=>{
   await activate('sales');expect([...root.querySelectorAll('[data-dashboard-route]')].map(button=>[button.dataset.dashboardRoute,button.textContent.trim()])).toEqual([['overview','Vue d’ensemble'],['lead','Leads'],['sales','Ventes'],['marketing','Marketing']]);expect(root.getAttribute('aria-label')).toBe('Ventes');
-  window.PrototypeDashboards.deactivate();window.TriplanNextConfig.dashboards.pages=[{key:'stock',page:'dashboard-stock',label:'Stock'},{key:'lead',page:'dashboard-lead',label:'Leads'}];window.TriplanNextConfig.allowedPages=['dashboard-stock'];
+  window.CrmNextDashboards.deactivate();window.CrmNextConfig.dashboards.pages=[{key:'stock',page:'dashboard-stock',label:'Stock'},{key:'lead',page:'dashboard-lead',label:'Leads'}];window.CrmNextConfig.allowedPages=['dashboard-stock'];
   await activate('stock');expect(D.context).toHaveBeenLastCalledWith('stock');expect([...root.querySelectorAll('[data-dashboard-route]')].map(button=>button.dataset.dashboardRoute)).toEqual(['stock']);expect(root.getAttribute('aria-label')).toBe('Stock');
 });
 test('upcoming fill: Voir plus opens every edition in the scrolling list; an optional period starts empty and clears (#1100)',async()=>{
@@ -200,10 +200,10 @@ test('an application renderer draws its own block kind, binds each paint and rel
     expect(html).toHaveBeenCalledWith(expect.objectContaining({kind:'campaigns'}),expect.objectContaining({id:'mkt_campaigns',title:'mkt_campaigns'}));
     expect(bind).toHaveBeenCalledTimes(1);expect(bind.mock.calls[0][0]).toBe(content);
     content.querySelector('button').click();expect(content.querySelector('button').getAttribute('aria-expanded')).toBe('true');
-    await window.PrototypeDashboards.heartbeat();await tick();expect(bind).toHaveBeenCalledTimes(1);expect(released).not.toHaveBeenCalled();
-    rows=[{name:'Été',cpl:9}];const now=Date.now();jest.spyOn(Date,'now').mockReturnValue(now+31000);await window.PrototypeDashboards.heartbeat();await tick();Date.now.mockRestore();
+    await window.CrmNextDashboards.heartbeat();await tick();expect(bind).toHaveBeenCalledTimes(1);expect(released).not.toHaveBeenCalled();
+    rows=[{name:'Été',cpl:9}];const now=Date.now();jest.spyOn(Date,'now').mockReturnValue(now+31000);await window.CrmNextDashboards.heartbeat();await tick();Date.now.mockRestore();
     expect(released).toHaveBeenCalledTimes(1);expect(bind).toHaveBeenCalledTimes(2);expect(content.querySelector('td').textContent).toBe('Été');
-    window.PrototypeDashboards.deactivate();expect(released).toHaveBeenCalledTimes(2);
+    window.CrmNextDashboards.deactivate();expect(released).toHaveBeenCalledTimes(2);
   }finally{window.CrmNextHooks.provide('dashboardRenderers',undefined);}
 });
 test('without a renderer an unknown block kind shows the empty state (#1238)',async()=>{

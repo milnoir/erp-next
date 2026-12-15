@@ -4,29 +4,29 @@ const settle = async () => {for (let i = 0; i < 20; i++) await Promise.resolve()
 const base = 'https://staging.triplan.ma/plugin/assets/crm-next/';
 beforeEach(() => {
   document.head.innerHTML = ''; document.body.innerHTML = '';
-  window.TriplanNextConfig = {assetBase: base, assetVersion: 'abc123', ajaxUrl: '/ajax', richNonce: 'nonce'};
+  window.CrmNextConfig = {assetBase: base, assetVersion: 'abc123', ajaxUrl: '/ajax', richNonce: 'nonce'};
   window.eval(read('assets.js'));
 });
-afterEach(() => {window.TriplanRichEditor?.destroy(); jest.restoreAllMocks(); delete window.TriplanNextAssets; delete window.TriplanRichEditor; delete window.tinymce; delete window.TriplanEditionTableEditor; delete window.TriplanConfirm; delete window.TriplanProviderLinkControls;});
+afterEach(() => {window.CrmNextRichEditor?.destroy(); jest.restoreAllMocks(); delete window.CrmNextAssets; delete window.CrmNextRichEditor; delete window.tinymce; delete window.TriplanEditionTableEditor; delete window.CrmNextConfirm; delete window.TriplanProviderLinkControls;});
 
 test('bundle URLs replace stale versions and preserve other parameters and anchors', () => {
-  expect(window.TriplanNextAssets.url('vendor/table.js?language=fr&v=old#section')).toBe(base + 'vendor/table.js?language=fr&v=abc123#section');
-  expect(window.TriplanNextAssets.url(base + 'edition-data.js')).toBe(base + 'edition-data.js?v=abc123');
-  window.TriplanNextConfig.assetVersion = 'def456';
-  expect(window.TriplanNextAssets.url('edition-data.js')).toBe(base + 'edition-data.js?v=def456');
+  expect(window.CrmNextAssets.url('vendor/table.js?language=fr&v=old#section')).toBe(base + 'vendor/table.js?language=fr&v=abc123#section');
+  expect(window.CrmNextAssets.url(base + 'edition-data.js')).toBe(base + 'edition-data.js?v=abc123');
+  window.CrmNextConfig.assetVersion = 'def456';
+  expect(window.CrmNextAssets.url('edition-data.js')).toBe(base + 'edition-data.js?v=def456');
 });
 
 test('unrelated URLs remain unchanged and unversioned local previews still work', () => {
-  for (const url of ['https://other.test/vendor.js', 'https://staging.triplan.ma/wp-admin/admin-post.php?action=image&id=3', 'data:image/png;base64,aaaa']) expect(window.TriplanNextAssets.url(url)).toBe(url);
-  delete window.TriplanNextConfig.assetVersion;
-  expect(window.TriplanNextAssets.url('app.js')).toBe(base + 'app.js');
+  for (const url of ['https://other.test/vendor.js', 'https://staging.triplan.ma/wp-admin/admin-post.php?action=image&id=3', 'data:image/png;base64,aaaa']) expect(window.CrmNextAssets.url(url)).toBe(url);
+  delete window.CrmNextConfig.assetVersion;
+  expect(window.CrmNextAssets.url('app.js')).toBe(base + 'app.js');
 });
 
 test('every lazy table script uses the current bundle version', async () => {
   const urls = []; window.createAdminDatatableColumnFilterControl = jest.fn();
   jest.spyOn(document.head, 'append').mockImplementation(node => {urls.push(node.src); node.onload();});
   window.eval(read('collection-table.js'));
-  await window.PrototypeCollectionTable.dependencies();
+  await window.CrmNextCollectionTable.dependencies();
   expect(urls).toHaveLength(7);
   expect(urls.every(url => url.startsWith(base + 'vendor/') && new URL(url).searchParams.get('v') === 'abc123')).toBe(true);
   expect(urls).toContain(base + 'vendor/export.js?v=abc123');
@@ -38,14 +38,14 @@ test('rich editor versions its engine, content CSS and nested TinyMCE dependenci
   window.eval(read('live-rich-editor.js'));
   expect(window.triplanRichEditorConfig).toMatchObject({tinyBase: base + 'assets/tinymce', tinyScript: base + 'assets/tinymce/tinymce.min.js?v=abc123', contentCss: base + 'vendor/rich-content.css?v=abc123', cacheSuffix: '?v=abc123'});
   window.eval(read('vendor/rich-editor.js'));
-  expect(window.TriplanRichEditor.settings().cache_suffix).toBe('?v=abc123');
+  expect(window.CrmNextRichEditor.settings().cache_suffix).toBe('?v=abc123');
   document.body.innerHTML = '<section data-wys-field><textarea data-wys-input hidden></textarea><div data-wys-editor contenteditable="true"><p>Draft</p></div></section>';
-  window.TriplanRichEditor.init(); document.querySelector('[data-wys-editor]').dispatchEvent(new Event('focus')); await settle();
+  window.CrmNextRichEditor.init(); document.querySelector('[data-wys-editor]').dispatchEvent(new Event('focus')); await settle();
   expect(document.querySelector('script[src*="tinymce.min.js"]').src).toBe(base + 'assets/tinymce/tinymce.min.js?v=abc123');
 });
 
 test('export worker propagates its release query to every nested format dependency', async () => {
-  const imports = [], self = {location: {search: '?v=abc123'}, TriplanTableExportFormats: {build: jest.fn(async () => 'blob')}, postMessage: jest.fn()};
+  const imports = [], self = {location: {search: '?v=abc123'}, CrmNextTableExportFormats: {build: jest.fn(async () => 'blob')}, postMessage: jest.fn()};
   vm.runInNewContext(read('vendor/export-worker.js'), {self, importScripts: (...urls) => imports.push(...urls)});
   for (const format of ['xlsx', 'docx', 'pdf']) await self.onmessage({data: {format, headers: [], rows: []}});
   expect(imports).toEqual(['export-formats.js?v=abc123', 'table-export/jszip-3.10.2.min.js?v=abc123', 'table-export/jszip-3.10.2.min.js?v=abc123', 'table-export/pdfmake-0.3.12.min.js?v=abc123', 'table-export/pdfmake-0.3.12-fonts.js?v=abc123']);

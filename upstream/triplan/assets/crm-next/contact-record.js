@@ -7,7 +7,7 @@
   const {t}=window.CrmNextI18n;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
-  const date=value=>value?window.TriplanNextFormat?.numericDate?.(value)||value:'';
+  const date=value=>value?window.CrmNextFormat?.numericDate?.(value)||value:'';
   const initials=name=>String(name||'').split(/\s+/).filter(Boolean).map(part=>part[0]).slice(0,2).join('').toUpperCase()||'?';
   const genders=()=>[['',t('Non renseigné')],['M',t('Homme')],['F',t('Femme')]];
   const BLOCKS={
@@ -49,9 +49,9 @@
     function draw(){
       if(dead)return;
       const draft=session()?.draft||record,label=spec.label(),title=editing?t('Enregistrer {label}',{label}):t('Modifier {label}',{label});
-      window.PrototypeControls?.release?.(host);
+      window.CrmNextControls?.release?.(host);
       host.innerHTML='<div class="card-heading"><h3>'+esc(spec.title())+'</h3><span class="workspace-edit-actions"><button type="button" class="icon-button" data-block-edit aria-pressed="'+editing+'" aria-label="'+esc(title)+'" title="'+esc(title)+'">'+icon(editing?'check':'pen')+'</button>'+(editing?'<button type="button" class="icon-button" data-block-cancel aria-label="'+esc(t('Annuler la modification de {label}',{label}))+'" title="'+t('Annuler')+'">'+icon('xmark')+'</button>':'')+'</span></div>'+(editing?form(name,draft,statuses):view(name,draft,statuses));
-      syncLock();window.PrototypeControls?.enhance?.(host);
+      syncLock();window.CrmNextControls?.enhance?.(host);
     }
     function change(event){
       const field=event.target.closest?.('[data-contact-field]');if(!field||!editing)return;
@@ -80,7 +80,7 @@
     return {
       sync(next){record=next;if(!editing)draw();else syncLock();},
       syncLock,hasDraft:()=>editing&&!!session()?.dirty(spec.fields),busy:()=>working,
-      destroy(){dead=true;window.PrototypeControls?.release?.(host);host.removeEventListener('input',change);host.removeEventListener('change',change);host.removeEventListener('click',click);},
+      destroy(){dead=true;window.CrmNextControls?.release?.(host);host.removeEventListener('input',change);host.removeEventListener('change',change);host.removeEventListener('click',click);},
     };
   }
   window.CrmNextContactRecord={render,mount,blocks:Object.fromEntries(Object.entries(BLOCKS).map(([name,spec])=>[name,spec.fields]))};

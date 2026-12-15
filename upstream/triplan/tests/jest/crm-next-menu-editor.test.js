@@ -13,7 +13,7 @@ const catalogue={icons:{'fa-solid fa-list-check':'list check tasks','fa-solid fa
   actions:[{value:'create',label:'Ouvrir le menu de création',icon:'fa-solid fa-plus'},{value:'logout',label:'Se déconnecter',icon:'fa-solid fa-right-from-bracket'}]};
 
 let M;
-beforeEach(()=>{delete window.TriplanNextMenus;window.eval(read('menu-nav.js'));window.eval(read('menu-data.js'));M=window.TriplanNextMenus;});
+beforeEach(()=>{delete window.CrmNextMenuData;window.eval(read('menu-nav.js'));window.eval(read('menu-data.js'));M=window.CrmNextMenuData;});
 
 describe('menu tree rules',()=>{
   test('moves keep siblings unique, respect depth, refuse cycles and keep protected admin entries in place',()=>{
@@ -74,18 +74,18 @@ describe('live menu editor',()=>{
   beforeEach(async()=>{
     document.body.innerHTML='<span class="brand-name"> Acme &amp; <b>Co</b> </span><main id="host"></main>';host=document.querySelector('#host');requests=[];
     library={menus:[adminMenu(),salesMenu()],revision:4,preferences:{},can_manage:true};
-    window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n0nce'};
+    window.CrmNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n0nce'};
     window.CSS={escape:value=>String(value)};
     HTMLDialogElement.prototype.showModal=function(){this.open=true;};HTMLDialogElement.prototype.close=function(){this.open=false;};
-    window.PrototypeSegments={html:(label,items,value,{attribute})=>'<div class="crm-segments">'+items.map(([key,text])=>'<button type="button" '+attribute+'="'+key+'" aria-pressed="'+(key===value)+'">'+text+'</button>').join('')+'</div>',mount:()=>()=>{}};
-    window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};
+    window.CrmNextSegments={html:(label,items,value,{attribute})=>'<div class="crm-segments">'+items.map(([key,text])=>'<button type="button" '+attribute+'="'+key+'" aria-pressed="'+(key===value)+'">'+text+'</button>').join('')+'</div>',mount:()=>()=>{}};
+    window.CrmNextControls={enhance:jest.fn(),release:jest.fn()};
     window.fetch=jest.fn(async(_url,{body})=>{requests.push(body);const action=body.get('action');
       if(action==='crm_menus_list')return respond({...library,catalogue});
       if(action==='crm_menus_save'){const menu=JSON.parse(body.get('menu'));library.menus=library.menus.map(row=>row.id===menu.id?{...row,...menu}:row);library.revision++;return respond({...library,saved_id:menu.id});}
       return respond({message:'?'},400);});
     confirm=jest.fn(async()=>true);notice=jest.fn();
     window.eval(read('transport.js')); // captures the fetch stub above (#1187)
-    window.eval(read('menu-editor.js'));editor=window.TriplanNextMenuEditor.mount(host,{notice,confirm});await editor.ready;await settle();
+    window.eval(read('menu-editor.js'));editor=window.CrmNextMenuEditor.mount(host,{notice,confirm});await editor.ready;await settle();
   });
   afterEach(()=>{editor.destroy();document.querySelectorAll('dialog').forEach(node=>node.remove());});
   const node=(id,surface)=>host.querySelector('[data-node="'+id+'"]'+(surface?'[data-surface="'+surface+'"]':''));
@@ -142,7 +142,7 @@ describe('live menu editor',()=>{
     // The target is the CRM's own select, enhanced into the shared picker.
     const select=panel().querySelector('select[name="menu-target"]');
     expect([...select.options].map(option=>option.textContent)).toEqual(['Choisir une page…','Leads — /CRM/leads','Tâches — /CRM/tasks','Éditions — /CRM/editions']);
-    expect(window.PrototypeControls.enhance).toHaveBeenLastCalledWith(host);
+    expect(window.CrmNextControls.enhance).toHaveBeenLastCalledWith(host);
     choose('menu-target','/CRM/tasks');submit();
     expect(panel().querySelector('[name="title"]').value).toBe('Tâches');
     expect(panel().querySelector('[name="icon-query"]').closest('.field')).not.toBeNull();
@@ -248,7 +248,7 @@ describe('live menu editor',()=>{
 
   test('readers without menu rights see the menu without editing controls',async()=>{
     editor.destroy();library.can_manage=false;host.innerHTML='';
-    editor=window.TriplanNextMenuEditor.mount(host,{notice,confirm});await editor.ready;await settle();
+    editor=window.CrmNextMenuEditor.mount(host,{notice,confirm});await editor.ready;await settle();
     expect(host.querySelector('[data-grip]')).toBeNull();expect(host.querySelector('[data-menu-add]')).toBeNull();expect(host.querySelector('[data-menu-save]')).toBeNull();
     expect(node('leads').querySelector('[data-edit]').disabled).toBe(true);
     expect(host.querySelector('[data-menu-panel]')).toBeNull();

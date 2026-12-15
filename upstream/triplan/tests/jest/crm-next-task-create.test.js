@@ -19,13 +19,13 @@ const config=()=>({statuses:ALL,priorities:{low:'Basse',normal:'Normale',high:'H
 let pickers,created,notice;
 beforeEach(()=>{
   document.body.innerHTML='<button id="opener">Créer</button>';document.querySelector('#opener').focus();
-  window.TriplanNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n'};
+  window.CrmNextConfig={ajaxUrl:'/wp-admin/admin-ajax.php',nonce:'n'};
   HTMLDialogElement.prototype.showModal=function(){this.open=true;};HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new Event('close'));};
-  window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.PrototypeMotion={animate:jest.fn()};
-  window.TriplanRichEditor={init:jest.fn(),getContent:surface=>surface.innerHTML,isUploading:()=>false};
+  window.CrmNextControls={enhance:jest.fn(),release:jest.fn()};window.CrmNextMotion={animate:jest.fn()};
+  window.CrmNextRichEditor={init:jest.fn(),getContent:surface=>surface.innerHTML,isUploading:()=>false};
   let keys=0;window.crypto.randomUUID=jest.fn(()=>'composer-key-'+String(++keys).padStart(4,'0'));
   pickers=new Map();
-  window.TriplanReservationDropdown={create:jest.fn((node,settings)=>{node.innerHTML='<button type="button" class="dropdown-toggle">'+settings.label+'</button>';const control={settings,destroy:jest.fn()};pickers.set(settings.label,control);return control;})};
+  window.CrmNextReservationDropdown={create:jest.fn((node,settings)=>{node.innerHTML='<button type="button" class="dropdown-toggle">'+settings.label+'</button>';const control={settings,destroy:jest.fn()};pickers.set(settings.label,control);return control;})};
   created=[];
   window.fetch=jest.fn(async(_url,{body})=>{
     const operation=body.get('operation');
@@ -37,7 +37,7 @@ beforeEach(()=>{
   for(const name of ['transport.js','create-wizards.js','task-data.js','tasks.js','vendor/task-fields.js','vendor/task-titles.js','task-create.js'])window.eval(read(name));
   notice=jest.fn();window.CrmCreate.configure({confirm:jest.fn(async()=>true),notify:notice});
 });
-afterEach(()=>{window.CrmCreate.destroy();delete window.CrmCreate;delete window.TriplanNextTasks;delete window.TriplanTaskFields;delete window.TriplanTaskTitles;delete window.fetch;});
+afterEach(()=>{window.CrmCreate.destroy();delete window.CrmCreate;delete window.CrmNextTaskData;delete window.CrmNextTaskFields;delete window.CrmNextTaskTitles;delete window.fetch;});
 const body=()=>document.querySelector('.next-create-body');
 const submit=()=>document.querySelector('.next-create-form').dispatchEvent(new Event('submit',{cancelable:true,bubbles:true}));
 const error=()=>document.querySelector('.next-create-error').textContent;
@@ -96,7 +96,7 @@ test('the description opens on demand and keeps its text through a type change',
   window.CrmCreate.open('task');await flush();type('title','Test — Description');assign(9);
   expect(body().querySelector('[data-wys-editor]')).toBeNull();
   [...body().querySelectorAll('button')].find(node=>node.textContent==='Ajouter une description').click();
-  const surface=body().querySelector('[data-wys-editor]');expect(window.TriplanRichEditor.init).toHaveBeenCalled();expect(document.activeElement).toBe(surface);
+  const surface=body().querySelector('[data-wys-editor]');expect(window.CrmNextRichEditor.init).toHaveBeenCalled();expect(document.activeElement).toBe(surface);
   surface.innerHTML='<p>Appeler avant midi.</p>';surface.dispatchEvent(new Event('input',{bubbles:true}));
   pick('Type',{value:'quality_check'});pick('Type',{value:'general'});
   expect(body().querySelector('[data-wys-editor]').innerHTML).toBe('<p>Appeler avant midi.</p>');

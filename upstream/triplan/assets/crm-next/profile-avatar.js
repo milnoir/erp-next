@@ -28,7 +28,7 @@
         +'<p class="personal-help">'+t('JPEG, PNG ou WebP. Vous pouvez aussi déposer une image dans le cercle.')+'</p><p class="personal-error" role="alert" hidden></p>'
         +'<footer class="avatar-editor-actions">'+(current&&remove?'<button type="button" class="text-button avatar-remove" data-avatar-remove>'+icon('trash-can')+' '+t('Supprimer la photo')+'</button>':'<span></span>')
         +'<div><button type="button" class="button" data-avatar-close>'+t('Annuler')+'</button><button type="submit" class="button primary" data-avatar-save disabled>'+t('Enregistrer')+'</button></div></footer></form>';
-      host.append(dialog);window.PrototypeControls?.enhance(dialog);
+      host.append(dialog);window.CrmNextControls?.enhance(dialog);
       const q=selector=>dialog.querySelector(selector),stage=q('[data-avatar-stage]'),image=q('[data-avatar-image]'),range=q('[data-avatar-range]'),error=q('[role="alert"]'),save=q('[data-avatar-save]');
       let source=null,objectUrl='',zoom=1,x=0,y=0,drag=null,busy=false,result;
       const size=()=>stage.clientWidth||260;
@@ -93,11 +93,11 @@
       stage.addEventListener('dragleave',()=>stage.classList.remove('is-drop'));
       stage.addEventListener('drop',event=>{event.preventDefault();stage.classList.remove('is-drop');if(!busy)load(event.dataTransfer?.files?.[0]);});
       dialog.addEventListener('close',()=>{
-        if(objectUrl)URL.revokeObjectURL(objectUrl);window.PrototypeControls?.release(dialog);dialog.remove();
+        if(objectUrl)URL.revokeObjectURL(objectUrl);window.CrmNextControls?.release(dialog);dialog.remove();
         if(trigger?.isConnected)trigger.focus({preventScroll:true});resolve(result);
       },{once:true});
       dialog.showModal();
     });
   }
-  window.TriplanNextAvatarEditor={open};
+  window.CrmNextAvatarEditor={open};
 })();

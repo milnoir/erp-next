@@ -6,7 +6,7 @@
 (() => {
   'use strict';
   const {t}=window.CrmNextI18n;
-  const host=window.CrmNextHost,W=window.CrmNextWorkspace,config=window.TriplanNextConfig||{},$=selector=>document.querySelector(selector);
+  const host=window.CrmNextHost,W=window.CrmNextWorkspace,config=window.CrmNextConfig||{},$=selector=>document.querySelector(selector);
   const page=config.route?.page,query=config.route?.query||{};
   let contactsTask,settings={statuses:[],canCreate:false},loaded=false,active=false,heartbeat=0;
   const statuses=()=>settings.statuses.map(row=>[row.value,row.label,row.color]);
@@ -15,7 +15,7 @@
     return {noun:t('contact'),key:'crm-next-contacts',prefs:'crmNextContacts',statusField:'status',statuses:statuses(),flags:[],export:false,
       list:(input,signal)=>window.CrmNextContactData.list(input,signal),counts:signal=>window.CrmNextContactData.counts(signal),
       columns:({column,text,status,name,city})=>[status,text('id',t('ID')),name,text('phone',t('Téléphone'),{orderable:false}),text('email',t('Email'),{orderable:false}),city,
-        column('created',t('Créé le'),{render:(value,type)=>type==='display'||type==='export'?(value?window.TriplanNextFormat.numericDate(value):type==='display'?'—':''):value||''})],
+        column('created',t('Créé le'),{render:(value,type)=>type==='display'||type==='export'?(value?window.CrmNextFormat.numericDate(value):type==='display'?'—':''):value||''})],
       reach:row=>[row.phone,row.email].filter(Boolean).join(' · ')||'—',facts:row=>row.city||'—',canCreate:()=>settings.canCreate===true};
   }
   // « Créer un contact »: names, the primary e-mail address and phone; the record opens afterwards for the rest.
@@ -49,10 +49,10 @@
       if(!window.CrmNextContactChannels){W.style('contact-channels.css');await W.script('contact-channels.js');}
       for(const name of ['contact-record.js','contacts-page.js'])await W.script(name);
       registerCreate();loaded=true;
-      window.PrototypeContactsPage.mount({open:id=>W.open(id,'contact'),modal:W.modal,notice:W.notify});
+      window.CrmNextContactsPage.mount({open:id=>W.open(id,'contact'),modal:W.modal,notice:W.notify});
     })().catch(error=>{contactsTask=null;throw error;});
   }
-  const reloadList=options=>{if(active)void window.PrototypeContactsPage?.reload(options);};
+  const reloadList=options=>{if(active)void window.CrmNextContactsPage?.reload(options);};
   // A saved, trashed or restored contact repaints its record and the list.
   function saved(key,fresh){W.records.set(key,{...fresh,detailsLoaded:true});W.render();W.chrome();reloadList({quiet:true});}
   host.kind('contact',{icon:'address-card',label:t('contact'),shape:'contactWorkspace',headerMenu:true,keep:true,
@@ -75,14 +75,14 @@
   });
   host.page('contacts',{match:()=>page==='contacts',list:t('contacts'),opens:route=>Number(route.contact_id)>0?'contact':null,mount:()=>{
     active=true;W.region('contacts','contacts-page');
-    window.PrototypeLayout.prepare('contacts',{hasTabs:Number(query.contact_id)>0});$('.skip-link').href=location.href.split('#')[0]+'#contacts-page';$('.skip-link').textContent=t('Aller aux contacts');
+    window.CrmNextLayout.prepare('contacts',{hasTabs:Number(query.contact_id)>0});$('.skip-link').href=location.href.split('#')[0]+'#contacts-page';$('.skip-link').textContent=t('Aller aux contacts');
     $('#global-search').placeholder=t('Rechercher un contact…');$('#global-search').setAttribute('aria-label',t('Rechercher dans les contacts'));
-    const ready=async()=>{try{await ensureContacts();await window.PrototypeContactsPage.activate();const initial=Number(query.contact_id);if(initial>0&&!W.opened().includes('contact:'+initial))await W.open(initial,'contact');W.chrome();}catch(error){W.clearLoading();$('#contacts-page').innerHTML=W.empty({title:t('Contacts indisponibles'),detail:error.message,action:'retry-contacts-page',label:t('Réessayer')});}};
+    const ready=async()=>{try{await ensureContacts();await window.CrmNextContactsPage.activate();const initial=Number(query.contact_id);if(initial>0&&!W.opened().includes('contact:'+initial))await W.open(initial,'contact');W.chrome();}catch(error){W.clearLoading();$('#contacts-page').innerHTML=W.empty({title:t('Contacts indisponibles'),detail:error.message,action:'retry-contacts-page',label:t('Réessayer')});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-contacts-page"]')){contactsTask=null;void ready();}});void ready();
-    window.PrototypeShell.setSearchProvider?.(async search=>{await ensureContacts();return window.PrototypeContactsPage.search(search);},id=>W.open(id,'contact'));
-    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||W.interacting()||Date.now()-heartbeat<30000)return;heartbeat=Date.now();return window.PrototypeContactsPage?.reload({quiet:true});});
+    window.CrmNextShell.setSearchProvider?.(async search=>{await ensureContacts();return window.CrmNextContactsPage.search(search);},id=>W.open(id,'contact'));
+    window.CrmNextEditor.watchHeartbeat?.(()=>{if(document.hidden||W.interacting()||Date.now()-heartbeat<30000)return;heartbeat=Date.now();return window.CrmNextContactsPage?.reload({quiet:true});});
   }});
   // The list's names open their record (data-contact); an application with its own contacts page opens them itself.
-  W.extend({selected(selected,opened){if(active)window.PrototypeContactsPage?.selected(selected,opened);},
+  W.extend({selected(selected,opened){if(active)window.CrmNextContactsPage?.selected(selected,opened);},
     click(target){if(!active||!target.hasAttribute('data-contact'))return false;const id=Number(target.dataset.contact);if(Number.isSafeInteger(id)&&id>0)Promise.resolve(W.open(id,'contact')).catch(error=>W.notify(error.message));return true;}});
 })();

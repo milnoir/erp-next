@@ -1,0 +1,77 @@
+/* « Historique des fiches » (#668, object-history-page.js). The page frame, head and notices are the loaders' (.al-*,
+   analytics-loaders.css, loaded first: the page is its own scroll owner, and inputs grow to 44 px and 16 px on phones);
+   versions and comparisons reuse the record panel's revision presentation (.next-revision-*, .next-restore-*,
+   actions.css). Here: the filters, the two panes and their phone sizes. Layout follows the page width (container
+   `loaders`, U09): filters one, two then four per row; the version list beside the comparison from 760 px, filling
+   the rest of the page with each pane scrolling on its own (the page scrolls only below 320 px of room); stacked
+   below 760 px, where the page alone scrolls. */
+.oh-filters { padding:14px 16px; }
+.oh-filter-fields { display:grid; grid-template-columns:minmax(0, 1fr); align-items:end; gap:10px 14px; min-width:0; margin:0; padding:0; border:0; }
+.oh-filter-fields:disabled { opacity:.7; }
+.oh-filter-fields .field { min-width:0; }
+.oh-filter-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; grid-column:1 / -1; }
+.oh-refresh { margin-left:auto; color:var(--muted); }
+.oh-refresh:hover { background:var(--field); color:var(--text); }
+@container loaders (min-width:480px) { .oh-filter-fields { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+@container loaders (min-width:720px) { .oh-filter-fields { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+
+.oh-status { margin:0; color:var(--muted); font-size:var(--type-ui); line-height:1.5; }
+.oh-status[hidden] { display:none; }
+.oh-status.is-error { padding:10px 14px; border-radius:var(--radius); background:var(--danger-surface); box-shadow:inset 0 0 0 1px var(--danger-border); color:var(--text); }
+
+.oh-layout { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
+.oh-list, .oh-detail { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.oh-pane-title { margin:0; color:var(--muted); font-size:var(--type-meta); font-weight:700; }
+.oh-versions { display:grid; gap:4px; }
+.oh-version { cursor:pointer; overflow-wrap:anywhere; transition:background-color var(--motion-fast, 160ms) var(--ease, ease-out); }
+.oh-version span { color:var(--text); font-size:var(--type-ui); }
+.oh-version[aria-current="true"] span { color:var(--text); }
+.oh-versions[aria-busy="true"] .oh-version { opacity:.6; }
+.oh-skeleton { display:grid; gap:7px; padding:10px; }
+.oh-more { align-self:stretch; justify-content:center; }
+.oh-more[hidden] { display:none; }
+.oh-list :is(button, [tabindex]):focus-visible, .oh-detail:focus-visible, .oh-detail :is(button, input, summary):focus-visible { outline:2px solid var(--accent-ink); outline-offset:-2px; }
+
+.oh-detail[aria-busy="true"] > * { opacity:.6; }
+.oh-detail .next-revision-header { padding-bottom:12px; }
+.oh-detail .next-revision-header h3 { margin:0 0 6px; overflow-wrap:anywhere; }
+.oh-detail .next-revision-notice { margin:0; }
+.oh-detail .next-revision-notice.is-warning { background:var(--warning-surface); color:var(--text); }
+.oh-detail .next-revision-empty { margin:4px 0; }
+.oh-detail > .button { align-self:flex-start; }
+.oh-compare { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; }
+.oh-compare-field { flex:0 1 220px; }
+.oh-compare-line { margin:0; color:var(--muted); font-size:var(--type-ui); font-weight:700; }
+.oh-compare-error { margin:-4px 0 0; color:var(--danger); font-size:var(--type-ui); line-height:1.5; }
+.oh-compare-error[hidden] { display:none; }
+.oh-compare-field input[aria-invalid="true"] { border-color:var(--danger); }
+.oh-restore-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.oh-restore-actions .button, .oh-detail .next-restore-actions .button { white-space:normal; text-align:left; }
+
+.oh-changes { display:flex; flex-direction:column; }
+.oh-field { min-width:0; }
+.oh-field:first-child { padding-top:4px; }
+.oh-field-label { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; font-size:13px; }
+label.oh-field-label { cursor:pointer; }
+.oh-field-label input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent-ink); }
+.oh-key { color:var(--muted); font-size:var(--type-meta); overflow-wrap:anywhere; }
+.oh-protected { display:flex; align-items:baseline; gap:7px; margin:8px 0 0; color:var(--text); font-size:var(--type-ui); line-height:1.5; }
+.oh-protected > i { flex:none; color:var(--warning); }
+.oh-field .next-restore-comparison .next-revision-value { max-height:24rem; overflow:auto; padding:8px; border-radius:6px; background:var(--field); scrollbar-width:thin; }
+
+.oh-denied { display:flex; align-items:flex-start; gap:12px; }
+.oh-denied > i { margin-top:3px; color:var(--muted); font-size:18px; }
+.oh-denied h2 { margin:0; font-size:15px; }
+.oh-denied p { margin:4px 0 0; color:var(--muted); font-size:var(--type-ui); }
+
+/* Wide page: the list beside the comparison, filling the rest of the page; each pane scrolls on its own. */
+@container loaders (min-width:760px) {
+  .oh-layout { display:grid; grid-template-columns:minmax(260px, 340px) minmax(0, 1fr); align-items:stretch; flex:1 0 320px; min-height:320px; }
+  .oh-list, .oh-detail { min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+}
+
+@media (max-width:760px), (pointer:coarse) {
+  .oh-page .button, .oh-version, label.oh-field-label { min-height:44px; }
+  .oh-page .icon-button { width:44px; height:44px; }
+}
+@media (prefers-reduced-motion:reduce) { .oh-version { transition:none; } }

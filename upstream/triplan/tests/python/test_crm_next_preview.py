@@ -716,6 +716,46 @@ class PreviewTest(unittest.TestCase):
             with self.subTest(action=action), self.assertRaises(self.preview.PreviewError):
                 self.edition_request(action)
 
+    def test_cron_audit_reads_the_snapshot_and_runs_through_the_classic_action(self):
+        # « Tâches planifiées » (#668): what the classic template prints, every scheduler and runtime state, then
+        # run_scheduled_action_now as ScheduledActionRunner answers it; nothing runs. Two jobs and one action refuse
+        # (400), one job answers a server error (500).
+        data = self.edition_request('triplan_next_cron_audit', operation='read')
+        self.assertTrue(data['canRun'])
+        jobs = {job['key']: job for job in data['jobs']}
+        self.assertEqual({job['scheduler'] for job in data['jobs']}, {'server_cron', 'action_scheduler', 'wp_cron', 'crm_manual', 'legacy_disabled',
+                                                                       'server_cron_fallback', 'request_shutdown', 'github_actions', ''})
+        self.assertEqual({job['runtime']['status'] for job in data['jobs']}, {'external', 'queued', 'empty', 'scheduled', 'not_available', 'manual', 'disabled', 'request'})
+        self.assertEqual({job['manual']['mode'] for job in data['jobs']}, {'job', 'clone', 'none'})
+        self.assertEqual((jobs['edition_lifecycle_start']['runtime']['pending'], jobs['edition_lifecycle_start']['runtime']['capped']), (100, True))
+        self.assertIsNone(jobs['seo_sitemap_generate']['latest'])
+        self.assertEqual(data['metrics']['documented_jobs'], len(data['jobs']))
+        self.assertGreater(len(data['logs']), 100)
+        self.assertGreater(len(data['wpCron']), 50)
+        self.assertEqual([event['id'] for event in data['actionScheduler'] if event['canClone']], [7101, 7102, 7104])
+
+        queued = self.edition_request('run_scheduled_action_now', mode='job', action_key='email_outbox_sweep')
+        self.assertEqual((queued['action_key'], queued['hook'], queued['message']), ('email_outbox_sweep', 'triplan_email_outbox_sweep',
+                                                                                     'Action mise en file. Le resultat apparaitra dans l historique.'))
+        copied = self.edition_request('run_scheduled_action_now', mode='pending', action_id='7102')
+        after = self.edition_request('triplan_next_cron_audit')
+        self.assertEqual([(row['id'], row['group']) for row in after['actionScheduler'][:2]], [(copied['action_id'], 'triplan-manual'), (queued['action_id'], 'triplan-manual')])
+        self.assertEqual([row['action'] for row in after['logs'][:2]], ['manual_scheduled_action_dispatch'] * 2)
+        self.assertIn('"source_action_id":7102', after['logs'][0]['diagnostic'])
+        self.assertEqual(after['metrics']['action_scheduler_events'], len(data['actionScheduler']) + 2)
+
+        for values, status in (({'mode': 'job', 'action_key': 'google_reviews_sync'}, 400), ({'mode': 'job', 'action_key': 'seo_sitemap_generate'}, 500),
+                               ({'mode': 'job', 'action_key': 'cron_audit_prune'}, 400), ({'mode': 'pending', 'action_id': '7104'}, 400),
+                               ({'mode': 'pending', 'action_id': '7103'}, 400), ({'mode': 'nope'}, 400)):
+            with self.subTest(values=values), self.assertRaises(self.preview.PreviewError) as raised:
+                self.edition_request('run_scheduled_action_now', **values)
+            self.assertEqual(raised.exception.status, status)
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_cron_audit', operation='save')
+        self.handler.command = 'GET'
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_cron_audit')
+
     def test_push_settings_read_save_remove_and_test_as_the_classic_page(self):
         # « Notifications push » (#659): the users with their devices, then the classic saves; nothing is sent.
         data = self.edition_request('triplan_next_push_settings', operation='read')
@@ -958,6 +998,27 @@ class PreviewTest(unittest.TestCase):
         self.assertTrue(self.edition_request('triplan_test_payzone_connection')['connected'])
         save({'keys': {}, 'keys_clear': {'PAYZONE_API_SECRET': '1'}})
         self.assertFalse(self.edition_request('triplan_test_payzone_connection')['connected'])
+
+    def test_docs_serves_the_real_guides_from_their_classic_partials(self):
+        # « Docs » (#668): the registry's guides in order; each body is its classic partial with only the PHP replaced.
+        listed = self.edition_request('triplan_next_docs', operation='read')['guides']
+        self.assertEqual([guide['slug'] for guide in listed], ['scheduled-jobs', 'tracking-system', 'google-search-console', 'llm-optimization'])
+        self.assertIn("l'extraction", listed[3]['summary'])
+        for slug in [guide['slug'] for guide in listed]:
+            with self.subTest(slug=slug):
+                guide = self.edition_request('triplan_next_docs', operation='read', doc=slug)['guide']
+                self.assertTrue(guide['html'].startswith('<div class="crm-doc">'))
+                self.assertNotIn('<?', guide['html'])
+        seo = self.edition_request('triplan_next_docs', doc='google-search-console')['guide']['html']
+        self.assertIn('href="/CRM/seo"', seo)
+        self.assertIn('https://staging.triplan.ma/sitemap.xml', seo)
+        self.assertIn('<code>lead_confirmed_to_current</code>', self.edition_request('triplan_next_docs', doc='scheduled-jobs')['guide']['html'])
+        # The SEO page's guide links (#665) name real guides; an unknown slug gives the list, as the classic page.
+        self.assertIn('guides', self.edition_request('triplan_next_docs', doc='nope'))
+        with self.assertRaises(self.preview.PreviewError):
+            self.edition_request('triplan_next_docs', operation='save')
+        docs = next(group for group in self.preview.navigation()['desktop'] if group['title'] == 'Docs')
+        self.assertEqual([item['href'] for item in docs['children']], ['/CRM/docs?doc=' + guide['slug'] for guide in listed])
 
     def test_triplan_options_read_saves_the_message_and_posts_the_classic_forms(self):
         # « Options Triplan » (#663): the read, the classic WhatsApp message save, and the four classic forms posted with the
@@ -1734,6 +1795,77 @@ class PreviewTest(unittest.TestCase):
         self.assertEqual(self.preview.CONTACTS[2001]['notes'], 'Test — note de la révision 34.')
         self.assertEqual(self.preview.REVISIONS[2001], 2)
         self.assertEqual(self.preview.REVISIONS[1001], 1)
+
+    def test_roles_page_is_served_with_its_title_and_opens_a_role_of_the_users_fixture(self):
+        # « Rôles » (#661): /CRM/roles is the users page on its Rôles tab (user-host.js); ?role_id= opens that role.
+        self.assertIn('roles', self.preview.APPLICATION['pages'])
+        self.assertEqual('Rôles · Test local', self.preview.APPLICATION['title']('roles', {'role_id': 'commercial'}))
+        context = self.edition_request('triplan_next_users', operation='context')
+        self.assertIn('commercial', [row['id'] for row in context['role_rows']])
+        role = self.edition_request('triplan_next_users', operation='read', kind='role', id='commercial')
+        self.assertEqual(('role', 'commercial'), (role['kind'], role['id']))
+
+    def test_object_history_page_lists_compares_and_previews_with_the_classic_shapes(self):
+        # « Historique des fiches » (#668): the page's operations of triplan_object_history, without a record id.
+        self.assertEqual(self.preview.OBJECT_HISTORY_FIXTURE.page_config()['objectHistory']['types']['lead'], 'Lead')
+        history = lambda **values: self.edition_request('triplan_object_history', **values)
+        first = history(operation='list', object_type='', object_id='', actor_id='', event_action='')
+        self.assertEqual(len(first['items']), 30)
+        self.assertTrue(all(isinstance(row[key], str) for row in first['items'] for key in ('id', 'object_id', 'actor_id')))
+        rest = history(operation='list', cursor=str(first['cursor']))
+        self.assertIsNone(rest['cursor'])
+        self.assertEqual(len(first['items']) + len(rest['items']), len(self.preview.OBJECT_HISTORY_FIXTURE.seed(vars(self.preview))['versions']))
+        self.assertEqual({row['object_id'] for row in history(operation='list', object_id='1002')['items']}, {'1002'})
+        self.assertEqual({row['action'] for row in history(operation='list', event_action='trashed')['items']}, {'trashed', 'trash_receipt'})
+        self.assertTrue({row['action'] for row in history(operation='list', event_action='lifecycle')['items']} <= self.preview.OBJECT_HISTORY_FIXTURE.LIFECYCLE)
+        with self.assertRaises(self.preview.PreviewError):
+            history(operation='list', event_action='drop')
+        created = history(operation='detail', version_id='7001', compare_id='')
+        self.assertEqual((created['has_before'], created['has_after']), (False, True))
+        self.assertEqual(created['changes']['meta:lead_status']['after_display'], 'new')
+        receipt = next(row for row in first['items'] if row['source'] == 'crm:job-receipt')
+        self.assertEqual(history(operation='detail', version_id=receipt['id'])['changes'], [])
+        deleted = next(row for row in first['items'] if row['action'] == 'deleted')
+        gone = history(operation='detail', version_id=deleted['id'])
+        self.assertEqual((gone['record_state'], gone['has_before'], gone['has_after']), ('deleted', False, False))
+        self.assertEqual(set(history(operation='detail', version_id='7033', compare_id='7001')['changes']), {'meta:lead_inside_notes', 'meta:lead_status', 'meta:lead_payment_status', 'meta:lead_city'})
+        with self.assertRaises(self.preview.PreviewError) as refused:
+            history(operation='detail', version_id='7033', compare_id=deleted['id'])
+        self.assertEqual(str(refused.exception), 'Choisissez deux versions de la même fiche.')
+        preview = history(operation='preview', version_id='7001', side='after')
+        self.assertEqual({path for path, change in preview['changes'].items() if change['restorable']}, {'meta:lead_inside_notes', 'meta:lead_city'})
+        self.assertEqual(preview['changes']['meta:lead_payment_status']['reason'], 'Champ métier protégé : utilisez l’éditeur de la fiche.')
+        # The record panel keeps its own operations (with the record) in synthetic_record_history.
+        self.handler.dispatch_api({'action': 'triplan_object_history', 'nonce': self.preview.NONCE, 'object_id': '1001', 'object_type': 'lead', 'operation': 'record_list'})
+        self.assertNotIn(self.responses[-1][0]['items'][0]['id'], {row['id'] for row in first['items']})
+
+    def test_object_history_page_restore_is_a_post_that_checks_the_preview_the_fields_and_the_lease(self):
+        history = lambda **values: self.edition_request('triplan_object_history', **values)
+        preview = history(operation='preview', version_id='7001', side='after')
+        write = {'action': 'triplan_object_history', 'nonce': self.preview.NONCE, 'operation': 'restore', 'version_id': '7001', 'side': 'after',
+                 'fingerprint': preview['fingerprint'], 'paths': '["meta:lead_city"]'}
+        self.handler.command = 'GET'
+        self.handler.api(write)
+        self.assertEqual(self.responses[-1][1], 405)
+        self.handler.command = 'POST'
+        for values, status in (({'paths': '["meta:lead_payment_status"]'}, 400), ({'paths': '[]'}, 400), ({'fingerprint': 'stale'}, 409)):
+            with self.subTest(values=values), self.assertRaises(self.preview.PreviewError) as refused:
+                self.handler.dispatch_api({**write, **values})
+            self.assertEqual(refused.exception.status, status)
+        # Somebody else holds lead 1001: the page sends no claim, so RecordPresence refuses before any write.
+        self.acquire(token='test-tab-other', ids=(1001,))
+        with self.assertRaises(self.preview.PreviewError) as refused:
+            self.handler.dispatch_api(write)
+        self.assertEqual((refused.exception.status, refused.exception.code), (409, 'record_presence_conflict'))
+        self.preview.LEASES.clear()
+        revision = self.preview.REVISIONS[1001]
+        self.handler.dispatch_api(write)
+        result, _, success, headers = self.responses[-1]
+        self.assertTrue(success)
+        self.assertEqual((result['restored_fields'], headers['revisions']), (1, {'1001': revision + 1}))
+        latest = history(operation='list', object_id='1001')['items'][0]
+        self.assertEqual((latest['id'], latest['action'], latest['restored_from']), (str(result['version_id']), 'restored', '7001'))
+        self.assertEqual(history(operation='detail', version_id=latest['id'])['changes']['meta:lead_city']['after_display'], '(vide)')
 
 
     def test_contact_channels_roundtrip_selected_mirrors_without_changing_account_identity(self):

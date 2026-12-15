@@ -9,7 +9,7 @@ beforeEach(()=>{
  adapter={items:jest.fn(async()=>[{action:'open',label:'Ouvrir'}]),run:jest.fn(),notice:jest.fn()};
  window.eval(source);window.CrmNextRowContextMenu.configure(adapter);
 });
-afterEach(()=>{window.CrmNextRowContextMenu.close();for(const [type,fn] of listeners)document.removeEventListener(type,fn);jest.restoreAllMocks();delete window.jQuery;delete window.PrototypeUsersPage;window.CrmNextHooks.provide('rowRecord:users-page',undefined);});
+afterEach(()=>{window.CrmNextRowContextMenu.close();for(const [type,fn] of listeners)document.removeEventListener(type,fn);jest.restoreAllMocks();delete window.jQuery;delete window.CrmNextUsersPage;window.CrmNextHooks.provide('rowRecord:users-page',undefined);});
 test('right-click loads actions without opening the record, then keeps one menu',async()=>{
  const event=new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:91,clientY:73});document.querySelector('button').dispatchEvent(event);
  expect(event.defaultPrevented).toBe(true);expect(options.items()[0].disabled).toBe(true);expect(controller.open).toHaveBeenCalledWith(document.querySelector('article'),{x:91,y:73});
@@ -28,7 +28,7 @@ test('table context resolves canonical DataTables row data and preserves role sl
  document.body.innerHTML='<div id="evaluations-page"><table><tbody><tr><td>Avis</td></tr></tbody></table></div>';
  window.jQuery=Object.assign(()=>({DataTable:()=>({row:()=>({data:()=>({id:71})})})}),{fn:{dataTable:{isDataTable:()=>true}}});
  expect(window.CrmNextRowContextMenu.resolve(document.querySelector('td'))).toEqual(expect.objectContaining({kind:'evaluation',id:71}));
- document.querySelector('div').id='users-page';window.PrototypeUsersPage={row:()=>({kind:'role',id:'crm_photo'})};window.CrmNextHooks.provide('rowRecord:users-page',row=>window.PrototypeUsersPage.row(row));expect(window.CrmNextRowContextMenu.resolve(document.querySelector('td'))).toEqual(expect.objectContaining({kind:'role',id:'crm_photo'}));delete window.jQuery;
+ document.querySelector('div').id='users-page';window.CrmNextUsersPage={row:()=>({kind:'role',id:'crm_photo'})};window.CrmNextHooks.provide('rowRecord:users-page',row=>window.CrmNextUsersPage.row(row));expect(window.CrmNextRowContextMenu.resolve(document.querySelector('td'))).toEqual(expect.objectContaining({kind:'role',id:'crm_photo'}));delete window.jQuery;
 });
 test('dismissal invalidates pending action loads and errors retain a retry affordance',async()=>{
  let resolve;adapter.items.mockImplementationOnce(()=>new Promise(done=>resolve=done));document.querySelector('button').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true}));window.CrmNextRowContextMenu.close();resolve([]);await settle();expect(controller.refreshMenu).not.toHaveBeenCalled();

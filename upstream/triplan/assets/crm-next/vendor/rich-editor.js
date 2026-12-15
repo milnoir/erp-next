@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const {t} = window.CrmNextI18n;
-  if (window.TriplanRichEditor?.registerPlugin) { window.TriplanRichEditor.registerPlugin(); return; }
+  if (window.CrmNextRichEditor?.registerPlugin) { window.CrmNextRichEditor.registerPlugin(); return; }
   const selector = '[data-booking-terms-editor], [data-wys-field], [data-email-editor]';
   const states = new Map();
   let sequence = 0, enginePromise, memberPromise, membersAt = 0, observer, translations = {};
@@ -347,8 +347,8 @@
       editor.__richUploading = true; editor.setProgressState(true); announce(t('Ajout de l’image…'));
       try {
         let image;
-        if(window.TriplanRichMedia?.publicScope?.(context(element()))){
-          const pending=window.TriplanRichMedia.pickUpload(context(element()),file);mediaFrame={remove:()=>pending.remove?.()};
+        if(window.CrmNextRichMedia?.publicScope?.(context(element()))){
+          const pending=window.CrmNextRichMedia.pickUpload(context(element()),file);mediaFrame={remove:()=>pending.remove?.()};
           image=(await pending)?.[0];if(!image)return;
         }else image=await request('triplan_rich_image', context(element()), file);
         if (editor.removed || !element().isConnected) return;
@@ -374,7 +374,7 @@
       const bookmark=editor.selection.getBookmark(2,true);
       try {
         mediaFrame?.remove();
-        mediaFrame=window.TriplanRichMedia.open({context:context(element()),anchor:element(),
+        mediaFrame=window.CrmNextRichMedia.open({context:context(element()),anchor:element(),
           onBusy:busy=>{editor.__richUploading=busy;},
           onClose:()=>{if(!editor.removed)editor.focus();},
           onSelect:image=>{
@@ -446,7 +446,7 @@
     });
   }
   function destroy() {observer?.disconnect(); for(const state of states.values()){state.editor?.remove();state.form?.removeEventListener('submit',state.submit,true);state.form?.removeEventListener('submit',state.guard,true);state.form?.removeEventListener('click',state.clickGuard,true);}states.clear();}
-  window.TriplanRichEditor = {destroy, init, getContent, setContent, registerPlugin, attach, settings, context, normalize, mentionMatch, isUploading:surface=>Boolean(states.get(surface)?.editor?.__richUploading)};
+  window.CrmNextRichEditor = {destroy, init, getContent, setContent, registerPlugin, attach, settings, context, normalize, mentionMatch, isUploading:surface=>Boolean(states.get(surface)?.editor?.__richUploading)};
   registerPlugin(); nativeAcf();
   function ready() {
     init(); nativeAcf();

@@ -34,21 +34,18 @@ function violations(sources = texts, isFile = bundleFile) {
     }
   }
   const problems = [];
-  // A module that names an earlier global the compatibility module provides lists that module in its uses (#1187).
-  const provider = manifest.legacyNames.module, earlier = new RegExp(manifest.legacyNames.pattern, 'g');
-  const quoted = new RegExp(`['"](${manifest.legacyNames.pattern})['"]`, 'g');
-  const provided = new Set((manifest.modules[provider]?.files || []).flatMap(rel => [...(sources.get(rel) || '').matchAll(quoted)].map(match => match[1])));
+  // The compatibility module is Triplan's (#1298): no other module lists it in its uses.
+  const provider = manifest.legacyNames.module;
+  for (const [name, item] of Object.entries(manifest.modules)) if (name !== provider && (item.uses || []).includes(provider)) problems.push(`core-manifest.json: module ${name} lists ${provider} in its uses`);
   for (const [rel, text] of sources) {
     const group = owner(rel);
     if (group === 'triplan') continue;
     const allowed = reachable(group);
-    if (group !== 'core' && group !== provider && !allowed.has(provider)) text.split('\n').forEach((line, index) => {
-      for (const word of [...new Set(line.match(earlier) || [])].sort()) if (provided.has(word)) problems.push(`${rel}:${index + 1}: ${group} file names the earlier global ${word}: list ${provider} in its uses`);
-    });
     text.split('\n').forEach((line, index) => {
       for (const word of new Set(line.match(/[A-Za-z_]\w{5,}/g) || [])) {
         const groups = defined.get(word);
-        if (groups && ![...groups].some(g => allowed.has(g))) problems.push(`${rel}:${index + 1}: ${group} file references ${word} (${[...groups].join('/')})`);
+        // The compatibility module lists the names of other modules' globals in its table without using them (#1298).
+        if (groups && ![...groups].some(g => allowed.has(g)) && group !== provider) problems.push(`${rel}:${index + 1}: ${group} file references ${word} (${[...groups].join('/')})`);
       }
       for (const [, name] of line.matchAll(FILE_REFERENCE)) {
         if (isFile(name) && !allowed.has(owner(name))) problems.push(`${rel}:${index + 1}: ${group} file loads ${name} (${owner(name)})`);
@@ -147,10 +144,12 @@ test('Triplan words in core files never increase (vocabulary ratchet)', () => {
   for (const [name, recorded] of Object.entries(manifest.vocabulary.counts)) expect({name, count: counts[name]}).toEqual({name, count: Math.min(counts[name], recorded)});
 });
 
-test('earlier global names in core files never increase (legacy-name ratchet, #1187)', () => {
-  // Every core script, listed or not: one that is not listed may name none.
+test('earlier global names in core and module files never increase (legacy-name ratchet, #1187, #1298)', () => {
+  // Every core script and every script of a module in the bundle, listed or not: one that is not listed may name none.
+  // The compatibility module itself is the exception.
   const pattern = new RegExp(manifest.legacyNames.pattern, 'g'), recorded = manifest.legacyNames.counts;
-  const scripts = [...owners].filter(([name, group]) => group === 'core' && name.endsWith('.js') && present(name)).map(([name]) => name);
+  const counted = group => group === 'core' || (presentModules.has(group) && group !== manifest.legacyNames.module);
+  const scripts = [...owners].filter(([name, group]) => counted(group) && name.endsWith('.js') && present(name)).map(([name]) => name);
   const counts = Object.fromEntries(scripts.map(name => [name, (fs.readFileSync(path.join(root, name), 'utf8').match(pattern) || []).length]));
   for (const name of scripts) expect({name, count: counts[name]}).toEqual({name, count: Math.min(counts[name], recorded[name] || 0)});
   expect(counts['workspace-host.js']).toBe(0);
@@ -168,15 +167,12 @@ test('core and module scripts never send more requests outside the transport (re
   for (const name of ['workspace-actions.js', 'workspace-preferences.js', 'collection-table.js', 'create-wizards.js']) expect(counts[name]).toBeUndefined();
 });
 
-test('a module that names an earlier global must use the compatibility module (#1187)', () => {
-  const [module, spec] = Object.entries(manifest.modules).find(([name, item]) => name !== manifest.legacyNames.module && item.files.some(rel => rel.endsWith('.js') && texts.has(rel)));
-  const rel = spec.files.find(name => name.endsWith('.js') && texts.has(name));
-  const sources = new Map(texts);
-  sources.set(rel, texts.get(rel) + '\nwindow.PrototypeControls.enhance(document.body);');
+test('no module but the compatibility module lists it in its uses (#1298)', () => {
+  const [module, spec] = Object.entries(manifest.modules).find(([name]) => name !== manifest.legacyNames.module);
   const uses = spec.uses;
-  spec.uses = (uses || []).filter(name => name !== manifest.legacyNames.module);
+  spec.uses = [...(uses || []), manifest.legacyNames.module];
   try {
-    expect(violations(sources)).toContainEqual(`${rel}:${sources.get(rel).split('\n').length}: ${module} file names the earlier global PrototypeControls: list ${manifest.legacyNames.module} in its uses`);
+    expect(violations(new Map(texts))).toContainEqual(`core-manifest.json: module ${module} lists ${manifest.legacyNames.module} in its uses`);
   } finally { spec.uses = uses; }
 });
 

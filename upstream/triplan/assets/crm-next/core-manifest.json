@@ -99,8 +99,7 @@
         "assets/tinymce/"
       ],
       "uses": [
-        "media",
-        "legacy-names"
+        "media"
       ]
     },
     "media": {
@@ -111,9 +110,7 @@
         "media-crop.css",
         "i18n/en/media.js"
       ],
-      "uses": [
-        "legacy-names"
-      ]
+      "uses": []
     },
     "comments": {
       "files": [
@@ -122,8 +119,7 @@
         "i18n/en/comments.js"
       ],
       "uses": [
-        "rich-editor",
-        "legacy-names"
+        "rich-editor"
       ]
     },
     "tasks": {
@@ -146,8 +142,7 @@
       ],
       "uses": [
         "comments",
-        "rich-editor",
-        "legacy-names"
+        "rich-editor"
       ]
     },
     "users": {
@@ -162,9 +157,7 @@
         "profile-avatar.js",
         "i18n/en/users.js"
       ],
-      "uses": [
-        "legacy-names"
-      ]
+      "uses": []
     },
     "menus": {
       "files": [
@@ -174,9 +167,7 @@
         "menu-editor.css",
         "i18n/en/menus.js"
       ],
-      "uses": [
-        "legacy-names"
-      ]
+      "uses": []
     },
     "personal-pages": {
       "files": [
@@ -186,8 +177,7 @@
         "i18n/en/personal-pages.js"
       ],
       "uses": [
-        "users",
-        "legacy-names"
+        "users"
       ]
     },
     "dashboards": {
@@ -197,16 +187,12 @@
         "dashboard-transport.js",
         "dashboards.css",
         "dashboard-charts.js",
-        "dashboard-layout.js",
-        "dashboard-motion.js",
         "vendor/dashboard-layout.js",
         "vendor/dashboard-motion.js",
         "vendor/chartjs.min.js",
         "i18n/en/dashboards.js"
       ],
-      "uses": [
-        "legacy-names"
-      ]
+      "uses": []
     },
     "calendar": {
       "files": [
@@ -216,9 +202,7 @@
         "calendar-page.css",
         "i18n/en/calendar.js"
       ],
-      "uses": [
-        "legacy-names"
-      ]
+      "uses": []
     },
     "contacts": {
       "files": [
@@ -231,9 +215,7 @@
         "contacts.css",
         "i18n/en/contacts.js"
       ],
-      "uses": [
-        "legacy-names"
-      ]
+      "uses": []
     },
     "holidays-morocco": {
       "files": [
@@ -308,7 +290,7 @@
     }
   },
   "legacyNames": {
-    "description": "Ratchet (#1187): earlier global names (Triplan*, Prototype*) still inside each core script. A count may only go down; remove the entry when it reaches 0. A core script not listed may name none, so an empty list refuses any earlier name in the core. Core files use the neutral CrmNext* names; the compatibility module named in `module` keeps the earlier names for Triplan's code and the modules that list it in their uses.",
+    "description": "Ratchet (#1187, modules since #1298): earlier global names (Triplan*, Prototype*) still inside each core script and each module script. A count may only go down; remove the entry when it reaches 0. A core or module script not listed may name none, so the core, with no entry left, refuses any earlier name. Core and module files use the neutral CrmNext* names; the compatibility module named in `module` keeps the earlier names for Triplan's code and the modules that list it in their uses.",
     "pattern": "\\b(?:Triplan|Prototype)[A-Z]\\w*",
     "module": "legacy-names",
     "counts": {}

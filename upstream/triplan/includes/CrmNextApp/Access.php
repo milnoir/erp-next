@@ -22,6 +22,8 @@ final class Access
         'configuration.website-content' => 'triplan_next_website_content triplan_save_website_content triplan_reset_website_content_page triplan_upload_b2b_logo triplan_upload_website_image',
         'configuration.seo' => 'triplan_next_seo triplan_llms_regenerate triplan_ai_policy_save triplan_ai_stats',
         'developer-settings.api-keys' => 'triplan_next_api_keys triplan_save_api_keys triplan_test_payzone_connection',
+        // « Docs » (#668): the list needs the page right; CrmNextDocs checks each guide's own docs.<slug> right.
+        'docs' => 'triplan_next_docs',
         'lead-management.cold' => 'triplan_cold_leads_export triplan_cold_lead_unsubscribe',
         'configuration.notification-settings' => 'triplan_next_push_settings triplan_get_onesignal_user triplan_set_user_subscriptions triplan_remove_device triplan_send_test_push',
         'organisation.editions' => 'triplan_editions_bulk triplan_provider_drivers get_edition_team_members get_content_creators triplan_edition_table triplan_edition_history triplan_edition_table_context get_future_editions get_editions_by_date_range create_edition create_recurring_editions update_edition move_edition_staff_assignment delete_edition change_edition_date change_available_places change_editions_bulk get_leads_for_edition get_edition_rooming save_edition_rooming',
@@ -36,7 +38,7 @@ final class Access
         'developer-settings.booking-simulator' => 'run_booking_workflow_simulation',
         'developer-settings.ga4-loader' => 'triplan_ga4_loader',
         'developer-settings.meta-campaign-loader' => 'triplan_meta_campaign_loader',
-        'developer-settings.cron-audit' => 'run_scheduled_action_now',
+        'developer-settings.cron-audit' => 'triplan_next_cron_audit run_scheduled_action_now',
         'developer-settings.design-system' => 'save_crm_design_tokens',
         'dry-recovery.client-duplicates' => 'data_recovery_client_duplicates',
         'dry-recovery.explicit-sources' => 'data_recovery_explicit_sources',
@@ -123,7 +125,8 @@ final class Access
 
     public static function pagePermission(string $page, array $query = []): string
     {
-        $page = ['fun-dashboard'=>'dashboard','fun-dashboard-v2'=>'dashboard','dashboard-marketing-costs'=>'dashboard-marketing','campaign-links'=>'dashboard-marketing','waitlist'=>'leads','wishlists'=>'leads','destination-edit'=>'destination','edition'=>'editions','pipelines'=>'lifecycle-workflows','crm-contacts'=>'contacts','lead'=>'leads'][$page] ?? $page;
+        // « Rôles » (#661) is the users page opened on its Rôles tab: the same configuration.users right, no key of its own.
+        $page = ['fun-dashboard'=>'dashboard','fun-dashboard-v2'=>'dashboard','dashboard-marketing-costs'=>'dashboard-marketing','campaign-links'=>'dashboard-marketing','waitlist'=>'leads','wishlists'=>'leads','destination-edit'=>'destination','edition'=>'editions','pipelines'=>'lifecycle-workflows','crm-contacts'=>'contacts','lead'=>'leads','roles'=>'users'][$page] ?? $page;
         if ($page === 'leads') {
             $type = (string) ($query['tab'] ?? 'groupTrip');
             $id = (int) ($query['lead_id'] ?? $query['id'] ?? 0);

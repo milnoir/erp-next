@@ -81,6 +81,14 @@ The [data recovery pages](CRM-NEXT-DATA-RECOVERY.md) (#635, #668) are scoped ful
 reason: « Sources explicites » works on source labels and merge batches, and « Migrations & corrections techniques »
 is a list of step-by-step tools (DRY, check, Recovery), not records. They compose the shared segments, empty state,
 toast and confirmation dialog; the tool list is a vertical tablist that becomes a horizontal strip under 900 px.
+The [« Historique des fiches » page](CRM-NEXT-OBJECT-HISTORY.md) (#668) is a scoped full-width exception too: its
+rows are versions of any record type, not records. It composes the `.al-*` page frame, the shared choice pickers,
+skeleton and toast, and the record panel's revision and restore classes (`.next-revision-*`, `.next-restore-*`). The
+version list and the comparison sit side by side from 760 px of page width and stack below.
+The [« Docs » page](CRM-NEXT-DOCS.md) (#668) is a scoped full-width reading page: a grid of guide cards (real links)
+and one guide in a single block, at most 960 px wide. The guide body is the classic partial's HTML, restyled by
+`docs.css` with CRM Next tokens (light and dark); its tables of four columns or more scroll inside a focusable
+region, never the page.
 The [B2C contacts adapter](CRM-NEXT-CONTACTS.md) is a server collection on the same
 foundation, with Leads-style status pills (computed client status) and a separate trash.
 The [activities adapter](CRM-NEXT-ACTIVITIES.md) (#643) puts the classic Activités catalogue on the
@@ -533,7 +541,8 @@ square-button rules. Keep circular mobile navigation actions circular.
 settings and refresh. Mark contextual buttons with `data-crm-table-create`;
 shared chrome preserves the handler and gives the button/group the final flex order.
 Destinations and Activities open the existing object wizard from this control.
-Users and Roles share the datatable and Evaluations-style page tabs. Users has no
+Users and Roles share the datatable and Evaluations-style page tabs (in CRM Next, `/CRM/roles`
+opens the same page on its Rôles tab, titled « Rôles », #661). Users has no
 Actions column: rows open the shared split record workspace, with a keyboard name
 button, identity details, role/status editing and credential actions. Its header
 uses role pipeline pills with counts, synchronized with the Roles column filter.
@@ -811,6 +820,20 @@ attention banner retained. Internal capacity outcomes still guard late payments.
   shown as sent, as text.
 - The steps are one bordered list: state, label and detail side by side from 760 px of page width, stacked below.
   While a simulation runs the button stays focusable (`aria-disabled`). Targets are 44 px and inputs 16 px on phones.
+
+### Tâches planifiées
+
+- CRM Next (#668, `cron-audit-page.js`, `cron-audit.css`, inside the loaders' `.al-*` frame): full width, eight
+  counters (amber or red tiles when failures, stale runs, failed or overdue actions are not zero), then one card per
+  table: the job registry, WP-Cron, Action Scheduler and the run history.
+- States are badges with an icon and words, never colour alone. A job's « Détails » is a disclosure row of
+  `workspace-facts` (150 ms chevron, none under reduced motion); « Protégé » and « Réservé aux administrateurs » show
+  their reason as text. Arguments and diagnostics are monospace text that wraps.
+- Below 900 px of page width (container width, so a 1024 px window) each table row becomes a card with a small label
+  above each value; the job, hook, test, arguments and diagnostic take the full row. Above it the hook column keeps at
+  least 160 px. Tables page by 50 rows. A running test keeps the other run buttons focusable but `aria-disabled`; its
+  outcome sits under the button. Targets are 44 px on phones; the header links and run buttons take the full width
+  below 640 px.
 
 ### Formulaires d’évaluation
 

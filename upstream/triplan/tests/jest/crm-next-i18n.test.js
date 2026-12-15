@@ -14,13 +14,13 @@ const DICTIONARY = /^\s*(?:\/\*[\s\S]*?\*\/\s*)?CrmNextI18n\.add\('([a-z]{2})',\
 
 function load(i18n, dictionaries = []) {
   delete window.CrmNextI18n;
-  window.TriplanNextConfig = i18n ? { i18n } : {};
+  window.CrmNextConfig = i18n ? { i18n } : {};
   window.eval(source);
   dictionaries.forEach(([locale, entries]) => window.CrmNextI18n.add(locale, entries));
   return window.CrmNextI18n;
 }
 
-afterAll(() => { delete window.TriplanNextConfig; load(null); });
+afterAll(() => { delete window.CrmNextConfig; load(null); });
 
 describe('t() and tn()', () => {
   test('French is the source text, unchanged, with named values inserted as given', () => {

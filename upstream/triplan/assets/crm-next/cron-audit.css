@@ -1,0 +1,101 @@
+/* « Tâches planifiées » (#668, cron-audit-page.js): the page frame, cards, counters and pager are the loaders' (.al-*,
+   analytics-loaders.css, loaded with this file). Here: the header links, the state badges (an icon and a word, never
+   colour alone), the counter tones and the four tables. On a wide page a table scrolls sideways inside its card; below
+   760 px of page width (container width) each row becomes a block of labelled values and the job details span it.
+   On phones the page runs under the floating dock (--dock-space, styles.css). */
+.ca-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:10px 16px; }
+.ca-head > div:first-child { flex:1 1 360px; min-width:0; }
+.ca-links { flex:none; }
+.ca-links a.button { text-decoration:none; }
+.ca-readonly { display:flex; align-items:center; gap:8px; width:fit-content; max-width:100%; margin-top:10px !important; padding:8px 12px; border-radius:var(--radius);
+  color:var(--text) !important; background:var(--warning-surface); box-shadow:inset 0 0 0 1px var(--warning-border); }
+.ca-page .ca-error { max-width:none; }
+.ca-error > i { color:var(--warning); font-size:20px; }
+
+.ca-badge { width:fit-content; font-weight:600; }
+.ca-badge.is-success { color:var(--success); background:color-mix(in srgb, var(--success) 12%, transparent); }
+.ca-badge.is-warning { color:var(--warning); background:var(--warning-surface); }
+.ca-badge.is-danger { color:var(--danger); background:var(--danger-surface); }
+.ca-badge.is-muted { color:var(--muted); background:var(--field); }
+
+.ca-metrics dt { display:flex; align-items:center; gap:6px; }
+.ca-metrics > .is-success dd { color:var(--success); }
+.ca-metrics > .is-info dd { color:var(--accent-ink); }
+.ca-metrics > .is-warning { background:var(--warning-surface); }
+.ca-metrics > .is-warning :is(dd, dt i) { color:var(--warning); }
+.ca-metrics > .is-danger { background:var(--danger-surface); }
+.ca-metrics > .is-danger :is(dd, dt i) { color:var(--danger); }
+
+.ca-card-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:6px 12px; }
+.ca-card-head .al-card-head { flex:1 1 320px; min-width:0; }
+.ca-count { flex:none; padding:3px 9px; border-radius:999px; background:var(--field); color:var(--muted); font-size:var(--type-meta); font-weight:600; font-variant-numeric:tabular-nums; }
+
+.ca-table-wrap { overflow-x:auto; scrollbar-width:thin; }
+.ca-table { width:100%; border-collapse:collapse; font-size:13px; }
+.ca-table :is(th, td) { padding:9px 10px; border-bottom:1px solid var(--border); color:var(--text); text-align:left; vertical-align:top; }
+.ca-table thead th { color:var(--muted); font-size:var(--type-meta); font-weight:600; white-space:nowrap; vertical-align:bottom; }
+.ca-table tbody th { min-width:160px; font-weight:400; }
+.ca-table tbody tr:last-child > * { border-bottom:0; }
+.ca-table tr[hidden] { display:none; }
+.ca-table small { display:block; margin-top:3px; color:var(--muted); font-size:var(--type-meta); line-height:1.4; }
+.ca-table code { display:block; width:fit-content; max-width:100%; margin-top:3px; padding:1px 5px; border-radius:4px; background:var(--field); color:var(--text);
+  font-size:11.5px; overflow-wrap:anywhere; }
+.ca-table .is-number { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ca-job { min-width:180px; }
+.ca-jobs .ca-badge { white-space:normal; }
+.ca-job strong { display:block; font-weight:600; }
+.ca-jobs .ca-test { min-width:140px; max-width:220px; }
+.ca-diag { min-width:220px; max-width:48ch; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:11.5px; overflow-wrap:anywhere; }
+.ca-empty { padding:18px 10px !important; color:var(--muted) !important; text-align:center !important; }
+.ca-muted { color:var(--muted); font-size:var(--type-meta); }
+.ca-protected { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:var(--type-meta); font-weight:600; }
+
+/* « Détails »: a disclosure under the job's name; the facts use the shared read-only grid. */
+.ca-toggle { display:inline-flex; align-items:center; gap:6px; min-height:32px; margin-top:6px; padding:0 8px 0 6px; border:0; border-radius:var(--control-radius);
+  background:none; color:var(--accent-ink); font:inherit; font-size:var(--type-meta); font-weight:600; cursor:pointer; }
+.ca-toggle:hover { background:var(--accent-soft); }
+.ca-toggle i { transition:transform 150ms var(--ease); }
+.ca-toggle[aria-expanded="true"] i { transform:rotate(180deg); }
+.ca-detail > td { padding:12px 14px 14px; background:color-mix(in srgb, var(--field) 55%, transparent); }
+.ca-facts .ca-wide { grid-column:1 / -1; }
+.ca-facts dd { font-weight:400; }
+.ca-params { margin:0; padding-left:18px; }
+.ca-params li + li { margin-top:4px; }
+.ca-facts code { display:inline-block; margin:0; }
+.ca-codes { display:flex; flex-wrap:wrap; gap:4px; }
+
+.ca-run-wrap { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:130px; }
+.ca-page .ca-run[aria-disabled="true"] { opacity:.65; cursor:not-allowed; }
+.ca-page .ca-run[aria-busy="true"] { cursor:progress; }
+.ca-outcome { max-width:240px; white-space:normal; }
+.ca-table .ca-outcome.is-queued { color:var(--success); }
+.ca-table .ca-outcome.is-uncertain { color:var(--warning); }
+.ca-table .ca-outcome.is-failed { color:var(--danger); }
+
+.ca-range { margin:0 auto 0 0; color:var(--muted); font-size:var(--type-meta); font-variant-numeric:tabular-nums; }
+
+/* Six or seven columns need about 900 px: below that each row becomes a card, so hook names never squeeze. */
+@container loaders (max-width:899px) {
+  .ca-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+  .ca-table, .ca-table tbody { display:block; }
+  .ca-table tr { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap:10px 14px; padding:12px 0; border-bottom:1px solid var(--border); }
+  .ca-table tbody tr:last-child { border-bottom:0; }
+  .ca-table tr[hidden] { display:none; }
+  .ca-table tr:has(+ .ca-detail:not([hidden])) { padding-bottom:8px; border-bottom:0; }
+  .ca-table :is(th, td) { min-width:0 !important; max-width:none !important; padding:0; border:0; }
+  .ca-table td[data-label]::before { content:attr(data-label); display:block; margin-bottom:3px; color:var(--muted); font-family:var(--crm-font-family, Inter, Arial, sans-serif); font-size:11px; font-weight:600; }
+  .ca-table tbody th, .ca-table .ca-diag, .ca-table .ca-test, .ca-table .ca-empty, .ca-detail > td { grid-column:1 / -1; }
+  .ca-table .is-number { text-align:left; }
+  .ca-detail > td { padding:12px !important; border-radius:var(--radius); }
+  .ca-run-wrap { min-width:0; }
+  .ca-outcome { max-width:none; }
+  .ca-pager .ca-range { flex:1 1 100%; }
+}
+@container loaders (max-width:639px) {
+  .ca-links { flex:1 1 100%; }
+  .ca-run-wrap .button { width:100%; justify-content:center; }
+}
+@media (max-width:760px) {
+  .ca-toggle, .ca-run, .ca-links .button, .ca-pager .button, .ca-error .button { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) { .ca-toggle i { transition:none; } }

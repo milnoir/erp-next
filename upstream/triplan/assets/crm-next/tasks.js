@@ -53,12 +53,12 @@
   const decode=value=>Array.isArray(value)?value.map(decode):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([name,item])=>[name,name==='label'&&'key' in value?plain(item):decode(item)])):value;
   // Date answers of the type form (vendor/task-fields.js) use the shared CRM Next calendar instead of the classic CDN picker.
   // Required dates are checked by the form's own validate(), which names the missing answer.
-  window.TriplanNextDatePicker ||= {mount(state,node,field){
+  window.CrmNextTaskDatePicker ||= {mount(state,node,field){
     const label=document.createElement('label'),input=document.createElement('input');label.className='task-create-label';label.textContent=field.label+(field.required?' *':'');
     input.type='date';input.id='task-date-'+field.name;input.name=field.name;input.value=state.values[field.name]||'';label.htmlFor=input.id;
     input.addEventListener('change',()=>{state.values[field.name]=input.value;field.change?.();});node.append(label,input);
     if(!field.required){const clear=document.createElement('button');clear.type='button';clear.className='btn btn-link task-schema-clear';clear.textContent=t('Effacer');clear.addEventListener('click',()=>{input.value='';input.dispatchEvent(new Event('change',{bubbles:true}));});node.append(clear);}
-    window.PrototypeControls?.enhance(node);
+    window.CrmNextControls?.enhance(node);
   }};
   function available(record){
     const workflow=capacity(record),{progress={resolved:0,total:0},permissions={}}=record;
@@ -80,7 +80,7 @@
     let record=initial,config=options.config||{},busy=false,disposed=false,pending=null,draft={status:'',reason:''},comments=null,history={rows:[],before:0,more:false,loaded:false,loading:false,error:''};
     // act: the one capacity form open (log calls, unavailable, add an edition); providerNames: names of the providers called.
     const edits=new Map(),providerNames=new Map();let act=null;
-    const data=options.data||window.TriplanNextTasks,events=new AbortController(),q=selector=>host.querySelector(selector),block=key=>q('[data-task-block="'+key+'"]');
+    const data=options.data||window.CrmNextTaskData,events=new AbortController(),q=selector=>host.querySelector(selector),block=key=>q('[data-task-block="'+key+'"]');
     const notify=message=>options.notify?.(message),emit=()=>options.onChange?.();
     const members=()=>{const map=new Map((config.members||[]).map(person=>[Number(person.id),person.name]));for(const person of record.assignees||[])if(!map.has(person.id))map.set(person.id,person.name);return map;};
     const person=id=>id?members().get(Number(id))||t('Membre #{id}',{id}):'';
@@ -176,7 +176,7 @@
       const button=!history.loaded?'<button type="button" class="button soft" data-task-history>'+t('Charger l’historique')+'</button>':history.more?'<button type="button" class="button soft" data-task-history>'+t('Voir les événements précédents')+'</button>':'';
       return (rows?'<ol class="task-history">'+rows+'</ol>':history.loaded?'<p class="task-muted">'+t('Aucun événement.')+'</p>':'')+(history.error?'<p class="task-error" role="alert">'+esc(history.error)+'</p>':'')+button;
     }
-    function paint(key,html){const surface=block(key);if(!surface)return;const body=surface.querySelector('[data-task-body]');window.PrototypeControls?.release(body);body.innerHTML=html;window.PrototypeControls?.enhance(body);}
+    function paint(key,html){const surface=block(key);if(!surface)return;const body=surface.querySelector('[data-task-body]');window.CrmNextControls?.release(body);body.innerHTML=html;window.CrmNextControls?.enhance(body);}
     function header(){q('#record-name').textContent=record.name;q('[data-task-kicker]').innerHTML=kicker();
       q('[data-task-summary]').innerHTML=badge(record.status,config.statuses?.[record.status]||record.status)+'<span class="task-due'+(record.overdue?' is-overdue':'')+'">'+esc(local(record.due_at))+(record.overdue?' · '+t('En retard'):'')+'</span>';}
     // A section being edited keeps its draft; a fresh record that changed what it saves puts it in conflict.
@@ -213,7 +213,7 @@
         surface.querySelector('[data-task-cancel]')?.toggleAttribute('disabled',busy);
         if(!form)continue;form.setAttribute('aria-busy',String(busy));
         form.querySelectorAll('input,select,textarea,button:not([data-task-refresh])').forEach(hold(inert));
-        form.querySelectorAll('[data-wys-editor]').forEach(node=>{node.contentEditable=String(!inert);});window.PrototypeControls?.enhance(form);
+        form.querySelectorAll('[data-wys-editor]').forEach(node=>{node.contentEditable=String(!inert);});window.CrmNextControls?.enhance(form);
       }
     }
     const hold=inert=>node=>{if(inert){if(!node.disabled){node.disabled=true;node.dataset.taskLocked='';}}else if('taskLocked' in node.dataset){node.disabled=false;delete node.dataset.taskLocked;}};
@@ -266,9 +266,9 @@
     }
     // Type answers and linked objects use the classic form renderer (vendor/task-fields.js) with the same lookups.
     function mountFields(key,state){
-      if(!window.TriplanTaskFields){state.broken=true;error(key,t('Formulaire indisponible. Rechargez la page.'));return;}
+      if(!window.CrmNextTaskFields){state.broken=true;error(key,t('Formulaire indisponible. Rechargez la page.'));return;}
       const definition=key==='specs'?record.type_definition:{fields:[],allow_objects:true,object_types:record.development?[record.development.context==='crm'?'crm_page':'website_page']:relationChoices};
-      state.control=window.TriplanTaskFields.mount(block(key).querySelector('[data-task-fields]'),{definition,values:state.values,relations:state.relations,relationTypes:config.relation_types||{},
+      state.control=window.CrmNextTaskFields.mount(block(key).querySelector('[data-task-fields]'),{definition,values:state.values,relations:state.relations,relationTypes:config.relation_types||{},
         lockedCapacity:key==='specs'?record.items:null,dialog:host,onChange:emit,lookup:(type,search,page,signal)=>data.lookup(type,search,page,signal)});
     }
     function actions(key){
@@ -282,9 +282,9 @@
       const state={source:signature(key),conflict:false,broken:false,due:localParts(record.due_at),control:null,values:key==='specs'?decode(record.custom_values||{}):{},
         relations:key==='specs'?(record.extra_relations||[]).map(link):key==='relations'?record.relations.map(link):[]};
       edits.set(key,state);const surface=block(key),body=surface.querySelector('[data-task-body]');
-      window.PrototypeControls?.release(body);body.innerHTML=editMarkup(key,state);actions(key);
+      window.CrmNextControls?.release(body);body.innerHTML=editMarkup(key,state);actions(key);
       if(key==='specs'||key==='relations')mountFields(key,state);
-      window.PrototypeControls?.enhance(body);if(key==='description')window.TriplanRichEditor?.init(body);lock();
+      window.CrmNextControls?.enhance(body);if(key==='description')window.CrmNextRichEditor?.init(body);lock();
       body.querySelector('input:not([type="hidden"]):not(.date-native):not(:disabled),[data-wys-editor],button.dropdown-toggle:not(:disabled)')?.focus({preventScroll:true});emit();
     }
     function close(key){
@@ -316,7 +316,7 @@
       Promise.all(ids.map(id=>Promise.resolve().then(()=>data.lookup('prestataire',String(id))).then(result=>{const row=result.items.find(item=>Number(item.id)===id);if(row)providerNames.set(id,plain(row.label));}).catch(()=>{})))
         .then(()=>{if(!disposed)ids.forEach(id=>{const name=providerNames.get(id);if(name)block('capacity')?.querySelectorAll('.task-calls [data-task-record-id="'+id+'"]').forEach(node=>{node.firstChild.nodeValue=name;});});});
     }
-    const picker=(node,settings)=>{const control=window.TriplanReservationDropdown?.create(node,{floating:true,...settings});if(control)act.controls.push(control);return control;};
+    const picker=(node,settings)=>{const control=window.CrmNextReservationDropdown?.create(node,{floating:true,...settings});if(control)act.controls.push(control);return control;};
     function callRow(value={}){
       const list=block('capacity').querySelector('[data-task-calls]');if(!list||list.children.length>=20)return;
       const row=document.createElement('fieldset'),provider=Number(value.provider_id)||0;row.className='task-call-row';row.dataset.taskCall='';if(provider)row.dataset.providerId=String(provider);
@@ -337,7 +337,7 @@
       if(kind==='add'?!addsEditions(record):!(item&&handles(record)&&openItem(item)))return;
       act={kind,edition_id:id,source:actSignature(kind,id),conflict:false,context:null,edition:null,controls:[],request:null};
       paint('capacity',items());const form=block('capacity').querySelector('[data-task-act]');
-      if(!window.TriplanReservationDropdown&&kind!=='close'){act.conflict=true;actError(t('Formulaire indisponible. Rechargez la page.'));}
+      if(!window.CrmNextReservationDropdown&&kind!=='close'){act.conflict=true;actError(t('Formulaire indisponible. Rechargez la page.'));}
       else if(kind==='confirm'){const calls=(item.confirmations||[]).filter(call=>!call.restricted);(calls.length?calls:[{}]).forEach(callRow);void loadContext();}
       else if(kind==='add')picker(form.querySelector('[data-task-pick-edition]'),{label:t('Édition à venir'),placeholder:t('Choisir une édition'),
         load:async(search,page,signal)=>{const result=await data.lookup('upcoming_edition',search,page,signal);return {...result,items:result.items.map(row=>({...row,disabled:record.items.some(saved=>String(saved.edition_id)===String(row.id))}))};},
@@ -436,7 +436,7 @@
         if(!assignees.includes(owner))throw Error(t('Le responsable doit faire partie des assignés.'));
         Object.assign(next,{title:value('title').trim(),priority:value('priority'),deadline,owner_id:owner,assignee_ids:assignees,watcher_ids:many('watcher_ids'),reviewer_id:capacity(record)?0:Number(value('reviewer_id')||0)});
       }
-      if(key==='description'){const surface=form.querySelector('[data-wys-editor]');next.instructions=window.TriplanRichEditor?.getContent(surface)??form.elements.namedItem('instructions').value;}
+      if(key==='description'){const surface=form.querySelector('[data-wys-editor]');next.instructions=window.CrmNextRichEditor?.getContent(surface)??form.elements.namedItem('instructions').value;}
       if(key==='specs'||key==='relations'){
         const message=state.control.validate();if(message)throw Error(message);
         const links=state.relations.filter(row=>row.key).map(row=>({type:row.type,key:String(row.key),label:row.label||''}));
@@ -450,7 +450,7 @@
       if(!pending){
         const form=block(key).querySelector('[data-task-form]'),surface=form.querySelector('[data-wys-editor]');
         if(state.conflict||state.broken||!canEdit(key)||!form.reportValidity())return;
-        if(surface&&window.TriplanRichEditor?.isUploading?.(surface)){error(key,t('Attendez la fin de l’envoi de l’image.'));return;}
+        if(surface&&window.CrmNextRichEditor?.isUploading?.(surface)){error(key,t('Attendez la fin de l’envoi de l’image.'));return;}
         try{pending={operation:'save',block:key,payload:capture(key,state),key:crypto.randomUUID()};}catch(problem){error(key,problem.message);return;}
       }
       error(key);busy=true;lock();emit();
@@ -494,8 +494,8 @@
       finally{history.loading=false;if(!disposed){paint('history',historyView());lock();}}
     }
     function attachComments(){
-      const element=block('comments');if(!element||comments||!window.TriplanNextComments)return;
-      try{comments=window.TriplanNextComments.mount(element,{id:record.id,kind:'task'},{kind:'task',notify,confirm:options.confirm,onChange:emit});}
+      const element=block('comments');if(!element||comments||!window.CrmNextComments)return;
+      try{comments=window.CrmNextComments.mount(element,{id:record.id,kind:'task'},{kind:'task',notify,confirm:options.confirm,onChange:emit});}
       catch(error){element.textContent=error.message;}
     }
     host.addEventListener('input',event=>{const form=event.target.closest('[data-task-transition]');if(!form||pending)return;draft={status:form.elements.status.value,reason:form.elements.reason.value};emit();},{signal:events.signal});
@@ -521,14 +521,14 @@
       if(target.hasAttribute('data-task-call-add')){callRow();lock();block('capacity').querySelector('[data-task-call]:last-of-type .dropdown-toggle')?.focus();}
       if(target.hasAttribute('data-task-call-remove')){const row=target.closest('[data-task-call]'),list=row.parentElement;row.remove();renumber();lock();list.querySelector('[data-task-call]:last-of-type .dropdown-toggle')?.focus();emit();}
       if(target.hasAttribute('data-task-history'))void loadHistory();
-      if(target.hasAttribute('data-task-copy'))window.PrototypeCopy?.write(target,String(record.id)).catch(()=>notify(t('Copie impossible.')));
+      if(target.hasAttribute('data-task-copy'))window.CrmNextCopy?.write(target,String(record.id)).catch(()=>notify(t('Copie impossible.')));
       if(target.hasAttribute('data-task-record')){event.preventDefault();Promise.resolve(options.openRecord?.(target.dataset.taskRecord,Number(target.dataset.taskRecordId))).catch(error=>notify(error.message));}
     },{signal:events.signal});
     sync(record);attachComments();
     async function heartbeat(){if(busy||pending||disposed||edits.size||act||draft.reason.trim()||host.contains(document.activeElement)&&document.activeElement.matches('select,textarea,input'))return;await refresh({quiet:true});}
     return {sync,refresh,heartbeat,hasDraft:()=>Boolean(pending||edits.size||act||draft.reason.trim()||comments?.hasDraft()),busy:()=>busy||Boolean(comments?.busy()),
-      resume:()=>{if(edits.has('description'))window.TriplanRichEditor?.init(block('description'));lock();comments?.resume?.();},
-      destroy(){if(busy||comments?.busy())return false;disposed=true;events.abort();edits.forEach(state=>state.control?.destroy?.());act?.request?.abort();act?.controls.forEach(control=>control.destroy?.());comments?.destroy();window.PrototypeControls?.release(host);return true;}};
+      resume:()=>{if(edits.has('description'))window.CrmNextRichEditor?.init(block('description'));lock();comments?.resume?.();},
+      destroy(){if(busy||comments?.busy())return false;disposed=true;events.abort();edits.forEach(state=>state.control?.destroy?.());act?.request?.abort();act?.controls.forEach(control=>control.destroy?.());comments?.destroy();window.CrmNextControls?.release(host);return true;}};
   }
-  window.PrototypeTasks={render,mount,tones,available,reasonRequired,titles};
+  window.CrmNextTasks={render,mount,tones,available,reasonRequired,titles};
 })();

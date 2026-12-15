@@ -63,7 +63,7 @@ describe('users module directory route',()=>{
     window.eval(read('host.js'));
     W={region:jest.fn(),style:jest.fn(),script:jest.fn(async()=>{}),open:jest.fn(async()=>{}),chrome:jest.fn(),notify:jest.fn(),modal:jest.fn(),confirm:jest.fn(),clearLoading:jest.fn(),empty:()=>'',extend:jest.fn(),modules:new Map(),records:new Map()};
     window.CrmNextWorkspace=W;window.TriplanNextEditor={};window.PrototypeLayout={prepare:jest.fn()};
-    page={mount:jest.fn(),activate:jest.fn(async()=>true)};window.PrototypeUsersPage=page;
+    page={mount:jest.fn(),activate:jest.fn(async()=>true)};window.CrmNextUsersPage=page;
     window.TriplanNextUsers={context:jest.fn(async()=>({users:[]})),get:jest.fn()};
     source={context:jest.fn(async()=>list([])),get:jest.fn(async()=>({id:81004}))};
     spec={page:'accompagnateurs',list:'accompagnateurs',skip:'Aller aux accompagnateurs',create:'Ajouter un accompagnateur',data:jest.fn(async()=>source)};
@@ -71,7 +71,7 @@ describe('users module directory route',()=>{
     window.eval(read('user-host.js'));
     return window.CrmNextHost;
   }
-  afterEach(()=>{window.CrmNextHooks.provide('usersDirectory',undefined);for(const name of ['CrmNextHost','CrmNextWorkspace','TriplanNextEditor','PrototypeLayout','PrototypeUsersPage','TriplanNextUsers','TriplanNextConfig'])delete window[name];});
+  afterEach(()=>{window.CrmNextHooks.provide('usersDirectory',undefined);for(const name of ['CrmNextHost','CrmNextWorkspace','TriplanNextEditor','PrototypeLayout','CrmNextUsersPage','TriplanNextUsers','TriplanNextConfig'])delete window[name];});
 
   test('the directory route mounts the users page on the application source, users only',async()=>{
     const host=boot({page:'accompagnateurs',query:{user_id:'81004',role_id:'administrator'}});

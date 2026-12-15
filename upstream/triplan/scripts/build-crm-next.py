@@ -119,6 +119,8 @@ OWNED.update({'seo-page.js', 'seo.css'})
 OWNED.update({'ga4-loader-page.js', 'meta-loader-page.js', 'analytics-loaders.css'})
 # « Simulateur de tracking » (#667): the classic tracking map and simulation, loaded on its own page only.
 OWNED.update({'tracking-simulator-page.js', 'tracking-simulator.css'})
+# « Tâches planifiées » (#668): the classic scheduled-jobs audit, loaded on its own page only.
+OWNED.update({'cron-audit-page.js', 'cron-audit.css'})
 # « Formulaires d’évaluation » (#650): the classic evaluation forms configuration, loaded on its own page only.
 OWNED.update({'evaluation-forms-page.js', 'evaluation-forms.css'})
 # « Cycles de vie et workflows » (#664): the classic lifecycle and workflow manager, loaded on its own page only.
@@ -127,6 +129,8 @@ OWNED.update({'lifecycles-page.js', 'lifecycles.css'})
 OWNED.update({'push-settings-page.js', 'push-settings.css'})
 # « Clés API & intégrations » (#666): the classic API keys page, loaded on its own page only.
 OWNED.update({'api-keys-page.js', 'api-keys.css'})
+# « Docs » (#668): the classic guides list and guides, loaded on their own page only.
+OWNED.update({'docs-page.js', 'docs.css'})
 # « Sources explicites » (#635) and « Migrations & corrections techniques » (#668): the classic DRY / Recovery pages, loaded
 # on their own pages only, with client-duplicates.css (#638) for the shared DRY page primitives.
 OWNED.update({'explicit-sources-page.js', 'data-recovery-page.js', 'data-recovery-evaluations.js', 'data-recovery.css'})
@@ -134,6 +138,8 @@ OWNED.update({'explicit-sources-page.js', 'data-recovery-page.js', 'data-recover
 OWNED.update({'triplan-options-page.js', 'triplan-options.css'})
 # « Finance » (#662): the classic payment methods and targets editor, loaded on its own page only.
 OWNED.update({'finance-page.js', 'finance.css'})
+# « Historique des fiches » (#668): the classic record history, loaded on its own page only.
+OWNED.update({'object-history-page.js', 'object-history.css'})
 # « Marketing › Réglages » (#959), loaded on its own page only.
 OWNED.update({'marketing-settings.js', 'marketing-settings.css'})
 # « Marketing › Audiences » (#963), loaded on its own page only.
@@ -402,15 +408,15 @@ def text(source, name):
         result = result.replace('../../vendor/table-export/', 'table-export/')
         result = re.sub(r"('table-export/[^']+\.js')", r'\1 + self.location.search', result)
     if name == 'rich-editor.js':
-        result = result.replace("ajaxUrl:'/prototype/rich',nonce:'local-fixtures'", "ajaxUrl:window.TriplanNextConfig?.ajaxUrl,nonce:window.TriplanNextConfig?.richNonce||''")
+        result = result.replace("ajaxUrl:'/prototype/rich',nonce:'local-fixtures'", "ajaxUrl:window.CrmNextConfig?.ajaxUrl,nonce:window.CrmNextConfig?.richNonce||''")
         result = result.replace("script.src = config().tinyBase + '/tinymce.min.js'", "script.src = config().tinyScript || config().tinyBase + '/tinymce.min.js'")
         result = result.replace("return {plugins:'lists", "return {cache_suffix:config().cacheSuffix || '', plugins:'lists")
     if name == 'dashboard-charts.js':
-        result = result.replace("script.src='vendor/chartjs.min.js'", "script.src=window.TriplanNextAssets?.url('vendor/chartjs.min.js')||'vendor/chartjs.min.js'")
+        result = result.replace("script.src='vendor/chartjs.min.js'", "script.src=window.CrmNextAssets?.url('vendor/chartjs.min.js')||'vendor/chartjs.min.js'")
     if name == 'task-fields.js':
         # CRM Next dropdown styling and calendar (tasks.js), not the classic CDN date picker.
         result = result.replace("el('div','task-create-choice')", "el('div','task-create-choice choice-control')")
-        result = result.replace('window.TriplanCreationDatePicker.mount(', 'window.TriplanNextDatePicker.mount(')
+        result = result.replace('window.TriplanCreationDatePicker.mount(', 'window.CrmNextTaskDatePicker.mount(')
     if name == 'dashboard-motion.js':
         result = result.replace("decimals=match[1].includes(',')?1:0", "decimals=match[1].split(',')[1]?.length||0")
         result = result.replace('{maximumFractionDigits:decimals}', '{minimumFractionDigits:decimals,maximumFractionDigits:decimals}')
@@ -451,7 +457,9 @@ def build():
     for source in SOURCE.glob('*'):
         if not source.is_file() or source.suffix not in {'.js', '.css'}:
             continue
-        if source.name.startswith('verify') or source.name == 'dashboard-data.js':
+        # The workshop's dashboard aliases (dashboard-layout.js, dashboard-motion.js) stay in the workshop: CRM Next's
+        # dashboards read the shared objects by their neutral names (#1298).
+        if source.name.startswith('verify') or source.name in {'dashboard-data.js', 'dashboard-layout.js', 'dashboard-motion.js'}:
             continue
         destination = TARGET / source.name
         if source.name == 'edition-data.js' or (source.name in OWNED and destination.exists()):
@@ -519,6 +527,8 @@ def core_isolation(manifest):
         for match in GLOBAL_DEFINITION.finditer(text):
             defined.setdefault(match.group(1) or match.group(2), set()).add(owner(rel))
     foreign = {name: groups for name, groups in defined.items() if len(name) > 5 and name not in manifest.get('ignoredGlobals', [])}
+    # The compatibility module lists the names of other modules' globals in its table without using them (#1298).
+    compatibility = (manifest.get('legacyNames') or {}).get('module')
     for rel, text in texts.items():
         group = owner(rel)
         if group == 'triplan':
@@ -527,26 +537,20 @@ def core_isolation(manifest):
         for number, line in enumerate(text.splitlines(), 1):
             for word in set(re.findall(r'[A-Za-z_]\w{5,}', line)):
                 groups = foreign.get(word)
-                if groups and not groups & reachable:
+                if groups and not groups & reachable and group != compatibility:
                     problems.append(f'{rel}:{number}: {group} file references {word}, defined by {"/".join(sorted(groups))} code')
             for name in FILE_REFERENCE.findall(line):
                 target = name if (TARGET / name).is_file() else None
                 if target and owner(target) not in reachable:
                     problems.append(f'{rel}:{number}: {group} file loads {name} ({owner(target)})')
-    legacy = manifest.get('legacyNames') or {}
-    provider = legacy.get('module')
-    if provider in manifest['modules']:
-        # A module that names an earlier global the compatibility module provides lists that module in its uses (#1187).
-        quoted = re.compile(r'[\'"](' + legacy['pattern'] + r')[\'"]')
-        provided = {name for rel in manifest['modules'][provider]['files'] if rel in texts for name in quoted.findall(texts[rel])}
-        earlier = re.compile(legacy['pattern'])
-        for rel, text in texts.items():
-            group = owner(rel)
-            if group in ('core', 'triplan', provider) or provider in allowed[group]:
-                continue
-            for number, line in enumerate(text.splitlines(), 1):
-                for word in sorted(set(earlier.findall(line)) & provided):
-                    problems.append(f'{rel}:{number}: {group} file names the earlier global {word}: list {provider} in its uses')
+    provider = (manifest.get('legacyNames') or {}).get('module')
+    # The compatibility module is Triplan's (#1298): no other module lists it in its uses, and the legacy-name ratchet
+    # below keeps every module script free of earlier names, so an application built from the generic modules never
+    # copies it.
+    for group, spec in sorted(manifest['modules'].items()):
+        if provider and group != provider and provider in spec.get('uses', []):
+            problems.append(f'core-manifest.json: module {group} lists {provider} in its uses; the compatibility module is '
+                            f'Triplan\'s. Use the CrmNext* names (docs/crm-next-core.md, « Neutral names »).')
     vocabulary = manifest.get('vocabulary')
     if vocabulary:
         pattern = re.compile(vocabulary['pattern'], re.I)
@@ -558,16 +562,17 @@ def core_isolation(manifest):
                 print(f'Core vocabulary ratchet: {name} now has {count} Triplan words; lower its count in core-manifest.json to {count}.')
     legacy = manifest.get('legacyNames')
     if legacy:
-        # Every core script, listed or not: one that is not listed may name no earlier global (#1187).
+        # Every core script and every script of a module in the bundle, listed or not: one that is not listed may name
+        # no earlier global (#1187, modules since #1298). The compatibility module itself is the exception.
         pattern = re.compile(legacy['pattern'])
         for name, group in sorted(owners.items()):
-            if group != 'core' or not name.endswith('.js') or not (TARGET / name).exists():
+            if not (group == 'core' or group in present) or group == legacy.get('module') or not name.endswith('.js') or not (TARGET / name).exists():
                 continue
             count, recorded = len(pattern.findall((TARGET / name).read_text(encoding='utf-8', errors='replace'))), legacy['counts'].get(name, 0)
             if count > recorded:
                 problems.append(f'{name}: {count} earlier global names (Triplan*, Prototype*), the ratchet allows {recorded}. Use the CrmNext* name (docs/crm-next-core.md, « Neutral names »).')
             elif count < recorded:
-                print(f'Core legacy-name ratchet: {name} now has {count} earlier global names; lower its count in core-manifest.json to {count}.')
+                print(f'Legacy-name ratchet: {name} now has {count} earlier global names; lower its count in core-manifest.json to {count}.')
     own = manifest.get('ownRequests')
     if own:
         # Every core and module script, listed or not: one that is not listed may send no request itself (#1187).

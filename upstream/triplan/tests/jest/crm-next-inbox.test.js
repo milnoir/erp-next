@@ -161,6 +161,63 @@ test('the status changes from the conversation and a refused change goes back',a
   expect(notice).toHaveBeenLastCalledWith('Statut inconnu.');
 });
 
+test('« Associer » ties an unknown number to a contact and one of its leads; a refused choice says why (#977)',async()=>{
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>{
+    if(operation==='contacts')return {items:fields.search.length<2?[]:[{id:52,label:'Karim Tazi',detail:'+212 6 00 00 00 02'},{id:53,label:'Nora Tazi',detail:''}],more:false};
+    if(operation==='leads')return {items:Number(fields.contact_id)===52?[{id:72,label:'Ourika · Karim',detail:'Nouveau · pour le 15/01/2027 · n° 72'}]:[],more:false};
+    if(operation==='link'){
+      if(fields.contact_id==='53')throw Error('Choisissez un contact.');
+      const row=list.find(item=>item.id===Number(fields.id));
+      Object.assign(row,{name:'Karim Tazi',contact:{id:52,name:'Karim Tazi',url:'/CRM/crm-contacts?contact_id=52'},lead:fields.lead_id==='0'?null:{id:72,label:'Ourika · Karim',url:'/CRM/leads?lead_id=72'}});
+      return {conversation:{...row}};
+    }
+    return base(operation,signal,fields);
+  });
+  await mount();
+  await click('[data-inbox-open="2"]');
+  expect(texts('.inbox-links > *')).toEqual(['Contact non identifié','Associer']);
+  await click('[data-inbox-associate]');
+  const dialog=document.querySelector('dialog.inbox-link-dialog');
+  // The number is searched at once; no contact chosen yet, so nothing to save and no lead to pick.
+  expect(dialog.querySelector('[data-link-search]').value).toBe('+212 6 00 00 00 02');
+  expect(calls('contacts')[0][2]).toEqual({search:'+212 6 00 00 00 02'});
+  expect([...dialog.querySelectorAll('[data-link-contacts] .inbox-link-label')].map(text)).toEqual(['Karim Tazi','Nora Tazi']);
+  expect([dialog.querySelector('[data-link-save]').disabled,dialog.querySelector('[data-link-lead]').disabled,text(dialog.querySelector('[data-link-lead]'))]).toEqual([true,true,'Choisissez d’abord un contact']);
+  // A refused contact keeps the dialog open with the reason.
+  const choose=async(name,value)=>{const input=dialog.querySelector('input[name="'+name+'"][value="'+value+'"]');input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));await wait(0);await wait(0);};
+  await choose('contact',53);
+  expect([[...dialog.querySelector('[data-link-lead]').options].map(text),text(dialog.querySelector('[data-link-leads] .field-hint'))]).toEqual([['Aucun lead'],'Ce contact n’a pas de lead.']);
+  dialog.querySelector('[data-link-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await wait(0);await wait(0);
+  expect([dialog.open,dialog.querySelector('[data-link-error]').textContent,dialog.querySelector('[data-link-save]').disabled]).toEqual([true,'Choisissez un contact.',false]);
+  // Karim and his lead.
+  await choose('contact',52);
+  expect(calls('leads').at(-1)[2]).toEqual({contact_id:'52'});
+  expect([...dialog.querySelector('[data-link-lead]').options].map(text)).toEqual(['Aucun lead','Ourika · Karim · Nouveau · pour le 15/01/2027 · n° 72']);
+  const pick=dialog.querySelector('[data-link-lead]');pick.value='72';pick.dispatchEvent(new Event('change',{bubbles:true}));
+  dialog.querySelector('[data-link-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await wait(0);await wait(0);
+  expect(calls('link').at(-1)[2]).toEqual({id:'2',contact_id:'52',lead_id:'72'});
+  expect(dialog.open).toBe(false);
+  expect([text(q('[data-inbox-title]')),...texts('.inbox-links > a')]).toEqual(['Karim Tazi','Fiche contact','Ourika · Karim']);
+  expect(document.activeElement).toBe(q('[data-inbox-associate]'));
+  expect(q('[data-inbox-associate]').getAttribute('aria-label')).toBe('Changer le contact ou le lead');
+  expect(notice).toHaveBeenLastCalledWith('Conversation associée à Karim Tazi et à son lead.');
+});
+test('« Associer » on a linked conversation starts from its contact and lead',async()=>{
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>operation==='leads'?{items:[{id:70,label:'Agafay · Salma',detail:''},{id:71,label:'Merzouga · Salma',detail:''}],more:false}
+    :operation==='contacts'?{items:[],more:false}:base(operation,signal,fields));
+  await mount();
+  await click('[data-inbox-open="1"]');
+  await click('[data-inbox-associate]');
+  const dialog=document.querySelector('dialog.inbox-link-dialog');
+  expect(dialog.querySelector('input[name="contact"]:checked').value).toBe('51');
+  expect(dialog.querySelector('[data-link-lead]').value).toBe('71');
+  expect(dialog.querySelector('[data-link-save]').disabled).toBe(false);
+  dialog.querySelector('[data-link-close]').click();
+  expect(dialog.isConnected).toBe(false);
+  expect(document.activeElement).toBe(q('[data-inbox-associate]'));
+});
 test('filters and search read the list again; an empty result says so',async()=>{
   jest.useFakeTimers();
   const page=window.TriplanNextInbox.mount(host,{request,notice});pages.push(page);

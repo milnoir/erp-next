@@ -48,12 +48,12 @@
     root.innerHTML='<header class="next-header-panel-head"><div><h2>'+t('Mes tâches')+'</h2><p>'+t('Vos traitements en arrière-plan')+'</p></div>'
       +'<button type="button" class="icon-button" data-task-refresh aria-label="'+t('Actualiser les tâches')+'" title="'+t('Actualiser')+'">'+icon('rotate-right')+'</button>'
       +'<button type="button" class="icon-button" data-task-close aria-label="'+t('Fermer les tâches')+'" title="'+t('Fermer')+'">'+icon('xmark')+'</button></header>'
-      +'<div class="next-task-tools">'+window.PrototypeSegments.html(t('Période des tâches'),[['current',t('En cours')],['history',t('Historique')]],'current',{attribute:'data-task-tab',controlled:true})
+      +'<div class="next-task-tools">'+window.CrmNextSegments.html(t('Période des tâches'),[['current',t('En cours')],['history',t('Historique')]],'current',{attribute:'data-task-tab',controlled:true})
       +'<label class="field next-task-filter"><span class="sr-only">'+t('Type de tâche')+'</span><select data-task-category><option value="">'+t('Tous les types')+'</option>'+Object.entries(CATEGORIES).map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('')+'</select></label></div>'
       +'<p class="next-header-panel-feedback" data-task-feedback role="status" aria-live="polite"></p>'
       +'<div class="next-task-list" data-task-list role="region" aria-label="'+t('Tâches en cours')+'" tabindex="0" aria-busy="false"></div>'
       +'<footer class="next-header-panel-foot"><button type="button" class="button" data-task-more hidden>'+t('Afficher plus')+'</button><small>'+t('L’historique reste disponible après fermeture des messages.')+'</small></footer>';
-    window.PrototypeSegments.mount(root);window.PrototypeControls?.enhance(root);
+    window.CrmNextSegments.mount(root);window.CrmNextControls?.enhance(root);
     const list=q('[data-task-list]'),feedback=q('[data-task-feedback]'),category=q('[data-task-category]'),more=q('[data-task-more]');
     let tab='current',cursor=null,timer=null,request=null,sequence=0,tasks=new Map(),counts={};const retrying=new Set();
 
@@ -202,5 +202,5 @@
     if(tasksButton){if(options.taskCenter)taskCenter(tasksButton);else tasksButton.remove();}
   }
 
-  window.TriplanNextTaskCenter={mount};
+  window.CrmNextTaskCenter={mount};
 })();

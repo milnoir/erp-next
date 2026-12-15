@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const {t,tn}=window.CrmNextI18n;
-  const config=window.TriplanNextConfig||{},mime=['image/jpeg','image/png','image/gif','image/webp'],viewKey='triplan-next-media-view';
+  const config=window.CrmNextConfig||{},mime=['image/jpeg','image/png','image/gif','image/webp'],viewKey='triplan-next-media-view';
   const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
   const button=(label,action,cls='button')=>{const b=el('button',label,cls);b.type='button';b.onclick=action;return b;};
   const icon=name=>{const i=el('i',undefined,name);i.setAttribute('aria-hidden','true');return i;};
@@ -30,7 +30,7 @@
     const upload=button(t('Téléverser'),()=>file.click(),'button soft'),file=el('input');file.type='file';file.accept=mime.join(',');file.multiple=!!options.multiple;file.hidden=true;
     const drive=button('Google Drive',()=>void googlePick(),'button soft'),settings=button(t('Configurer Google Drive'),()=>driveSettings(),'button soft');settings.hidden=true;
     drive.prepend(icon('fa-brands fa-google-drive'));
-    const viewSwitch=el('div',undefined,'crm-media-view');viewSwitch.innerHTML=window.TriplanSegments.html(t('Affichage des images'),[['grid',t('Grille'),'table-cells'],['list',t('Liste'),'list']],view);
+    const viewSwitch=el('div',undefined,'crm-media-view');viewSwitch.innerHTML=window.CrmNextUiSegments.html(t('Affichage des images'),[['grid',t('Grille'),'table-cells'],['list',t('Liste'),'list']],view);
     toolbar.append(search,viewSwitch,upload,drive,settings,file);
     const main=el('div',undefined,'crm-media-layout'),nav=el('nav',undefined,'crm-media-folders');nav.setAttribute('aria-label',t('Dossiers de la médiathèque'));
     const library=el('section',undefined,'crm-media-results'),grid=el('div',undefined,'crm-media-grid');grid.setAttribute('aria-label',t('Images'));grid.dataset.view=view;
@@ -40,9 +40,9 @@
     main.append(nav,library,detail);const footer=el('footer',undefined,'crm-media-footer'),count=el('span'),accept=button(t('Utiliser la sélection'),()=>void choose(),'button primary'),cancel=button(t('Annuler'),()=>void exit());footer.append(count,cancel,accept);dialog.append(header,toolbar,status,retry,main,footer);document.body.append(dialog);
     let page=1,folder=0,folders=[],rows=[],current=null,dirty=false,busy=false,closed=false,uncertain=false,sequence=0,timer,abort,driveConfig={},picker=null,pickerActive=false,googleReady=false,pendingUpload=null;
     const driveRequests=new Map(),imageUncertain=new Set();let listScroll=0,foldersVersion='',folderTotals={},canOrganize=false,folderUncertain=false,folderEpoch=0,drag=null,dropFeedback=null;
-    const releaseSegments=window.TriplanSegments.mount(viewSwitch);
+    const releaseSegments=window.CrmNextUiSegments.mount(viewSwitch);
     viewSwitch.addEventListener('segmentchange',event=>{const next=event.detail.value;if(!['grid','list'].includes(next))return;stopDrag();if(dropFeedback?.phase==='success')clearDropFeedback();view=next;grid.dataset.view=view;try{localStorage.setItem(viewKey,view);}catch{}});
-    const confirm=(heading,text)=>options.confirm?.(heading,text)??window.CrmConfirm?.open({title:heading,message:text})??window.TriplanConfirm?.ask({title:heading,message:text,cancelLabel:t('Annuler'),confirmLabel:t('Confirmer')})??Promise.resolve(false);
+    const confirm=(heading,text)=>options.confirm?.(heading,text)??window.CrmConfirm?.open({title:heading,message:text})??window.CrmNextConfirm?.ask({title:heading,message:text,cancelLabel:t('Annuler'),confirmLabel:t('Confirmer')})??Promise.resolve(false);
     function feedback(message,error=false){status.textContent=message;status.setAttribute('role',error?'alert':'status');}
     function lock(value){if(closed){busy=false;return;}busy=value;children.querySelectorAll('button').forEach(node=>node.disabled=value);options.onBusy?.(value);dialog.setAttribute('aria-busy',String(value));close.disabled=cancel.disabled=settings.disabled=search.disabled=value;upload.disabled=drive.disabled=value||!canUpload;accept.disabled=value||!selected.size;nav.querySelectorAll('input,select,button').forEach(node=>node.disabled=value||(folderUncertain&&node.matches('.crm-media-folder-move,.crm-media-folder-heading .icon-button')));detail.querySelectorAll('input,textarea,select,button').forEach(node=>node.disabled=value||(!node.classList.contains('crm-media-back')&&(uncertain||(!current?.canEdit&&!node.closest('.crm-media-drive-config')))));if(!value)paintSelection();}
     let canUpload=false;
@@ -94,7 +94,7 @@
       if(busy||folderUncertain)return;nav.querySelector('.crm-media-folder-organizer')?.remove();const form=el('form',undefined,'crm-media-folder-organizer'),parent=el('select'),before=el('select'),excluded=descendants(row.id);form.setAttribute('aria-label',t('Déplacer {name}',{name:row.name}));
       const field=(text,input)=>{const label=el('label',text);label.append(input);form.append(label);};field(t('Dans le dossier'),parent);field(t('Avant'),before);
       [{id:0,name:t('Racine')},...folders.filter(value=>!excluded.has(value.id))].forEach(value=>{const option=el('option',value.name);option.value=String(value.id);parent.append(option);});parent.value=String(row.parent);
-      function positions(){before.replaceChildren();folders.filter(value=>value.parent===Number(parent.value)&&value.id!==row.id).forEach(value=>{const option=el('option',value.name);option.value=String(value.id);before.append(option);});const end=el('option',t('En dernier'));end.value='0';before.append(end);before.value='0';}parent.onchange=()=>{positions();window.PrototypeControls?.enhance(form);};positions();const save=el('button',t('Déplacer'),'button primary');save.type='submit';form.append(save,button(t('Annuler'),()=>{form.remove();nav.querySelector('[data-folder-id="'+row.id+'"] .crm-media-folder')?.focus();},'button soft'));form.onsubmit=event=>{event.preventDefault();if(!busy)void moveFolder(row.id,Number(parent.value),Number(before.value),false);};nav.append(form);nav.classList.add('is-open');window.PrototypeControls?.enhance(form);(form.querySelector('.choice-control:not([hidden]) .dropdown-toggle')||parent).focus();
+      function positions(){before.replaceChildren();folders.filter(value=>value.parent===Number(parent.value)&&value.id!==row.id).forEach(value=>{const option=el('option',value.name);option.value=String(value.id);before.append(option);});const end=el('option',t('En dernier'));end.value='0';before.append(end);before.value='0';}parent.onchange=()=>{positions();window.CrmNextControls?.enhance(form);};positions();const save=el('button',t('Déplacer'),'button primary');save.type='submit';form.append(save,button(t('Annuler'),()=>{form.remove();nav.querySelector('[data-folder-id="'+row.id+'"] .crm-media-folder')?.focus();},'button soft'));form.onsubmit=event=>{event.preventDefault();if(!busy)void moveFolder(row.id,Number(parent.value),Number(before.value),false);};nav.append(form);nav.classList.add('is-open');window.CrmNextControls?.enhance(form);(form.querySelector('.choice-control:not([hidden]) .dropdown-toggle')||parent).focus();
     }
     async function moveFolder(id,parent,before,pointer){
       if(busy||folderUncertain||!foldersVersion)return;const positions=new Map([...nav.querySelectorAll('.crm-media-folder-line')].map(node=>[node.dataset.folderId,node.getBoundingClientRect().top]));folderEpoch++;lock(true);
@@ -121,7 +121,7 @@
       });
     }
     function dropMotion(state,node,frames,duration,done=()=>{}){
-      const animation=window.TriplanUiMotion?.animate(node,frames,{duration,easing:'ease-out'});
+      const animation=window.CrmNextUiMotion?.animate(node,frames,{duration,easing:'ease-out'});
       if(!animation){done();return;}state.animations.add(animation);
       Promise.resolve(animation.finished).catch(()=>{}).then(()=>{state.animations.delete(animation);done();});
     }
@@ -200,7 +200,7 @@
       const save=el('button',t('Enregistrer'),'button primary');save.type='submit';save.disabled=!item.canEdit;const reread=button(t('Réessayer'),async()=>{if(busy||!await discard())return;try{const data=await request('items',{ids:[item.id]});paintDetail(data.items[0]);feedback('');}catch(error){feedback(error.message,true);}},'button soft');reread.hidden=true;
       const fields=['title','alt','caption','description','folder'];form.append(el('p',t('Ces informations sont partagées partout où l’image est utilisée.'),'field-hint'),save,reread);form.oninput=form.onchange=event=>{if(fields.includes(event.target.name))dirty=true;};
       form.onsubmit=async event=>{event.preventDefault();if(busy||uncertain||!item.canEdit)return;const input=Object.fromEntries(fields.map(key=>[key,form.querySelector('[name="'+key+'"]').value]));input.folder=Number(input.folder);input.version=item.version;lock(true);try{const result=await request('save',{id:item.id,input});if(closed)return;selected.has(item.id)&&selected.set(item.id,result.item);paintDetail(result.item);feedback(t('Informations enregistrées.'));await load(false);}catch(error){uncertain=!!error.uncertain;reread.hidden=false;feedback(error.message,true);}finally{lock(false);reread.disabled=false;}};
-      detail.append(form);window.PrototypeControls?.enhance(detail);
+      detail.append(form);window.CrmNextControls?.enhance(detail);
     }
     function showDetail(){if(!main.classList.contains('is-detail'))listScroll=main.scrollTop;main.classList.add('is-detail');const back=button(t('Images'),()=>{main.classList.remove('is-detail');main.scrollTop=listScroll;grid.querySelector('[data-image-id="'+current?.id+'"]')?.focus({preventScroll:true});},'button soft crm-media-back');detail.prepend(back);main.scrollTop=0;detail.scrollTop=0;if(innerWidth<768)back.focus({preventScroll:true});}
     async function selectItem(item){if(busy)return;if(current?.id===item.id&&dirty){main.classList.add('is-detail');main.scrollTop=0;return;}if(!await discard())return;if(options.multiple){if(selected.has(item.id))selected.delete(item.id);else selected.set(item.id,item);}else{selected.clear();selected.set(item.id,item);}paintDetail(item);paintSelection();}

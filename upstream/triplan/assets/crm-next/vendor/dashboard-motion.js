@@ -10,5 +10,5 @@
     root.querySelectorAll('[data-dashboard-block]').forEach(node=>observer?observer.observe(node):show(node));return()=>{observer?.disconnect();stop();};}
   function stop(){for(const node of active.keys())finish(node);for(const animation of animations)animation.cancel();animations.clear();}
   document.addEventListener('keydown',stop);reduced.addEventListener?.('change',()=>{if(reduced.matches)stop();});
-  window.TriplanDashboardMotion={enter,count,stop};
+  window.CrmNextDashboardMotion={enter,count,stop};
 })();
