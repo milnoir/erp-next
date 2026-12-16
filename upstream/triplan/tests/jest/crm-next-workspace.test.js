@@ -111,13 +111,13 @@ test('a stale response cannot overwrite the page selected by the newer query',as
   expect(onRows).toHaveBeenCalledTimes(1);expect(onRows.mock.calls[0][0]).toEqual([{id:2}]);
 });
 
-test('all 26 group columns are configurable, escaped, and exported from raw server rows',async()=>{
+test('all 28 group columns are configurable, escaped, and exported from raw server rows',async()=>{
   window.fetch=jest.fn();window.eval(read('format.js'));window.eval(read('transport.js'));window.eval(read('live-data.js'));
   window.PrototypeRecords.presence=()=>'';window.PrototypeLeadDetails={gender:()=>'',badge:value=>value};
   window.TriplanNextConfig={finance:{methods:{transfer:{slug:'transfer',label:'Virement',enabled:true}}}};
   await window.PrototypeWorkspace.setProvider({load:async()=>({rows:[],total:0,filtered:0})});
-  expect(config.columns).toHaveLength(26);
-  expect(config.columns.map(column=>column.name)).toEqual(expect.arrayContaining(['age','reserved','reservationTime','custom_options','first_payment_method','real_payment_method','explicit_source','utm_source','last_ad','first_time','first_hike','client_note','sales_note','cancelation_reason','whatsapp_group']));
+  expect(config.columns).toHaveLength(28);
+  expect(config.columns.map(column=>column.name)).toEqual(expect.arrayContaining(['age','reserved','reservationTime','custom_options','first_payment_method','real_payment_method','explicit_source','utm_source','last_ad','first_touch_at','last_ad_at','first_time','first_hike','client_note','sales_note','cancelation_reason','whatsapp_group']));
   expect(config.hiddenColumns).toBeUndefined();expect(window.userPrefs.prototypeLeadsCols).not.toContain('client_note');expect(window.userPrefs.prototypeLeadsCols).toContain('name');
   expect(window.userPrefs.prototypeLeadsCols).toContain('last_ad');
   const raw={id:42,first_name:'Test',last_name:'Person',date_key:'20261124',reservation_date_key:'20261106',reservation_time:'09:04',status:'confirmed',payment_status:'paid',sex:'F',first_payment_method:'transfer',real_payment_method:'transfer_automatic',sales_note:'<script>bad</script>',whatsapp_group:{label:'Présence confirmée manuellement',ok:true}};
@@ -145,18 +145,29 @@ test('the last ad clicked joins saved visible columns once, then stays the user\
   const before=['name','trip','date','status','payment','gender','phone','email','id','departure','room','age','reserved','reservationTime','custom_options','first_payment_method','real_payment_method','explicit_source','utm_source','first_time','first_hike','client_note','sales_note','cancelation_reason','whatsapp_group'];
   window.userPrefs={prototypeLeadsCols:['name','phone'],prototypeLeadsColsSchema:before};
   await window.PrototypeWorkspace.setProvider({load:async()=>({rows:[],total:0,filtered:0})});
-  expect(window.userPrefs.prototypeLeadsCols).toEqual(['name','phone','last_ad']);
+  expect(window.userPrefs.prototypeLeadsCols).toEqual(['name','phone','last_ad','first_touch_at','last_ad_at']);
   const cell=document.createElement('div');cell.innerHTML=config.columns.find(column=>column.name==='last_ad').render(undefined,'display',{last_ad:'Meta · <b>IMSFRANE</b>'});
   expect(cell.querySelector('b')).toBeNull();expect(cell.textContent).toBe('Meta · <b>IMSFRANE</b>');expect(cell.firstElementChild.title).toBe('Meta · <b>IMSFRANE</b>');
   expect(config.columns.find(column=>column.name==='last_ad')).toMatchObject({visibilityGroup:'Qualification',filterable:false});
 });
 
 test('a user who hid the last ad column keeps it hidden (#1276)',async()=>{
-  const current=['name','trip','date','status','payment','gender','phone','email','id','departure','room','age','reserved','reservationTime','custom_options','first_payment_method','real_payment_method','explicit_source','utm_source','last_ad','first_time','first_hike','client_note','sales_note','cancelation_reason','whatsapp_group'];
+  const current=['name','trip','date','status','payment','gender','phone','email','id','departure','room','age','reserved','reservationTime','custom_options','first_payment_method','real_payment_method','explicit_source','utm_source','last_ad','first_touch_at','last_ad_at','first_time','first_hike','client_note','sales_note','cancelation_reason','whatsapp_group'];
   window.userPrefs={prototypeLeadsCols:['name','phone'],prototypeLeadsColsSchema:current};
   await window.PrototypeWorkspace.setProvider({load:async()=>({rows:[],total:0,filtered:0})});
   expect(config.columns.map(column=>column.name)).toEqual(current);
   expect(window.userPrefs.prototypeLeadsCols).toEqual(['name','phone']);
+});
+
+test('the first touch and last ad dates join once after #1276, while a hidden last ad column stays hidden (#1414)',async()=>{
+  const after1276=['name','trip','date','status','payment','gender','phone','email','id','departure','room','age','reserved','reservationTime','custom_options','first_payment_method','real_payment_method','explicit_source','utm_source','last_ad','first_time','first_hike','client_note','sales_note','cancelation_reason','whatsapp_group'];
+  window.userPrefs={prototypeLeadsCols:['name','phone'],prototypeLeadsColsSchema:after1276};
+  await window.PrototypeWorkspace.setProvider({load:async()=>({rows:[],total:0,filtered:0})});
+  expect(window.userPrefs.prototypeLeadsCols).toEqual(['name','phone','first_touch_at','last_ad_at']);
+  const cell=name=>config.columns.find(column=>column.name===name);
+  expect(cell('first_touch_at')).toMatchObject({title:'Premier contact',visibilityGroup:'Qualification',filterable:false});
+  expect(cell('last_ad_at')).toMatchObject({title:'Dernière pub · date',visibilityGroup:'Qualification',filterable:false});
+  expect(cell('last_ad_at').exportValue({last_ad_at:'16 December 2026 13:00'})).toBe('16 December 2026 13:00');
 });
 
 test.each([false,true])('column schema migration preserves reordered visible columns and pins with scoped=%s',async scoped=>{
@@ -166,9 +177,9 @@ test.each([false,true])('column schema migration preserves reordered visible col
   await window.PrototypeWorkspace.setProvider({load:async()=>({rows:[],total:0,filtered:0})});
   expect(config.columnPrefsKey).toBe(key);
   const prefs=Object.fromEntries(Object.entries(window.userPrefs).map(([field,value])=>[field.replace(key,prefix),value])),names=config.columns.map(column=>column.name);
-  expect(prefs.prototypeLeadsCols).toEqual(['name','id','phone','last_ad']);
+  expect(prefs.prototypeLeadsCols).toEqual(['name','id','phone','last_ad','first_touch_at','last_ad_at']);
   expect(prefs.prototypeLeadsColsOrder.map(index=>names[index]).slice(0,4)).toEqual(['id','name','phone','trip']);
-  expect(new Set(prefs.prototypeLeadsColsOrder).size).toBe(26);
+  expect(new Set(prefs.prototypeLeadsColsOrder).size).toBe(28);
   expect(prefs.prototypeLeadsColsPins).toEqual({left:['id','name'],right:['phone']});
   expect(prefs.prototypeLeadsColsWidths).toEqual({name:250,phone:180});expect(prefs.prototypeLeadsColsSort).toEqual({col:'phone',dir:'desc'});
   expect(prefs.prototypeLeadsColsColFilters).toEqual({phone:{type:'text',value:'060'}});expect(prefs.prototypeLeadsColsSchema).toEqual(names);
@@ -184,7 +195,7 @@ test('real shared preference resolution and visibility allow newly added columns
   const core=new Function('userPrefs',functions.map(extract).join('\n')+';return {resolve:resolveAdminDatatablePrefsKey,visibility:getAdminDatatableDesiredVisibilitySnapshot};')(window.userPrefs);
   window.resolveAdminDatatablePrefsKey=core.resolve;
   await window.PrototypeWorkspace.setProvider({load:async()=>({rows:[],total:0,filtered:0})});
-  expect(config.columnPrefsKey).toBe(key);expect(window.userPrefs[key+'Order']).toHaveLength(26);
+  expect(config.columnPrefsKey).toBe(key);expect(window.userPrefs[key+'Order']).toHaveLength(28);
   expect(window.userPrefs[key+'Order'].slice(0,3).map(index=>config.columns[index].name)).toEqual(['id','name','phone']);
   const actual={_triplanColumnPrefsKey:key,_triplanColumnsMeta:config.columns.map((column,index)=>({...column,columnId:column.name,columnKey:column.name,originalIndex:index,hiddenByDefault:config.hiddenColumns?.includes(column.name)||false}))};
   const visible=()=>core.visibility(actual).find(column=>column.columnKey==='client_note').shouldBeVisible;

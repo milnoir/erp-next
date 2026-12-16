@@ -27,12 +27,14 @@ final class Registrations
         Rich::register();
         Media::register();
         Tasks::register();
+        Comments::register();
         Menus::register();
         Users::register();
         Personal::register();
         Dashboards::register();
         Preferences::register();
         Marketing::register();
+        Hr::register();
         Contacts::register();
     }
 }

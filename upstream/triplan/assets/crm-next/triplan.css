@@ -326,3 +326,5 @@ dialog.crm-edition-cell-popup.is-dialog { width:min(560px,calc(100vw - 32px)); m
 .contact-company .table-secondary { color:var(--muted); }
 .status-cell.client_fidele { background:#e8efff; color:#254fab; }
 html[data-theme="dark"] .status-cell.client_fidele { background:#263653; color:#b9cdff; }
+/* « Fiche employé » (#1368): the HR right gives the user record the « Autres actions » menu, beside its number. */
+.user-identity .identity-top:has(>[data-context-header]){grid-template-columns:minmax(0,1fr) auto auto}

@@ -158,8 +158,8 @@
 
   /* ---------- Task-notification bell ---------- */
   function bell(button){
-    const ui=headerPanel('next-task-inbox',t('Notifications des tâches'),button),root=ui.panel,q=selector=>root.querySelector(selector);
-    root.innerHTML='<header class="next-header-panel-head"><div><h2>'+t('Notifications des tâches')+'</h2><p>'+t('Tâches qui vous sont attribuées')+'</p></div>'
+    const ui=headerPanel('next-task-inbox',t('Notifications'),button),root=ui.panel,q=selector=>root.querySelector(selector);
+    root.innerHTML='<header class="next-header-panel-head"><div><h2>'+t('Notifications')+'</h2><p>'+t('Tâches et mentions')+'</p></div>'
       +'<button type="button" class="icon-button" data-inbox-refresh aria-label="'+t('Actualiser les notifications')+'" title="'+t('Actualiser')+'">'+icon('rotate-right')+'</button>'
       +'<button type="button" class="icon-button" data-inbox-close aria-label="'+t('Fermer les notifications')+'" title="'+t('Fermer')+'">'+icon('xmark')+'</button></header>'
       +'<p class="next-header-panel-feedback" data-inbox-status role="status" aria-live="polite"></p><ul class="next-inbox-list" data-inbox-list></ul>'
@@ -173,7 +173,7 @@
         list.innerHTML=[...rows.values()].map(row=>'<li data-inbox-row="'+row.id+'"><a href="'+esc(row.url)+'">'+esc(row.message)+'</a><small>'+esc(date(row.created_at))+'</small>'
           +'<button type="button" class="text-button" data-inbox-read="'+row.id+'" aria-label="'+t('Marquer comme lue : {message}',{message:esc(row.message)})+'">'+t('Marquer comme lue')+'</button></li>').join('');
         status.textContent=rows.size?'':t('Aucune notification non lue.');q('[data-inbox-more]').hidden=!more;
-        badge(button,rows.size,more?'+':'');button.setAttribute('aria-label',rows.size?t('Notifications des tâches : {count} non lue(s)',{count:rows.size+(more?'+':'')}):t('Notifications des tâches'));
+        badge(button,rows.size,more?'+':'');button.setAttribute('aria-label',rows.size?t('Notifications : {count} non lue(s)',{count:rows.size+(more?'+':'')}):t('Notifications'));
       }catch(error){status.textContent=error.message;}
       finally{busy=false;root.removeAttribute('aria-busy');}
     }
@@ -196,7 +196,7 @@
     if(options)return;options={confirm:spec=>window.CrmConfirm.open(spec),...next};
     const actions=document.querySelector('.crm-header .header-actions'),tasksButton=actions?.querySelector('.header-task');if(!actions)return;
     tasksButton?.querySelector('.notification-dot')?.remove();
-    const bellButton=document.createElement('button');bellButton.type='button';bellButton.className='icon-button header-bell';bellButton.title=t('Notifications des tâches');bellButton.setAttribute('aria-label',t('Notifications des tâches'));bellButton.innerHTML='<i class="fa-solid fa-bell" aria-hidden="true"></i>';
+    const bellButton=document.createElement('button');bellButton.type='button';bellButton.className='icon-button header-bell';bellButton.title=t('Notifications');bellButton.setAttribute('aria-label',t('Notifications'));bellButton.innerHTML='<i class="fa-solid fa-bell" aria-hidden="true"></i>';
     if(tasksButton)tasksButton.after(bellButton);else actions.prepend(bellButton);
     bell(bellButton);
     if(tasksButton){if(options.taskCenter)taskCenter(tasksButton);else tasksButton.remove();}

@@ -40,6 +40,9 @@ final class Menus
         }
         // The field app has no module permission: offered while it is available (staging, field module on).
         if (\TriplanCRM\Support\Admin\CrmNextFieldApp::available()) $rows[] = ['title'=>'Terrain', 'url'=>'/CRM/' . \TriplanCRM\Support\Admin\CrmNextFieldApp::PAGE];
+        // « Ma paie » (#1372) is a personal page with no module permission, like « Mon calendrier ».
+        $rows[] = ['title'=>'Ma paie', 'url'=>'/CRM/' . Hr::MY_PAY];
+        $rows[] = ['title'=>'Mon expérience', 'url'=>'/CRM/' . Hr::MY_EXPERIENCE];
         return $rows;
     }
 

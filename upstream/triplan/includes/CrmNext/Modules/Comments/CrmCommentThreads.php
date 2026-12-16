@@ -73,6 +73,13 @@ final class CrmCommentThreads
         return array_map($present, $posts);
     }
 
+    /** Team members tagged in stored comment HTML (`data-mention-id`), each once. The reply prefix is a tag too (#1411). */
+    public static function mentions(string $html): array
+    {
+        preg_match_all('/\sdata-mention-id\s*=\s*["\']?(\d+)/i', $html, $matches);
+        return array_values(array_unique(array_filter(array_map('intval', $matches[1]))));
+    }
+
     public static function known(): array
     {
         $value = json_decode((string)wp_unslash($_POST['known_ids'] ?? '[]'), true);

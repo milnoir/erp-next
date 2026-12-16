@@ -452,7 +452,8 @@
       }, {once:true});
       void load();
     }
-    // « Associer »: a contact found by name, e-mail or phone, then one of its leads or none.
+    // « Associer »: a contact found by name, e-mail or phone, then one of its leads or none. « Détacher » takes them off
+    // until the team ties the conversation again (#980); the history says who did what, and when.
     function openAssociate(trigger) {
       const id = current, conversation = thread?.conversation, controller = new AbortController(), abort = () => controller.abort();
       if (!conversation) return;
@@ -461,14 +462,17 @@
       const dialog = document.createElement('dialog');
       dialog.className = 'inbox-template-dialog inbox-link-dialog';
       dialog.setAttribute('aria-labelledby', 'inbox-link-title');
-      const start = conversation.channel === 'whatsapp' ? conversation.phone : '';
+      // The number, or the name Instagram or Messenger gave: the likely contacts show at once.
+      const start = conversation.search_hint ?? (conversation.channel === 'whatsapp' ? conversation.phone : '');
       dialog.innerHTML = '<header class="dialog-header"><h2 id="inbox-link-title">Associer la conversation</h2><button type="button" class="icon-button" data-link-close aria-label="Fermer">'+icon('xmark')+'</button></header>'
         +'<form class="inbox-link-form" data-link-form novalidate>'
         +'<fieldset class="inbox-link-group"><legend>Contact</legend><label class="search">'+icon('magnifying-glass')+'<input type="search" data-link-search value="'+esc(start)+'" placeholder="Nom, e-mail ou téléphone" aria-label="Rechercher un contact" autocomplete="off"></label>'
         +'<div class="inbox-link-options" data-link-contacts aria-live="polite"></div></fieldset>'
         +'<div class="inbox-link-lead" data-link-leads aria-live="polite"></div>'
+        +'<details class="inbox-link-history" data-link-history hidden><summary>Historique</summary><ol data-link-steps></ol></details>'
         +'<p class="inbox-template-error" role="alert" data-link-error hidden></p>'
-        +'<div class="modal-actions"><button type="button" class="button" data-link-close>Annuler</button><button type="submit" class="button primary" data-link-save>'+icon('check')+'<span>Enregistrer</span></button></div></form>';
+        +'<div class="modal-actions">'+(conversation.contact ? '<button type="button" class="button inbox-link-detach" data-link-detach>'+icon('link-slash')+'<span>Détacher</span></button>' : '')
+        +'<button type="button" class="button" data-link-close>Annuler</button><button type="submit" class="button primary" data-link-save>'+icon('check')+'<span>Enregistrer</span></button></div></form>';
       document.body.append(dialog);
       dialog.showModal();
       signal.addEventListener('abort', abort, {once:true});
@@ -520,18 +524,31 @@
           if (failure.name !== 'AbortError') message(leadsBox, failure.message);
         } finally { if (ask === leadsLoading) leadsBox.removeAttribute('aria-busy'); }
       }
-      async function submit() {
-        if (busy || !contact) return;
+      // Who tied the conversation to what, or detached it, and when: shown only when there is something to show.
+      async function loadHistory() {
+        try {
+          const items = (await request('history', controller.signal, {id:String(id)})).items || [];
+          if (!items.length || !dialog.open) return;
+          const when = value => { const date = parse(value); return date ? date.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric'})+' à '+clock(date) : ''; };
+          dialog.querySelector('[data-link-steps]').innerHTML = items.map(item => '<li><span>'
+            +esc(item.action === 'detach' ? 'Détachée'+(item.contact ? ' de '+item.contact : '') : 'Associée à '+item.contact+(item.lead ? ' · lead '+item.lead : ', sans lead'))
+            +'</span><small>'+esc([item.by, when(item.at)].filter(Boolean).join(' · '))+'</small></li>').join('');
+          dialog.querySelector('[data-link-history]').hidden = false;
+        } catch (failure) { /* The history only informs: the dialog works without it. */ }
+      }
+      // « Enregistrer » or « Détacher »: the conversation as the server now has it, or the reason it refused.
+      async function change(operation, fields, done) {
+        if (busy) return;
         busy = true;
         dialog.setAttribute('aria-busy', 'true');
         dialog.querySelectorAll('button,input').forEach(node => { node.disabled = true; });
         error('');
         try {
-          const data = await request('link', controller.signal, {id:String(id), contact_id:String(contact.id), lead_id:String(lead)});
+          const data = await request(operation, controller.signal, {id:String(id), ...fields});
           busy = false;
           dialog.close();
           if (id === current && thread) { thread.conversation = data.conversation; renderHead(); }
-          notice(data.conversation.lead ? 'Conversation associée à '+data.conversation.contact.name+' et à son lead.' : 'Conversation associée à '+data.conversation.contact.name+'.');
+          notice(done(data.conversation));
           void loadList({quiet:true});
         } catch (failure) {
           if (failure.name === 'AbortError') return;
@@ -541,6 +558,11 @@
           save();
           error(failure.message);
         }
+      }
+      function submit() {
+        if (!contact) return;
+        void change('link', {contact_id:String(contact.id), lead_id:String(lead)},
+          linked => linked.lead ? 'Conversation associée à '+linked.contact.name+' et à son lead.' : 'Conversation associée à '+linked.contact.name+'.');
       }
       dialog.addEventListener('input', event => {
         if (!event.target.matches('[data-link-search]')) return;
@@ -562,6 +584,7 @@
       dialog.addEventListener('click', event => {
         if (event.target === dialog) { if (!busy) dialog.close(); return; }
         if (event.target.closest('[data-link-close]') && !busy) dialog.close();
+        else if (event.target.closest('[data-link-detach]')) void change('detach', {}, () => 'Conversation détachée : ses prochains messages ne seront associés à aucun contact.');
       });
       dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
       dialog.addEventListener('close', () => {
@@ -575,6 +598,7 @@
       renderContacts([]);
       save();
       void loadLeads();
+      void loadHistory();
       if (start) void searchContacts();
       input.focus();
       input.select();
@@ -590,7 +614,8 @@
     }
     function headHtml(conversation) {
       // The name is the title: the contact link says where it goes, the lead link gets the room for its label.
-      const links = [conversation.contact ? '<a href="'+esc(conversation.contact.url)+'" title="'+esc(conversation.contact.name)+'">'+icon('address-card', 'regular')+'<span>Fiche contact</span></a>' : '<span class="inbox-unlinked">Contact non identifié</span>',
+      const links = [conversation.contact ? '<a href="'+esc(conversation.contact.url)+'" title="'+esc(conversation.contact.name)+'">'+icon('address-card', 'regular')+'<span>Fiche contact</span></a>'
+          : '<span class="inbox-unlinked">'+(conversation.detached ? 'Détachée, sans contact' : 'Contact non identifié')+'</span>',
         conversation.lead ? '<a href="'+esc(conversation.lead.url)+'" title="'+esc(conversation.lead.label)+'">'+icon('suitcase')+'<span>'+esc(conversation.lead.label)+'</span></a>' : '',
         // « Associer »: the team ties the chat to a contact and one of its leads (#977).
         conversation.contact ? '<button type="button" class="icon-button inbox-associate" data-inbox-associate aria-label="Changer le contact ou le lead" title="Changer le contact ou le lead">'+icon('pen')+'</button>'
@@ -654,7 +679,8 @@
       }
       const conversation = data.conversation;
       const statusChanged = conversation.status !== thread.conversation.status;
-      const linksChanged = conversation.contact?.id !== thread.conversation.contact?.id || conversation.lead?.id !== thread.conversation.lead?.id || conversation.name !== thread.conversation.name;
+      const linksChanged = conversation.contact?.id !== thread.conversation.contact?.id || conversation.lead?.id !== thread.conversation.lead?.id || conversation.name !== thread.conversation.name
+        || Boolean(conversation.detached) !== Boolean(thread.conversation.detached);
       const composerChanged = conversation.window?.open !== thread.conversation.window?.open || conversation.window?.human_agent !== thread.conversation.window?.human_agent
         || data.composer?.live !== thread.composer?.live || (data.composer?.blocked || '') !== (thread.composer?.blocked || '');
       thread.conversation = conversation;

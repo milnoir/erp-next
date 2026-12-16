@@ -68,11 +68,11 @@
       const pins=userPrefs[key+'Pins'];
       if(pins&&typeof pins==='object')userPrefs[key+'Pins']=Object.fromEntries(['left','right'].map(edge=>[edge,(Array.isArray(pins[edge])?pins[edge]:pins[edge]!=null?[pins[edge]]:[]).map(resolve).filter(present)]));
       for(const suffix of ['Widths','ColFilters']){const saved=userPrefs[key+suffix];if(saved&&typeof saved==='object')userPrefs[key+suffix]=Object.fromEntries(Object.entries(saved).map(([name,value])=>[resolve(name),value]).filter(([name])=>present(name)));}
-      // #1276: the last ad clicked joins saved visible columns once, as on the classic tables.
-      if(Array.isArray(userPrefs[key])&&present('last_ad')&&!prior.includes('last_ad')&&!userPrefs[key].includes('last_ad'))userPrefs[key].push('last_ad');
+      // #1276, #1414: the last ad clicked and the first touch / last ad dates join saved visible columns once, as on the classic tables.
+      for(const name of ['last_ad','first_touch_at','last_ad_at'])if(Array.isArray(userPrefs[key])&&present(name)&&!prior.includes(name)&&!userPrefs[key].includes(name))userPrefs[key].push(name);
       const sort=userPrefs[key+'Sort'];if(sort?.col){const col=resolve(sort.col);if(present(col)&&remoteSortColumns.has(col))userPrefs[key+'Sort']={...sort,col};else delete userPrefs[key+'Sort'];}
     }
-    if(!Object.hasOwn(userPrefs,key))userPrefs[key]=pipeline==='group'?['name','trip','date','status','payment','gender','phone','email','id','departure','room','last_ad']:'all';
+    if(!Object.hasOwn(userPrefs,key))userPrefs[key]=pipeline==='group'?['name','trip','date','status','payment','gender','phone','email','id','departure','room','last_ad','first_touch_at','last_ad_at']:'all';
     userPrefs[schemaKey]=names;window.updateUserPrefs?.();
   }
   function highlight() {document.querySelectorAll('#sample-leads-table tbody tr').forEach(tr=>{const id=table?.getDatatable()?.row(tr).data()?.id;tr.classList.toggle('is-selected',id!=null&&id===currentId);tr.classList.toggle('is-open',id!=null&&openIds.has(id));if(id==null)tr.removeAttribute('aria-current');else tr.setAttribute('aria-current',String(id===currentId));tr.tabIndex=id==null?-1:0;tr.querySelector('.dt-select-checkbox')?.setAttribute('aria-label',`Sélectionner le lead ${id}`);});}
@@ -106,6 +106,7 @@
       text('real_payment_method','Méthode de paiement réelle',{width:'190px',filterConfig:{type:'multi-select',options:methodOptions(true)},render:methodLabel}),
       text('explicit_source','Source explicite',{width:'180px'}),text('utm_source','UTM Source',{width:'150px',filterConfig:provider?catalog('utm'):{type:'text-multi'}}),
       text('last_ad','Dernière pub cliquée',{width:'220px',filterable:false,render:(value,type)=>type==='display'&&value?`<span title="${esc(value)}">${esc(value)}</span>`:value||''}),
+      text('first_touch_at','Premier contact',{width:'170px',filterable:false}),text('last_ad_at','Dernière pub · date',{width:'170px',filterable:false}),
       text('first_time','Première fois',{width:'125px',filterConfig:yesNo,render:value=>({yes:'Oui',no:'Non'}[value]||'—')}),text('first_hike','Première randonnée',{width:'150px',filterConfig:yesNo,render:value=>({yes:'Oui',no:'Non'}[value]||'—')}),
       multiline('client_note','Note client',{filterConfig:{type:'has-value',checkboxLabel:'Avec une note client'}}),multiline('sales_note','Note commerciale',{filterConfig:{type:'has-value',checkboxLabel:'Avec une note commerciale'}}),
       text('cancelation_reason','Raison d’annulation',{width:'200px',filterConfig:window.TriplanNextConfig?.cancelationReasons?pick(window.TriplanNextConfig.cancelationReasons):{type:'text-multi'}}),
@@ -119,12 +120,12 @@
       }}),
       text('organisation','Organisation',{width:'180px'}),text('activity_type','Type d’activité',{width:'180px'}),text('duration','Durée',{width:'140px'}),date('requested_date','Date prévue')
     ];
-    const fields={group:['id','name','email','phone','age','gender','trip','reserved','reservationTime','date','departure','room','custom_options','status','payment','first_payment_method','real_payment_method','explicit_source','utm_source','last_ad','first_time','first_hike','client_note','sales_note','cancelation_reason','whatsapp_group'],activity:['id','name','trip','reserved','date','status','payment','first_payment_method','real_payment_method','gender'],product:['id','name','city','count','ca','voyage','reserved','status','first_payment_method','real_payment_method','gender'],vip:['id','name','city','for','people','reserved','date','end_date','status','first_payment_method','real_payment_method','gender'],business:['id','name','email','phone','organisation','activity_type','people','duration','requested_date','reserved','reservationTime','status','payment','real_payment_method','utm_source','last_ad','gender']};
+    const fields={group:['id','name','email','phone','age','gender','trip','reserved','reservationTime','date','departure','room','custom_options','status','payment','first_payment_method','real_payment_method','explicit_source','utm_source','last_ad','first_touch_at','last_ad_at','first_time','first_hike','client_note','sales_note','cancelation_reason','whatsapp_group'],activity:['id','name','trip','reserved','date','status','payment','first_payment_method','real_payment_method','gender'],product:['id','name','city','count','ca','voyage','reserved','status','first_payment_method','real_payment_method','gender'],vip:['id','name','city','for','people','reserved','date','end_date','status','first_payment_method','real_payment_method','gender'],business:['id','name','email','phone','organisation','activity_type','people','duration','requested_date','reserved','reservationTime','status','payment','real_payment_method','utm_source','last_ad','first_touch_at','last_ad_at','gender']};
     const allowed=new Set(fields[pipeline]||fields.group),normalized=new WeakMap();
     const record=row=>{if(!provider||row.raw||!window.TriplanNextData?.mapLead)return row;if(!normalized.has(row))normalized.set(row,window.TriplanNextData.mapLead(row,pipeline));return normalized.get(row);};
     const tableColumns=columns.filter(column=>allowed.has(column.name)).map(column=>{
       const render=column.render;
-      const group=['name','email','phone','age','gender'].includes(column.name)?'Contact':['payment','first_payment_method','real_payment_method','ca'].includes(column.name)?'Paiement':['explicit_source','utm_source','last_ad','first_time','first_hike'].includes(column.name)?'Qualification':['client_note','sales_note','cancelation_reason'].includes(column.name)?'Suivi commercial':'Réservation';
+      const group=['name','email','phone','age','gender'].includes(column.name)?'Contact':['payment','first_payment_method','real_payment_method','ca'].includes(column.name)?'Paiement':['explicit_source','utm_source','last_ad','first_touch_at','last_ad_at','first_time','first_hike'].includes(column.name)?'Qualification':['client_note','sales_note','cancelation_reason'].includes(column.name)?'Suivi commercial':'Réservation';
       return {...column,visibilityGroup:group,defaultContent:'',filterConfig:column.filterConfig||{type:'text-multi'},orderable:provider?remoteSortColumns.has(column.name):column.orderable,
         render:(_value,type,row)=>{const item=record(row);return render(item[column.name],type,item);},
         exportValue:row=>{const item=record(row);return render(item[column.name],'export',item);}};

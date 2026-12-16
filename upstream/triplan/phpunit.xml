@@ -30,9 +30,11 @@
             <file>tests/phpunit/Analytics/LeadChannelTest.php</file>
             <file>tests/phpunit/Analytics/CampaignLinksTest.php</file>
             <file>tests/phpunit/Analytics/LeadOriginTest.php</file>
+            <file>tests/phpunit/Analytics/ConversationLeadOriginTest.php</file>
             <file>tests/phpunit/Analytics/LeadProbableSourceTest.php</file>
             <file>tests/phpunit/Analytics/AttributionCookiesTest.php</file>
             <file>tests/phpunit/Analytics/LeadLastAdTest.php</file>
+            <file>tests/phpunit/Analytics/LeadTouchTimeTest.php</file>
             <file>tests/phpunit/Support/CrmMenusTest.php</file>
             <file>tests/phpunit/Support/CrmUsersTest.php</file>
             <file>tests/phpunit/Support/DestinationVisibilityTest.php</file>
@@ -138,6 +140,7 @@
             <directory>tests/phpunit/Integrations</directory>
             <directory>tests/phpunit/Promotions</directory>
             <directory>tests/phpunit/Marketing</directory>
+            <directory>tests/phpunit/Hr</directory>
             <directory>tests/phpunit/Website/Account</directory>
             <directory>tests/phpunit/Website/Auth</directory>
             <file>tests/phpunit/Classes/TriplanUserTest.php</file>
@@ -276,6 +279,7 @@
             <exclude>tests/phpunit/Integrations</exclude>
             <exclude>tests/phpunit/Promotions</exclude>
             <exclude>tests/phpunit/Marketing</exclude>
+            <exclude>tests/phpunit/Hr</exclude>
             <exclude>tests/phpunit/Website/Account</exclude>
             <exclude>tests/phpunit/Website/Auth</exclude>
             <exclude>tests/phpunit/Classes/TriplanUserTest.php</exclude>

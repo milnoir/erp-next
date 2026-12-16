@@ -391,6 +391,21 @@ read files from disk and are not affected. The CDN does not cache these answers
   prints `403`, while the homepage, a destination page and the CRM load without a 403
   in the browser's network panel.
 
+## www.triplan.ma redirect (site root `.htaccess`)
+
+Since 2026-12-16 (#1428) the production site's root `.htaccess` (the WordPress folder, not this
+repository's) starts with a block `# BEGIN Triplan www redirect (#1428)` … `# END Triplan www
+redirect (#1428)`. It answers 301 from `www.triplan.ma` to `https://triplan.ma`, keeping the
+path and the query string (UTMs, `fbclid`). Before, www served the whole site:
+- its booking form posted to `triplan.ma`, which refuses a www origin, so the visitor got an error;
+- its attribution cookies stayed on www, so the lead lost its source.
+
+`scripts/deploy.sh` never touches that file. LiteSpeed Cache and WordPress rewrite only their own
+marked blocks, so the redirect stays first. It runs before the page cache: no purge is needed after
+a change. The file before the change is kept beside it as `.htaccess.bak-1428-20261216`.
+Check: `curl -s -o /dev/null -w '%{http_code} %{redirect_url}' https://www.triplan.ma/` prints
+`301 https://triplan.ma/`.
+
 ## Mobile lead filters and floating feedback (2026-09-28)
 
 `leads/mobile-list.js` renders applied column/legacy/search filters with the desktop
@@ -529,13 +544,86 @@ The tracking simulator opens there too over the unchanged `tracking_diagnostics`
 « Tâches planifiées » opens there too: the read-only `triplan_next_cron_audit` (`CrmNextCronAudit`) projects
 `ScheduledJobsAudit::snapshot()`, and runs go through the unchanged `run_scheduled_action_now` (#668,
 [CRM-NEXT-CRON-AUDIT.md](CRM-NEXT-CRON-AUDIT.md)).
+« RH › Employés » (#1368, CRM Next only) lists the staff and opens each private employee file through
+`triplan_next_employees` (`CrmNextEmployees`); `includes/Hr/` holds the right (`HrAccess`: page `rh.employees` plus
+action `hr.files`), the file (`EmployeeFiles`, user meta `tp_hr_file`, `pay()` for the pay tasks) and the documents
+(`EmployeeDocuments`, private directory, download `triplan_hr_document`); test `EmployeeFilesTest`
+([HR.md](HR.md#employee-file--as-built-1368)). Exits (#1369): `EmployeeExits` (operation `exit`, Former on the exit
+date, read-only file), `ContractReminder` (« Contrat à renouveler » task) and the daily check `HrSchedule`
+(`triplan_hr_daily`); tests in `EmployeeFilesTest` and `AssignmentsTest`
+([HR.md](HR.md#exit-and-contract-end-reminder-1369)).
+« RH › Caisses » (#1373 part 2, CRM Next only) lists the accompagnateurs' cash and opens one person's cash through
+`triplan_next_cash` (`CrmNextCash`); `includes/Hr/` holds the ledger (`CashLedger`, `CashLedgerSync`), the office
+reads and writes (`CashOffice`), the limit with its task (`CashLimit`, option `triplan_cash_limit`) and the right
+(`HrAccess::mayManageCash`: page `rh.cash` plus action `hr.cash`); tests
+`CashLedgerTest`, `CashOfficeTest` and `tests/jest/crm-next-cash.test.js` ([HR.md](HR.md#cash-ledger-1373)).
+« RH › Paie des voyages » (#1371, CRM Next only, `trip-pay-page.js`, `trip-pay.css`) shows each month's trip pay
+through `triplan_next_trip_pay` (`CrmNextTripPay`: `month`, `trip`, `settings`, `save_settings`). `Hr/TripPay`
+computes it on read (nights × daily rate for Freelance contracts, the commission on the extras margin shared by
+the accompagnateurs, pending until the bilan is validated) and `Hr/TripPaySettings` stores the commission
+percentage and the destinations' daily rates; right page `rh.trip-pay` plus action `hr.trip-pay`; test
+`TripPayTest` ([HR.md](HR.md#trip-pay-1371)).
+« RH › Relevés de paie » (#1372, CRM Next only, `pay-statements-page.js`, `pay-statements.css`) adds the month's
+trip pay per Freelance accompagnateur with hand-entered bonuses and deductions, then approves (a frozen copy) and
+records the transfer through `triplan_next_pay_statements` (`CrmNextPayStatements`: `month`, `read`, `adjust`,
+`remove_adjustment`, `approve`, `pay`). `Hr/PayStatements` stores each statement in the user meta
+`tp_hr_pay_<YYYY-MM>`; right page `rh.pay-statements` plus action `hr.approve-pay`. « Ma paie » (`/CRM/my-pay`,
+`my-pay-page.js`) reads the person's own approved statements through the personal operation `my_pay`; tests
+`PayStatementsTest` and `tests/jest/crm-next-pay-statements.test.js`
+([HR.md](HR.md#monthly-pay-statements-1372)).
+Accompagnateur experience (#1431): `Hr/Experience` counts each person's past, non-cancelled group trips per
+destination (repérage apart) from one pivot query over the editions; the team picker context
+(`EditionTableEditor`, field `team`) adds the counts for the trip's destination and orders the options, the
+directory's `triplan_field_team` operation `experience` feeds the « Expérience » card of a member's record in
+« Accompagnateurs », and « Mon expérience » (`/CRM/my-experience`, `experience.js`) reads the personal operation
+`my_experience`; tests `ExperienceTest`, `EditionTableEditorTest` and `tests/jest/crm-next-experience.test.js`
+([HR.md](HR.md#experience-1431)).
 `LeadLastAd` (2026-12-15, #1276) builds the lead tables' « Dernière pub cliquée » cell (`last_ad` in
 `Lead::build_table_item`) from the lead's `lead_last_ad_*` fields: platform · campaign · ad. It
 names Meta ids with `MetaAdNames::names($ids, false)` (saved names and synced spend, never a Meta
 request), leaves out an ad not named yet and keeps an unnamed campaign's id; test `LeadLastAdTest`.
 It has no filter (the generic row match would build all ~18,600 group-trip leads), and an unfilled
-Meta placeholder (`{{campaign.id}}`) counts as empty. The tables' saved-column keys moved to
-`groupTripLeadsColsV6` / `teambuildingLeadsColsV4` (`migrateColumnPrefs` adds the column).
+Meta placeholder (`{{campaign.id}}`) counts as empty: since #1424 one rule, `UnfilledAdParameter`,
+used by lead creation (`LeadOrigin::fromCookies`, `Lead.php`, after the channel and the last ad are
+decided), `LeadPanelData`, `CampaignReturns` and the CPL campaign query (`INSTR(…, '{{') = 0`);
+tests `LeadOriginTest`, `BookingFlowTest`, `LeadPanelDataTest`, `MarketingCplLeadCountTest`.
+Two more columns follow it (2026-12-16, #1414):
+« Premier contact » (`first_touch_at`) and « Dernière pub · date » (`last_ad_at`), the saved
+`lead_first_touch_at` / `lead_last_ad_at` (ISO UTC) shown by `LeadTouchTime::label` as « d F Y H:i » in
+the site's time zone, like « Date / Heure de réservation »; no filter either; test `LeadTouchTimeTest`.
+The tables' saved-column keys moved to `groupTripLeadsColsV8` / `teambuildingLeadsColsV6`
+(`migrateColumnPrefs` adds each column; V6/V4 and the intermediate V7/V5 are migrated in turn).
+Leads created from an inbox conversation (2026-12-16, #993 for #980, v2 only):
+- **Entry point:** `ConversationLeadOrigin::apply($leadIds, $conversation)`, called once right after
+  `InitialLead::create` with every lead of the family. It replaces the creator's `CRM_<user>` source.
+- **Input:** `$conversation` holds `conversation_id`, `channel` (`whatsapp`, `instagram`, `messenger`),
+  `first_message_at`, and the conversation's `first_referral` and `last_referral`. These are Meta's
+  `referral` on a received message: `source_type` (`ad`/`ads` for an ad), `source_id`, `source_url`,
+  `headline`, `ctwa_clid` (WhatsApp ads, raw, never hashed) and `received_at`.
+- **Times:** `received_at` and `first_message_at` are ISO 8601 with a zone, or Unix seconds (Meta's webhook
+  `timestamp`). A local time without a zone (« Y-m-d H:i:s ») is refused with an exception, as is an
+  unknown channel.
+- **Mapping:** `LeadOrigin::fromConversation` (pure) applies the website rules. The source is the channel,
+  the medium is `paid` for an ad and `messaging` otherwise, and the channel follows `LeadChannel`. The first
+  referral, or the first message when there is none, is the first touch. The latest referral of the last
+  30 days is the lead's own link, and the latest ad of the last 30 days is its last ad click.
+- **Campaign lookup:** an ad referral gives an ad id, but the cost per lead and campaign returns match by
+  campaign. `MetaAdCampaigns::forAds` reads the ad's campaign id and name from the Marketing API (saved
+  `ads_read` key, at most 4 requests per call) and keeps them in the option `triplan_meta_ad_campaigns_v1`.
+  It retries an unanswered ad after 6 hours, and other errors pause lookups through the `MetaAdNames` pause.
+  The ad id stays in `utm_content` / `last_ad_content`. When Meta cannot name the campaign at creation (no
+  key, pause, network), the Action Scheduler job `triplan_conversation_lead_campaigns`
+  (`ConversationLeadOrigin::fillCampaigns`, booted in `triplan-crm.php`) fills only the empty campaign fields
+  1, 2, 3 and 4 hours later.
+- **Fields written:** the `lead_utm_*` and `LeadOrigin::FIELDS` fields, plus `lead_ctwa_clid`,
+  `lead_messaging_channel` and `lead_conversation_id`. Only a lead that still has the creator's `CRM_` source
+  and no conversation origin is written, so a website lead is never rewritten. `LeadLastAd` names a
+  `whatsapp` last ad « Meta ».
+- **Not here:** no Meta or GA4 event is sent, and `tp_tracking_test_mode` is left alone. The rest of #993
+  will use `lead_messaging_channel` to send the lead's QualifiedLead and Purchase as `business_messaging`
+  events instead of website ones.
+- **Tests:** `ConversationLeadOriginTest`. Readers: `MarketingCplLeadCountTest` (counted under its campaign and
+  Meta) and `LeadLastAdTest`.
 `CampaignDestinations` (2026-12-14, #1238) reads the destination a campaign advertises from
 its name for the cost per lead's « Par campagne » table (`AdSpendStore::getCpl`), shown on the
 costs page and in the Marketing Dashboard's « Campagnes » block (partial

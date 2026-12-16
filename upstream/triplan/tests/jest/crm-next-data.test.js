@@ -142,13 +142,13 @@ test('all production table projections preserve server values and unknown amount
     window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/format.js'),'utf8'));
     const row={id:73,first_name:'Test',item_type:'group_trip',age:29,age_segment:'25-34',sex:'Mme.',
         reservation_date:'06 novembre 2026',reservation_time:'09:04',date:'24 novembre 2026',
-        first_payment_method:'transfer',real_payment_method:'transfer_automatic',explicit_source:'Association',utm_source:'newsletter',last_ad:'Meta · IMSFRANE | LEADGEN',
+        first_payment_method:'transfer',real_payment_method:'transfer_automatic',explicit_source:'Association',utm_source:'newsletter',last_ad:'Meta · IMSFRANE | LEADGEN',first_touch_at:'14 December 2026 10:05',last_ad_at:'16 December 2026 13:00',
         first_time:'no',first_hike:'yes',custom_options:'Repas : végétarien\nTaille : M',client_note:'Note du client',sales_note:'Note équipe',cancelation_reason:'Date incompatible',
         whatsapp_group:{state:'joined',label:'Présence confirmée manuellement',ok:true},
         organisation:'Test entreprise',activity_type:'Randonnée',duration:'2 jours',requested_date:'06/12/2026'};
     const mapped=window.TriplanNextData.mapLead(row);
     expect(mapped).toMatchObject({gender:'Femme',age:29,ageSegment:'25-34',reserved:'2026-11-06',date:'2026-11-24',reservationTime:'09:04',requested_date:'2026-12-06',total:null,paid:null,count:null,ca:null});
-    for(const key of ['first_payment_method','real_payment_method','explicit_source','utm_source','last_ad','first_time','first_hike','custom_options','client_note','sales_note','cancelation_reason','whatsapp_group','organisation','activity_type','duration'])expect(mapped[key]).toEqual(row[key]);
+    for(const key of ['first_payment_method','real_payment_method','explicit_source','utm_source','last_ad','first_touch_at','last_ad_at','first_time','first_hike','custom_options','client_note','sales_note','cancelation_reason','whatsapp_group','organisation','activity_type','duration'])expect(mapped[key]).toEqual(row[key]);
     expect(mapped.raw).toEqual(row);expect(mapped.whatsapp_group).not.toBe(row.whatsapp_group);
     const product=window.TriplanNextData.mapLead({id:74,item_type:'product',count:2,ca:280,voyage:'Atlas',voyage_date:'24 novembre 2026',voyage_edition_id:90});
     expect(product).toMatchObject({pipeline:'product',count:2,ca:280,voyage:'Atlas',voyage_date:'2026-11-24',voyage_edition_id:90,total:null});

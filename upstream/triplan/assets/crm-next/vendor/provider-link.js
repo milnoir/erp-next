@@ -176,6 +176,15 @@
     return () => ({...state, teamIds:[...state.teamIds]});
   }
 
+  // Experience (#1431): past trips to the group trip's destination beside each name, « Toubkal ×3 · repérage ×1 ».
+  // The server sends the options most experienced first within each availability group; a private trip has none.
+  function experience(person, context) {
+    const destination = context?.experience?.destination, counts = person?.experience;
+    if (!destination || !counts) return '';
+    const text = `${destination} ×${Number(counts.trips) || 0}${Number(counts.reperage) > 0 ? ` · repérage ×${Number(counts.reperage)}` : ''}`;
+    return `<span class="crm-edition-person-experience${Number(counts.trips) || Number(counts.reperage) ? '' : ' is-none'}">${esc(text)}</span>`;
+  }
+
   // One team-link dialog, shared by the table and the edition draft. Each caller
   // supplies its existing save/assignment path, including availability checks.
   function linkTeam(trigger, {load, add, fieldOnly = false}) {
@@ -198,7 +207,7 @@
         (context.options || []).filter(p => eligible(p).length && matches(p.name, search.value)).sort((a,b) => Number(!!a.busy?.length) - Number(!!b.busy?.length)).forEach(person => {
           const row = document.createElement('div'); row.className = 'crm-edition-picker-row';
           const assigned = Object.values(context.value || {}).some(ids => Array.isArray(ids) && ids.map(Number).includes(Number(person.id)));
-          row.innerHTML = `<div><strong>${esc(person.name)}</strong><small><span class="crm-edition-person-status">${person.status === 'freelance' ? 'Freelance' : 'Team'}</span><span class="crm-edition-person-status ${person.busy?.length ? 'is-busy' : 'is-free'}">${assigned ? 'Déjà dans l’équipe' : person.busy?.length ? `Indisponible · ${person.busy.length} édition(s)` : 'Disponible'}</span></small></div><div class="crm-edition-picker-row__actions"></div>`;
+          row.innerHTML = `<div><strong>${esc(person.name)}</strong><small><span class="crm-edition-person-status">${person.status === 'freelance' ? 'Freelance' : 'Team'}</span><span class="crm-edition-person-status ${person.busy?.length ? 'is-busy' : 'is-free'}">${assigned ? 'Déjà dans l’équipe' : person.busy?.length ? `Indisponible · ${person.busy.length} édition(s)` : 'Disponible'}</span>${experience(person, context)}</small></div><div class="crm-edition-picker-row__actions"></div>`;
           eligible(person).forEach(role => {
             const button = document.createElement('button'); button.type = 'button'; button.className = 'crm-edition-picker-add crm-team-role-color'; button.style.cssText = roleStyle(roles[role]); button.textContent = '+ ' + roles[role].shortLabel;
             button.disabled = (context.value[role] || []).map(Number).includes(Number(person.id));
@@ -262,5 +271,5 @@
     refresh();return read;
   }
   const maximum = provider => `<small class="crm-provider-maximum" title="Capacité maximale"><i class="fa-solid fa-bed" aria-hidden="true"></i> Max. ${provider.maxCapacity === '' || provider.maxCapacity == null ? 'non renseignée' : `${esc(provider.maxCapacity)} places`}</small>`;
-  window.TriplanProviderLinkControls = {mount, status, linkTeam, score, teamRoles, roleStyle, defaults, maximum};
+  window.TriplanProviderLinkControls = {mount, status, linkTeam, experience, score, teamRoles, roleStyle, defaults, maximum};
 })();

@@ -835,6 +835,70 @@ attention banner retained. Internal capacity outcomes still guard late payments.
   outcome sits under the button. Targets are 44 px on phones; the header links and run buttons take the full width
   below 640 px.
 
+### Employés (RH)
+
+- CRM Next (#1368, `employees-page.js`, `employees.js`, `employees.css`): the shared collection table and workspace,
+  like « Utilisateurs ». « Actifs » / « Anciens » segments, role and contract quick filters, no selection and no
+  export; below 620 px of pane width the rows become the compact list.
+- The file is a contact-shaped workspace: an identity card (status and role labels, « Confidentiel » note), then
+  « Informations personnelles », « Contrat » and « Paie » as `workspace-facts` with a pen each (check / xmark while
+  editing), and « Documents » with a download link per file, a red trash button behind a danger confirmation, and
+  the upload row (type, file, « Ajouter ») that wraps with the pane, not the window.
+- Private values never reach the list; inputs use `autocomplete="off"`; dates read dd/mm/yyyy, amounts in MAD, the
+  RIB in groups of 3, 3, 16 and 2 digits. Phone inputs are 16 px.
+
+### Caisses (RH)
+
+- CRM Next (#1373, `cash-page.js`, `cash.js`, `cash-data.js`, `cash.css`): the shared collection table and workspace.
+  « Soldes » lists each person's running balance, largest first, with « À recevoir » / « À remettre » (pending),
+  « Soldes de voyage » and an « Au-dessus » badge; amounts are right-aligned with tabular figures. Below 620 px of pane
+  width the rows become the compact list (name, what waits, balance). « À confirmer (n) » lists the hand-ins addressed
+  to the signed-in person, each with « Confirmer la réception » behind a confirmation naming the amount and the giver.
+- Toolbar extras: a gauge icon button for the limit (administrators only; its label gives the current limit) and « + »
+  « Enregistrer une avance ». The limit and the advance open in the shared dialog (rule U55); the advance dialog keeps an
+  unfinished entry on Escape, the close button and « Annuler » behind a confirmation, and after an unclear answer locks
+  the values and offers « Réessayer » with the same entry.
+- A person's cash: an identity card (balance, pending in and out, trip balances, « Au-dessus du plafond », « Avance »
+  for an accompagnateur), then « En attente de sa confirmation », « Soldes de voyage » and « Mouvements » (newest first,
+  « Voir plus » by 30; cancelled lines struck through with their reason). Below 400 px the amount drops under the text.
+
+### Paie des voyages (RH)
+
+- CRM Next (#1371, `trip-pay-page.js`, `trip-pay.css`): a read-only page in the `.al-*` frame. The header has the
+  « RH » eyebrow, the month switcher (‹ month ›, labelled buttons, `?month=` kept in the URL) and « Réglages ».
+- Four counters (trips, pending, trip pay, commissions), then one card per trip: name and destination, dates and
+  nights, « Définitive » (green) or « En attente » (amber), its alerts as text, the margin, percentage and share,
+  a closed `<details>` naming the activities without a buy price, and one row per person (role, contract, paid
+  nights, rate with « Tarif de la destination » or « Tarif personnel », trip pay or « Salarié », commission,
+  total). A person without a contract type shows « — » and « Contrat à renseigner ». Amounts are right-aligned
+  tabular MAD.
+- « Réglages » opens below the header: the commission percentage and a filterable table of destination daily rates
+  (one labelled input each). « Enregistrer » sends only the changed values with the version; a stale version shows
+  the message and « Recharger ».
+- Below 900 px of container width each pay row becomes a block with a small label above each value; targets are
+  44 px at 760 px and below.
+- The edition's « Bilan terrain » block adds « N activité(s) sans prix d’achat : hors commission des
+  accompagnateurs. » to its alerts while the bilan is open.
+- In the block layout below 900 px a number cell may wrap (#1372), so a long note such as « 10 % de 2 000,00 MAD ÷
+  2 parts » stays inside its column.
+
+### Relevés de paie et Ma paie (RH)
+
+- CRM Next (#1372, `pay-statements-page.js`, `my-pay-page.js`, `pay-statements.css` over `trip-pay.css`): full width
+  in the `.al-*` frame, with the same month switcher and the trip rows of « Paie des voyages ».
+- « Relevés de paie »: four counters, a closed `<details>` naming the salaried accompagnateurs whose commission goes
+  with the salary, then one row per statement in a table (blocks below 900 px). A row is a button with
+  `aria-expanded` that opens the statement in one card below the list (`?user_id=` kept in the URL).
+- The statement card: badge (« À valider », « Incomplet » amber, « Validé », « Payé » green), state lines with
+  icons (approved by, transfer, écart, own statement), blockers as a warning list, the trips, « Primes et retenues »
+  (a list with a remove button each, then one inline form: Prime/Retenue segmented radios, amount, reason,
+  « Ajouter »), a tinted totals strip, the RIB, then one primary action. « Valider le relevé » asks through
+  `CrmConfirm` with the person, month, total and pending trips; « Marquer payé » opens an inline form (date, reference,
+  « Enregistrer le virement », « Annuler »). Errors show beside the action that failed, with « Relire le relevé ».
+- « Ma paie »: one `<details class="card">` per month with the shared accordion chevron, newest open; the summary
+  holds the month, trip count, state badge and total. Below 760 px the chevron stays on the month's line and the badge
+  and total wrap under it; targets are 44 px and inputs 16 px.
+
 ### Formulaires d’évaluation
 
 - CRM Next (#650, `evaluation-forms-page.js`, `evaluation-forms.css`): full width, one tab per form type as the SEO

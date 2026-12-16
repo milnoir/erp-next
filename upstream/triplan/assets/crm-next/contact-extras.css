@@ -114,6 +114,8 @@ button.message.is-expandable:nth-last-child(2)[aria-expanded="false"] { border-b
 .message-steps time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .message-steps small { display: block; color: var(--muted); font-size: var(--type-meta); overflow-wrap: anywhere; }
 .message-detail-lead { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; background: none; border: 0; color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
+a.message-detail-lead { text-decoration: none; }
+a.message-detail-lead:hover { text-decoration: underline; }
 @media (max-width: 767px) { .message-detail { padding-left: 10px; } .message-detail-lead { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { button.message.is-expandable { transition: none; } }
 /* Contact record « Messages » (#962): the contact's messages, whatever the reservation; a row opens its steps. */

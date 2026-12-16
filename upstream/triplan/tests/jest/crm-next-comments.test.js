@@ -202,3 +202,31 @@ test('without host settings the thread keeps its default title and no hint', asy
   expect(host.querySelector('summary h3').textContent).toBe('Commentaires');
   expect(host.querySelector('.next-comments-hint')).toBeNull();
 });
+
+test('a bell link opens the thread on the named comment, marks it and drops comment_id once (#1411)', async () => {
+  history.replaceState(null, '', '/CRM/lead/?lead_id=42&comment_id=7');
+  window.CrmNextConfig.route = {page: 'lead', query: {lead_id: '42', comment_id: '7'}}; window.eval(source);
+  const other = document.createElement('div'); document.body.append(other);
+  const reveal = jest.fn(); host.addEventListener('workspace-block-reveal', reveal);
+  // A thread without the comment leaves the link to the thread holding it.
+  request.mockResolvedValueOnce({rows: [row(3)], count: 1, before: 3, has_more: false});
+  controllers.push(window.CrmNextComments.mount(other, {id: 41}, {request})); await settle();
+  expect(request).toHaveBeenLastCalledWith('list', {known_ids: '[7]'}); expect(other.querySelector('details').open).toBe(false);
+  request.mockResolvedValueOnce({rows: [row(9)], context_rows: [row(7)], count: 2, before: 9, has_more: false});
+  const controller = mount(); await settle();
+  expect(request).toHaveBeenLastCalledWith('list', {known_ids: '[7]'}); expect(reveal).toHaveBeenCalledTimes(1);
+  expect(host.querySelector('details').open).toBe(true);
+  const target = host.querySelector('[data-comment-id="7"]'); expect(target.classList.contains('is-target')).toBe(true);
+  expect(document.activeElement).toBe(target); expect(host.querySelector('[data-comment-id="9"]').classList.contains('is-target')).toBe(false);
+  expect(location.search).toBe('?lead_id=42');
+  // The record page renders the block again: the comment gets the focus back until the user acts.
+  const frame = () => new Promise(resolve => setTimeout(resolve, 40));
+  controller.detach(); controller.resume(); await frame();
+  expect(document.activeElement).toBe(host.querySelector('[data-comment-id="7"]'));
+  document.body.dispatchEvent(new Event('pointerdown', {bubbles: true})); host.querySelector('[data-comment-id="9"] button').focus();
+  controller.detach(); controller.resume(); await frame(); expect(document.activeElement).toBe(document.body);
+  // Later loads no longer ask for it; the mark survives a repaint.
+  await controller.reload(); expect(request).toHaveBeenLastCalledWith('list', {known_ids: '[9,7]'});
+  expect(host.querySelector('[data-comment-id="7"]').classList.contains('is-target')).toBe(true);
+  history.replaceState(null, '', '/'); delete window.CrmNextConfig.route;
+});

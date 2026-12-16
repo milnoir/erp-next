@@ -1,0 +1,18 @@
+/* Accompagnateur experience (#1431): the « Expérience » card of a member's record and « Mon expérience ». */
+.exp-section { margin-top:var(--workspace-gap); }
+.exp-section .card-heading h3 { margin:0; }
+.exp-table-wrap { overflow-x:auto; scrollbar-width:thin; }
+.exp-table { width:100%; border-collapse:collapse; font-size:13px; }
+.exp-table :is(th, td) { padding:8px 10px; border-bottom:1px solid var(--border); color:var(--text); text-align:left; vertical-align:top; }
+.exp-table :is(th, td):first-child { padding-left:0; }
+.exp-table thead th { color:var(--muted); font-size:var(--type-meta); font-weight:600; white-space:nowrap; }
+.exp-table tbody th { font-weight:600; overflow-wrap:anywhere; }
+.exp-table tbody td { white-space:nowrap; }
+.exp-table tbody tr:last-child > * { border-bottom:0; }
+.exp-table .is-number { text-align:right; font-variant-numeric:tabular-nums; }
+.exp-empty, .exp-note { margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.exp-note { margin-top:10px; }
+.exp-loading { display:grid; gap:8px; }
+.exp-error { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
+.exp-error > i { color:var(--warning); }
+.exp-error p { flex:1 1 200px; margin:0; }

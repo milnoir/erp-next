@@ -27,6 +27,14 @@ final class RecordActions
         $operation=is_scalar($input['operation']??null)?(string)$input['operation']:'';
         $map=['delete_prestataire'=>'provider.trash','resend_lead_email'=>'lead.email','resend_lead_whatsapp'=>'lead.whatsapp','recover_google_sheet_row'=>'lead.sheet','recover_google_sheet_rows'=>'lead.sheet','delete_contact'=>'contact.trash','restore_contact'=>'contact.restore','delete_edition'=>'edition.trash','save_evaluation'=>'evaluation.edit','crm_archive_user'=>'user.archive','crm_user_password'=>'user.password','crm_save_user_access'=>'user.edit','crm_update_user_role'=>'user.edit','crm_save_role'=>'role.edit','crm_menus_resolve'=>'role.edit','crm_delete_role'=>'role.delete'];
         if(isset($map[$action]))return $map[$action];
+        // « RH › Employés » (#1368): every operation and document download needs the « RH » files action.
+        if(in_array($action,['triplan_next_employees','triplan_hr_document'],true))return 'hr.files';
+        // « RH › Caisses » (#1373): every operation needs the « RH » cash action.
+        if($action==='triplan_next_cash')return 'hr.cash';
+        // « RH › Paie des voyages » (#1371): reading the pay and saving the rates need the « RH » trip pay action.
+        if($action==='triplan_next_trip_pay')return 'hr.trip-pay';
+        // « RH › Relevés de paie » (#1372): reading, adjusting, approving and paying need the « RH » approval action.
+        if($action==='triplan_next_pay_statements')return 'hr.approve-pay';
         if($action==='delete_lead')return $operation==='restore'||($operation===''&&get_post_status(absint(is_scalar($input['lead_id']??null)?$input['lead_id']:0))==='trash')?'lead.restore':'lead.trash';
         if($action==='queue_lead_trash_job'&&in_array($operation,['trash','restore'],true))return 'lead.'.$operation;
         if($action==='crm_trash_catalogue'&&is_string($input['kind']??null)&&in_array(sanitize_key($input['kind']),['destination','activity'],true))return sanitize_key($input['kind']).'.trash';

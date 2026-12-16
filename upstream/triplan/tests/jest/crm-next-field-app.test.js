@@ -354,13 +354,15 @@ describe('field sync',()=>{
 });
 
 describe('field app screens',()=>{
-  let host,controller,pushState,notices=[];
+  let host,controller,pushState,notices=[];const mounted=[];
   const config=(query={})=>({user:{id:17,name:'Youssef Amrani'},assetVersion:'abc',route:{query},fieldApp:{enabled:true,restUrl:location.origin+'/wp-json/triplan/v1/',restNonce:'aaaaaaaaaa',nonceUrl:''}});
   async function mount(query,data=sync()){
+    mounted.push(data);
     document.body.innerHTML='<main id="host"></main>';host=document.querySelector('main');pushState=jest.fn();
     notices=[];controller=window.TriplanNextFieldApp.mount(host,{sync:data,config:config(query),history:{pushState},notice:message=>notices.push(message)});await controller.ready;await settle();return data;
   }
-  afterEach(()=>{controller?.destroy();window.history.replaceState(null,'','/');});
+  // Each test's sync stops listening, so a later « online » event does not resend its outbox (#1374).
+  afterEach(()=>{controller?.destroy();mounted.splice(0).forEach(data=>data.destroy());window.history.replaceState(null,'','/');});
   test('the module switched off shows an explicit state and calls nothing',async()=>{
     document.body.innerHTML='<main></main>';host=document.querySelector('main');
     controller=window.TriplanNextFieldApp.mount(host,{config:{user:{id:17},fieldApp:{enabled:false}}});
@@ -1421,8 +1423,8 @@ describe('field app screens',()=>{
     expect(error().textContent).toBe('Service indisponible. Réessayez dans un instant.');expect(document.activeElement).toBe(confirm());
     soumettre=body=>{submitted=body;return json(200,{ok:true,warnings:[]});};
     confirm().click();await settle();await settle();await settle();
-    // What was paid beyond the expenses already noted became that provider's expense, once.
-    expect(posted.filter(row=>row.type==='charge').map(row=>row.payload)).toEqual([{categorie:'transport',libelle:'Atlas Bus',montant:900,engage_id:key,note:'Clôture : Payé au chauffeur'}]);
+    // What was paid beyond the expenses already noted became that provider's expense, once, counted for the treasurer (#1374).
+    expect(posted.filter(row=>row.type==='charge').map(row=>row.payload)).toEqual([{categorie:'transport',libelle:'Atlas Bus',montant:900,engage_id:key,note:'Clôture : Payé au chauffeur',cloture:true}]);
     expect(submitted).toEqual({prestataires:[{engage_id:key,montant:900,commentaire:'Payé au chauffeur'}],commentaire:'Retard de 30 min au retour.'});
     expect(text(host.querySelector('[data-field-bilan-status]'))).toBe(' Voyage clôturé : le bureau va vérifier.');
     expect(error().hidden).toBe(true);
@@ -1434,6 +1436,191 @@ describe('field app screens',()=>{
     // Back returns to the tab the closure was opened from.
     host.querySelector('[data-field-back]').click();await settle();
     expect(pushState.mock.calls.at(-1)[2]).toContain('vue=paiements');
+    window.history.replaceState(null,'','/');
+  });
+  /** « Ma caisse » (#1374): Youssef (17) holds 4 000 MAD; Sara passed him 1 000 MAD; Nadia is the office. */
+  const caisse=(overrides={})=>({utilisateur:{id:17,nom:'Youssef Amrani'},solde:4000,en_attente:{entrant:1000,sortant:0},voyages:[{edition_id:318,nom:'Imsouane',solde:250}],
+    a_confirmer:[{id:'t-sara',type:'transfert',montant:1000,de:{id:22,nom:'Sara <b>Test</b>'},voyage:0,voyage_nom:'',note:'Pour le dîner',recorded_at:'2026-08-07T18:00:00+01:00'}],
+    historique:{mouvements:[{id:'a1',source:'avance',type:'avance',montant:5000,statut:'confirme',caisse:'personnelle',voyage:0,voyage_nom:'',avec:{id:1,nom:'Nadia Admin'},libelle:'',note:'',recorded_at:'2026-08-01T09:00:00+01:00',confirme_at:'2026-08-01T09:05:00+01:00',raison_annulation:''},
+      {id:'r0',source:'remise',type:'remise',montant:-1000,statut:'confirme',caisse:'personnelle',voyage:0,voyage_nom:'',avec:{id:1,nom:'Nadia Admin'},libelle:'',note:'',recorded_at:'2026-08-02T09:00:00+01:00',confirme_at:'2026-08-02T09:05:00+01:00',raison_annulation:''}],suivant:30},
+    administrateurs:[{id:1,nom:'Nadia Admin'}],collegues:[{id:22,nom:'Sara <b>Test</b>'},{id:23,nom:'Omar Test'}],...overrides});
+  test('Ma caisse: the balance, a transfer to confirm, a hand-in to the office that waits for its confirmation, then more history (#1374)',async()=>{
+    jest.setSystemTime(new Date('2026-08-08T10:00:00'));
+    const posted=[],pages=[];
+    server=async(url,init={})=>{
+      if(url.includes('field/caisse/events')){const events=JSON.parse(init.body).events;posted.push(...events);return json(200,{accepted:events.map(row=>row.uuid),duplicates:[],rejected:[]});}
+      if(url.includes('field/caisse')){pages.push(url);return json(200,url.includes('offset=30')?caisse({historique:{mouvements:[{id:'old',source:'depense',type:'depense',montant:-80,statut:'confirme',caisse:'voyage',voyage:200,voyage_nom:'Merzouga',avec:null,libelle:'Taxi',note:'',recorded_at:'2026-05-02T09:00:00+01:00',confirme_at:'',raison_annulation:''}],suivant:null}}):caisse());}
+      return json(200,[{id:318,destination:'Imsouane',date_depart:'2026-08-07',date_retour:'2026-08-09',statut:'terrain',nb_participants:2}]);
+    };
+    const data=await mount();
+    // The trip list opens « Ma caisse » with its balance and what waits for me.
+    const entry=host.querySelector('[data-field-cash-open]');
+    expect(text(entry)).toContain('Ma caisse');expect(text(entry)).toContain('Solde 4 000 MAD');expect(text(entry)).toContain('1 à confirmer');
+    entry.click();await settle();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).toContain('vue=caisse');expect(pushState.mock.calls.at(-1)[2]).not.toContain('edition_id');
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Ma caisse');
+    expect(host.querySelector('[data-field-back]').getAttribute('aria-label')).toBe('Retour à mes voyages');
+    expect(text(host.querySelector('.field-cash-total'))).toBe('4 000 MAD');
+    expect(text(host.querySelector('[data-field-cash-balance]'))).toContain('En attente de confirmation : +1 000 MAD');
+    expect(text(host.querySelector('.field-cash-trips'))).toContain('Imsouane');
+    expect(host.querySelector('b')).toBeNull();
+
+    // Confirming asks first; then the step waits on this device and the line says so.
+    host.querySelector('[data-field-cash-confirm="t-sara"]').click();
+    expect(text(host.querySelector('#field-cash-ask-t-sara'))).toBe('Vous avez bien reçu 1 000 MAD ?');expect(document.activeElement).toBe(host.querySelector('[data-field-cash-yes="t-sara"]'));
+    host.querySelector('[data-field-cash-no="t-sara"]').click();
+    expect(host.querySelector('#field-cash-ask-t-sara')).toBeNull();expect(document.activeElement).toBe(host.querySelector('[data-field-cash-confirm="t-sara"]'));
+    online=false;window.dispatchEvent(new Event('offline'));await settle();
+    host.querySelector('[data-field-cash-confirm="t-sara"]').click();host.querySelector('[data-field-cash-yes="t-sara"]').click();await settle();
+    expect(outbox().map(row=>[row.editionId,row.type,row.payload])).toEqual([[0,'transfert_confirme',{transfert_id:'t-sara'}]]);
+    expect(text(host.querySelector('[data-field-cash-confirm]'))).toContain('Envoi en attente');
+
+    // A hand-in to the office: an administrator and an amount, then a summary to confirm.
+    host.querySelector('[data-field-cash-step="remise"]').click();
+    const form=()=>host.querySelector('[data-field-give]'),error=()=>host.querySelector('#field-give-error');
+    expect(document.activeElement).toBe(form().elements.personne);
+    submit(form());
+    expect(error().textContent).toBe('Choisissez l’administrateur qui reçoit l’argent.');expect(document.activeElement).toBe(form().elements.personne);
+    form().elements.personne.value='1';form().elements.personne.dispatchEvent(new Event('change',{bubbles:true}));
+    type(form().elements.montant,'3 000 MAD');submit(form());
+    expect(error().textContent).toBe('Saisissez un montant en MAD, par exemple 1000 ou 1 000,50.');expect(form().elements.montant.getAttribute('aria-invalid')).toBe('true');
+    // Typing survives a sync tick that repaints the form.
+    form().elements.montant.focus();type(form().elements.montant,'3 000');
+    window.dispatchEvent(new Event('offline'));await settle();
+    expect([document.activeElement,form().elements.montant.value]).toEqual([form().elements.montant,'3 000']);
+    type(form().elements.note,'Enveloppe');submit(form());
+    expect(text(host.querySelector('#field-give-ask'))).toBe('Remettre 3 000 MAD à Nadia Admin ? Votre solde baisse quand Nadia Admin confirme la réception.');
+    host.querySelector('[data-field-cash-edit]').click();
+    expect([form().elements.personne.value,form().elements.montant.value,form().elements.note.value]).toEqual(['1','3 000','Enveloppe']);
+    submit(form());host.querySelector('[data-field-cash-send]').click();await settle();
+    expect(outbox().at(-1)).toMatchObject({editionId:0,type:'remise',payload:{administrateur_id:1,montant:3000,note:'Enveloppe'},state:'pending'});
+    expect(document.activeElement).toBe(host.querySelector('[data-field-cash-step="remise"]'));
+    const first=host.querySelector('.field-cash-history li');
+    expect(text(first)).toContain('Remis à Nadia Admin');expect(text(first)).toContain('Envoi en attente');expect(text(first)).toContain('−3 000 MAD');
+
+    // Back online, both steps go to the person's own route, then « Ma caisse » reloads.
+    online=true;server.calls=0;window.dispatchEvent(new Event('online'));await data.flush();await settle();await settle();
+    expect(calls.filter(call=>call.url.includes('field/caisse/events'))).toHaveLength(1);
+    expect(posted.map(row=>row.type)).toEqual(['transfert_confirme','remise']);
+    expect(outbox()).toEqual([]);
+
+    // « Voir plus » adds the next page of history.
+    host.querySelector('[data-field-cash-more]').click();await settle();await settle();
+    expect(pages.at(-1)).toContain('offset=30');
+    expect(text(host.querySelector('.field-cash-history'))).toContain('Dépense · Taxi');
+    expect(host.querySelector('[data-field-cash-more]')).toBeNull();
+    // Back returns to the trip list, and the browser's back reopens « Ma caisse ».
+    host.querySelector('[data-field-back]').click();await settle();
+    expect(pushState.mock.calls.at(-1)[2]).not.toContain('vue=');expect(host.querySelector('[data-field-cash-open]')).not.toBeNull();
+    window.history.replaceState(null,'','/?vue=caisse');window.dispatchEvent(new PopStateEvent('popstate'));await settle();await settle();
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Ma caisse');
+    window.history.replaceState(null,'','/');
+  });
+  test('Ma caisse: with the CRM’s shared dropdown, the person’s dropdown takes the focus and keeps it across a repaint (#1374)',async()=>{
+    // Like controls.js: a select is hidden behind a dropdown button by a mutation observer.
+    const enhance=root=>root.querySelectorAll?.('select:not(.choice-native-hidden)').forEach(select=>{select.classList.add('choice-native-hidden');select.style.display='none';const host=document.createElement('div');host.className='choice-control';host.innerHTML='<button type="button">'+select.options[select.selectedIndex]?.textContent+'</button>';select.after(host);});
+    const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>node.nodeType===1&&enhance(node.parentElement||node))));
+    server=async url=>url.includes('field/caisse')?json(200,caisse({a_confirmer:[]})):json(200,[]);
+    window.history.replaceState(null,'','/?vue=caisse');
+    observer.observe(document.body,{childList:true,subtree:true});
+    try{
+      await mount({vue:'caisse'});
+      host.querySelector('[data-field-cash-step="transfert"]').click();await settle();
+      const button=()=>host.querySelector('[data-field-give] .choice-control button');
+      expect(document.activeElement).toBe(button());
+      // Picking a colleague repaints the form at the next sync tick: the new dropdown keeps the focus.
+      const select=host.querySelector('[data-field-give] select');select.value='23';select.dispatchEvent(new Event('change',{bubbles:true}));
+      window.dispatchEvent(new Event('offline'));await settle();
+      expect(button().textContent).toBe('Omar Test');expect(document.activeElement).toBe(button());
+      // A refused form points at the dropdown too.
+      submit(host.querySelector('[data-field-give]'));await settle();
+      expect(host.querySelector('#field-give-error').textContent).toBe('Saisissez un montant en MAD, par exemple 1000 ou 1 000,50.');
+    }finally{observer.disconnect();window.history.replaceState(null,'','/');}
+  });
+  test('Ma caisse: an office role without the module sees nothing and a refused step can be removed (#1374)',async()=>{
+    server=async url=>url.includes('field/caisse')?json(403,{code:'rest_forbidden'}):json(200,[]);
+    await mount();
+    expect(host.querySelector('[data-field-cash-open]')).toBeNull();
+    localStorage.setItem('triplan-field:v1:17:outbox',JSON.stringify([{uuid:'u9',editionId:0,type:'remise',payload:{administrateur_id:1,montant:100},recorded_at:'2026-08-07T18:00:00+01:00',state:'rejected',reason:'administrateur_invalide'}]));
+    server=async url=>url.includes('field/caisse')?json(200,caisse({a_confirmer:[]})):json(200,[]);
+    window.history.replaceState(null,'','/?vue=caisse');controller.destroy();await mount({vue:'caisse'});
+    expect(text(host.querySelector('[data-field-cash-refused]'))).toContain('Remise de 100 MAD refusée (administrateur invalide)');
+    expect(host.querySelector('[data-field-cash-part="confirm"]').hidden).toBe(true);
+    host.querySelector('[data-field-dismiss="u9"]').click();
+    expect(host.querySelector('[data-field-cash-refused]').textContent).toBe('');
+    window.history.replaceState(null,'','/');
+  });
+  /** The trip's cash in its packet (#1374): Youssef (17) and Sara (22) lead it, Omar (23) is on repérage. */
+  const treasuryPacket=(caisseOverrides={},overrides={})=>bilanPacket({...overrides,caisse:{tresorier:null,passation:null,soldes:[],blocages:['tresorier_manquant'],
+    equipe:[{id:23,nom:'Omar Test',tresorerie:false},{id:22,nom:'Sara Test',tresorerie:true},{id:24,nom:'Leila <b>Test</b>',tresorerie:true},{id:17,nom:'Youssef Amrani',tresorerie:true}],...caisseOverrides}});
+  test('treasury: an accompagnateur takes it, then hands it to a colleague who accepts; the closure waits for it (#1374, RH-24)',async()=>{
+    jest.setSystemTime(new Date('2026-08-05T10:00:00'));
+    let current=treasuryPacket();const posted=[];
+    server=async(url,init={})=>{
+      if(url.includes('field/caisse/events')){const events=JSON.parse(init.body).events;posted.push(...events);
+        for(const row of events){if(row.type==='tresorerie_prise')current=treasuryPacket({tresorier:{id:17,nom:'Youssef Amrani'},blocages:[]});if(row.type==='tresorerie_passee')current=treasuryPacket({tresorier:{id:17,nom:'Youssef Amrani'},passation:{id:row.uuid,vers:{id:22,nom:'Sara Test'}},blocages:[]});}
+        return json(200,{accepted:events.map(row=>row.uuid),duplicates:[],rejected:[]});}
+      if(url.includes('field/caisse'))return json(200,caisse({a_confirmer:[]}));
+      return json(200,current);
+    };
+    window.history.replaceState(null,'','/?edition_id=318&vue=preparation');
+    const data=await mount({edition_id:'318'}),treasury=()=>host.querySelector('[data-field-treasury]');
+    expect(text(treasury())).toContain('Personne ne tient la trésorerie : la clôture l’attend.');
+    expect(host.querySelector('[data-field-close-open]').getAttribute('aria-disabled')).toBe('true');
+    // Taken without network: it waits on this device and already counts here.
+    online=false;window.dispatchEvent(new Event('offline'));await settle();
+    host.querySelector('[data-field-treasury-take]').click();await settle();
+    expect(outbox().at(-1)).toMatchObject({editionId:0,type:'tresorerie_prise',payload:{edition_id:318}});
+    expect(text(treasury())).toContain('Vous tenez la trésorerie (envoi en attente).');
+    expect(document.activeElement.id).toBe('field-prep-treasury');
+    online=true;window.dispatchEvent(new Event('online'));await data.flush();await settle();await settle();
+    expect(text(treasury())).toContain('Vous tenez la trésorerie.');
+    // The handover offers only the trip's other accompagnateurs, not repérage.
+    host.querySelector('[data-field-treasury-hand]').click();
+    const select=host.querySelector('[data-field-handover-select]');
+    expect([...select.options].map(option=>option.textContent)).toEqual(['Choisir…','Sara Test','Leila <b>Test</b>']);
+    expect(document.activeElement).toBe(select);
+    select.value='22';select.dispatchEvent(new Event('change',{bubbles:true}));submit(host.querySelector('[data-field-handover]'));await data.flush();await settle();await settle();
+    expect(posted.map(row=>[row.type,row.payload])).toEqual([['tresorerie_prise',{edition_id:318}],['tresorerie_passee',{edition_id:318,destinataire_id:22}]]);
+    expect(text(treasury())).toContain('Sara Test doit accepter la trésorerie.');
+    expect(host.querySelector('[data-field-treasury-hand]')).toBeNull();
+    expect(host.querySelector('b')).toBeNull();
+    // A step the server refused stays in the card until removed.
+    localStorage.setItem('triplan-field:v1:17:outbox',JSON.stringify([{uuid:'x1',editionId:0,type:'transfert',payload:{destinataire_id:22,montant:80,edition_id:318},recorded_at:'2026-08-05T11:00:00+01:00',state:'rejected',reason:'hors_voyage'}]));
+    data.subscribe(()=>{});window.dispatchEvent(new Event('online'));await settle();
+    host.querySelector('[data-field-tab="checkin"]').click();await settle();host.querySelector('[data-field-tab="preparation"]').click();await settle();
+    expect(text(treasury())).toContain('Transfert de 80 MAD refusée (pas dans ce voyage)');
+    host.querySelector('[data-field-dismiss="x1"]').click();await settle();
+    expect(text(treasury())).not.toContain('refusée');
+    window.history.replaceState(null,'','/');
+  });
+  test('treasury: a member hands trip cash to the treasurer, and « Clôturer » says who still holds some (#1374, RH-25)',async()=>{
+    jest.setSystemTime(new Date('2026-08-10T09:00:00'));
+    const base=treasuryPacket({tresorier:{id:22,nom:'Sara Test'},blocages:['solde_voyage:17','solde_voyage:24'],soldes:[{user_id:17,nom:'Youssef Amrani',solde:250,en_attente:0},{user_id:24,nom:'Leila <b>Test</b>',solde:-40,en_attente:0}]});
+    base.participants[0].check_depart=true;base.participants[0].reliquat_du=0;base.bilan={...base.bilan,reste_a_encaisser:0,clients_a_encaisser:0,clients:[],alertes:[]};
+    server=async url=>url.includes('field/caisse/events')?json(200,{accepted:[],duplicates:[],rejected:[]}):url.includes('field/caisse')?json(200,caisse({a_confirmer:[]})):json(200,base);
+    window.history.replaceState(null,'','/?edition_id=318&vue=preparation');
+    await mount({edition_id:'318'});
+    const close=()=>host.querySelector('[data-field-close-open]');
+    expect(close().getAttribute('aria-disabled')).toBe('true');
+    close().click();await settle();
+    expect(notices).toEqual(['Clôture impossible : 2 membres de l’équipe ont encore de l’argent du voyage.']);
+    const treasury=()=>host.querySelector('[data-field-treasury]');
+    expect(text(treasury())).toContain('Trésorier : Sara Test');expect(text(treasury())).toContain('Vous avez 250 MAD du voyage.');
+    online=false;window.dispatchEvent(new Event('offline'));await settle();
+    host.querySelector('[data-field-treasury-give]').click();
+    expect(text(host.querySelector('#field-treasury-send'))).toBe('Remettre 250 MAD à Sara Test ? Cela compte quand Sara Test confirme.');
+    host.querySelector('[data-field-treasury-yes]').click();await settle();
+    expect(outbox().at(-1)).toMatchObject({editionId:0,type:'transfert',payload:{destinataire_id:22,montant:250,edition_id:318}});
+    expect(text(treasury())).toContain('En attente de confirmation');expect(host.querySelector('[data-field-treasury-give]')).toBeNull();
+    // The closure's checklist names who still holds trip cash.
+    host.querySelector('[data-field-tab="payments"]').click();await settle();
+    window.history.replaceState(null,'','/?edition_id=318&vue=cloture');controller.destroy();await mount({edition_id:'318'});
+    const checks=[...host.querySelectorAll('.field-closure-checks li')].map(node=>node.textContent.trim());
+    expect(checks).toContain('Trésorerie tenue par Sara Test.');
+    expect(checks).toContain('Youssef Amrani (250 MAD), Leila <b>Test</b> (−40 MAD) : argent du voyage à régler avec le trésorier.Trésorerie');
+    expect(checks).toContain('1 saisie attend l’envoi.');
+    expect(host.querySelector('b')).toBeNull();
     window.history.replaceState(null,'','/');
   });
   test('closure decided by the office: read-only, with what was paid to each provider and the comment (#837, #1063)',async()=>{

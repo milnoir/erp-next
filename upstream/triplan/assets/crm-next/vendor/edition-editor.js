@@ -352,8 +352,9 @@ window.TriplanEditionTableEditor = function ({ root, canEdit, allowMobile = fals
       const people = context.options.filter(person => eligible(person).length && matches(person.name, search.value)).sort((a, b) => Number(!!a.busy.length) - Number(!!b.busy.length));
       people.forEach(person => {
         const selected = Object.values(context.value).some(ids => ids.includes(person.id));
+        const experience = window.TriplanProviderLinkControls?.experience?.(person, context) || '';
         const row = document.createElement('div'); row.className = 'crm-edition-picker-row';
-        row.innerHTML = `<div><strong>${esc(person.name)}</strong><small><span class="crm-edition-person-status">${person.status === 'freelance' ? 'Freelance' : 'Team'}</span> · <span class="${person.busy.length ? 'is-busy' : 'is-free'}">${selected ? 'Déjà dans l’équipe' : person.busy.length ? 'Indisponible · ' + person.busy.length + ' édition(s)' : 'Disponible'}</span></small></div><div class="crm-edition-picker-row__actions"></div>`;
+        row.innerHTML = `<div><strong>${esc(person.name)}</strong><small><span class="crm-edition-person-status">${person.status === 'freelance' ? 'Freelance' : 'Team'}</span> · <span class="${person.busy.length ? 'is-busy' : 'is-free'}">${selected ? 'Déjà dans l’équipe' : person.busy.length ? 'Indisponible · ' + person.busy.length + ' édition(s)' : 'Disponible'}</span>${experience ? ' · ' + experience : ''}</small></div><div class="crm-edition-picker-row__actions"></div>`;
         eligible(person).forEach(role => {
           const button = document.createElement('button'); button.type = 'button'; button.className = `crm-edition-picker-add crm-team-role-color ${role === 'accompagnateur' ? 'is-staff' : 'is-scout'}`; button.style.cssText=roleStyle(configs[role]);
           button.innerHTML = `<i class="fa-solid fa-plus" aria-hidden="true"></i> ${esc(configs[role].shortLabel)}`;

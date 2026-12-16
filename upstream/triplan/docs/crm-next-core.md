@@ -564,6 +564,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `tasks.record_permissions` | list of `post type => permissions` | `TaskAccess::record()` | `CrmAjaxAccess::recordPermissions()` |
 | `tasks.record_paths` | list of `type => path before the id` | `TaskService::recordUrl()` (`/CRM/<path><id>`) | no link |
 | `tasks.notice_type` | record type | task inbox: the record a notification opens (notifications column `edition_id`) | no link |
+| `tasks.mention_threads` | list of `comment post type => {type, label, readable, title?}` | `CommentMentions` (#1411): threads whose `@` tags notify in the bell. `type` is a `tasks.record_paths` type (the link, with `comment_id`), `label` French, `readable(id, WP_User): bool` the thread's admission for the tagged member (`ObjectComments::readableBy()` for an adapter), `title(id): string` the record's name in the message | none: only task comments notify tags |
 | `tasks.fields` | list of callable(task, input): task | `TaskService` fields: the application's checks of its own types | none |
 | `tasks.member` | list of callable(user): array | `TaskModule::config()`: extra keys of each member | none |
 | `tasks.config` | list of callable(): array | `TaskModule::config()`: extra settings | none |
@@ -580,6 +581,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `jobs.refresh` | callable(row): ?[status, data] | `TaskCenter::refresh()`: a source's receipt state (null: unchanged) | unchanged |
 | `jobs.retry` | callable(owner, id, version, &data): status | `TaskCenter::runRetry()` | the retry fails |
 | `jobs.audit` | callable(job, runner, run, context) | `TaskCenter::auditedRetry()`: wraps the scheduled retry | runs it |
+| `comments.created` | list of callable(comment id) | `ObjectComments::created()`, after each published comment and on a replayed request key; a listener that throws is logged. The `tasks` module adds `CommentMentions::notify` | none |
 | `rich.scopes` | list of callable(scope, id): ?bool (true private, false public; throws to refuse) | `CrmRichContent::authorizeScope()`, first answer wins | refused |
 | `rich.private_scopes` | list of scopes | `CrmRichContent::privateImage()`: scopes whose images are stored privately | none |
 | `users.phone` | callable(id): string | `CrmRichContent::profile()` (profile badge) | the `phone` user meta |
@@ -618,7 +620,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `renderer.navigation` | callable(): menu surfaces | `CrmNext::config()` `navigation`, allowed pages and titles (Triplan: `CrmMenus::current()`) | no menu |
 | `renderer.route_rule` | list of callable(page, query): ?bool | `CrmNext::config()`: the application decides first (true open, false denied) | open pages (`home`, `profile`, `access.open_pages`) or the page permission |
 | `renderer.pages` | list of callable(): pages | `CrmNext::config()` `allowedPages`: pages outside the menu | none |
-| `renderer.query_keys` | list of query keys | `CrmNext::config()` `route.query`: scalar values passed to the page, in this order | `tab`, `view`, `doc`, `id`, `user_id`, `role_id`, `task_id`, `type_id`, `preview`, `access_denied` |
+| `renderer.query_keys` | list of query keys | `CrmNext::config()` `route.query`: scalar values passed to the page, in this order | `tab`, `view`, `doc`, `id`, `user_id`, `role_id`, `task_id`, `type_id`, `comment_id`, `preview`, `access_denied` |
 | `renderer.titles` | list of `page => title` | `CrmNext::config()` `route.title`, over the menu's titles | the page slug in words |
 | `renderer.route` | list of callable(route, page permission): route | `CrmNext::config()` `route` (`{page, query, title}`): the application's own route details | none |
 | `renderer.config` | list of callable(config): keys | `CrmNext::config()`: the application's own `TriplanNextConfig` keys, added or replaced | none |

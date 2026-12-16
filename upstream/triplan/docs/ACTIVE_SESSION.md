@@ -1,3 +1,172 @@
+# Records open a message's inbox conversation (v2) — #980 — 2026-12-16
+
+- Marketing epic #957. Branch `feature/980-record-open-conversation-20261216` from `develop`; PR to `develop` only.
+- On the lead's and the contact's « Messages » cards, a message of an inbox conversation shows « Ouvrir la
+  conversation » under its steps (`conversation_url` in `triplan_message_events`), for those who may open the inbox.
+  See [MARKETING.md](MARKETING.md#message-journal-962).
+
+# v2 launch dossier (v2) — #622 — 2026-12-16
+
+- Launch epic #622 (parity #621: all 50 sub-issues on staging). Branch `docs/622-v2-launch-dossier-20261216` from
+  `develop`; PR to `develop` only. [V2-LAUNCH.md](V2-LAUNCH.md) maps the launch: steps, scope, blockers (no
+  production switch yet, untested fallback and team host, day-one defects, write paths never run on staging),
+  changes that go live without a switch, production configuration, contracts, branch reconciliation and rollback.
+  The pinned session « Parity & v2 launch — owner » keeps it current.
+
+# HR: accompagnateur experience per destination (v2) — #1431 — 2026-12-16
+
+- HR epic #1367. Branch `feature/1431-hr-experience-20261216` from `develop`; PR to `develop` only.
+- `Hr/Experience` counts each person's past, non-cancelled group trips per destination from the CRM's teams
+  (repérage apart, unpublished planning counted). The team picker shows the trip destination's counts next to each
+  name, most experienced first within the same availability (#1433 replaces that rank in `teamOrder`); the
+  Accompagnateurs record has an « Expérience » card; each person sees theirs in « Mon expérience »
+  (`/CRM/my-experience`). See [HR.md](HR.md#experience-1431).
+- Private YouVIP/Business trips are left out: linking one to a group-trip destination is #1442 (filed 2026-12-16).
+
+# Comment tags notify in the CRM bell (production hotfix, develop port) — #1411 — 2026-12-16
+
+- Issue #1411 (`v1`). Hotfix `hotfix/1411-mention-notification-20261216` from `main` (PR #1429, b60fe1dd, in
+  production); this port `feature/1411-mention-port-develop-20261216` to `develop`. There the generic delivery lives
+  in the CRM Next tasks module (`CrmNext\Modules\Tasks\CommentMentions`, hooks `comments.created` and
+  `tasks.mention_threads`); Triplan registers its lead, contact, edition and provider threads
+  (`CrmNextApp\Comments`). The bell link opens the record on the comment (`comment_id`), in CRM Next through
+  `comments.js`. See [CRM-COMMENTS.md](CRM-COMMENTS.md#mention-notifications-1411) and the
+  [release note](releases/2026-12-16-comment-mention-notifications.md).
+
+# Inbox « Détacher » and link history (v2) — #980 part 1 — 2026-12-16
+
+- Marketing epic #957. Branch `feature/980-inbox-contact-lead-creation-20261216` from `develop`; PR to `develop` only.
+- « Détacher » in the inbox's « Associer » dialog takes the contact and lead off a conversation for good (`detached`,
+  conversation schema 1.4.0): the next messages keep none until the team ties it again. Each choice is kept in
+  `wp_triplan_conversation_links` and shown under « Historique ». Instagram and Messenger search by the name Meta gave.
+  See [MARKETING.md](MARKETING.md#inbox-977).
+- Next in #980: create a contact and a lead from a conversation with its origin (field contract asked of the
+  tracking session, #993), and « Ouvrir la conversation » from the records' « Messages » cards.
+
+# HR: accompagnateur availability and experience (interview) — #1431 to #1435 — 2026-12-16
+
+- Interview with the user on planning trips' teams: availability entered in advance (each day free, not free or no
+  answer; 1st–15th for next month, later changes as requests to organisers; « not free » blocks the pick) and
+  experience per destination (past trips, repérage apart). Recorded in
+  [HR.md](HR.md#accompagnateur-availability-and-experience-interview-notes) (D-08, D-09, RH-26 to RH-33).
+- Issues #1431 (experience), #1432 (« Mes disponibilités »), #1433 (picker and month grid), #1434 (window, requests,
+  reminders), #1435 (sheet comparison, needs the link), sub-issues of #1367, « Nouveau », priorities not set.
+
+# Origin of leads created from an inbox conversation — #993 (for #980) — 2026-12-16
+
+- v2 only (`develop`), asked by the Marketing v2 session: `ConversationLeadOrigin::apply($leadIds, $conversation)` writes
+  the conversation's channel, first touch, last ad (campaign from `MetaAdCampaigns`), `lead_ctwa_clid`,
+  `lead_messaging_channel` and `lead_conversation_id` onto leads the inbox creates; a campaign Meta cannot name yet is
+  filled in by a background job. No event is sent yet: the
+  `business_messaging` QualifiedLead/Purchase remain #993's next part. Contract in TECHNICAL.md.
+
+# « Clients au départ » excludes cancelled paid leads (production hotfix, develop port) — #1363 — 2026-12-16
+
+- Issue #1363 (`v1`, bug). Hotfix `hotfix/1363-clients-au-depart-20261216` from `main` (PR #1412); this port
+  `fix/1363-clients-au-depart-develop-20261216` to `develop`. `paid_departures` in
+  `LeadAnalyticsStore::getPerformanceTotals` counts only paid leads with status confirmed, current or past trip (the
+  fill-rate statuses), on the classic dashboards and in CRM Next (`Dashboards.php`). Marketing « Clients » /
+  « Coût par client », « Leads payés » and the Leads « Clients » filter stay as they are (user, 2026-12-16). See the
+  [release note](releases/2026-12-16-clients-au-depart.md) and [DASHBOARD-METRICS.md](DASHBOARD-METRICS.md).
+- Port PR #1415 merged as 71ee1d97 and deployed on staging (5 « Clients au départ » on the three CRM Next dashboards
+  for October); hotfix PR #1412 merged as 3240ed7b and deployed to production. #1363 closed, card « En prod ».
+
+# Unfilled Meta parameters are no campaign — #1424 — 2026-12-16
+
+- Issue #1424 (`v1`, bug), lead 117091 reported in chat: `hotfix/1424-unfilled-ad-placeholders-20261216` from
+  `main`, then the `develop` port. `UnfilledAdParameter` empties « {{campaign.id}} » on new leads (after the
+  channel and the last ad are decided) and hides it on older ones (panel, CPL by campaign, campaign returns).
+  See the [release note](releases/2026-12-16-unfilled-ad-parameters.md).
+
+# Lead tables: first touch and last ad dates — #1414 — 2026-12-16
+
+- Issue #1414 (`v1`), asked in chat: `hotfix/1414-lead-table-touch-times-20261216` from `main`, then the `develop`
+  port with the CRM Next lead list. Columns « Premier contact » and « Dernière pub · date » after « Dernière pub
+  cliquée » (`LeadTouchTime`). See the [release note](releases/2026-12-16-lead-table-touch-times.md). The v2
+  client timeline up to payment is recorded on #706.
+
+# HR monthly pay statements and « Ma paie » (v2) — #1372 — 2026-12-16
+
+- Sub-issue of the HR epic #1367, P1. PR #1418 merged into `develop` (`0eab8d6b`) with the user's OK and deployed on
+  staging, checked there end to end ([release note](releases/2026-12-16-hr-monthly-pay.md)). Card « Sur staging ».
+- New « RH › Relevés de paie » in CRM Next (`/CRM/pay-statements?month=YYYY-MM`): one statement per Freelance
+  accompagnateur and month of departure (the #1371 trip lines), bonuses and deductions with a reason, « Valider le
+  relevé » (a frozen copy; a later difference shows as an écart to carry by hand), then « Marquer payé » with the
+  transfer's date and reference. Stored in the user meta `tp_hr_pay_<YYYY-MM>`. Right: page `rh.pay-statements` plus
+  action `hr.approve-pay`. « Ma paie » (`/CRM/my-pay`): the person's own approved months, read only. Details in
+  [HR.md](HR.md#monthly-pay-statements-1372).
+- User decisions on 2026-12-16: Freelance only, frozen after approval, 33.33 shares, CRM page now and field app
+  later, and D-07 (a month waits until its trips are back). Other derived rules are listed in HR.md, to confirm.
+
+# Fake-lead AJAX actions removed — #1333 — 2026-12-16
+
+- Issue #1333 (`v1`), found during #1324 and chosen as a hotfix in chat: `hotfix/1333-remove-send-event-to-meta-20261216`
+  from `main`, then the `develop` port. Removes the public `send_event_to_meta` and its twin `send_event_to_tiktok`
+  (fixed fake Lead from hard-coded personal data). See the [release note](releases/2026-12-16-remove-fake-lead-actions.md).
+
+# HR exit and contract-end reminder (v2) — #1369 — 2026-12-15
+
+- Sub-issue of the HR epic #1367, P1. PR #1398 merged into `develop` (`b0d8f7b4`) and deployed on staging, checked
+  there end to end ([release note](releases/2026-12-15-hr-exit-reminder.md)). Card « Sur staging ».
+- The employee file's « Départ » card records a date and a reason; on that date the account switches to Former
+  (sign-in blocked, sessions revoked): at once for a date already reached, otherwise by the daily check
+  `triplan_hr_daily` at 00:01 site time. The file is then read only under « Anciens ». 30 days before a CDD or stage
+  ends, the administrators get one « Contrat à renouveler » task per end date. Details in
+  [HR.md](HR.md#exit-and-contract-end-reminder-1369).
+- User decision (2026-12-15, [HR.md](HR.md#decisions) D-06): the file turns read only and moves to « Anciens » on the
+  exit date, not when the exit is recorded.
+
+# HR trip pay of the accompagnateurs (v2) — #1371 — 2026-12-15
+
+- Sub-issue of the HR epic #1367, P1. PR #1401 merged into `develop` (`71d92f01`) and PR #1404 (`?month=` reached
+  the page; `43790a80`), both deployed on staging and checked there with real trips and the four cases of the issue
+  ([release note](releases/2026-12-15-hr-trip-pay.md)). Card « Sur staging ».
+- New « RH › Paie des voyages » in CRM Next (`/CRM/trip-pay?month=YYYY-MM`): per trip, each accompagnateur's and
+  repérage member's nights × daily rate (destination rate first, else `EmployeeFiles::pay()`; Freelance contracts
+  only) and the commission on the extras margin (Σ `prix` − `prix_achat`) shared by the accompagnateurs; pending
+  until the bilan is validated. « Réglages » holds the commission percentage (option `tp_hr_trip_pay`) and the
+  destinations' daily rates (meta `tp_hr_daily_rate`). Right: page `rh.trip-pay` plus action `hr.trip-pay`.
+  The office « Bilan terrain » names activities without a buy price. Details in [HR.md](HR.md#trip-pay-1371).
+- Five rules confirmed by the user the same day (extras left out, rows without buy price left out and named, no
+  field app = 0, contract decides Freelance, no bilan = pending until #1372). #1372 adds up `TripPay::month()`.
+
+# Field cash « Ma caisse » and the trip's treasurer (v2) — #1374 — 2026-12-15
+
+- Sub-issue of the HR epic #1367. Branch `feature/1374-field-cash-20261215` from the #1373 branch (PR #1392); PR to
+  `develop` only, after #1392 is merged. Refs #1374.
+- `FieldCash` maps « Ma caisse » and treasury steps to `Hr\CashLedger` (`GET /field/caisse`,
+  `POST /field/caisse/events`); packet `caisse`; `charges[].cloture`; « Clôturer » refused without a treasurer or
+  while a member holds trip cash. Details in [field-module.md](field-module.md#cash-of-the-team--ma-caisse--and-the-trips-treasurer-1374-2026-12-15-staging-only).
+- Money and closure change: staging check with real ACF data on edition 208470 (smoke_accA/B through
+  `rest_do_request`, QA in the browser) and the user's OK before the merge. The gate blocks every closure on staging
+  until a treasurer is taken.
+
+# HR cash ledger of the accompagnateurs (v2) — #1373 — 2026-12-15
+
+- Sub-issue of the HR epic #1367, P1. Part 1: PR #1392 merged into `develop` (`ba25c7e5`) and deployed on staging,
+  checked there end to end ([release note](releases/2026-12-15-hr-cash-ledger.md)).
+- Part 2: PR #1400 merged into `develop` (`f481fde6`), deployed on staging and checked there
+  ([release note](releases/2026-12-15-hr-cash-office.md)); the card is « Sur staging ». Content: « RH › Caisses » (balances, a person's cash, record an
+  advance, confirm hand-ins), the limit and its task (RH-23), `CashOffice`, `CashLimit`, `CrmNextCash`, and the right
+  `rh.cash` + `hr.cash` in `HrAccess` (approved by the HR owner the same day): holders see every balance and record
+  advances; hand-in confirmation stays with the named administrator and the limit with administrators.
+- Part 1 back end: table `triplan_cash_ledger`, `Hr/CashLedger` (advances, hand-ins, transfers, the trip's
+  treasurer, reads) and `CashLedgerSync` (trip cash from field rows, fired by `triplan_field_entries_applied`).
+  Rules confirmed by the user the same day: one treasurer per trip, trip balances settled to 0 before « Clôturer ».
+  Interface in [HR.md](HR.md#cash-ledger-1373).
+- The field side (#1374, PR #1399) is on `develop`; its app calls the same service.
+
+# HR employee file (v2) — #1368 — 2026-12-15
+
+- Epic #1367, P1. Branch `feature/1368-hr-employee-file-20261215` from `develop`; PR to `develop` only. Refs #1368.
+- New « RH › Employés » in CRM Next (`/CRM/employees`): every staff account, « Actifs » and « Anciens », and a
+  private file per person (personal details, contract, pay details, scanned documents). Right: page `rh.employees`
+  from the role's menu plus the « RH » action `hr.files` (`HrAccess`), checked on every operation and download.
+  Storage: user meta `tp_hr_file` and `tp_hr_documents`, document bytes in the private directory. Pay tasks read
+  `EmployeeFiles::pay()`. Details in [HR.md](HR.md#employee-file--as-built-1368) and the
+  [release note](releases/2026-12-15-hr-employee-file.md).
+- Staging check uses synthetic values only. The prefill from a linked customer contact stays unconfirmed.
+
 # CRM Next « Rôles » direct page (v2) — #661 — 2026-12-15
 
 - Parity epic #621, last open parity task. Branch `feature/661-crm-next-roles-20261215` from `develop`; PR to

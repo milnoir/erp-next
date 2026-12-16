@@ -6,6 +6,7 @@ use CrmNext\Core\Access\Permissions;
 use CrmNext\Core\Access\CrmAccess;
 use CrmNext\Core\Access\CrmAjaxAccess;
 use CrmNext\Core\App;
+use CrmNext\Core\Hooks;
 use CrmNext\Modules\RichEditor\CrmRichContent;
 
 /** Reusable private object conversation; adapters declare storage and object admission. */
@@ -47,6 +48,40 @@ abstract class ObjectComments
         }
         if (!CrmAccess::any(CrmAjaxAccess::recordPermissions($objectId))) {
             throw new \RuntimeException('Vous n’avez pas accès à cette fiche.', 403);
+        }
+    }
+
+    /** The same admission as authorize(), for a team member who may not be the current user (#1411). */
+    public static function readableBy(int $objectId, \WP_User $user): bool
+    {
+        if ($objectId <= 0 || get_post_type($objectId) !== static::OBJECT_TYPE
+            || in_array(get_post_status($objectId), [false, 'trash', 'auto-draft'], true)) return false;
+        return self::admits($user, static::ROLES, CrmAjaxAccess::recordPermissions($objectId));
+    }
+
+    /** A thread's admission (roles, then any of its permissions) for any team member, as authorize() checks the current one. */
+    public static function admits(\WP_User $user, array $roles, array $permissions): bool
+    {
+        if (!CrmAccess::admitted($user)) return false;
+        $permissions = array_values(array_filter($permissions));
+        if (!array_filter($permissions, static fn($permission) => CrmAccess::allows($permission, $user))) return false;
+        if (!$roles || array_intersect($roles, (array) $user->roles)) return true;
+        // Configured CRM roles reach the module's actions through an explicit grant (Permissions).
+        if (count($roles) < 2) return false;
+        foreach ($permissions as $permission) if (CrmAccess::explicitlyAllows($permission, $user)) return true;
+        return false;
+    }
+
+    /**
+     * Tells the listeners of hook comments.created (callable(comment id)) that a comment was published, also on a
+     * replayed request key so a retry delivers what an interrupted request did not. A listener's failure is logged and
+     * never undoes or hides the comment.
+     */
+    public static function created(int $commentId): void
+    {
+        foreach (Hooks::all('comments.created') as $listener) {
+            try { $listener($commentId); }
+            catch (\Throwable $error) { App::log('comment listener: ' . $error->getMessage()); }
         }
     }
 
@@ -102,6 +137,13 @@ abstract class ObjectComments
     }
 
     public static function create(int $objectId, string $html, string $requestKey, array $files = [], int $replyTo = 0): array
+    {
+        $comment = self::store($objectId, $html, $requestKey, $files, $replyTo); // Forwarding call: static:: stays the adapter.
+        self::created((int) $comment['id']);
+        return $comment;
+    }
+
+    private static function store(int $objectId, string $html, string $requestKey, array $files, int $replyTo): array
     {
         static::authorize($objectId);
         if (!preg_match('/^[a-zA-Z0-9-]{16,80}$/D', $requestKey)) throw new \InvalidArgumentException('Identifiant de commentaire invalide.');

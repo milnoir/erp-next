@@ -894,6 +894,7 @@ function get_post($id) {
         'post_parent' => $GLOBALS['_wp_stubs']['post_parent'][(int) $id] ?? 0,
         'post_author' => $GLOBALS['_wp_stubs']['post_author'][(int) $id] ?? 0,
         'post_name' => $GLOBALS['_wp_stubs']['post_names'][(int) $id] ?? '',
+        'post_content' => $GLOBALS['_wp_stubs']['posts'][(int) $id]['post_content'] ?? '',
     ];
 }
 function get_page_by_path($path, $output = 'OBJECT', $post_type = 'page') {

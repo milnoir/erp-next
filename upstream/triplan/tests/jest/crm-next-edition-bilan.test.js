@@ -135,3 +135,9 @@ test('without the link, or for another edition, the block does not move the page
   try{await mount();expect(scroll).not.toHaveBeenCalled();expect(document.activeElement).toBe(document.body);}
   finally{history.replaceState(null,'',' ');}
 });
+
+test('activities noted without a buy price are named before validation: they count in no commission (#1371)',async()=>{
+  data.fieldBilan.mockResolvedValueOnce(context({sans_prix_achat:2}));
+  await mount();
+  expect([...host.querySelectorAll('.edition-bilan-alerts li')].map(node=>node.textContent)).toEqual(['1 client doit encore 690 MAD.','2 activités sans prix d’achat : hors commission des accompagnateurs.']);
+});

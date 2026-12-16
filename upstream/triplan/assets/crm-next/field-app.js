@@ -13,7 +13,7 @@
   const STATUS={preparation:'Préparation',terrain:'Sur le terrain',soumis:'Clôture à valider',valide:'Validé',cloture:'Clôturé'};
   const ROLES={transport:'Transport',hebergement:'Hébergement',guide:'Guide',activite:'Activités',restaurant:'Restauration',chauffeur:'Chauffeur',autre:'Autre'};
   const ROOMS={double:'Double',triple:'Triple',twin:'Twin',suite:'Suite',double_single:'Double à usage single',autre:'Autre'};
-  const REASONS={edition_cloturee:'voyage clôturé',acces_refuse:'accès retiré',unknown_type:'saisie inconnue',missing_uuid:'saisie invalide',voyageur_hors_voyage:'voyageur retiré du voyage',consigne_inconnue:'consigne retirée par le bureau',montant_invalide:'montant invalide',type_invalide:'type d’encaissement inconnu',mode_invalide:'mode de paiement inconnu',equipe_sans_encaissement:'pas d’encaissement pour l’équipe',raison_manquante:'raison manquante',cible_inconnue:'saisie introuvable',cible_bureau:'paiement du bureau',deja_annulee:'déjà annulée',activite_manquante:'activité sans nom',prix_invalide:'prix invalide',equipe_sans_activite:'pas d’activité pour l’équipe',categorie_invalide:'catégorie inconnue',libelle_manquant:'libellé manquant',prestataire_hors_voyage:'prestataire retiré du voyage',prestataire_invalide:'prestataire invalide',ville_invalide:'point de départ invalide',compte_invalide:'destinataire inconnu',etat_invalide:'état inconnu',materiel_invalide:'matériel invalide',materiel_inconnu:'matériel retiré par le bureau'};
+  const REASONS={edition_cloturee:'voyage clôturé',acces_refuse:'accès retiré',unknown_type:'saisie inconnue',missing_uuid:'saisie invalide',voyageur_hors_voyage:'voyageur retiré du voyage',consigne_inconnue:'consigne retirée par le bureau',montant_invalide:'montant invalide',type_invalide:'type d’encaissement inconnu',mode_invalide:'mode de paiement inconnu',equipe_sans_encaissement:'pas d’encaissement pour l’équipe',raison_manquante:'raison manquante',cible_inconnue:'saisie introuvable',cible_bureau:'paiement du bureau',deja_annulee:'déjà annulée',activite_manquante:'activité sans nom',prix_invalide:'prix invalide',equipe_sans_activite:'pas d’activité pour l’équipe',categorie_invalide:'catégorie inconnue',libelle_manquant:'libellé manquant',prestataire_hors_voyage:'prestataire retiré du voyage',prestataire_invalide:'prestataire invalide',ville_invalide:'point de départ invalide',compte_invalide:'destinataire inconnu',etat_invalide:'état inconnu',materiel_invalide:'matériel invalide',materiel_inconnu:'matériel retiré par le bureau',non_autorise:'non autorisé',administrateur_invalide:'administrateur invalide',accompagnateur_invalide:'accompagnateur invalide',destinataire_invalide:'destinataire invalide',hors_voyage:'pas dans ce voyage',edition_invalide:'voyage invalide',pas_accompagnateur_du_voyage:'réservé aux accompagnateurs du voyage',tresorier_existant:'trésorerie déjà prise',pas_tresorier:'vous ne tenez pas la trésorerie',passation_en_attente:'une passation attend déjà',mouvement_inconnu:'mouvement introuvable',mouvement_annule:'mouvement annulé',date_invalide:'date invalide',uuid_invalide:'saisie invalide',refuse:'refusée'};
   const CASH_TYPES={reliquat:'Reste du voyage',acompte:'Acompte',activite:'Activité',extra:'Extra',ecom:'Paiement en ligne',virement:'Virement'};
   const CASH_MODES={espece:'Espèces',virement:'Virement',carte:'Carte',payzone:'En ligne',autre:'Autre'};
   /** The field takes cash or a bank transfer (2026-12-08); the type follows what is owed, the trip first. */
@@ -118,6 +118,8 @@
     let expenseStep=null,shownExpenseStep='',expensePause=0,receiptFile=null,receiptUrl='',receiptFor='';const preparing=new Set();
     let toastTimer=0,toastLeft=0,toastAt=0,undoAction=null,drag=null,swipeQuiet=0;
     let bilanConfirm=false,bilanBusy=false,bilanError='',closureSeeded=0,closureNote='';const closureDraft=new Map(),painted=new WeakMap();
+    /** « Ma caisse » and the trip's treasury (#1374): a hand-in or transfer being written, a confirmation asked, history pages. */
+    let cashStep=null,cashConfirm='',treasuryStep=null,cashRead=null,cashDenied=false;const cashPages={rows:[],next:undefined,busy:false};
     const tripView=()=>['trip','checkin','payments','client','activities','expenses','preparation','bilan'].includes(view);
     host.classList.add('personal-page','field-page');host.setAttribute('aria-label','Terrain');
     if(!settings.enabled&&!provided){
@@ -160,6 +162,7 @@
     function header(title,subtitle,back){q('[data-field-title]').textContent=title;q('[data-field-subtitle]').textContent=subtitle||'';const button=q('[data-field-back]');button.hidden=!back;button.setAttribute('aria-label',backLabel());}
     /** Where the back arrow leads: in field mode, a tab goes back to the CRM (#1056). */
     function backLabel(){
+      if(view==='cash')return 'Retour à mes voyages';
       if(view==='client')return clientFrom==='bilan'?'Retour à la clôture':'Retour aux paiements';
       if(view==='activities'&&activityFrom)return 'Retour au voyageur';
       if(view==='expenses'||view==='bilan')return 'Retour au voyage';
@@ -186,7 +189,7 @@
       for(const trip of rows)groups[phase(trip,today)].push(trip);
       groups.upcoming.sort((a,b)=>String(a.date_depart).localeCompare(String(b.date_depart)));groups.past.sort((a,b)=>String(b.date_depart).localeCompare(String(a.date_depart)));
       const section=(key,title,trips)=>trips.length?'<section class="field-section" aria-labelledby="field-'+key+'"><h3 id="field-'+key+'">'+esc(title)+' <span>'+trips.length+'</span></h3><ul class="field-trips">'+trips.map(tripCard).join('')+'</ul></section>':'';
-      body.innerHTML=freshness(value,failed)+(rows.length?section('current','En cours',groups.current)+section('upcoming','À venir',groups.upcoming)+(groups.past.length?'<details class="field-section field-past"><summary><h3>Terminés <span>'+groups.past.length+'</span></h3></summary><ul class="field-trips">'+groups.past.map(tripCard).join('')+'</ul></details>':''):empty('route','Aucun voyage affecté','Vos voyages apparaissent ici dès que l’organisation vous affecte à une édition publiée.'));
+      body.innerHTML=freshness(value,failed)+'<div data-field-cash-entry>'+cashEntry()+'</div>'+(rows.length?section('current','En cours',groups.current)+section('upcoming','À venir',groups.upcoming)+(groups.past.length?'<details class="field-section field-past"><summary><h3>Terminés <span>'+groups.past.length+'</span></h3></summary><ul class="field-trips">'+groups.past.map(tripCard).join('')+'</ul></details>':''):empty('route','Aucun voyage affecté','Vos voyages apparaissent ici dès que l’organisation vous affecte à une édition publiée.'));
     }
     async function prefetch(rows){
       const today=localDay(new Date()),limit=localDay(new Date(Date.now()+PREFETCH_DAYS*86400000));
@@ -201,6 +204,7 @@
       header('Mes voyages','',false);
       if(!quiet)body.innerHTML=cached?'':'<div class="field-loading" role="status" aria-label="Chargement de vos voyages">'+'<span class="skeleton-bar"></span>'.repeat(3)+'</div>';
       if(cached&&!quiet)renderList(cached,false);
+      void refreshCash();
       try{const value=await sync.trips(signal);if(destroyed||signal.aborted||view!=='list')return;const next=JSON.stringify(value.rows);if(!quiet||next!==signature){signature=next;renderList(value,false);}if(Date.now()-lastPrefetch>PREFETCH_EVERY){lastPrefetch=Date.now();void prefetch(value.rows);}}
       catch(error){
         if(error.name==='AbortError'||destroyed||view!=='list')return;
@@ -688,6 +692,8 @@
       if(!q('[data-field-prep]')){
         // The client calls left this tab on 2026-12-08; the welcome message is written per destination.
         body.innerHTML='<div data-field-fresh></div><div data-field-outbox></div><section class="field-checkin" data-field-prep aria-label="Préparation"><p class="field-locked" data-field-prep-locked hidden>'+icon('lock')+' Voyage clôturé : la préparation est fermée.</p>'
+          // The trip's treasurer (#1374): taken before the departure, needed by the closure.
+          +'<section class="field-check-group" aria-labelledby="field-prep-treasury"><h3 id="field-prep-treasury" tabindex="-1">'+icon('vault')+' Trésorerie</h3><div data-field-treasury></div></section>'
           +'<section class="field-check-group" aria-labelledby="field-prep-kit"><h3 id="field-prep-kit" tabindex="-1">'+icon('suitcase-medical')+' Matériel à emporter <span data-field-kit-count></span></h3><div data-field-kit-list></div></section>'
           +'<section class="field-check-group" aria-labelledby="field-prep-providers"><h3 id="field-prep-providers" tabindex="-1">'+icon('handshake')+' Appels prestataires <span data-field-appel-count></span></h3><div data-field-appel-list></div></section>'
           +'<section class="field-check-group" aria-labelledby="field-prep-welcome"><h3 id="field-prep-welcome">'+icon('comment-dots')+' Message de bienvenue</h3><div data-field-welcome></div></section>'
@@ -716,6 +722,7 @@
       list.innerHTML=kit.length?'<ul class="field-consignes field-kit">'+kit.map(item=>'<li><button type="button" class="field-consigne'+(item.done?' is-done':'')+'" data-field-kit="'+esc(item.id)+'" aria-pressed="'+item.done+'"'+(locked?' disabled':'')+'>'+(item.done?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'<span class="field-consigne-text">'+esc(item.texte)+'</span></button></li>').join('')+'</ul>'
         :'<p class="field-none">'+(packet.preparation?'Aucun matériel listé pour ce voyage.':'Actualisez ce voyage avec du réseau pour voir le matériel.')+'</p>';
       keep(q('[data-field-welcome]'),welcomeBlock(packet));
+      keep(q('[data-field-treasury]'),treasuryBlock(packet));
       if(focused)q(focused)?.focus({preventScroll:true});
     }
     function toggleFirm(key){
@@ -786,9 +793,12 @@
     function closureState(packet){
       const clients=clientsOf(packet),here=presence(clients),marks=etatOf(clients),dues=balancesOf(packet),out=row=>marks.get(Number(row.lead_id))?.value==='abandon';
       const missing=clients.filter(row=>!out(row)&&!here.get(Number(row.lead_id))?.arrived),owing=clients.filter(row=>!out(row)&&dues.get(Number(row.lead_id)).total>0);
-      return {missing,owing,ready:!!packet.edition&&!missing.length&&!owing.length};
+      // The trip's cash (#1374, RH-25): a treasurer, and nobody else still holding trip cash.
+      const cash=cashState(packet);
+      return {missing,owing,cash,ready:!!packet.edition&&!missing.length&&!owing.length&&cash.treasurer&&!cash.holders.length};
     }
-    const closureWhy=state=>[state.missing.length?plural(state.missing.length,'voyageur ni présent ni en abandon','voyageurs ni présents ni en abandon'):'',state.owing.length?plural(state.owing.length,'voyageur doit','voyageurs doivent')+' encore de l’argent':''].filter(Boolean).join(' · ')||'voyage pas encore chargé';
+    const closureWhy=state=>[state.missing.length?plural(state.missing.length,'voyageur ni présent ni en abandon','voyageurs ni présents ni en abandon'):'',state.owing.length?plural(state.owing.length,'voyageur doit','voyageurs doivent')+' encore de l’argent':'',
+      state.cash&&!state.cash.treasurer?'personne ne tient la trésorerie':'',state.cash?.holders?.length?plural(state.cash.holders.length,'membre de l’équipe a','membres de l’équipe ont')+' encore de l’argent du voyage':''].filter(Boolean).join(' · ')||'voyage pas encore chargé';
     /** « Clôturer » opens the closure once every client is present or in abandon and nobody else owes anything; until then a tap says why. */
     function closeButton(){
       const button=q('[data-field-close-open]');if(!button||button.hidden)return;
@@ -852,19 +862,31 @@
         if(amount===0&&!note)return {error:'Expliquez en commentaire pourquoi rien n’a été payé à '+name+'.',focus:'[data-field-closure-comment="'+key+'"]'};
         if(amount<noted-0.005)return {error:'Pour '+name+', les dépenses déjà notées font '+money(noted)+' : corrigez le montant ou annulez la dépense en trop.',focus:'[data-field-closure-amount="'+key+'"]'};
         const extra=cents(amount-noted);
-        if(extra>0)charges.push({type:'charge',payload:{categorie:PROVIDER_CATEGORY[line.role]||'autre',libelle:name.slice(0,100),montant:extra,engage_id:key,note:('Clôture'+(note?' : '+note:'')).slice(0,300)}});
+        if(extra>0)charges.push({type:'charge',payload:{categorie:PROVIDER_CATEGORY[line.role]||'autre',libelle:name.slice(0,100),montant:extra,engage_id:key,note:('Clôture'+(note?' : '+note:'')).slice(0,300),cloture:true}});
         confirmations.push({engage_id:key,montant:amount,commentaire:note});
       }
       return {charges,confirmations,commentaire:closureNote.trim().slice(0,2000)};
     }
+    /**
+     * Focuses a control. A select is shown by the CRM's shared dropdown (controls.js), which hides it once its own
+     * mutation observer has run: the dropdown's button then takes the focus (#1374).
+     */
+    function focusField(node){
+      if(!node)return;
+      node.focus({preventScroll:true});
+      if(node.tagName==='SELECT')queueMicrotask(()=>{const button=node.nextElementSibling?.matches?.('.choice-control')?node.nextElementSibling.querySelector('button'):null;if(button&&node.isConnected)button.focus({preventScroll:true});});
+    }
     /** Re-renders a block only when it changed, keeping the focused field (and its caret) by its data attribute. */
     function keep(node,html){
       if(!node||painted.get(node)===html)return;
-      // The focused control is found again by all its data-field-* attributes (two fill chips differ only by their type).
-      const active=node.contains(document.activeElement)?document.activeElement:null,attrs=active?[...active.attributes].filter(item=>item.name.startsWith('data-field-')).map(item=>[item.name,item.value]):[];
+      // The focused control is found again by all its data-field-* attributes (two fill chips differ only by their type);
+      // a shared dropdown stands for the select just before it.
+      let active=node.contains(document.activeElement)?document.activeElement:null;
+      const dropdown=active?.closest?.('.choice-control');if(dropdown&&dropdown.previousElementSibling?.tagName==='SELECT')active=dropdown.previousElementSibling;
+      const attrs=active?[...active.attributes].filter(item=>item.name.startsWith('data-field-')).map(item=>[item.name,item.value]):[];
       let caret=null;if(active?.tagName==='INPUT')try{caret=[active.selectionStart,active.selectionEnd];}catch{}
       node.innerHTML=html;painted.set(node,html);
-      if(attrs.length){const target=[...node.querySelectorAll('['+attrs[0][0]+']')].find(item=>attrs.every(([name,value])=>item.getAttribute(name)===value));if(target){target.focus({preventScroll:true});if(caret)try{target.setSelectionRange(...caret);}catch{}}}
+      if(attrs.length){const target=[...node.querySelectorAll('['+attrs[0][0]+']')].find(item=>attrs.every(([name,value])=>item.getAttribute(name)===value));if(target){focusField(target);if(caret)try{target.setSelectionRange(...caret);}catch{}}}
     }
     function renderBilan(entry,failed){
       subHeader('Clôture du voyage',entry.packet?.edition||{});
@@ -884,7 +906,7 @@
     /** Updates the closure in place: a sync keeps what was typed, the focused field and the confirmation open. */
     function updateBilan(){
       const send=q('[data-field-bilan-send]');if(!send)return;
-      const packet=packetNow(),edition=packet.edition||{},bilan=packet.bilan,rows=sync.pending(editionId),online=sync.state().online,locked=decided(edition)||closed(edition);
+      const packet=packetNow(),edition=packet.edition||{},bilan=packet.bilan,rows=[...sync.pending(editionId),...tripCashAll()],online=sync.state().online,locked=decided(edition)||closed(edition);
       const waiting=rows.filter(row=>row.state==='pending').length,refused=rows.filter(row=>row.state==='rejected').length,receipts=sync.receipts(editionId).filter(row=>row.state==='waiting').length;
       q('[data-field-outbox]').innerHTML=outboxBlock(editionId);
       for(const part of host.querySelectorAll('[data-field-bilan-part]')){const key=part.dataset.fieldBilanPart;part.hidden=!bilan&&key!=='totals'||locked&&key==='checks';}
@@ -894,6 +916,8 @@
       keep(q('[data-field-bilan-checks]'),'<ul class="field-closure-checks">'
         +check(!state.missing.length,state.missing.length?closureWhy({missing:state.missing,owing:[]})+'.':'Chaque voyageur est présent ou en abandon.','checkin','Présences')
         +check(!state.owing.length,state.owing.length?closureWhy({missing:[],owing:state.owing})+'.':'Tout est encaissé.','payments','Paiements')
+        +(state.cash.known?check(state.cash.treasurer,state.cash.treasurer?'Trésorerie tenue par '+(state.cash.name||'un accompagnateur')+'.':'Personne ne tient la trésorerie.','preparation','Trésorerie')
+          +check(!state.cash.holders.length,state.cash.holders.length?state.cash.holders.map(row=>row.nom+' ('+signedMoney(row.solde)+')').join(', ')+' : argent du voyage à régler avec le trésorier.':'L’argent du voyage est chez le trésorier.','preparation','Trésorerie'):'')
         +check(!waiting&&!receipts,waiting||receipts?plural(waiting+receipts,'saisie attend','saisies attendent')+' l’envoi.':'Toutes les saisies sont envoyées.')
         +'</ul>');
       q('[data-field-bilan-totals]').innerHTML='<dl class="workspace-facts field-cash-facts"><div><dt>Entrées</dt><dd>'+esc(money(bilan.entrees))+'</dd></div><div><dt>Dépenses</dt><dd>'+esc(money(bilan.depenses))+'</dd></div>'
@@ -913,7 +937,7 @@
       const blocked=locked?'decided':!state.ready?'conditions':!online?'offline':(waiting||receipts)&&!bilanBusy?'waiting':'',alerts=[];
       if(!locked&&refused)alerts.push(plural(refused,'saisie refusée','saisies refusées')+' : voyez le voyage.');
       if(!locked&&!lines.length&&(bilan.alertes||[]).includes('charges_vides'))alerts.push('Aucune dépense notée.');
-      const why={decided:edition.statut==='cloture'?'Voyage clôturé : plus rien ne change.':'Le bureau a validé ce voyage.',conditions:'Clôture possible quand chaque voyageur est présent ou en abandon et que tout est encaissé.',offline:'Hors ligne : la clôture demande le réseau.',waiting:'Attendez l’envoi des saisies pour clôturer.'}[blocked]||'';
+      const why={decided:edition.statut==='cloture'?'Voyage clôturé : plus rien ne change.':'Le bureau a validé ce voyage.',conditions:'Clôture possible quand chaque voyageur est présent ou en abandon, que tout est encaissé et que l’argent du voyage est chez le trésorier.',offline:'Hors ligne : la clôture demande le réseau.',waiting:'Attendez l’envoi des saisies pour clôturer.'}[blocked]||'';
       if(blocked&&!bilanBusy)bilanConfirm=false;
       const active=host.contains(document.activeElement)?document.activeElement:null,control=['fieldBilanSubmit','fieldBilanConfirm','fieldBilanCancel'].find(key=>active&&key in active.dataset)||'';
       const action=blocked==='decided'?''
@@ -987,6 +1011,8 @@
       if(!quiet){signature='';if(cached){signature=JSON.stringify(cached.packet);paint(cached,false);}else{loadingHeader(id);body.innerHTML='<div class="field-loading" role="status" aria-label="Chargement du voyage">'+'<span class="skeleton-bar"></span>'.repeat(5)+'</div>';}}
       try{
         const entry=await sync.packet(id,signal);if(destroyed||signal.aborted||!tripView()||id!==editionId)return;
+        // The treasury card shows the transfers waiting for this person's confirmation (#1374).
+        if(view==='preparation')void refreshCash();
         if(autoTab){
           autoTab=false;const tab=defaultTab(id);
           if(tab&&tab!==view){view=tab;signature='';const url=new URL(location.href);url.searchParams.set('vue',VUES[view]);browser.replaceState?.(browser.state??null,'',url.href);}
@@ -1623,8 +1649,249 @@
       toast(message,{glyph:'rotate-left'});
     }
     function refreshAny(){
-      ({checkin:updateCheckin,payments:updatePayments,client:updateClient,activities:updateActivities,expenses:updateExpenses,preparation:updatePreparation,bilan:updateBilan}[view]||(()=>{}))();
+      ({checkin:updateCheckin,payments:updatePayments,client:updateClient,activities:updateActivities,expenses:updateExpenses,preparation:updatePreparation,bilan:updateBilan,cash:updateCash}[view]||(()=>{}))();
       closeButton();
+    }
+    // ── Ma caisse and the trip's treasurer (#1374) ────────────────────────
+    /** What a confirmation sends for each kind of movement waiting (HR cash ledger, #1373). */
+    const CONFIRM_EVENTS={avance:['avance_confirmee','avance_id'],transfert:['transfert_confirme','transfert_id'],remise:['remise_confirmee','remise_id'],tresorier:['tresorerie_acceptee','passation_id']};
+    const CONFIRM_KEYS=Object.values(CONFIRM_EVENTS).map(([,key])=>key);
+    const me=()=>Number(config.user?.id)||0;
+    const cashData=()=>sync.cachedCash()?.data||null;
+    const signedMoney=value=>{const amount=cents(value);return (amount<0?'−':'')+money(Math.abs(amount));};
+    /** Cash steps waiting on this device: they live under trip 0 of the outbox. */
+    const cashWaiting=()=>sync.pending(0).filter(row=>row.state==='pending');
+    /** This trip's cash steps on this device (each carries the trip's id): its treasury, transfers inside it. */
+    const tripCashAll=()=>sync.pending(0).filter(row=>Number(row.payload?.edition_id)===editionId);
+    const tripCashRows=()=>tripCashAll().filter(row=>row.state==='pending');
+    const confirmationWaiting=id=>cashWaiting().some(row=>CONFIRM_KEYS.some(key=>String(row.payload?.[key]??'')===String(id)));
+    /** Records a cash step on this device; false, with the reason shown, when it cannot be kept. */
+    function recordCash(type,payload){
+      try{sync.record(0,type,payload);}catch(error){notice(error.message);return false;}
+      return true;
+    }
+    /** « Ma caisse » on the trip list: the balance and what waits for a confirmation. */
+    function cashEntry(){
+      if(cashDenied)return '';
+      const data=cashData(),count=(data?.a_confirmer||[]).filter(item=>!confirmationWaiting(item.id)).length;
+      return '<button type="button" class="card field-trip field-cash-entry" data-field-cash-open><span class="field-cash-glyph" aria-hidden="true">'+icon('wallet')+'</span><span class="field-trip-main"><strong>Ma caisse</strong><span>'+(data?'Solde '+esc(signedMoney(data.solde)):'Votre argent du terrain')+'</span></span>'
+        +'<span class="field-trip-meta">'+(count?'<span class="badge amber">'+esc(plural(count,'à confirmer','à confirmer'))+'</span>':'')+'</span>'+icon('chevron-right')+'</button>';
+    }
+    /** Refreshes « Ma caisse » without showing it: the trip list's balance and the confirmations of a trip. */
+    async function refreshCash(){
+      if(cashDenied||destroyed)return;
+      cashRead?.abort();cashRead=new AbortController();
+      try{await sync.cash(cashRead.signal);}catch(error){if(error.status===403||error.status===404){cashDenied=true;keep(q('[data-field-cash-entry]'),'');}return;}
+      if(destroyed)return;
+      if(view==='list')keep(q('[data-field-cash-entry]'),cashEntry());
+      else if(view==='preparation')updatePreparation();
+      else if(view==='cash')updateCash();
+    }
+    function cashLoading(){header('Ma caisse','',true);body.innerHTML='<div class="field-loading" role="status" aria-label="Chargement de votre caisse">'+'<span class="skeleton-bar"></span>'.repeat(4)+'</div>';}
+    async function loadCash(quiet=false){
+      read?.abort();read=new AbortController();const signal=read.signal,cached=sync.cachedCash();
+      if(!quiet){if(cached)renderCash(cached,false);else cashLoading();}
+      try{const value=await sync.cash(signal);if(destroyed||signal.aborted||view!=='cash')return;renderCash(value,false);}
+      catch(error){
+        if(error.name==='AbortError'||destroyed||view!=='cash')return;
+        if(cached){if(!quiet)renderCash(cached,true);return;}
+        header('Ma caisse','',true);
+        body.innerHTML=empty(error.offline?'wifi':'triangle-exclamation',error.offline?'Hors ligne':'Caisse indisponible',error.offline?'Ouvrez votre caisse une fois avec du réseau pour la consulter ensuite sans connexion.':error.message,'<button type="button" class="button" data-field-retry>Réessayer</button>');
+      }
+    }
+    function renderCash(value,failed){
+      header('Ma caisse','',true);
+      if(!q('[data-field-cash-page]')){
+        const section=(key,title,extra='')=>'<section class="card field-card" aria-labelledby="field-cash-'+key+'" data-field-cash-part="'+key+'"><h3 id="field-cash-'+key+'">'+title+extra+'</h3><div data-field-cash-'+key+'></div></section>';
+        body.innerHTML='<div data-field-fresh></div><div class="field-client field-cash-page" data-field-cash-page>'+section('balance','Solde')+'<div data-field-cash-refused></div>'
+          +section('confirm','À confirmer',' <span data-field-cash-count></span>')+section('give','Remettre de l’argent')+section('history','Historique')+'</div>';
+      }
+      q('[data-field-fresh]').innerHTML=freshness(value,failed);
+      updateCash();
+    }
+    /** What a waiting movement asks: who gives what, on which trip. */
+    function confirmText(item){
+      const from=String(item.de?.nom||'Quelqu’un'),amount=money(item.montant);
+      return {tresorier:from+' vous passe la trésorerie'+(item.voyage_nom?' de '+item.voyage_nom:''),remise:from+' vous remet '+amount,avance:from+' vous donne une avance de '+amount}[item.type]||from+' vous passe '+amount;
+    }
+    /** One movement waiting for the signed-in person: « Confirmer », then « Oui » (nothing can undo it afterwards). */
+    function confirmItem(item){
+      const id=String(item.id||'');if(!safeId(id)||!CONFIRM_EVENTS[item.type])return '';
+      const treasury=item.type==='tresorier',meta=[treasury?'':item.voyage_nom,stamp(item.recorded_at),item.note].filter(Boolean).join(' · ');
+      const action=confirmationWaiting(id)?'<span class="badge neutral">'+icon('clock')+' Envoi en attente</span>'
+        :cashConfirm===id?'<div class="field-cash-ask" role="group" aria-labelledby="field-cash-ask-'+esc(id)+'"><p id="field-cash-ask-'+esc(id)+'">'+(treasury?'Vous prenez la trésorerie de ce voyage ?':'Vous avez bien reçu '+esc(money(item.montant))+' ?')+'</p><div class="field-cash-actions"><button type="button" class="button primary" data-field-cash-yes="'+esc(id)+'">'+(treasury?'Oui, j’accepte':'Oui, reçu')+'</button><button type="button" class="button" data-field-cash-no="'+esc(id)+'">Annuler</button></div></div>'
+        :'<button type="button" class="button compact primary" data-field-cash-confirm="'+esc(id)+'">'+(treasury?'Accepter':'Confirmer')+'</button>';
+      return '<li class="field-cash-item"><span class="field-row-main"><strong>'+esc(confirmText(item))+'</strong>'+(meta?'<span>'+esc(meta)+'</span>':'')+'</span>'+action+'</li>';
+    }
+    function confirmCash(id){
+      const item=(cashData()?.a_confirmer||[]).find(row=>String(row.id)===id),event=item&&CONFIRM_EVENTS[item.type];
+      if(!event||confirmationWaiting(id)||!recordCash(event[0],{[event[1]]:id}))return;
+      cashConfirm='';
+      toast(item.type==='tresorier'?'Trésorerie acceptée.':'Réception confirmée : '+money(item.montant)+'.',{glyph:item.type==='tresorier'?'vault':'circle-check'});
+      refreshCashViews();
+    }
+    function refreshCashViews(){if(view==='cash')updateCash();else if(view==='preparation')updatePreparation();else if(view==='bilan')updateBilan();closeButton();}
+    const HISTORY_TITLES={avance:'Avance',encaissement:'Encaissement',depense:'Dépense',remise:'Remise au bureau',transfert:'Transfert'};
+    function historyRow(row){
+      const amount=cents(row.montant),who=String(row.avec?.nom||''),label=String(row.libelle||'');
+      const title=row.type==='transfert'?(amount<0?'Passé à ':'Reçu de ')+(who||'un collègue'):row.type==='remise'?'Remis à '+(who||'l’administrateur'):row.type==='avance'?'Avance'+(who?' de '+who:''):(HISTORY_TITLES[row.type]||'Mouvement')+(label?' · '+label:'');
+      const meta=[row.voyage_nom,row.caisse==='voyage'?'argent du voyage':'',stamp(row.recorded_at)].filter(Boolean).join(' · ');
+      const state=row.statut==='envoi'?'<span class="badge neutral">'+icon('clock')+' Envoi en attente</span>':row.statut==='attente'?'<span class="badge amber">À confirmer</span>':row.statut==='annule'?'<span class="badge neutral">Annulé</span>':'';
+      return '<li><span class="field-row-main"><strong>'+esc(title)+'</strong>'+(meta||state?'<span class="field-row-meta">'+state+(meta?'<span>'+esc(meta)+'</span>':'')+'</span>':'')+'</span><span class="field-bilan-amount field-cash-amount'+(amount<0?' is-out':' is-in')+(row.statut==='confirme'?'':' is-muted')+'">'+esc((amount>0?'+':'')+signedMoney(amount))+'</span></li>';
+    }
+    /** A hand-in or transfer still on this device, as a line of history. */
+    function waitingRow(row,data){
+      const remise=row.type==='remise',id=Number(remise?row.payload?.administrateur_id:row.payload?.destinataire_id),people=[...(data?.administrateurs||[]),...(data?.collegues||[]),...(packetNow().caisse?.equipe||[])];
+      return {type:row.type,montant:-Number(row.payload?.montant||0),avec:{nom:people.find(person=>Number(person.id)===id)?.nom||''},statut:'envoi',recorded_at:row.recorded_at,caisse:row.payload?.edition_id?'voyage':'personnelle'};
+    }
+    /** What a refused cash step was, in a few words. */
+    const CASH_STEPS={remise:row=>'Remise de '+money(row.payload?.montant),transfert:row=>'Transfert de '+money(row.payload?.montant),tresorerie_prise:()=>'Trésorerie prise',tresorerie_passee:()=>'Trésorerie passée',tresorerie_acceptee:()=>'Trésorerie acceptée'};
+    function cashRefused(){
+      const refused=sync.pending(0).filter(row=>row.state==='rejected');if(!refused.length)return '';
+      return '<section class="field-outbox" aria-label="Saisies de caisse refusées">'+refused.map(row=>'<p class="field-refused">'+icon('triangle-exclamation')+' '+esc(CASH_STEPS[row.type]?.(row)||'Confirmation')+' refusée ('+esc(REASONS[row.reason]||row.reason||'refusée')+'), '+esc(stamp(row.recorded_at))+' <button type="button" class="text-button" data-field-dismiss="'+esc(row.uuid)+'">Retirer</button></p>').join('')+'</section>';
+    }
+    function giveBlock(data){
+      if(!cashStep)return '<div class="field-cash-give"><button type="button" class="button" data-field-cash-step="remise">'+icon('building')+' Remettre au bureau</button><button type="button" class="button" data-field-cash-step="transfert">'+icon('people-arrows')+' Passer à un collègue</button></div>';
+      const remise=cashStep.kind==='remise',people=(remise?data?.administrateurs:data?.collegues)||[],who=people.find(person=>String(person.id)===cashStep.person)?.nom||'';
+      if(cashStep.confirm)return '<div class="field-cash-ask" role="group" aria-labelledby="field-give-ask"><p id="field-give-ask"><strong>'+esc((remise?'Remettre ':'Passer ')+money(cashStep.amount)+' à '+who+' ?')+'</strong> '+esc(remise?'Votre solde baisse quand '+who+' confirme la réception.':'Les deux soldes changent quand '+who+' confirme.')+'</p>'
+        +'<div class="field-cash-actions"><button type="button" class="button primary" data-field-cash-send>'+icon('paper-plane')+' Confirmer</button><button type="button" class="button" data-field-cash-edit>Modifier</button></div></div>';
+      return '<form class="field-cash-form" data-field-give novalidate><label class="field">'+(remise?'Administrateur':'Collègue')+'<select name="personne" data-field-give-part="person" required aria-describedby="field-give-error"><option value="">Choisir…</option>'
+        +people.map(person=>'<option value="'+esc(person.id)+'"'+(String(person.id)===cashStep.person?' selected':'')+'>'+esc(person.nom)+'</option>').join('')+'</select></label>'
+        +'<label class="field">Montant (MAD)<input name="montant" data-field-give-part="montant" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" required aria-describedby="field-give-error" value="'+esc(cashStep.montant)+'"></label>'
+        +'<label class="field">Note (facultatif)<input name="note" data-field-give-part="note" type="text" maxlength="300" autocomplete="off" enterkeyhint="done" value="'+esc(cashStep.note)+'"></label>'
+        +'<p class="field-cash-error" id="field-give-error" role="alert"'+(cashStep.error?'':' hidden')+'>'+esc(cashStep.error)+'</p>'
+        +'<div class="field-cash-actions"><button type="submit" class="button primary">Continuer</button><button type="button" class="button" data-field-cash-step-close>Annuler</button></div></form>';
+    }
+    function updateCash(){
+      const balance=q('[data-field-cash-balance]');if(!balance)return;
+      const data=cashData()||{},pending=data.en_attente||{},trips=data.voyages||[],items=(data.a_confirmer||[]).map(confirmItem).filter(Boolean);
+      keep(balance,'<p class="field-cash-total'+(Number(data.solde)<0?' is-due':'')+'">'+esc(signedMoney(data.solde))+'</p>'
+        +(Number(pending.entrant)>0||Number(pending.sortant)>0?'<p class="field-hint">'+icon('clock')+' En attente de confirmation : '+esc([Number(pending.entrant)>0?'+'+money(pending.entrant):'',Number(pending.sortant)>0?'−'+money(pending.sortant):''].filter(Boolean).join(' · '))+'</p>':'')
+        +(trips.length?'<ul class="field-rows field-cash-trips">'+trips.map(trip=>'<li><span class="field-row-main"><strong>'+esc(trip.nom||'Voyage')+'</strong><span>Argent du voyage, à régler avec le trésorier</span></span><span class="field-bilan-amount">'+esc(signedMoney(trip.solde))+'</span></li>').join('')+'</ul>':''));
+      q('[data-field-cash-refused]').innerHTML=cashRefused();
+      const confirmCard=q('[data-field-cash-part="confirm"]');confirmCard.hidden=!items.length;q('[data-field-cash-count]').textContent=items.length||'';
+      keep(q('[data-field-cash-confirm]'),'<ul class="field-rows">'+items.join('')+'</ul>');
+      keep(q('[data-field-cash-give]'),giveBlock(data));
+      const rows=[...cashWaiting().filter(row=>row.type==='remise'||row.type==='transfert').reverse().map(row=>waitingRow(row,data)),...(data.historique?.mouvements||[]),...cashPages.rows],next=cashPages.next===undefined?data.historique?.suivant:cashPages.next;
+      keep(q('[data-field-cash-history]'),(rows.length?'<ul class="field-rows field-cash-history">'+rows.map(historyRow).join('')+'</ul>':'<p class="field-none">Aucun mouvement pour l’instant.</p>')
+        +(next!=null?'<button type="button" class="button full" data-field-cash-more'+(cashPages.busy?' disabled':'')+'>'+(cashPages.busy?'Chargement…':'Voir plus')+'</button>':''));
+    }
+    async function moreHistory(){
+      const data=cashData(),next=cashPages.next===undefined?data?.historique?.suivant:cashPages.next;
+      if(next==null||cashPages.busy)return;
+      cashPages.busy=true;updateCash();
+      try{const value=await sync.cash(events.signal,next);cashPages.rows.push(...(value.data?.historique?.mouvements||[]));cashPages.next=value.data?.historique?.suivant??null;}
+      catch(error){if(error.name!=='AbortError')notice(error.offline?'Hors ligne : l’historique complet demande le réseau.':error.message);}
+      finally{cashPages.busy=false;if(!destroyed&&view==='cash')updateCash();}
+    }
+    function submitGive(form){
+      if(!cashStep)return;
+      const data=cashData()||{},people=(cashStep.kind==='remise'?data.administrateurs:data.collegues)||[],amount=parseAmount(form.elements.montant.value);
+      cashStep.person=form.elements.personne.value;cashStep.montant=form.elements.montant.value;cashStep.note=form.elements.note.value;
+      const fail=(text,input)=>{cashStep.error=text;updateCash();const node=q('[data-field-give] [name="'+input+'"]');if(node){node.setAttribute('aria-invalid','true');focusField(node);}};
+      if(!people.some(person=>String(person.id)===cashStep.person))return fail(cashStep.kind==='remise'?'Choisissez l’administrateur qui reçoit l’argent.':'Choisissez le collègue qui reçoit l’argent.','personne');
+      if(!(amount>0&&amount<=1000000))return fail('Saisissez un montant en MAD, par exemple 1000 ou 1 000,50.','montant');
+      Object.assign(cashStep,{amount,error:'',confirm:true});updateCash();q('[data-field-cash-send]')?.focus({preventScroll:true});
+    }
+    function sendGive(){
+      if(!cashStep?.confirm)return;
+      const step=cashStep,remise=step.kind==='remise',data=cashData()||{},who=((remise?data.administrateurs:data.collegues)||[]).find(person=>String(person.id)===step.person)?.nom||'';
+      const note=String(step.note||'').replace(/\s+/g,' ').trim().slice(0,300);
+      if(!recordCash(step.kind,{[remise?'administrateur_id':'destinataire_id']:Number(step.person),montant:step.amount,...(note?{note}:{})}))return;
+      cashStep=null;updateCash();q('[data-field-cash-step="'+step.kind+'"]')?.focus({preventScroll:true});
+      toast((remise?'Remise enregistrée : elle compte quand ':'Transfert enregistré : il compte quand ')+who+' confirme.',{glyph:'paper-plane'});
+    }
+    /** Where the trip's cash stands for « Clôturer »: a treasurer, and nobody else holding trip cash (RH-24, RH-25). */
+    function cashState(packet){
+      const cash=packet.caisse;if(!cash)return {known:false,treasurer:true,holders:[]};
+      const taken=tripCashRows().some(row=>row.type==='tresorerie_prise');
+      return {known:true,treasurer:!!cash.tresorier||taken,name:cash.tresorier?.nom||(taken?String(config.user?.name||''):''),holders:(cash.soldes||[]).filter(row=>Math.abs(Number(row.solde))>=0.005)};
+    }
+    /**
+     * The trip's treasury in Préparation: who holds it (an accompagnateur of the trip takes it before the departure),
+     * a handover waiting, and each other member's trip cash, settled with the treasurer before the closure.
+     */
+    function treasuryBlock(packet){
+      const cash=packet.caisse;
+      if(!cash)return '<p class="field-none">Actualisez ce voyage avec du réseau pour voir la trésorerie.</p>';
+      const self=me(),locked=closed(packet.edition),team=cash.equipe||[],name=id=>team.find(person=>Number(person.id)===Number(id))?.nom||'',local=tripCashRows();
+      const taking=local.find(row=>row.type==='tresorerie_prise'),accepting=local.find(row=>row.type==='tresorerie_acceptee'),handing=local.find(row=>row.type==='tresorerie_passee');
+      const holder=accepting?self:Number(cash.tresorier?.id)||(taking?self:0),holderName=holder===self?String(config.user?.name||''):String(cash.tresorier?.nom||name(holder));
+      const handover=accepting?null:cash.passation||(handing?{id:'',vers:{id:Number(handing.payload?.destinataire_id),nom:name(handing.payload?.destinataire_id)}}:null);
+      const others=team.filter(person=>person.tresorerie&&Number(person.id)!==self),parts=[];
+      // A treasury step or transfer the server refused stays visible here until removed.
+      const refused=tripCashAll().filter(row=>row.state==='rejected');
+      if(refused.length)parts.push('<div class="field-outbox">'+refused.map(row=>'<p class="field-refused">'+icon('triangle-exclamation')+' '+esc(CASH_STEPS[row.type]?.(row)||'Saisie')+' refusée ('+esc(REASONS[row.reason]||row.reason||'refusée')+') <button type="button" class="text-button" data-field-dismiss="'+esc(row.uuid)+'">Retirer</button></p>').join('')+'</div>');
+      if(!holder){
+        parts.push('<p class="field-treasury-state is-due">'+icon('circle-exclamation')+' Personne ne tient la trésorerie : la clôture l’attend.</p>');
+        if(team.some(person=>person.tresorerie&&Number(person.id)===self)&&!locked)parts.push('<button type="button" class="button primary full" data-field-treasury-take>'+icon('vault')+' Prendre la trésorerie</button>');
+        else parts.push('<p class="field-hint">Un accompagnateur du voyage la prend avant le départ.</p>');
+      }else if(holder===self){
+        parts.push('<p class="field-treasury-state is-done">'+icon('circle-check')+' Vous tenez la trésorerie'+(taking||accepting?' (envoi en attente)':'')+'.</p>');
+        if(handover)parts.push('<p class="field-hint">'+icon('clock')+' '+esc((handover.vers?.nom||'Le nouveau trésorier')+' doit accepter la trésorerie'+(handover.id?'':' (envoi en attente)')+'.')+'</p>');
+        else if(!locked&&others.length)parts.push(treasuryStep?.kind==='handover'
+          ?'<form class="field-cash-form" data-field-handover novalidate><label class="field">Passer la trésorerie à<select name="personne" data-field-handover-select required><option value="">Choisir…</option>'+others.map(person=>'<option value="'+esc(person.id)+'"'+(String(person.id)===treasuryStep.person?' selected':'')+'>'+esc(person.nom)+'</option>').join('')+'</select></label>'
+            +'<p class="field-hint">Elle change de main quand cette personne accepte.</p><div class="field-cash-actions"><button type="submit" class="button primary">Passer</button><button type="button" class="button" data-field-treasury-cancel>Annuler</button></div></form>'
+          :'<button type="button" class="button full" data-field-treasury-hand>'+icon('people-arrows')+' Passer la trésorerie</button>');
+      }else{
+        parts.push('<p class="field-treasury-state">'+icon('user-shield')+' Trésorier : <strong>'+esc(holderName)+'</strong></p>');
+        if(handover?.id&&Number(handover.vers?.id)===self&&!locked)parts.push(confirmationWaiting(handover.id)?'<p class="field-hint">'+icon('clock')+' Envoi en attente.</p>'
+          :'<div class="field-cash-ask" role="group" aria-labelledby="field-treasury-ask"><p id="field-treasury-ask">'+esc(holderName+' vous passe la trésorerie.')+'</p><div class="field-cash-actions"><button type="button" class="button primary" data-field-treasury-accept="'+esc(handover.id)+'">Accepter</button></div></div>');
+      }
+      // Each other member's trip cash: what they collected minus what they spent, settled with the treasurer.
+      const sending=local.filter(row=>row.type==='transfert'),rows=(cash.soldes||[]).filter(row=>Math.abs(Number(row.solde))>=0.005||Math.abs(Number(row.en_attente))>=0.005);
+      const lines=rows.map(row=>{
+        const id=Number(row.user_id),amount=cents(row.solde),waiting=Math.abs(Number(row.en_attente))>=0.005||(id===self?sending.length>0:sending.some(item=>Number(item.payload?.destinataire_id)===id));
+        let text,action='';
+        if(id===self){
+          text=amount>0?'Vous avez '+money(amount)+' du voyage.':amount<0?'Le trésorier vous doit '+money(-amount)+'.':'Argent du voyage réglé.';
+          if(amount>0&&holder&&holder!==self&&!waiting&&!locked)action=treasuryStep?.kind==='give'?'':'<button type="button" class="button compact primary" data-field-treasury-give>Remettre au trésorier</button>';
+        }else if(holder===self){
+          text=amount>0?(row.nom||'Un membre')+' : '+money(amount)+' à vous remettre.':amount<0?(row.nom||'Un membre')+' : vous lui devez '+money(-amount)+'.':(row.nom||'Un membre')+' : réglé.';
+          if(amount<0&&!waiting&&!locked)action=treasuryStep?.kind==='refund'&&treasuryStep.user===id?'':'<button type="button" class="button compact" data-field-treasury-refund="'+id+'">Rembourser</button>';
+        }else text=(row.nom||'Un membre')+' : '+signedMoney(amount)+' du voyage.';
+        return '<li><span class="field-row-main"><strong>'+esc(text)+'</strong>'+(waiting?'<span>'+icon('clock')+' En attente de confirmation</span>':'')+'</span>'+action+'</li>';
+      });
+      if(lines.length)parts.push('<ul class="field-rows field-treasury-balances" aria-label="Argent du voyage">'+lines.join('')+'</ul>');
+      if(treasuryStep&&(treasuryStep.kind==='give'||treasuryStep.kind==='refund')){
+        const target=treasuryStep.kind==='give'?{id:holder,nom:holderName}:{id:treasuryStep.user,nom:name(treasuryStep.user)||(rows.find(row=>Number(row.user_id)===treasuryStep.user)?.nom||'')};
+        parts.push('<div class="field-cash-ask" role="group" aria-labelledby="field-treasury-send"><p id="field-treasury-send"><strong>'+esc((treasuryStep.kind==='give'?'Remettre ':'Rembourser ')+money(treasuryStep.amount)+' à '+target.nom+' ?')+'</strong> '+esc('Cela compte quand '+target.nom+' confirme.')+'</p>'
+          +'<div class="field-cash-actions"><button type="button" class="button primary" data-field-treasury-yes>'+icon('paper-plane')+' Confirmer</button><button type="button" class="button" data-field-treasury-cancel>Annuler</button></div></div>');
+      }
+      // Cash a colleague passed to me inside this trip, waiting for my confirmation.
+      const mine=(cashData()?.a_confirmer||[]).filter(item=>Number(item.voyage)===editionId&&item.type==='transfert').map(confirmItem).filter(Boolean);
+      if(mine.length)parts.push('<ul class="field-rows">'+mine.join('')+'</ul>');
+      return parts.join('');
+    }
+    function takeTreasury(){
+      const packet=packetNow();if(closed(packet.edition)||!packet.caisse||packet.caisse.tresorier||tripCashRows().some(row=>row.type==='tresorerie_prise'))return;
+      if(!recordCash('tresorerie_prise',{edition_id:editionId}))return;
+      updatePreparation();closeButton();q('#field-prep-treasury')?.focus({preventScroll:true});toast('Vous tenez la trésorerie du voyage.',{glyph:'vault'});
+    }
+    function handOver(form){
+      const packet=packetNow(),person=Number(form.elements.personne.value)||0,target=(packet.caisse?.equipe||[]).find(row=>Number(row.id)===person&&row.tresorerie);
+      if(!target||closed(packet.edition)){form.elements.personne.setAttribute('aria-invalid','true');focusField(form.elements.personne);return;}
+      if(!recordCash('tresorerie_passee',{edition_id:editionId,destinataire_id:person}))return;
+      treasuryStep=null;updatePreparation();q('#field-prep-treasury')?.focus({preventScroll:true});toast('Trésorerie passée : elle change de main quand '+target.nom+' accepte.',{glyph:'people-arrows'});
+    }
+    function acceptTreasury(id){
+      const packet=packetNow();if(closed(packet.edition)||String(packet.caisse?.passation?.id||'')!==id||confirmationWaiting(id))return;
+      if(!recordCash('tresorerie_acceptee',{passation_id:id,edition_id:editionId}))return;
+      updatePreparation();closeButton();q('#field-prep-treasury')?.focus({preventScroll:true});toast('Vous tenez la trésorerie du voyage.',{glyph:'vault'});
+    }
+    /** « Remettre au trésorier » or « Rembourser »: the trip balance as it stands, after a confirmation. */
+    function askTreasuryTransfer(kind,user=0){
+      const packet=packetNow(),self=me(),row=(packet.caisse?.soldes||[]).find(item=>Number(item.user_id)===(kind==='give'?self:user)),amount=row?Math.abs(cents(row.solde)):0;
+      if(!(amount>0)||closed(packet.edition))return;
+      treasuryStep={kind,user,amount};updatePreparation();q('[data-field-treasury-yes]')?.focus({preventScroll:true});
+    }
+    function sendTreasuryTransfer(){
+      const packet=packetNow(),step=treasuryStep;if(!step||closed(packet.edition))return;
+      const to=step.kind==='give'?Number(packet.caisse?.tresorier?.id)||0:step.user;if(!to)return;
+      if(!recordCash('transfert',{destinataire_id:to,montant:step.amount,edition_id:editionId}))return;
+      const who=step.kind==='give'?String(packet.caisse?.tresorier?.nom||'le trésorier'):String((packet.caisse?.soldes||[]).find(row=>Number(row.user_id)===to)?.nom||'cette personne');
+      treasuryStep=null;updatePreparation();q('#field-prep-treasury')?.focus({preventScroll:true});
+      toast((step.kind==='give'?'Remise au trésorier enregistrée : elle compte':'Remboursement enregistré : il compte')+' quand '+who+' confirme.',{glyph:'paper-plane'});
     }
     // ── Pages that slide (2026-12-08) ─────────────────────────────────────
     const depth=key=>key==='list'?0:['client','expenses','bilan'].includes(key)?2:1;
@@ -1657,21 +1924,23 @@
       const from=view;
       if(id!==editionId){shownEntry=null;roomingHotel=0;checkinView='list';placeFilter='';checkQuery='';cashQuery='';activityMode='activity';activityPerson=0;personQuery='';resetPerson();optionPicks.activity.clear();newActivity.activity=null;pickerOpen.activity=false;customActivities=[];lastTab='trip';closeToast();}
       const guess=id&&!client&&!VIEW_OF[vue]?defaultTab(id):'';
-      view=!id?'list':client?'client':VIEW_OF[vue]||guess||'trip';
+      // `?vue=caisse` without a trip is « Ma caisse » (#1374).
+      view=!id?(vue==='caisse'?'cash':'list'):client?'client':VIEW_OF[vue]||guess||'trip';
       // A trip opened by its link before this device knows its dates takes its tab once it loads.
       autoTab=!!id&&!client&&!VIEW_OF[vue]&&!guess;
       editionId=id;clientId=view==='client'?client:0;cancelling=null;bilanConfirm=false;bilanError='';swipeOpen=0;noteOpen=0;drag=null;
+      cashConfirm='';treasuryStep=null;if(view!=='cash'||from!=='cash'){cashStep=null;Object.assign(cashPages,{rows:[],next:undefined,busy:false});}
       if(view!=='expenses'){expenseStep=null;clearReceipt();}
       if(push){
         const url=new URL(location.href);
         if(id)url.searchParams.set('edition_id',String(id));else url.searchParams.delete('edition_id');
-        if(VUES[view])url.searchParams.set('vue',VUES[view]);else url.searchParams.delete('vue');
+        if(VUES[view])url.searchParams.set('vue',VUES[view]);else if(view==='cash')url.searchParams.set('vue','caisse');else url.searchParams.delete('vue');
         if(view==='client')url.searchParams.set('voyageur',String(client));else url.searchParams.delete('voyageur');
         browser.pushState({fieldEdition:id},'',url.href);
       }
       if(!quiet)host.scrollTop=0;
       fieldChrome();
-      const ready=id?loadTrip():loadList();
+      const ready=id?loadTrip():view==='cash'?loadCash():loadList();
       // The page slides in from the side of where it is (2026-12-08): the next tab from the right.
       if(!quiet)slideIn(from===view?0:direction(from,view));
       // The button that opened this screen is gone: keyboard and screen reader users start from the new title.
@@ -1684,6 +1953,8 @@
       return edition?.date_depart?{upcoming:'preparation',current:'trip',past:'payments'}[phase(edition,localDay(new Date()))]||'trip':'';
     }
     const titleFocus=()=>q('[data-field-title]')?.focus({preventScroll:true});
+    /** Downloads the screen shown again: « Ma caisse », the trip or the trip list. */
+    const reload=quiet=>view==='cash'?loadCash(quiet):tripView()?loadTrip(quiet):loadList(quiet);
     host.addEventListener('click',event=>{
       // A swipe ends without a tap on what was under the finger (2026-12-08).
       if(Date.now()<swipeQuiet){event.preventDefault();event.stopPropagation();return;}
@@ -1697,6 +1968,23 @@
       if(target.hasAttribute('data-field-scan-close')){closeScanner();return;}
       if(target.hasAttribute('data-field-toast-undo')){const action=undoAction;closeToast();action?.();}
       else if(target.dataset.fieldOpen){void show(target.dataset.fieldOpen);}
+      // « Ma caisse » and the trip's treasury (#1374).
+      else if(target.hasAttribute('data-field-cash-open')){void show(0,{vue:'caisse'});}
+      else if(target.dataset.fieldCashConfirm){if(!safeId(target.dataset.fieldCashConfirm))return;cashConfirm=target.dataset.fieldCashConfirm;refreshCashViews();q('[data-field-cash-yes="'+cashConfirm+'"]')?.focus({preventScroll:true});}
+      else if(target.dataset.fieldCashYes){confirmCash(target.dataset.fieldCashYes);}
+      else if(target.dataset.fieldCashNo){const id=target.dataset.fieldCashNo;cashConfirm='';refreshCashViews();if(safeId(id))q('[data-field-cash-confirm="'+id+'"]')?.focus({preventScroll:true});}
+      else if(target.dataset.fieldCashStep){cashStep={kind:target.dataset.fieldCashStep==='transfert'?'transfert':'remise',person:'',montant:'',note:'',amount:0,error:'',confirm:false};updateCash();focusField(q('[data-field-give] select'));}
+      else if(target.hasAttribute('data-field-cash-step-close')){const kind=cashStep?.kind;cashStep=null;updateCash();if(kind)q('[data-field-cash-step="'+kind+'"]')?.focus({preventScroll:true});}
+      else if(target.hasAttribute('data-field-cash-edit')){if(cashStep){cashStep.confirm=false;updateCash();q('[data-field-give] [name="montant"]')?.focus({preventScroll:true});}}
+      else if(target.hasAttribute('data-field-cash-send')){sendGive();}
+      else if(target.hasAttribute('data-field-cash-more')){void moreHistory();}
+      else if(target.hasAttribute('data-field-treasury-take')){takeTreasury();}
+      else if(target.hasAttribute('data-field-treasury-hand')){treasuryStep={kind:'handover',person:''};updatePreparation();focusField(q('[data-field-handover-select]'));}
+      else if(target.hasAttribute('data-field-treasury-cancel')){treasuryStep=null;updatePreparation();q('#field-prep-treasury')?.focus({preventScroll:true});}
+      else if(target.dataset.fieldTreasuryAccept){acceptTreasury(target.dataset.fieldTreasuryAccept);}
+      else if(target.hasAttribute('data-field-treasury-give')){askTreasuryTransfer('give');}
+      else if(target.dataset.fieldTreasuryRefund){askTreasuryTransfer('refund',Number(target.dataset.fieldTreasuryRefund)||0);}
+      else if(target.hasAttribute('data-field-treasury-yes')){sendTreasuryTransfer();}
       else if(target.hasAttribute('data-field-back')){
         if(view==='client')void show(editionId,{vue:clientFrom==='bilan'?'cloture':'paiements'});
         else if(view==='activities'&&activityFrom)void show(editionId,{client:activityFrom});
@@ -1716,7 +2004,7 @@
       }
       else if(target.hasAttribute('data-field-sync')){
         // The sync icon says where the entries stand and sends what waits.
-        toast(target.getAttribute('aria-label')||'',{glyph:'arrows-rotate'});void sync.flush();void (tripView()?loadTrip(true):loadList(true));
+        toast(target.getAttribute('aria-label')||'',{glyph:'arrows-rotate'});void sync.flush();void reload(true);
       }
       else if(target.hasAttribute('data-field-activities-open')){
         activityFrom=view==='client'?Number(target.dataset.fieldFor)||0:0;picked=new Set(activityFrom?[activityFrom]:[]);activityQuery='';
@@ -1757,9 +2045,9 @@
       else if(target.dataset.fieldNote){const id=Number(target.dataset.fieldNote);noteOpen=noteOpen===id?0:id;updateCheckin();}
       else if('fieldPlaceFilter' in target.dataset){placeFilter=target.dataset.fieldPlaceFilter;updateCheckin();q('[data-field-places] [aria-pressed="true"]')?.scrollIntoView?.({block:'nearest',inline:'nearest'});}
       else if(target.dataset.fieldConsigne){toggleConsigne(target.dataset.fieldConsigne,target.dataset.fieldScope||'programme');}
-      else if(target.hasAttribute('data-field-retry')){void sync.flush();void (tripView()?loadTrip():loadList());titleFocus();}
+      else if(target.hasAttribute('data-field-retry')){void sync.flush();void reload(false);titleFocus();}
       else if(target.hasAttribute('data-field-seen')){sync.acknowledge(editionId);const cached=sync.cached(editionId);if(cached){signature=JSON.stringify(cached.packet)+JSON.stringify(cached.changes);paint(cached,false);}}
-      else if(target.dataset.fieldDismiss){try{sync.dismiss(target.dataset.fieldDismiss);}catch(error){notice(error.message);}const cached=sync.cached(editionId);if(cached)paint(cached,false);}
+      else if(target.dataset.fieldDismiss){try{sync.dismiss(target.dataset.fieldDismiss);}catch(error){notice(error.message);}if(view==='cash'){updateCash();return;}const cached=sync.cached(editionId);if(cached)paint(cached,false);}
     },{signal:events.signal});
     host.addEventListener('input',event=>{
       const target=event.target;
@@ -1775,6 +2063,8 @@
       }
       else if(target.matches?.('[data-field-closure-note]'))closureNote=target.value;
       else if(target.name==='raison'&&cancelling)cancelling.reason=target.value;
+      else if(target.matches?.('[data-field-give-part]')&&cashStep){cashStep[target.dataset.fieldGivePart]=target.value;target.removeAttribute('aria-invalid');}
+      else if(target.matches?.('[data-field-handover-select]')&&treasuryStep)treasuryStep.person=target.value;
     },{signal:events.signal});
     host.addEventListener('submit',event=>{
       const form=event.target;
@@ -1783,6 +2073,8 @@
       else if(form.matches?.('[data-field-activity]')){event.preventDefault();submitActivity(form);}
       else if(form.matches?.('[data-field-expense]')){event.preventDefault();submitExpense(form);}
       else if(form.matches?.('[data-field-person-form]')){event.preventDefault();submitPerson(form);}
+      else if(form.matches?.('[data-field-give]')){event.preventDefault();submitGive(form);}
+      else if(form.matches?.('[data-field-handover]')){event.preventDefault();handOver(form);}
     },{signal:events.signal});
     host.addEventListener('change',event=>{
       const target=event.target;
@@ -1791,6 +2083,8 @@
       else if(target.matches?.('[data-field-place-select]'))changePlace(Number(target.dataset.fieldPlaceSelect),target.value);
       else if(target.matches?.('[data-field-cash] [name="mode"]')){const wrap=q('[data-field-account]');if(wrap){wrap.hidden=target.value!=='virement';if(target.value==='virement')wrap.querySelector('select')?.focus();}}
       else if(target.matches?.('[data-field-receipt]'))pickReceipt(target.files?.[0]||null);
+      else if(target.matches?.('[data-field-give-part]')&&cashStep){cashStep[target.dataset.fieldGivePart]=target.value;target.removeAttribute('aria-invalid');}
+      else if(target.matches?.('[data-field-handover-select]')&&treasuryStep){treasuryStep.person=target.value;target.removeAttribute('aria-invalid');}
       else if(target.matches?.('[data-field-receipt-later]')){
         // « Ajouter le reçu » on an expense already noted.
         const file=target.files?.[0],id=receiptFor;target.value='';receiptFor='';
@@ -1870,7 +2164,12 @@
     window.addEventListener('popstate',()=>{const {id,vue,client}=route();void show(id,{push:false,vue,client});},{signal:events.signal});
     unsubscribe=sync.subscribe(state=>{
       syncStatus(state);
-      if(destroyed||!tripView())return;
+      if(destroyed)return;
+      // A cash step reached the server (#1374): balances and the trip's treasury come from it.
+      const cashSent=!!state.synced?.includes(0);
+      if(view==='cash'){updateCash();if(cashSent)void loadCash(true);return;}
+      if(view==='list'){if(cashSent)void refreshCash();else keep(q('[data-field-cash-entry]'),cashEntry());return;}
+      if(!tripView())return;
       if(view==='checkin')updateCheckin();
       else if(view==='payments')updatePayments();
       else if(view==='client')updateClient();
@@ -1879,20 +2178,20 @@
       else if(view==='preparation')updatePreparation();
       else if(view==='bilan')updateBilan();
       closeButton();
-      if(state.synced?.includes(editionId))void loadTrip(true);
+      if(state.synced?.includes(editionId)||cashSent)void loadTrip(true);
       else if(view==='trip'){const node=q('[data-field-outbox]');if(node)node.innerHTML=outboxBlock(editionId);}
     });
     const initial=Number(config.route?.query?.edition_id)||0;
     // A ticket's link (#1283) points once: the address loses `billet` before anything else, so a reload does not point again.
     const start=new URL(location.href),billet=start.searchParams.get('billet');
     if(billet!==null){start.searchParams.delete('billet');browser.replaceState?.(browser.state??null,'',start.href);}
-    const shown=show(initial,{push:false,vue:initial?route().vue:'',client:initial?route().client:0,focus:false});
+    const shown=show(initial,{push:false,vue:route().vue,client:initial?route().client:0,focus:false});
     const ready=billet===null?shown:shown.then(()=>openTicket(billet));
     return {
       ready,
       dirty:()=>preparing.size>0||sync.receipts().some(row=>row.state==='waiting'),
       async heartbeat(){
-        if(destroyed||document.hidden||Date.now()-lastHeartbeat<REFRESH_EVERY)return;lastHeartbeat=Date.now();await (tripView()?loadTrip(true):loadList(true));
+        if(destroyed||document.hidden||Date.now()-lastHeartbeat<REFRESH_EVERY)return;lastHeartbeat=Date.now();await reload(true);
         // The step under way moves with the clock, not only with new data (#832).
         const packet=view==='trip'?sync.cached(editionId)?.packet:null,now=packet&&stepNow(packet.programme||[],packet.edition,new Date());
         if(packet&&(now?now.index+now.state:'')!==shownStep)refreshTrip();

@@ -16,7 +16,7 @@ final class CrmNext
 {
     public const BOOTSTRAP = '<!--TRIPLAN_NEXT_BOOTSTRAP-->';
     /** Route query values the page receives when the application lists none (hook renderer.query_keys). */
-    private const QUERY_KEYS = ['tab', 'view', 'doc', 'id', 'user_id', 'role_id', 'task_id', 'type_id', 'preview', 'access_denied'];
+    private const QUERY_KEYS = ['tab', 'view', 'doc', 'id', 'user_id', 'role_id', 'task_id', 'type_id', 'comment_id', 'preview', 'access_denied'];
     /** Shell texts when the application gives none (hook renderer.brand). */
     private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => ''];
     /** Transient holding the last computed asset version and the file fingerprint it belongs to (#1271). */

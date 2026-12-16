@@ -1,8 +1,9 @@
 """Accompagnateurs directory (#646) for the loopback CRM Next preview. Synthetic data only; no network or WordPress writes.
 
-Shapes follow FieldTeamDirectory::request() (list, save, create) over the users module's synthetic staff
+Shapes follow FieldTeamDirectory::request() (list, save, create, experience) over the users module's synthetic staff
 (crm_next_user_fixtures): members hold the accompagnateur or content_creator role. Identity stays read-only; a member
-holding another staff role, and the signed-in user, are read-only too.
+holding another staff role, and the signed-in user, are read-only too. Experience (#1431) is made up from the member's id,
+for the record's « Expérience » card and the personal operation my_experience (« Mon expérience »).
 """
 from copy import deepcopy
 import hashlib
@@ -34,7 +35,26 @@ def members(state):
     return sorted((row for row in state['NEXT_USERS'].values() if set(row['roles']) & set(ROLES)), key=lambda row: row['name'])
 
 
+DESTINATIONS = ('Toubkal Challenge', 'Désert de Merzouga', 'Chefchaouen & Akchour', 'Vallée des Roses', 'Cascades d’Ouzoud')
+
+
+def experience(user_id):
+    """Experience::of(): destinations with trips, repérages and the last departure, most trips first."""
+    seed = int(hashlib.sha256(str(user_id).encode()).hexdigest(), 16)
+    rows = []
+    for index, name in enumerate(DESTINATIONS):
+        trips, reperage = (seed >> (index * 4)) % 5, (seed >> (index * 4 + 20)) % 3 // 2
+        if trips or reperage:
+            rows.append({'destination': 100 + index, 'nom': name, 'trips': trips, 'reperage': reperage,
+                         'last': '2026-%02d-%02d' % (1 + (seed >> index) % 11, 1 + (seed >> (index + 3)) % 27)})
+    return sorted(rows, key=lambda row: (-row['trips'], -row['reperage'], row['nom']))
+
+
 def handle(handler, params, state):
+    if params.get('action') == 'triplan_next_personal' and params.get('operation') == 'my_experience':
+        state['USER_FIXTURE'].seed_users(state)
+        handler.send_json({'destinations': experience(next((row['id'] for row in state['NEXT_USERS'].values() if row.get('is_self')), 1))})
+        return True
     if params.get('action') != 'triplan_field_team':
         return False
     state['USER_FIXTURE'].seed_users(state)
@@ -44,6 +64,12 @@ def handle(handler, params, state):
         handler.send_json({'users': [present(row) for row in rows], 'roles': ROLES,
                            'role_rows': [{'id': key, 'name': label, 'users_count': sum(key in row['roles'] for row in rows), 'access': {'allowed': True}} for key, label in ROLES.items()],
                            'statuses': STATUSES, 'can_manage_roles': False, 'phone_countries': deepcopy(state['APPLICATION']['phone_countries']), 'directory': True})
+        return True
+    if operation == 'experience':
+        row = state['NEXT_USERS'].get(str(params.get('user_id', '')))
+        if not row or not set(row['roles']) & set(ROLES):
+            raise error('Ce membre n’est plus dans l’annuaire.', 422)
+        handler.send_json({'id': row['id'], 'destinations': experience(row['id'])})
         return True
     if operation not in ('save', 'create'):
         raise error('Action invalide.', 422)

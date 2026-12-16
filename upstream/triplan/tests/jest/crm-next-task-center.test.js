@@ -40,7 +40,7 @@ test('task-center roles get « Mes tâches » and the bell, with counts on their
   expect([...document.querySelector('.header-actions').children].map(node=>node.className.split(' ').pop())).toEqual(['header-task','header-bell','global-create','header-profile']);
   expect(tasks.hasAttribute('data-preview-page')).toBe(false);expect(tasks.querySelector('.notification-dot')).toBeNull();
   expect(tasks.getAttribute('aria-label')).toBe('Mes tâches : 1 en cours');expect(tasks.querySelector('.next-header-badge').textContent).toBe('1');
-  expect(bell.getAttribute('aria-label')).toBe('Notifications des tâches : 2+ non lue(s)');expect(bell.querySelector('.next-header-badge').textContent).toBe('2+');
+  expect(bell.getAttribute('aria-label')).toBe('Notifications : 2+ non lue(s)');expect(bell.querySelector('.next-header-badge').textContent).toBe('2+');
   expect(bell.querySelector('i').className).toBe('fa-solid fa-bell');
   expect(Object.fromEntries(sent('get_crm_user_tasks')[0])).toMatchObject({nonce:'n0nce',tab:'current',category:'',visible_ids:'[]'});
   expect(tasks.getAttribute('aria-controls')).toBe('next-task-center');expect(tasks.getAttribute('aria-haspopup')).toBe('dialog');

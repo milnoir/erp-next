@@ -218,6 +218,40 @@ test('« Associer » on a linked conversation starts from its contact and lead',
   expect(dialog.isConnected).toBe(false);
   expect(document.activeElement).toBe(q('[data-inbox-associate]'));
 });
+test('« Détacher » leaves the conversation without contact; the history says who did what (#980)',async()=>{
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>{
+    if(operation==='leads')return {items:[{id:71,label:'Merzouga · Salma',detail:''}],more:false};
+    if(operation==='contacts')return {items:[],more:false};
+    if(operation==='history')return {items:[{action:'link',at:'2026-12-11 09:30:00',by:'Amina',contact:'Salma Bennani',lead:'n° 71'},
+      {action:'detach',at:'2026-12-10 18:05:00',by:'',contact:'Salma Bennani',lead:''}]};
+    if(operation==='detach'){const row=list.find(item=>item.id===Number(fields.id));Object.assign(row,{name:row.phone,contact:null,lead:null,detached:true});return {conversation:{...row}};}
+    return base(operation,signal,fields);
+  });
+  await mount();
+  await click('[data-inbox-open="1"]');
+  await click('[data-inbox-associate]');
+  const dialog=document.querySelector('dialog.inbox-link-dialog');
+  await wait(0);
+  expect(dialog.querySelector('[data-link-history]').hidden).toBe(false);
+  expect([...dialog.querySelectorAll('[data-link-steps] li span')].map(text)).toEqual(['Associée à Salma Bennani · lead n° 71','Détachée de Salma Bennani']);
+  expect(text(dialog.querySelector('[data-link-steps] li small'))).toMatch(/^Amina · 11\/12\/2026 à 09:30$/);
+  dialog.querySelector('[data-link-detach]').click();await wait(0);await wait(0);
+  expect(calls('detach').at(-1)[2]).toEqual({id:'1'});
+  expect(dialog.open).toBe(false);
+  expect(texts('.inbox-links > *')).toEqual(['Détachée, sans contact','Associer']);
+  expect(document.activeElement).toBe(q('[data-inbox-associate]'));
+  expect(notice).toHaveBeenLastCalledWith('Conversation détachée : ses prochains messages ne seront associés à aucun contact.');
+  // Without a contact there is nothing to detach; an Instagram person is searched by the name Meta gave.
+  await click('[data-inbox-associate]');
+  expect(document.querySelector('dialog.inbox-link-dialog [data-link-detach]')).toBeNull();
+  document.querySelector('dialog.inbox-link-dialog [data-link-close]').click();
+  list[1]=conversation(2,'Imane B. (@imane.travel)',{channel:'instagram',phone:'Imane B. (@imane.travel)',search_hint:'Imane B.'});
+  await click('[data-inbox-open="2"]');
+  await click('[data-inbox-associate]');
+  expect(document.querySelector('dialog.inbox-link-dialog [data-link-search]').value).toBe('Imane B.');
+  expect(calls('contacts').at(-1)[2]).toEqual({search:'Imane B.'});
+});
 test('filters and search read the list again; an empty result says so',async()=>{
   jest.useFakeTimers();
   const page=window.TriplanNextInbox.mount(host,{request,notice});pages.push(page);

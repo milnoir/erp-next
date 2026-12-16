@@ -75,10 +75,10 @@ final class CrmAccess
         return false;
     }
 
-    public static function explicitlyAllows(string $permission): bool
+    public static function explicitlyAllows(string $permission, ?\WP_User $user = null): bool
     {
         $saved = (array) get_option(self::OPTION, []);
-        $current = wp_get_current_user();
+        $current = $user ?? wp_get_current_user();
         foreach ((array) $current->roles as $role) {
             if (!isset($saved[$role]) && self::menuRole($role) === null) continue;
             $singleRole = clone $current;

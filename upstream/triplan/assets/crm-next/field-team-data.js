@@ -1,6 +1,6 @@
-/* Accompagnateurs directory (#646): the users module's source contract over the unchanged triplan_field_team
-   endpoint (FieldTeamDirectory: list, save, create). Identity stays read-only; only roles and status are saved,
-   with the member's version. */
+/* Accompagnateurs directory (#646): the users module's source contract over the triplan_field_team endpoint
+   (FieldTeamDirectory: list, save, create, and experience since #1431). Identity stays read-only; only roles and status
+   are saved, with the member's version. */
 (() => {
   'use strict';
   const users=window.TriplanNextUsers,endpoint={action:'triplan_field_team'};
@@ -26,5 +26,7 @@
     const result=await users.request('create',{first_name:values.first_name,last_name:values.last_name,email:values.email},{...endpoint,write:true});
     return {message:result.message,user:result.id?{id:result.id}:null};
   }
-  window.TriplanNextFieldTeam={context,get,save,invite,model,action:async()=>{throw Error('Action indisponible dans l’annuaire.');}};
+  // « Expérience » on a member's record (#1431): read only, every destination with its counts.
+  const experience=(id,options={})=>users.request('experience',{user_id:id},{...endpoint,signal:options.signal});
+  window.TriplanNextFieldTeam={context,get,save,invite,model,experience,action:async()=>{throw Error('Action indisponible dans l’annuaire.');}};
 })();

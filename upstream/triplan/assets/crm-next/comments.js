@@ -4,6 +4,9 @@
   const {t} = window.CrmNextI18n;
   const mounted = new Set();
   let sequence = 0;
+  // A bell link (#1411) names one comment (?comment_id=): the thread holding it fetches it through known_ids, then
+  // opens on it and marks it, once per page.
+  let target = (() => { const id = Number(window.CrmNextConfig?.route?.query?.comment_id || new URLSearchParams(location.search).get('comment_id')); return Number.isSafeInteger(id) && id > 0 ? id : 0; })(), marked = 0, holding = 0;
   const node = (tag, text, className) => { const element = document.createElement(tag); if (text !== undefined) element.textContent = text; if (className) element.className = className; return element; };
   const button = (label, icon, callback) => { const element = node('button', undefined, 'icon-button'); element.type = 'button'; element.title = label; element.setAttribute('aria-label', label); const glyph = node('i', undefined, 'fa-solid fa-' + icon); glyph.setAttribute('aria-hidden', 'true'); element.append(glyph); element.onclick = callback; return element; };
   const containsContent = html => { const test = node('div'); test.innerHTML = html; return Boolean(test.textContent.trim() || test.querySelector('img')); };
@@ -72,7 +75,7 @@
         const group = groups.get(root); group.latest = Math.max(group.latest, Number(row.id)); if (root !== Number(row.id)) group.replies.push(row);
       });
       const renderRow = row => {
-        const article = node('article', undefined, 'next-comment-row' + (row.deleted ? ' is-deleted' : '')); article.dataset.commentId = row.id;
+        const article = node('article', undefined, 'next-comment-row' + (row.deleted ? ' is-deleted' : '') + (Number(row.id) === marked ? ' is-target' : '')); article.dataset.commentId = row.id; if (Number(row.id) === marked) article.tabIndex = -1;
         const header = node('header'), avatar = node('span', (row.author || t('Équipe')).split(/\s+/).slice(0, 2).map(part => part[0]).join(''), 'next-comment-avatar'); avatar.setAttribute('aria-hidden', 'true');
         const time = node('time', row.created_label || ''); time.dateTime = row.created_at || ''; header.append(avatar, node('strong', row.author || t('Membre de l’équipe')), time); article.append(header);
         const body = node('div', undefined, 'next-comment-body crm-rich-content');
@@ -106,13 +109,39 @@
       const version=generation;
       state.loading = true; if(!quiet)state.loadError = ''; if (list) { list.setAttribute('aria-busy', 'true'); if (!state.loaded&&!quiet) { painted='';list.innerHTML = window.CrmNextSkeleton?.shapes?.messages?.() || ''; list.append(node('span', t('Chargement des commentaires…'), 'sr-only')); } } sync();
       try {
-        const result = await transport('list', {known_ids: JSON.stringify([...state.rows.keys()].slice(-500)), ...(older ? {before: state.before} : {})});
+        const known = [...state.rows.keys()]; if (target && !state.rows.has(target)) known.push(target);
+        const result = await transport('list', {known_ids: JSON.stringify(known.slice(-500)), ...(older ? {before: state.before} : {})});
         if (state.destroyed||version!==generation) return; merge(result); state.loaded = true;state.loadError='';
         // Refreshing newer rows must not reset an already loaded older-page cursor.
         if (older || !state.before) { state.before = result.before; state.more = Boolean(result.has_more); }
-        paint();
+        paint(); if (target && state.rows.has(target)) reveal(target);
       } catch (error) { if (!state.destroyed&&version===generation) { state.loadError = error.message; if ([403, 404].includes(error.status)) state.forbidden = true;if(!state.loaded)painted='';paint(); } }
       finally { state.loading = false; list?.removeAttribute('aria-busy'); if (!state.destroyed) sync(); }
+    }
+    function reveal(id) {
+      if (!list) return;
+      target = 0; marked = id; host.dispatchEvent(new CustomEvent('workspace-block-reveal',{bubbles:true}));
+      details.open = true; state.open = true; painted = ''; paint(); hold(id);
+      const url = new URL(location.href); if (url.searchParams.has('comment_id')) { url.searchParams.delete('comment_id'); history.replaceState(history.state, '', url.pathname + url.search + url.hash); }
+    }
+    // The record page may still move this block, render it again or load blocks above it: for a short while, keep the
+    // comment centred (again only when it drifts) and focused, until the user's first interaction.
+    function hold(id) {
+      const until = performance.now() + 10000, frame = window.requestAnimationFrame?.bind(window) || (callback => setTimeout(callback, 16));
+      let anchor = null; holding = id;
+      const release = () => { if (holding === id) holding = 0; };
+      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(type => document.addEventListener(type, release, {once: true, capture: true, passive: true}));
+      const step = () => {
+        if (holding !== id || state.destroyed || performance.now() > until) return release();
+        const row = list?.querySelector(`[data-comment-id="${Number(id)}"]`);
+        if (row?.isConnected) {
+          const top = row.getBoundingClientRect().top;
+          if (anchor === null || Math.abs(top - anchor) > 1) { row.scrollIntoView?.({block: 'center', behavior: 'instant'}); anchor = row.getBoundingClientRect().top; }
+          if (document.activeElement !== row) row.focus({preventScroll: true});
+        }
+        frame(step);
+      };
+      step();
     }
     async function submit() {
       if (state.destroyed || busy() || state.forbidden) return;

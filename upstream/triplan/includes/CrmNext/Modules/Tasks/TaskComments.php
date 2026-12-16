@@ -18,7 +18,11 @@ final class TaskComments extends \CrmNext\Modules\Comments\ObjectComments
             if (TaskStore::receipt($objectId,$key,'comment',$hash)) return;
             TaskStore::transaction(static function() use($task,$key,$hash,$comment){
                 $event=TaskStore::event($task,$key,'comment',['comment_id'=>$comment['id'],'request_hash'=>$hash]);
-                TaskStore::notify($event,$task,TaskStore::participants($task),'Nouveau commentaire : '.$task['title']);
+                // A tagged participant gets the mention instead of the generic message; tags never reach outsiders (#1411).
+                $participants=TaskStore::participants($task);
+                $tagged=array_values(array_intersect($participants,\CrmNext\Modules\Comments\CrmCommentThreads::mentions((string)$comment['html'])));
+                TaskStore::notify($event,$task,array_diff($participants,$tagged),'Nouveau commentaire : '.$task['title']);
+                TaskStore::notify($event,$task,$tagged,CommentMentions::message((string)(get_userdata(get_current_user_id())->display_name??''),'Tâche',$task['id'],$task['title']));
             });
         });
         return $comment;

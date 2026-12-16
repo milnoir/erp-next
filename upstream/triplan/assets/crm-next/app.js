@@ -749,7 +749,7 @@
   // #646: « Accompagnateurs » is the users module's page as a directory of the field team (FieldTeamDirectory).
   window.CrmNextHooks.provide('usersDirectory',{page:'accompagnateurs',list:'accompagnateurs',skip:'Aller aux accompagnateurs',
     create:'Ajouter un accompagnateur',submit:'Ajouter',hint:'Aucun email n’est envoyé. Le membre définit son mot de passe depuis la page de connexion.',
-    data:async()=>{await editionScript('field-team-data.js');return window.TriplanNextFieldTeam;}});
+    data:async()=>{await editionScript('field-team-data.js');assetStyle('experience.css');await editionScript('experience.js');return window.TriplanNextFieldTeam;}});
   window.CrmNextHooks.provide('personalPages',{route:()=>personalEdition?{page:'calendar',initialEditionId:Number(config.route.query.edition_id)}:null});
   const conflictLabels={activityId:'Activité',option:'Option',trip:'Voyage',date:'Date de départ',departure:'Lieu de départ',singleStatus:'Chambre single',note:'Note interne',firstName:'Prénom',lastName:'Nom',phone_national:'Téléphone',phone_country_code:'Indicatif',contactPhones:'Téléphones',contactEmails:'Emails',statusSlug:'Statut',blacklisted:'Liste noire'};
   // « Rôles » (#661) is the users page on its Rôles tab: the menu marks « Utilisateurs ».
@@ -1139,6 +1139,92 @@
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Coûts & publicités');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux coûts et publicités';
     const ready=async()=>{try{assetStyle('ad-costs.css');await editionScript('ad-costs-data.js');await editionScript('ad-costs-page.js');adCosts?.destroy();adCosts=window.PrototypeAdCostsPage.mount(host,{...(config.adCosts||{}),notice:notify,confirm:spec=>window.CrmConfirm.open(spec),dashboardUrl:config.allowedPages.includes('dashboard-marketing')?config.baseUrl+'dashboard-marketing':''});await adCosts.ready;}catch(error){host.innerHTML=empty({title:'Coûts & publicités indisponibles',detail:error.message,action:'retry-ad-costs',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-ad-costs"]'))void ready();});void ready();
+  }});
+  // « RH › Employés » (#1368): the private employee files through triplan_next_employees, which checks the HR right
+  // (page rh.employees and action hr.files) on every request; ?user_id= opens that file. Holders of the right also get
+  // « Fiche employé » on a user record (Utilisateurs, Accompagnateurs).
+  let employeesTask;
+  const employeeFiles=!!config.allowedPages?.includes('employees')&&config.recordActions?.['hr.files']!==false;
+  function ensureEmployees(){
+    return employeesTask ||= (async()=>{W.region('employees','employees-page');assetStyle('employees.css');for(const name of ['employees-data.js','employees.js','employees-page.js'])await editionScript(name);window.PrototypeEmployeesPage.mount({open:id=>openRecord(id,'employee'),notice:notify,modal});})().catch(error=>{employeesTask=null;throw error;});
+  }
+  crmHost.kind('employee',{icon:'id-card',label:'employé',shape:'contactWorkspace',keep:true,ensure:ensureEmployees,
+    load:(id,options)=>window.TriplanNextEmployees.get(Number(id),options),render:record=>window.PrototypeEmployees.render(record),
+    mount(record,api){const key=api.key;api.attach('employee','.employee-workspace',placeholder=>window.PrototypeEmployees.mount(placeholder,record,{notify,confirm:spec=>window.CrmConfirm.open(spec),
+      onSaved:fresh=>{records.set(key,fresh);chrome();window.PrototypeEmployeesPage?.update(fresh);},onReconciled:fresh=>{records.set(key,fresh);chrome();window.PrototypeEmployeesPage?.update(fresh);},onChange:()=>syncSaveState()}),
+      controller=>controller?.sync?.(record));}});
+  crmHost.page('employees',{match:()=>page==='employees',list:'employés',opens:route=>route.user_id?'employee':null,mount:()=>{
+    const initial=Number(config.route.query?.user_id)||0;W.region('employees','employees-page');
+    window.PrototypeLayout.prepare('employees',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#employees-page';$('.skip-link').textContent='Aller aux employés';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureEmployees();await window.PrototypeEmployeesPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'employee');chrome();}catch(error){W.clearLoading();$('#employees-page').innerHTML=empty({title:'Employés indisponibles',detail:error.message,action:'retry-employees-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-employees-page"]')){employeesTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values())void entry.controllers.employee?.heartbeat?.().catch(()=>{});if(document.hidden||interacting())return;return window.PrototypeEmployeesPage?.reload({quiet:true});});
+  }});
+  W.extend({selected(selected,opened){window.PrototypeEmployeesPage?.selected(selected,opened);}});
+  // « RH › Caisses » (#1373): the accompagnateurs' cash through triplan_next_cash, which checks the cash right on every
+  // request; ?user_id= opens that person's cash. « Avance » opens the shared dialog from the list or from the person.
+  let cashTask;
+  function cashSaved(fresh){const key='cash:'+fresh.id,entry=recordModules.get(key);if(!entry)return;records.set(key,fresh);entry.controllers.cash?.sync?.(fresh);chrome();}
+  function ensureCash(){
+    return cashTask ||= (async()=>{W.region('cash','cash-page');assetStyle('cash.css');for(const name of ['cash-data.js','cash.js','cash-page.js'])await editionScript(name);window.PrototypeCashPage.mount({open:id=>openRecord(id,'cash'),notice:notify,modal,confirm:spec=>window.CrmConfirm.open(spec),saved:cashSaved,reread:id=>void recordModules.get('cash:'+id)?.controllers.cash?.heartbeat?.().catch(()=>{})});})().catch(error=>{cashTask=null;throw error;});
+  }
+  crmHost.kind('cash',{icon:'cash-register',label:'caisse',shape:'contactWorkspace',keep:true,ensure:ensureCash,
+    load:(id,options)=>window.TriplanNextCash.get(Number(id),options),render:record=>window.PrototypeCash.render(record),
+    mount(record,api){const key=api.key;api.attach('cash','.cash-workspace',placeholder=>window.PrototypeCash.mount(placeholder,record,{notify,
+      advance:current=>void window.PrototypeCashPage.advance({id:current.id,name:current.name}).catch(error=>notify(error.message)),
+      onReconciled:fresh=>{records.set(key,fresh);chrome();window.PrototypeCashPage?.update(fresh);}}),
+      controller=>controller?.sync?.(record));}});
+  crmHost.page('cash',{match:()=>page==='cash',list:'caisses',opens:route=>route.user_id?'cash':null,mount:()=>{
+    const initial=Number(config.route.query?.user_id)||0;W.region('cash','cash-page');
+    window.PrototypeLayout.prepare('cash',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#cash-page';$('.skip-link').textContent='Aller aux caisses';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureCash();await window.PrototypeCashPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'cash');chrome();}catch(error){W.clearLoading();$('#cash-page').innerHTML=empty({title:'Caisses indisponibles',detail:error.message,action:'retry-cash-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-cash-page"]')){cashTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values())void entry.controllers.cash?.heartbeat?.().catch(()=>{});if(document.hidden||interacting())return;return window.PrototypeCashPage?.reload({quiet:true});});
+  }});
+  W.extend({selected(selected,opened){window.PrototypeCashPage?.selected(selected,opened);}});
+  const userKind=crmHost.spec('user');
+  if(userKind&&employeeFiles){const actions=userKind.actions,run=userKind.run;Object.assign(userKind,{headerMenu:true,
+    actions:(record,ref)=>[...(actions?.(record,ref)||[]),...((record.roles||[]).some(role=>role!=='content_creator')?[{action:'employee-file',label:'Fiche employé',icon:'id-card'}]:[])],
+    run:context=>context.action==='employee-file'?location.assign(config.baseUrl+'employees?user_id='+encodeURIComponent(context.ref?.id??crmHost.idOf(context.key))):run?.(context)});}
+  // « Expérience » (#1431) on an accompagnateur's record in « Accompagnateurs »: every destination done, below the users
+  // module's sections, read through the directory's experience operation (organisers and administrators only).
+  if(userKind&&page==='accompagnateurs'){const render=userKind.render,mount=userKind.mount;Object.assign(userKind,{
+    render:record=>render(record)+((record.roles||[]).includes('accompagnateur')?'<section class="card exp-section" data-experience-section><div class="card-heading"><h3>Expérience</h3></div><div data-experience-body></div></section>':''),
+    mount(record,api){mount?.call(this,record,api);api.attach('experience','[data-experience-section]',placeholder=>window.TriplanNextExperience?.section(placeholder,{id:record.id,load:(id,options)=>window.TriplanNextFieldTeam.experience(id,options)}),controller=>controller?.sync?.(record));}});}
+  // « RH › Paie des voyages » (#1371): each trip's accompagnateur pay by departure month and the pay settings, full width,
+  // through triplan_next_trip_pay, which checks the HR right (page rh.trip-pay and action hr.trip-pay) on every request.
+  let tripPay;
+  crmHost.page('trip-pay',{match:()=>page==='trip-pay',mount:()=>{
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Paie des voyages');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à la paie des voyages';
+    const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('trip-pay.css');await editionScript('trip-pay-page.js');tripPay?.destroy();tripPay=window.TriplanNextTripPay.mount(host,{month:config.route.query?.month,notice:notify});await tripPay.ready;}catch(error){host.innerHTML=empty({title:'Paie des voyages indisponible',detail:error.message,action:'retry-trip-pay',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-trip-pay"]'))void ready();});void ready();
+  }});
+  // « RH › Relevés de paie » (#1372): each Freelance accompagnateur's monthly statement, bonuses and deductions, approval and
+  // payment, full width, through triplan_next_pay_statements, which checks the approval right (page rh.pay-statements and action
+  // hr.approve-pay) on every request. ?month= and ?user_id= open a month and a statement.
+  let payStatements;
+  crmHost.page('pay-statements',{match:()=>page==='pay-statements',mount:()=>{
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Relevés de paie');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux relevés de paie';
+    const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('trip-pay.css');assetStyle('pay-statements.css');await editionScript('pay-statements-page.js');payStatements?.destroy();payStatements=window.TriplanNextPayStatements.mount(host,{month:config.route.query?.month,userId:config.route.query?.user_id,notice:notify});await payStatements.ready;}catch(error){host.innerHTML=empty({title:'Relevés de paie indisponibles',detail:error.message,action:'retry-pay-statements',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-pay-statements"]'))void ready();});void ready();
+  }});
+  // « Ma paie » (#1372): the signed-in person's approved statements, read only, through the personal operation my_pay, which
+  // serves only the signed-in account. Open to every admitted account, like « Mon calendrier ».
+  let myPay;
+  crmHost.page('my-pay',{match:()=>page==='my-pay',mount:()=>{
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Ma paie');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à ma paie';
+    const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('trip-pay.css');assetStyle('pay-statements.css');await editionScript('my-pay-page.js');myPay?.destroy();myPay=window.TriplanNextMyPay.mount(host,{});await myPay.ready;}catch(error){host.innerHTML=empty({title:'Ma paie indisponible',detail:error.message,action:'retry-my-pay',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-my-pay"]'))void ready();});void ready();
+  }});
+  // « Mon expérience » (#1431): the signed-in person's own trips per destination, read only, through the personal operation
+  // my_experience, which serves only the signed-in account.
+  let myExperience;
+  crmHost.page('my-experience',{match:()=>page==='my-experience',mount:()=>{
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Mon expérience');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à mon expérience';
+    const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('experience.css');await editionScript('experience.js');myExperience?.destroy();myExperience=window.TriplanNextExperience.mount(host,{});await myExperience.ready;}catch(error){host.innerHTML=empty({title:'Mon expérience indisponible',detail:error.message,action:'retry-my-experience',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-my-experience"]'))void ready();});void ready();
   }});
   crmHost.start();
   window.TriplanNextApp={readOnly:false,openRecord,refresh:()=>editionPage?refreshEditions({quiet:false}):destinationPage?window.PrototypeDestinationPage?.reload({quiet:false}):activityPage?window.PrototypeActivityPage?.reload({quiet:false}):page==='prestataires'?(prestatairesView?.current==='tarifs-transport'?prestatairesPage?.heartbeat():window.PrototypeProviderPage?.reload({quiet:false})):evaluationPage?window.PrototypeEvaluationPage?.reload({quiet:false}):contactsPage?window.PrototypeContactsPage?.reload({quiet:false}):page==='wishlists'?window.PrototypeWishlistPage?.reload({quiet:false}):newsletterPage?window.PrototypeNewsletterPage?.reload({quiet:false}):blacklistPage?window.PrototypeBlacklistRequestsPage?.reload({quiet:false}):teamEvaluationsPage?window.PrototypeTeamEvaluationsPage?.reload({quiet:false}):myEvaluationsPage?window.PrototypeMyEvaluationsPage?.reload({quiet:false}):loyaltyPage?window.PrototypeLoyaltyPage?.reload({quiet:false}):travelPromotionsPage?window.PrototypeTravelPromotionsPage?.reload({quiet:false}):commercePage?window.PrototypeCommercePage?.reload({quiet:false}):emailsPage?window.PrototypeEmailsPage?.reload({quiet:false}):whatsappPage?window.PrototypeWhatsAppPage?.reload({quiet:false}):waTemplatesPage?window.PrototypeWhatsAppTemplatesPage?.reload({quiet:false}):tasksPage?window.PrototypeTaskPage?.reload({quiet:false}):taskTypesPage?window.PrototypeTaskTypesPage?.reload({quiet:false}):adCostsPage?adCosts?.reload():page.startsWith('dashboard')?window.PrototypeDashboards?.heartbeat():window.PrototypeWorkspace.reload({reset:false})};

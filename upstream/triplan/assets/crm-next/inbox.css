@@ -80,6 +80,14 @@
 .inbox-link-lead { display:grid; gap:6px; min-width:0; }
 .inbox-link-lead[aria-busy="true"] { opacity:.6; }
 .inbox-link-lead .field-hint { margin:0; }
+/* « Détacher » and the history (#980). */
+.inbox-link-detach { margin-right:auto; }
+.inbox-link-history { min-width:0; color:var(--muted); font-size:var(--type-meta); }
+.inbox-link-history summary { width:max-content; min-height:24px; font-weight:600; cursor:pointer; }
+.inbox-link-history summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }
+.inbox-link-history ol { display:grid; gap:6px; max-height:min(160px,22dvh); margin:6px 0 0; padding:0 0 0 2px; overflow:auto; list-style:none; scrollbar-width:thin; }
+.inbox-link-history li { display:grid; gap:1px; min-width:0; }
+.inbox-link-history li span { color:var(--text); overflow-wrap:anywhere; }
 .inbox-status { flex:none; width:170px; margin:0; }
 
 .inbox-messages { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:12px 14px; background:var(--field); }
@@ -188,6 +196,10 @@ html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog[open
   .inbox-status { flex-basis:100%; width:auto; }
   .inbox-message { max-width:88%; }
 }
+/* On a phone, « Annuler » and « Enregistrer » stay side by side; « Détacher » takes the row below. */
+@media (max-width:479px) {
+  .inbox-link-dialog .inbox-link-detach { order:1; flex-basis:100%; justify-content:center; margin-right:0; }
+}
 @media (pointer:coarse) {
   .inbox-filters .chip, .inbox-file .button { min-height:44px; }
   .inbox-back { min-width:44px; min-height:44px; }
@@ -197,7 +209,8 @@ html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog[open
   .inbox-compose-text textarea { min-height:44px; padding-block:10px; }
   .inbox-template-dialog :is(.field input,.field select,.modal-actions .button,.dialog-header .icon-button) { min-height:44px; }
   .inbox-template-dialog .dialog-header .icon-button { width:44px; }
-  .inbox-associate.is-text, .inbox-link-option { min-height:44px; }
+  .inbox-associate.is-text, .inbox-link-option, .inbox-link-history summary { min-height:44px; }
+  .inbox-link-history summary { display:flex; align-items:center; }
   .inbox-associate.icon-button { width:44px; height:44px; min-height:44px; }
   .inbox-link-option { align-items:center; }
 }

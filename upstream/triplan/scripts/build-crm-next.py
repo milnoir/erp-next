@@ -121,6 +121,16 @@ OWNED.update({'ga4-loader-page.js', 'meta-loader-page.js', 'analytics-loaders.cs
 OWNED.update({'tracking-simulator-page.js', 'tracking-simulator.css'})
 # « Tâches planifiées » (#668): the classic scheduled-jobs audit, loaded on its own page only.
 OWNED.update({'cron-audit-page.js', 'cron-audit.css'})
+# « RH › Employés » (#1368): the private employee files, loaded on their own page only.
+OWNED.update({'employees-data.js', 'employees.js', 'employees-page.js', 'employees.css'})
+# « RH › Caisses » (#1373): the accompagnateurs' cash, loaded on its own page only.
+OWNED.update({'cash-data.js', 'cash.js', 'cash-page.js', 'cash.css'})
+# « RH › Paie des voyages » (#1371): each trip's accompagnateur pay and the pay settings, loaded on their own page only.
+OWNED.update({'trip-pay-page.js', 'trip-pay.css'})
+# « RH › Relevés de paie » and « Ma paie » (#1372): the monthly statements and the person's own, loaded on their pages only.
+OWNED.update({'pay-statements-page.js', 'pay-statements.css', 'my-pay-page.js'})
+# Accompagnateur experience (#1431): the « Expérience » card of a member's record and « Mon expérience », loaded there only.
+OWNED.update({'experience.js', 'experience.css'})
 # « Formulaires d’évaluation » (#650): the classic evaluation forms configuration, loaded on its own page only.
 OWNED.update({'evaluation-forms-page.js', 'evaluation-forms.css'})
 # « Cycles de vie et workflows » (#664): the classic lifecycle and workflow manager, loaded on its own page only.

@@ -447,3 +447,27 @@ html[data-theme="dark"] .field-person-tag.is-male i { color:#85baff; }
 html.reduce-motion .field-scanner:not([hidden]) { animation:none!important; }
 html.reduce-motion :is(.field-tab,.field-fab,.field-segment button,.field-check,.field-tab-indicator,.field-place-indicator,.field-presence-line,.field-toast,.field-expense-kind,.field-place-buttons button) { transition:none; }
 html.reduce-motion .field-toast-timer .field-toast-ring { animation:none; }
+/* « Ma caisse » and the trip's treasury (#1374). */
+.field-cash-entry { margin-bottom:4px; }
+.field-cash-glyph { display:grid; place-items:center; flex:0 0 36px; height:36px; border-radius:50%; background:var(--field); color:var(--accent); }
+.field-cash-total { margin:0; font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; }
+.field-cash-total.is-due { color:var(--danger); }
+.field-cash-page .field-hint,.field-check-group .field-hint { display:flex; align-items:center; gap:6px; margin:6px 0 0; color:var(--muted); font-size:12px; }
+.field-cash-trips { margin-top:10px; }
+.field-cash-give,.field-cash-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.field-cash-give .button,.field-cash-actions .button { flex:1 1 140px; min-height:44px; }
+.field-cash-form select { min-height:44px; font-size:16px; }
+.field-cash-ask { display:grid; gap:8px; padding:12px; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--field); }
+.field-cash-ask p { margin:0; font-size:13px; line-height:1.4; }
+.field-cash-item { flex-wrap:wrap; }
+.field-cash-item .field-cash-ask { flex:1 1 100%; }
+.field-cash-item > .button { min-height:44px; }
+.field-cash-amount.is-in { color:var(--success); }
+.field-cash-amount.is-out { color:var(--text); }
+.field-cash-amount.is-muted { color:var(--muted); font-weight:500; }
+.field-treasury-state { display:flex; align-items:center; gap:6px; margin:6px 0 10px; font-size:13px; }
+.field-treasury-state.is-done > i { color:var(--success); }
+.field-treasury-state.is-due > i { color:var(--warning); }
+.field-treasury-balances { margin-top:10px; }
+.field-treasury-balances .button { min-height:44px; }
+[data-field-treasury] > * + .field-cash-ask,[data-field-treasury] > * + .field-cash-form { margin-top:10px; }

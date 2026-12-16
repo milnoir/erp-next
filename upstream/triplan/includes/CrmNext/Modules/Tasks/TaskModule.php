@@ -26,6 +26,7 @@ final class TaskModule
         add_action('wp_ajax_triplan_assignment_inbox',[self::class,'inboxAjax']);
         TaskComments::boot();
         TaskCalendar::boot();
+        CommentMentions::boot();
     }
     public static function register(): void
     {
@@ -101,14 +102,24 @@ final class TaskModule
             $before=absint($_POST['before']??0)?:PHP_INT_MAX;
             $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM $table WHERE user_id=%d AND read_at=0 AND id<%d ORDER BY id DESC LIMIT 51",$user,$before),ARRAY_A);
             $more=count($rows)>50;$rows=array_slice($rows,0,50);$next=$rows?(int)end($rows)['id']:0;$out=[];
+            $events=[];$ids=array_values(array_unique(array_map('intval',array_column($rows,'event_id'))));
+            if ($ids) foreach ((array)$wpdb->get_results('SELECT id,event_type,payload FROM '.TaskStore::table('events').' WHERE id IN ('.implode(',',$ids).')',ARRAY_A) as $event) $events[(int)$event['id']]=$event;
             foreach ($rows as $row) {
                 try {
+                    $event=$events[(int)$row['event_id']]??[];$payload=json_decode((string)($event['payload']??''),true);$payload=is_array($payload)?$payload:[];
                     $record=(int)$row[TaskStore::RECORD_COLUMN];
-                    if ($record) {
+                    if (!(int)$row['task_id']) {
+                        // Comment mentions (#1411) carry no task: the link is rechecked as the reader.
+                        if (($event['event_type']??'')!==CommentMentions::EVENT) continue;
+                        $url=CommentMentions::url($payload);
+                    } elseif ($record) {
                         // A record notification opens that record (its type: hook tasks.notice_type).
                         if (!TaskAccess::record($record)) continue;
                         $url=TaskService::recordUrl((string)Hooks::get('tasks.notice_type',''),$record);
-                    } else { TaskService::read((int)$row['task_id']);$url=home_url('/CRM/tasks?task_id='.(int)$row['task_id']); }
+                    } else {
+                        TaskService::read((int)$row['task_id']);$url=home_url('/CRM/tasks?task_id='.(int)$row['task_id']);
+                        if (($event['event_type']??'')==='comment' && !empty($payload['comment_id'])) $url=add_query_arg('comment_id',(int)$payload['comment_id'],$url);
+                    }
                     $out[]=['id'=>(int)$row['id'],'message'=>$row['message'],'created_at'=>(int)$row['created_at'],'url'=>$url];
                 } catch (\Throwable $error) { /* Revoked task/record access never leaks notification text. */ }
             }

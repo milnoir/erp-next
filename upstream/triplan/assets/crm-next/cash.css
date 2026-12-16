@@ -1,0 +1,61 @@
+/* « RH › Caisses » (#1373): accompagnateur cash balances and one person's cash, on the shared collection, record and control tokens. */
+#cash-page{display:flex;flex:1;flex-direction:column;gap:var(--workspace-gap);min-width:0;min-height:0}
+.cash-list-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cash-collection-tools{flex:1;min-width:min(100%,330px)}
+.cash-data-block{position:relative;min-height:0}
+.cash-load-error{display:flex;align-items:center;gap:8px;padding:12px;background:var(--surface);color:var(--danger);border-bottom:1px solid var(--border)}
+.cash-load-error p{flex:1;margin:0}
+.cash-table-name{display:inline-flex;align-items:center;gap:6px;max-width:100%;white-space:normal;text-align:left}
+#cash-page .cell-copy-value{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;vertical-align:middle}
+#cash-page .cell-copy-value .copy-id{flex:none;width:24px;height:24px;padding:0;display:inline-grid;place-items:center}
+#cash-page :is(th,td).cash-number{text-align:right;justify-content:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cash-open-marker{visibility:hidden;flex:none;font-size:11px;color:var(--accent-ink)}
+:is(tr,.cash-list-row).is-open .cash-open-marker{visibility:visible}
+.cash-muted{color:var(--muted)}
+.cash-list{overflow:auto;scrollbar-width:none;min-height:0;flex:1}
+.cash-list::-webkit-scrollbar{display:none}
+.cash-list-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:start;padding:12px;border-bottom:1px solid var(--border);position:relative}
+.cash-list-row:last-child{border-bottom:0}
+.cash-list-row:hover{background:var(--field)}
+.cash-list-row.is-open{background:var(--accent-soft)}
+.cash-list-row.is-selected{background:var(--accent-soft);box-shadow:inset 3px 0 var(--accent-ink)}
+.cash-list-open{display:flex;flex-direction:column;gap:5px;min-width:0;padding:0;border:0;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.cash-list-open strong{display:flex;align-items:center;gap:6px;font-size:13px;overflow-wrap:anywhere}
+.cash-list-open>span{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.cash-list-open:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px;border-radius:4px}
+.cash-list-side{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.cash-amount{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text)}
+.cash-amount.is-out{color:var(--danger)}
+.cash-amount.is-void{color:var(--muted);text-decoration:line-through}
+#cash-table-pagination.is-list .table-zoom{display:none}
+.cash-pending{list-style:none;margin:0;padding:0;overflow:auto;min-height:0;flex:1}
+.cash-pending-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-bottom:1px solid var(--border)}
+.cash-pending-row .button{display:inline-flex;align-items:center;gap:6px;min-height:34px}
+.cash-pending-empty{padding:12px}
+.cash-workspace{display:flex;flex-direction:column;gap:var(--workspace-gap);min-width:0}
+.cash-identity .identity-top{grid-template-columns:minmax(0,1fr) auto}
+.cash-identity h2{font-size:20px;margin:0;overflow-wrap:anywhere}
+.cash-identity p{margin:5px 0 0;color:var(--muted);font-size:12px}
+.cash-identity .record-id{display:flex;align-items:center;gap:4px;min-width:0}
+.cash-identity .workspace-facts{margin:12px 0 0}
+.cash-balance{font-size:16px;font-variant-numeric:tabular-nums}
+.cash-actions{display:flex;justify-content:flex-end;margin-top:12px}
+.cash-actions .button{display:inline-flex;align-items:center;gap:6px;min-height:34px}
+.cash-details{display:grid;gap:var(--workspace-gap)}
+.cash-count{margin-left:auto;font-size:11px;color:var(--muted)}
+.cash-lines{list-style:none;margin:0;padding:0;display:grid}
+.cash-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 0;border-bottom:1px solid var(--border);font-size:12px}
+.cash-line:last-child{border-bottom:0}
+.cash-line-main{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cash-line-main strong{font-size:12px;overflow-wrap:anywhere}
+.cash-line-main>span{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.cash-note{font-style:italic}
+.cash-line-side{display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}
+.cash-when{font-size:11px;color:var(--muted);white-space:nowrap}
+.cash-empty{color:var(--muted);font-size:12px;padding:4px 0}
+.cash-error{color:var(--danger);font-size:12px;margin:8px 0 0}
+.cash-more{margin-top:10px;width:100%;justify-content:center;min-height:34px}
+.cash-form-row{margin-top:12px}
+@media(max-width:480px){.cash-form .field-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:767px){.cash-list-row{grid-template-columns:minmax(0,1fr) auto}.cash-list-open{min-height:44px;justify-content:center}.cash-collection-tools{min-width:100%}.cash-list-header>[data-cash-segments]{flex:1}.cash-pending-row .button{flex:1 1 100%;justify-content:center;min-height:44px}.cash-more,.cash-actions .button{min-height:44px}.cash-actions .button{flex:1;justify-content:center}}
+@media(max-width:400px){.cash-identity h2{font-size:18px}.cash-line{grid-template-columns:minmax(0,1fr)}.cash-line-side{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;text-align:left}}

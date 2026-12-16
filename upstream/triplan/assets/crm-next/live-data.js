@@ -106,7 +106,7 @@
       date:isoDate(Object.hasOwn(table,'date_key')?table.date_key:row.date_key||row.unformatted_date||row.date||row.activity_date||row.requested_date_key),dateLabel:text(row.date),
       reserved:isoDate(row.reservation_date_key||row.date_and_time||row.reservation_date),reservationTime:text(row.reservation_time),
       ageSegment:text(row.age_segment),first_payment_method:text(row.first_payment_method),real_payment_method:text(row.real_payment_method),
-      explicit_source:text(values.explicit_source??row.explicit_source),utm_source:text(row.utm_source),last_ad:text(row.last_ad),first_time:text(values.first_time??row.first_time),first_hike:text(values.first_hike??row.first_hike),
+      explicit_source:text(values.explicit_source??row.explicit_source),utm_source:text(row.utm_source),last_ad:text(row.last_ad),first_touch_at:text(row.first_touch_at),last_ad_at:text(row.last_ad_at),first_time:text(values.first_time??row.first_time),first_hike:text(values.first_hike??row.first_hike),
       custom_options:text(row.custom_options),customOptionRows:array(row.custom_option_rows),client_note:text(values.client_note??row.client_note??raw.notes),sales_note:text(row.sales_note??raw.inside_notes),cancelation_reason:text(row.cancelation_reason),
       whatsapp_group:Object.keys(object(row.whatsapp_group)).length?clone(row.whatsapp_group):null,
       city:text(row.city),for:text(row.for),people:text(row.people),end_date:isoDate(row.end_date),count:number(row.count),ca:number(row.ca),

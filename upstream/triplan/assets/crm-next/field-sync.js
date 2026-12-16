@@ -2,7 +2,9 @@
    that the mobile app will also use, and stay on this device for weak or missing network.
    Field entries wait in an outbox and are sent as idempotent event batches: a resend never
    creates a duplicate, and an entry is only dropped once the server accepted it. Expense receipts
-   (#835) are photos: they wait in this page's memory and are sent once their expense is accepted. */
+   (#835) are photos: they wait in this page's memory and are sent once their expense is accepted.
+   Cash steps (#1374: « Ma caisse », the trip's treasurer) follow a person, not a trip: they wait in the
+   same outbox under trip 0 and go to `field/caisse/events`. */
 (() => {
   'use strict';
   const BATCH=50,RETRY=[5000,15000,30000,60000,120000];
@@ -122,7 +124,14 @@
       if(!response.ok)throw Object.assign(Error(message(response.status,data)),{status:response.status,code:data?.code||'',data});
       state.session=false;return data;
     }
-    const cachedTrips=()=>read('trips',null),cachedPacket=id=>read('packet:'+Number(id),null);
+    const cachedTrips=()=>read('trips',null),cachedPacket=id=>read('packet:'+Number(id),null),cachedCash=()=>read('caisse',null);
+    /** « Ma caisse » (#1374): the first page is kept on this device for weak network; a later page of history is not. */
+    async function cash(signal,offset=0){
+      offset=Math.max(0,Number(offset)||0);
+      const data=await api('field/caisse'+(offset?'?offset='+offset:''),{signal});
+      if(offset)return {data,fetchedAt:now().toISOString()};
+      const value={data,fetchedAt:now().toISOString()};write('caisse',value);markSynced();return value;
+    }
     /** « À jour · time » is the last exchange with the office: a download counts as much as a send. */
     function markSynced(){state.lastSync=now().toISOString();write('lastSync',state.lastSync);emit();}
     async function trips(signal){
@@ -245,7 +254,9 @@
       const editions=new Map();for(const event of events){if(!editions.has(event.editionId))editions.set(event.editionId,[]);editions.get(event.editionId).push(event);}
       for(const [editionId,rows] of editions)for(let start=0;start<rows.length;start+=BATCH){
         const batch=rows.slice(start,start+BATCH);let result;
-        try{result=await api('field/editions/'+editionId+'/events',{method:'POST',body:{device_id:deviceId(),app_version:appVersion,events:batch.map(({uuid,type,recorded_at,payload})=>({uuid,type,recorded_at,payload}))}});}
+        // Trip 0 holds the cash steps (#1374), sent to the person's own route.
+        const path=editionId?'field/editions/'+editionId+'/events':'field/caisse/events';
+        try{result=await api(path,{method:'POST',body:{device_id:deviceId(),app_version:appVersion,events:batch.map(({uuid,type,recorded_at,payload})=>({uuid,type,recorded_at,payload}))}});}
         catch(error){
           if(error.status===409){if(settle(batch,error.data,'edition_cloturee'))synced.add(editionId);continue;}
           if(error.status===403||error.status===404){settle(batch,null,'acces_refuse');continue;}
@@ -310,7 +321,8 @@
      */
     async function submit(editionId,body={}){
       editionId=Number(editionId);
-      if(outbox().some(row=>row.editionId===editionId&&row.state==='pending')||[...photos.values()].some(row=>row.editionId===editionId&&row.state==='waiting'))throw Object.assign(Error('Des saisies de ce voyage attendent encore l’envoi.'),{code:'saisies_en_attente'});
+      // A cash step of this trip still waiting (a transfer to the treasurer, #1374) also waits for the network.
+      if(outbox().some(row=>row.state==='pending'&&(row.editionId===editionId||!row.editionId&&Number(row.payload?.edition_id)===editionId))||[...photos.values()].some(row=>row.editionId===editionId&&row.state==='waiting'))throw Object.assign(Error('Des saisies de ce voyage attendent encore l’envoi.'),{code:'saisies_en_attente'});
       const result=await api('field/editions/'+editionId+'/soumettre',{method:'POST',body:body||{}});
       markSynced();return result;
     }
@@ -320,7 +332,7 @@
     window.addEventListener('online',online);window.addEventListener('offline',offline);window.addEventListener('storage',storageEvent);document.addEventListener('visibilitychange',visible);
     const heartbeat=setInterval(()=>{if(snapshot().pending&&!flushing&&!timer)void flush();},30000);
     function destroy(){destroyed=true;clearTimeout(timer);clearInterval(heartbeat);listeners.clear();window.removeEventListener('online',online);window.removeEventListener('offline',offline);window.removeEventListener('storage',storageEvent);document.removeEventListener('visibilitychange',visible);}
-    return {state:snapshot,subscribe,trips,cachedTrips,packet,ticket,cached,acknowledge,record,recordAll,newId:()=>uuid(),pending,dismiss,attachReceipt,receipts,dropReceipt,flush,submit,destroy};
+    return {state:snapshot,subscribe,trips,cachedTrips,cash,cachedCash,packet,ticket,cached,acknowledge,record,recordAll,newId:()=>uuid(),pending,dismiss,attachReceipt,receipts,dropReceipt,flush,submit,destroy};
   }
   window.TriplanFieldSync={create,diff,localIso};
 })();

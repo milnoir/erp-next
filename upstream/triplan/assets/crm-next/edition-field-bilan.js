@@ -53,6 +53,8 @@
       const alerts = [];
       if (open && (data.alertes || []).includes('charges_vides')) alerts.push('Aucune dépense notée sur le terrain.');
       if (open && Number(data.clients_a_encaisser) > 0) alerts.push(plural(Number(data.clients_a_encaisser), 'client doit', 'clients doivent')+' encore '+money(data.reste_a_encaisser)+'.');
+      // #1371: activities noted without a buy price count in no accompagnateur's commission until they have one.
+      if (open && Number(data.sans_prix_achat) > 0) alerts.push(plural(Number(data.sans_prix_achat), 'activité sans prix d’achat', 'activités sans prix d’achat')+' : hors commission des accompagnateurs.');
       const facts = '<dl class="workspace-facts edition-cash-facts"><div><dt>Entrées</dt><dd>'+esc(money(data.entrees))+'</dd></div><div><dt>Dépenses</dt><dd>'+esc(money(data.depenses))+'</dd></div>'
         +'<div><dt>Différence</dt><dd'+(Number(data.difference) < 0 ? ' class="is-due"' : '')+'>'+esc(signed(data.difference))+'</dd></div>'
         +'<div><dt>Reste à encaisser</dt><dd'+(Number(data.reste_a_encaisser) > 0 ? ' class="is-due"' : '')+'>'+esc(money(data.reste_a_encaisser))+'</dd></div></dl>';

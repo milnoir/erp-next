@@ -24,12 +24,14 @@
     const incoming = message.direction === 'in';
     const text = String(message.text || '');
     const lead = Number(message.lead_id) > 0 && options.leadLinks ? '<button type="button" class="message-detail-lead" data-message-lead="'+Number(message.lead_id)+'">'+icon('arrow-up-right-from-square')+'Réservation #'+Number(message.lead_id)+'</button>' : '';
+    // Its inbox conversation (#980), for those who may open the inbox.
+    const conversation = /^\/|^https?:\/\//.test(String(data.conversation_url || '')) ? '<a class="message-detail-lead" href="'+esc(data.conversation_url)+'">'+icon('comments', 'regular')+'Ouvrir la conversation</a>' : '';
     return (text && !incoming ? '<p class="message-detail-text">'+esc(text)+'</p>' : '')
       +(message.address ? '<p class="message-detail-meta">'+(incoming ? 'De' : 'À')+' : '+esc(address(message.channel, message.address))+'</p>' : '')
       +(message.error ? '<p class="message-detail-error">'+icon('circle-exclamation')+'<span>'+esc(message.error)+'</span></p>' : '')
       +(events.length ? '<ol class="message-steps">'+events.map(event => '<li><time datetime="'+esc(event.at)+'">'+esc(stamp(event.at))+'</time><span>'+esc(event.label)
         +(event.detail ? '<small>'+esc(event.detail)+'</small>' : '')+'</span></li>').join('')+'</ol>' : '<p class="message-detail-state">Aucune étape enregistrée.</p>')
-      +lead;
+      +lead+conversation;
   }
 
   /**

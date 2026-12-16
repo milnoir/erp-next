@@ -95,3 +95,13 @@ test('the contact card lists the contact\'s messages with channel chips and a li
   expect(host().hidden).toBe(true);
   await flush();
 });
+test('a message of an inbox conversation opens it, for those who may open the inbox (#980)',async()=>{
+  read$.mockResolvedValueOnce({...steps,conversation_url:'https://staging.triplan.ma/CRM/inbox?conversation=5'}).mockResolvedValueOnce({...steps,conversation_url:''});
+  document.body.innerHTML='<div id="messages">'+rows().map(item=>window.TriplanNextMessageTimeline.row(item,{recordId:43})).join('')+'</div>';
+  await window.TriplanNextMessageTimeline.toggle(button(7));
+  const link=panel(7).querySelector('a.message-detail-lead');
+  expect([link.textContent,link.getAttribute('href')]).toEqual(['Ouvrir la conversation','https://staging.triplan.ma/CRM/inbox?conversation=5']);
+  // No conversation, or no access to the inbox: no link.
+  await window.TriplanNextMessageTimeline.toggle(button(9));
+  expect(panel(9).querySelector('a.message-detail-lead')).toBeNull();
+});

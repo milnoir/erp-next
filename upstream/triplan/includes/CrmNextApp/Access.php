@@ -22,6 +22,14 @@ final class Access
         'configuration.website-content' => 'triplan_next_website_content triplan_save_website_content triplan_reset_website_content_page triplan_upload_b2b_logo triplan_upload_website_image',
         'configuration.seo' => 'triplan_next_seo triplan_llms_regenerate triplan_ai_policy_save triplan_ai_stats',
         'developer-settings.api-keys' => 'triplan_next_api_keys triplan_save_api_keys triplan_test_payzone_connection',
+        // « RH › Employés » (#1368): HrAccess also requires the « RH » action in every operation and download.
+        'rh.employees' => 'triplan_next_employees triplan_hr_document',
+        // « RH › Caisses » (#1373): CashOffice also checks the cash right in every operation.
+        'rh.cash' => 'triplan_next_cash',
+        // « RH › Paie des voyages » (#1371): HrAccess also requires the « RH » action hr.trip-pay in every operation.
+        'rh.trip-pay' => 'triplan_next_trip_pay',
+        // « RH › Relevés de paie » (#1372): HrAccess also requires the « RH » action hr.approve-pay in every operation.
+        'rh.pay-statements' => 'triplan_next_pay_statements',
         // « Docs » (#668): the list needs the page right; CrmNextDocs checks each guide's own docs.<slug> right.
         'docs' => 'triplan_next_docs',
         'lead-management.cold' => 'triplan_cold_leads_export triplan_cold_lead_unsubscribe',

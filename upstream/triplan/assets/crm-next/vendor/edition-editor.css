@@ -61,6 +61,8 @@ td .crm-edition-cell-form textarea { min-width:0; }
 .crm-edition-picker-add.is-danger { color:var(--crm-danger); background:var(--crm-50); }
 .crm-edition-picker-row .is-busy { color:var(--crm-warning); }
 .crm-edition-picker-row .is-free { color:color-mix(in srgb,var(--crm-success) 65%,var(--crm-dark)); }
+.crm-edition-person-experience { color:var(--crm-700); font-weight:600; }
+.crm-edition-person-experience.is-none { color:var(--crm-500); font-weight:400; }
 .crm-edition-resource-fields { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .crm-edition-resource-fields label,.crm-edition-resource-status { display:block; font-size:12px; font-weight:700; color:var(--crm-700); }
 .crm-edition-resource-fields input,.crm-edition-resource-status select { margin-top:5px; }

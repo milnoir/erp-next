@@ -39,6 +39,8 @@
 .next-comments .next-comment-actions .next-comment-reply:not(:disabled):hover { color:var(--accent-ink); background:var(--accent-soft); }
 .next-comments .next-comment-replies { margin-left:13px; padding-left:10px; gap:10px; }
 .next-comments :is(summary,button,a,.next-comment-row):focus-visible { outline:2px solid var(--accent-ink); outline-offset:-2px; }
+/* The comment a bell notification opened (#1411): a static mark, no motion. */
+.next-comments .next-comment-row.is-target { padding:6px; border-radius:var(--control-radius); background:var(--accent-soft); box-shadow:inset 3px 0 0 var(--accent-ink); }
 .next-comments .next-comment-list > .empty-copy { margin:0; padding:4px 0; color:var(--muted); font-size:12px; }
 .responsive-record-grid > .next-comments { --comment-inset:clamp(12px,1.5cqi,16px); }
 .record-layout-body > .next-comments { margin:0; min-height:100%; }
