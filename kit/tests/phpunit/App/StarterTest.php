@@ -75,6 +75,24 @@ final class StarterTest extends TestCase
         foreach ($services as $module => [$hook, $callback]) $this->assertSame(self::has($module), self::hooked($hook, $callback), $module);
     }
 
+    public function testRouteKeepsTheRenderersQueryKeys(): void
+    {
+        // The project's list replaces the renderer's: a key the core adds must be added in Shell.php too.
+        $core = (new \ReflectionClassConstant(CrmNext::class, 'QUERY_KEYS'))->getValue();
+        $keys = Hooks::get('renderer.query_keys');
+        $this->assertSame([], array_values(array_diff($core, $keys)));
+        $this->assertContains('comment_id', $keys);
+        $this->assertContains('contact_id', $keys);
+    }
+
+    public function testTaskModuleNotifiesCommentMentions(): void
+    {
+        // Task comments notify tagged participants; the starter registers no other thread (hook tasks.mention_threads).
+        $notify = ['CrmNext\Modules\Tasks\CommentMentions', 'notify'];
+        $this->assertSame(self::has('tasks'), in_array($notify, Hooks::all('comments.created'), true));
+        $this->assertSame([], Hooks::all('tasks.mention_threads'));
+    }
+
     public function testCrmRoute(): void
     {
         Plugin::routes();

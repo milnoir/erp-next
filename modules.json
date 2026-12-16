@@ -27,11 +27,12 @@
     {
       "id": "tasks",
       "name": { "fr": "Tâches", "en": "Tasks" },
-      "summary": "Tasks with assignments, statuses, history and task types, plus the task center (bell and inbox).",
+      "summary": "Tasks with assignments, statuses, history and task types, plus the task center and the bell (task notifications and comment mentions).",
       "status": "available",
       "dependsOn": ["core", "comments", "rich-editor"],
       "crmNext": ["tasks"],
-      "triplan": { "frontend": ["tasks.js", "task-data.js", "task-page.js", "task-create.js", "task-center.js", "task-types.js", "task-type-editor.js", "task-types-page.js"], "backend": ["includes/CrmNext/Modules/Tasks/ (triplan_assignments, task inbox, job log)"] }
+      "triplan": { "frontend": ["tasks.js", "task-data.js", "task-page.js", "task-create.js", "task-center.js", "task-types.js", "task-type-editor.js", "task-types-page.js"], "backend": ["includes/CrmNext/Modules/Tasks/ (triplan_assignments, task inbox, job log, comment mentions)"] },
+      "notes": "Mentions notify in the bell for task comments and for the threads the project lists in the hook tasks.mention_threads (Triplan #1411, synced for #1453). The starter lists none: task comments are the generic modules' only thread."
     },
     {
       "id": "comments",
@@ -40,7 +41,7 @@
       "status": "available",
       "dependsOn": ["core", "rich-editor"],
       "crmNext": ["comments"],
-      "triplan": { "frontend": ["comments.js", "comments.css"], "backend": ["includes/CrmNext/Modules/Comments/ (ObjectComments: each record kind adds an adapter)"] }
+      "triplan": { "frontend": ["comments.js", "comments.css"], "backend": ["includes/CrmNext/Modules/Comments/ (ObjectComments: each record kind adds an adapter; hook comments.created after each published comment)"] }
     },
     {
       "id": "rich-editor",

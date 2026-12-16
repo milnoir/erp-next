@@ -62,6 +62,21 @@ change.
 - Phase 7 is done (2026-12-15): Triplan finished separating the CRM Next core from its own code
   (#1187) and computes the bundle version on the server (#1271); synced at Triplan `87f2f8e`
   ([Phase 7](#phase-7-core-separation)).
+- Comment mentions in the bell (#1453): Triplan ported its production fix #1411 to CRM Next
+  (PRs #1441, #1445 and #1448), synced at `d9d2824`. A team member tagged with « @ » in a comment
+  gets a bell notification whose link opens the record on that comment (`comment_id`). The bell is
+  now « Notifications » (« Tâches et mentions »). The tasks module delivers mentions for the
+  comment threads listed in the hook `tasks.mention_threads`, and task comments notify their own
+  tagged participants.
+  - **Thread registrations:** ERP Next registers no thread for now. Task comments are the only
+    comment thread in the generic modules: `TaskComments` is the only `ObjectComments` adapter.
+    Triplan registers its lead, contact, edition and provider threads in its own
+    `CrmNextApp\Comments`, which is not copied.
+  - **What a project must add:** a project that adds a comment thread registers it in its
+    `includes/App/`. The thread needs a `tasks.mention_threads` entry whose `readable` is the
+    adapter's `readableBy`. Its `type` also needs a path in `tasks.record_paths`; without that path
+    the bell leaves the notification out.
+  - **Starter change:** the starter lists `comment_id` in its route keys.
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -318,6 +333,14 @@ Triplan-specific (never in ERP Next):
   - in the preview, the task center's sample notifications link to tasks 1 to 3, which the task
     fixture does not have: opening one shows « Tâche introuvable » and logs a 404. The fixture did
     not change in phase 7.
+- Found while syncing comment mentions (#1453, 2026-12-16), to raise in Triplan:
+  - `renderer.query_keys` replaces the renderer's own keys instead of adding to them. A project's
+    list therefore falls behind whenever the core adds a key, as `comment_id` just did. The
+    starter's PHPUnit test now compares the two lists;
+  - only Triplan's own `AssignmentsTest` tests mention delivery (`CommentMentions`,
+    `ObjectComments::created()` and `readableBy()`), and projects do not get that test. No
+    portable PHPUnit test covers it; the portable Jest suites cover only the bell and
+    `comments.js`.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;

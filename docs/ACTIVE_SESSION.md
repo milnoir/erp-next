@@ -1,3 +1,45 @@
+# 2026-12-16 — Sync from Triplan d9d2824: comment mentions in the bell (#1453)
+
+- Synced Triplan `develop` at `d9d2824`, which carries the CRM Next port of #1411 (PRs #1441,
+  #1445 and #1448). These parts are generic:
+  - core: `CrmAccess::explicitlyAllows($permission, ?WP_User $user)`, and the renderer's default
+    route keys gain `comment_id`;
+  - comments module: the hook `comments.created`, `ObjectComments::readableBy()` / `admits()` and
+    `CrmCommentThreads::mentions()`. `comments.js` opens the thread on `comment_id` and marks the
+    comment;
+  - tasks module: `CommentMentions` (hook `tasks.mention_threads`) and the inbox links with
+    `comment_id`. The bell is now « Notifications » (« Tâches et mentions »).
+- Everything else in the sync is Triplan-only: HR pages, inbox, records, `CrmNextApp\Comments` and
+  the additions to the `OWNED` list in `build-crm-next.py`. All 865 mirror files match
+  `d9d2824a` byte for byte. No kit copy changed. `kit/docs/TECHNICAL.md` and `ACTIVE_SESSION.md`
+  were reconciled with no edit.
+- Starter: `includes/App/Shell.php` lists `comment_id` in `renderer.query_keys`. That list replaces
+  the renderer's own keys. The starter's PHPUnit test now checks two things:
+  - the project's route keys include every default key of the renderer;
+  - with the tasks module, `CommentMentions::notify` listens to `comments.created`, and no
+    thread is registered.
+- ROADMAP « Current state »: ERP Next registers no thread for `tasks.mention_threads` for now.
+  Task comments are the only thread in the generic modules, and they already notify their tagged
+  participants. The note also says what a project's own thread needs. Two findings for Triplan are
+  in « Risks and open points ».
+- `modules.json`: the tasks and comments entries mention the bell's mentions and
+  `comments.created`.
+- Checks:
+  - `check` and `sync:check` pass;
+  - `test:starter` passes:
+    - every module: 340 files, 59 suites (592 tests, 2 skipped) and 76 PHPUnit tests;
+    - core only: 168 files, 24 suites (271 tests, 2 skipped) and 48 PHPUnit tests;
+  - with `comment_id` removed from the starter's keys, the new route-key test fails;
+  - `test:demo` passes.
+- Demo: the bell reads « Notifications » (« Tâches et mentions »), and « Tasks and mentions » with
+  `?locale=en`. A task opened with `comment_id`:
+  - opens the thread, marks only that comment, focuses it and scrolls it into view;
+  - drops `comment_id` from the address;
+  - looks right at 375 px and in dark mode;
+  - logs no console error.
+- Not covered: neither the preview nor the portable tests run mention delivery on the server.
+- Not pushed; the owner decides.
+
 # 2026-12-15 — Sync from Triplan a6293d4: generic modules use the neutral names (#1298)
 
 - Synced Triplan `develop` at `a6293d4` (PRs #1358 to #1391). Every generic module script uses
@@ -23,7 +65,7 @@
   and `test:demo` pass. In the demo, every module page opens with no console error, the dashboard
   layout editor resizes a block from the keyboard and cancels, and the only earlier global is
   `TriplanNextConfig`, which the core's page bootstrap still sets.
-- Not pushed; the owner decides.
+- Pushed on the owner's OK: `origin/main` moved from `6d0100b` to `804ac65`.
 
 # 2026-12-15 — Sync from Triplan 28e64ac: hook reference (#1297)
 
