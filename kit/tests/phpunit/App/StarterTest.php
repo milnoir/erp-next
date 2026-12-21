@@ -178,6 +178,15 @@ final class StarterTest extends TestCase
         $this->assertContains(['title' => 'Accueil', 'url' => '/CRM/home'], (Hooks::get('menus.pages'))());
     }
 
+    public function testSignOutLinkIsPlainAndReturnsToTheCrmLogin(): void
+    {
+        // WordPress escapes the link for HTML (&amp;); the page opens it from JSON, so the core makes it plain (#1510).
+        $this->assertStringContainsString('&amp;', (Hooks::get('navigation.logout_url'))());
+        $url = CrmNext::logoutUrl();
+        $this->assertStringNotContainsString('&amp;', $url);
+        $this->assertStringContainsString('?action=logout&redirect_to=' . urlencode('https://site.test/CRM/login') . '&_wpnonce=', $url);
+    }
+
     public function testExampleDashboard(): void
     {
         if (!self::has('dashboards')) {

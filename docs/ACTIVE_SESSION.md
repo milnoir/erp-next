@@ -1,3 +1,41 @@
+# 2026-12-21 — Sync from Triplan 2820a5f: plain sign-out link (#1510)
+
+- Synced Triplan `develop` at `2820a5f`. The generic change is Triplan PR #1513: the new
+  `CrmNext::logoutUrl()` returns the hook `navigation.logout_url`'s link, or `wp_logout_url()`,
+  with `&amp;` turned back into `&`.
+  - The page's configuration (`logoutUrl`) and the menus' logout action use it.
+  - The portable `crm-next-bootstrap.php` gains a `wp_logout_url()` stub that escapes like
+    WordPress. `RendererTest` and `MenusTest` gain a test each, and `docs/crm-next-core.md` the
+    hook's new row.
+  - `build-crm-next.py` only adds Triplan's `lead-trip-link.js` (#1442) to `OWNED`.
+- Everything else is Triplan-only: the private trip linked to a destination (#1442), email
+  campaigns 1a and 1b (#975), inbox notes and mentions (#981), edition counts (#1504) and the team
+  dialog (#1464).
+- All 874 mirror files match `2820a5fa` byte for byte, and no kit copy changed.
+  `kit/docs/TECHNICAL.md` and `ACTIVE_SESSION.md` were reconciled with no edit.
+- What this fixes in ERP Next: `Navigation` provides `wp_logout_url(home_url('/CRM/login'))`,
+  which WordPress escapes, so « Se déconnecter » stopped on WordPress's confirmation page. The
+  core now makes the link plain; `Navigation` needs no change.
+- Starter tests: the kit's own `wp_logout_url()` stub returned an unescaped link, which hid this
+  bug. It is removed: the generic bootstrap loads first and its stub escapes like WordPress. The
+  new `testSignOutLinkIsPlainAndReturnsToTheCrmLogin` checks that the link comes out plain,
+  carries the nonce and returns to `/CRM/login`.
+- ROADMAP: « Current state » has the fix. « Risks and open points » has a new finding: the
+  portable bootstrap's stubs use `https://triplan.ma`, so a project's sign-out link in tests
+  names Triplan's domain.
+- Checks:
+  - `check` passes, and `sync:check` passes offline at `2820a5fa`;
+  - `test:starter` passes:
+    - every module: 340 files, 59 suites (592 tests, 2 skipped) and 79 PHPUnit tests;
+    - core only: 168 files, 24 suites (271 tests, 2 skipped) and 51 PHPUnit tests;
+  - with the core's `&amp;` fix removed from the assembled starter, the new starter test and
+    the two core tests fail; restored, they pass;
+  - `test:demo` passes.
+- The demo's preview sets its own sign-out link and does not run this PHP, so the change was not
+  checked there.
+- Also updated: the #1470 entry now says it was pushed.
+- Not pushed; the owner decides.
+
 # 2026-12-21 — Sync from Triplan 1ff6d15: application notices in the bell (#1470)
 
 - Synced Triplan `develop` at `1ff6d15`. The generic change is Triplan PR #1461: the tasks
@@ -35,7 +73,7 @@
 - The demo's preview does not run this PHP change, and no generic front-end file changed.
 - Also updated: the #1453 and #1305 entries now say they were pushed, and the #1453 checks name
   the ref `sync:check` was run at.
-- Not pushed; the owner decides.
+- Pushed: `origin/main` had these commits when the #1510 sync started.
 
 # 2026-12-16 — Sync from Triplan d9d2824: comment mentions in the bell (#1453)
 

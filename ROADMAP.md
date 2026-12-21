@@ -89,6 +89,16 @@ change.
   - **What a project must add:** a project with its own notices writes them to the tasks module's
     tables with task id 0, as `CommentMentions` does, and registers their event types in its
     `includes/App/`.
+- Plain sign-out link (#1510): Triplan PR #1513, synced at `2820a5f`, added
+  `CrmNext::logoutUrl()`. The page's configuration and the menus' logout action both use it.
+  WordPress's `wp_logout_url()` escapes `&` as `&amp;` for HTML, but the page reads the link from
+  JSON. The nonce then arrived under the wrong name, and « Se déconnecter » stopped on WordPress's
+  confirmation page. The core now turns `&amp;` back into `&`, whatever the hook
+  `navigation.logout_url` returns.
+  - **Starter:** `Navigation` still provides `wp_logout_url(home_url('/CRM/login'))` unchanged.
+    Its own unescaped test stub is gone: the tests now use the generic bootstrap's stub, which
+    escapes like WordPress. A starter test checks that the link comes out plain, carries the
+    nonce and returns to `/CRM/login`.
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -354,6 +364,13 @@ Triplan-specific (never in ERP Next):
     portable PHPUnit test covers it; the portable Jest suites cover only the bell and
     `comments.js`. Since #1470 the same is true of the hook `tasks.notice_links`. At `1ff6d15`, a
     scratch copy of Triplan's notice scenario passed in the assembled starter.
+- Found while syncing the plain sign-out link (#1510, 2026-12-21), to raise in Triplan:
+  - the portable PHPUnit bootstrap (`crm-next-bootstrap.php`) uses `https://triplan.ma` in
+    several stubs, and has since before this sync: `site_url()`, `admin_url()`,
+    `plugin_dir_url()` and the fallback of `home_url()`. `site_url()` also ignores
+    `$GLOBALS['_wp_stubs']['home_url']`. The new `wp_logout_url()` stub builds on `site_url()`, so a
+    project's sign-out link in tests names Triplan's domain. Tests only; the starter test checks
+    the path and query, not the host.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;

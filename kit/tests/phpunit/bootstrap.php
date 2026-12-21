@@ -26,9 +26,7 @@ if (!function_exists('add_rewrite_rule')) {
 if (!function_exists('flush_rewrite_rules')) {
     function flush_rewrite_rules($hard = true) {}
 }
-if (!function_exists('wp_logout_url')) {
-    function wp_logout_url($redirect = '') { return home_url('/wp-login.php?action=logout&redirect_to=' . rawurlencode($redirect)); }
-}
+// wp_logout_url() comes from crm-next-bootstrap.php, escaped like WordPress's (&amp;).
 
 require dirname(__DIR__, 2) . '/{{PLUGIN_MAIN_FILE}}';
 
