@@ -104,6 +104,7 @@
             <file>tests/phpunit/Support/CrmNextFinanceTest.php</file>
             <file>tests/phpunit/Support/CrmNextObjectHistoryTest.php</file>
             <file>tests/phpunit/Support/CrmNextRolesTest.php</file>
+            <file>tests/phpunit/Support/CrmNextFaqLibraryTest.php</file>
             <file>tests/phpunit/Support/CrmNextDocsTest.php</file>
             <file>tests/phpunit/Support/NavigationMemoryTest.php</file>
             <directory>tests/phpunit/Newsletter</directory>
@@ -214,6 +215,7 @@
             <exclude>tests/phpunit/Support/CrmNextFinanceTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextObjectHistoryTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextRolesTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextFaqLibraryTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextDocsTest.php</exclude>
             <exclude>tests/phpunit/Services/PrivateTripsTest.php</exclude>
             <exclude>tests/phpunit/Support/ContactClientStatsTest.php</exclude>

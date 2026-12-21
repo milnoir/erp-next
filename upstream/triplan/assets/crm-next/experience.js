@@ -18,11 +18,14 @@
     return result.destinations;
   }
 
+  // The unit shows only in a narrow card, where each row reads « 33 voyages · 0 repérage · 14 nov. 2025 » under its name.
+  const count = (value, unit) => { const n = Number(value || 0); return n+'<span class="exp-unit"> '+unit+(n > 1 ? 's' : '')+'</span>'; };
+
   function table(rows, empty) {
     if (!rows.length) return '<p class="exp-empty">'+esc(empty)+'</p>';
     return '<div class="exp-table-wrap"><table class="exp-table"><thead><tr><th scope="col">Destination</th><th scope="col" class="is-number">Voyages</th>'
       +'<th scope="col" class="is-number">Repérages</th><th scope="col">Dernier voyage</th></tr></thead><tbody>'
-      +rows.map(row => '<tr><th scope="row">'+esc(row.nom)+'</th><td class="is-number">'+Number(row.trips || 0)+'</td><td class="is-number">'+Number(row.reperage || 0)+'</td>'
+      +rows.map(row => '<tr><th scope="row">'+esc(row.nom)+'</th><td class="is-number">'+count(row.trips, 'voyage')+'</td><td class="is-number">'+count(row.reperage, 'repérage')+'</td>'
         +'<td>'+esc(day(row.last))+'</td></tr>').join('')+'</tbody></table></div>';
   }
 

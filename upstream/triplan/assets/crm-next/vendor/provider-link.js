@@ -185,6 +185,28 @@
     return `<span class="crm-edition-person-experience${Number(counts.trips) || Number(counts.reperage) ? '' : ' is-none'}">${esc(text)}</span>`;
   }
 
+  // Availability (#1433) over the trip's days, from the server's team context: « Libre », « Sans réponse », or « Pas libre ·
+  // 4 janv. », which cannot be picked (the save refuses it too). Someone already on another trip at these dates keeps the
+  // move label; people who record no availability (other roles) keep « Disponible ». Words, never colour alone.
+  const shortDate = day => new Date(`${day}T12:00:00`).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'});
+  const blocked = person => person?.availability?.state === 'pas_libre';
+  function notFree(person) {
+    const days = person?.availability?.notFree || [];
+    return days.length ? `${shortDate(days[0])}${days.length > 1 ? ` +${days.length - 1}` : ''}` : '';
+  }
+  function availability(person, assigned = false) {
+    const state = person?.availability?.state, busy = person?.busy?.length || 0, parts = [];
+    if (assigned) parts.push(['is-assigned', 'Déjà dans l’équipe']);
+    if (state === 'pas_libre') parts.push(['is-blocked', `Pas libre · ${notFree(person)}`]);
+    else if (!assigned) {
+      if (state === 'libre') parts.push(['is-free', 'Libre']);
+      else if (state === 'sans_reponse') parts.push(['is-unknown', 'Sans réponse']);
+      if (busy) parts.push(['is-busy', `Sur ${busy} autre${busy > 1 ? 's' : ''} édition${busy > 1 ? 's' : ''}`]);
+      else if (!state) parts.push(['is-free', 'Disponible']);
+    }
+    return parts.map(([tone, text]) => `<span class="crm-edition-person-status ${tone}">${esc(text)}</span>`);
+  }
+
   // One team-link dialog, shared by the table and the edition draft. Each caller
   // supplies its existing save/assignment path, including availability checks.
   function linkTeam(trigger, {load, add, fieldOnly = false}) {
@@ -204,13 +226,15 @@
         list.replaceChildren();
         const roles = context.roles || teamRoles();
         const eligible = person => Object.keys(roles).filter(key=>roles[key].enabled && (!fieldOnly || roles[key].fieldTeam) && (person.roles || ['accompagnateur']).includes(roles[key].role));
-        (context.options || []).filter(p => eligible(p).length && matches(p.name, search.value)).sort((a,b) => Number(!!a.busy?.length) - Number(!!b.busy?.length)).forEach(person => {
-          const row = document.createElement('div'); row.className = 'crm-edition-picker-row';
+        (context.options || []).filter(p => eligible(p).length && matches(p.name, search.value)).forEach(person => {
+          // The server's order (free, no answer, already on a trip, not free last); a caller without availability sorts its own.
+          const row = document.createElement('div'); row.className = `crm-edition-picker-row${blocked(person) ? ' is-blocked' : ''}`;
           const assigned = Object.values(context.value || {}).some(ids => Array.isArray(ids) && ids.map(Number).includes(Number(person.id)));
-          row.innerHTML = `<div><strong>${esc(person.name)}</strong><small><span class="crm-edition-person-status">${person.status === 'freelance' ? 'Freelance' : 'Team'}</span><span class="crm-edition-person-status ${person.busy?.length ? 'is-busy' : 'is-free'}">${assigned ? 'Déjà dans l’équipe' : person.busy?.length ? `Indisponible · ${person.busy.length} édition(s)` : 'Disponible'}</span>${experience(person, context)}</small></div><div class="crm-edition-picker-row__actions"></div>`;
+          row.innerHTML = `<div><strong>${esc(person.name)}</strong><small><span class="crm-edition-person-status">${person.status === 'freelance' ? 'Freelance' : 'Team'}</span> · ${availability(person, assigned).join(' · ')}${experience(person, context)}</small></div><div class="crm-edition-picker-row__actions"></div>`;
           eligible(person).forEach(role => {
             const button = document.createElement('button'); button.type = 'button'; button.className = 'crm-edition-picker-add crm-team-role-color'; button.style.cssText = roleStyle(roles[role]); button.textContent = '+ ' + roles[role].shortLabel;
-            button.disabled = (context.value[role] || []).map(Number).includes(Number(person.id));
+            button.disabled = (context.value[role] || []).map(Number).includes(Number(person.id)) || (blocked(person) && !assigned);
+            if (blocked(person) && !assigned) button.title = `${person.name} n’est pas libre sur ce voyage`;
             button.setAttribute('aria-label', `Ajouter ${person.name} · ${button.textContent.slice(2)}`);
             button.addEventListener('click', async () => {
               if (busy) return; busy = true; error.hidden = true;
@@ -271,5 +295,5 @@
     refresh();return read;
   }
   const maximum = provider => `<small class="crm-provider-maximum" title="Capacité maximale"><i class="fa-solid fa-bed" aria-hidden="true"></i> Max. ${provider.maxCapacity === '' || provider.maxCapacity == null ? 'non renseignée' : `${esc(provider.maxCapacity)} places`}</small>`;
-  window.TriplanProviderLinkControls = {mount, status, linkTeam, experience, score, teamRoles, roleStyle, defaults, maximum};
+  window.TriplanProviderLinkControls = {mount, status, linkTeam, experience, availability, blocked, notFree, score, teamRoles, roleStyle, defaults, maximum};
 })();

@@ -43,6 +43,9 @@ final class Menus
         // « Ma paie » (#1372) is a personal page with no module permission, like « Mon calendrier ».
         $rows[] = ['title'=>'Ma paie', 'url'=>'/CRM/' . Hr::MY_PAY];
         $rows[] = ['title'=>'Mon expérience', 'url'=>'/CRM/' . Hr::MY_EXPERIENCE];
+        // Availability (#1432): pages without a module permission; their page rule admits accompagnateurs and organisers.
+        $rows[] = ['title'=>'Mes disponibilités', 'url'=>'/CRM/' . Hr::MY_AVAILABILITY];
+        $rows[] = ['title'=>'Disponibilités', 'url'=>'/CRM/' . Hr::AVAILABILITY];
         return $rows;
     }
 

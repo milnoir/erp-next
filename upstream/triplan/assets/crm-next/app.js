@@ -1226,6 +1226,27 @@
     const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('experience.css');await editionScript('experience.js');myExperience?.destroy();myExperience=window.TriplanNextExperience.mount(host,{});await myExperience.ready;}catch(error){host.innerHTML=empty({title:'Mon expérience indisponible',detail:error.message,action:'retry-my-experience',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-my-experience"]'))void ready();});void ready();
   }});
+  // Availability (#1432): « Mes disponibilités » (an accompagnateur's own days) and « Disponibilités » (an organiser picks an
+  // accompagnateur, ?user_id=), full width, over the REST routes triplan/v1/hr/disponibilites, which check every call.
+  // « Disponibilités » without ?user_id= is the organisers' month grid of everyone (#1433, availability-grid.js).
+  // Organisers also get « Demandes en attente » (#1434, availability-requests.js) in the slot under the grid's or the
+  // person calendar's header.
+  let availability,availabilityRequests;
+  for(const [name,mode,label] of [['my-availability','mine','Mes disponibilités'],['availability','team','Disponibilités']])crmHost.page(name,{match:()=>page===name,mount:()=>{
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label',label);$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux disponibilités';
+    const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('trip-pay.css');assetStyle('pay-statements.css');assetStyle('availability.css');await editionScript('availability-page.js');const grid=mode==='team'&&!Number(config.route.query?.user_id);if(grid){assetStyle('availability-grid.css');await editionScript('availability-grid.js');}
+      let slot=null;if(mode==='team'&&config.availability?.organiser){await editionScript('availability-requests.js');slot=document.createElement('div');slot.className='avr-slot';}
+      availability?.destroy();availabilityRequests?.destroy();availabilityRequests=null;
+      const view=availability=(grid?window.TriplanNextAvailabilityGrid:window.TriplanNextAvailability).mount(host,{mode,userId:config.route.query?.user_id,month:config.route.query?.month,rest:config.availability?.rest,notice:notify,slot});
+      if(slot)availabilityRequests=window.TriplanNextAvailabilityRequests.mount(slot,{rest:config.availability?.rest,notice:notify,open:view.open?(id,month)=>view.open(id,month):null,changed:()=>{if(!view.dirty())void view.reload();}});
+      await availability.ready;}catch(error){host.innerHTML=empty({title:'Impossible d’ouvrir '+label.toLowerCase(),detail:error.message,action:'retry-availability',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-availability"]'))void ready();});void ready();
+  }});
+  // An organiser opens an accompagnateur's days from the record (Utilisateurs, Accompagnateurs) through « Autres actions ».
+  const availabilityKind=crmHost.spec('user');
+  if(availabilityKind&&config.availability?.organiser){const actions=availabilityKind.actions,run=availabilityKind.run;Object.assign(availabilityKind,{headerMenu:true,
+    actions:(record,ref)=>[...(actions?.(record,ref)||[]),...((record.roles||[]).includes('accompagnateur')?[{action:'availability',label:'Disponibilités',icon:'calendar-check'}]:[])],
+    run:context=>context.action==='availability'?location.assign(config.baseUrl+'availability?user_id='+encodeURIComponent(context.ref?.id??crmHost.idOf(context.key))):run?.(context)});}
   crmHost.start();
   window.TriplanNextApp={readOnly:false,openRecord,refresh:()=>editionPage?refreshEditions({quiet:false}):destinationPage?window.PrototypeDestinationPage?.reload({quiet:false}):activityPage?window.PrototypeActivityPage?.reload({quiet:false}):page==='prestataires'?(prestatairesView?.current==='tarifs-transport'?prestatairesPage?.heartbeat():window.PrototypeProviderPage?.reload({quiet:false})):evaluationPage?window.PrototypeEvaluationPage?.reload({quiet:false}):contactsPage?window.PrototypeContactsPage?.reload({quiet:false}):page==='wishlists'?window.PrototypeWishlistPage?.reload({quiet:false}):newsletterPage?window.PrototypeNewsletterPage?.reload({quiet:false}):blacklistPage?window.PrototypeBlacklistRequestsPage?.reload({quiet:false}):teamEvaluationsPage?window.PrototypeTeamEvaluationsPage?.reload({quiet:false}):myEvaluationsPage?window.PrototypeMyEvaluationsPage?.reload({quiet:false}):loyaltyPage?window.PrototypeLoyaltyPage?.reload({quiet:false}):travelPromotionsPage?window.PrototypeTravelPromotionsPage?.reload({quiet:false}):commercePage?window.PrototypeCommercePage?.reload({quiet:false}):emailsPage?window.PrototypeEmailsPage?.reload({quiet:false}):whatsappPage?window.PrototypeWhatsAppPage?.reload({quiet:false}):waTemplatesPage?window.PrototypeWhatsAppTemplatesPage?.reload({quiet:false}):tasksPage?window.PrototypeTaskPage?.reload({quiet:false}):taskTypesPage?window.PrototypeTaskTypesPage?.reload({quiet:false}):adCostsPage?adCosts?.reload():page.startsWith('dashboard')?window.PrototypeDashboards?.heartbeat():window.PrototypeWorkspace.reload({reset:false})};
 })();

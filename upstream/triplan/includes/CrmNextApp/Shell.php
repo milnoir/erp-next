@@ -34,6 +34,8 @@ final class Shell
         Hooks::add('renderer.pages', [self::class, 'classicPages']);
         Hooks::add('renderer.route', [self::class, 'route']);
         Hooks::add('renderer.config', [self::class, 'config']);
+        // After the page guard (-25), before the page renders (10).
+        add_action('template_redirect', [self::class, 'redirectMovedPage'], 0);
         // Interface language (#1047): French only, amounts in dirhams, Moroccan public holidays on calendars.
         Hooks::provide('i18n.defaults', ['currency' => 'MAD', 'holidays' => ['morocco']]);
         Hooks::provide('navigation.landing', [\TriplanCRM\Support\NavigationMemory::class, 'teamLanding']);
@@ -50,6 +52,26 @@ final class Shell
         return is_array($site)
             && strtolower((string) ($site['host'] ?? '')) === 'staging.triplan.ma'
             && trim((string) ($site['path'] ?? ''), '/') === '';
+    }
+
+    /** Classic addresses whose screen lives inside another CRM Next page (#1455). */
+    private const MOVED_PAGES = [
+        // « Bibliothèque FAQ » (#1210) is « Questions globales » in the destination editor (#580).
+        'faq-library' => 'destination',
+    ];
+
+    /** The CRM Next page a moved classic address opens, or null: without CRM Next the classic page serves it. */
+    public static function movedPage(string $page): ?string
+    {
+        return self::available() ? (self::MOVED_PAGES[$page] ?? null) : null;
+    }
+
+    public static function redirectMovedPage(): void
+    {
+        $target = self::movedPage((string) get_query_var('triplan_crm_page'));
+        if ($target === null) return;
+        wp_safe_redirect(home_url('/CRM/' . $target));
+        exit;
     }
 
     /** A personal edition link (`/CRM/edition?personal=1`) opens for the assigned team only. */

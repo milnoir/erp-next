@@ -63,6 +63,13 @@ td .crm-edition-cell-form textarea { min-width:0; }
 .crm-edition-picker-row .is-free { color:color-mix(in srgb,var(--crm-success) 65%,var(--crm-dark)); }
 .crm-edition-person-experience { color:var(--crm-700); font-weight:600; }
 .crm-edition-person-experience.is-none { color:var(--crm-500); font-weight:400; }
+/* Availability (#1433): « Pas libre » cannot be picked (greyed row, disabled buttons); a member who became not free stays
+   in the team with a warning ring and icon until replaced. Words and an icon carry the state, never colour alone. */
+.crm-edition-picker-row .is-blocked { color:var(--crm-danger); font-weight:600; }
+.crm-edition-picker-row .is-unknown { color:var(--crm-500); }
+.crm-edition-picker-row.is-blocked strong { color:var(--crm-500); }
+.crm-edition-cell-tag.is-not-free { box-shadow:0 0 0 1px var(--crm-danger); }
+.crm-edition-not-free { flex:none; margin-right:3px; color:var(--crm-danger); font-size:10px; }
 .crm-edition-resource-fields { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .crm-edition-resource-fields label,.crm-edition-resource-status { display:block; font-size:12px; font-weight:700; color:var(--crm-700); }
 .crm-edition-resource-fields input,.crm-edition-resource-status select { margin-top:5px; }

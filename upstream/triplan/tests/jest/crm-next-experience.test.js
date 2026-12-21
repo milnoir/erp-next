@@ -43,7 +43,7 @@ describe.each([['assets/js/admin/editions/provider-link.js','assets/js/admin/edi
     const rows=[...document.querySelectorAll('.crm-edition-picker-row')];
     expect(rows.map(item=>item.querySelector('strong').textContent)).toEqual(['Sara','Nour','Ali']);
     expect(rows[0].querySelector('small').textContent.replace(/\s+/g,' ')).toBe('Freelance · Disponible · Toubkal ×3 · repérage ×1');
-    expect(rows[2].querySelector('small').textContent).toContain('Indisponible · 1 édition(s) · Toubkal ×5');
+    expect(rows[2].querySelector('small').textContent).toContain('Sur 1 autre édition · Toubkal ×5');
     editor.close({force:true});delete window.TriplanProviderLinkControls;delete window.TriplanEditionTableEditor;
   });
 });
@@ -59,7 +59,8 @@ describe('experience.js',()=>{
     const card=window.TriplanNextExperience.section(host,{id:7,load});
     expect(host.querySelector('[role=status]').textContent).toBe('Chargement de l’expérience…');
     await flush();
-    expect([...host.querySelectorAll('tbody tr')].map(row=>[...row.children].map(cell=>cell.textContent))).toEqual([['Toubkal Challenge','3','1','12 oct. 2026'],['Cascades <d’Ouzoud>','0','2','3 mai 2025']]);
+    expect([...host.querySelectorAll('tbody tr')].map(row=>[...row.children].map(cell=>cell.textContent))).toEqual([['Toubkal Challenge','3 voyages','1 repérage','12 oct. 2026'],['Cascades <d’Ouzoud>','0 voyage','2 repérages','3 mai 2025']]);
+    expect(host.querySelector('tbody td .exp-unit')).not.toBeNull();
     expect(host.querySelector('tbody th').getAttribute('scope')).toBe('row');
     card.sync({id:7});expect(load).toHaveBeenCalledTimes(1);
     card.sync({id:8});await flush();

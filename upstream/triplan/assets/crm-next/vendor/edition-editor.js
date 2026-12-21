@@ -129,10 +129,13 @@ window.TriplanEditionTableEditor = function ({ root, canEdit, allowMobile = fals
     // the add-member picker. Resource contexts still identify those saved IDs.
     const assignedPeople = Object.keys(resourceKeys).flatMap(field => cache.get(keyOf(edition.id, field))?.teamOptions || []);
     const people = new Map([...getPeople(), ...assignedPeople, ...(cache.get(keyOf(edition.id, 'team'))?.options || [])].map(person => [String(person.id), person.name]));
+    // #1433: a member who became « pas libre » on a day of the trip stays on it with a warning until replaced.
+    const availability = new Map((cache.get(keyOf(edition.id, 'team'))?.options || []).filter(person => person.availability?.state === 'pas_libre').map(person => [String(person.id), person]));
     const chips = Object.keys(roles()).flatMap(role => (edition[role] || []).map(id => {
       const name = edition.tableLabels?.people?.[id] || people.get(String(id)) || `Accompagnateur #${id}`;
       const shortName = Array.from(name).length > 15 ? Array.from(name).slice(0, 15).join('') + '...' : name;
-      return `<span class="crm-edition-cell-tag crm-team-role-color ${role === 'accompagnateur' ? 'is-staff' : 'is-scout'}${edition.teamPlanning?.published === false ? ' is-planning-draft' : ''}" style="${roleStyle(roles()[role])}" title="${esc(name)} · ${esc(roles()[role].label)}${edition.teamPlanning?.published === false ? ' · Planning non publié' : ''}"><span>${esc(shortName)}</span>${editable(edition) ? icon('xmark', `Retirer ${name}`, `data-team-remove="${Number(id)}" data-role="${role}"`) : ''}</span>`;
+      const notFree = availability.has(String(id)) ? `Pas libre le ${window.TriplanProviderLinkControls?.notFree?.(availability.get(String(id))) || 'voyage'}` : '';
+      return `<span class="crm-edition-cell-tag crm-team-role-color ${role === 'accompagnateur' ? 'is-staff' : 'is-scout'}${edition.teamPlanning?.published === false ? ' is-planning-draft' : ''}${notFree ? ' is-not-free' : ''}" style="${roleStyle(roles()[role])}" title="${esc(name)} · ${esc(roles()[role].label)}${edition.teamPlanning?.published === false ? ' · Planning non publié' : ''}${notFree ? ` · ${esc(notFree)} : à remplacer` : ''}">${notFree ? `<i class="fa-solid fa-triangle-exclamation crm-edition-not-free" role="img" aria-label="${esc(notFree)}"></i>` : ''}<span>${esc(shortName)}</span>${editable(edition) ? icon('xmark', `Retirer ${name}`, `data-team-remove="${Number(id)}" data-role="${role}"`) : ''}</span>`;
     })).join('');
     const publish = showPlanning && editable(edition) && edition.teamPlanning?.canManage && edition.teamPlanning?.published === false && onPublishPlanning
       ? icon('paper-plane', 'Publier le planning à l’équipe', 'data-planning-publish') : '';
@@ -349,17 +352,21 @@ window.TriplanEditionTableEditor = function ({ root, canEdit, allowMobile = fals
       list.replaceChildren();
       const configs=context.roles || roles();
       const eligible=person=>Object.keys(configs).filter(key=>configs[key].enabled && (person.roles||['accompagnateur']).includes(configs[key].role));
-      const people = context.options.filter(person => eligible(person).length && matches(person.name, search.value)).sort((a, b) => Number(!!a.busy.length) - Number(!!b.busy.length));
+      const people = context.options.filter(person => eligible(person).length && matches(person.name, search.value));
+      // Kept in the server's order (#1433): free, no answer, already on another trip, not free last and greyed.
       people.forEach(person => {
         const selected = Object.values(context.value).some(ids => ids.includes(person.id));
-        const experience = window.TriplanProviderLinkControls?.experience?.(person, context) || '';
-        const row = document.createElement('div'); row.className = 'crm-edition-picker-row';
-        row.innerHTML = `<div><strong>${esc(person.name)}</strong><small><span class="crm-edition-person-status">${person.status === 'freelance' ? 'Freelance' : 'Team'}</span> · <span class="${person.busy.length ? 'is-busy' : 'is-free'}">${selected ? 'Déjà dans l’équipe' : person.busy.length ? 'Indisponible · ' + person.busy.length + ' édition(s)' : 'Disponible'}</span>${experience ? ' · ' + experience : ''}</small></div><div class="crm-edition-picker-row__actions"></div>`;
+        const links = window.TriplanProviderLinkControls, blocked = !!links?.blocked?.(person) && !selected;
+        const experience = links?.experience?.(person, context) || '';
+        const state = links?.availability?.(person, selected).join(' · ') || `<span class="${person.busy.length ? 'is-busy' : 'is-free'}">${selected ? 'Déjà dans l’équipe' : person.busy.length ? 'Indisponible · ' + person.busy.length + ' édition(s)' : 'Disponible'}</span>`;
+        const row = document.createElement('div'); row.className = `crm-edition-picker-row${blocked ? ' is-blocked' : ''}`;
+        row.innerHTML = `<div><strong>${esc(person.name)}</strong><small><span class="crm-edition-person-status">${person.status === 'freelance' ? 'Freelance' : 'Team'}</span> · ${state}${experience ? ' · ' + experience : ''}</small></div><div class="crm-edition-picker-row__actions"></div>`;
         eligible(person).forEach(role => {
           const button = document.createElement('button'); button.type = 'button'; button.className = `crm-edition-picker-add crm-team-role-color ${role === 'accompagnateur' ? 'is-staff' : 'is-scout'}`; button.style.cssText=roleStyle(configs[role]);
           button.innerHTML = `<i class="fa-solid fa-plus" aria-hidden="true"></i> ${esc(configs[role].shortLabel)}`;
           button.setAttribute('aria-label', `Ajouter ${person.name} en ${role === 'accompagnateur' ? 'accompagnement' : role === 'contentCreators' ? 'création de contenu' : 'repérage'}`);
-          button.disabled = (context.value[role]||[]).includes(person.id);
+          button.disabled = (context.value[role]||[]).includes(person.id) || blocked;
+          if (blocked) button.title = `${person.name} n’est pas libre sur ce voyage`;
           button.addEventListener('click', async () => {
             if (person.busy.length && !(await confirm({ title: 'Déplacer cet accompagnateur ?', note: `${person.name} sera retiré de : ${person.busy.map(item => item.label).join(', ')}. Il sera affecté à cette édition.`, confirmLabel: 'Déplacer', cancelLabel: 'Annuler' }))) return;
             save({ action: 'add', user: person.id, role, confirmed: true, editionIds: person.busy.map(item => item.id) }, context);

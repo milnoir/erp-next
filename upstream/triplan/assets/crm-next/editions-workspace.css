@@ -164,6 +164,9 @@ html[data-theme=dark] .edition-list-row:has(.is-selected) { background:var(--acc
 .crm-edition-cell-popup .crm-provider-person-add:disabled { cursor:default; }
 .crm-edition-cell-popup .crm-edition-person-status.is-busy { color:var(--danger); }
 .crm-edition-cell-popup .crm-edition-person-status.is-free { color:var(--success); }
+.crm-edition-cell-popup .crm-edition-person-status.is-blocked { color:var(--danger); font-weight:600; }
+.crm-edition-cell-popup .crm-edition-person-status.is-unknown { color:var(--muted); }
+.crm-edition-cell-popup .crm-edition-picker-row.is-blocked strong { color:var(--muted); }
 html[data-theme=dark] .crm-edition-cell-popup .crm-team-role-color,html[data-theme=dark] .edition-workspace .crm-team-role-color { color:color-mix(in srgb,var(--team-role-color) 45%,var(--text))!important; background:color-mix(in srgb,var(--team-role-color) 14%,var(--surface))!important; border-color:color-mix(in srgb,var(--team-role-color) 35%,var(--surface))!important; }
 dialog.crm-confirm button { background:var(--field); color:var(--text); border-color:var(--border); }
 dialog.crm-confirm button.crm-confirm__accept { background:var(--accent-ink); border-color:var(--accent-ink); color:var(--surface); }

@@ -134,7 +134,8 @@ final class Access
     public static function pagePermission(string $page, array $query = []): string
     {
         // « Rôles » (#661) is the users page opened on its Rôles tab: the same configuration.users right, no key of its own.
-        $page = ['fun-dashboard'=>'dashboard','fun-dashboard-v2'=>'dashboard','dashboard-marketing-costs'=>'dashboard-marketing','campaign-links'=>'dashboard-marketing','waitlist'=>'leads','wishlists'=>'leads','destination-edit'=>'destination','edition'=>'editions','pipelines'=>'lifecycle-workflows','crm-contacts'=>'contacts','lead'=>'leads','roles'=>'users'][$page] ?? $page;
+        // « Bibliothèque FAQ » (#1210) needs the Destinations right, as in production (#1455).
+        $page = ['fun-dashboard'=>'dashboard','fun-dashboard-v2'=>'dashboard','dashboard-marketing-costs'=>'dashboard-marketing','campaign-links'=>'dashboard-marketing','waitlist'=>'leads','wishlists'=>'leads','destination-edit'=>'destination','faq-library'=>'destination','edition'=>'editions','pipelines'=>'lifecycle-workflows','crm-contacts'=>'contacts','lead'=>'leads','roles'=>'users'][$page] ?? $page;
         if ($page === 'leads') {
             $type = (string) ($query['tab'] ?? 'groupTrip');
             $id = (int) ($query['lead_id'] ?? $query['id'] ?? 0);

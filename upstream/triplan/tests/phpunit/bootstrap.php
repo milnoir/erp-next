@@ -54,6 +54,15 @@ if (!function_exists('acf_get_fields')) {
     function acf_get_fields($group) { return is_array($group) ? ($group['fields'] ?? []) : []; }
 }
 
+// A REST answer as handlers build it (the availability routes, #1432): its data and status only.
+if (!class_exists('WP_REST_Response')) {
+    class WP_REST_Response {
+        public function __construct(private $data = null, private int $status = 200) {}
+        public function get_data() { return $this->data; }
+        public function get_status(): int { return $this->status; }
+    }
+}
+
 if (!defined('GOOGLE_SHEETS_URL'))      define('GOOGLE_SHEETS_URL', 'https://script.google.com/macros/s/test');
 if (!defined('GOOGLE_ANALYTICS_MEASUREMENT_ID')) define('GOOGLE_ANALYTICS_MEASUREMENT_ID', 'G-SERVER123');
 if (!defined('META_PIXEL_ID'))           define('META_PIXEL_ID', 'test_pixel');

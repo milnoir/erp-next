@@ -131,6 +131,11 @@ OWNED.update({'trip-pay-page.js', 'trip-pay.css'})
 OWNED.update({'pay-statements-page.js', 'pay-statements.css', 'my-pay-page.js'})
 # Accompagnateur experience (#1431): the « Expérience » card of a member's record and « Mon expérience », loaded there only.
 OWNED.update({'experience.js', 'experience.css'})
+# « Mes disponibilités » and « Disponibilités » (#1432): accompagnateur availability, loaded on its two pages only;
+# « Demandes en attente » (#1434) only on the organisers' views.
+OWNED.update({'availability-page.js', 'availability-requests.js', 'availability.css'})
+# The organisers' month grid of availability (#1433), on « Disponibilités » without ?user_id=.
+OWNED.update({'availability-grid.js', 'availability-grid.css'})
 # « Formulaires d’évaluation » (#650): the classic evaluation forms configuration, loaded on its own page only.
 OWNED.update({'evaluation-forms-page.js', 'evaluation-forms.css'})
 # « Cycles de vie et workflows » (#664): the classic lifecycle and workflow manager, loaded on its own page only.

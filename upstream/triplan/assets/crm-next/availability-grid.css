@@ -1,0 +1,50 @@
+/* « Disponibilités », month grid (#1433, availability-grid.js): the page frame, notes and month switcher are the loaders'
+   and « Paie des voyages »' (analytics-loaders.css, trip-pay.css), loaded with this file. Here: the legend, the grid with
+   its sticky name column and day header, and the day states. Every state has an icon (no answer: an empty cell) and a
+   word for screen readers and in the tooltip, never colour alone. The grid scrolls inside its card on narrow screens. */
+.avg-card { gap:12px; }
+.avg-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
+.avg-bar .button[aria-pressed=true] { border-color:var(--accent-ink); background:var(--accent-soft); color:var(--accent-ink); }
+.avg-legend { display:flex; flex-wrap:wrap; gap:6px 14px; margin:0; padding:0; list-style:none; color:var(--muted); font-size:var(--type-meta); }
+.avg-legend li { display:flex; align-items:center; gap:6px; }
+.avg-legend .avg-cell { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:5px; }
+
+.avg-wrap { min-height:240px; max-height:calc(100dvh - 300px); overflow:auto; overscroll-behavior:contain; border:1px solid var(--border); border-radius:var(--control-radius);
+  scrollbar-width:thin; scrollbar-color:var(--border) transparent; }
+.avg-grid { border-collapse:separate; border-spacing:0; font-size:12px; font-variant-numeric:tabular-nums; }
+.avg-grid th, .avg-grid td { border-bottom:1px solid var(--border); }
+.avg-grid thead th { position:sticky; top:0; z-index:2; background:var(--surface); }
+.avg-day { min-width:30px; padding:6px 0 4px; color:var(--muted); font-weight:600; text-align:center; line-height:1.15; }
+.avg-day abbr { display:block; text-decoration:none; font-size:10px; font-weight:500; }
+.avg-day span { display:block; color:var(--text); }
+.avg-day.is-weekend { background:var(--field); }
+.avg-day.is-today span { display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 3px; border-radius:999px; background:var(--accent-ink); color:var(--surface); }
+.avg-name { position:sticky; left:0; z-index:1; min-width:170px; max-width:220px; padding:6px 10px; border-right:1px solid var(--border); background:var(--surface); text-align:left; font-weight:400; }
+.avg-grid thead .avg-name { z-index:3; color:var(--muted); font-size:var(--type-meta); font-weight:600; vertical-align:bottom; }
+.avg-name a { display:block; overflow:hidden; color:var(--text); font-weight:600; text-overflow:ellipsis; white-space:nowrap; text-decoration:none; }
+.avg-name a:hover { text-decoration:underline; }
+.avg-name small { display:block; color:var(--muted); font-size:11px; white-space:nowrap; }
+.avg-missing { color:var(--warning); font-weight:600; }
+.avg-grid tbody tr:last-child > * { border-bottom:0; }
+
+.avg-cell { width:30px; height:34px; padding:0; color:var(--muted); font-size:12px; text-align:center; vertical-align:middle; }
+.avg-cell.is-weekend { background:var(--field); }
+.avg-cell.is-libre { background:color-mix(in srgb, var(--success) 12%, var(--surface)); color:var(--success); }
+.avg-cell.is-pas_libre { background:var(--danger-surface); color:var(--danger); }
+.avg-cell.is-trip { background:color-mix(in srgb, var(--accent) 18%, var(--surface)); color:var(--accent-ink); }
+.avg-cell.is-conflict { background:var(--warning-surface); color:var(--danger); box-shadow:inset 0 0 0 1px var(--danger-border); }
+.avg-grid .avg-cell.is-trip-start { border-left:2px solid var(--accent-ink); }
+.avg-grid .avg-cell.is-trip-end { border-right:2px solid var(--accent-ink); }
+.avg-cell.is-missing { box-shadow:inset 0 0 0 1px var(--border); }
+.avg-legend .avg-cell.is-missing { background:var(--surface); }
+.avg-cell.is-past:not(.is-trip):not(.is-conflict) { opacity:.55; }
+.avg-grid td.is-today { box-shadow:inset 2px 0 0 var(--accent-ink), inset -2px 0 0 var(--accent-ink); }
+
+@container loaders (max-width:560px) {
+  .avg-name { min-width:116px; max-width:132px; padding:6px 8px; }
+  .avg-bar .button { flex:1 1 100%; justify-content:center; }
+}
+@media (max-width:760px) {
+  .avg-wrap { max-height:calc(100dvh - 240px); }
+  .avg-bar .button { min-height:44px; }
+}

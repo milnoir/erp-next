@@ -1,3 +1,76 @@
+# HR availability window, late-change requests and reminders (v2) — #1434 — 2026-12-16
+
+- Sub-issue of the HR epic #1367, P1, on top of #1432. Merged into `develop` (PR #1461) and on staging since
+  2026-12-16, checked there ([release note](releases/2026-12-16-hr-availability-window.md)).
+- Each month closes on the closing day of the month before it (setting, 15 by default). After it an accompagnateur's
+  change is one request to all organisers (bell notice naming the trip); the first to answer accepts (days change,
+  person stays on the trip) or refuses. Organisers decide and set the closing day in « Demandes en attente » on
+  « Disponibilités ». Reminders once each from the daily HR job: on the 1st, and 3 days before closing to those with
+  unanswered days. Details in [HR.md](HR.md#availability-window-and-requests-1434).
+- User decisions on 2026-12-16: #1432's derived rules confirmed, D-11 kept, D-14 (each month closes on the closing day
+  before it), D-15 (closing reminder 3 days before). Core hook `tasks.notice_links` added with the ERP Next core
+  owner's review; shared-context `v2` entry with the mobile acknowledgment pending.
+
+# HR team picker by availability and month grid (v2) — #1433 — 2026-12-16
+
+- Sub-issue of the HR epic #1367, P1, on #1431 and #1432. PR #1460 merged into `develop` (`1ce96892`) and deployed on
+  staging, checked there ([release note](releases/2026-12-16-hr-team-availability.md)).
+- The team pickers (table and record, classic and CRM Next) label each accompagnateur « Libre », « Sans réponse » or
+  « Pas libre · date » over the trip's days and order them free, no answer, on another trip, not free last (most
+  trips to the destination first within each). Someone not free cannot be added, and every assignment path refuses
+  them on the server with 422 (team editor, the move from a clashing trip, the classic planning move, the edition
+  form and its weekly series). A member already on the trip who became not free stays, with a warning on their chip.
+- « Disponibilités » without `user_id` is now the organisers' month grid (`GET triplan/v1/hr/disponibilites/grille`):
+  one row per accompagnateur, one column per day, trips included, and who still has days to fill in.
+- User decision on 2026-12-16: D-13 (some days free and the others without an answer reads « Sans réponse »). Details
+  in [HR.md](HR.md#team-picker-and-month-grid-1433).
+
+# Inbox: Instagram and Messenger ads give a lead its origin (v2) — #980 — 2026-12-16
+
+- Marketing epic #957. Branch `feature/980-social-ad-referrals-20261216` from `develop`; PR to `develop` only.
+- Meta's ad referral on an Instagram or Messenger message, on a Messenger postback or alone is kept on the
+  conversation (`first_referral` / `last_referral`, same JSON as WhatsApp, `Inbox::socialReferral`), so a lead created
+  from it reads `paid` with the ad id. See [MARKETING.md](MARKETING.md#instagram-and-messenger-979).
+- Owner step: the Meta app must subscribe `messaging_referrals` (`page`) and `messaging_referral` (`instagram`), and
+  the Page `messaging_referrals` ([INSTAGRAM-MESSENGER.md](INSTAGRAM-MESSENGER.md)); staging has not yet.
+- Still open in #980: leads have no destination or edition.
+
+# « Bibliothèque FAQ » address in CRM Next (v2) — #1455 — 2026-12-16
+
+- Parity epic #621, found while preparing the launch (#622). Branch `fix/1455-faq-library-route-20261216` from
+  `develop`; PR to `develop` only. `/CRM/faq-library` was refused to everyone on develop: its production page right
+  (`'faq-library'=>'destination'`) was missing from `CrmNextApp\Access::pagePermission()`. Restored there (classic
+  page and saved menu links); with CRM Next on, `Shell::redirectMovedPage()` (template_redirect 0, after the guard)
+  sends the address to `/CRM/destination`, whose editors hold « Questions globales ». See
+  [PROGRAMME-FAQ-LIBRARY.md](PROGRAMME-FAQ-LIBRARY.md#staging-crm-next).
+
+# HR accompagnateur availability, « Mes disponibilités » (v2) — #1432 — 2026-12-16
+
+- Sub-issue of the HR epic #1367, P1. PR #1451 merged into `develop` (`eaaf13aa`) and deployed on staging, checked
+  there ([release note](releases/2026-12-16-hr-availability.md)). Card « Sur staging ». Shared-context PR
+  milnoir/triplan-shared-context#35 (base `v2`, mobile acknowledgment pending).
+- Accompagnateurs (Team and Freelance) mark days free or not free in « Mes disponibilités » (`/CRM/my-availability`),
+  from today to three months ahead; organisers (`organisateur` and `administrator` roles) change anyone's days in
+  « Disponibilités » (`/CRM/availability?user_id=`); every change is kept with its author. App-ready REST routes
+  `triplan/v1/hr/disponibilites` (uuid per write, 409 on a stale version), append-only table `triplan_availability`.
+  Details in [HR.md](HR.md#availability-1432) and the [release note](releases/2026-12-16-hr-availability.md).
+- User decisions on 2026-12-16: D-10 (organisers by role), D-11 (rest of this month and three months ahead), D-12
+  (not related to leave for now). #1433 (picker, month grid) and #1434 (window, requests, reminders) build on it.
+
+# Inbox « Nouveau contact » and « Nouveau lead » (v2) — #980 part 3 — 2026-12-16
+
+- Marketing epic #957. Branch `feature/980-inbox-new-contact-lead-20261216` (on top of the records' « Ouvrir la
+  conversation » branch); PR to `develop` only.
+- In « Associer »: « Nouveau contact » (CRM Next contacts module, first name enough, the WhatsApp number, origin
+  shown) and « Nouveau lead · <pipeline> » (shared creation service) tie the conversation to what they create. The
+  new lead takes the conversation's origin through the tracking contract (`ConversationLeadOrigin::apply`, #993).
+  The WhatsApp profile name is the conversation's label; Meta's referral is kept on the conversation (schema 1.5.0).
+  See [MARKETING.md](MARKETING.md#inbox-977).
+- The dialog is a custom form rather than the shared `CrmCreate` wizard: an exception to U63 the user granted on
+  2026-12-16, because the wizard's contact needs a last name and an e-mail a WhatsApp prospect rarely gives.
+- Open in #980: leads have no destination or edition (booking-workflow territory); Instagram and Messenger ad
+  referrals followed the same day (the #980 entry above).
+
 # Records open a message's inbox conversation (v2) — #980 — 2026-12-16
 
 - Marketing epic #957. Branch `feature/980-record-open-conversation-20261216` from `develop`; PR to `develop` only.
@@ -22,6 +95,10 @@
   Accompagnateurs record has an « Expérience » card; each person sees theirs in « Mon expérience »
   (`/CRM/my-experience`). See [HR.md](HR.md#experience-1431).
 - Private YouVIP/Business trips are left out: linking one to a group-trip destination is #1442 (filed 2026-12-16).
+- Staging check (PR #1446, then the follow-up fix): the index matches an independent count through the `Edition`
+  model for all 28 people once trips to deleted destinations are left out (6 trips of one person pointed to two
+  deleted destinations); about 150 ms per request. No cancelled edition with a team exists on staging; upcoming
+  ones are not counted.
 
 # Comment tags notify in the CRM bell (production hotfix, develop port) — #1411 — 2026-12-16
 

@@ -104,14 +104,21 @@ final class TaskModule
             $more=count($rows)>50;$rows=array_slice($rows,0,50);$next=$rows?(int)end($rows)['id']:0;$out=[];
             $events=[];$ids=array_values(array_unique(array_map('intval',array_column($rows,'event_id'))));
             if ($ids) foreach ((array)$wpdb->get_results('SELECT id,event_type,payload FROM '.TaskStore::table('events').' WHERE id IN ('.implode(',',$ids).')',ARRAY_A) as $event) $events[(int)$event['id']]=$event;
+            // Task-less notices of the application (hook tasks.notice_links): event type => callable(payload): url, rechecked as the reader.
+            // A registration that is not a list is ignored, so one bad entry never breaks the bell for everyone.
+            $links=[];foreach (Hooks::all('tasks.notice_links') as $added) if (is_array($added)) $links=array_merge($links,$added);
             foreach ($rows as $row) {
                 try {
                     $event=$events[(int)$row['event_id']]??[];$payload=json_decode((string)($event['payload']??''),true);$payload=is_array($payload)?$payload:[];
                     $record=(int)$row[TaskStore::RECORD_COLUMN];
                     if (!(int)$row['task_id']) {
-                        // Comment mentions (#1411) carry no task: the link is rechecked as the reader.
-                        if (($event['event_type']??'')!==CommentMentions::EVENT) continue;
-                        $url=CommentMentions::url($payload);
+                        // Comment mentions (#1411) and the application's notices carry no task: the link is rechecked as the reader.
+                        $type=(string)($event['event_type']??'');
+                        if ($type===CommentMentions::EVENT) $url=CommentMentions::url($payload);
+                        elseif (isset($links[$type])) $url=(string)($links[$type])($payload);
+                        else continue;
+                        // No text without a link that passed the reader's check: an empty link hides the row.
+                        if ($url==='') continue;
                     } elseif ($record) {
                         // A record notification opens that record (its type: hook tasks.notice_type).
                         if (!TaskAccess::record($record)) continue;

@@ -578,6 +578,25 @@ directory's `triplan_field_team` operation `experience` feeds the « Expérience
 « Accompagnateurs », and « Mon expérience » (`/CRM/my-experience`, `experience.js`) reads the personal operation
 `my_experience`; tests `ExperienceTest`, `EditionTableEditorTest` and `tests/jest/crm-next-experience.test.js`
 ([HR.md](HR.md#experience-1431)).
+Accompagnateur availability (#1432): `Hr/Availability` (rules, the append-only table `triplan_availability`, reads
+for any people and dates) and `Hr/AvailabilityRest` (`triplan/v1/hr/disponibilites`, its `historique` and
+`accompagnateurs`, booted from `triplan-crm.php` whatever the field flag). CRM Next pages « Mes disponibilités »
+(`/CRM/my-availability`) and « Disponibilités » (`/CRM/availability?user_id=`) share `availability-page.js` and
+`availability.css`; `CrmNextApp/Hr` adds their page rules, menu migration `availability_version`, REST config and the
+record action. Tests `AvailabilityTest` and `tests/jest/crm-next-availability.test.js`
+([HR.md](HR.md#availability-1432)).
+Team availability (#1433): `Hr/TeamAvailability` (a trip's days, a person's state over them, the 422 refusal) feeds the
+team picker's `availability` and order (`EditionTableEditor::teamOrder`) and guards every assignment path
+(`EditionTableEditor::saveFields`, `AjaxHandler::move_edition_staff_assignment` and `create_recurring_editions`,
+`Edition::assert_team_free` for the edition form); `Hr/AvailabilityGrid` serves `triplan/v1/hr/disponibilites/grille`
+to the organisers' month grid (`availability-grid.js`, `availability-grid.css`, « Disponibilités » without `user_id`).
+Tests `TeamAvailabilityTest`, `AvailabilityGridTest`, `EditionTableEditorTest` and
+`tests/jest/crm-next-team-availability.test.js` ([HR.md](HR.md#team-picker-and-month-grid-1433)).
+#1434 adds the window and late-change requests: `Hr/AvailabilityRequests` (table `triplan_availability_requests`, routes
+`demandes` and `reglages`), `Hr/AvailabilityNotices` (bell notices in the CRM Next tasks tables, linked through the core
+hook `tasks.notice_links`), `Hr/AvailabilityReminders` (called by `HrSchedule::daily`) and `availability-requests.js`
+(the organisers' « Demandes en attente », in the slot of the grid and of the person calendar)
+([HR.md](HR.md#availability-window-and-requests-1434)).
 `LeadLastAd` (2026-12-15, #1276) builds the lead tables' « Dernière pub cliquée » cell (`last_ad` in
 `Lead::build_table_item`) from the lead's `lead_last_ad_*` fields: platform · campaign · ad. It
 names Meta ids with `MetaAdNames::names($ids, false)` (saved names and synced spend, never a Meta

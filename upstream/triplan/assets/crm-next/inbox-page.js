@@ -458,16 +458,27 @@
       const id = current, conversation = thread?.conversation, controller = new AbortController(), abort = () => controller.abort();
       if (!conversation) return;
       let contact = conversation.contact ? {id:conversation.contact.id, label:conversation.contact.name, detail:''} : null;
-      let lead = conversation.lead?.id || 0, busy = false, timer = 0, searching = null, leadsLoading = null;
+      // lead: '0', a lead's id, or 'new:<pipeline>' for « Nouveau lead » (#980). creating: « Nouveau contact » is chosen.
+      let lead = String(conversation.lead?.id || 0), busy = false, timer = 0, searching = null, leadsLoading = null;
+      let creating = false, options = null, found = [], leadItems = null, suggested = false;
+      // One id for the dialog: a retry after a lost answer creates nothing twice.
+      const requestId = (window.crypto?.randomUUID?.() || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)).slice(0, 60);
       const dialog = document.createElement('dialog');
       dialog.className = 'inbox-template-dialog inbox-link-dialog';
       dialog.setAttribute('aria-labelledby', 'inbox-link-title');
       // The number, or the name Instagram or Messenger gave: the likely contacts show at once.
       const start = conversation.search_hint ?? (conversation.channel === 'whatsapp' ? conversation.phone : '');
+      let searched = !start;
       dialog.innerHTML = '<header class="dialog-header"><h2 id="inbox-link-title">Associer la conversation</h2><button type="button" class="icon-button" data-link-close aria-label="Fermer">'+icon('xmark')+'</button></header>'
         +'<form class="inbox-link-form" data-link-form novalidate>'
         +'<fieldset class="inbox-link-group"><legend>Contact</legend><label class="search">'+icon('magnifying-glass')+'<input type="search" data-link-search value="'+esc(start)+'" placeholder="Nom, e-mail ou téléphone" aria-label="Rechercher un contact" autocomplete="off"></label>'
-        +'<div class="inbox-link-options" data-link-contacts aria-live="polite"></div></fieldset>'
+        +'<div class="inbox-link-options" data-link-contacts aria-live="polite"></div>'
+        +'<div class="inbox-link-new" data-link-new hidden><div class="inbox-link-names">'
+        +'<label class="field"><span>Prénom</span><input type="text" data-new-first maxlength="80" autocomplete="off" required></label>'
+        +'<label class="field"><span>Nom</span><input type="text" data-new-last maxlength="80" autocomplete="off"></label></div>'
+        +'<label class="field"><span>E-mail (facultatif)</span><input type="email" data-new-email maxlength="254" autocomplete="off"></label>'
+        +'<p class="inbox-link-detail" data-new-meta></p>'
+        +'<label class="inbox-link-confirm" data-new-known hidden><input type="checkbox" data-new-confirm><span data-new-known-text></span></label></div></fieldset>'
         +'<div class="inbox-link-lead" data-link-leads aria-live="polite"></div>'
         +'<details class="inbox-link-history" data-link-history hidden><summary>Historique</summary><ol data-link-steps></ol></details>'
         +'<p class="inbox-template-error" role="alert" data-link-error hidden></p>'
@@ -481,20 +492,73 @@
       const message = (box, text) => { box.innerHTML = '<p class="inbox-link-empty">'+esc(text)+'</p>'; };
       const option = (name, item, checked) => '<label class="inbox-link-option"><input type="radio" name="'+name+'" value="'+item.id+'"'+(checked ? ' checked' : '')+'>'
         +'<span><span class="inbox-link-label">'+esc(item.label)+'</span>'+(item.detail ? '<span class="inbox-link-detail">'+esc(item.detail)+'</span>' : '')+'</span></label>';
-      const save = () => { dialog.querySelector('[data-link-save]').disabled = busy || !contact; };
+      const newBox = dialog.querySelector('[data-link-new]'), value = name => newBox.querySelector('[data-new-'+name+']').value.trim();
+      const save = () => {
+        const ready = creating ? value('first') !== '' && (!options?.known || newBox.querySelector('[data-new-confirm]').checked) : !!contact;
+        const button = dialog.querySelector('[data-link-save]');
+        button.disabled = busy || !ready;
+        button.querySelector('span').textContent = creating || lead.startsWith('new:') ? 'Créer' : 'Enregistrer';
+      };
+      // « Nouveau contact »: the last choice of the list, for those who may create contacts.
+      const fresh = () => options?.allowed ? '<label class="inbox-link-option inbox-link-new-option"><input type="radio" name="contact" value="new"'+(creating ? ' checked' : '')+'>'
+        +'<span><span class="inbox-link-label">'+icon('user-plus')+'Nouveau contact</span><span class="inbox-link-detail">'
+        +esc([options.first_name, options.last_name].filter(Boolean).join(' ') || 'Créer la fiche de cette personne')+'</span></span></label>' : '';
       // The lead: the shared dropdown, drawn again for each contact; « Aucun lead » first.
       function leadField(items, placeholder = '') {
         leadsBox.innerHTML = '<label class="field"><span>Lead</span><select data-link-lead'+(placeholder ? ' disabled' : '')+'>'
-          +(placeholder ? '<option value="0">'+esc(placeholder)+'</option>' : '<option value="0">Aucun lead</option>'+items.map(item => '<option value="'+item.id+'"'+(item.id === lead ? ' selected' : '')+'>'
-            +esc(item.label)+(item.detail ? ' · '+esc(item.detail) : '')+'</option>').join(''))+'</select></label>'
-          +(!placeholder && !items.length ? '<p class="field-hint">Ce contact n’a pas de lead.</p>' : '');
+          +(placeholder ? '<option value="0">'+esc(placeholder)+'</option>' : '<option value="0"'+(lead === '0' ? ' selected' : '')+'>Aucun lead</option>'+items.map(item => '<option value="'+item.id+'"'+(String(item.id) === lead ? ' selected' : '')+'>'
+            +esc(item.label)+(item.detail ? ' · '+esc(item.detail) : '')+'</option>').join('')
+            +(options?.kinds || []).map(kind => '<option value="new:'+esc(kind.value)+'"'+('new:'+kind.value === lead ? ' selected' : '')+'>Nouveau lead · '+esc(kind.label)+'</option>').join(''))+'</select></label>'
+          +(!placeholder && !creating && !items.length ? '<p class="field-hint">Ce contact n’a pas de lead.</p>' : '');
         window.PrototypeControls?.enhance?.(leadsBox);
       }
       function renderContacts(items) {
+        found = items;
         // The chosen contact stays first, even when the search no longer finds it.
         const rows = contact && !items.some(item => item.id === contact.id) ? [contact, ...items] : items;
-        if (!rows.length) { message(contactsBox, input.value.trim().length < 2 ? 'Tapez au moins 2 caractères.' : 'Aucun contact trouvé.'); return; }
-        contactsBox.innerHTML = rows.map(item => option('contact', item, item.id === contact?.id)).join('');
+        contactsBox.innerHTML = (rows.length ? rows.map(item => option('contact', item, !creating && item.id === contact?.id)).join('')
+          : '<p class="inbox-link-empty">'+esc(input.value.trim().length < 2 ? 'Tapez au moins 2 caractères.' : 'Aucun contact trouvé.')+'</p>')+fresh();
+      }
+      // The new contact's fields: the name the person gave, their number and where they came from.
+      function showNew() {
+        newBox.hidden = !creating;
+        if (!creating || !options) return;
+        const first = newBox.querySelector('[data-new-first]'), last = newBox.querySelector('[data-new-last]');
+        if (!first.value && !last.value) { first.value = options.first_name || ''; last.value = options.last_name || ''; }
+        const url = /^https?:\/\//i.test(String(options.origin?.url || '')) ? options.origin.url : '';
+        newBox.querySelector('[data-new-meta]').innerHTML = [options.phone, options.origin?.label ? 'Origine : '+options.origin.label : ''].filter(Boolean).map(esc).join(' · ')
+          +(url ? ' · <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Voir</a>' : '');
+        const known = Number(options.known) || 0;
+        newBox.querySelector('[data-new-known]').hidden = !known;
+        newBox.querySelector('[data-new-known-text]').textContent = (conversation.channel === 'whatsapp' ? 'Ce numéro' : 'Cette personne')+' est déjà sur '+known+' fiche'+(known > 1 ? 's' : '')+'. Créer quand même une nouvelle fiche';
+      }
+      function pickNew() {
+        creating = true;
+        lead = options?.kinds?.length ? 'new:'+options.kinds[0].value : '0';
+        leadsLoading?.abort();
+        leadItems = [];
+        renderContacts(found);
+        showNew();
+        leadField([]);
+        error('');
+        save();
+      }
+      // A person no contact matches when the dialog opens: « Nouveau contact » is chosen at once, the lead of the first
+      // pipeline with it. Never after the team has typed a search of its own.
+      function suggestNew() {
+        if (suggested || !searched || !options?.allowed || conversation.contact || contact || creating || found.length) return;
+        suggested = true;
+        pickNew();
+        newBox.querySelector('[data-new-first]').focus();
+      }
+      async function loadOptions() {
+        try {
+          options = await request('creation', controller.signal, {id:String(id)});
+          if (!dialog.open) return;
+          renderContacts(found);
+          if (leadItems !== null) leadField(leadItems);
+          suggestNew();
+        } catch (failure) { /* Without them the dialog still associates. */ }
       }
       async function searchContacts() {
         searching?.abort();
@@ -503,13 +567,18 @@
         contactsBox.setAttribute('aria-busy', 'true');
         try {
           const data = await request('contacts', ask.signal, {search:query});
-          if (ask === searching && dialog.open) renderContacts(data.items || []);
+          if (ask === searching && dialog.open) {
+            renderContacts(data.items || []);
+            if (query === start.trim()) { searched = true; suggestNew(); }
+          }
         } catch (failure) {
           if (failure.name !== 'AbortError') message(contactsBox, failure.message);
         } finally { if (ask === searching) contactsBox.removeAttribute('aria-busy'); }
       }
       async function loadLeads() {
         leadsLoading?.abort();
+        if (creating) { leadItems = []; leadField([]); return; }
+        leadItems = null;
         if (!contact) { leadField([], 'Choisissez d’abord un contact'); return; }
         const ask = leadsLoading = new AbortController(), contactId = contact.id;
         leadsBox.setAttribute('aria-busy', 'true');
@@ -517,8 +586,8 @@
         try {
           const data = await request('leads', ask.signal, {contact_id:String(contactId)});
           if (ask !== leadsLoading || !dialog.open) return;
-          const items = data.items || [];
-          if (!items.some(item => item.id === lead)) lead = 0;
+          const items = leadItems = data.items || [];
+          if (!lead.startsWith('new:') && !items.some(item => String(item.id) === lead)) lead = '0';
           leadField(items);
         } catch (failure) {
           if (failure.name !== 'AbortError') message(leadsBox, failure.message);
@@ -531,7 +600,10 @@
           if (!items.length || !dialog.open) return;
           const when = value => { const date = parse(value); return date ? date.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric'})+' à '+clock(date) : ''; };
           dialog.querySelector('[data-link-steps]').innerHTML = items.map(item => '<li><span>'
-            +esc(item.action === 'detach' ? 'Détachée'+(item.contact ? ' de '+item.contact : '') : 'Associée à '+item.contact+(item.lead ? ' · lead '+item.lead : ', sans lead'))
+            +esc(item.action === 'detach' ? 'Détachée'+(item.contact ? ' de '+item.contact : '')
+              : item.action === 'new_contact' ? 'Contact créé : '+item.contact+(item.lead ? ' · lead '+item.lead : '')
+              : item.action === 'new_lead' ? 'Lead '+item.lead+' créé pour '+item.contact
+              : 'Associée à '+item.contact+(item.lead ? ' · lead '+item.lead : ', sans lead'))
             +'</span><small>'+esc([item.by, when(item.at)].filter(Boolean).join(' · '))+'</small></li>').join('');
           dialog.querySelector('[data-link-history]').hidden = false;
         } catch (failure) { /* The history only informs: the dialog works without it. */ }
@@ -541,44 +613,59 @@
         if (busy) return;
         busy = true;
         dialog.setAttribute('aria-busy', 'true');
-        dialog.querySelectorAll('button,input').forEach(node => { node.disabled = true; });
+        dialog.querySelectorAll('button,input,select').forEach(node => { node.disabled = true; });
         error('');
         try {
           const data = await request(operation, controller.signal, {id:String(id), ...fields});
           busy = false;
           dialog.close();
           if (id === current && thread) { thread.conversation = data.conversation; renderHead(); }
-          notice(done(data.conversation));
+          notice(done(data.conversation, data.created || {}));
           void loadList({quiet:true});
         } catch (failure) {
           if (failure.name === 'AbortError') return;
           busy = false;
           dialog.removeAttribute('aria-busy');
-          dialog.querySelectorAll('button,input').forEach(node => { node.disabled = false; });
+          dialog.querySelectorAll('button,input,select').forEach(node => { node.disabled = false; });
           save();
           error(failure.message);
         }
       }
       function submit() {
+        const kind = lead.startsWith('new:') ? lead.slice(4) : '';
+        if (creating) {
+          void change('create', {request:requestId, kind, first_name:value('first'), last_name:value('last'), email:value('email'),
+            confirm:newBox.querySelector('[data-new-confirm]').checked ? '1' : ''},
+            (linked, made) => made.lead_error ? 'Contact créé et associé. Lead non créé : '+made.lead_error
+              : made.lead_id ? 'Contact et lead créés ; la conversation leur est associée.' : 'Contact créé ; la conversation lui est associée.');
+          return;
+        }
         if (!contact) return;
-        void change('link', {contact_id:String(contact.id), lead_id:String(lead)},
+        if (kind) { void change('create', {request:requestId, kind, contact_id:String(contact.id)}, linked => 'Lead créé pour '+linked.contact.name+' ; la conversation lui est associée.'); return; }
+        void change('link', {contact_id:String(contact.id), lead_id:lead},
           linked => linked.lead ? 'Conversation associée à '+linked.contact.name+' et à son lead.' : 'Conversation associée à '+linked.contact.name+'.');
       }
       dialog.addEventListener('input', event => {
+        if (event.target.closest('[data-link-new]')) { save(); return; }
         if (!event.target.matches('[data-link-search]')) return;
+        suggested = true;
         clearTimeout(timer);
         timer = setTimeout(() => void searchContacts(), SEARCH_DELAY);
       });
       dialog.addEventListener('change', event => {
         const target = event.target;
-        if (target.name === 'contact') {
+        if (target.name === 'contact' && target.value === 'new') pickNew();
+        else if (target.name === 'contact') {
+          creating = false;
+          showNew();
           const row = target.closest('.inbox-link-option');
           contact = {id:Number(target.value), label:row.querySelector('.inbox-link-label').textContent, detail:row.querySelector('.inbox-link-detail')?.textContent || ''};
-          lead = contact.id === conversation.contact?.id ? conversation.lead?.id || 0 : 0;
+          lead = String(contact.id === conversation.contact?.id ? conversation.lead?.id || 0 : 0);
           error('');
           save();
           void loadLeads();
-        } else if (target.matches('[data-link-lead]')) lead = Number(target.value);
+        } else if (target.matches('[data-link-lead]')) { lead = target.value; save(); }
+        else if (target.matches('[data-new-confirm]')) save();
       });
       dialog.addEventListener('submit', event => { event.preventDefault(); void submit(); });
       dialog.addEventListener('click', event => {
@@ -599,6 +686,7 @@
       save();
       void loadLeads();
       void loadHistory();
+      void loadOptions();
       if (start) void searchContacts();
       input.focus();
       input.select();

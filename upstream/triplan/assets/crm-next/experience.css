@@ -1,7 +1,7 @@
 /* Accompagnateur experience (#1431): the « Expérience » card of a member's record and « Mon expérience ». */
 .exp-section { margin-top:var(--workspace-gap); }
 .exp-section .card-heading h3 { margin:0; }
-.exp-table-wrap { overflow-x:auto; scrollbar-width:thin; }
+.exp-table-wrap { container:experience / inline-size; overflow-x:auto; scrollbar-width:thin; }
 .exp-table { width:100%; border-collapse:collapse; font-size:13px; }
 .exp-table :is(th, td) { padding:8px 10px; border-bottom:1px solid var(--border); color:var(--text); text-align:left; vertical-align:top; }
 .exp-table :is(th, td):first-child { padding-left:0; }
@@ -10,6 +10,19 @@
 .exp-table tbody td { white-space:nowrap; }
 .exp-table tbody tr:last-child > * { border-bottom:0; }
 .exp-table .is-number { text-align:right; font-variant-numeric:tabular-nums; }
+.exp-unit { display:none; }
+/* A narrow card (phone, or the record beside the list): the name on its own line, the counts and the date below it. */
+@container experience (max-width:479px) {
+  .exp-table, .exp-table tbody { display:block; }
+  .exp-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .exp-table tbody tr { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; padding:8px 0; border-bottom:1px solid var(--border); }
+  .exp-table tbody tr:last-child { border-bottom:0; }
+  .exp-table tbody :is(th, td) { padding:0; border:0; }
+  .exp-table tbody th { flex:1 0 100%; overflow-wrap:break-word; }
+  .exp-table tbody td { color:var(--muted); font-size:var(--type-meta); text-align:left; }
+  .exp-table tbody td:last-child { margin-left:auto; }
+  .exp-unit { display:inline; }
+}
 .exp-empty, .exp-note { margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
 .exp-note { margin-top:10px; }
 .exp-loading { display:grid; gap:8px; }

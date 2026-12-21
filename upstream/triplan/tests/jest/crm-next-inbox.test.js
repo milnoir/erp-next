@@ -252,6 +252,103 @@ test('« Détacher » leaves the conversation without contact; the history says 
   expect(document.querySelector('dialog.inbox-link-dialog [data-link-search]').value).toBe('Imane B.');
   expect(calls('contacts').at(-1)[2]).toEqual({search:'Imane B.'});
 });
+test('« Nouveau contact » turns a new prospect into a contact and a lead in two clicks; « Nouveau lead » for a known contact (#980)',async()=>{
+  const base=request.getMockImplementation();
+  let known=1;
+  request.mockImplementation(async(operation,signal,fields)=>{
+    if(operation==='contacts')return {items:[],more:false};
+    if(operation==='leads')return {items:[{id:71,label:'Merzouga · Salma',detail:''}],more:false};
+    if(operation==='history')return {items:[]};
+    if(operation==='creation')return {allowed:true,kinds:[{value:'group_trip',label:'Voyages de groupe'},{value:'activity',label:'Activités'}],first_name:'Nadia',last_name:'El Amrani',
+      phone:'+212 600000002',known,origin:{label:'Publicité « Imsfrane » · WhatsApp',url:''}};
+    if(operation==='create'){
+      const row=list.find(item=>item.id===Number(fields.id));
+      const contact=fields.contact_id?row.contact:{id:91,name:'Nadia El Amrani',url:'/CRM/crm-contacts?contact_id=91'};
+      Object.assign(row,{name:contact.name,contact,lead:{id:92,label:'Imsfrane · Nadia',url:'/CRM/leads?lead_id=92'}});
+      return {conversation:{...row},created:{contact_id:contact.id,lead_id:fields.contact_id?93:0,new_contact:!fields.contact_id,lead_error:fields.contact_id?'':'Lead refusé.'}};
+    }
+    return base(operation,signal,fields);
+  });
+  await mount();
+  await click('[data-inbox-open="2"]');
+  await click('[data-inbox-associate]');
+  let dialog=document.querySelector('dialog.inbox-link-dialog');
+  await wait(0);
+  // No contact has the number: « Nouveau contact » is chosen, from the profile name, with a lead of the first pipeline.
+  expect(dialog.querySelector('input[name="contact"]:checked').value).toBe('new');
+  expect(dialog.querySelector('[data-link-new]').hidden).toBe(false);
+  expect([dialog.querySelector('[data-new-first]').value,dialog.querySelector('[data-new-last]').value]).toEqual(['Nadia','El Amrani']);
+  expect(text(dialog.querySelector('[data-new-meta]'))).toBe('+212 600000002 · Origine : Publicité « Imsfrane » · WhatsApp');
+  expect([...dialog.querySelector('[data-link-lead]').options].map(text)).toEqual(['Aucun lead','Nouveau lead · Voyages de groupe','Nouveau lead · Activités']);
+  expect(dialog.querySelector('[data-link-lead]').value).toBe('new:group_trip');
+  expect(text(dialog.querySelector('[data-link-save]'))).toBe('Créer');
+  // The number is already on a contact: the team confirms before a second one.
+  expect(text(dialog.querySelector('[data-new-known]'))).toBe('Ce numéro est déjà sur 1 fiche. Créer quand même une nouvelle fiche');
+  expect(dialog.querySelector('[data-link-save]').disabled).toBe(true);
+  const confirm=dialog.querySelector('[data-new-confirm]');confirm.checked=true;confirm.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(dialog.querySelector('[data-link-save]').disabled).toBe(false);
+  const first=dialog.querySelector('[data-new-first]');first.value=' ';first.dispatchEvent(new Event('input',{bubbles:true}));
+  expect(dialog.querySelector('[data-link-save]').disabled).toBe(true);
+  first.value='Nadia';first.dispatchEvent(new Event('input',{bubbles:true}));
+  dialog.querySelector('[data-link-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await wait(0);await wait(0);
+  const sent=calls('create').at(-1)[2];
+  expect(sent.request).toMatch(/^[A-Za-z0-9-]{20,60}$/);
+  expect({...sent,request:''}).toEqual({id:'2',request:'',kind:'group_trip',first_name:'Nadia',last_name:'El Amrani',email:'',confirm:'1'});
+  expect(dialog.open).toBe(false);
+  expect(text(q('[data-inbox-title]'))).toBe('Nadia El Amrani');
+  // The contact is made and tied even when its lead is refused, and the notice says so.
+  expect(notice).toHaveBeenLastCalledWith('Contact créé et associé. Lead non créé : Lead refusé.');
+
+  // A known contact: « Nouveau lead » in the lead list, and nothing else to fill.
+  known=0;
+  await click('[data-inbox-open="1"]');
+  await click('[data-inbox-associate]');
+  dialog=document.querySelector('dialog.inbox-link-dialog');
+  await wait(0);
+  expect(dialog.querySelector('input[name="contact"]:checked').value).toBe('51');
+  expect(dialog.querySelector('[data-link-new]').hidden).toBe(true);
+  expect([...dialog.querySelector('[data-link-lead]').options].map(text)).toEqual(['Aucun lead','Merzouga · Salma','Nouveau lead · Voyages de groupe','Nouveau lead · Activités']);
+  const pick=dialog.querySelector('[data-link-lead]');pick.value='new:activity';pick.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(text(dialog.querySelector('[data-link-save]'))).toBe('Créer');
+  dialog.querySelector('[data-link-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await wait(0);await wait(0);
+  expect({...calls('create').at(-1)[2],request:''}).toEqual({id:'1',request:'',kind:'activity',contact_id:'51'});
+  expect(notice).toHaveBeenLastCalledWith('Lead créé pour Salma Bennani ; la conversation lui est associée.');
+});
+test('« Nouveau contact » is never chosen by a search the team types; the history names creations (#980)',async()=>{
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>{
+    if(operation==='contacts')return {items:fields.search.startsWith('+212')?[{id:52,label:'Karim Tazi',detail:''}]:[],more:false};
+    if(operation==='leads')return {items:[],more:false};
+    if(operation==='history')return {items:[{action:'new_lead',at:'2026-12-16 10:00:00',by:'Amina',contact:'Karim Tazi',lead:'n° 93'},
+      {action:'new_contact',at:'2026-12-16 09:00:00',by:'Amina',contact:'Karim Tazi',lead:'n° 92'}]};
+    if(operation==='creation')return {allowed:true,kinds:[{value:'group_trip',label:'Voyages de groupe'}],first_name:'',last_name:'',phone:'+212 600000002',known:0,
+      origin:{label:'Publicité « Imsfrane » · WhatsApp',url:'https://fb.me/abc'}};
+    return base(operation,signal,fields);
+  });
+  await mount();
+  await click('[data-inbox-open="2"]');
+  await click('[data-inbox-associate]');
+  const dialog=document.querySelector('dialog.inbox-link-dialog');
+  await wait(0);
+  // The opening search finds Karim: nothing is chosen for the team.
+  expect(dialog.querySelector('input[name="contact"]:checked')).toBeNull();
+  expect([...dialog.querySelectorAll('[data-link-contacts] .inbox-link-label')].map(text)).toEqual(['Karim Tazi','Nouveau contact']);
+  expect([...dialog.querySelectorAll('[data-link-steps] li span')].map(text)).toEqual(['Lead n° 93 créé pour Karim Tazi','Contact créé : Karim Tazi · lead n° 92']);
+  // A search that finds nobody leaves the choice to the team.
+  jest.useFakeTimers({doNotFake:['setImmediate','queueMicrotask','nextTick']});
+  const search=dialog.querySelector('[data-link-search]');search.value='Zineb';search.dispatchEvent(new Event('input',{bubbles:true}));
+  jest.advanceTimersByTime(1000);
+  jest.useRealTimers();
+  await wait(0);await wait(0);
+  expect(calls('contacts').at(-1)[2]).toEqual({search:'Zineb'});
+  expect(dialog.querySelector('input[name="contact"]:checked')).toBeNull();
+  expect(dialog.querySelector('[data-link-new]').hidden).toBe(true);
+  // Chosen by hand, the new contact shows the ad with a link to it.
+  const fresh=dialog.querySelector('input[name="contact"][value="new"]');fresh.checked=true;fresh.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(text(dialog.querySelector('[data-new-meta]'))).toBe('+212 600000002 · Origine : Publicité « Imsfrane » · WhatsApp · Voir');
+  expect(dialog.querySelector('[data-new-meta] a').getAttribute('href')).toBe('https://fb.me/abc');
+  expect(dialog.querySelector('[data-link-save]').disabled).toBe(true);
+});
 test('filters and search read the list again; an empty result says so',async()=>{
   jest.useFakeTimers();
   const page=window.TriplanNextInbox.mount(host,{request,notice});pages.push(page);

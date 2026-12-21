@@ -4,6 +4,8 @@ namespace TriplanCRM\CrmNextApp;
 use CrmNext\Core\Hooks;
 use CrmNext\Modules\Menus\CrmMenus;
 use CrmNext\Modules\PersonalPages\CrmNextPersonal;
+use TriplanCRM\Hr\Availability;
+use TriplanCRM\Hr\AvailabilityNotices;
 use TriplanCRM\Hr\Experience;
 use TriplanCRM\Hr\HrAccess;
 use TriplanCRM\Hr\PayStatements;
@@ -13,15 +15,22 @@ use TriplanCRM\Support\Admin\CrmMenu;
  * « RH » section (#1367, #1368, #1373, #1371, #1372): its rights in the role action catalogue, its page titles, its group in
  * menus that do not show it yet and the page rules of its pages. The pages and their permissions (rh.<page>) come from
  * CrmMenu; the rights are described in HrAccess and docs/HR.md. Also « Ma paie » (#1372), a personal page every admitted
- * account may open: it shows only the signed-in person's own approved statements.
+ * account may open: it shows only the signed-in person's own approved statements. And availability (#1432): « Mes
+ * disponibilités » for the accompagnateurs and « Disponibilités » (?user_id=) for the organisers, both over the REST routes
+ * of TriplanCRM\Hr\AvailabilityRest, which check every call.
  */
 final class Hr
 {
-    private const TITLES = ['employees' => 'Employés', 'cash' => 'Caisses', 'trip-pay' => 'Paie des voyages', 'pay-statements' => 'Relevés de paie', 'my-pay' => 'Ma paie', 'my-experience' => 'Mon expérience'];
+    private const TITLES = ['employees' => 'Employés', 'cash' => 'Caisses', 'trip-pay' => 'Paie des voyages', 'pay-statements' => 'Relevés de paie', 'my-pay' => 'Ma paie', 'my-experience' => 'Mon expérience',
+        'my-availability' => 'Mes disponibilités', 'availability' => 'Disponibilités'];
     /** « Ma paie » (#1372): a personal page, like « Mon calendrier ». */
     public const MY_PAY = 'my-pay';
     /** « Mon expérience » (#1431): a personal page too, the person's own trips per destination. */
     public const MY_EXPERIENCE = 'my-experience';
+    /** « Mes disponibilités » (#1432): a Team or Freelance accompagnateur's own days. */
+    public const MY_AVAILABILITY = 'my-availability';
+    /** « Disponibilités » (#1432): an organiser reads and changes any accompagnateur's days (?user_id=). */
+    public const AVAILABILITY = 'availability';
 
     public static function register(): void
     {
@@ -41,6 +50,88 @@ final class Hr
         Hooks::add('menus.open_pages', self::MY_EXPERIENCE);
         Hooks::add('personal.operations', ['my_experience' => [self::class, 'myExperience']]);
         Hooks::add('menus.migrations', ['my_experience_version' => [self::class, 'addMyExperiencePage']]);
+        // Availability (#1432): no module permission; the page rule admits accompagnateurs to « Mes disponibilités » and
+        // organisers (organisateur and administrator roles) to « Disponibilités ». The REST routes check every call again.
+        Hooks::add('access.open_pages', self::MY_AVAILABILITY);
+        Hooks::add('access.open_pages', self::AVAILABILITY);
+        Hooks::add('menus.open_pages', self::MY_AVAILABILITY);
+        Hooks::add('menus.open_pages', self::AVAILABILITY);
+        Hooks::add('menus.migrations', ['availability_version' => [self::class, 'addAvailabilityPages']]);
+        // #1434: the bell opens the reminders, requests and decisions on these pages, rechecked as the reader.
+        Hooks::add('tasks.notice_links', AvailabilityNotices::links());
+        Hooks::add('renderer.config', [self::class, 'config']);
+    }
+
+    /**
+     * Availability (#1432) in TriplanNextConfig: whether the person organises (the « Disponibilités » action on an
+     * accompagnateur's record) and, on the two pages, the REST address with a renewable nonce, as the field app has.
+     */
+    public static function config(array $config): array
+    {
+        $page = (string) ($config['route']['page'] ?? '');
+        $userId = get_current_user_id();
+        return ['availability' => [
+            'organiser' => Availability::mayUse($userId) && Availability::isOrganiser($userId),
+            'rest' => in_array($page, [self::MY_AVAILABILITY, self::AVAILABILITY], true) ? [
+                'url' => esc_url_raw(rest_url(\TriplanCRM\Hr\AvailabilityRest::NS . '/')),
+                'nonce' => wp_create_nonce('wp_rest'),
+                // WordPress's own renewal endpoint (admin-ajax « rest-nonce »), for pages left open overnight.
+                'nonceUrl' => admin_url('admin-ajax.php?action=rest-nonce'),
+            ] : null,
+        ]];
+    }
+
+    /**
+     * Availability (#1432) joins saved menus once: « Mes disponibilités » right after « Ma paie » (else at the end of the
+     * computer menu) in the menus of the Accompagnateur role; « Disponibilités » right after « Accompagnateurs », else
+     * « Éditions », in the Administrateur menu and the menus of the Organisateur role (a menu with neither is left alone:
+     * the record action and the menu builder still reach it). Nothing is added where the menu already links to the page.
+     * Afterwards the menu builder moves or removes them like any page.
+     */
+    public static function addAvailabilityPages(array &$menu): void
+    {
+        $saved = get_option(CrmMenus::OPTION, null);
+        $roles = is_array($saved) ? array_keys((array) ($saved['roles'] ?? []), $menu['id'] ?? null, true) : [];
+        $items = $menu['surfaces']['desktop'] ?? [];
+        if (in_array('accompagnateur', $roles, true)) {
+            $items = self::insertAfter($items, CrmMenus::item(self::MY_AVAILABILITY, 'Mes disponibilités', 'fa-solid fa-calendar-check', 'url', '/CRM/' . self::MY_AVAILABILITY), ['/CRM/' . self::MY_PAY], true);
+        }
+        if (($menu['id'] ?? '') === CrmMenus::ADMIN_MENU || in_array('organisateur', $roles, true)) {
+            $items = self::insertAfter($items, CrmMenus::item(self::AVAILABILITY, 'Disponibilités', 'fa-solid fa-calendar-check', 'url', '/CRM/' . self::AVAILABILITY), ['/CRM/accompagnateurs', '/CRM/editions'], false);
+        }
+        $menu['surfaces']['desktop'] = $items;
+    }
+
+    /**
+     * $item after the first link to the first of $anchors found at any depth, else at the end when $append; unchanged
+     * when a link to $item already exists.
+     */
+    private static function insertAfter(array $items, array $item, array $anchors, bool $append): array
+    {
+        $linked = static function (array $rows) use (&$linked, $item): bool {
+            foreach ($rows as $row) if (($row['target'] ?? '') === $item['target'] || $linked($row['children'] ?? [])) return true;
+            return false;
+        };
+        if ($linked($items)) return $items;
+        $place = static function (array $rows, string $after) use (&$place, $item): ?array {
+            foreach ($rows as $index => $row) {
+                if (($row['target'] ?? '') === $after) {
+                    if (in_array($item['id'], array_column($rows, 'id'), true)) $item['id'] .= '-' . substr(md5($after), 0, 6);
+                    array_splice($rows, $index + 1, 0, [$item]);
+                    return $rows;
+                }
+                if (($row['children'] ?? []) && ($children = $place($row['children'], $after)) !== null) {
+                    $rows[$index]['children'] = $children;
+                    return $rows;
+                }
+            }
+            return null;
+        };
+        foreach ($anchors as $after) if (($placed = $place($items, $after)) !== null) return $placed;
+        if (!$append) return $items;
+        if (in_array($item['id'], array_column($items, 'id'), true)) $item['id'] .= '-availability';
+        $items[] = $item;
+        return $items;
     }
 
     /** « Ma paie »: the signed-in person's approved and paid statements, read only. */
@@ -111,6 +202,9 @@ final class Hr
         if ($page === 'cash' && !HrAccess::mayManageCash()) return false;
         if ($page === 'trip-pay' && !HrAccess::mayManageTripPay()) return false;
         if ($page === 'pay-statements' && !HrAccess::mayApprovePay()) return false;
+        $userId = get_current_user_id();
+        if ($page === self::MY_AVAILABILITY) return Availability::mayUse($userId) && Availability::isAccompagnateur($userId);
+        if ($page === self::AVAILABILITY) return Availability::mayUse($userId) && Availability::isOrganiser($userId);
         return null;
     }
 

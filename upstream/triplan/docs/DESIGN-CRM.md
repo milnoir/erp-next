@@ -899,6 +899,33 @@ attention banner retained. Internal capacity outcomes still guard late payments.
   holds the month, trip count, state badge and total. Below 760 px the chevron stays on the month's line and the badge
   and total wrap under it; targets are 44 px and inputs 16 px.
 
+### Disponibilités (RH)
+
+- CRM Next (#1432, `availability-page.js`, `availability.css` over `pay-statements.css`, `trip-pay.css` and the `.al-*`
+  frame): full width. « Mes disponibilités » has the « Personnel » eyebrow; « Disponibilités » the « Organisation »
+  eyebrow, a native person select and the person's name and contract under the title. The month switcher is trip-pay's.
+- Three counters (« Libre » green, « Pas libre » red, « Sans réponse »), then one card: the « Libre / Pas libre /
+  Effacer » segmented radios (pay-statements' `psp-kind`) with « Jours sans réponse : libre », the calendar, and a sticky
+  save bar with the changed-day count, « Annuler » and « Enregistrer ». Then « Historique des modifications » in a closed
+  `<details>` with the shared accordion chevron.
+- The calendar is a seven-column table (Monday first, weekends tinted). Each day is a button with its number and an icon
+  plus a word (« Libre », « Pas libre », « — »), never colour alone; today has a filled number; a changed, unsaved day
+  has an accent ring and dot and says « modifié, non enregistré » to screen readers; locked days are dimmed with
+  `aria-disabled`. One day is in the tab order; arrow keys, Home and End move between days.
+- Below 560 px of page width the word hides (still in the label) and the icon stays; days are at least 52 px high and
+  controls 44 px at 760 px and below. The 409 notice and save errors stay beside the save bar with their recovery.
+- Window and requests (#1434, `availability-requests.js`, styles in `availability.css`): an `.al-note` above the
+  « Libre / Pas libre / Effacer » choice says until when the month changes freely, or that changes now go to the
+  organisers; the save button then reads « Envoyer la demande ». A day a waiting request asks to change keeps its
+  state and gets a dashed amber outline (and « demandé : … » in its label); the month is locked while it waits.
+  Requests are rows in a card: a state badge (icon and word: amber « En attente », green « Acceptée », red
+  « Refusée », grey « Retirée »), each day « avant → après » as in the history, the trip in an amber line with a route
+  icon, actions right-aligned (full width under 560 px, 44 px at 760 px and below). The organisers' « Demandes en
+  attente » card sits in the slot under the header of the month grid and of a person's calendar, with its count badge and the closing-day field
+  (« Clôture le [15] du mois précédent », number 5–28, inline error); busy controls are `aria-disabled` so focus stays
+  on them, and a decided request moves focus to the card title. Accepting a request on a trip asks first
+  (`CrmConfirm`); refusing does not.
+
 ### Formulaires d’évaluation
 
 - CRM Next (#650, `evaluation-forms-page.js`, `evaluation-forms.css`): full width, one tab per form type as the SEO

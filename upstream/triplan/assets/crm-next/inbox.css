@@ -82,6 +82,15 @@
 .inbox-link-lead .field-hint { margin:0; }
 /* « Détacher » and the history (#980). */
 .inbox-link-detach { margin-right:auto; }
+/* « Nouveau contact » (#980). */
+.inbox-link-new-option .inbox-link-label { display:inline-flex; align-items:center; gap:6px; }
+.inbox-link-new { display:grid; gap:8px; margin-top:4px; padding:10px; border:1px solid var(--border); border-radius:var(--control-radius); }
+.inbox-link-new[hidden] { display:none; }
+.inbox-link-names { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.inbox-link-new .inbox-link-detail:empty { display:none; }
+.inbox-link-confirm { display:flex; align-items:flex-start; gap:8px; font-size:var(--type-meta); cursor:pointer; }
+.inbox-link-confirm[hidden] { display:none; }
+.inbox-link-confirm input { flex:none; margin:2px 0 0; accent-color:var(--accent); }
 .inbox-link-history { min-width:0; color:var(--muted); font-size:var(--type-meta); }
 .inbox-link-history summary { width:max-content; min-height:24px; font-weight:600; cursor:pointer; }
 .inbox-link-history summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }
@@ -198,6 +207,7 @@ html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog[open
 }
 /* On a phone, « Annuler » and « Enregistrer » stay side by side; « Détacher » takes the row below. */
 @media (max-width:479px) {
+  .inbox-link-names { grid-template-columns:minmax(0,1fr); }
   .inbox-link-dialog .inbox-link-detach { order:1; flex-basis:100%; justify-content:center; margin-right:0; }
 }
 @media (pointer:coarse) {
@@ -209,7 +219,9 @@ html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog[open
   .inbox-compose-text textarea { min-height:44px; padding-block:10px; }
   .inbox-template-dialog :is(.field input,.field select,.modal-actions .button,.dialog-header .icon-button) { min-height:44px; }
   .inbox-template-dialog .dialog-header .icon-button { width:44px; }
-  .inbox-associate.is-text, .inbox-link-option, .inbox-link-history summary { min-height:44px; }
+  .inbox-associate.is-text, .inbox-link-option, .inbox-link-history summary, .inbox-link-confirm { min-height:44px; }
+  .inbox-link-confirm { align-items:center; }
+  .inbox-link-confirm input { margin:0; }
   .inbox-link-history summary { display:flex; align-items:center; }
   .inbox-associate.icon-button { width:44px; height:44px; min-height:44px; }
   .inbox-link-option { align-items:center; }
