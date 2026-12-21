@@ -99,6 +99,18 @@ change.
     Its own unescaped test stub is gone: the tests now use the generic bootstrap's stub, which
     escapes like WordPress. A starter test checks that the link comes out plain, carries the
     nonce and returns to `/CRM/login`.
+- Lost click in the record view (#1516): Triplan PR #1518, synced at `5b0012c`, fixed the core's
+  `workspace-host.js`. Pressing a button blurs the focused field. A re-render held while that field
+  had focus used to show at that moment, take the pressed button off the page and lose the click.
+  A primary press now counts as interacting until its click, so the held re-render shows after
+  it.
+  - **Releases:** a press with no click ends at `pointercancel`, `contextmenu`, the window's
+    `blur`, 1 s after `pointerup` or 10 s after the press.
+  - **Modules:** they need no `mousedown` guard of their own. The kit and the starter have none,
+    and need no change.
+  - **Test:** a new portable Jest test in `crm-next-generic-app.test.js` covers it. That suite
+    runs in a project that copies the tasks, users, personal-pages, dashboards, calendar,
+    contacts and menus modules.
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -371,6 +383,12 @@ Triplan-specific (never in ERP Next):
     `$GLOBALS['_wp_stubs']['home_url']`. The new `wp_logout_url()` stub builds on `site_url()`, so a
     project's sign-out link in tests names Triplan's domain. Tests only; the starter test checks
     the path and query, not the host.
+- Found while syncing the press fix (#1516, 2026-12-21), to raise in Triplan:
+  - the preview (`preview-crm-next.py`) registers no workspace sections for contacts:
+    `register_records(ids=CONTACTS_FIXTURE.IDS)` gives no `sections`. Collapsing a section of a
+    contact record in the demo therefore logs a 422 « section ou état de préférence invalide ».
+    The section still collapses, but the preview does not keep it. Preview only; the file did not
+    change in this sync.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;

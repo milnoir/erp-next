@@ -1,3 +1,40 @@
+# 2026-12-21 — Sync from Triplan 5b0012c: a press keeps its button (#1516)
+
+- Synced Triplan `develop` at `5b0012c`. The generic change is Triplan PR #1518, in the core's
+  `workspace-host.js`.
+  - Pressing a button blurs the focused field. A re-render held while that field had focus used
+    to show at that moment, take the pressed button off the page and lose the click.
+  - A primary press now counts as interacting until its click, so the held re-render shows
+    after it. A press with no click ends at `pointercancel`, `contextmenu`, the window's `blur`,
+    1 s after `pointerup` or 10 s after the press.
+  - A new portable Jest test in `crm-next-generic-app.test.js` covers it, and
+    `docs/crm-next-core.md` explains it: modules need no `mousedown` guard of their own.
+  - `crm-next-bootstrap.php`: the `WP_Query` stub's `wp_query_posts` may now be a closure, like
+    `wp_query_found_posts` (Triplan commit `8ee2a8f`, from its email campaigns).
+- Everything else is Triplan-only: `lead-trip-link.js` drops its own `mousedown` guard and Jest
+  case, and email campaigns part 2 (#975).
+- All 874 mirror files match `5b0012cf` byte for byte, and no kit copy changed.
+  `kit/docs/ACTIVE_SESSION.md` was reconciled with no edit.
+- Starter: no change. Neither the kit nor the docs had a `mousedown` guard to remove.
+- ROADMAP: « Current state » has the fix. « Risks and open points » has a new finding: the
+  preview registers no saveable sections for contacts, so collapsing one logs a 422.
+- Checks:
+  - `check` passes, and `sync:check` passes offline at `5b0012cf`;
+  - `test:starter` passes:
+    - every module: 340 files, 59 suites (593 tests, 2 skipped) and 79 PHPUnit tests;
+    - core only: 168 files, 24 suites (271 tests, 2 skipped) and 51 PHPUnit tests. That project
+      does not get the new test, whose suite needs seven modules;
+  - with Triplan's previous `workspace-host.js` in the assembled starter, the new test fails;
+    restored, the whole suite passes;
+  - `test:demo` passes.
+- Demo, at 1024 px: in a contact record, with « Prénom » focused and a re-render held by
+  `CrmNextWorkspace.defer()`, a real click on the « Identité » section button collapsed it. The
+  click reached the button before the re-render, which followed about 70 ms later. No server
+  error. The only console errors were the contacts 422 above and a 404 from a URL I requested by
+  hand.
+- Also updated: the #1510 entry now says it was pushed.
+- Not pushed; the owner decides.
+
 # 2026-12-21 — Sync from Triplan 2820a5f: plain sign-out link (#1510)
 
 - Synced Triplan `develop` at `2820a5f`. The generic change is Triplan PR #1513: the new
@@ -34,7 +71,7 @@
 - The demo's preview sets its own sign-out link and does not run this PHP, so the change was not
   checked there.
 - Also updated: the #1470 entry now says it was pushed.
-- Not pushed; the owner decides.
+- Pushed: `origin/main` had these commits when the #1516 sync started.
 
 # 2026-12-21 — Sync from Triplan 1ff6d15: application notices in the bell (#1470)
 
