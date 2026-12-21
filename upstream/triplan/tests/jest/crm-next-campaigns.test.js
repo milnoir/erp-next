@@ -258,3 +258,169 @@ test('a finished campaign opens on its follow-up with its figures (#968)',async(
   expect(q('[data-campaign="stop"]')).toBeNull();
   expect(text(q('.campaign-panel .campaign-cost'))).toBe('Coût réel : indisponible');
 });
+
+// Email campaigns (#975, part 1): a new campaign's channel, the blocks of its message, its preview, test, launch and results.
+const layouts=[{key:'global_default',name:'Layout global',default:true},{key:'promo',name:'Promotions',default:false}];
+const blocks={title:'Titre',text:'Texte',image:'Image',button:'Bouton'};
+const message={subject:'{{prenom}}, l’hiver au désert',preheader:'Départs de janvier',layout:'promo',first_name_default:'voyageur',
+  blocks:[{type:'title',text:'Bonjour {{prenom}}'},{type:'button',label:'Réserver',url:'https://triplan.ma/destination/merzouga/'}]};
+const emailPreview={count:2,contacts:3,reasons:[{reason:'no_consent',label:'Sans consentement',count:1}],excluded:{},live:1,simulated:1,problems:[],test_problems:[],threshold:100,
+  sample:{subject:'Nadia, l’hiver au désert',preheader:'Départs de janvier',html:'<!DOCTYPE html><html lang="fr"><head><title>x</title></head><body><h2>Bonjour Nadia</h2></body></html>',contact:'Nadia Alaoui'}};
+const emailCampaign=(id,extra={})=>campaign(id,'Newsletter janvier',{channel:'email',channel_label:'Email',template_id:'',template:'',variables:{},media:'',email:message,...extra});
+const withEmail=()=>{
+  Object.assign(options,{layouts,default_layout:'global_default',blocks});
+  list={...list,simulated:true,test_email:'admin@triplan.ma'};
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>{
+    if(operation==='preview'&&fields.channel==='email')return emailPreview;
+    if(operation==='save'&&fields.channel==='email')return {...list,campaign:emailCampaign(Number(fields.id)||11,{name:fields.name,email:JSON.parse(fields.email)})};
+    if(operation==='test'&&fields.number.includes('@'))return {sent:true,notice:'Test envoyé à admin@triplan.ma.',text:'…',
+      campaign:emailCampaign(5,{tested:{at:'2026-12-21T09:05:00Z',by:'Admin Triplan',to:'admin@triplan.ma',sent:true,result:'',current:true}})};
+    return base(operation,signal,fields);
+  });
+};
+const type=(node,value)=>{node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}));};
+
+test('a new email campaign: its channel, blocks added, moved and removed, text tools, then saved with its email (#975)',async()=>{
+  withEmail();
+  await mount();
+  q('[data-campaign="new"]').click();
+  await wait(0);
+  expect([...host.querySelectorAll('input[name="channel"]')].map(radio=>[radio.value,radio.checked])).toEqual([['whatsapp',true],['email',false]]);
+  const email=q('input[name="channel"][value="email"]');email.checked=true;email.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(q('[data-campaign-form]').dataset.channel).toBe('email');
+  expect(q('select[name="template"]')).toBeNull();
+  expect(q('select[name="layout"]').value).toBe('global_default');
+  expect(texts('.email-block-title')).toEqual(['Bloc 1 · Texte']);
+  expect(texts('[data-block-add]')).toEqual(['Titre','Texte','Image','Bouton']);
+  type(q('input[name="name"]'),'Newsletter janvier');
+  type(q('input[name="subject"]'),'{{prenom}}, l’hiver au désert');
+  // Text tools: bold around the selection, the first name at the caret.
+  const area=q('[data-block="0"] textarea');type(area,'Nos départs');area.setSelectionRange(4,11);
+  q('[data-block="0"] [data-text-tool="bold"]').click();
+  expect(area.value).toBe('Nos **départs**');
+  area.setSelectionRange(0,0);q('[data-block="0"] [data-text-tool="name"]').click();
+  expect(q('[data-block="0"] textarea').value).toBe('{{prenom}}Nos **départs**');
+  q('[data-block-add="button"]').click();
+  expect(document.activeElement).toBe(q('[data-block="1"] [data-block-field="label"]'));
+  type(q('[data-block="1"] [data-block-field="label"]'),'Réserver');
+  type(q('[data-block="1"] [data-block-field="url"]'),'https://triplan.ma/destination/merzouga/');
+  q('[data-block="1"] [data-block-move="up"]').click();
+  expect(texts('.email-block-title')).toEqual(['Bloc 1 · Bouton','Bloc 2 · Texte']);
+  expect(q('[data-block="0"] [data-block-move="up"]').getAttribute('aria-disabled')).toBe('true');
+  expect(document.activeElement).toBe(q('[data-block="0"] [data-block-move="down"]'));
+  q('[data-block-add="image"]').click();
+  q('[data-block="2"] [data-block-remove]').click();
+  await wait(0);
+  expect(confirm).not.toHaveBeenCalled();
+  expect(host.querySelectorAll('[data-block]').length).toBe(2);
+  q('[data-campaign-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+  await wait();
+  const sent=calls('save')[0][2];
+  expect(sent).toEqual(expect.objectContaining({id:'',name:'Newsletter janvier',channel:'email'}));
+  expect(JSON.parse(sent.email)).toEqual({subject:'{{prenom}}, l’hiver au désert',preheader:'',layout:'global_default',first_name_default:'',
+    blocks:[{type:'button',label:'Réserver',url:'https://triplan.ma/destination/merzouga/'},{type:'text',text:'{{prenom}}Nos **départs**'}]});
+  expect(calls('preview').at(-1)[2]).toEqual(expect.objectContaining({channel:'email',name:'Newsletter janvier'}));
+  expect(text(q('.campaign-item-meta'))).toContain('Email');
+  expect(q('[data-channel-choice]')).toBeNull();
+});
+
+test('an email draft shows its first email in a sandboxed frame and is tested on one address before its launch (#975)',async()=>{
+  withEmail();
+  rows.unshift(emailCampaign(5,{approved:{at:'',by:'',count:0,current:false}}));
+  await mount();
+  expect(q('input[name="channel"]')).toBeNull();
+  expect([q('input[name="subject"]').value,q('select[name="layout"]').value,q('input[name="first_name_default"]').value]).toEqual(['{{prenom}}, l’hiver au désert','promo','voyageur']);
+  expect(texts('.email-block-title')).toEqual(['Bloc 1 · Titre','Bloc 2 · Bouton']);
+  expect(text(q('.campaign-total'))).toBe('2destinataires par email');
+  expect(text(q('.campaign-note'))).toBe('Hors production : 1 adresse @triplan.ma recevrait l’email ; 1 envoi simulé.');
+  expect(text(q('.campaign-email-subject'))).toBe('Objet Nadia, l’hiver au désert');
+  const frame=q('.campaign-email-frame iframe');
+  expect(frame.getAttribute('sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox');
+  expect(frame.getAttribute('srcdoc')).toContain('<head><base target="_blank"><title>x</title>');
+  expect(frame.getAttribute('srcdoc')).toContain('<h2>Bonjour Nadia</h2>');
+  expect(q('[data-campaign="launch"]').getAttribute('aria-disabled')).toBe('true');
+  expect(q('[data-test-email]').value).toBe('admin@triplan.ma');
+  q('[data-campaign="test"]').click();
+  await wait(0);
+  expect(calls('test')[0][2]).toEqual({id:'5',number:'admin@triplan.ma'});
+  expect(notice).toHaveBeenCalledWith('Test envoyé à admin@triplan.ma.');
+  expect(text(q('.campaign-step .campaign-meta'))).toContain('Testé : le');
+  expect(q('[data-campaign="launch"]').hasAttribute('aria-disabled')).toBe(false);
+  // The larger preview: as wide as a computer, then a phone; it closes back on its button.
+  const expand=q('[data-email-expand]');expand.focus();expand.click();
+  const dialog=q('.campaign-email-dialog');
+  expect(dialog.hasAttribute('open')).toBe(true);
+  expect(dialog.querySelector('[data-frame-width="desktop"]').getAttribute('aria-pressed')).toBe('true');
+  dialog.querySelector('[data-frame-width="mobile"]').click();
+  expect(dialog.querySelector('.campaign-email-stage').dataset.width).toBe('mobile');
+  expect(dialog.querySelector('[data-frame-width="desktop"]').getAttribute('aria-pressed')).toBe('false');
+  dialog.querySelector('[data-dialog-close]').click();
+  expect(q('.campaign-email-dialog')).toBeNull();
+  expect(document.activeElement).toBe(expand);
+});
+
+const tested={at:'2026-12-21T09:05:00Z',by:'Admin Triplan',to:'admin@triplan.ma',sent:true,result:'',current:true};
+const sesPreview=ready=>{
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>{
+    if(operation==='preview')return {...emailPreview,ses_ready:ready};
+    if(operation==='launch')return {...list,notice:'Envoi lancé.',campaign:emailCampaign(5,{status:'sending',status_label:'En cours',recipients_count:2,launched_at:'2026-12-21T09:06:00Z',launched_by:'Admin Triplan',counts:{queued:2}})};
+    return base(operation,signal,fields);
+  });
+};
+
+test('without Amazon SES carrying the site\'s email, a tested email campaign cannot launch (#975)',async()=>{
+  withEmail();sesPreview(false);
+  rows.unshift(emailCampaign(5,{tested}));
+  await mount();
+  expect(text(q('.campaign-step:last-child .campaign-note'))).toBe('Amazon SES ne porte pas encore les emails du site (« Réglages marketing › Service d’envoi des emails ») : la campagne ne peut pas partir.');
+  expect(q('[data-campaign="launch"]').getAttribute('aria-disabled')).toBe('true');
+});
+
+test('a tested email campaign launches after a confirmation that names its subject (#975)',async()=>{
+  withEmail();sesPreview(true);
+  rows.unshift(emailCampaign(5,{tested}));
+  await mount();
+  q('[data-campaign="launch"]').click();
+  await wait(0);
+  expect(confirm.mock.calls[0][0].details).toEqual([{label:'Destinataires',value:'2'},{label:'Audience',value:'Voyageurs'},{label:'Objet',value:'{{prenom}}, l’hiver au désert'},{label:'Envoi',value:'Maintenant'}]);
+  expect(confirm.mock.calls[0][0].message).toContain('Hors production : seules les adresses @triplan.ma reçoivent l’email');
+  expect(calls('launch')[0][2]).toEqual({id:'5',when:'',expected:'2'});
+  await wait(0);
+  expect(notice).toHaveBeenCalledWith('Envoi lancé.');
+});
+
+test('an image block takes its picture from the media library (#975)',async()=>{
+  withEmail();
+  rows.unshift(emailCampaign(5));
+  const item={id:7,url:'https://staging.triplan.ma/wp-content/uploads/desert.jpg',alt:'Dunes',sizes:{large:{url:'https://staging.triplan.ma/wp-content/uploads/desert-1024x683.jpg'}}};
+  window.CrmMediaLibrary={pick:jest.fn().mockResolvedValue([item])};
+  try {
+    await mount();
+    q('[data-block-add="image"]').click();
+    const pick=q('[data-block="2"] [data-block-pick]');
+    pick.click();
+    await wait(0);
+    expect(window.CrmMediaLibrary.pick).toHaveBeenCalledWith({multiple:false,scope:'campaign',recordId:5,anchor:pick});
+    expect([q('[data-block="2"] [data-block-field="url"]').value,q('[data-block="2"] [data-block-field="alt"]').value]).toEqual([item.sizes.large.url,'Dunes']);
+    expect(document.activeElement).toBe(q('[data-block="2"] [data-block-pick]'));
+  } finally { delete window.CrmMediaLibrary; }
+});
+
+test('a sent email campaign counts what Amazon SES reported (#975)',async()=>{
+  withEmail();
+  rows.unshift(emailCampaign(6,{status:'done',status_label:'Terminée',recipients_count:3,launched_at:'2026-12-21T09:06:00Z',launched_by:'Admin Triplan',counts:{sent:2,simulated:1}}));
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>operation==='get'&&fields.id==='6'
+    ?{campaign:{...rows[0],stats:{pending:0,accepted:2,delivered:2,opened:1,clicked:1,bounced:0,complaints:0,failed:0,skipped:0,simulated:1,uncertain:0,cancelled:0,skipped_reasons:[],failed_reasons:[]}}}
+    :base(operation,signal,fields));
+  history.replaceState(null,'','/CRM/campaigns?campaign=6');
+  await mount();
+  expect(texts('.campaign-tile span')).toEqual(['Envoyés','Remis','Ouverts','Cliqués','Rebonds','Échecs','Ignorés','Simulés','En attente']);
+  expect(texts('.campaign-tile strong')).toEqual(['2','2','1','1','0','0','0','1','0']);
+  expect(text(q('.campaign-follow .campaign-meta'))).toBe('Email · Voyageurs · Voyages en groupe · {{prenom}}, l’hiver au désert');
+  expect(text(q('.campaign-follow > .campaign-hint:last-child'))).toContain('événements d’Amazon SES');
+  expect(q('.campaign-panel .campaign-cost')).toBeNull();
+  expect(text(q('.campaign-panel'))).not.toContain('Limite WhatsApp');
+});

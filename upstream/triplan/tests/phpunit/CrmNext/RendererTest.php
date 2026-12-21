@@ -17,6 +17,18 @@ final class RendererTest extends CrmNextTestCase
         Hooks::provide('assets.version', static fn(string $file): string => 'v-' . basename($file));
     }
 
+    public function testTheSignOutLinkIsAPlainUrlWhateverItsSource(): void
+    {
+        // #1510: the page opens the link from JSON, so « &amp; » would hide the nonce and WordPress would ask to confirm.
+        $fallback = CrmNext::logoutUrl();
+        self::assertStringNotContainsString('&amp;', $fallback);
+        self::assertStringContainsString('action=logout', $fallback);
+        Hooks::provide('navigation.logout_url', static fn(): string => 'https://example.test/wp-login.php?action=logout&amp;redirect_to=https%3A%2F%2Fexample.test%2Flogin&amp;_wpnonce=n1');
+        self::assertSame('https://example.test/wp-login.php?action=logout&redirect_to=https%3A%2F%2Fexample.test%2Flogin&_wpnonce=n1', CrmNext::logoutUrl());
+        Hooks::provide('navigation.logout_url', static fn(): string => 'https://example.test/out?a=1&b=2');
+        self::assertSame('https://example.test/out?a=1&b=2', CrmNext::logoutUrl());
+    }
+
     public function testTheBrandIsNeutralWhenTheApplicationGivesNone(): void
     {
         self::assertSame(self::BRAND, CrmNext::brand());

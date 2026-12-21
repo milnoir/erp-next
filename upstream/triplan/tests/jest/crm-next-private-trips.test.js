@@ -20,9 +20,11 @@ describe('private trip edition data',()=>{
     expect(api.model(youvipRow({kind:'group_trip',short_title:'Atlas',status:'available',sale_status:'available'}))).toMatchObject({kind:'group_trip',privateTrip:false,statusCategory:'available',onSale:true,tripLabel:'Atlas'});
     expect(api.model(youvipRow({kind:'other'})).kind).toBe('group_trip');
     expect(Object.keys(api.tripKinds)).toEqual(['group_trip','youvip','business']);
-    // The calendar end is exclusive; the record shows the trip's last day.
+    // The calendar end is exclusive for both kinds; the record shows the trip's last day (D-16, #1463).
     expect(api.model(youvipRow({end:'2026-12-25'}))).toMatchObject({end:'2026-12-25',lastDay:'2026-12-24'});
-    expect(api.model(youvipRow({kind:'group_trip',end:'2026-12-23'})).lastDay).toBe('2026-12-23');
+    expect(api.model(youvipRow({kind:'group_trip',start:'2027-01-07',end:'2027-01-10'}))).toMatchObject({start:'2027-01-07',end:'2027-01-10',lastDay:'2027-01-09'});
+    expect(api.model(youvipRow({kind:'group_trip',start:'2027-01-07',end:'2027-01-08'})).lastDay).toBe('2027-01-07');
+    expect(api.model(youvipRow({kind:'group_trip',start:'2027-01-07',end:''})).lastDay).toBe('2027-01-07');
   });
 
   test('details are saved as a scoped patch under the edition claim, and request defaults are read by lead',async()=>{
@@ -43,6 +45,11 @@ describe('private trip edition data',()=>{
 describe('private trip edition record',()=>{
   beforeEach(()=>{window.TriplanNextFormat={date:day=>day,isoDate:day=>day};window.PrototypeRecords={empty:({title})=>'<p>'+title+'</p>'};window.eval(read('edition-data.js'));window.eval(read('editions.js'));});
   afterEach(()=>{delete window.TriplanNextEditions;delete window.PrototypeEditionData;});
+
+  test.each([['group trip',{kind:'group_trip',start:'2027-01-07',end:'2027-01-10'},'2027-01-09'],['YouVIP trip',{start:'2027-01-07',end:'2027-01-12'},'2027-01-11']])('the %s header shows its last day, not the calendar end',(_label,extra,last)=>{
+    document.body.innerHTML=window.PrototypeEditions.render(window.TriplanNextEditions.model(youvipRow(extra)));
+    expect([...document.querySelectorAll('.edition-identity .edition-date-range time')].map(time=>time.getAttribute('datetime'))).toEqual(['2027-01-07',last]);
+  });
 
   test.each([['YouVIP',youvipRow,'gem','Demande Alami',55],['Business',businessRow,'briefcase','Demande Atlas Conseil',77]])('shows the %s trip card instead of sale, pricing, booking form and travelers',(label,fixture,glyph,leadLabel,lead)=>{
     const html=window.PrototypeEditions.render({...window.TriplanNextEditions.model(fixture()),canEdit:true,canManage:true});

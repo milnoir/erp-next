@@ -40,7 +40,7 @@ final class Rich
         }
         $permissions = ['destination'=>'organisation.destination', 'activity'=>'organisation.activities',
             'edition'=>'organisation.editions', 'email'=>'configuration.emails', 'options'=>'configuration.triplan-options',
-            'product'=>'commerce.commerce-catalog', 'seo'=>'configuration.seo'];
+            'product'=>'commerce.commerce-catalog', 'seo'=>'configuration.seo', 'campaign'=>'marketing.campaigns'];
         if (!isset($permissions[$scope]) || !CrmAccess::allows($permissions[$scope])
             || ($scope === 'options' && !current_user_can('manage_options'))) throw new \RuntimeException('Accès refusé.', 403);
         return false;

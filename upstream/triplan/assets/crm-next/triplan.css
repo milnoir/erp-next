@@ -93,6 +93,13 @@ html.reduce-motion .crm-edition-switch__track::after { transition:none; }
 :is(.wa-group-feedback,.coupon-feedback) { margin:10px 0 0; color:var(--muted); font-size:var(--type-ui); }
 :is(.wa-group-feedback,.coupon-feedback)[data-tone="success"] { color:var(--success); }
 :is(.wa-group-feedback,.coupon-feedback)[data-tone="error"] { color:var(--danger); }
+/* « Même expérience que » on a YouVIP or Business request (#1442). */
+.trip-link { margin-top:12px; }
+.trip-link + .stay-subject { margin-top:12px; }
+.trip-link-row { display:flex; align-items:center; gap:6px; min-width:0; }
+.trip-link-row > :is(.value-field, select) { flex:1 1 auto; min-width:0; }
+.trip-link-actions { display:inline-flex; gap:4px; flex:none; }
+.trip-link-feedback { margin:6px 0 0; color:var(--danger); font-size:var(--type-ui); }
 .lead-date { font-variant-numeric: tabular-nums; }
 .lead-card-main { display:flex; gap:8px; }
 .lead-name { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:700; overflow-wrap:anywhere; }

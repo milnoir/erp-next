@@ -1,7 +1,7 @@
 /* « Marketing › Réglages marketing »: the module's general switch (off by default) and the emergency stop of every
    marketing send (#959, MarketingGate), then, for administrators, the email delivery service (#971, EmailRouting):
-   the site's own server or Amazon SES, with one sender per stream. The WhatsApp numbers (#1242) and their role come
-   with the first reading. All over triplan_marketing_settings. The server decides each right and answers with the
+   the site's own server or Amazon SES, with one sender per stream. The WhatsApp numbers (#1242) and their role, and the
+   inbox's assignment rules (#981 part 2, edited by administrators), come with the first reading. All over triplan_marketing_settings. The server decides each right and answers with the
    saved state: nothing shows as changed before it confirms. */
 (() => {
   'use strict';
@@ -54,15 +54,18 @@
     const events = new AbortController(), signal = events.signal;
     let state = null, busy = '', error = '', delivery = null, deliveryBusy = '', deliveryError = '', deliveryResult = '', capBusy = false, capError = '';
     let numbers = null, numbersBusy = '', numbersError = '';
+    let assignment = null, assignmentBusy = false, assignmentError = '';
 
     // Two parts: the delivery form is never redrawn by the switch or the stop, so a draft survives them.
     host.innerHTML = '<div class="marketing-settings-page"><div class="marketing-settings" aria-busy="true"><div class="marketing-settings-part" data-part="module">'
       +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>'
       +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></div>'
       +'<div class="marketing-settings-part" data-part="rules"></div><div class="marketing-settings-part" data-part="numbers"></div>'
+      +'<div class="marketing-settings-part" data-part="assignment"></div>'
       +'<div class="marketing-settings-part" data-part="delivery"></div></div></div>';
     const page = host.querySelector('.marketing-settings'), root = page.querySelector('[data-part="module"]'), deliveryRoot = page.querySelector('[data-part="delivery"]');
     const rulesRoot = page.querySelector('[data-part="rules"]'), numbersRoot = page.querySelector('[data-part="numbers"]');
+    const assignmentRoot = page.querySelector('[data-part="assignment"]');
 
     function status() {
       if (state.paused) return '<span class="badge is-danger">'+icon('circle-stop')+'Envois arrêtés</span>';
@@ -135,6 +138,7 @@
     host.addEventListener('submit', event => {
       if (event.target.closest('[data-cap-form]')) { event.preventDefault(); void saveCap(); return; }
       if (event.target.closest('[data-number-form]')) { event.preventDefault(); void addNumber(); return; }
+      if (event.target.closest('[data-rules-form]')) { event.preventDefault(); void saveAssignment(); return; }
       if (!event.target.closest('[data-delivery-form]')) return;
       event.preventDefault();
       void saveDelivery();
@@ -216,6 +220,66 @@
       try { const result = await request('number_remove', signal, {id}); numbers = result; notice(result.message || 'Numéro retiré.'); }
       catch (failure) { if (failure.name === 'AbortError') return; numbersError = failure.message; }
       numbersBusy = ''; renderNumbers(numberForm());
+    }
+
+    /* Inbox assignment rules (#981 part 2): who receives a conversation that has no one when a person writes. Its own
+       part, redrawn with what was typed when a save is refused. */
+    function assignmentDraft() {
+      return {enabled:assignment.enabled === true, products:Object.fromEntries(assignment.products.map(rule => [rule.key, Number(rule.user) || 0])),
+        channels:Object.fromEntries(assignment.channels.map(rule => [rule.key, Number(rule.user) || 0])),
+        turns:(assignment.turns || []).map(Number), cap:Number(assignment.cap) > 0 ? String(assignment.cap) : ''};
+    }
+    function renderAssignment(draft = null) {
+      if (!assignment) { assignmentRoot.innerHTML = ''; return; }
+      const rules = draft || assignmentDraft(), edit = assignment.can_manage === true, lock = assignmentBusy || !edit ? ' disabled' : '';
+      const people = Array.isArray(assignment.people) ? assignment.people : [], former = Array.isArray(assignment.former) ? assignment.former : [];
+      const active = id => people.some(person => Number(person.id) === id);
+      const name = id => String((people.find(person => Number(person.id) === id) || former.find(person => Number(person.id) === id) || {}).name || 'Ancien membre');
+      // A person a rule still names but who can no longer be chosen stays visible, marked inactive, until changed.
+      const select = (field, label, current) => '<label class="field">'+esc(label)+'<select name="'+esc(field)+'"'+lock+'><option value="0">Personne</option>'
+        +people.map(person => '<option value="'+esc(person.id)+'"'+(Number(person.id) === current ? ' selected' : '')+'>'+esc(person.name)+'</option>').join('')
+        +(current > 0 && !active(current) ? '<option value="'+esc(current)+'" selected>'+esc(name(current))+' (inactif)</option>' : '')+'</select></label>';
+      const turnIds = people.map(person => Number(person.id)).concat(rules.turns.filter(id => !active(id)));
+      const turns = turnIds.map(id => '<label class="marketing-delivery-check"><input type="checkbox" class="crm-checkbox" name="turn" value="'+esc(id)+'"'
+        +(rules.turns.includes(id) ? ' checked' : '')+lock+'><span>'+esc(name(id)+(active(id) ? '' : ' (inactif)'))+'</span></label>').join('');
+      const changed = trace('Modifiées', assignment.updated_at, assignment.updated_by);
+      const count = people.length;
+      assignmentRoot.innerHTML = '<section class="card marketing-settings-card marketing-inbox-rules" aria-labelledby="marketing-inbox-rules-title"><div class="marketing-settings-text">'
+        +'<h3 id="marketing-inbox-rules-title">Attribution des conversations <span class="badge'+(assignment.enabled ? '' : ' neutral')+'">'+(assignment.enabled ? 'Activée' : 'Désactivée')+'</span></h3>'
+        +'<p>Quand une personne écrit et que sa conversation n’a personne, la boîte de réception l’attribue dans cet ordre : commercial responsable du lead, produit, canal, puis tour de rôle.</p>'
+        +'<p class="marketing-settings-meta">'+(count ? count+' commercia'+(count > 1 ? 'ux' : 'l')+' peu'+(count > 1 ? 'vent' : 't')+' être choisi'+(count > 1 ? 's' : '')+' : les commerciaux actifs qui ont la page « Boîte de réception ».'
+          : 'Aucun commercial ne peut être choisi : donnez la page « Boîte de réception » au rôle Commercial.')+'</p>'
+        +(changed ? '<p class="marketing-settings-meta">'+esc(changed)+'</p>' : '')
+        +(edit ? '' : '<p class="marketing-settings-meta">Réservé aux administrateurs qui gèrent les réglages marketing.</p>')+'</div>'
+        +(assignmentError ? '<p class="marketing-settings-error" role="alert" tabindex="-1">'+icon('circle-exclamation')+'<span>'+esc(assignmentError)+'</span></p>' : '')
+        +'<form class="marketing-delivery-form" data-rules-form novalidate>'
+        +'<label class="marketing-delivery-check"><input type="checkbox" class="crm-checkbox" name="enabled"'+(rules.enabled ? ' checked' : '')+lock+'><span>Attribuer automatiquement</span></label>'
+        +'<fieldset class="marketing-delivery-group"><legend>Produit du lead</legend><div class="marketing-delivery-fields">'
+        +assignment.products.map(rule => select('product.'+rule.key, rule.label, Number(rules.products[rule.key]) || 0)).join('')+'</div></fieldset>'
+        +'<fieldset class="marketing-delivery-group"><legend>Canal</legend><div class="marketing-delivery-fields">'
+        +assignment.channels.map(rule => select('channel.'+rule.key, rule.label, Number(rules.channels[rule.key]) || 0)).join('')+'</div></fieldset>'
+        +'<fieldset class="marketing-delivery-group"><legend>Tour de rôle</legend><p class="marketing-settings-meta">Sinon, chacun son tour, en commençant par celui qui attend depuis le plus longtemps.</p>'
+        +(turns ? '<div class="marketing-rules-turns">'+turns+'</div>' : '')+'</fieldset>'
+        +'<div class="marketing-delivery-fields"><label class="field">Plafond par personne<input type="number" name="cap" min="1" max="500" step="1" inputmode="numeric" placeholder="Aucun" value="'+esc(rules.cap)+'"'+lock+'></label>'
+        +'<p class="marketing-settings-meta marketing-rules-cap">Conversations ouvertes ou en attente. Le commercial responsable du lead les reçoit toujours.</p></div>'
+        +(edit ? '<div class="marketing-delivery-actions"><button type="submit" class="button primary"'+lock+'>'+(assignmentBusy ? 'Enregistrement…' : 'Enregistrer')+'</button></div>' : '')
+        +'</form></section>';
+    }
+    function assignmentForm() {
+      const form = assignmentRoot.querySelector('[data-rules-form]'), number = field => Number(form.elements[field]?.value) || 0;
+      return {enabled:form.elements.enabled?.checked === true, products:Object.fromEntries(assignment.products.map(rule => [rule.key, number('product.'+rule.key)])),
+        channels:Object.fromEntries(assignment.channels.map(rule => [rule.key, number('channel.'+rule.key)])),
+        turns:[...form.querySelectorAll('[name="turn"]:checked')].map(input => Number(input.value)), cap:String(form.elements.cap?.value || '').trim()};
+    }
+    async function saveAssignment() {
+      if (assignmentBusy || !assignment || assignment.can_manage !== true) return;
+      const draft = assignmentForm();
+      assignmentBusy = true; assignmentError = ''; renderAssignment(draft);
+      let saved = false;
+      try { assignment = await request('inbox_rules_save', signal, {rules:JSON.stringify(draft), revision:String(assignment.revision)}); saved = true; notice('Règles d’attribution enregistrées.'); }
+      catch (failure) { if (failure.name === 'AbortError') return; assignmentError = failure.message; }
+      assignmentBusy = false; renderAssignment(saved ? null : draft);
+      assignmentRoot.querySelector(saved ? '[data-rules-form] [type="submit"]' : '[role="alert"]')?.focus();
     }
 
     /* Email delivery service (#971), administrators only. */
@@ -323,7 +387,11 @@
     }
 
     const ready = (async () => {
-      try { const data = await request('read', signal); state = model(data); numbers = data.whatsapp_numbers || null; render(); renderRules(); renderNumbers(); }
+      try {
+        const data = await request('read', signal); state = model(data); numbers = data.whatsapp_numbers || null;
+        assignment = data.inbox_rules && Array.isArray(data.inbox_rules.products) ? data.inbox_rules : null;
+        render(); renderRules(); renderNumbers(); renderAssignment();
+      }
       catch (failure) { if (failure.name !== 'AbortError') throw failure; return; }
       if (state.canConfigureDelivery) await loadDelivery();
     })();

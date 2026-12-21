@@ -11,14 +11,21 @@
    Several WhatsApp numbers (#1242): each conversation shows the number the person wrote to, and replies leave from it;
    a conversation whose number left the CRM can be read, not answered.
    #979: Instagram and Messenger conversations sit beside WhatsApp's, each marked by its channel. They take a text or a
-   file inside the 24-hour window, then up to 7 days with Meta's « agent humain » tag; they have no templates. */
+   file inside the 24-hour window, then up to 7 days with Meta's « agent humain » tag; they have no templates.
+   #981: « Attribuer » gives a conversation to a commercial, with a note; the list shows everyone's conversations,
+   « À moi » or « Non attribuées » (the choice stays in this browser), each with its assignee's initials. */
 (() => {
   'use strict';
   const ACTION = 'triplan_marketing_inbox';
-  const POLL = 20000, SEARCH_DELAY = 300;
+  // « … est en train de répondre » (#981 part 3): read and renewed every REPLYING ms while a conversation is open; a
+  // keystroke older than TYPING ms no longer counts as writing.
+  const POLL = 20000, SEARCH_DELAY = 300, REPLYING = 5000, TYPING = 10000, NOTE_MAX = 2000;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon = (name, family = 'solid') => '<i class="fa-'+family+' fa-'+name+'" aria-hidden="true"></i>';
+  let mounts = 0;
   const FILTERS = [['open', 'Ouvertes'], ['pending', 'En attente'], ['resolved', 'Résolues'], ['all', 'Toutes']];
+  const SCOPES = [['all', 'Toute l’équipe'], ['mine', 'À moi'], ['unassigned', 'Non attribuées']], SCOPE_KEY = 'triplan.inbox.scope';
+  const stored = () => { try { const value = localStorage.getItem(SCOPE_KEY); return SCOPES.some(([key]) => key === value) ? value : 'all'; } catch (error) { return 'all'; } };
   const STATUSES = {open:'Ouverte', pending:'En attente', resolved:'Résolue'};
   // What Triplan sent, as WhatsApp marks it.
   const TICKS = {accepted:['check', 'Envoyé'], sent:['check', 'Envoyé'], delivered:['check-double', 'Remis'], read:['check-double', 'Lu'], replied:['check-double', 'Lu'],
@@ -46,7 +53,12 @@
       if (error.name === 'AbortError') throw error;
       throw Error('Boîte de réception indisponible. Réessayez.');
     }
-    if (!response.ok || result?.success !== true || !result.data || typeof result.data !== 'object') throw Error(result?.data?.message || 'Action impossible. Réessayez.');
+    if (!response.ok || result?.success !== true || !result.data || typeof result.data !== 'object') {
+      const failure = Error(result?.data?.message || 'Action impossible. Réessayez.');
+      // A colleague replied meanwhile (#981 part 3): the reply was held, not lost.
+      failure.conflict = result?.data?.conflict || null;
+      throw failure;
+    }
     return result.data;
   }
 
@@ -87,19 +99,32 @@
     const request = options.request || call;
     const events = new AbortController(), signal = events.signal;
     let filter = 'open', search = '', conversations = [], counts = {}, next = '', now = '', listError = '', loadingMore = false, numbers = 1;
+    let scope = stored(), queues = {}, me = 0;
     let current = 0, thread = null, threadError = '', threadLoading = false, olderLoading = false, timer = 0, poll = 0, polling = false, destroyed = false;
+    let held = null, replying = {id:0, names:[]}, replyingTimer = 0, replyingBusy = false, typedAt = 0, marked = 0, soon = 0;
     let listRequest = null, threadRequest = null, attachment = null, sending = false;
     // Drafts by conversation, while the page is open.
     const drafts = new Map();
+    // Internal notes (#981 part 3): each conversation's composer mode, its note draft and the colleagues it picked. A note
+    // has its own form, draft and request: it never goes through send().
+    const modes = new Map(), noteDrafts = new Map(), picked = new Map(), listId = 'inbox-mentions-'+(++mounts);
+    let people = null, peopleRequest = null, picker = null, noting = false, unmountModes = null;
+    // The latest message the page showed when a draft began (#981 part 3): a colleague's reply read in meanwhile, by the
+    // 20-second reading, must still hold the send.
+    const basis = new Map();
+    const begin = () => { if (current && !basis.has(current)) basis.set(current, seen()); };
     const initial = Number(options.conversation || new URLSearchParams(location.search).get('conversation')) || 0;
 
     host.innerHTML = '<div class="inbox-page"><div class="inbox" data-pane="list">'
       +'<aside class="card inbox-list" aria-label="Conversations"><div class="inbox-toolbar"><div class="inbox-filters" role="group" aria-label="Statut des conversations">'
       +FILTERS.map(([key, label]) => '<button type="button" class="chip" data-inbox-filter="'+key+'" aria-pressed="'+(key === filter)+'">'+label+' <span class="count" data-inbox-count="'+key+'">·</span></button>').join('')
-      +'</div><label class="search">'+icon('magnifying-glass')+'<input type="search" data-inbox-search placeholder="Nom, numéro ou @compte…" aria-label="Rechercher une conversation" maxlength="80" autocomplete="off"></label></div>'
+      +'</div><div class="inbox-toolbar-row"><label class="search">'+icon('magnifying-glass')+'<input type="search" data-inbox-search placeholder="Nom, numéro ou @compte…" aria-label="Rechercher une conversation" maxlength="80" autocomplete="off"></label>'
+      +'<label class="field inbox-scope"><span class="sr-only">Conversations de</span><select data-inbox-scope>'
+      +SCOPES.map(([key, label]) => '<option value="'+key+'"'+(key === scope ? ' selected' : '')+'>'+label+'</option>').join('')+'</select></label></div></div>'
       +'<div class="inbox-items" data-inbox-items aria-busy="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></aside>'
       +'<section class="card inbox-thread" data-inbox-thread aria-label="Conversation"></section></div></div>';
     const page = host.querySelector('.inbox'), items = page.querySelector('[data-inbox-items]'), pane = page.querySelector('[data-inbox-thread]');
+    window.PrototypeControls?.enhance?.(page.querySelector('.inbox-scope'));
 
     const remember = id => {
       const url = new URL(location.href);
@@ -111,7 +136,16 @@
     function renderCounts() {
       FILTERS.forEach(([key]) => { const node = page.querySelector('[data-inbox-count="'+key+'"]'); if (node) node.textContent = counts[key] ?? '·'; });
       page.querySelectorAll('[data-inbox-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.inboxFilter === filter)));
+      // « À moi » and « Non attribuées » count what is still to answer; not redrawn while the person is choosing.
+      const field = page.querySelector('.inbox-scope'), select = field.querySelector('[data-inbox-scope]');
+      if (field.contains(document.activeElement)) return;
+      select.value = scope;
+      [...select.options].forEach(option => { if (option.value !== 'all') option.dataset.count = queues[option.value] ?? 0; });
+      window.PrototypeControls?.enhance?.(field);
     }
+    // The person a conversation is assigned to: their initials, their name for screen readers and on hover.
+    const assigneeHtml = person => person ? '<span class="inbox-assignee" title="Attribuée à '+esc(person.name)+'"><span aria-hidden="true">'+esc(initials(person.name) || '?')+'</span>'
+      +'<span class="sr-only">Attribuée à '+esc(person.id === me ? 'vous' : person.name)+'</span></span>' : '';
     // With one number the page does not repeat it; a number that left the CRM always shows.
     const showLine = line => !!line && (numbers > 1 || line.known === false);
     function itemHtml(row) {
@@ -122,6 +156,7 @@
         +avatar(row)
         +'<span class="inbox-item-main"><span class="inbox-item-top"><span class="inbox-name" dir="auto">'+esc(row.name)+'</span><span class="sr-only">'+esc(CHANNEL_NAMES[row.channel] || row.channel)+'</span><time datetime="'+esc(row.last_at)+'">'+esc(shortTime(row.last_at, now))+'</time></span>'
         +'<span class="inbox-item-bottom"><span class="inbox-preview" dir="auto">'+(preview?.direction === 'out' ? icon('reply')+'<span class="sr-only">Vous : </span>' : '')+esc(text)+'</span>'
+        +(scope !== 'mine' ? assigneeHtml(row.assignee) : '')
         +(unread ? '<span class="inbox-unread">'+row.unread+'<span class="sr-only"> non lu'+(row.unread > 1 ? 's' : '')+'</span></span>' : '')
         +(row.status !== 'open' && filter === 'all' ? '<span class="inbox-tag">'+esc(row.status_label)+'</span>' : '')
         +(showLine(row.line) ? '<span class="inbox-tag inbox-line" title="Écrit à '+esc(row.line.label)+'"><span class="sr-only">Numéro : </span>'+esc(row.line.name)+'</span>' : '')+'</span></span></button></li>';
@@ -133,7 +168,11 @@
         return;
       }
       if (!conversations.length) {
-        items.innerHTML = '<div class="inbox-empty">'+icon('inbox')+'<p>'+(search ? 'Aucune conversation ne correspond à « '+esc(search)+' ».' : filter === 'open' ? 'Aucune conversation ouverte.' : 'Aucune conversation.')+'</p></div>';
+        const which = filter === 'open' ? ' ouverte' : '';
+        // A search stays within « À moi » or « Non attribuées »: the message says so.
+        items.innerHTML = '<div class="inbox-empty">'+icon('inbox')+'<p>'+(search ? 'Aucune conversation'+(scope === 'mine' ? ' à vous' : scope === 'unassigned' ? ' non attribuée' : '')+' ne correspond à « '+esc(search)+' ».'
+          : scope === 'mine' ? 'Aucune conversation'+which+' ne vous est attribuée.' : scope === 'unassigned' ? 'Aucune conversation'+which+' non attribuée.'
+          : 'Aucune conversation'+which+'.')+'</p></div>';
         return;
       }
       const scroll = items.scrollTop;
@@ -149,10 +188,11 @@
       if (more) { loadingMore = true; renderList(); }
       else if (!quiet) items.setAttribute('aria-busy', 'true');
       try {
-        const data = await request('list', controller.signal, {filter, search, after:more ? next : ''});
+        const data = await request('list', controller.signal, {filter, search, scope, after:more ? next : ''});
         if (destroyed || controller !== listRequest) return;
         conversations = more ? [...conversations, ...data.conversations.filter(row => !conversations.some(known => known.id === row.id))] : data.conversations;
         counts = data.counts || {}; next = data.next || ''; now = data.now || now; listError = ''; numbers = Number(data.numbers) || 1;
+        queues = data.queues || {}; me = Number(data.me) || me;
         renderCounts(); renderList();
       } catch (error) {
         if (error.name === 'AbortError') return;
@@ -184,7 +224,8 @@
     function metaHtml(message) {
       const tick = message.direction === 'out' ? TICKS[message.status] : null;
       const date = parse(message.created_at);
-      return (date ? '<time datetime="'+esc(message.created_at)+'">'+esc(clock(date))+'</time>' : '')
+      // Who sent a reply from the inbox (#981 part 3).
+      return (message.direction === 'out' && message.by ? '<span class="inbox-by">'+esc(message.by)+'</span>' : '')+(date ? '<time datetime="'+esc(message.created_at)+'">'+esc(clock(date))+'</time>' : '')
         +(tick ? '<span class="inbox-tick is-'+esc(message.status)+'" title="'+esc(message.status_label || tick[1])+'">'+icon(tick[0])+'<span class="sr-only">'+esc(message.status_label || tick[1])+'</span></span>' : '');
     }
     function messageHtml(message) {
@@ -199,13 +240,26 @@
         +'<span class="inbox-meta" data-message-meta>'+metaHtml(message)+'</span></div>'
         +(out && message.error && ['failed', 'rejected'].includes(message.status) ? '<p class="inbox-error">'+icon('triangle-exclamation')+esc(message.error)+'</p>' : '')+'</div>';
     }
+    // A note sits between the messages by its time (a message first at the same second); it is plain text, its
+    // mentions stressed.
+    function noteHtml(note) {
+      const date = parse(note.created_at), text = String(note.text || '');
+      const names = (note.mentions || []).map(person => '@'+person.name).sort((a, b) => b.length - a.length);
+      const parts = names.length ? text.split(new RegExp('('+names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')+')')) : [text];
+      return '<div class="inbox-note" data-note="'+note.id+'"><div class="inbox-note-card"><p class="inbox-note-head">'+icon('note-sticky')+'<span>Note interne</span> '
+        +'<span class="inbox-by">'+esc(note.by || '')+'</span>'+(date ? ' <time datetime="'+esc(note.created_at)+'">'+esc(clock(date))+'</time>' : '')+'</p>'
+        +'<p class="inbox-text" dir="auto">'+parts.map((part, index) => (index % 2 ? '<span class="inbox-mention">'+esc(part)+'</span>' : esc(part)).replace(/\n/g, '<br>')).join('')+'</p></div></div>';
+    }
+    const order = (a, b) => a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : (a.kind === 'note') - (b.kind === 'note') || a.id - b.id;
+    const timeline = (messages, notes = []) => [...messages, ...(notes || [])].sort(order);
+    const lastItem = () => { const items = timeline(thread?.messages || [], thread?.notes); return items[items.length - 1] || null; };
     function messagesHtml(list, previous = null) {
       let html = '', day = previous ? parse(previous.created_at) : null;
       list.forEach(message => {
         const date = parse(message.created_at);
         if (date && (!day || !sameDay(date, day))) html += '<p class="inbox-day"><span>'+esc(dayLabel(date, now))+'</span></p>';
         day = date || day;
-        html += messageHtml(message);
+        html += message.kind === 'note' ? noteHtml(message) : messageHtml(message);
       });
       return html;
     }
@@ -230,14 +284,32 @@
 
     // The composer: a text or a file inside the window, a template at any time.
     const coarse = () => window.matchMedia?.('(pointer:coarse)').matches;
+    // « Répondre » writes to the person, « Note » to the team only: each mode has its own draft.
     function composerHtml() {
+      const note = modes.get(current) === 'note';
+      return '<div class="crm-segments inbox-modes" role="group" aria-label="Type de message" data-segment-controlled><span class="crm-segment-indicator" aria-hidden="true"></span>'
+        +[['reply', 'Répondre', 'reply'], ['note', 'Note interne', 'note-sticky']].map(([key, label, glyph]) => {
+          const on = (key === 'note') === note;
+          return '<button type="button" data-segment-value="'+key+'" data-inbox-mode="'+key+'" aria-pressed="'+on+'" tabindex="'+(on ? 0 : -1)+'">'+icon(glyph)+'<span>'+label+'</span></button>';
+        }).join('')+'</div>'+(note ? noteFormHtml() : replyHtml());
+    }
+    function noteFormHtml() {
+      return '<form class="inbox-compose is-note" data-inbox-note-form novalidate><ul class="inbox-mentions" id="'+listId+'" data-inbox-mentions role="listbox" aria-label="Collègues à mentionner" hidden></ul>'
+        +'<p class="inbox-note-info">'+icon('lock')+'<span>Visible par l’équipe seulement : le client ne la reçoit pas.</span></p>'
+        +'<div class="inbox-compose-row"><button type="button" class="icon-button" data-inbox-mention aria-label="Mentionner un collègue" title="Mentionner un collègue">'+icon('at')+'</button>'
+        +'<label class="inbox-compose-text"><span class="sr-only">Note interne</span><textarea data-inbox-note-text rows="1" maxlength="'+NOTE_MAX+'" placeholder="Note… « @ » prévient un collègue" dir="auto"'
+        +' aria-autocomplete="list" aria-controls="'+listId+'" aria-expanded="false" enterkeyhint="'+(coarse() ? 'enter' : 'send')+'"></textarea></label>'
+        +'<button type="submit" class="button primary inbox-send" aria-label="Ajouter la note" title="Ajouter la note">'+icon('check')+'</button></div>'
+        +'<p class="inbox-compose-hint" data-inbox-hint aria-live="polite"></p></form>';
+    }
+    function replyHtml() {
       const conversation = thread.conversation, composer = thread.composer || {}, files = Object.values(composer.files || {});
       const note = composer.live === false ? '<p class="inbox-simulated">'+icon('flask')+'<span>'+esc(composer.simulated_note || 'Mode simulé : les réponses restent « Non envoyé ».')+'</span></p>' : '';
       if (composer.blocked) return '<p class="inbox-simulated">'+icon('link-slash')+'<span>'+esc(composer.blocked)+'</span></p>';
       if (!writable(conversation)) {
         return note+(templated(conversation) ? '<div class="inbox-compose is-closed"><button type="button" class="button primary" data-inbox-templates>'+icon('file-lines', 'regular')+'<span>Envoyer un modèle</span></button></div>' : '');
       }
-      return note+'<form class="inbox-compose" data-inbox-compose novalidate><div class="inbox-attachment" data-inbox-attachment hidden></div>'
+      return note+'<form class="inbox-compose" data-inbox-compose novalidate><div class="inbox-held" data-inbox-held role="alert" hidden></div><div class="inbox-attachment" data-inbox-attachment hidden></div>'
         +'<div class="inbox-compose-row"><button type="button" class="icon-button" data-inbox-attach aria-label="Joindre un fichier" title="Joindre un fichier">'+icon('paperclip')+'</button>'
         +'<input type="file" data-inbox-file hidden accept="'+esc(files.flatMap(file => file.types).join(','))+'">'
         +'<label class="inbox-compose-text"><span class="sr-only">Message</span><textarea data-inbox-text rows="1" maxlength="'+(composer.text_max || 4096)+'" placeholder="Message…" dir="auto" enterkeyhint="'+(coarse() ? 'enter' : 'send')+'"></textarea></label>'
@@ -248,10 +320,48 @@
     function renderComposer() {
       const host = pane.querySelector('[data-inbox-composer]');
       if (!host || !thread) return;
+      unmountModes?.();
+      picker = null;
       host.innerHTML = composerHtml();
+      unmountModes = window.CrmNextUiSegments?.mount?.(host) || null;
       const text = host.querySelector('[data-inbox-text]');
       if (text) { text.value = drafts.get(current) || ''; grow(text); }
+      const note = host.querySelector('[data-inbox-note-text]');
+      if (note) { note.value = noteDrafts.get(current) || ''; grow(note); }
       renderAttachment();
+      renderHeld();
+    }
+    // A reply held because a colleague replied meanwhile: theirs shows above, this one can still go.
+    function renderHeld() {
+      const node = pane.querySelector('[data-inbox-held]');
+      if (!node) return;
+      const shown = held?.id === current ? held : null;
+      node.hidden = !shown;
+      node.innerHTML = shown ? icon('user-pen')+'<p>'+esc(shown.message)+'</p><button type="button" class="button" data-inbox-force>Envoyer quand même</button>' : '';
+    }
+    // The last message the page shows: the server holds a reply if a colleague's came after it.
+    const seen = () => String((thread?.messages || []).reduce((last, message) => Math.max(last, Number(message.id) || 0), 0));
+    function renderReplying() {
+      const node = pane.querySelector('[data-inbox-replying]'), names = replying.id === current ? replying.names : [];
+      if (!node) return;
+      node.hidden = !names.length;
+      node.innerHTML = names.length ? icon('pen')+'<span>'+esc(names.length === 1 ? names[0]+' est en train de répondre…'
+        : names.length === 2 ? names[0]+' et '+names[1]+' sont en train de répondre…' : names.length+' collègues sont en train de répondre…')+'</span>' : '';
+    }
+    async function pingReplying() {
+      if (replyingBusy || destroyed || document.visibilityState !== 'visible') return;
+      replyingBusy = true;
+      try {
+        // Leaving a conversation while writing takes the mark off at once rather than at its expiry.
+        if (marked && marked !== current) { const left = marked; marked = 0; await request('replying', signal, {id:String(left), typing:'0'}).catch(() => {}); }
+        if (!current || !thread?.conversation) return;
+        const id = current, text = pane.querySelector('[data-inbox-text]'), typing = Boolean(text?.value.trim()) && Date.now() - typedAt < TYPING;
+        // A page that only reads writes nothing: '1' renews this person's mark, '0' takes the mark it set off.
+        const data = await request('replying', signal, {id:String(id), ...(typing ? {typing:'1'} : marked === id ? {typing:'0'} : {})});
+        marked = typing ? id : 0;
+        if (id === current) { replying = {id, names:Array.isArray(data.replying) ? data.replying : []}; renderReplying(); }
+      } catch (failure) { /* The signal only informs: the reply guard protects the send. */ }
+      finally { replyingBusy = false; }
     }
     function grow(text) { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight + 2, 160)+'px'; }
     function hint(message = '', error = false) {
@@ -289,6 +399,7 @@
       if (limit && file.size > limit) { notice('Fichier trop lourd : '+composer.files[kind].megabytes+' Mo au plus pour '+channel+'.'); return; }
       if (composer.upload_max && file.size > composer.upload_max) { notice('Fichier trop lourd pour le serveur : '+size(composer.upload_max)+' au plus.'); return; }
       attachment = file;
+      begin();
       renderAttachment();
       pane.querySelector('[data-inbox-text]')?.focus();
     }
@@ -296,11 +407,18 @@
     function append(message) {
       const list = pane.querySelector('[data-inbox-list]'), box = pane.querySelector('[data-inbox-messages]');
       if (!message || !list || !thread || thread.messages.some(known => known.id === message.id)) return;
-      list.insertAdjacentHTML('beforeend', messagesHtml([message], thread.messages[thread.messages.length - 1]));
+      list.insertAdjacentHTML('beforeend', messagesHtml([message], lastItem()));
       thread.messages.push(message);
       box.scrollTop = box.scrollHeight;
     }
-    async function send(form) {
+    function appendNote(note) {
+      const list = pane.querySelector('[data-inbox-list]'), box = pane.querySelector('[data-inbox-messages]');
+      if (!note || !list || !thread || (thread.notes || []).some(known => known.id === note.id)) return;
+      list.insertAdjacentHTML('beforeend', messagesHtml([note], lastItem()));
+      thread.notes = [...(thread.notes || []), note];
+      box.scrollTop = box.scrollHeight;
+    }
+    async function send(form, force = false) {
       const text = form.querySelector('[data-inbox-text]'), id = current;
       if (sending || !text) return;
       if (!text.value.trim() && !attachment) { hint('Écrivez un message ou joignez un fichier.', true); text.focus(); return; }
@@ -311,18 +429,21 @@
       form.querySelectorAll('button').forEach(button => { button.disabled = true; });
       if (attachment) hint('Envoi du fichier…');
       try {
-        const data = await request('reply', signal, {id:String(id), text:text.value, ...(attachment ? {file:attachment} : {})});
+        const data = await request('reply', signal, {id:String(id), text:text.value, seen:basis.get(id) ?? seen(), ...(force ? {force:'1'} : {}), ...(attachment ? {file:attachment} : {})});
         if (destroyed) return;
         drafts.delete(id);
+        basis.delete(id);
+        if (held?.id === id) { held = null; renderHeld(); }
         // Instagram and Messenger send a file and its text as two messages.
         if (id === current) { text.value = ''; attachment = null; renderAttachment(); grow(text); (data.messages?.length ? data.messages : [data.message]).forEach(append); }
         notice(data.notice);
         void loadList({quiet:true});
       } catch (error) {
         if (error.name === 'AbortError') return;
-        notice(error.message);
-        if (id === current) hint(error.message, true);
-        // The window may have closed meanwhile: the composer follows.
+        // The colleague's reply is now seen: a later send is held only by another one.
+        if (error.conflict) { held = {id, message:error.message}; basis.set(id, String(error.conflict.message_id || seen())); renderHeld(); }
+        else { notice(error.message); if (id === current) hint(error.message, true); }
+        // The window may have closed meanwhile, or a colleague's reply came: the thread and the composer follow.
         void loadThread(id, {quiet:true});
       } finally {
         sending = false;
@@ -333,6 +454,99 @@
           if (id === current) text.focus();
         }
       }
+    }
+
+    async function sendNote(form) {
+      const text = form.querySelector('[data-inbox-note-text]'), id = current;
+      if (noting || !text) return;
+      if (!text.value.trim()) { hint('Écrivez la note.', true); text.focus(); return; }
+      noting = true;
+      closePicker();
+      form.setAttribute('aria-busy', 'true');
+      text.readOnly = true;
+      form.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      try {
+        // A colleague picked then taken out of the text is not told.
+        const mentions = [...(picked.get(id) || new Map())].filter(([, name]) => text.value.includes('@'+name)).map(([person]) => person);
+        const data = await request('note', signal, {id:String(id), text:text.value, mentions:mentions.join(',')});
+        if (destroyed) return;
+        noteDrafts.delete(id);
+        picked.delete(id);
+        if (id === current) { text.value = ''; grow(text); hint('Note ajoutée.'); appendNote(data.note); }
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+        if (id === current) hint(error.message, true); else notice(error.message);
+      } finally {
+        noting = false;
+        if (form.isConnected) {
+          form.removeAttribute('aria-busy');
+          text.readOnly = false;
+          form.querySelectorAll('button').forEach(button => { button.disabled = false; });
+          if (id === current) text.focus();
+        }
+      }
+    }
+    // Mentions: « @ » and the first letters suggest the colleagues who read the inbox, loaded once.
+    function loadPeople() {
+      if (people || peopleRequest) return peopleRequest || Promise.resolve();
+      peopleRequest = request('mentions', signal, {}).then(data => { people = Array.isArray(data.people) ? data.people : []; })
+        .catch(() => {}).finally(() => { peopleRequest = null; });
+      return peopleRequest;
+    }
+    const fold = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    function updatePicker(text) {
+      const match = text.selectionStart === text.selectionEnd ? /(?:^|\s)@([^\n@]{0,40})$/.exec(text.value.slice(0, text.selectionStart)) : null;
+      if (!match) { closePicker(); return; }
+      if (!people) { void loadPeople().then(() => { if (people && document.activeElement === text) updatePicker(text); }); return; }
+      const query = fold(match[1]), items = people.filter(person => fold(person.name).split(/\s+/).some((word, index, words) => words.slice(index).join(' ').startsWith(query))).slice(0, 6);
+      if (!items.length) { closePicker(); return; }
+      const keep = picker?.items[picker.active]?.id;
+      picker = {start:text.selectionStart - match[1].length - 1, items, active:Math.max(0, items.findIndex(person => person.id === keep))};
+      renderPicker(text);
+    }
+    function renderPicker(text) {
+      const list = pane.querySelector('[data-inbox-mentions]');
+      if (!list) return;
+      list.hidden = !picker;
+      list.innerHTML = picker ? picker.items.map((person, index) => '<li role="option" class="inbox-mention-option" id="'+listId+'-'+person.id+'" data-inbox-mention-pick="'+index+'" aria-selected="'+(index === picker.active)+'">'
+        +icon('user')+'<span>'+esc(person.name)+'</span></li>').join('') : '';
+      text.setAttribute('aria-expanded', String(Boolean(picker)));
+      if (picker) { text.setAttribute('aria-activedescendant', listId+'-'+picker.items[picker.active].id); list.querySelector('[aria-selected="true"]')?.scrollIntoView?.({block:'nearest'}); }
+      else text.removeAttribute('aria-activedescendant');
+    }
+    function closePicker() {
+      if (!picker) return;
+      picker = null;
+      const text = pane.querySelector('[data-inbox-note-text]');
+      if (text) renderPicker(text);
+    }
+    function pick(index) {
+      const text = pane.querySelector('[data-inbox-note-text]'), person = picker?.items[index];
+      if (!text || !person) return;
+      const insert = '@'+person.name+' ', end = text.selectionStart;
+      text.value = text.value.slice(0, picker.start)+insert+text.value.slice(end);
+      const caret = picker.start + insert.length;
+      if (!picked.has(current)) picked.set(current, new Map());
+      picked.get(current).set(person.id, person.name);
+      noteDrafts.set(current, text.value);
+      closePicker();
+      grow(text);
+      text.focus();
+      text.setSelectionRange(caret, caret);
+    }
+    function mention() {
+      const text = pane.querySelector('[data-inbox-note-text]');
+      if (!text) return;
+      const at = text.selectionStart, before = text.value.slice(0, at), insert = (before && !/\s$/.test(before) ? ' ' : '')+'@';
+      text.value = before+insert+text.value.slice(text.selectionEnd);
+      noteDrafts.set(current, text.value);
+      text.focus();
+      text.setSelectionRange(at + insert.length, at + insert.length);
+      grow(text);
+      void loadPeople().then(() => {
+        if (people && !people.length) hint('Aucun collègue à mentionner.');
+        else if (document.activeElement === text) updatePicker(text);
+      });
     }
 
     // Templates: a dialog listing the approved ones, their variables and a preview.
@@ -350,7 +564,8 @@
     }
     function openTemplates(trigger) {
       const id = current, controller = new AbortController(), abort = () => controller.abort();
-      let data = null, template = null, busy = false;
+      // The latest message shown when the dialog opened: a colleague's reply read in while filling it still holds it.
+      let data = null, template = null, busy = false, force = false, shown = id === current ? seen() : '0';
       const dialog = document.createElement('dialog');
       dialog.className = 'inbox-template-dialog';
       dialog.setAttribute('aria-labelledby', 'inbox-template-title');
@@ -415,7 +630,7 @@
         dialog.querySelectorAll('button,input,select').forEach(node => { node.disabled = true; });
         error('');
         try {
-          const fields = {id:String(id), template:template.id};
+          const fields = {id:String(id), template:template.id, seen:shown, ...(force ? {force:'1'} : {})};
           Object.entries(filled).forEach(([key, value]) => { fields['values['+key+']'] = value; });
           const result = await request('template', controller.signal, fields);
           busy = false;
@@ -430,6 +645,13 @@
           dialog.querySelectorAll('button,input,select').forEach(node => { node.disabled = false; });
           dialog.querySelector('[data-template-send]').disabled = Boolean(template.blocked);
           error(failure.message);
+          // A colleague replied meanwhile: their reply shows behind the dialog, and this template can still go.
+          if (failure.conflict) {
+            force = true;
+            shown = String(failure.conflict.message_id || shown);
+            dialog.querySelector('[data-template-send] span').textContent = 'Envoyer quand même';
+            if (id === current) void loadThread(id, {quiet:true});
+          }
         }
       }
       dialog.addEventListener('click', event => {
@@ -451,6 +673,120 @@
         (trigger?.isConnected ? trigger : id === current ? pane.querySelector('[data-inbox-templates]') : null)?.focus();
       }, {once:true});
       void load();
+    }
+    // The conversation's history in a dialog: who tied it, detached it or assigned it (#981, with the note), and when.
+    async function steps(dialog, id, abort) {
+      try {
+        const items = (await request('history', abort, {id:String(id)})).items || [];
+        if (!items.length || !dialog.open) return;
+        const when = value => { const date = parse(value); return date ? date.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric'})+' à '+clock(date) : ''; };
+        dialog.querySelector('[data-link-steps]').innerHTML = items.map(item => '<li><span>'
+          +esc(item.action === 'detach' ? 'Détachée'+(item.contact ? ' de '+item.contact : '')
+            : item.action === 'new_contact' ? 'Contact créé : '+item.contact+(item.lead ? ' · lead '+item.lead : '')
+            : item.action === 'new_lead' ? 'Lead '+item.lead+' créé pour '+item.contact
+            : item.action === 'assign' ? (item.assignee ? 'Attribuée à '+item.assignee : 'Attribution retirée')
+            : 'Associée à '+item.contact+(item.lead ? ' · lead '+item.lead : ', sans lead'))
+          +'</span>'+(item.note ? '<span class="inbox-history-note" dir="auto">'+esc(item.note)+'</span>' : '')
+          // An assignment by the rules (#981 part 2) has no author: it names its rule.
+          +'<small>'+esc([item.rule ? 'Automatique ('+item.rule+')' : item.by, when(item.at)].filter(Boolean).join(' · '))+'</small></li>').join('');
+        dialog.querySelector('[data-link-history]').hidden = false;
+      } catch (failure) { /* The history only informs: the dialog works without it. */ }
+    }
+    // « Attribuer » (#981): a commercial, or no one, with a note for them. The server checks the assignee the dialog
+    // showed: if someone changed it meanwhile, the dialog says so and shows the new one.
+    function openAssign(trigger) {
+      const id = current, controller = new AbortController(), abort = () => controller.abort();
+      if (!thread?.conversation) return;
+      let options = null, busy = false;
+      const dialog = document.createElement('dialog');
+      dialog.className = 'inbox-template-dialog inbox-assign-dialog';
+      dialog.setAttribute('aria-labelledby', 'inbox-assign-title');
+      dialog.innerHTML = '<header class="dialog-header"><h2 id="inbox-assign-title">Attribuer la conversation</h2><button type="button" class="icon-button" data-assign-close aria-label="Fermer">'+icon('xmark')+'</button></header>'
+        +'<form class="inbox-link-form" data-assign-form novalidate>'
+        +'<label class="field"><span>Attribuer à</span><select data-assign-person disabled><option value="">Chargement…</option></select></label>'
+        +'<label class="field"><span>Note (facultatif)</span><textarea data-assign-note rows="3" maxlength="500" dir="auto"></textarea></label>'
+        +'<details class="inbox-link-history" data-link-history hidden><summary>Historique</summary><ol data-link-steps></ol></details>'
+        +'<p class="inbox-template-error" role="alert" data-assign-error hidden></p>'
+        +'<div class="modal-actions"><button type="button" class="button" data-assign-close>Annuler</button>'
+        +'<button type="submit" class="button primary" data-assign-save disabled>'+icon('check')+'<span>Attribuer</span></button></div></form>';
+      document.body.append(dialog);
+      dialog.showModal();
+      signal.addEventListener('abort', abort, {once:true});
+      const select = dialog.querySelector('[data-assign-person]'), note = dialog.querySelector('[data-assign-note]');
+      const error = message => { const node = dialog.querySelector('[data-assign-error]'); node.textContent = message; node.hidden = !message; };
+      const assigned = () => options?.assignee?.id || 0;
+      const save = () => {
+        const button = dialog.querySelector('[data-assign-save]'), chosen = Number(select.value || -1);
+        button.disabled = busy || !options || chosen < 0 || chosen === assigned();
+        button.querySelector('span').textContent = chosen === 0 && assigned() ? 'Retirer l’attribution' : 'Attribuer';
+      };
+      // The people, the current assignee first chosen; when no one has it, this person if they can take it.
+      function render(keep = '') {
+        const people = options.people || [], mine = people.some(person => person.id === options.me);
+        const known = options.assignee && !people.some(person => person.id === options.assignee.id) ? [options.assignee] : [];
+        const chosen = keep !== '' ? keep : String(assigned() || (mine ? options.me : ''));
+        select.innerHTML = (chosen === '' ? '<option value="" selected disabled>Choisir…</option>' : '')
+          +'<option value="0"'+(chosen === '0' ? ' selected' : '')+'>Personne</option>'
+          +[...people, ...known].map(person => '<option value="'+person.id+'"'+(String(person.id) === chosen ? ' selected' : '')+(known.includes(person) ? ' disabled' : '')+'>'
+            +esc(person.name)+(person.id === options.me ? ' (moi)' : '')+(known.includes(person) ? ' (inactif)' : '')+'</option>').join('');
+        select.disabled = busy;
+        window.PrototypeControls?.enhance?.(dialog.querySelector('[data-assign-form]'));
+        save();
+      }
+      async function load(keep = '') {
+        try {
+          options = await request('assignees', controller.signal, {id:String(id)});
+          if (!dialog.open) return;
+          render(keep);
+          if (!options.people?.length) error('Aucun commercial actif n’a accès à la boîte de réception.');
+        } catch (failure) {
+          if (failure.name !== 'AbortError') error(failure.message);
+        }
+      }
+      async function submit() {
+        if (busy || !options) return;
+        const chosen = Number(select.value || -1);
+        if (chosen < 0 || chosen === assigned()) return;
+        busy = true;
+        dialog.setAttribute('aria-busy', 'true');
+        dialog.querySelectorAll('button,select,textarea').forEach(node => { node.disabled = true; });
+        error('');
+        try {
+          const data = await request('assign', controller.signal, {id:String(id), user_id:String(chosen), expected:String(assigned()), note:note.value.trim()});
+          busy = false;
+          dialog.close();
+          if (id === current && thread) { thread.conversation = data.conversation; renderHead(); }
+          const person = data.conversation.assignee;
+          notice(!person ? 'Attribution retirée.' : person.id === options.me ? 'La conversation vous est attribuée.' : 'Conversation attribuée à '+person.name+'.');
+          void loadList({quiet:true});
+        } catch (failure) {
+          if (failure.name === 'AbortError') return;
+          busy = false;
+          dialog.removeAttribute('aria-busy');
+          dialog.querySelectorAll('button,select,textarea').forEach(node => { node.disabled = false; });
+          save();
+          error(failure.message);
+          // Someone else changed it: the dialog shows who has it now, the choice and the note stay.
+          await load(String(chosen));
+          if (id === current) void loadThread(id, {quiet:true});
+        }
+      }
+      dialog.addEventListener('change', event => { if (event.target === select) { error(''); save(); } });
+      dialog.addEventListener('submit', event => { event.preventDefault(); void submit(); });
+      dialog.addEventListener('click', event => {
+        if (event.target === dialog || event.target.closest('[data-assign-close]')) { if (!busy) dialog.close(); }
+      });
+      dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+      dialog.addEventListener('close', () => {
+        controller.abort();
+        signal.removeEventListener('abort', abort);
+        window.PrototypeControls?.release?.(dialog);
+        dialog.remove();
+        (trigger?.isConnected ? trigger : id === current ? pane.querySelector('[data-inbox-assign]') : null)?.focus();
+      }, {once:true});
+      void load();
+      void steps(dialog, id, controller.signal);
+      select.focus();
     }
     // « Associer »: a contact found by name, e-mail or phone, then one of its leads or none. « Détacher » takes them off
     // until the team ties the conversation again (#980); the history says who did what, and when.
@@ -594,20 +930,7 @@
         } finally { if (ask === leadsLoading) leadsBox.removeAttribute('aria-busy'); }
       }
       // Who tied the conversation to what, or detached it, and when: shown only when there is something to show.
-      async function loadHistory() {
-        try {
-          const items = (await request('history', controller.signal, {id:String(id)})).items || [];
-          if (!items.length || !dialog.open) return;
-          const when = value => { const date = parse(value); return date ? date.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric'})+' à '+clock(date) : ''; };
-          dialog.querySelector('[data-link-steps]').innerHTML = items.map(item => '<li><span>'
-            +esc(item.action === 'detach' ? 'Détachée'+(item.contact ? ' de '+item.contact : '')
-              : item.action === 'new_contact' ? 'Contact créé : '+item.contact+(item.lead ? ' · lead '+item.lead : '')
-              : item.action === 'new_lead' ? 'Lead '+item.lead+' créé pour '+item.contact
-              : 'Associée à '+item.contact+(item.lead ? ' · lead '+item.lead : ', sans lead'))
-            +'</span><small>'+esc([item.by, when(item.at)].filter(Boolean).join(' · '))+'</small></li>').join('');
-          dialog.querySelector('[data-link-history]').hidden = false;
-        } catch (failure) { /* The history only informs: the dialog works without it. */ }
-      }
+      const loadHistory = () => steps(dialog, id, controller.signal);
       // « Enregistrer » or « Détacher »: the conversation as the server now has it, or the reason it refused.
       async function change(operation, fields, done) {
         if (busy) return;
@@ -691,14 +1014,16 @@
       input.focus();
       input.select();
     }
-    // The head again, after « Associer » or when someone else changed the contact or the lead; the status keeps its place.
+    // The head again, after « Associer » or « Attribuer », or when someone else changed the contact, the lead or the
+    // assignee; its buttons keep the focus, and the head waits while the status or a link has it.
+    const REFOCUS = ['[data-inbox-associate]', '[data-inbox-assign]', '[data-inbox-back]'];
     function renderHead() {
       const head = pane.querySelector('.inbox-head');
       if (!head || !thread) return;
-      const refocus = document.activeElement?.matches?.('[data-inbox-associate]');
+      const refocus = REFOCUS.find(selector => document.activeElement?.matches?.(selector));
       head.outerHTML = headHtml(thread.conversation);
       window.PrototypeControls?.enhance?.(pane.querySelector('.inbox-head'));
-      if (refocus) pane.querySelector('[data-inbox-associate]')?.focus();
+      if (refocus) pane.querySelector(refocus)?.focus();
     }
     function headHtml(conversation) {
       // The name is the title: the contact link says where it goes, the lead link gets the room for its label.
@@ -713,8 +1038,16 @@
         +'<div class="inbox-who"><h2 dir="auto" tabindex="-1" data-inbox-title>'+esc(conversation.name)+'</h2><span class="inbox-phone" dir="auto">'
         +esc(templated(conversation) ? conversation.phone : [conversation.channel_label, handle(conversation)].filter((part, index, all) => part && all.indexOf(part) === index).join(' · '))
         +(showLine(conversation.line) ? '<span class="inbox-line-to"> · écrit à '+esc(conversation.line.label)+'</span>' : '')+'</span><span class="inbox-links">'+links+'</span></div>'
+        +'<div class="inbox-head-actions">'+assignHtml(conversation.assignee)
         +'<label class="field inbox-status"><span class="sr-only">Statut de la conversation</span><select data-inbox-status>'
-        +Object.entries(STATUSES).map(([key, label]) => '<option value="'+key+'"'+(key === conversation.status ? ' selected' : '')+'>'+label+'</option>').join('')+'</select></label></header>';
+        +Object.entries(STATUSES).map(([key, label]) => '<option value="'+key+'"'+(key === conversation.status ? ' selected' : '')+'>'+label+'</option>').join('')+'</select></label></div></header>';
+    }
+    // Who the conversation is assigned to; the button opens « Attribuer » (#981).
+    function assignHtml(person) {
+      const label = person ? (person.id === me ? 'Moi' : person.name) : 'Attribuer';
+      return '<button type="button" class="button inbox-assign'+(person ? '' : ' is-free')+'" data-inbox-assign aria-haspopup="dialog" title="'+esc(person ? 'Attribuée à '+person.name : 'Non attribuée')+'"'
+        +' aria-label="'+esc(person ? 'Attribuée à '+(person.id === me ? 'vous' : person.name)+'. Changer l’attribution' : 'Non attribuée. Attribuer la conversation')+'">'
+        +icon(person ? 'user-check' : 'user-plus')+'<span>'+esc(label)+'</span></button>';
     }
     function renderThread() {
       if (!current) {
@@ -731,10 +1064,11 @@
       pane.innerHTML = headHtml(conversation)
         +'<div class="inbox-messages" data-inbox-messages role="log" aria-live="polite" aria-relevant="additions" aria-label="Messages">'
         +(thread.before ? '<button type="button" class="button inbox-older" data-inbox-older>'+icon('arrow-up')+'<span>Messages précédents</span></button>' : '')
-        +'<div data-inbox-list>'+messagesHtml(thread.messages)+'</div></div>'
-        +'<footer class="inbox-foot">'+windowHtml(conversation)+'<div class="inbox-composer" data-inbox-composer></div></footer>';
+        +'<div data-inbox-list>'+messagesHtml(timeline(thread.messages, thread.notes))+'</div></div>'
+        +'<footer class="inbox-foot">'+windowHtml(conversation)+'<p class="inbox-replying" data-inbox-replying role="status" hidden></p><div class="inbox-composer" data-inbox-composer></div></footer>';
       window.PrototypeControls?.enhance?.(pane.querySelector('.inbox-head'));
       renderComposer();
+      renderReplying();
       const box = pane.querySelector('[data-inbox-messages]');
       box.scrollTop = box.scrollHeight;
       // Pictures take their height when they load: the newest message stays in view unless the reader scrolled up.
@@ -748,8 +1082,9 @@
       if (!list || !thread) { thread = data; renderThread(); return; }
       const known = new Map(thread.messages.map(message => [message.id, message]));
       const fresh = data.messages.filter(message => !known.has(message.id));
-      const last = thread.messages[thread.messages.length - 1];
-      if (fresh.some(message => last && (message.created_at < last.created_at))) { thread = {...data, before:thread.before}; renderThread(); return; }
+      const noted = new Set((thread.notes || []).map(note => note.id)), notes = (data.notes || []).filter(note => !noted.has(note.id));
+      const last = lastItem(), added = timeline(fresh, notes);
+      if (added.some(item => last && (item.created_at < last.created_at))) { thread = {...data, before:thread.before}; renderThread(); return; }
       const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
       data.messages.forEach(message => {
         const before = known.get(message.id);
@@ -760,23 +1095,26 @@
           Object.assign(before, message);
         }
       });
-      if (fresh.length) {
-        list.insertAdjacentHTML('beforeend', messagesHtml(fresh, last));
+      if (added.length) {
+        list.insertAdjacentHTML('beforeend', messagesHtml(added, last));
         thread.messages.push(...fresh);
+        thread.notes = [...(thread.notes || []), ...notes];
         if (atEnd) box.scrollTop = box.scrollHeight;
       }
       const conversation = data.conversation;
       const statusChanged = conversation.status !== thread.conversation.status;
       const linksChanged = conversation.contact?.id !== thread.conversation.contact?.id || conversation.lead?.id !== thread.conversation.lead?.id || conversation.name !== thread.conversation.name
-        || Boolean(conversation.detached) !== Boolean(thread.conversation.detached);
+        || Boolean(conversation.detached) !== Boolean(thread.conversation.detached) || (conversation.assignee?.id || 0) !== (thread.conversation.assignee?.id || 0);
       const composerChanged = conversation.window?.open !== thread.conversation.window?.open || conversation.window?.human_agent !== thread.conversation.window?.human_agent
         || data.composer?.live !== thread.composer?.live || (data.composer?.blocked || '') !== (thread.composer?.blocked || '');
       thread.conversation = conversation;
       thread.composer = data.composer || thread.composer;
       pane.querySelector('[data-inbox-window]').outerHTML = windowHtml(conversation);
       // The window opened or closed: text or template. A draft and a file being sent stay.
-      if (composerChanged && !sending) renderComposer();
-      if (linksChanged && !pane.querySelector('.inbox-head')?.contains(document.activeElement)) renderHead();
+      // A note being written does not depend on the window: its form stays, focus and caret with it.
+      if (composerChanged && !sending && modes.get(current) !== 'note') renderComposer();
+      const focused = document.activeElement, head = pane.querySelector('.inbox-head');
+      if (linksChanged && (!head?.contains(focused) || REFOCUS.some(selector => focused.matches(selector)))) renderHead();
       else if (statusChanged) { const select = pane.querySelector('[data-inbox-status]'); if (select && document.activeElement !== select) select.value = conversation.status; }
     }
     async function loadThread(id, {quiet = false, older = false} = {}) {
@@ -792,8 +1130,8 @@
         now = data.now || now;
         if (older && thread) {
           const box = pane.querySelector('[data-inbox-messages]'), height = box.scrollHeight;
-          thread.messages = [...data.messages, ...thread.messages]; thread.before = data.before || '';
-          pane.querySelector('[data-inbox-list]').innerHTML = messagesHtml(thread.messages);
+          thread.messages = [...data.messages, ...thread.messages]; thread.notes = [...(data.notes || []), ...(thread.notes || [])]; thread.before = data.before || '';
+          pane.querySelector('[data-inbox-list]').innerHTML = messagesHtml(timeline(thread.messages, thread.notes));
           const button = pane.querySelector('[data-inbox-older]');
           if (!thread.before) button?.remove(); else if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
           box.scrollTop = box.scrollHeight - height;
@@ -868,13 +1206,27 @@
         const lastId = conversations.find(row => row.id === current)?.last_message_id;
         await loadList({quiet:true});
         const row = conversations.find(item => item.id === current);
-        if (current && thread && !threadLoading && !olderLoading && (!row || row.last_message_id !== lastId || row.unread > 0)) await loadThread(current, {quiet:true});
+        // A colleague's reassignment shows too (#981).
+        const reassigned = row && (row.assignee?.id || 0) !== (thread?.conversation.assignee?.id || 0);
+        if (current && thread && !threadLoading && !olderLoading && (!row || row.last_message_id !== lastId || row.unread > 0 || reassigned)) await loadThread(current, {quiet:true});
       } finally { polling = false; }
     }
 
     host.addEventListener('click', event => {
-      const target = event.target.closest('button,a');
+      if (event.target.matches?.('[data-inbox-note-text]')) { updatePicker(event.target); return; }
+      const target = event.target.closest('button,a,[data-inbox-mention-pick]');
       if (!target || !host.contains(target)) return;
+      if (target.matches('[data-inbox-mention-pick]')) { pick(Number(target.dataset.inboxMentionPick)); return; }
+      if (target.matches('[data-inbox-mode]')) {
+        const note = target.dataset.inboxMode === 'note';
+        // While a reply or a note leaves, the composer stays: rebuilt, it would refill the text being sent.
+        if (sending || noting || note === (modes.get(current) === 'note')) return;
+        if (note) { modes.set(current, 'note'); void loadPeople(); } else modes.delete(current);
+        renderComposer();
+        (pane.querySelector(note ? '[data-inbox-note-text]' : '[data-inbox-text]') || pane.querySelector('[data-inbox-mode="'+target.dataset.inboxMode+'"]'))?.focus();
+        return;
+      }
+      if (target.matches('[data-inbox-mention]')) { mention(); return; }
       if (target.matches('[data-inbox-filter]')) { if (target.dataset.inboxFilter === filter) return; filter = target.dataset.inboxFilter; next = ''; renderCounts(); void loadList(); return; }
       if (target.matches('[data-inbox-open]')) { const id = Number(target.dataset.inboxOpen); if (id !== current || !thread) void open(id, {focus:true}); return; }
       if (target.matches('[data-inbox-more]')) { void loadList({more:true}); return; }
@@ -884,22 +1236,60 @@
       if (target.matches('[data-inbox-back]')) { back(); return; }
       if (target.matches('[data-inbox-attach]')) { pane.querySelector('[data-inbox-file]')?.click(); return; }
       if (target.matches('[data-inbox-detach]')) { attachment = null; renderAttachment(); pane.querySelector('[data-inbox-text]')?.focus(); return; }
+      if (target.matches('[data-inbox-force]')) { const form = target.closest('[data-inbox-compose]'); if (form) void send(form, true); return; }
       if (target.matches('[data-inbox-templates]')) { openTemplates(target); return; }
       if (target.matches('[data-inbox-associate]')) { openAssociate(target); return; }
+      if (target.matches('[data-inbox-assign]')) { openAssign(target); return; }
       if (target.matches('[data-inbox-retry]')) void retry(target);
     }, {signal});
-    host.addEventListener('submit', event => { if (event.target.matches('[data-inbox-compose]')) { event.preventDefault(); void send(event.target); } }, {signal});
+    host.addEventListener('submit', event => {
+      if (event.target.matches('[data-inbox-compose]')) { event.preventDefault(); void send(event.target); }
+      if (event.target.matches('[data-inbox-note-form]')) { event.preventDefault(); void sendNote(event.target); }
+    }, {signal});
+    // Picking a colleague keeps the focus in the note.
+    host.addEventListener('mousedown', event => { if (event.target.closest?.('[data-inbox-mention-pick]')) event.preventDefault(); }, {signal});
+    host.addEventListener('keyup', event => { if (event.target.matches('[data-inbox-note-text]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) updatePicker(event.target); }, {signal});
     host.addEventListener('input', event => {
-      if (event.target.matches('[data-inbox-text]')) { drafts.set(current, event.target.value); grow(event.target); count(event.target); return; }
+      if (event.target.matches('[data-inbox-note-text]')) { noteDrafts.set(current, event.target.value); grow(event.target); hint(''); updatePicker(event.target); return; }
+      if (event.target.matches('[data-inbox-text]')) {
+        drafts.set(current, event.target.value); grow(event.target); count(event.target);
+        if (event.target.value.trim() || attachment) begin();
+        else { basis.delete(current); if (held?.id === current) { held = null; renderHeld(); } }
+        // Colleagues see « … est en train de répondre » within a few seconds of the first keystrokes.
+        typedAt = Date.now();
+        if (marked !== current && !soon) soon = setTimeout(() => { soon = 0; void pingReplying(); }, 400);
+        return;
+      }
       if (!event.target.matches('[data-inbox-search]')) return;
       clearTimeout(timer);
       timer = setTimeout(() => { search = event.target.value.trim(); next = ''; void loadList(); }, SEARCH_DELAY);
     }, {signal});
     host.addEventListener('change', event => {
       if (event.target.matches('[data-inbox-status]')) void setStatus(event.target);
+      if (event.target.matches('[data-inbox-scope]')) {
+        scope = event.target.value;
+        try { localStorage.setItem(SCOPE_KEY, scope); } catch (error) { /* The choice lasts the visit. */ }
+        next = '';
+        void loadList();
+      }
       if (event.target.matches('[data-inbox-file]')) { attach(event.target.files?.[0]); event.target.value = ''; }
     }, {signal});
     host.addEventListener('keydown', event => {
+      // In a note, the suggestions take the arrows, Entrée and Tab; Échap closes them.
+      if (event.target.matches('[data-inbox-note-text]')) {
+        if (picker && !event.isComposing) {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            picker.active = (picker.active + (event.key === 'ArrowDown' ? 1 : -1) + picker.items.length) % picker.items.length;
+            renderPicker(event.target);
+            return;
+          }
+          if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); pick(picker.active); return; }
+          if (event.key === 'Escape') { event.preventDefault(); closePicker(); return; }
+        }
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !coarse()) { event.preventDefault(); event.target.form?.requestSubmit(); }
+        return;
+      }
       // On a computer Entrée sends and Maj+Entrée goes to the line; a phone's key goes to the line.
       if (event.key === 'Enter' && event.target.matches('[data-inbox-text]') && !event.shiftKey && !event.isComposing && !coarse()) {
         event.preventDefault();
@@ -917,6 +1307,7 @@
     }, {signal});
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void refresh(); }, {signal});
     poll = setInterval(() => void refresh(), POLL);
+    replyingTimer = setInterval(() => void pingReplying(), REPLYING);
 
     renderThread();
     const ready = (async () => {
@@ -927,7 +1318,7 @@
       ready,
       open:id => open(id),
       refresh,
-      destroy() { destroyed = true; clearInterval(poll); clearTimeout(timer); events.abort(); host.innerHTML = ''; },
+      destroy() { destroyed = true; unmountModes?.(); clearInterval(poll); clearInterval(replyingTimer); clearTimeout(timer); clearTimeout(soon); events.abort(); host.innerHTML = ''; },
     };
   }
 

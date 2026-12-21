@@ -3,11 +3,14 @@ namespace TriplanCRM\CrmNextApp;
 
 use CrmNext\Core\Hooks;
 use CrmNext\Modules\Menus\CrmMenus;
+use TriplanCRM\Marketing\Inbox\InboxAssignments;
+use TriplanCRM\Marketing\Inbox\InboxNotes;
 use TriplanCRM\Support\Admin\CrmMenu;
 
 /**
  * Marketing section (#959): its rights in the role action catalogue, its page titles and its group in menus
- * that do not show it yet. The pages and their permissions (marketing.<page>) come from CrmMenu.
+ * that do not show it yet. The pages and their permissions (marketing.<page>) come from CrmMenu. The bell opens an inbox
+ * conversation assigned to someone (#981).
  */
 final class Marketing
 {
@@ -22,6 +25,10 @@ final class Marketing
         ]]]);
         Hooks::add('renderer.titles', self::TITLES);
         Hooks::add('menus.extend', [self::class, 'extend']);
+        // The bell notice of a conversation assigned to someone, or of a note mentioning them (#981), opens it, checked
+        // again as the reader.
+        Hooks::add('tasks.notice_links', InboxAssignments::links());
+        Hooks::add('tasks.notice_links', InboxNotes::links());
     }
 
     /** The section's pages, in menu order. */

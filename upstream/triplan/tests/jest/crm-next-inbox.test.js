@@ -16,11 +16,13 @@ const TEMPLATES={hidden:1,live:true,note:'1 modèle avec image, vidéo, document
       {key:'body:reference',slot:'body',name:'reference',index:null,label:'La variable {{reference}} du message',value:'',example:'TR-1',max:1024}]},
   {id:'t2',name:'promo_hiver',language:'fr',label:'promo_hiver',category:'MARKETING',category_label:'Marketing',header:'',body:'Bonjour {{1}}, -20 % cet hiver.',footer:'',buttons:[],
     blocked:'Les envois marketing sont désactivés dans les réglages.',variables:[{key:'body:1',slot:'body',name:'1',index:null,label:'La variable {{1}} du message',value:'Salma',example:'',max:1024}]}]};
-let host,request,notice,list,threads,counts,composer;
+let host,request,notice,list,threads,counts,composer,notes;
+const PEOPLE=[{id:10,name:'Nadia Admin'},{id:32,name:'Salma Idrissi'},{id:33,name:'Samir Élaoui'}];
 
 beforeEach(()=>{
   jest.useRealTimers();
   document.body.innerHTML='<div id="page"></div>';host=document.querySelector('#page');
+  localStorage.clear();
   history.replaceState(null,'','/CRM/inbox');
   window.TriplanNextConfig={baseUrl:'/CRM/'};
   counts={open:2,pending:1,resolved:0,unread:1,all:3};
@@ -40,18 +42,23 @@ beforeEach(()=>{
   };
   notice=jest.fn();
   composer={...COMPOSER};
+  notes={};
   HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   HTMLDialogElement.prototype.close=function(){if(!this.open)return;this.open=false;this.dispatchEvent(new Event('close'));};
   request=jest.fn(async(operation,signal,fields)=>{
     if(operation==='list'){
-      const rows=list.filter(row=>(fields.filter==='all'||row.status===fields.filter)&&(!fields.search||row.name.toLowerCase().includes(fields.search.toLowerCase())));
-      return {conversations:rows.map(row=>({...row})),next:'',filter:fields.filter,counts,statuses:{},window_hours:24,now:NOW};
+      const owner=row=>row.assignee?.id||0;
+      const rows=list.filter(row=>(fields.filter==='all'||row.status===fields.filter)&&(!fields.search||row.name.toLowerCase().includes(fields.search.toLowerCase()))
+        &&(fields.scope!=='mine'||owner(row)===7)&&(fields.scope!=='unassigned'||owner(row)===0));
+      const open=list.filter(row=>row.status!=='resolved');
+      return {conversations:rows.map(row=>({...row})),next:'',filter:fields.filter,counts,statuses:{},window_hours:24,now:NOW,scope:fields.scope,me:7,
+        queues:{mine:open.filter(row=>owner(row)===7).length,unassigned:open.filter(row=>owner(row)===0).length}};
     }
     if(operation==='thread'){
       const row=list.find(item=>item.id===Number(fields.id));
       if(!row)throw Error('Conversation introuvable.');
       if(fields.read==='1')row.unread=0;
-      return {conversation:{...row},messages:threads[row.id].map(item=>({...item})),before:'',now:NOW,composer:{...composer}};
+      return {conversation:{...row},messages:threads[row.id].map(item=>({...item})),notes:(notes[row.id]||[]).map(item=>({...item})),before:'',now:NOW,composer:{...composer}};
     }
     if(operation==='reply'){
       const sent=message(90+threads[1].length,'out',fields.text,{source_label:'Boîte de réception',status:'accepted',status_label:'Envoyé',created_at:'2026-12-11 11:59:00'});
@@ -59,6 +66,15 @@ beforeEach(()=>{
       return {message:sent,notice:fields.file?'Fichier envoyé.':'Message envoyé.',sent:true};
     }
     if(operation==='templates')return JSON.parse(JSON.stringify(TEMPLATES));
+    if(operation==='replying')return {replying:[]};
+    if(operation==='mentions')return {people:PEOPLE.map(person=>({...person}))};
+    if(operation==='note'){
+      const ids=fields.mentions?fields.mentions.split(',').map(Number):[];
+      const saved={id:900+Object.values(notes).flat().length,kind:'note',text:fields.text,created_at:'2026-12-11 11:59:30',by:'Karim Benali',mine:true,
+        mentions:PEOPLE.filter(person=>ids.includes(person.id))};
+      (notes[Number(fields.id)]=notes[Number(fields.id)]||[]).push(saved);
+      return {note:saved};
+    }
     if(operation==='template'){
       const sent=message(80,'out','*Votre voyage*\n\nBonjour Salma, votre réservation TR-42 est confirmée.',{template:'suivi_reservation',source_label:'Boîte de réception',created_at:'2026-12-11 11:59:00'});
       threads[Number(fields.id)].push(sent);
@@ -82,7 +98,7 @@ const click=async selector=>{q(selector).click();await wait(0);await wait(0);};
 
 test('the list shows open conversations with their counts, preview and unread badge (#977)',async()=>{
   await mount();
-  expect(calls('list')[0][2]).toEqual({filter:'open',search:'',after:''});
+  expect(calls('list')[0][2]).toEqual({filter:'open',search:'',scope:'all',after:''});
   expect(texts('[data-inbox-filter]')).toEqual(['Ouvertes 2','En attente 1','Résolues 0','Toutes 3']);
   expect(q('[data-inbox-filter="open"]').getAttribute('aria-pressed')).toBe('true');
   expect(texts('.inbox-name')).toEqual(['Salma Bennani','+212 6 00 00 00 02']);
@@ -362,7 +378,7 @@ test('filters and search read the list again; an empty result says so',async()=>
   await jest.advanceTimersByTimeAsync(200);
   expect(calls('list').length).toBe(2);
   await jest.advanceTimersByTimeAsync(150);
-  expect(calls('list')[2][2]).toEqual({filter:'all',search:'zz',after:''});
+  expect(calls('list')[2][2]).toEqual({filter:'all',search:'zz',scope:'all',after:''});
   expect(text(q('.inbox-empty'))).toBe('Aucune conversation ne correspond à « zz ».');
   jest.useRealTimers();
 });
@@ -426,7 +442,7 @@ test('inside the window a text is sent with Entrée and joins the conversation; 
   expect(calls('reply')).toHaveLength(0);
   area.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
   await wait(0);await wait(0);
-  expect(calls('reply')[0][2]).toEqual({id:'1',text:'Oui, 3 places.\nÀ bientôt'});
+  expect(calls('reply')[0][2]).toEqual({id:'1',text:'Oui, 3 places.\nÀ bientôt',seen:'15'});
   expect(text(q('.inbox-message:last-child .inbox-text'))).toBe('Oui, 3 places.À bientôt');
   expect(text(q('.inbox-message:last-child .inbox-source'))).toBe('Boîte de réception');
   expect([area.value,area.readOnly,document.activeElement]).toEqual(['',false,area]);
@@ -457,7 +473,7 @@ test('a file joins the reply with its caption; WhatsApp’s kinds and sizes are 
   type('Le plan du camp');
   q('[data-inbox-compose]').requestSubmit();
   await wait(0);await wait(0);
-  expect(calls('reply')[0][2]).toEqual({id:'1',text:'Le plan du camp',file:photo});
+  expect(calls('reply')[0][2]).toEqual({id:'1',text:'Le plan du camp',seen:'15',file:photo});
   expect(notice).toHaveBeenLastCalledWith('Fichier envoyé.');
   expect(q('[data-inbox-attachment]').hidden).toBe(true);
 });
@@ -491,7 +507,7 @@ test('a closed window offers only a template: a dialog with its variables prefil
   dialog.querySelector('[data-template-variable="body:reference"]').value='TR-42';
   dialog.querySelector('[data-template-form]').requestSubmit();
   await wait(0);await wait(0);
-  expect(calls('template')[0][2]).toEqual({id:'2',template:'t1','values[body:first_name]':'Salma','values[body:reference]':'TR-42'});
+  expect(calls('template')[0][2]).toEqual({id:'2',template:'t1',seen:'21','values[body:first_name]':'Salma','values[body:reference]':'TR-42'});
   expect([dialog.isConnected,document.activeElement]).toEqual([false,trigger]);
   expect(notice).toHaveBeenLastCalledWith('Modèle envoyé.');
   expect(text(q('.inbox-message:last-child .inbox-template'))).toBe('Modèle « suivi_reservation »');
@@ -619,4 +635,311 @@ test('a file and its text sent on Instagram or Messenger join the conversation a
   q('[data-inbox-compose]').requestSubmit();
   await wait(0);await wait(0);
   expect([q('[data-message="96"]')!==null,text(q('[data-message="97"] .inbox-text'))]).toEqual([true,'Le plan']);
+});
+
+test('« À moi » and « Non attribuées » show whose conversations they are and stay chosen in this browser (#981)',async()=>{
+  list[0].assignee={id:7,name:'Karim Benali'};
+  list.push(conversation(3,'Imane Tazi',{assignee:{id:8,name:'Salma Idrissi'}}));
+  await mount();
+  // Everyone's: each assigned conversation carries its assignee's initials; « À moi » and « Non attribuées » count what is still to answer.
+  expect(q('[data-inbox-scope]').value).toBe('all');
+  expect([...q('[data-inbox-scope]').options].map(option=>[option.value,option.textContent,option.dataset.count])).toEqual([['all','Toute l’équipe',undefined],['mine','À moi','1'],['unassigned','Non attribuées','1']]);
+  expect([...host.querySelectorAll('.inbox-item')].map(item=>{const badge=item.querySelector('.inbox-assignee');return badge?[text(badge.querySelector('[aria-hidden]')),text(badge.querySelector('.sr-only')),badge.title]:null;}))
+    .toEqual([['KB','Attribuée à vous','Attribuée à Karim Benali'],null,['SI','Attribuée à Salma Idrissi','Attribuée à Salma Idrissi']]);
+  const select=q('[data-inbox-scope]');
+  select.value='mine';select.dispatchEvent(new Event('change',{bubbles:true}));await wait(0);await wait(0);
+  expect(calls('list').at(-1)[2]).toEqual({filter:'open',search:'',scope:'mine',after:''});
+  expect(texts('.inbox-name')).toEqual(['Salma Bennani']);
+  // Under « À moi » the initials would only repeat the person.
+  expect(q('.inbox-assignee')).toBeNull();
+  select.value='unassigned';select.dispatchEvent(new Event('change',{bubbles:true}));await wait(0);await wait(0);
+  expect(texts('.inbox-name')).toEqual(['+212 6 00 00 00 02']);
+  list[1].assignee={id:8,name:'Salma Idrissi'};
+  await pages[0].refresh();
+  expect(text(q('.inbox-empty'))).toBe('Aucune conversation ouverte non attribuée.');
+  // A search stays within the choice, and says so.
+  q('[data-inbox-search]').value='Salma';q('[data-inbox-search]').dispatchEvent(new Event('input',{bubbles:true}));await wait(350);await wait(0);
+  expect(calls('list').at(-1)[2]).toEqual({filter:'open',search:'Salma',scope:'unassigned',after:''});
+  expect(text(q('.inbox-empty'))).toBe('Aucune conversation non attribuée ne correspond à « Salma ».');
+  // The next visit starts where the person left.
+  pages.pop().destroy();
+  await mount();
+  expect(q('[data-inbox-scope]').value).toBe('unassigned');
+  expect(calls('list').at(-1)[2].scope).toBe('unassigned');
+});
+
+test('« Attribuer » gives the conversation to a commercial with a note; a change made meanwhile is shown (#981)',async()=>{
+  let people=[{id:7,name:'Karim Benali'},{id:8,name:'Salma Idrissi'}],conflict=false;
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>{
+    const row=list.find(item=>item.id===Number(fields?.id));
+    if(operation==='assignees')return {people,assignee:row.assignee||null,me:7};
+    if(operation==='history')return {items:[{action:'assign',at:'2026-12-11 09:30:00',by:'Amina',contact:'',lead:'',assignee:'Salma Idrissi',note:'Elle parle\nespagnol'},
+      {action:'assign',at:'2026-12-10 18:05:00',by:'Amina',contact:'',lead:'',assignee:'',note:''},
+      {action:'assign',at:'2026-12-10 09:00:00',by:'',contact:'',lead:'',assignee:'Karim Benali',note:'',rule:'tour de rôle'}]};
+    if(operation==='assign'){
+      if(conflict){conflict=false;row.assignee={id:8,name:'Salma Idrissi'};throw Error('L’attribution vient de changer. Vérifiez-la, puis réessayez.');}
+      const person=people.find(item=>item.id===Number(fields.user_id))||null;row.assignee=person;return {conversation:{...row}};
+    }
+    return base(operation,signal,fields);
+  });
+  await mount();
+  await click('[data-inbox-open="2"]');
+  expect(text(q('[data-inbox-assign]'))).toBe('Attribuer');
+  expect(q('[data-inbox-assign]').getAttribute('aria-label')).toBe('Non attribuée. Attribuer la conversation');
+  await click('[data-inbox-assign]');
+  let dialog=document.querySelector('dialog.inbox-assign-dialog');
+  await wait(0);
+  // No one has it: this person is offered first; « Personne » takes it off.
+  const person=dialog.querySelector('[data-assign-person]');
+  expect([...person.options].map(option=>[option.value,option.textContent])).toEqual([['0','Personne'],['7','Karim Benali (moi)'],['8','Salma Idrissi']]);
+  expect(person.value).toBe('7');
+  expect([...dialog.querySelectorAll('[data-link-steps] li')].map(item=>[...item.children].map(node=>node.textContent))).toEqual([
+    ['Attribuée à Salma Idrissi','Elle parle\nespagnol','Amina · 11/12/2026 à 09:30'],['Attribution retirée','Amina · 10/12/2026 à 18:05'],['Attribuée à Karim Benali','Automatique (tour de rôle) · 10/12/2026 à 09:00']]);
+  person.value='8';person.dispatchEvent(new Event('change',{bubbles:true}));
+  dialog.querySelector('[data-assign-note]').value='  Client espagnol, rappeler demain  ';
+  // Someone gave it to Salma meanwhile: the dialog says so, shows it and keeps the note.
+  conflict=true;
+  dialog.querySelector('[data-assign-save]').click();await wait(0);await wait(0);await wait(0);
+  expect(calls('assign').at(-1)[2]).toEqual({id:'2',user_id:'8',expected:'0',note:'Client espagnol, rappeler demain'});
+  expect(dialog.open).toBe(true);
+  expect(text(dialog.querySelector('[data-assign-error]'))).toBe('L’attribution vient de changer. Vérifiez-la, puis réessayez.');
+  expect(dialog.querySelector('[data-assign-save]').disabled).toBe(true);
+  expect(dialog.querySelector('[data-assign-note]').value).toBe('  Client espagnol, rappeler demain  ');
+  person.value='7';person.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(dialog.querySelector('[data-assign-save]').disabled).toBe(false);
+  dialog.querySelector('[data-assign-save]').click();await wait(0);await wait(0);
+  expect(calls('assign').at(-1)[2]).toEqual({id:'2',user_id:'7',expected:'8',note:'Client espagnol, rappeler demain'});
+  expect(dialog.open).toBe(false);
+  expect(notice).toHaveBeenLastCalledWith('La conversation vous est attribuée.');
+  expect(text(q('[data-inbox-assign]'))).toBe('Moi');
+  expect(document.activeElement).toBe(q('[data-inbox-assign]'));
+  // Taken off: « Retirer l’attribution ».
+  await click('[data-inbox-assign]');
+  dialog=document.querySelector('dialog.inbox-assign-dialog');
+  await wait(0);
+  const again=dialog.querySelector('[data-assign-person]');
+  expect(again.value).toBe('7');
+  again.value='0';again.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(text(dialog.querySelector('[data-assign-save]'))).toBe('Retirer l’attribution');
+  dialog.querySelector('[data-assign-save]').click();await wait(0);await wait(0);
+  expect(notice).toHaveBeenLastCalledWith('Attribution retirée.');
+  expect(text(q('[data-inbox-assign]'))).toBe('Attribuer');
+  // A reassignment by someone else shows on the next reading.
+  list[1].assignee={id:8,name:'Salma Idrissi'};
+  await pages[0].refresh();
+  expect(text(q('[data-inbox-assign]'))).toBe('Salma Idrissi');
+  expect(q('[data-inbox-assign]').getAttribute('aria-label')).toBe('Attribuée à Salma Idrissi. Changer l’attribution');
+});
+
+test('a reply held because a colleague replied meanwhile shows theirs and can still go; replies name who sent them (#981 part 3)',async()=>{
+  threads[1].push(message(16,'out','Je vous envoie le programme.',{source_label:'Boîte de réception',created_at:'2026-12-11 11:30:00',by:'Karim Benali'}));
+  await mount();
+  await click('[data-inbox-open="1"]');
+  expect(texts('.inbox-message.is-out .inbox-by')).toEqual(['Karim Benali']);
+  // Salma's reply arrives while Amina writes: the server holds Amina's, the thread shows it, her text stays.
+  const reply=message(17,'out','Oui, il reste 3 places.',{source_label:'Boîte de réception',created_at:'2026-12-11 11:58:00',by:'Salma Idrissi'});
+  request.mockImplementationOnce(async()=>{threads[1].push(reply);const failure=Error('Salma Idrissi a répondu à 11:58 pendant que vous écriviez. Relisez sa réponse avant d’envoyer la vôtre.');
+    failure.conflict={by:'Salma Idrissi',at:'2026-12-11 11:58:00',message_id:17};throw failure;});
+  const area=type('Bonjour, oui il reste des places','Enter');
+  await wait(0);await wait(0);await wait(0);
+  expect(calls('reply')[0][2]).toEqual({id:'1',text:'Bonjour, oui il reste des places',seen:'16'});
+  expect([text(q('[data-inbox-held] p')),text(q('[data-inbox-held] [data-inbox-force]'))]).toEqual(['Salma Idrissi a répondu à 11:58 pendant que vous écriviez. Relisez sa réponse avant d’envoyer la vôtre.','Envoyer quand même']);
+  expect(q('[data-inbox-held]').getAttribute('role')).toBe('alert');
+  expect(area.value).toBe('Bonjour, oui il reste des places');
+  expect(notice).not.toHaveBeenCalledWith(expect.stringContaining('Salma Idrissi a répondu'));
+  expect(texts('.inbox-message.is-out .inbox-by')).toEqual(['Karim Benali','Salma Idrissi']);
+  // « Envoyer quand même » sends it after all; the warning goes.
+  await click('[data-inbox-force]');
+  await wait(0);
+  expect(calls('reply')[1][2]).toEqual({id:'1',text:'Bonjour, oui il reste des places',seen:'17',force:'1'});
+  expect(q('[data-inbox-held]').hidden).toBe(true);
+  expect(q('[data-inbox-text]').value).toBe('');
+});
+
+test('a colleague writing a reply shows under the conversation; one’s own writing is told to the others (#981 part 3)',async()=>{
+  let names=['Karim Benali'];
+  request.mockImplementation((original=>async(operation,signal,fields)=>operation==='replying'?{replying:names}:original(operation,signal,fields))(request.getMockImplementation()));
+  jest.useFakeTimers({doNotFake:['queueMicrotask','nextTick','setImmediate']});
+  const page=window.TriplanNextInbox.mount(host,{request,notice});pages.push(page);
+  await jest.advanceTimersByTimeAsync(10);
+  q('[data-inbox-open="1"]').click();
+  await jest.advanceTimersByTimeAsync(10);
+  expect(q('[data-inbox-replying]').hidden).toBe(true);
+  await jest.advanceTimersByTimeAsync(5000);
+  // A page that only reads writes nothing.
+  expect(calls('replying').at(-1)[2]).toEqual({id:'1'});
+  expect([q('[data-inbox-replying]').hidden,text(q('[data-inbox-replying]')),q('[data-inbox-replying]').getAttribute('role')]).toEqual([false,'Karim Benali est en train de répondre…','status']);
+  names=['Karim Benali','Salma Idrissi'];
+  // Writing is told within half a second, then renewed while the person types.
+  const area=q('[data-inbox-text]');area.value='Bonjour';area.dispatchEvent(new Event('input',{bubbles:true}));
+  await jest.advanceTimersByTimeAsync(500);
+  expect(calls('replying').at(-1)[2]).toEqual({id:'1',typing:'1'});
+  expect(text(q('[data-inbox-replying]'))).toBe('Karim Benali et Salma Idrissi sont en train de répondre…');
+  // Ten seconds without a keystroke no longer count as writing; leaving the conversation takes the mark off at once.
+  await jest.advanceTimersByTimeAsync(15000);
+  expect(calls('replying').at(-1)[2]).toEqual({id:'1',typing:'0'});
+  area.dispatchEvent(new Event('input',{bubbles:true}));
+  await jest.advanceTimersByTimeAsync(500);
+  names=[];
+  q('[data-inbox-open="2"]').click();
+  await jest.advanceTimersByTimeAsync(5000);
+  expect(calls('replying').slice(-2).map(call=>call[2])).toEqual([{id:'1',typing:'0'},{id:'2'}]);
+  expect(q('[data-inbox-replying]').hidden).toBe(true);
+  jest.useRealTimers();
+});
+
+test('a colleague’s reply read in while a draft is written still holds it; emptying the draft forgets (#981 part 3)',async()=>{
+  const page=await mount();
+  await click('[data-inbox-open="1"]');
+  type('Bonjour Salma');
+  // The 20-second reading brings Karim's reply while Amina writes: her send still names what she saw first.
+  threads[1].push(message(16,'out','Il reste 3 places.',{source_label:'Boîte de réception',created_at:'2026-12-11 11:59:00',by:'Karim Benali'}));
+  list[0].last_message_id=16;
+  await page.refresh();await wait(0);
+  expect(texts('.inbox-message.is-out .inbox-by')).toEqual(['Karim Benali']);
+  type('Bonjour Salma, oui','Enter');
+  await wait(0);await wait(0);
+  expect(calls('reply')[0][2].seen).toBe('15');
+  // A new draft starts from what the page shows then: the reply just sent (96).
+  type('Autre chose');type('');type('Encore','Enter');
+  await wait(0);await wait(0);
+  expect(calls('reply')[1][2].seen).toBe('96');
+});
+
+const writeNote=(value,key)=>{
+  const area=q('[data-inbox-note-text]');
+  area.focus();area.value=value;area.setSelectionRange(value.length,value.length);area.dispatchEvent(new Event('input',{bubbles:true}));
+  if(key)area.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+};
+const order=()=>[...q('[data-inbox-list]').querySelectorAll('[data-message],[data-note]')].map(node=>node.dataset.note?'n'+node.dataset.note:'m'+node.dataset.message);
+
+test('internal notes sit between the messages, go through their own form and never reach the reply or its guard (#981 part 3)',async()=>{
+  notes[1]=[{id:501,kind:'note',text:'@Salma Idrissi rappelle-la <img src=x onerror=alert(1)>\nMerci',created_at:'2026-12-11 10:59:00',by:'Nadia Admin',mine:false,
+    mentions:[{id:32,name:'Salma Idrissi'}]}];
+  await mount();
+  await click('[data-inbox-open="1"]');
+  expect(order()).toEqual(['m11','m12','n501','m13','m14','m15']);
+  expect(text(q('.inbox-note-head'))).toBe('Note interne Nadia Admin 10:59');
+  expect(texts('.inbox-note .inbox-mention')).toEqual(['@Salma Idrissi']);
+  expect(q('.inbox-note img')).toBeNull();
+  expect(q('.inbox-note .inbox-text').innerHTML).toContain('<br>');
+
+  // A reply draft stays a reply draft; the note has its own.
+  expect(q('[data-inbox-mode="reply"]').getAttribute('aria-pressed')).toBe('true');
+  type('Brouillon de réponse');
+  await click('[data-inbox-mode="note"]');
+  expect(q('[data-inbox-mode="note"]').getAttribute('aria-pressed')).toBe('true');
+  expect(q('[data-inbox-compose]')).toBeNull();
+  expect(text(q('.inbox-note-info'))).toBe('Visible par l’équipe seulement : le client ne la reçoit pas.');
+  expect(q('[data-inbox-note-text]').value).toBe('');
+  expect(document.activeElement).toBe(q('[data-inbox-note-text]'));
+  expect(calls('mentions')).toHaveLength(1);
+
+  writeNote('Rappel demain matin','Enter');
+  await wait(0);await wait(0);
+  expect(calls('note')[0][2]).toEqual({id:'1',text:'Rappel demain matin',mentions:''});
+  expect(calls('reply')).toHaveLength(0);
+  expect(order()).toEqual(['m11','m12','n501','m13','m14','m15','n901']);
+  expect(q('[data-inbox-note-text]').value).toBe('');
+  expect(text(q('[data-inbox-hint]'))).toBe('Note ajoutée.');
+  // An empty note is refused on the page.
+  writeNote('   ','Enter');
+  await wait(0);
+  expect(calls('note')).toHaveLength(1);
+  expect(text(q('[data-inbox-hint]'))).toBe('Écrivez la note.');
+
+  // Back to the reply: its draft, and a note's id never counts as the last message shown.
+  await click('[data-inbox-mode="reply"]');
+  expect(q('[data-inbox-text]').value).toBe('Brouillon de réponse');
+  type('Bonjour Salma','Enter');
+  await wait(0);await wait(0);
+  expect(calls('reply')[0][2]).toEqual(expect.objectContaining({text:'Bonjour Salma',seen:'15'}));
+  expect(calls('note')).toHaveLength(1);
+});
+
+test('a note can be written when the window is closed, and a refresh keeps the note being written (#981 part 3)',async()=>{
+  const page=await mount();
+  await click('[data-inbox-open="2"]');
+  expect(q('[data-inbox-compose]')).toBeNull();
+  await click('[data-inbox-mode="note"]');
+  writeNote('Le client attend un devis');
+  const area=q('[data-inbox-note-text]');
+  // The window opens meanwhile: the reply's composer would change, the note's form stays.
+  list[1].window={open:true,ends_at:'2026-12-12 11:00:00'};
+  await page.refresh();await wait(0);
+  expect(q('[data-inbox-note-text]')).toBe(area);
+  expect(area.value).toBe('Le client attend un devis');
+  area.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  await wait(0);await wait(0);
+  expect(calls('note')[0][2]).toEqual({id:'2',text:'Le client attend un devis',mentions:''});
+  expect(calls('reply')).toHaveLength(0);
+  // Typing a note is not replying: no « en train de répondre » mark.
+  expect(calls('replying').filter(call=>call[2].typing==='1')).toHaveLength(0);
+});
+
+test('« @ » suggests the colleagues, the keyboard picks one, and one taken out of the text is not told (#981 part 3)',async()=>{
+  await mount();
+  await click('[data-inbox-open="1"]');
+  await click('[data-inbox-mode="note"]');
+  const area=q('[data-inbox-note-text]'),listbox=q('[data-inbox-mentions]');
+  writeNote('Merci @sa');
+  await wait(0);
+  expect(listbox.hidden).toBe(false);
+  expect(texts('[data-inbox-mention-pick]')).toEqual(['Salma Idrissi','Samir Élaoui']);
+  expect(area.getAttribute('aria-expanded')).toBe('true');
+  expect(area.getAttribute('aria-activedescendant')).toBe(listbox.id+'-32');
+  const key=name=>area.dispatchEvent(new KeyboardEvent('keydown',{key:name,bubbles:true,cancelable:true}));
+  key('ArrowDown');
+  expect(area.getAttribute('aria-activedescendant')).toBe(listbox.id+'-33');
+  key('ArrowUp');
+  // Entrée picks rather than sends; Échap closes the suggestions without leaving the conversation.
+  key('Enter');
+  expect(area.value).toBe('Merci @Salma Idrissi ');
+  expect(listbox.hidden).toBe(true);
+  expect(area.getAttribute('aria-expanded')).toBe('false');
+  expect(calls('note')).toHaveLength(0);
+
+  writeNote(area.value+'et @é');
+  expect(texts('[data-inbox-mention-pick]')).toEqual(['Samir Élaoui']);
+  key('Escape');
+  expect(listbox.hidden).toBe(true);
+  expect(q('.inbox').dataset.pane).toBe('thread');
+
+  // The « @ » button offers everyone; a click picks.
+  writeNote('Merci @Salma Idrissi ');
+  await click('[data-inbox-mention]');
+  expect(area.value).toBe('Merci @Salma Idrissi @');
+  expect(texts('[data-inbox-mention-pick]')).toEqual(['Nadia Admin','Salma Idrissi','Samir Élaoui']);
+  await click('[data-inbox-mention-pick="2"]');
+  expect(area.value).toBe('Merci @Salma Idrissi @Samir Élaoui ');
+
+  // Samir is taken out of the text before sending: only Salma is told.
+  writeNote('Merci @Salma Idrissi, tu la rappelles ?','Enter');
+  await wait(0);await wait(0);
+  expect(calls('note')[0][2]).toEqual({id:'1',text:'Merci @Salma Idrissi, tu la rappelles ?',mentions:'32'});
+  expect(texts('.inbox-note:last-child .inbox-mention')).toEqual(['@Salma Idrissi']);
+  expect(calls('mentions')).toHaveLength(1);
+});
+
+test('the switch waits while a reply leaves, so the text sent never comes back into the box (#981 part 3)',async()=>{
+  let release;
+  const answer=request.getMockImplementation();
+  request.mockImplementation((operation,signal,fields)=>operation==='reply'?new Promise(resolve=>{release=()=>resolve(answer(operation,signal,fields));}):answer(operation,signal,fields));
+  await mount();
+  await click('[data-inbox-open="1"]');
+  type('Bonjour Salma','Enter');
+  await wait(0);
+  await click('[data-inbox-mode="note"]');
+  await click('[data-inbox-mode="reply"]');
+  expect(q('[data-inbox-note-text]')).toBeNull();
+  release();
+  await wait(0);await wait(0);
+  expect(q('[data-inbox-text]').value).toBe('');
+  expect(calls('reply')).toHaveLength(1);
+  // Afterwards it switches, and back on « Répondre » the focus is in the reply.
+  await click('[data-inbox-mode="note"]');
+  await click('[data-inbox-mode="reply"]');
+  expect(q('[data-inbox-text]').value).toBe('');
+  expect(document.activeElement).toBe(q('[data-inbox-text]'));
 });

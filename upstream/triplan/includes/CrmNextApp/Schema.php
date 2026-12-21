@@ -95,6 +95,21 @@ final class Schema
             ]],
         ];
 
+        // #1442: the destination a YouVIP or Business request repeats; set from the request in the CRM, never shown to the customer.
+        $groups[] = [
+            'key' => 'group_triplan_private_trip_experience', 'title' => 'Même expérience que', 'active' => true,
+            'location' => array_map(static fn($type) => [
+                ['param' => 'post_type', 'operator' => '==', 'value' => 'lead'],
+                ['param' => 'post_taxonomy', 'operator' => '==', 'value' => 'item_type:' . $type],
+            ], ['youvip', 'team_building']),
+            'fields' => [[
+                'key' => 'field_triplan_experience_destination', 'name' => \TriplanCRM\Services\PrivateTrips::EXPERIENCE_FIELD,
+                'label' => 'Même expérience que', 'type' => 'post_object', 'post_type' => ['destination'], 'return_format' => 'id',
+                'allow_null' => 1, 'disabled' => 1,
+                'instructions' => 'Géré depuis la demande dans le CRM. Le voyage compte dans l’expérience de ses accompagnateurs pour cette destination.',
+            ]],
+        ];
+
         $groups[] = [
             'key' => 'group_triplan_single_room_lead',
             'title' => 'Chambre single',

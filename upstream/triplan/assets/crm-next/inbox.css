@@ -13,6 +13,11 @@
 .inbox-filters { display:flex; flex-wrap:wrap; gap:6px; }
 .inbox-filters .chip { min-height:32px; }
 .inbox-toolbar .search { margin:0; }
+/* #981: the search beside « Toute l’équipe », « À moi » and « Non attribuées » when the list has room, else above it. */
+.inbox-toolbar-row { display:flex; flex-wrap:wrap; gap:8px; min-width:0; }
+.inbox-toolbar-row .search { flex:999 1 110px; min-width:0; }
+.inbox-scope { flex:1 1 150px; min-width:0; margin:0; }
+.inbox-assignee { display:grid; flex:none; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--field); color:var(--accent-ink); font-size:9px; font-weight:700; }
 .inbox-items { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:6px; }
 .inbox-items[aria-busy="true"] { display:grid; align-content:start; gap:10px; padding:14px; }
 .inbox-entries { display:grid; gap:2px; margin:0; padding:0; list-style:none; }
@@ -98,6 +103,13 @@
 .inbox-link-history li { display:grid; gap:1px; min-width:0; }
 .inbox-link-history li span { color:var(--text); overflow-wrap:anywhere; }
 .inbox-status { flex:none; width:170px; margin:0; }
+/* #981: who has the conversation, beside its status. */
+.inbox-head-actions { display:flex; flex:none; align-items:center; gap:8px; min-width:0; }
+.inbox-assign { display:inline-flex; align-items:center; gap:6px; max-width:180px; min-width:0; }
+.inbox-assign span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.inbox-assign.is-free { color:var(--accent-ink); }
+.inbox-link-history li .inbox-history-note { color:var(--muted); white-space:pre-line; }
+.inbox-assign-dialog textarea { width:100%; min-height:72px; resize:vertical; }
 
 .inbox-messages { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:12px 14px; background:var(--field); }
 .inbox-older { display:flex; margin:0 auto 10px; }
@@ -200,9 +212,13 @@ html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog[open
   .inbox[data-pane="list"] .inbox-thread, .inbox[data-pane="thread"] .inbox-list { display:none; }
   .inbox-back { display:inline-grid; }
 }
-@container inbox-thread (max-width:400px) {
+/* #981: a narrower conversation keeps its name whole; « Attribuer » and the status take the row below. */
+@container inbox-thread (max-width:560px) {
   .inbox-head { flex-wrap:wrap; }
-  .inbox-status { flex-basis:100%; width:auto; }
+  .inbox-head-actions { flex-basis:100%; }
+  .inbox-head-actions > * { flex:1 1 0; width:auto; max-width:none; }
+}
+@container inbox-thread (max-width:400px) {
   .inbox-message { max-width:88%; }
 }
 /* On a phone, « Annuler » and « Enregistrer » stay side by side; « Détacher » takes the row below. */
@@ -213,8 +229,8 @@ html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog[open
 @media (pointer:coarse) {
   .inbox-filters .chip, .inbox-file .button { min-height:44px; }
   .inbox-back { min-width:44px; min-height:44px; }
-  .inbox-links a, .inbox-status :is(select,.btn), .inbox-toolbar .search input { min-height:44px; }
-  .inbox-toolbar .search input, .inbox-status select, .inbox-compose-text textarea, .inbox-template-dialog :is(input,select) { font-size:16px; }
+  .inbox-links a, .inbox-status :is(select,.btn), .inbox-toolbar .search input, .inbox-scope :is(select,.btn), .inbox-assign { min-height:44px; }
+  .inbox-toolbar .search input, .inbox-status select, .inbox-scope select, .inbox-compose-text textarea, .inbox-template-dialog :is(input,select,textarea) { font-size:16px; }
   .inbox-compose-row .icon-button, .inbox-send, .inbox-attachment .icon-button { width:44px; height:44px; min-height:44px; }
   .inbox-compose-text textarea { min-height:44px; padding-block:10px; }
   .inbox-template-dialog :is(.field input,.field select,.modal-actions .button,.dialog-header .icon-button) { min-height:44px; }
@@ -233,3 +249,46 @@ html[data-input="pointer"]:not(.reduce-motion) dialog.inbox-template-dialog[open
 /* The number a conversation belongs to (#1242). */
 .inbox-line { flex:0 1 auto; min-width:0; max-width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .inbox-line-to { overflow-wrap:anywhere; }
+/* Two people do not answer the same message (#981 part 3): who sent a reply, who is writing one, a held reply. */
+.inbox-by { min-width:0; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.inbox-replying { display:flex; align-items:center; gap:6px; margin:0; color:var(--muted); font-size:var(--type-meta); }
+.inbox-replying[hidden] { display:none; }
+.inbox-held { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-bottom:8px; padding:8px 10px; border:1px solid var(--warning-border);
+  border-radius:var(--control-radius); background:var(--warning-surface); color:var(--warning); font-size:var(--type-meta); line-height:1.4; }
+.inbox-held[hidden] { display:none; }
+.inbox-held p { flex:1 1 220px; min-width:0; margin:0; }
+.inbox-held .button { flex:none; }
+@media (pointer:coarse) {
+  .inbox-held .button { min-height:44px; }
+}
+@media (max-width:479px) {
+  .inbox-held .button { flex:1 1 100%; justify-content:center; }
+}
+/* Internal notes and mentions (#981 part 3): « Répondre » or « Note interne », a note in the thread, the colleagues
+   « @ » suggests. A note keeps the warning tone of what the person does not see. */
+.inbox-modes { justify-self:start; }
+.inbox-modes > button { gap:6px; }
+.inbox-compose.is-note { position:relative; padding:8px; border:1px solid var(--warning-border); border-radius:var(--control-radius); background:var(--warning-surface); }
+.inbox-compose.is-note .inbox-compose-text textarea { background:var(--surface); }
+.inbox-note-info { display:flex; align-items:flex-start; gap:6px; margin:0; color:var(--warning); font-size:var(--type-meta); line-height:1.4; }
+.inbox-note-info .fa-solid { margin-top:2px; }
+.inbox-mentions { position:absolute; left:8px; right:8px; bottom:calc(100% + 4px); z-index:5; max-height:228px; margin:0; padding:4px; overflow:auto; list-style:none;
+  border:1px solid var(--border); border-radius:var(--control-radius); background:var(--surface); box-shadow:var(--crm-shadow-lg); }
+.inbox-mentions[hidden] { display:none; }
+.inbox-mention-option { display:flex; align-items:center; gap:8px; min-height:36px; padding:0 10px; border-radius:6px; color:var(--text); font-size:13px; cursor:pointer;
+  transition:background-color var(--motion-fast) var(--ease); }
+.inbox-mention-option .fa-solid { color:var(--muted); }
+.inbox-mention-option:hover, .inbox-mention-option[aria-selected="true"] { background:var(--accent-soft); color:var(--accent-ink); }
+.inbox-note { display:flex; justify-content:center; }
+.inbox-note-card { display:grid; gap:4px; width:min(560px, 92%); padding:7px 12px; border:1px dashed var(--warning-border); border-radius:10px; background:var(--warning-surface); }
+.inbox-note-head { display:flex; align-items:center; gap:6px; min-width:0; margin:0; color:var(--warning); font-size:11px; font-weight:600; }
+.inbox-note-head .inbox-by { color:var(--text); }
+.inbox-note-head time { margin-left:auto; color:var(--muted); font-weight:400; }
+.inbox-note .inbox-text { color:var(--text); }
+.inbox-mention { color:var(--accent-ink); font-weight:600; }
+@media (pointer:coarse) {
+  .inbox-modes > button, .inbox-mention-option { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .inbox-mention-option { transition:none; }
+}

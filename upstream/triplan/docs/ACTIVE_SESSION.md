@@ -1,3 +1,135 @@
+# Private trip linked to a group-trip destination (v2) — #1442 — 2026-12-21
+
+- HR epic #1367 (RH-26). PR #1501 merged into `develop` as 479c5afa. PR #1507 merged as 0d854f9b: focus and name of
+  the dropdown, spacing. Both deployed on staging.
+- A YouVIP or Business request has « Même expérience que » (a group-trip destination). Its private trip, once ended
+  and not cancelled, counts in its accompagnateurs' experience for that destination: the team picker, the
+  « Expérience » card and « Mon expérience ». Decisions D-17 to D-20 are in [HR.md](HR.md). The field app part (D-19)
+  is #1500, owned by the field app owner. Shared contract: milnoir/triplan-shared-context#38 (into `v2`), mobile
+  acknowledgment pending.
+- Checked on staging with Business trip 208167 and YouVIP trip 208134; test data restored
+  ([release note](releases/2026-12-21-private-trip-destination.md)). Not yet checked in the browser: PR #1507 and the
+  375, 768, 1024 and 1440 px widths (sign-in was blocked). Card « Sur staging ».
+
+# Email campaigns, part 1b (v2) — #975 — 2026-12-21
+
+- Marketing epic #957. Branch `feature/975-email-campaign-send-20261221`, after part 1a (PR #1499, merged as d9188c43
+  and deployed on staging; checked there at 375, 768, 1024 and 1440 px).
+- An email campaign launches once Amazon SES carries the site's email, keeps its layout as it was at the launch and
+  is sent in batches like a WhatsApp one: consent right before each email, a log row « queued » before it leaves so
+  it never leaves twice, a routing refusal pauses the campaign. The follow-up counts sent, delivered, opened, clicked
+  and bounced from SES's events. An image block takes its picture from the media library (scope `campaign`).
+- Staging's email provider is still « Serveur actuel du site »: a campaign launch there is refused until an
+  administrator chooses Amazon SES. See [MARKETING.md](MARKETING.md#email-campaigns-975).
+
+# « Confirmés » and places left count travellers on the trip (develop port) — #1504 — 2026-12-21
+
+- Port of the production hotfix PR #1505 (`hotfix/1504-edition-traveller-counts-20261221`). The classic edition page
+  and `Edition::get_group_trip_lead_stats()` (editions list, calendar, record panel and the CRM Next edition screen)
+  count `Edition::TRAVELLING_STATUSES` (confirmed, current_trip, past_trip); « Non payés » and the booking capacity
+  are unchanged. See the [release note](releases/2026-12-21-edition-traveller-counts.md). Rooming history: #1503.
+- Port PR #1506 merged as 8d3034c0, deployed and checked on staging edition 208655 (confirmed 18, available 2).
+  Production: PR #1505 merged as 93b6e9b2 and deployed on 2026-12-21; #1504 closed.
+
+# Email campaigns, part 1a (v2) — #975 — 2026-12-21
+
+- Marketing epic #957. Branch `feature/975-email-campaigns-20261221`. Owner's split: part 1 a basic campaign (1a draft,
+  preview and test; 1b send in batches, pause, stop, results), part 2 dynamic blocks, part 3 A/B subject, part 4 the
+  warm-up cap (#973).
+- « Campagnes » prepares an email campaign: subject, preview text, layout, default first name and blocks (title, text,
+  image link, button), `{{prenom}}`, UTM `newsletter` / `email` on every link, a sandboxed preview at computer and
+  phone widths, a test to one address (only @triplan.ma off production) and the approval. Its launch waits for 1b.
+  `CampaignStore` schema 1.1.0. See [MARKETING.md](MARKETING.md#email-campaigns-975).
+
+# Inbox: internal notes and mentions, part 3 (v2) — #981 — 2026-12-21
+
+- Marketing epic #957. PR #1493 (branch `feature/981-inbox-notes-mentions-20261221`) merged as ce289592 and deployed
+  on staging; checked there with a note mentioning only QA Commercial (10934), then deleted.
+- The composer switches between « Répondre » and « Note interne »; a note has its own draft and request, never the
+  reply's, and can be written when the window is closed. Notes show between the messages, plain text, neither edited
+  nor deleted. « @ » suggests the active administrators and commercials who read the inbox; each one still mentioned
+  gets a bell notice that opens the conversation. Schema 1.9.0. See [MARKETING.md](MARKETING.md#inbox-977).
+- Before it, the same day: PR #1490 (merged 50b986f1, on staging, checked) holds a reply when a colleague replied
+  meanwhile, names each reply's sender and shows « … est en train de répondre ».
+- User decisions on 2026-12-21: a held reply can still be sent; anyone who reads the inbox can be mentioned, a mention
+  never gives access; notes show in the thread. Defaults stated: plain-text notes, no files, no edit or deletion.
+- Availability and absences (user, 2026-12-21): the inbox waits for HR leave and absences (#1377, deferred) instead of
+  keeping its own status. The language rule waits for a recorded language. All of #981 that can be built is on
+  staging; card « Sur staging ».
+
+# Team dialog: a refusal shows « Pas libre » at once (v2) — #1464 — 2026-12-21
+
+- Bug #1464 (`v2 — 2027`, HR follow-up of #1433). PR #1492 merged into `develop` as 2dccaf04 and deployed on staging.
+- `linkTeam` (`provider-link.js`, classic and CRM Next copies) reads the team context again after a refused add, so the
+  person shows « Pas libre », greyed and not selectable, next to the kept message (D-13 in [HR.md](HR.md)).
+- Checked on staging: edition 202053, `smoke_accB` marked not free while the dialog was open, keyboard only, 375–1440 px;
+  test data restored ([release note](releases/2026-12-21-team-dialog-refresh.md)). Card « Sur staging ».
+- PR #1496 (merged as 62cf37e1, deployed): the refused row, which moves to the end of the list, is scrolled into view.
+  Checked unfiltered at 1024 and 375 px.
+
+# CRM Next edition header shows the trip's last day (v2) — #1463 — 2026-12-21
+
+- Bug #1463 (`v2 — 2027`, HR follow-up of #1433). PR #1491 merged into `develop` as 5d06046c and deployed on staging.
+- `edition-data.js` sets `lastDay` to the day before the exclusive calendar `end` for every trip kind (it did so only
+  for private trips), so a 3-day trip leaving on 7 January reads « 7 → 9 janvier » (D-16 in [HR.md](HR.md)).
+- Checked on staging: edition 208470 reads « 20 → 22 décembre 2027 », like the availability grid; private trip 208166
+  keeps 12–14 January; calendars unchanged; 375–1440 px. Card « Sur staging ».
+
+# Cancellation policy page reads the CGV (production hotfix) — #1468 — 2026-12-21
+
+- Issue #1468 (`v1`, bug). Branch `hotfix/1468-cancellation-from-cgv-20261221` from `main`, then the `develop`
+  port. `/politique-annulation/` no longer has its own text: it shows the CGV article whose heading contains
+  « annulation » (`BookingTerms::cancellationArticle()`), so editing the CGV in the CRM updates both pages. See
+  [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md#4-traveler-forms-and-consent) and the
+  [release note](releases/2026-12-21-cancellation-policy-from-cgv.md).
+- Develop port PR #1479 merged as 35bc9427 and deployed on staging, checked there (same text as the CGV, a CGV edit
+  shows at once, 375–1440 px). PR #1478 merged as 9894427e and deployed to production on
+  2026-12-21: triplan.ma `/politique-annulation/` matches `/cgv/` article 5; #1468 closed, card « En prod ».
+
+# Inbox: conversations assigned by rules, part 2 (v2) — #981 — 2026-12-21
+
+- Marketing epic #957. Branch `feature/981-inbox-auto-assign-20261221` from `develop`; PR to `develop` only.
+- When a person writes and their conversation has no one who can answer it, the rules choose: the lead's responsible
+  commercial, then the commercial set for the lead's product, then for the channel (each WhatsApp number, Instagram,
+  Messenger), then turns among the ticked commercials; a cap skips a full person (not the lead's own commercial).
+  Off until an administrator switches it on in « Réglages marketing › Attribution des conversations ». History lines
+  name their rule (schema 1.7.0); the person gets a bell notice. See [MARKETING.md](MARKETING.md#inbox-977).
+- User decisions on 2026-12-21: any unassigned conversation (and one whose person left) is assigned when someone
+  writes; turns among the people an administrator ticks; cap setting, empty = none, the lead's commercial exempt;
+  product and channel rules now, language later (the CRM records no language); administrators edit the rules.
+- Still open in #981: availability and absences, internal notes and mentions, the « un collègue répond » signal.
+
+# Lead panel: « Groupe WhatsApp » at the bottom (develop port) — #1469 — 2026-12-21
+
+- Issue #1469 (`v1`): port of `hotfix/1469-wa-group-last-20261221` (PR #1476 to `main`). The group-trip lead panel
+  template puts `leadWhatsAppGroup.php` after Métadonnées, and `TriplanWhatsAppGroups.mount` re-appends the lead's
+  section last. See the [release note](releases/2026-12-21-lead-whatsapp-group-last.md).
+- #1477 and #1484 merged and on staging; PR #1476 merged as 5f37ea4f and deployed to production; #1469 closed.
+
+# Inbox: conversations assigned to the team, part 1 (v2) — #981 — 2026-12-21
+
+- Marketing epic #957. Branch `feature/981-inbox-assignment-20261221` from `develop`; PR to `develop` only.
+- « Attribuer » in a conversation's header gives it to a commercial, to someone else or to no one, with a note; the
+  change is checked against the assignee the person saw (409 when it changed), kept in the history, and the new person
+  gets a bell notice. The list shows « Toute l’équipe », « À moi » or « Non attribuées » with the assignee's initials.
+  Schema 1.6.0. See [MARKETING.md](MARKETING.md#inbox-977).
+- User decisions on 2026-12-21: only active commercials can be assigned; availability and absences are decided later.
+- On staging since 2026-12-21 (PR #1475), checked with the staging-only « QA Commercial » (user 10934, role
+  « Boîte de réception (QA) »). The layout fix `fix/981-inbox-assignment-layout-20261221` gives the contact's name and
+  the search their room at 768 and 1024 px. On staging only one real commercial can open the inbox today: giving
+  « Boîte de réception » to the Commercial role's menu is an owner setting.
+- Still open in #981: automatic rules, availability, internal notes and mentions, the « un collègue répond » signal.
+
+# Rooming keeps its travellers during and after the trip (production hotfix, develop port) — 2026-12-21
+
+- No issue; found on staging edition 208655 (field app tutorial). Hotfix `hotfix/rooming-on-trip-travellers-20261221`
+  from `main` (PR #1473); this port `fix/rooming-on-trip-travellers-develop-20261221` to `develop`.
+  `get_edition_confirmed_lead_ids()` keeps `confirmed`, `current_trip` and `past_trip` leads, so the classic free
+  rooms, the CRM Next « Chambres » count and « Placement » (#1165, #1166) and the field « Chambres » (#1167) keep the
+  travellers once the lifecycle moves them on. See the [release note](releases/2026-12-21-rooming-on-trip-travellers.md).
+- Port PR #1474 merged as 9b1cd153, deployed and checked on staging edition 208655 (board, field « Chambres » screen
+  and packet, office save, free rooms). Production: PR #1473 merged as 72e3d0fb and deployed on 2026-12-21.
+
 # HR availability window, late-change requests and reminders (v2) — #1434 — 2026-12-16
 
 - Sub-issue of the HR epic #1367, P1, on top of #1432. Merged into `develop` (PR #1461) and on staging since

@@ -825,6 +825,13 @@ if (!function_exists('wp_kses')) {
 }
 function esc_html($str)        { return htmlspecialchars((string) $str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false); }
 function esc_textarea($str)    { return htmlspecialchars((string) $str, ENT_QUOTES, 'UTF-8'); }
+// WordPress's sign-out link as wp_nonce_url() returns it: escaped for HTML (&amp;) and signed (#1397, #1510).
+if (!function_exists('wp_logout_url')) {
+    function wp_logout_url($redirect = '') {
+        $redirect = $redirect !== '' ? '&redirect_to=' . urlencode($redirect) : '';
+        return esc_html(site_url('/wp-login.php?action=logout' . $redirect . '&_wpnonce=logout-nonce'));
+    }
+}
 function sanitize_html_class($str, $fallback = '') { return preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $str) ?: $fallback; }
 function wp_rand($min = 0, $max = 0) { return $min; }
 function checked($value, $current = true, $display = true) { $result = (string) $value === (string) $current ? ' checked="checked"' : ''; if ($display) echo $result; return $result; }

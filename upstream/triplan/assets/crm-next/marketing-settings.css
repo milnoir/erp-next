@@ -77,3 +77,12 @@
   .marketing-number > .button { min-height:44px; }
   .marketing-number-form .button { width:100%; justify-content:center; }
 }
+/* Inbox assignment rules (#981 part 2). */
+.marketing-inbox-rules { flex-direction:column; align-items:stretch; }
+.marketing-inbox-rules h3 { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.marketing-rules-turns { display:flex; flex-wrap:wrap; gap:8px 20px; }
+.marketing-inbox-rules .marketing-rules-cap { align-self:end; margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.45; }
+@media (pointer:coarse) {
+  .marketing-inbox-rules :is(select, input[type="number"]) { min-height:44px; font-size:16px; }
+  .marketing-inbox-rules .marketing-delivery-check { min-height:44px; align-items:center; }
+}

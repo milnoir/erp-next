@@ -228,7 +228,7 @@
         const eligible = person => Object.keys(roles).filter(key=>roles[key].enabled && (!fieldOnly || roles[key].fieldTeam) && (person.roles || ['accompagnateur']).includes(roles[key].role));
         (context.options || []).filter(p => eligible(p).length && matches(p.name, search.value)).forEach(person => {
           // The server's order (free, no answer, already on a trip, not free last); a caller without availability sorts its own.
-          const row = document.createElement('div'); row.className = `crm-edition-picker-row${blocked(person) ? ' is-blocked' : ''}`;
+          const row = document.createElement('div'); row.className = `crm-edition-picker-row${blocked(person) ? ' is-blocked' : ''}`; row.dataset.personId = String(Number(person.id));
           const assigned = Object.values(context.value || {}).some(ids => Array.isArray(ids) && ids.map(Number).includes(Number(person.id)));
           row.innerHTML = `<div><strong>${esc(person.name)}</strong><small><span class="crm-edition-person-status">${person.status === 'freelance' ? 'Freelance' : 'Team'}</span> · ${availability(person, assigned).join(' · ')}${experience(person, context)}</small></div><div class="crm-edition-picker-row__actions"></div>`;
           eligible(person).forEach(role => {
@@ -237,11 +237,23 @@
             if (blocked(person) && !assigned) button.title = `${person.name} n’est pas libre sur ce voyage`;
             button.setAttribute('aria-label', `Ajouter ${person.name} · ${button.textContent.slice(2)}`);
             button.addEventListener('click', async () => {
-              if (busy) return; busy = true; error.hidden = true;
+              if (busy) return; busy = true; error.hidden = true; let refused = false;
               dialog.querySelectorAll('button,input').forEach(n => n.disabled = true);
               try { const saved = await add(person, role, context); if (saved !== false) { result = saved; busy = false; dialog.close(); } }
-              catch (failure) { error.textContent = failure.message; error.hidden = false; }
-              finally { busy = false; dialog.querySelectorAll('button,input').forEach(n => n.disabled = false); if (dialog.isConnected) render(); }
+              catch (failure) {
+                error.textContent = failure.message; error.hidden = false; refused = true;
+                // #1464: a refusal can come from a change made meanwhile (someone now « Pas libre »): re-read the list,
+                // still locked, so the row shows it at once. If the re-read fails, the list stays as it was.
+                try { context = (await load()) || context; } catch (_) { /* The refusal message stays. */ }
+              }
+              finally {
+                busy = false; dialog.querySelectorAll('button,input').forEach(n => n.disabled = false);
+                if (dialog.isConnected) { const top = list.scrollTop; render(); list.scrollTop = top; }
+                // The clicked button was replaced: give focus back where the dialog starts.
+                if (dialog.open && !dialog.contains(document.activeElement)) search.focus();
+                // A refused person can move (not free goes last): keep their row, with its new state, in view.
+                if (refused && dialog.open) list.querySelector(`[data-person-id="${Number(person.id)}"]`)?.scrollIntoView?.({block: 'nearest'});
+              }
             });
             row.lastElementChild.append(button);
           }); list.append(row);

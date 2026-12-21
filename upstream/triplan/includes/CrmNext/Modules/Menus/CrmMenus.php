@@ -4,6 +4,7 @@ namespace CrmNext\Modules\Menus;
 use CrmNext\Core\Hooks;
 use CrmNext\Core\I18n\CrmNextLocale;
 use CrmNext\Core\Access\{CrmAccess, CrmRoles};
+use CrmNext\Core\Renderer\CrmNext;
 
 /**
  * Assigned menu URLs grant CRM module access; action capabilities remain authoritative. The application provides
@@ -64,13 +65,6 @@ final class CrmMenus
     {
         $normalize = Hooks::get('navigation.normalize');
         return $normalize ? (string) $normalize($url, 'team') : '';
-    }
-
-    /** The sign-out link of the logout action (hook navigation.logout_url: callable(): string; otherwise WordPress's). */
-    private static function logoutUrl(): string
-    {
-        $url = Hooks::get('navigation.logout_url');
-        return $url ? (string) $url() : wp_logout_url();
     }
 
     /** Pages that check their own access (hook menus.open_pages): shown to everyone, and allowed as menu targets. */
@@ -458,7 +452,7 @@ final class CrmMenus
                     $item['href']=home_url('/CRM'.$path); $item['page']=$page; $item['query']=$query;
                 } elseif ($item['target']==='create' && !($creation && $creation::types())) continue;
                 elseif (str_starts_with($item['target'],'create:') && !($creation && $creation::canCreate(substr($item['target'],7)))) continue;
-                elseif ($item['target']==='logout') $item['href']=self::logoutUrl();
+                elseif ($item['target']==='logout') $item['href']=CrmNext::logoutUrl();
                 $out[]=$item;
             }
             return $out;

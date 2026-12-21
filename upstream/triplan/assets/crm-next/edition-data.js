@@ -60,8 +60,9 @@
     const trip=text(row.short_title||row.trip||row.title);
     // Tables show « YouVIP - lieu » / « Business - lieu »; calendars show the place after the type icon.
     const tripLabel=privateTrip?tripKinds[kind].label+' - '+(text(row.place)||trip):trip;
-    // A private trip's calendar end is exclusive (the day after its last day), like start + duration for group trips.
-    const end=date(row.end)||start,lastDay=privateTrip&&end>start?localDay(new Date(new Date(end+'T12:00:00').getTime()-864e5)):end;
+    // The calendar end is exclusive, the day after the trip's last day: departure + duration for a group trip, the
+    // recorded end + 1 for a private one. The record shows the last day (7 → 9 January for 3 days from the 7th, D-16, #1463).
+    const end=date(row.end)||start,lastDay=end>start?localDay(new Date(new Date(end+'T12:00:00').getTime()-864e5)):end;
     return {...row,id:editionId,trip,tripLabel,name:trip,date:start,start,end,lastDay,destinationId:number(row.destination_id),
       capacity:number(row.places),places:number(row.places),reservations:number(row.reservations),confirmed:number(row.confirmed),available:number(row.available),availableForSale:number(row.available_insite),newCount:number(row.newCount??row.new),notPaid:number(row.notPaid??row.not_paid),
       statusCategory:category,statusLabel:statusLabels[category]||category,kind,privateTrip,kindLabel:tripKinds[kind].label,place:text(row.place),tripLead:number(row.tripLead),tripLeadLabel:text(row.tripLeadLabel),saleStatus:sale,isPast:bool(row.is_past),onSale:sale==='available',published:row.post_status==='publish',trashed:row.post_status==='trash',

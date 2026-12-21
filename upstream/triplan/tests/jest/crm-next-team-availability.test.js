@@ -28,6 +28,50 @@ describe.each(['assets/js/admin/editions/provider-link.js','assets/crm-next/vend
     expect([...rows[1].querySelectorAll('button')].some(button=>!button.disabled)).toBe(true);
   });
 
+  // #1464: Nour answered « Pas libre » after the dialog opened; the server refuses her (422) and the open list catches up.
+  const refusal='Nour n’est pas libre le 4 janvier 2027 : choisissez une autre personne ou changez d’abord ses disponibilités.';
+  const nowNotFree={...options[1],availability:{state:'pas_libre',notFree:['2027-01-04']}};
+  const names=()=>[...document.querySelectorAll('.crm-edition-picker-row strong')].map(node=>node.textContent);
+  const rowOf=name=>[...document.querySelectorAll('.crm-edition-picker-row')].find(row=>row.querySelector('strong').textContent===name);
+
+  test('a refusal re-reads the list: the person shows « Pas libre » at once, greyed and not selectable, message kept',async()=>{
+    const scrolled=jest.fn();Element.prototype.scrollIntoView=scrolled;
+    let reload;const load=jest.fn().mockResolvedValueOnce({value:{},options}).mockImplementationOnce(()=>new Promise(resolve=>{reload=resolve;}));
+    const add=jest.fn().mockRejectedValue(Object.assign(new Error(refusal),{status:422}));
+    window.TriplanProviderLinkControls.linkTeam(null,{load,add});await flush();
+    const button=rowOf('Nour').querySelector('button');button.focus();button.click();await flush();
+    const alert=document.querySelector('dialog [role=alert]');
+    expect(alert.hidden).toBe(false);expect(alert.textContent).toBe(refusal);
+    // Still locked while the list is read again: the stale « Sans réponse » row cannot be clicked twice.
+    expect(load).toHaveBeenCalledTimes(2);
+    expect([...document.querySelectorAll('dialog button:not([data-close]),dialog input')].every(node=>node.disabled)).toBe(true);
+    reload({value:{},options:[options[0],options[2],nowNotFree]});await flush();
+    expect(names()).toEqual(['Sara','Ali','Nour']);
+    const nour=rowOf('Nour');
+    expect(nour.classList.contains('is-blocked')).toBe(true);
+    expect([...nour.querySelectorAll('.crm-edition-person-status')].slice(1).map(node=>node.textContent)).toEqual(['Pas libre · 4 janv.']);
+    expect([...nour.querySelectorAll('button')].every(node=>node.disabled)).toBe(true);
+    expect(nour.querySelector('button').title).toBe('Nour n’est pas libre sur ce voyage');
+    expect([...rowOf('Sara').querySelectorAll('button')].every(node=>!node.disabled)).toBe(true);
+    expect(alert.hidden).toBe(false);expect(alert.textContent).toBe(refusal);
+    expect(document.activeElement).toBe(document.querySelector('dialog input[type=search]'));
+    expect(document.querySelector('dialog').open).toBe(true);
+    // Not free goes last: her row is brought into view in the list instead of leaving someone else under the pointer.
+    expect(scrolled).toHaveBeenCalledTimes(1);expect(scrolled.mock.contexts[0]).toBe(nour);expect(scrolled).toHaveBeenCalledWith({block:'nearest'});
+    delete Element.prototype.scrollIntoView;
+  });
+
+  test('when the re-read fails too, the message and the earlier list stay and the dialog is usable again',async()=>{
+    const load=jest.fn().mockResolvedValueOnce({value:{},options}).mockRejectedValueOnce(new Error('Réseau indisponible.'));
+    window.TriplanProviderLinkControls.linkTeam(null,{load,add:jest.fn().mockRejectedValue(new Error(refusal))});await flush();
+    rowOf('Nour').querySelector('button').click();await flush();
+    expect(document.querySelector('dialog [role=alert]').textContent).toBe(refusal);
+    expect(names()).toEqual(['Sara','Nour','Ali']);
+    expect(rowOf('Nour').textContent).toContain('Sans réponse');
+    expect([...rowOf('Nour').querySelectorAll('button')].every(node=>!node.disabled)).toBe(true);
+    expect(document.querySelector('dialog input[type=search]').disabled).toBe(false);
+  });
+
   test('a member already on the trip keeps the warning; other roles keep « Disponible »',()=>{
     const {availability,notFree,blocked}=window.TriplanProviderLinkControls;
     const text=list=>list.map(html=>html.replace(/<[^>]+>/g,''));

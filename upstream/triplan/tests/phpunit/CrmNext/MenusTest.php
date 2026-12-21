@@ -41,6 +41,17 @@ final class MenusTest extends CrmNextTestCase
         ], CrmMenus::actions());
     }
 
+    public function testTheLogoutActionOpensThePlainSignOutLink(): void
+    {
+        // #1510: the menu's link reaches the page as JSON, like the configuration's logoutUrl.
+        Hooks::provide('navigation.logout_url', static fn(): string => 'https://example.test/wp-login.php?action=logout&amp;_wpnonce=n1');
+        $id = CrmMenus::save(['name' => 'Sortie', 'surfaces' => ['header' => [], 'desktop' => [CrmMenus::item('out', 'Se déconnecter', 'fa-solid fa-right-from-bracket', 'action', 'logout')], 'mobile' => []]], 0);
+        Hooks::add('roles.built_in', ['agent' => 'Agent']);
+        CrmMenus::assign('agent', $id);
+        $this->signIn(7, ['agent']);
+        self::assertSame('https://example.test/wp-login.php?action=logout&_wpnonce=n1', CrmMenus::current()['desktop'][0]['href']);
+    }
+
     public function testItemsAndTheProtectedSettingsMenu(): void
     {
         $builder = CrmMenus::item('menu-builder', 'Menus', 'fa-solid fa-bars-staggered', 'url', '/CRM/menu-builder');

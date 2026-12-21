@@ -21,6 +21,7 @@
             <file>tests/phpunit/Website/PublicContentRefinementsTest.php</file>
             <file>tests/phpunit/Website/UnfinishedFormsTest.php</file>
             <file>tests/phpunit/Website/EditionWaitlistTest.php</file>
+            <file>tests/phpunit/Website/Booking/BookingTermsCancellationTest.php</file>
             <directory>tests/phpunit/Creation</directory>
             <file>tests/phpunit/HeaderNavigationTest.php</file>
             <file>tests/phpunit/CatalogueTableDataTest.php</file>
@@ -110,6 +111,7 @@
             <directory>tests/phpunit/Newsletter</directory>
             <file>tests/phpunit/Models/ContactTest.php</file>
             <file>tests/phpunit/Models/LeadColumnStatusQueryTest.php</file>
+            <file>tests/phpunit/Models/EditionTravellerCountsTest.php</file>
             <file>tests/phpunit/Analytics/LeadClientAudienceTest.php</file>
             <file>tests/phpunit/Analytics/LeadGenderDistributionTest.php</file>
             <file>tests/phpunit/Analytics/LeadPaymentDistributionTest.php</file>
@@ -172,6 +174,7 @@
             <file>tests/phpunit/Website/Booking/BookingPhoneNumberTest.php</file>
             <file>tests/phpunit/Website/Booking/DestinationConfirmationPageTest.php</file>
             <file>tests/phpunit/Classes/GetSingleLeadItemTypeTest.php</file>
+            <file>tests/phpunit/Classes/EditionRoomingTravellersTest.php</file>
             <!-- Last: the core caches its icon list on first read, so Triplan's menu tests read it with Triplan's labels first. -->
             <directory>tests/phpunit/CrmNext</directory>
         </testsuite>
@@ -225,6 +228,7 @@
             <exclude>tests/phpunit/Website/DestinationDiscoveryTest.php</exclude>
             <exclude>tests/phpunit/Website/UnfinishedFormsTest.php</exclude>
             <exclude>tests/phpunit/Website/EditionWaitlistTest.php</exclude>
+            <exclude>tests/phpunit/Website/Booking/BookingTermsCancellationTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/DestinationPaymentRecoveryTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/BookingBlacklistTest.php</exclude>
             <exclude>tests/phpunit/Website/PublicLegacyAssetsTest.php</exclude>
@@ -310,6 +314,8 @@
             <exclude>tests/phpunit/Website/Booking/BookingPhoneNumberTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/DestinationConfirmationPageTest.php</exclude>
             <exclude>tests/phpunit/Classes/GetSingleLeadItemTypeTest.php</exclude>
+            <exclude>tests/phpunit/Classes/EditionRoomingTravellersTest.php</exclude>
+            <exclude>tests/phpunit/Models/EditionTravellerCountsTest.php</exclude>
         </testsuite>
     </testsuites>
 

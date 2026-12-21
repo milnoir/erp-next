@@ -609,7 +609,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `dashboards.block` | callable(key, block id, filters, definition): payload keys | `CrmNextDashboards::block()`: the indicators (`metrics`, `groups`, `notices`, `chart`, `rows`, …; `metric()` and `label()` help), over `{kind, metrics: [], groups: [], notices: []}` | the empty payload |
 | `users.role_settings` | list of `key => {section, fields, option, default, read(role), validate(values), save(role, values)}` | `CrmUsers::payload()` role rows, `CrmNextUsers`: the application's own role section (value, version, new role default, save with the option snapshot) | none |
 | `navigation.normalize` | callable(url, scope): string | `CrmMenus::path()`: a menu target's local CRM path ('' refuses it) | every page refused |
-| `navigation.logout_url` | callable(): string | `CrmMenus`: the logout action's link | `wp_logout_url()` |
+| `navigation.logout_url` | callable(): string: the sign-out link | `CrmNext::logoutUrl()`, which turns `&amp;` back into `&` because the page reads the link from JSON (#1397, #1510): `CrmNext::config()` `logoutUrl` and the menus' logout action (`CrmMenus`) | `wp_logout_url()`, made plain the same way |
 | `menus.icon_labels` | callable(): [icon without « fa-solid » => words] | `CrmMenus::icons()`: extra search words of icons (`assets/data/menu-icons.json`) | none |
 | `menus.pages` | callable(): [{title, url}] | `CrmMenus::pages()`: pages an item can open (the menu builder is removed) | none |
 | `menus.creation` | class with static `catalogue()`, `types()`, `canCreate(type)` | `CrmMenus`: the « Créer » actions, validated and filtered for the user | no creation actions |

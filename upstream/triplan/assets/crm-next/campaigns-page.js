@@ -1,4 +1,6 @@
-/* « Marketing › Campagnes » (#968): WhatsApp campaigns. The list, the open campaign (its draft: audience, consent theme,
+/* « Marketing › Campagnes » (#968): WhatsApp campaigns, and email campaigns (#975: subject, preview text, layout and
+   blocks, an image from the media library, previewed in a sandboxed frame, tested on one address, sent in batches with
+   their results from Amazon SES). The list, the open campaign (its draft: audience, consent theme,
    approved marketing template, a source for each variable, the media link, and for a carousel (#967) each card's content
    from the catalogue (a departure, a destination or an activity, whose photo, name, date, price, places and tracked link
    the card's variables may take), media link and variables; or, once launched, what happened to its
@@ -21,6 +23,11 @@
   const typed = source => !['preferences_url', 'preferences_key'].includes(source) && !String(source).startsWith('item_');
   const placeholder = (source, media) => media ? 'https://…' : source === 'literal' ? 'Texte' : 'Si absent : texte de remplacement';
   const RUNNING = ['scheduled', 'sending'];
+  const BLOCK_ICONS = {title:'heading', text:'align-left', image:'image', button:'hand-pointer'};
+  const channelIcon = channel => channel === 'email' ? icon('envelope') : icon('whatsapp', 'brands');
+  const emptyBlock = type => type === 'image' ? {type, url:'', alt:'', link:''} : type === 'button' ? {type, label:'', url:''} : {type, text:''};
+  const cloneEmail = email => ({subject:email?.subject || '', preheader:email?.preheader || '', layout:email?.layout || '', first_name_default:email?.first_name_default || '',
+    blocks:(Array.isArray(email?.blocks) ? email.blocks : []).map(block => ({...block}))});
   const PREVIEW_DELAY = 450;
   const POLL = 15000;
 
@@ -44,8 +51,10 @@
     const confirm = options.confirm || (spec => window.CrmConfirm.open(spec));
     const request = options.request || call;
     const events = new AbortController(), signal = events.signal;
-    let campaigns = [], rights = {}, sending = {enabled:false, paused:false}, threshold = 100, simulated = false, testNumbers = [];
-    let choices = {audiences:[], templates:[], others:[], sources:{}, topics:{}};
+    let campaigns = [], rights = {}, sending = {enabled:false, paused:false}, threshold = 100, simulated = false, testNumbers = [], testEmail = '';
+    let choices = {audiences:[], templates:[], others:[], sources:{}, topics:{}, layouts:[], default_layout:'', blocks:{}};
+    // The channel of the last new campaign, offered again; the email preview's dialog and its width.
+    let newChannel = 'whatsapp', dialog = null, frameWidth = 'desktop';
     let current = null, draft = null, saved = '', busy = '', error = '', stepError = '';
     let preview = null, previewError = '', previewing = false, timer = 0, pending = null, poll = 0;
     // The catalogue's choices for a carousel's cards, read once when a carousel is chosen.
@@ -59,7 +68,9 @@
 
     const isDraft = () => !current || current.status === 'draft';
     const editable = () => rights.can_prepare && isDraft();
-    const snapshot = () => JSON.stringify(draft ? {name:draft.name.trim(), audience:draft.audience_id, topic:draft.topic, template:draft.template_id, variables:draft.variables, media:draft.media.trim()} : null);
+    const snapshot = () => JSON.stringify(draft ? {channel:draft.channel, name:draft.name.trim(), audience:draft.audience_id, topic:draft.topic, template:draft.template_id, variables:draft.variables,
+      media:draft.media.trim(), email:draft.channel === 'email' ? draft.email : null} : null);
+    const isEmail = () => draft?.channel === 'email';
     const dirty = () => !!draft && editable() && snapshot() !== saved;
     const template = () => choices.templates.find(item => item.id === draft?.template_id) || null;
     const copy = value => Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {}).map(([key, choice]) => [key, {...choice}]));
@@ -74,6 +85,7 @@
       if (data.threshold) threshold = Number(data.threshold) || 100;
       if ('simulated' in data) simulated = data.simulated === true;
       if (Array.isArray(data.test_numbers)) testNumbers = data.test_numbers;
+      if (typeof data.test_email === 'string') testEmail = data.test_email;
       if (data.campaign) {
         current = data.campaign;
         const index = campaigns.findIndex(item => item.id === current.id);
@@ -87,7 +99,7 @@
         +(rights.can_prepare ? '<button type="button" class="button compact" data-campaign="new"'+(busy ? ' disabled' : '')+'>'+icon('plus')+'<span>Nouvelle</span></button>' : '')+'</div>'
         +(campaigns.length ? '<ul class="campaign-items">'+campaigns.map(item => '<li><button type="button" class="campaign-item" data-campaign-open="'+item.id+'"'
           +(item.id === open ? ' aria-current="true"' : '')+'><span class="campaign-item-name">'+esc(item.name)+'</span>'
-          +'<span class="campaign-item-meta">'+badge(item)+'<span>'+icon('whatsapp', 'brands')+' '+esc(item.channel_label)+'</span>'
+          +'<span class="campaign-item-meta">'+badge(item)+'<span>'+channelIcon(item.channel)+' '+esc(item.channel_label)+'</span>'
           +(item.status === 'draft' ? '' : '<span>'+plural(item.recipients_count, 'destinataire', 'destinataires')+'</span>')+'</span>'
           +'<span class="campaign-item-date">'+esc(item.status === 'scheduled' ? 'Le '+when(item.scheduled_at) : item.launched_at ? 'Lancée le '+when(item.launched_at) : 'Modifiée le '+when(item.updated_at))+'</span></button></li>').join('')+'</ul>'
           : '<p class="campaign-empty">Aucune campagne.'+(rights.can_prepare ? ' Créez la première avec « Nouvelle ».' : '')+'</p>');
@@ -165,7 +177,11 @@
       const lock = editable() ? '' : ' disabled';
       const others = choices.others.length ? '<details class="campaign-others"><summary>'+plural(choices.others.length, 'modèle approuvé non utilisable', 'modèles approuvés non utilisables')+'</summary><ul>'
         +choices.others.map(item => '<li><strong>'+esc(item.name)+' · '+esc(item.language)+'</strong> '+esc(item.reason)+'</li>').join('')+'</ul></details>' : '';
-      editor.innerHTML = '<form class="campaign-form" data-campaign-form novalidate>'
+      const email = isEmail();
+      editor.innerHTML = '<form class="campaign-form" data-campaign-form data-channel="'+(email ? 'email' : 'whatsapp')+'" novalidate>'
+        +(current ? '' : '<fieldset class="campaign-group" data-channel-choice><legend>Canal</legend><div class="campaign-when campaign-channel">'
+          +['whatsapp', 'email'].map(channel => '<label><input type="radio" name="channel" value="'+channel+'"'+(draft.channel === channel ? ' checked' : '')+lock+'> '
+            +channelIcon(channel)+' '+(channel === 'email' ? 'Email' : 'WhatsApp')+'</label>').join('')+'</div></fieldset>')
         +'<label class="field campaign-name">Nom de la campagne<input name="name" maxlength="120" required value="'+esc(draft.name)+'" autocomplete="off"'+lock+'></label>'
         +(rights.can_prepare ? '' : '<p class="campaign-note">'+icon('lock')+'<span>Lecture seule : préparer une campagne demande le droit « Préparer une campagne ».</span></p>')
         +'<fieldset class="campaign-group"><legend>Destinataires</legend><div class="campaign-fields">'
@@ -173,16 +189,125 @@
           +esc(item.name)+(item.count === null ? '' : ' · '+number(item.count))+'</option>').join('')+'</select></label>'
         +'<label class="field">Thème du consentement<select name="topic"'+lock+'><option value="">Tous les thèmes</option>'+Object.entries(choices.topics).map(([key, label]) => '<option value="'+esc(key)+'"'
           +(key === draft.topic ? ' selected' : '')+'>'+esc(label)+'</option>').join('')+'</select></label></div>'
-        +'<p class="campaign-hint">Seules les personnes qui acceptent le marketing WhatsApp (et ce thème) et qui ne sont pas sur la liste de suppression reçoivent le message.</p></fieldset>'
-        +'<fieldset class="campaign-group"><legend>Modèle</legend><label class="field">Modèle marketing approuvé<select name="template"'+lock+'><option value="">Choisir…</option>'
+        +'<p class="campaign-hint">Seules les personnes qui acceptent le marketing '+(email ? 'par email' : 'WhatsApp')+' (et ce thème) et qui ne sont pas sur la liste de suppression reçoivent le message.</p></fieldset>'
+        +(email ? emailHtml(lock)+'<div class="campaign-actions" data-campaign-actions></div></form>' : '<fieldset class="campaign-group"><legend>Modèle</legend><label class="field">Modèle marketing approuvé<select name="template"'+lock+'><option value="">Choisir…</option>'
         +choices.templates.map(item => '<option value="'+esc(item.id)+'"'+(item.id === draft.template_id ? ' selected' : '')+'>'+esc(item.name+' · '+item.language)+'</option>').join('')+'</select></label>'
         +(draft.template_id && !template() ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>Le modèle enregistré n’est plus approuvé : choisissez-en un autre.</span></p>' : '')
         +(choices.templates.length ? '' : '<p class="campaign-hint">Aucun modèle marketing approuvé : créez-en un dans « Modèles WhatsApp ».</p>')+others+'</fieldset>'
         +'<div data-campaign-message>'+variablesHtml(lock)+'</div>'
-        +'<div class="campaign-actions" data-campaign-actions></div></form>';
+        +'<div class="campaign-actions" data-campaign-actions></div></form>');
       window.PrototypeControls?.enhance?.(editor);
       renderActions();
-      void loadCatalogue();
+      if (!email) void loadCatalogue();
+    }
+
+    // An email campaign's message: subject, preview text, layout, default first name, then its blocks.
+    function emailHtml(lock) {
+      const e = draft.email, layouts = choices.layouts.some(item => item.key === e.layout) || !e.layout ? choices.layouts : [...choices.layouts, {key:e.layout, name:e.layout+' (indisponible)'}];
+      return '<fieldset class="campaign-group"><legend>Email</legend><div class="campaign-fields">'
+        +'<label class="field">Objet<input name="subject" maxlength="150" autocomplete="off" value="'+esc(e.subject)+'"'+lock+'></label>'
+        +'<label class="field">Texte d’aperçu<input name="preheader" maxlength="150" autocomplete="off" placeholder="Affiché après l’objet dans la boîte" value="'+esc(e.preheader)+'"'+lock+'></label>'
+        +'<label class="field">Mise en page<select name="layout"'+lock+'><option value="">Choisir…</option>'+layouts.map(item => '<option value="'+esc(item.key)+'"'+(item.key === e.layout ? ' selected' : '')+'>'
+          +esc(item.name)+'</option>').join('')+'</select></label>'
+        +'<label class="field">Prénom par défaut<input name="first_name_default" maxlength="40" autocomplete="off" placeholder="Ex. voyageur" value="'+esc(e.first_name_default)+'"'+lock+'></label></div>'
+        +'<p class="campaign-hint">'+icon('user')+' Écrivez <code>{{prenom}}</code> pour le prénom de chaque personne (objet, titre, texte, bouton) ; sans prénom connu, le prénom par défaut le remplace.</p></fieldset>'
+        +'<fieldset class="campaign-group"><legend>Blocs <span class="count">'+e.blocks.length+'</span></legend><ol class="email-blocks" data-email-blocks>'+e.blocks.map((block, index) => blockHtml(block, index, lock)).join('')+'</ol>'
+        +(lock ? '' : '<div class="email-add" role="group" aria-label="Ajouter un bloc">'+Object.entries(choices.blocks).map(([type, label]) => '<button type="button" class="button compact" data-block-add="'+esc(type)+'"'
+          +(e.blocks.length >= 40 ? ' aria-disabled="true"' : '')+'>'+icon(BLOCK_ICONS[type] || 'plus')+'<span>'+esc(label)+'</span></button>').join('')+'</div>')
+        +'<p class="campaign-hint">Texte : une ligne vide sépare les paragraphes ; <code>**gras**</code> ; <code>[texte](https://…)</code> pour un lien. Chaque lien reçoit les UTM de la campagne (newsletter, email).</p></fieldset>';
+    }
+
+    function blockHtml(block, index, lock) {
+      const n = index + 1, count = draft.email.blocks.length, label = choices.blocks[block.type] || block.type, id = 'email-block-'+n;
+      const field = (key, name, attrs = '') => '<label class="field" for="'+id+'-'+key+'">'+name+'<input id="'+id+'-'+key+'" data-block-field="'+key+'" autocomplete="off" value="'+esc(block[key])+'"'+attrs+lock+'></label>';
+      const tools = lock ? '' : '<span class="email-block-tools">'
+        +'<button type="button" class="icon-button" data-block-move="up" aria-label="Monter le bloc '+n+'"'+(index === 0 ? ' aria-disabled="true"' : '')+'>'+icon('arrow-up')+'</button>'
+        +'<button type="button" class="icon-button" data-block-move="down" aria-label="Descendre le bloc '+n+'"'+(index === count - 1 ? ' aria-disabled="true"' : '')+'>'+icon('arrow-down')+'</button>'
+        +'<button type="button" class="icon-button" data-block-remove aria-label="Supprimer le bloc '+n+'">'+icon('trash')+'</button></span>';
+      const body = block.type === 'title' ? field('text', '<span class="sr-only">Titre du bloc '+n+'</span>', ' maxlength="200" placeholder="Titre"')
+        : block.type === 'text' ? (lock ? '' : '<div class="email-text-tools" role="group" aria-label="Mise en forme du bloc '+n+'">'
+            +'<button type="button" class="button compact" data-text-tool="bold">'+icon('bold')+'<span>Gras</span></button>'
+            +'<button type="button" class="button compact" data-text-tool="link">'+icon('link')+'<span>Lien</span></button>'
+            +'<button type="button" class="button compact" data-text-tool="name">'+icon('user')+'<span>Prénom</span></button></div>')
+          +'<label class="field" for="'+id+'-text"><span class="sr-only">Texte du bloc '+n+'</span><textarea id="'+id+'-text" data-block-field="text" rows="5" maxlength="5000"'+lock+'>'+esc(block.text)+'</textarea></label>'
+        : block.type === 'image' ? '<div class="campaign-fields">'+field('url', 'Lien de l’image', ' type="url" inputmode="url" maxlength="1000" placeholder="https://…"')
+            +(lock ? '' : '<button type="button" class="button compact email-block-pick" data-block-pick>'+icon('images')+'<span>Médiathèque</span></button>')
+            +field('alt', 'Texte alternatif', ' maxlength="200" placeholder="Ce que montre l’image"')+field('link', 'Lien au clic (facultatif)', ' type="url" inputmode="url" maxlength="1000" placeholder="https://…"')+'</div>'
+        : '<div class="campaign-fields">'+field('label', 'Texte du bouton', ' maxlength="60" placeholder="Réserver"')+field('url', 'Lien', ' type="url" inputmode="url" maxlength="1000" placeholder="https://…"')+'</div>';
+      return '<li class="email-block" data-block="'+index+'" data-type="'+esc(block.type)+'"><div class="email-block-head"><span class="email-block-title">'+icon(BLOCK_ICONS[block.type] || 'square')
+        +'<span>Bloc '+n+' · '+esc(label)+'</span></span>'+tools+'</div>'+body+'</li>';
+    }
+
+    // The blocks again after an addition, a move or a removal; the rest of the form stays as typed.
+    function redrawBlocks(focus) {
+      const host = editor.querySelector('[data-email-blocks]');
+      if (!host) return;
+      host.innerHTML = draft.email.blocks.map((block, index) => blockHtml(block, index, '')).join('');
+      const legend = host.closest('fieldset')?.querySelector('legend .count');
+      if (legend) legend.textContent = String(draft.email.blocks.length);
+      const full = draft.email.blocks.length >= 40;
+      editor.querySelectorAll('[data-block-add]').forEach(button => { if (full) button.setAttribute('aria-disabled', 'true'); else button.removeAttribute('aria-disabled'); });
+      focus?.();
+      renderActions(); lockSteps(); schedulePreview();
+    }
+
+    async function blockAction(control) {
+      if (!editable()) return;
+      read();
+      const row = control.closest('[data-block]'), blocks = draft.email.blocks;
+      if (control.dataset.blockAdd) {
+        if (blocks.length >= 40) return;
+        blocks.push(emptyBlock(control.dataset.blockAdd));
+        redrawBlocks(() => editor.querySelector('[data-block="'+(blocks.length - 1)+'"] [data-block-field]')?.focus());
+        return;
+      }
+      const index = Number(row?.dataset.block);
+      if (!Number.isInteger(index) || !blocks[index]) return;
+      if (control.dataset.blockMove) {
+        const to = control.dataset.blockMove === 'up' ? index - 1 : index + 1;
+        if (to < 0 || to >= blocks.length) return;
+        [blocks[index], blocks[to]] = [blocks[to], blocks[index]];
+        redrawBlocks(() => {
+          const moved = editor.querySelector('[data-block="'+to+'"]');
+          (moved?.querySelector('[data-block-move="'+control.dataset.blockMove+'"]:not([aria-disabled])') || moved?.querySelector('[data-block-move]:not([aria-disabled])'))?.focus();
+        });
+        return;
+      }
+      const filled = Object.entries(blocks[index]).some(([key, value]) => key !== 'type' && String(value).trim());
+      if (filled && !(await confirm({signal, title:'Supprimer le bloc '+(index + 1)+' ?', message:'Son contenu sera perdu.', confirmLabel:'Supprimer'}))) return;
+      blocks.splice(index, 1);
+      redrawBlocks(() => (editor.querySelector('[data-block="'+Math.min(index, blocks.length - 1)+'"] [data-block-remove]') || editor.querySelector('[data-block-add]'))?.focus());
+    }
+
+    // An image block's picture from the media library (scope « campaign »): its large size and its alternative text.
+    let picking = null;
+    async function pickImage(control) {
+      if (!editable() || picking) return;
+      read();
+      const index = Number(control.closest('[data-block]')?.dataset.block), block = draft.email.blocks[index];
+      if (!block) return;
+      if (!window.CrmMediaLibrary?.pick) { notice('La médiathèque est indisponible. Réessayez.'); return; }
+      picking = window.CrmMediaLibrary.pick({multiple:false, scope:'campaign', recordId:current?.id || 0, anchor:control});
+      const item = (await picking)?.[0];
+      picking = null;
+      if (!item || !draft?.email?.blocks[index]) return;
+      block.url = item.sizes?.large?.url || item.url || '';
+      if (!block.alt.trim()) block.alt = item.alt || '';
+      redrawBlocks(() => editor.querySelector('[data-block="'+index+'"] [data-block-pick]')?.focus());
+    }
+
+    // Bold, a link or the first name at the caret of a text block.
+    function textTool(control) {
+      const area = control.closest('[data-block]')?.querySelector('textarea');
+      if (!area || area.disabled) return;
+      const start = area.selectionStart, end = area.selectionEnd, chosen = area.value.slice(start, end);
+      const tool = control.dataset.textTool;
+      const text = tool === 'bold' ? '**'+(chosen || 'texte')+'**' : tool === 'link' ? '['+(chosen || 'texte du lien')+'](https://)' : '{{prenom}}';
+      area.focus();
+      area.setRangeText(text, start, end, 'end');
+      // A new link selects its address, to type it at once.
+      if (tool === 'link') { const at = area.selectionEnd - 9; area.setSelectionRange(at, at + 8); }
+      area.dispatchEvent(new Event('input', {bubbles:true}));
     }
 
     function renderActions() {
@@ -196,7 +321,7 @@
 
     // A launched campaign: its counters from the send and from Meta's reports, its note and its commands.
     function renderFollowUp() {
-      const item = current, stats = item.stats || {}, total = item.recipients_count || 0, waiting = stats.pending ?? (item.counts?.queued || 0) + (item.counts?.sending || 0);
+      const item = current, email = item.channel === 'email', stats = item.stats || {}, total = item.recipients_count || 0, waiting = stats.pending ?? (item.counts?.queued || 0) + (item.counts?.sending || 0);
       const done = Math.max(0, total - waiting), percent = total ? Math.round(done * 100 / total) : 0;
       const tile = (label, value, hint = '') => '<div class="campaign-tile"><strong>'+number(value)+'</strong><span>'+esc(label)+'</span>'+(hint ? '<small>'+esc(hint)+'</small>' : '')+'</div>';
       const reasons = (title, rows) => rows?.length ? '<div class="campaign-reasons"><h4>'+esc(title)+'</h4><ul>'+rows.map(row => '<li><span>'+esc(row.label)+'</span><span>'+number(row.count)+'</span></li>').join('')+'</ul></div>' : '';
@@ -206,12 +331,14 @@
         +(item.status === 'paused' ? command('resume', 'Reprendre', 'play', ' primary') : '')
         +(['scheduled', 'sending', 'paused'].includes(item.status) ? command('stop', 'Arrêter', 'stop', ' is-danger') : '');
       editor.innerHTML = '<div class="campaign-follow"><div class="campaign-follow-head"><h3>'+esc(item.name)+'</h3>'+badge(item)+'</div>'
-        +'<p class="campaign-meta">'+esc([item.audience || 'Audience supprimée', item.topic ? choices.topics[item.topic] || item.topic : 'Tous les thèmes', item.template].filter(Boolean).join(' · '))+'</p>'
+        +'<p class="campaign-meta">'+esc([email ? 'Email' : 'WhatsApp', item.audience || 'Audience supprimée', item.topic ? choices.topics[item.topic] || item.topic : 'Tous les thèmes', email ? item.email?.subject : item.template].filter(Boolean).join(' · '))+'</p>'
         +(item.note ? '<p class="campaign-note" role="status">'+icon('circle-info')+'<span>'+esc(item.note)+'</span></p>' : '')
         +(item.status === 'scheduled' ? '<p class="campaign-reach">Envoi prévu le '+esc(when(item.scheduled_at))+' à '+plural(total, 'destinataire', 'destinataires')+' (liste arrêtée au lancement).</p>'
           : '<div class="campaign-progress"><div class="campaign-progress-label"><span>'+number(done)+' sur '+plural(total, 'destinataire', 'destinataires')+' traités</span><span>'+percent+' %</span></div>'
             +'<div class="campaign-bar" role="progressbar" aria-label="Destinataires traités" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percent+'"><span style="width:'+percent+'%"></span></div></div>')
-        +(item.stats ? '<div class="campaign-tiles">'+tile('Acceptés par Meta', stats.accepted)+tile('Remis', stats.delivered)+tile('Lus', stats.read)+tile('Réponses', stats.replied)
+        +(item.stats ? '<div class="campaign-tiles">'+(email ? tile('Envoyés', stats.accepted)+tile('Remis', stats.delivered)+tile('Ouverts', stats.opened)+tile('Cliqués', stats.clicked)
+            +tile('Rebonds', stats.bounced)+(stats.complaints ? tile('Plaintes', stats.complaints, 'signalé comme spam') : '')
+            : tile('Acceptés par Meta', stats.accepted)+tile('Remis', stats.delivered)+tile('Lus', stats.read)+tile('Réponses', stats.replied))
           +tile('Échecs', stats.failed)+tile('Ignorés', stats.skipped, 'consentement, valeur absente')
           +(stats.simulated ? tile('Simulés', stats.simulated, 'hors production') : '')+(stats.uncertain ? tile('Incertains', stats.uncertain, 'jamais renvoyés') : '')
           +(stats.cancelled ? tile('Non envoyés', stats.cancelled, 'campagne arrêtée') : '')+tile('En attente', stats.pending)+'</div>'
@@ -219,7 +346,8 @@
         +(error ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(error)+'</span></p>' : '')
         +(commands ? '<div class="campaign-buttons"><span class="campaign-buttons-end">'+commands+'</span></div>'
           : ['scheduled', 'sending', 'paused'].includes(item.status) ? '<p class="campaign-hint">Mettre en pause ou arrêter demande le droit « Envoyer une campagne ».</p>' : '')
-        +'<p class="campaign-hint">Remis, lus et réponses viennent des accusés de Meta et de la boîte de réception ; les réponses arrivent dans la boîte de réception.</p></div>';
+        +'<p class="campaign-hint">'+(email ? 'Remis, ouverts, cliqués et rebonds viennent des événements d’Amazon SES ; une ouverture compte seulement si la messagerie affiche les images.'
+          : 'Remis, lus et réponses viennent des accusés de Meta et de la boîte de réception ; les réponses arrivent dans la boîte de réception.')+'</p></div>';
     }
 
     // The send panel: who receives it, the message, the cost, the limit, then test, approval and launch.
@@ -231,10 +359,10 @@
       body.classList.toggle('is-stale', previewing && !!preview && isDraft());
       if (!draft && !current) { body.innerHTML = '<p class="campaign-empty">Aucune campagne ouverte.</p>'; return; }
       if (!isDraft()) { body.innerHTML = timelineHtml(); return; }
-      body.innerHTML = preview ? sendHtml() : previewError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(previewError)+'</span></p><button type="button" class="button" data-campaign="preview">'+icon('rotate-right')+'<span>Réessayer</span></button>'
+      body.innerHTML = preview ? (isEmail() ? emailSendHtml() : sendHtml()) : previewError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(previewError)+'</span></p><button type="button" class="button" data-campaign="preview">'+icon('rotate-right')+'<span>Réessayer</span></button>'
         : '<span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span>';
       // Screen readers hear the count once it is fresh.
-      if (preview && !previewing) status.textContent = plural(preview.count, 'destinataire', 'destinataires')+' sur WhatsApp.';
+      if (preview && !previewing) status.textContent = plural(preview.count, 'destinataire', 'destinataires')+(isEmail() ? ' par email.' : ' sur WhatsApp.');
     }
 
     function limitHtml(limit) {
@@ -272,19 +400,8 @@
         +'<button type="button" class="button" data-campaign="test"'+(busy || !testable ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
         +(testable && !ready && stored ? '<p class="campaign-hint">Un test vers un numéro de test reste possible ; le lancement attend la correction ci-dessus.</p>' : '')
         +(simulated ? '<p class="campaign-hint">Hors production, seuls les numéros de test (« Clés API ») reçoivent un message.</p>' : '')+'</div>';
-      const approval = !approvalNeeded ? '' : '<div class="campaign-step"><h4>'+icon(approved ? 'circle-check' : 'user-check')+'<span>Validation</span></h4>'
-        +'<p class="campaign-meta">'+(approved ? 'Validée le '+esc(when(item.approved.at))+' par '+esc(item.approved.by)+' pour '+plural(item.approved.count, 'destinataire', 'destinataires')+'.'
-          : 'Au-delà de '+number(threshold)+' destinataires, une personne qui peut valider les campagnes valide celle-ci.')+'</p>'
-        +(!approved && rights.can_approve ? '<button type="button" class="button" data-campaign="approve"'+(busy || !ready ? ' aria-disabled="true"' : '')+'>'+icon('user-check')+'<span>'+(busy === 'approve' ? 'Validation…' : 'Valider')+'</span></button>' : '')+'</div>';
-      const gate = !sending.enabled ? 'Les envois marketing sont désactivés (« Réglages marketing »).' : sending.paused ? 'Arrêt d’urgence : aucun envoi marketing ne part.' : '';
-      const launchable = ready && tested && (!approvalNeeded || approved) && p.count > 0 && !gate;
-      const launch = !rights.can_send ? '<p class="campaign-hint">Lancer demande le droit « Envoyer une campagne ».</p>' : '<div class="campaign-step"><h4>'+icon('rocket')+'<span>Lancement</span></h4>'
-        +(gate ? '<p class="campaign-note">'+icon('lock')+'<span>'+esc(gate)+'</span></p>' : '')
-        +'<div class="campaign-when" role="radiogroup" aria-label="Moment de l’envoi"><label><input type="radio" name="when" value="now"'+(draft.when === 'later' ? '' : ' checked')+'> Maintenant</label>'
-        +'<label><input type="radio" name="when" value="later"'+(draft.when === 'later' ? ' checked' : '')+'> Programmer</label></div>'
-        +'<label class="field"'+(draft.when === 'later' ? '' : ' hidden')+'>Date et heure (heure du Maroc)<input type="datetime-local" data-launch-at value="'+esc(draft.at)+'"></label>'
-        +'<button type="button" class="button primary" data-campaign="launch"'+(busy || !launchable ? ' aria-disabled="true"' : '')+'>'+icon('rocket')+'<span>'+(busy === 'launch' ? 'Lancement…' : draft.when === 'later' ? 'Programmer' : 'Lancer')+'</span></button>'
-        +(!stored ? '<p class="campaign-hint">Enregistrez la campagne pour la tester et la lancer.</p>' : !tested && ready ? '<p class="campaign-hint">Envoyez d’abord un test du message actuel.</p>' : '')+'</div>';
+      const approval = approvalHtml(approvalNeeded, approved, ready);
+      const launch = launchHtml(ready && tested && (!approvalNeeded || approved) && p.count > 0, stored, tested, ready, '');
       return '<div class="campaign-total"><strong>'+number(p.count)+'</strong><span>'+(p.count > 1 ? 'destinataires' : 'destinataire')+' sur WhatsApp</span></div>'
         +(p.contacts ? '<p class="campaign-meta">Sur '+plural(p.contacts, 'contact', 'contacts')+' de l’audience</p>' : '')+reasons
         +(simulated && p.count ? '<p class="campaign-note">'+icon('flask')+'<span>Hors production : '+plural(p.live, 'numéro de test recevra', 'numéros de test recevront')+' le message ; '+plural(p.simulated, 'envoi simulé', 'envois simulés')+'.</span></p>' : '')
@@ -293,14 +410,109 @@
         +(stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')+test+approval+launch;
     }
 
+    // The launch: now or at a date, once the message is ready, tested and approved; $blocked: why it cannot leave.
+    function launchHtml(allowed, stored, tested, ready, blocked) {
+      const gate = !sending.enabled ? 'Les envois marketing sont désactivés (« Réglages marketing »).' : sending.paused ? 'Arrêt d’urgence : aucun envoi marketing ne part.' : blocked;
+      const launchable = allowed && !gate;
+      return !rights.can_send ? '<p class="campaign-hint">Lancer demande le droit « Envoyer une campagne ».</p>' : '<div class="campaign-step"><h4>'+icon('rocket')+'<span>Lancement</span></h4>'
+        +(gate ? '<p class="campaign-note">'+icon('lock')+'<span>'+esc(gate)+'</span></p>' : '')
+        +'<div class="campaign-when" role="radiogroup" aria-label="Moment de l’envoi"><label><input type="radio" name="when" value="now"'+(draft.when === 'later' ? '' : ' checked')+'> Maintenant</label>'
+        +'<label><input type="radio" name="when" value="later"'+(draft.when === 'later' ? ' checked' : '')+'> Programmer</label></div>'
+        +'<label class="field"'+(draft.when === 'later' ? '' : ' hidden')+'>Date et heure (heure du Maroc)<input type="datetime-local" data-launch-at value="'+esc(draft.at)+'"></label>'
+        +'<button type="button" class="button primary" data-campaign="launch"'+(busy || !launchable ? ' aria-disabled="true"' : '')+'>'+icon('rocket')+'<span>'+(busy === 'launch' ? 'Lancement…' : draft.when === 'later' ? 'Programmer' : 'Lancer')+'</span></button>'
+        +(!stored ? '<p class="campaign-hint">Enregistrez la campagne pour la tester et la lancer.</p>' : !tested && ready ? '<p class="campaign-hint">Envoyez d’abord un test du message actuel.</p>' : '')+'</div>';
+    }
+
+    function approvalHtml(needed, approved, ready) {
+      const item = current;
+      return !needed ? '' : '<div class="campaign-step"><h4>'+icon(approved ? 'circle-check' : 'user-check')+'<span>Validation</span></h4>'
+        +'<p class="campaign-meta">'+(approved ? 'Validée le '+esc(when(item.approved.at))+' par '+esc(item.approved.by)+' pour '+plural(item.approved.count, 'destinataire', 'destinataires')+'.'
+          : 'Au-delà de '+number(threshold)+' destinataires, une personne qui peut valider les campagnes valide celle-ci.')+'</p>'
+        +(!approved && rights.can_approve ? '<button type="button" class="button" data-campaign="approve"'+(busy || !ready ? ' aria-disabled="true"' : '')+'>'+icon('user-check')+'<span>'+(busy === 'approve' ? 'Validation…' : 'Valider')+'</span></button>' : '')+'</div>';
+    }
+
+    // The email as it leaves, in a sandboxed frame: no script runs, its links open a new tab.
+    const frame = (html, title) => '<iframe class="campaign-email-iframe" title="'+esc(title)+'" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc="'
+      +esc(String(html || '').replace('<head>', '<head><base target="_blank">'))+'"></iframe>';
+
+    // An email campaign's panel: its email recipients, the first one's email, the test to one address, the approval.
+    function emailSendHtml() {
+      const p = preview, item = current, stored = !!item && !dirty(), sample = p.sample;
+      const approvalNeeded = p.count > threshold, margin = Math.max(5, Math.ceil((item?.approved?.count || 0) * 0.05));
+      const approved = !!item?.approved?.current && p.count <= (item.approved.count || 0) + margin;
+      const tested = !!item?.tested?.current, ready = stored && !p.problems?.length, testable = stored && !(p.test_problems || p.problems || []).length;
+      const reasons = p.reasons?.length ? '<ul class="campaign-list-reasons">'+p.reasons.map(row => '<li><span>'+esc(row.label)+'</span><span>'+number(row.count)+'</span></li>').join('')+'</ul>' : '';
+      const email = sample ? '<div class="campaign-sample campaign-email-sample"><div class="campaign-email-head"><h4>'+(sample.contact ? 'Email de '+esc(sample.contact) : 'Email')+'</h4>'
+        +'<button type="button" class="button compact" data-email-expand>'+icon('up-right-and-down-left-from-center')+'<span>Agrandir</span></button></div>'
+        +'<p class="campaign-email-subject"><span>Objet</span> '+esc(sample.subject || 'Sans objet')+'</p>'
+        +(sample.preheader ? '<p class="campaign-email-preheader">'+esc(sample.preheader)+'</p>' : '')
+        +'<div class="campaign-email-frame">'+frame(sample.html, 'Aperçu de l’email')+'</div></div>' : '';
+      const problems = p.problems?.length ? '<ul class="campaign-problems">'+p.problems.map(text => '<li>'+icon('triangle-exclamation')+'<span>'+esc(text)+'</span></li>').join('')+'</ul>' : '';
+      const test = !rights.can_prepare ? '' : '<div class="campaign-step"><h4>'+icon(tested ? 'circle-check' : 'paper-plane')+'<span>Test</span></h4>'
+        +(item?.tested?.at ? '<p class="campaign-meta">'+(tested ? 'Testé' : 'Email changé depuis le test')+' : le '+esc(when(item.tested.at))+(item.tested.to ? ' vers '+esc(item.tested.to) : '')
+          +(item.tested.sent ? '' : ' · échec : '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">Obligatoire avant le lancement.</p>')
+        +'<div class="campaign-inline"><label class="field"><span class="sr-only">Adresse du test</span><input data-test-email type="email" inputmode="email" autocomplete="email" value="'
+          +esc(item?.tested?.to || testEmail)+'" placeholder="nom@triplan.ma"></label>'
+        +'<button type="button" class="button" data-campaign="test"'+(busy || !testable ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
+        +(!stored ? '<p class="campaign-hint">Enregistrez la campagne pour la tester.</p>' : '')
+        +(simulated ? '<p class="campaign-hint">Hors production, le test part seulement vers une adresse @triplan.ma.</p>' : '')+'</div>';
+      // Marketing email leaves only through Amazon SES.
+      const launch = launchHtml(ready && tested && (!approvalNeeded || approved) && p.count > 0, stored, tested, ready,
+        p.ses_ready === false ? 'Amazon SES ne porte pas encore les emails du site (« Réglages marketing › Service d’envoi des emails ») : la campagne ne peut pas partir.' : '');
+      return '<div class="campaign-total"><strong>'+number(p.count)+'</strong><span>'+(p.count > 1 ? 'destinataires' : 'destinataire')+' par email</span></div>'
+        +(p.contacts ? '<p class="campaign-meta">Sur '+plural(p.contacts, 'contact', 'contacts')+' de l’audience</p>' : '')+reasons
+        +(simulated && p.count ? '<p class="campaign-note">'+icon('flask')+'<span>Hors production : '+plural(p.live, 'adresse @triplan.ma recevrait', 'adresses @triplan.ma recevraient')
+          +' l’email ; '+plural(p.simulated, 'envoi simulé', 'envois simulés')+'.</span></p>' : '')
+        +email+problems+(stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')
+        +test+approvalHtml(approvalNeeded, approved, ready)+launch;
+    }
+
+    // The email in a dialog, as wide as a computer's mail client or a phone (375 px).
+    function expandPreview(opener) {
+      const sample = preview?.sample;
+      if (!sample?.html) return;
+      dialog?.remove();
+      // The shared segmented control when the page has it (CRM Next's), plain pressed buttons otherwise.
+      const segments = window.CrmNextUiSegments;
+      dialog = document.createElement('dialog');
+      dialog.className = 'campaign-email-dialog';
+      dialog.setAttribute('aria-labelledby', 'campaign-email-dialog-title');
+      dialog.innerHTML = '<header class="campaign-email-dialog-head"><h2 id="campaign-email-dialog-title">Aperçu de l’email</h2>'
+        +(segments ? segments.html('Largeur de l’aperçu', [['desktop', 'Ordinateur'], ['mobile', 'Mobile']], frameWidth, {className:'campaign-frame-switch', attribute:'data-frame-width'})
+          : '<div class="campaign-frame-switch" role="group" aria-label="Largeur de l’aperçu">'+[['desktop', 'Ordinateur', 'desktop'], ['mobile', 'Mobile', 'mobile-screen']]
+            .map(([key, label, name]) => '<button type="button" class="button compact" data-frame-width="'+key+'" aria-pressed="'+(frameWidth === key)+'">'+icon(name)+'<span>'+label+'</span></button>').join('')+'</div>')
+        +'<button type="button" class="icon-button" data-dialog-close aria-label="Fermer l’aperçu">'+icon('xmark')+'</button></header>'
+        +'<p class="campaign-email-subject"><span>Objet</span> '+esc(sample.subject || 'Sans objet')+'</p>'
+        +'<div class="campaign-email-stage" data-width="'+frameWidth+'">'+frame(sample.html, 'Aperçu de l’email en grand')+'</div>';
+      const shown = dialog;
+      // Browsers without the modal dialog (and the tests' DOM) still close it.
+      const close = () => { if (typeof shown.close === 'function') shown.close(); else { shown.removeAttribute('open'); shown.dispatchEvent(new Event('close')); } };
+      shown.addEventListener('click', event => {
+        const size = event.target.closest('[data-frame-width]');
+        if (size) {
+          frameWidth = size.dataset.frameWidth;
+          shown.querySelectorAll('[data-frame-width]').forEach(button => button.setAttribute('aria-pressed', String(button === size)));
+          shown.querySelector('.campaign-email-stage').dataset.width = frameWidth;
+        } else if (event.target.closest('[data-dialog-close]') || event.target === shown) close();
+      });
+      shown.addEventListener('keydown', event => { if (event.key === 'Escape' && typeof shown.showModal !== 'function') close(); });
+      let unmount = null;
+      shown.addEventListener('close', () => { unmount?.(); shown.remove(); if (dialog === shown) dialog = null; opener?.focus?.(); }, {once:true});
+      host.append(shown);
+      if (typeof shown.showModal === 'function') shown.showModal(); else shown.setAttribute('open', '');
+      unmount = segments?.mount?.(shown) || null;
+      shown.querySelector('[data-frame-width][aria-pressed="true"]')?.focus();
+    }
+
     function timelineHtml() {
-      const item = current, stats = item.stats || {};
+      const item = current, stats = item.stats || {}, email = item.channel === 'email';
       const rows = [['Créée', item.created_at, item.created_by], ['Lancée', item.launched_at, item.launched_by], ['Programmée pour', item.status === 'scheduled' ? item.scheduled_at : '', ''],
         ['Début de l’envoi', item.started_at, ''], ['Mise en pause', item.status === 'paused' ? item.paused_at : '', item.paused_by || (item.status === 'paused' ? 'automatique' : '')],
         ['Arrêtée', item.stopped_at, item.stopped_by], ['Terminée', item.finished_at, '']].filter(row => row[1]);
-      return '<p class="campaign-cost">'+icon('coins')+'<span>Coût réel : '+(stats.cost ? esc(stats.cost.label) : 'indisponible')+'</span></p>'+limitHtml(stats.limit)
+      // Meta's cost and daily limit are WhatsApp's.
+      return (email ? '' : '<p class="campaign-cost">'+icon('coins')+'<span>Coût réel : '+(stats.cost ? esc(stats.cost.label) : 'indisponible')+'</span></p>'+limitHtml(stats.limit))
         +'<ol class="campaign-timeline">'+rows.map(([label, at, by]) => '<li><span>'+esc(label)+'</span><span>'+esc(when(at))+(by ? ' · '+esc(by) : '')+'</span></li>').join('')+'</ol>'
-        +(item.tested?.at ? '<p class="campaign-meta">Test le '+esc(when(item.tested.at))+(item.tested.to ? ' vers +'+esc(item.tested.to) : '')+(item.tested.by ? ' par '+esc(item.tested.by) : '')+'</p>' : '')
+        +(item.tested?.at ? '<p class="campaign-meta">Test le '+esc(when(item.tested.at))+(item.tested.to ? ' vers '+(email ? '' : '+')+esc(item.tested.to) : '')+(item.tested.by ? ' par '+esc(item.tested.by) : '')+'</p>' : '')
         +(item.approved?.at ? '<p class="campaign-meta">Validée le '+esc(when(item.approved.at))+' par '+esc(item.approved.by)+'</p>' : '');
     }
 
@@ -310,6 +522,16 @@
       draft.name = form.elements.name.value;
       draft.audience_id = Number(form.elements.audience.value) || 0;
       draft.topic = form.elements.topic.value;
+      if (form.dataset.channel !== draft.channel) return '';
+      if (draft.channel === 'email') {
+        const e = draft.email;
+        for (const key of ['subject', 'preheader', 'layout', 'first_name_default']) e[key] = form.elements[key].value;
+        form.querySelectorAll('[data-block]').forEach(row => {
+          const block = e.blocks[Number(row.dataset.block)];
+          if (block) row.querySelectorAll('[data-block-field]').forEach(input => { block[input.dataset.blockField] = input.value; });
+        });
+        return '';
+      }
       const chosen = form.elements.template.value;
       if (chosen !== draft.template_id) { draft.template_id = chosen; draft.variables = {}; draft.media = ''; return 'template'; }
       if (form.elements.media) draft.media = form.elements.media.value;
@@ -347,8 +569,9 @@
       pending = controller;
       signal.addEventListener('abort', () => controller.abort(), {once:true});
       try {
-        const data = await request('preview', controller.signal, {audience_id:String(draft.audience_id || ''), topic:draft.topic, template_id:draft.template_id,
-          variables:JSON.stringify(variablesOf()), media:draft.media.trim(), name:draft.name.trim()});
+        const data = await request('preview', controller.signal, isEmail()
+          ? {channel:'email', audience_id:String(draft.audience_id || ''), topic:draft.topic, email:JSON.stringify(draft.email), name:draft.name.trim()}
+          : {audience_id:String(draft.audience_id || ''), topic:draft.topic, template_id:draft.template_id, variables:JSON.stringify(variablesOf()), media:draft.media.trim(), name:draft.name.trim()});
         if (pending !== controller) return;
         preview = data; previewError = '';
       } catch (failure) {
@@ -361,8 +584,10 @@
 
     function open(item) {
       current = item || null;
-      draft = item ? {name:item.name, audience_id:item.audience_id, topic:item.topic, template_id:item.template_id, variables:copy(item.variables), media:item.media || '', when:'now', at:''}
-        : (rights.can_prepare ? {name:'', audience_id:0, topic:'', template_id:'', variables:{}, media:'', when:'now', at:''} : null);
+      draft = item ? {channel:item.channel || 'whatsapp', name:item.name, audience_id:item.audience_id, topic:item.topic, template_id:item.template_id, variables:copy(item.variables),
+          media:item.media || '', email:cloneEmail(item.email), when:'now', at:''}
+        : (rights.can_prepare ? {channel:newChannel, name:'', audience_id:0, topic:'', template_id:'', variables:{}, media:'',
+          email:cloneEmail({layout:choices.default_layout, blocks:[emptyBlock('text')]}), when:'now', at:''} : null);
       // Completed with the template's defaults, as the server keeps them: an untouched draft is not « modified ».
       if (draft && template()) draft.variables = variablesOf();
       saved = snapshot(); error = ''; stepError = ''; preview = null; previewError = '';
@@ -385,11 +610,15 @@
       if (!dirty()) return;
       if (!draft.name.trim()) { error = 'Donnez un nom à la campagne.'; renderActions(); editor.querySelector('input[name="name"]')?.focus(); return; }
       busy = 'save'; error = ''; renderActions(); renderList();
+      const created = !current;
       try {
         const data = await request('save', signal, {id:String(current?.id || ''), name:draft.name, audience_id:String(draft.audience_id || ''), topic:draft.topic, template_id:draft.template_id,
-          variables:JSON.stringify(variablesOf()), media:draft.media.trim(), version:current?.updated_at || ''});
+          variables:JSON.stringify(variablesOf()), media:draft.media.trim(), version:current?.updated_at || '', channel:draft.channel,
+          ...(isEmail() ? {email:JSON.stringify(draft.email)} : {})});
         apply(data);
-        draft = {...draft, name:current.name, variables:copy(current.variables), media:current.media || ''};
+        draft = {...draft, channel:current.channel, name:current.name, variables:copy(current.variables), media:current.media || ''};
+        // Saved: the channel is the campaign's for good.
+        if (created) editor.querySelector('[data-channel-choice]')?.remove();
         if (template()) draft.variables = variablesOf();
         saved = snapshot();
         const url = new URL(location.href); url.searchParams.set('campaign', String(current.id)); history.replaceState(history.state, '', url);
@@ -424,16 +653,20 @@
       if (busy || !current || dirty()) return;
       const fields = {id:String(current.id)};
       if (name === 'test') {
-        fields.number = panel.querySelector('[data-test-number]')?.value || '';
-        if (!fields.number.trim()) { stepError = 'Saisissez le numéro qui reçoit le test.'; renderPanel(); panel.querySelector('[data-test-number]')?.focus(); return; }
+        fields.number = panel.querySelector('[data-test-number], [data-test-email]')?.value || '';
+        if (!fields.number.trim()) {
+          stepError = isEmail() ? 'Saisissez l’adresse qui reçoit le test.' : 'Saisissez le numéro qui reçoit le test.';
+          renderPanel(); panel.querySelector('[data-test-number], [data-test-email]')?.focus(); return;
+        }
       }
       if (name === 'launch') {
         const later = draft.when === 'later';
         if (later && !draft.at) { stepError = 'Choisissez la date et l’heure de l’envoi.'; renderPanel(); panel.querySelector('[data-launch-at]')?.focus(); return; }
-        const details = [{label:'Destinataires', value:number(preview?.count)}, {label:'Audience', value:current.audience}, {label:'Modèle', value:current.template},
-          {label:'Envoi', value:later ? when(draft.at) : 'Maintenant'}];
+        const details = [{label:'Destinataires', value:number(preview?.count)}, {label:'Audience', value:current.audience},
+          isEmail() ? {label:'Objet', value:draft.email.subject} : {label:'Modèle', value:current.template}, {label:'Envoi', value:later ? when(draft.at) : 'Maintenant'}];
         if (!(await confirm({signal, title:(later ? 'Programmer' : 'Lancer')+' la campagne « '+current.name+' » ?', details,
-          message:(simulated ? 'Hors production : seuls les numéros de test reçoivent le message ; les autres envois sont simulés. ' : '')
+          message:(simulated ? (isEmail() ? 'Hors production : seules les adresses @triplan.ma reçoivent l’email ; les autres envois sont simulés. '
+            : 'Hors production : seuls les numéros de test reçoivent le message ; les autres envois sont simulés. ') : '')
             +'Le consentement de chaque personne est vérifié juste avant son message. Une campagne lancée ne se modifie plus.',
           confirmLabel:later ? 'Programmer' : 'Lancer'}))) return;
         fields.when = later ? draft.at : '';
@@ -497,6 +730,12 @@
     }
 
     host.addEventListener('click', async event => {
+      if (event.target.closest('.campaign-email-dialog')) return;
+      const block = event.target.closest('[data-block-add], [data-block-move], [data-block-remove]'), tool = event.target.closest('[data-text-tool]'), pick = event.target.closest('[data-block-pick]');
+      if (pick) { void pickImage(pick); return; }
+      if (block) { if (block.getAttribute('aria-disabled') !== 'true') void blockAction(block); return; }
+      if (tool) { textTool(tool); return; }
+      if (event.target.closest('[data-email-expand]')) { expandPreview(event.target.closest('[data-email-expand]')); return; }
       const opener = event.target.closest('[data-campaign-open]'), action = event.target.closest('[data-campaign]');
       if (opener) {
         const item = campaigns.find(row => row.id === Number(opener.dataset.campaignOpen));
@@ -526,6 +765,14 @@
         if (button) button.textContent = draft.when === 'later' ? 'Programmer' : 'Lancer';
         return;
       }
+      if (event.target.matches('input[name="channel"]') && draft && !current) {
+        read();
+        draft.channel = newChannel = event.target.value === 'email' ? 'email' : 'whatsapp';
+        preview = null; previewError = ''; stepError = '';
+        renderEditor(); renderPanel(); schedulePreview(true);
+        editor.querySelector('input[name="channel"]:checked')?.focus();
+        return;
+      }
       if (!event.target.closest('[data-campaign-form]') || event.target.name === 'name') return;
       if (read() === 'template') {
         // Another template: its variables and media replace the previous ones.
@@ -540,13 +787,14 @@
 
     const ready = (async () => {
       const [data, criteria] = await Promise.all([request('list', signal), request('options', signal)]);
-      apply(data); choices = {audiences:criteria.audiences || [], templates:criteria.templates || [], others:criteria.others || [], sources:criteria.sources || {}, topics:criteria.topics || {}};
+      apply(data); choices = {audiences:criteria.audiences || [], templates:criteria.templates || [], others:criteria.others || [], sources:criteria.sources || {}, topics:criteria.topics || {},
+        layouts:criteria.layouts || [], default_layout:criteria.default_layout || '', blocks:criteria.blocks || {}};
       page.removeAttribute('aria-busy');
       const wanted = Number(new URL(location.href).searchParams.get('campaign'));
       open(campaigns.find(item => item.id === wanted) || campaigns[0] || null);
     })();
     ready.catch(() => {});
-    return {ready, destroy() { clearTimeout(timer); clearTimeout(poll); events.abort(); window.PrototypeControls?.release?.(host); }};
+    return {ready, destroy() { clearTimeout(timer); clearTimeout(poll); dialog?.remove(); picking?.remove?.(); events.abort(); window.PrototypeControls?.release?.(host); }};
   }
   window.TriplanNextCampaigns = {mount};
 })();

@@ -153,7 +153,7 @@
 
     function richPanel(key) {
       const part = data[FORMS[key]] || {}, [name, label] = RICH[key];
-      const copy = key === 'cgv' ? 'Contenu affiché dans la fenêtre CGV de tous les formulaires de réservation.' : 'Contenu de la page publique. Les jetons <code>{{cle}}</code> reprennent les variables du site.';
+      const copy = key === 'cgv' ? 'Contenu affiché dans la fenêtre CGV de tous les formulaires de réservation. L\'article dont le titre contient « annulation » s\'affiche aussi sur la page Politique d\'annulation.' : 'Contenu de la page publique. Les jetons <code>{{cle}}</code> reprennent les variables du site.';
       // The classic CrmRichEditor::field() markup: the shared rich editor mounts it and fills the hidden textarea.
       return opening(key)+head(key, label, copy, key === 'cgv' ? 'fa-solid fa-file-signature' : 'fa-solid fa-scale-balanced')
         +'<div class="tp-booking-terms-editor__editor crm-rich-field opt-rich" data-booking-terms-editor data-rich-scope="options">'

@@ -152,6 +152,7 @@
     "lead-contact-link.js",
     "lead-coupon.js",
     "lead-details.js",
+    "lead-trip-link.js",
     "lead-whatsapp-group.js",
     "legacy-names.js",
     "lifecycles-page.js",

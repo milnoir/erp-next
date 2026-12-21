@@ -121,7 +121,6 @@ final class CrmNext
         $route = ['page' => $page, 'query' => $routeQuery, 'title' => $titles[$page] ?? ucwords(str_replace('-', ' ', $page))];
         foreach (Hooks::all('renderer.route') as $extend) $route = $extend($route, $routePermission);
         $avatar = Hooks::get('renderer.avatar_url');
-        $logout = Hooks::get('navigation.logout_url');
         $config = [
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('triplan_nonce'),
@@ -141,7 +140,7 @@ final class CrmNext
             'baseUrl' => home_url('/CRM/'),
             'assetBase' => App::url('assets/crm-next/'),
             'assetVersion' => self::assetVersion(App::path('assets/crm-next')),
-            'logoutUrl' => $logout ? $logout() : wp_logout_url(),
+            'logoutUrl' => self::logoutUrl(),
             'environment' => self::brand()['environment'],
             // Interface language, number/date formats and currency (#1047).
             'i18n' => CrmNextLocale::config(),
@@ -149,6 +148,17 @@ final class CrmNext
         // The application's own keys (hook renderer.config: list of callable(config): keys to add or replace).
         foreach (Hooks::all('renderer.config') as $extend) $config = array_merge($config, $extend($config));
         return $config;
+    }
+
+    /**
+     * The sign-out link as a plain URL (#1510): the application's (hook navigation.logout_url: callable(): string) or
+     * WordPress's. wp_logout_url() escapes for HTML (&amp;), but the page reads the link from JSON and opens it as is,
+     * so the nonce would arrive under the wrong name and WordPress would ask to confirm. Pages escape it on output.
+     */
+    public static function logoutUrl(): string
+    {
+        $logout = Hooks::get('navigation.logout_url');
+        return str_replace('&amp;', '&', $logout ? (string) $logout() : wp_logout_url());
     }
 
     /**

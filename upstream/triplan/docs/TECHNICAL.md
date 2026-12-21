@@ -578,6 +578,12 @@ directory's `triplan_field_team` operation `experience` feeds the « Expérience
 « Accompagnateurs », and « Mon expérience » (`/CRM/my-experience`, `experience.js`) reads the personal operation
 `my_experience`; tests `ExperienceTest`, `EditionTableEditorTest` and `tests/jest/crm-next-experience.test.js`
 ([HR.md](HR.md#experience-1431)).
+Private trip linked to a destination (#1442): the request field `experience_destination` (`CrmNextApp\Schema`);
+`PrivateTrips::experienceDestination()` reads a trip's link through its own request and `Hr/Experience` the same in
+its query; « Même expérience que » on the YouVIP and Business request cards is `lead-trip-link.js`, with its own
+endpoint `triplan_next_trip_link` (`Support/Admin/CrmNextTripLink`, operations `context` and `save`); tests
+`ExperienceTest`, `CrmNextTripLinkTest` and `tests/jest/crm-next-lead-trip-link.test.js`
+([HR.md](HR.md#private-trip-linked-to-a-destination-1442)).
 Accompagnateur availability (#1432): `Hr/Availability` (rules, the append-only table `triplan_availability`, reads
 for any people and dates) and `Hr/AvailabilityRest` (`triplan/v1/hr/disponibilites`, its `historique` and
 `accompagnateurs`, booted from `triplan-crm.php` whatever the field flag). CRM Next pages « Mes disponibilités »

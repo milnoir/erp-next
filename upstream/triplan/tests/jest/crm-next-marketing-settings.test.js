@@ -276,3 +276,69 @@ describe('marketing settings page',()=>{
     });
   });
 });
+
+// Inbox assignment rules (#981 part 2): administrators choose the product, channel and turn people and the cap.
+describe('inbox assignment rules',()=>{
+  let host,controller,request,notice;
+  const rules=extra=>({enabled:false,revision:3,can_manage:true,cap:0,turns:[32],updated_at:'',updated_by:'',
+    people:[{id:31,name:'Karim Benali'},{id:32,name:'Salma Idrissi'}],former:[{id:33,name:'Omar Ancien'}],
+    products:[{key:'group_trip',label:'Voyage de groupe',user:31},{key:'activity',label:'Activité',user:0}],
+    channels:[{key:'whatsapp:555',label:'WhatsApp · Chat équipe',user:33},{key:'instagram',label:'Instagram',user:0}],...extra});
+  const card=()=>host.querySelector('.marketing-inbox-rules');
+  const mount=async data=>{
+    request=jest.fn(async operation=>operation==='read'?{...state(),inbox_rules:data}:data);
+    controller=window.TriplanNextMarketingSettings.mount(host,{request,confirm:jest.fn(async()=>true),notice});await controller.ready;await flush();
+  };
+  beforeEach(()=>{
+    document.body.innerHTML='<main id="dashboards-page"></main>';host=document.querySelector('#dashboards-page');
+    window.eval(read('marketing-settings.js'));notice=jest.fn();
+  });
+  afterEach(()=>{controller?.destroy();delete window.TriplanNextMarketingSettings;});
+
+  test('shows the order of the rules, the saved people and an inactive person still named',async()=>{
+    await mount(rules());
+    expect(card().querySelector('h3').textContent).toBe('Attribution des conversations Désactivée');
+    expect(card().textContent).toContain('commercial responsable du lead, produit, canal, puis tour de rôle');
+    expect(card().textContent).toContain('2 commerciaux peuvent être choisis');
+    const form=card().querySelector('[data-rules-form]');
+    expect(form.elements.enabled.checked).toBe(false);
+    expect(form.elements['product.group_trip'].value).toBe('31');
+    expect([...form.elements['channel.whatsapp:555'].options].map(o=>o.textContent)).toEqual(['Personne','Karim Benali','Salma Idrissi','Omar Ancien (inactif)']);
+    expect(form.elements['channel.whatsapp:555'].value).toBe('33');
+    expect([...form.querySelectorAll('[name="turn"]')].map(i=>[i.value,i.checked])).toEqual([['31',false],['32',true]]);
+    expect(form.elements.cap.value).toBe('');
+  });
+
+  test('saving sends every rule with the revision; a refusal keeps what was chosen',async()=>{
+    await mount(rules());
+    const form=card().querySelector('[data-rules-form]');
+    form.elements.enabled.checked=true;form.elements['product.activity'].value='32';form.elements['channel.instagram'].value='31';
+    form.querySelector('[name="turn"][value="31"]').checked=true;form.elements.cap.value='0';
+    request.mockRejectedValueOnce(Error('Plafond : un nombre de 1 à 500, ou vide pour aucun plafond.'));
+    form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+    const [operation,,fields]=request.mock.calls.at(-1);
+    expect(operation).toBe('inbox_rules_save');
+    expect(fields.revision).toBe('3');
+    expect(JSON.parse(fields.rules)).toEqual({enabled:true,products:{group_trip:31,activity:32},channels:{'whatsapp:555':33,instagram:31},turns:[31,32],cap:'0'});
+    expect(card().querySelector('[role="alert"]').textContent).toBe('Plafond : un nombre de 1 à 500, ou vide pour aucun plafond.');
+    expect(document.activeElement).toBe(card().querySelector('[role="alert"]'));
+    const kept=card().querySelector('[data-rules-form]');
+    expect([kept.elements.enabled.checked,kept.elements['product.activity'].value,kept.elements.cap.value]).toEqual([true,'32','0']);
+
+    request.mockResolvedValueOnce(rules({enabled:true,revision:4,cap:12,turns:[31,32],updated_at:'2026-12-21T16:00:00+01:00',updated_by:'Nadia Admin'}));
+    kept.elements.cap.value='12';kept.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+    expect(notice).toHaveBeenCalledWith('Règles d’attribution enregistrées.');
+    expect(card().querySelector('h3 .badge').textContent).toBe('Activée');
+    expect(card().textContent).toContain('par Nadia Admin');
+    expect(card().querySelector('[data-rules-form]').elements.cap.value).toBe('12');
+  });
+
+  test('others read the rules without changing them, and an empty team says what to do',async()=>{
+    await mount(rules({can_manage:false,people:[],former:[]}));
+    const form=card().querySelector('[data-rules-form]');
+    expect([...form.querySelectorAll('select,input')].every(control=>control.disabled)).toBe(true);
+    expect(form.querySelector('[type="submit"]')).toBeNull();
+    expect(card().textContent).toContain('Réservé aux administrateurs qui gèrent les réglages marketing.');
+    expect(card().textContent).toContain('Aucun commercial ne peut être choisi : donnez la page « Boîte de réception » au rôle Commercial.');
+  });
+});

@@ -53,6 +53,9 @@ ENTRY_SCRIPTS.add('lead-bulk-actions.js')
 # Lead record coupon and WhatsApp group (#632).
 OWNED.update({'lead-coupon.js', 'lead-whatsapp-group.js'})
 ENTRY_SCRIPTS.update({'lead-coupon.js', 'lead-whatsapp-group.js'})
+# « Même expérience que » on a YouVIP or Business request (#1442).
+OWNED.add('lead-trip-link.js')
+ENTRY_SCRIPTS.add('lead-trip-link.js')
 OWNED.add('record-actions.js')  # Runtime section accordions are not prototype actions.
 # Activity catalogue and record (#643), loaded on demand.
 OWNED.update({'activity-data.js', 'activities.js', 'activity-editor.js', 'activity-page.js', 'activities-workspace.css'})
@@ -259,7 +262,7 @@ SHELL_AFTER = [
     (_script('record-actions.js'), _script('live-data.js')),
     (_script('record-editor.js'), ''.join(map(_script, ['contact-channels.js', 'lead-contact-link.js', 'vendor/mention-cards.js', 'live-rich-editor.js', 'comments.js', 'payments.js']))),
     (_script('create-wizards.js'), _script('record-types.js') + _script('media-library.js')),
-    (_script('menu-nav.js'), ''.join(map(_script, ['task-center.js', 'lead-coupon.js', 'lead-whatsapp-group.js', 'contact-duplicates.js', 'contact-loyalty.js', 'contact-consent.js', 'contact-identities.js', 'message-timeline.js', 'contact-messages.js', 'lead-bulk-actions.js']))),
+    (_script('menu-nav.js'), ''.join(map(_script, ['task-center.js', 'lead-coupon.js', 'lead-whatsapp-group.js', 'lead-trip-link.js', 'contact-duplicates.js', 'contact-loyalty.js', 'contact-consent.js', 'contact-identities.js', 'message-timeline.js', 'contact-messages.js', 'lead-bulk-actions.js']))),
     # The application's entry: the generic modules' kinds and pages, then app.js (docs/crm-next-core.md).
     (_script('workspace-host.js'), ''.join(map(_script, ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'contact-host.js', 'menu-host.js', 'ad-costs-campaigns.js', 'app.js']))),
 ]
