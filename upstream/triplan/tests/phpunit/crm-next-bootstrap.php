@@ -525,7 +525,8 @@ if (!class_exists('WP_Query')) {
         public $max_num_pages = 1;
         public function __construct($args = []) {
             $GLOBALS['_wp_stubs']['last_wp_query_args'][] = $args;
-            $this->posts = $GLOBALS['_wp_stubs']['wp_query_posts'] ?? [];
+            $posts = $GLOBALS['_wp_stubs']['wp_query_posts'] ?? [];
+            $this->posts = $posts instanceof \Closure ? $posts($args) : $posts;
             $found = $GLOBALS['_wp_stubs']['wp_query_found_posts'] ?? count($this->posts);
             $this->found_posts = $found instanceof \Closure ? $found($args) : $found;
             $this->max_num_pages = $GLOBALS['_wp_stubs']['wp_query_max_num_pages'] ?? 1;

@@ -424,3 +424,75 @@ test('a sent email campaign counts what Amazon SES reported (#975)',async()=>{
   expect(q('.campaign-panel .campaign-cost')).toBeNull();
   expect(text(q('.campaign-panel'))).not.toContain('Limite WhatsApp');
 });
+
+// Email campaigns (#975, part 2): departures, cards and a promo code, chosen as references and read when the email is built.
+const dynamicBlocks={...blocks,departures:'Départs',cards:'Cartes',promo:'Code promo'};
+const withDynamic=promos=>{
+  withEmail();
+  Object.assign(options,{blocks:dynamicBlocks});
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>operation==='catalogue'?{...catalogue,on_sale:[{value:'7',label:'Merzouga · 2 départs'}]}
+    :operation==='promos'?{promos}:base(operation,signal,fields));
+};
+
+test('departures, cards and a promo code are chosen from the catalogue and « Codes promo », then saved as references (#975)',async()=>{
+  withDynamic([{id:90,label:'HIVER27 · 10 % de réduction · jusqu’au 31 janvier 2027'}]);
+  try {
+    await mount();
+    q('[data-campaign="new"]').click();
+    await wait(0);
+    const email=q('input[name="channel"][value="email"]');email.checked=true;email.dispatchEvent(new Event('change',{bubbles:true}));
+    type(q('input[name="name"]'),'Départs de janvier');
+    expect(texts('[data-block-add]')).toEqual(['Titre','Texte','Image','Bouton','Départs','Cartes','Code promo']);
+    expect([calls('catalogue').length,calls('promos').length]).toEqual([0,0]);
+    const add=q('[data-block-add="departures"]');add.focus();add.click();
+    expect(q('[data-block="1"] [data-block-field="destination"]').disabled).toBe(true);
+    await wait(0);
+    // Read once a block needs it; the focus then reaches the destination.
+    const destination=q('[data-block="1"] [data-block-field="destination"]');
+    expect(calls('catalogue')).toHaveLength(1);
+    expect(document.activeElement).toBe(destination);
+    expect([...destination.options].map(option=>option.textContent)).toEqual(['Choisir…','Merzouga · 2 départs']);
+    expect([...q('[data-block="1"] [data-block-field="count"]').options].map(option=>option.value)).toEqual(['1','2','3','4','5','6']);
+    change(destination,'7');change(q('[data-block="1"] [data-block-field="count"]'),'2');
+    q('[data-block-add="cards"]').click();
+    await wait(0);
+    expect(calls('catalogue')).toHaveLength(1);
+    expect([...host.querySelectorAll('[data-block="2"] .field')].map(label=>label.firstChild.textContent)).toEqual(['Carte 1','Carte 2','Carte 3']);
+    expect([...q('[data-block="2"] [data-item="0"]').querySelectorAll('optgroup')].map(group=>group.label)).toEqual(['Prochains départs','Destinations']);
+    change(q('[data-block="2"] [data-item="1"]'),'destination:7');
+    q('[data-block-add="promo"]').click();
+    await wait(0);
+    expect(calls('promos')).toHaveLength(1);
+    expect(document.activeElement).toBe(q('[data-block="3"] [data-block-field="promo"]'));
+    change(q('[data-block="3"] [data-block-field="promo"]'),'90');
+    // A departures block with only its count goes without a question.
+    q('[data-block-add="departures"]').click();
+    q('[data-block="4"] [data-block-remove]').click();
+    await wait(0);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(text(q('[data-email-blocks] + .email-add ~ .campaign-hint:last-of-type'))).toContain('Départs et cartes sont lus à chaque envoi');
+    q('[data-campaign-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    await wait();
+    const stored=[{type:'text',text:''},{type:'departures',destination:'7',count:'2'},{type:'cards',items:['','destination:7','']},{type:'promo',promo:'90'}];
+    expect(JSON.parse(calls('save')[0][2].email).blocks).toEqual(stored);
+    expect(JSON.parse(calls('preview').at(-1)[2].email).blocks).toEqual(stored);
+  } finally { Object.assign(options,{blocks}); }
+});
+
+test('a saved choice no longer offered stays shown, the draft unchanged; without an active code the page says where to create one (#975)',async()=>{
+  withDynamic([]);
+  rows.unshift(emailCampaign(5,{email:{...message,blocks:[{type:'departures',destination:12,count:4},{type:'cards',items:['edition:99','destination:7']},{type:'promo',promo:91}]}}));
+  try {
+    await mount();
+    await wait(0);
+    const chosen=select=>select.options[select.selectedIndex].textContent;
+    expect(chosen(q('[data-block="0"] [data-block-field="destination"]'))).toBe('Plus de départ en vente (12)');
+    expect(q('[data-block="0"] [data-block-field="count"]').value).toBe('4');
+    expect([chosen(q('[data-block="1"] [data-item="0"]')),chosen(q('[data-block="1"] [data-item="1"]')),q('[data-block="1"] [data-item="2"]').value]).toEqual(['Plus proposé : edition:99','Destination · Merzouga','']);
+    expect(chosen(q('[data-block="2"] [data-block-field="promo"]'))).toBe('Plus accepté au paiement (91)');
+    expect(text(q('[data-block="2"] .campaign-hint'))).toBe('Aucun code voyage actif : créez-en un dans « Codes promo ».');
+    // Read back as saved: nothing to save.
+    expect(q('[data-campaign-form] button[type="submit"]').getAttribute('aria-disabled')).toBe('true');
+  } finally { Object.assign(options,{blocks}); }
+});

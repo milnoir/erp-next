@@ -66,6 +66,30 @@ test('a link changed elsewhere is read again and the message stays',async()=>{
   expect(host.querySelector('.trip-link-feedback').getAttribute('role')).toBe('alert');
 });
 
+test('a failed save keeps the pick and returns to the list for a retry',async()=>{
+  const controller=window.TriplanNextTripLink.mount(host,record(),{request});await settle();
+  host.querySelector('[data-trip-link="edit"]').click();await tick();
+  host.querySelector('[data-trip-link-select]').value='10';
+  request.mockRejectedValueOnce(new Error('Connexion impossible. Réessayez.'));
+  host.querySelector('[data-trip-link="save"]').click();
+  // While it saves, the list shows the pick (disabled), not the stored value.
+  expect(host.querySelector('[data-trip-link-select]').disabled).toBe(true);
+  expect(host.querySelector('[data-trip-link-select]').value).toBe('10');
+  await settle();await tick();
+  const select=host.querySelector('[data-trip-link-select]');
+  expect(select.value).toBe('10');expect(select.disabled).toBe(false);
+  expect(document.activeElement).toBe(select);
+  expect(controller.hasDraft()).toBe(true);
+  expect(host.querySelector('.trip-link-feedback').textContent).toBe('Connexion impossible. Réessayez.');
+  request.mockResolvedValueOnce(context({destination:{id:10,label:'Toubkal Challenge'},version:'10'}));
+  host.querySelector('[data-trip-link="save"]').click();await settle();
+  expect(request).toHaveBeenLastCalledWith('triplan_next_trip_link',{operation:'save',lead_id:42,destination:'10',version:'0'});
+  expect(host.querySelector('.value-field').textContent).toBe('Toubkal Challenge');
+  // A new edit starts from the stored value.
+  host.querySelector('[data-trip-link="edit"]').click();
+  expect(host.querySelector('[data-trip-link-select]').value).toBe('10');
+});
+
 test('Escape and cancel leave the link unchanged without a request',async()=>{
   window.TriplanNextTripLink.mount(host,record(),{request});await settle();request.mockClear();
   host.querySelector('[data-trip-link="edit"]').click();

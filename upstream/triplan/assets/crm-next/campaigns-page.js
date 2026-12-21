@@ -1,6 +1,6 @@
 /* « Marketing › Campagnes » (#968): WhatsApp campaigns, and email campaigns (#975: subject, preview text, layout and
-   blocks, an image from the media library, previewed in a sandboxed frame, tested on one address, sent in batches with
-   their results from Amazon SES). The list, the open campaign (its draft: audience, consent theme,
+   blocks, an image from the media library, departures, cards and a promo code read when the email is built, previewed
+   in a sandboxed frame, tested on one address, sent in batches with their results from Amazon SES). The list, the open campaign (its draft: audience, consent theme,
    approved marketing template, a source for each variable, the media link, and for a carousel (#967) each card's content
    from the catalogue (a departure, a destination or an activity, whose photo, name, date, price, places and tracked link
    the card's variables may take), media link and variables; or, once launched, what happened to its
@@ -23,11 +23,21 @@
   const typed = source => !['preferences_url', 'preferences_key'].includes(source) && !String(source).startsWith('item_');
   const placeholder = (source, media) => media ? 'https://…' : source === 'literal' ? 'Texte' : 'Si absent : texte de remplacement';
   const RUNNING = ['scheduled', 'sending'];
-  const BLOCK_ICONS = {title:'heading', text:'align-left', image:'image', button:'hand-pointer'};
+  const BLOCK_ICONS = {title:'heading', text:'align-left', image:'image', button:'hand-pointer', departures:'calendar-days', cards:'table-cells-large', promo:'ticket'};
+  // Blocks read from the catalogue or « Codes promo » when the email is built (#975 part 2).
+  const DYNAMIC = ['departures', 'cards', 'promo'];
+  const CARDS = 3, DEPARTURES = 6;
   const channelIcon = channel => channel === 'email' ? icon('envelope') : icon('whatsapp', 'brands');
-  const emptyBlock = type => type === 'image' ? {type, url:'', alt:'', link:''} : type === 'button' ? {type, label:'', url:''} : {type, text:''};
+  const emptyBlock = type => type === 'image' ? {type, url:'', alt:'', link:''} : type === 'button' ? {type, label:'', url:''}
+    : type === 'departures' ? {type, destination:'', count:'3'} : type === 'cards' ? {type, items:Array(CARDS).fill('')} : type === 'promo' ? {type, promo:''} : {type, text:''};
+  // A saved block as the form reads it back: ids and counts as text, a block of cards always with its three choices.
+  const cloneBlock = block => block.type === 'departures' ? {type:block.type, destination:block.destination ? String(block.destination) : '', count:String(block.count || 3)}
+    : block.type === 'cards' ? {type:block.type, items:Array.from({length:CARDS}, (_, index) => String(block.items?.[index] || ''))}
+    : block.type === 'promo' ? {type:block.type, promo:block.promo ? String(block.promo) : ''} : {...block};
   const cloneEmail = email => ({subject:email?.subject || '', preheader:email?.preheader || '', layout:email?.layout || '', first_name_default:email?.first_name_default || '',
-    blocks:(Array.isArray(email?.blocks) ? email.blocks : []).map(block => ({...block}))});
+    blocks:(Array.isArray(email?.blocks) ? email.blocks : []).map(cloneBlock)});
+  // Whether removing the block loses something typed or chosen (a count alone is not).
+  const filledBlock = block => Object.entries(block).some(([key, value]) => key !== 'type' && key !== 'count' && (Array.isArray(value) ? value.some(item => String(item).trim()) : String(value).trim()));
   const PREVIEW_DELAY = 450;
   const POLL = 15000;
 
@@ -59,6 +69,8 @@
     let preview = null, previewError = '', previewing = false, timer = 0, pending = null, poll = 0;
     // The catalogue's choices for a carousel's cards, read once when a carousel is chosen.
     let catalogue = null, catalogueLoading = false, catalogueError = '';
+    // The travel codes a « Code promo » block may show, read once when one first needs them.
+    let promos = null, promosLoading = false, promosError = '';
 
     host.innerHTML = '<div class="campaigns-page"><div class="campaigns" aria-busy="true">'
       +'<aside class="card campaign-list" aria-labelledby="campaign-list-title"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></aside>'
@@ -151,12 +163,37 @@
 
     // Read once, when a carousel's cards first need it; the cards are drawn again with the choices.
     async function loadCatalogue() {
-      if (catalogue || catalogueLoading || !template()?.variables.some(variable => variable.slot === 'card_item')) return;
+      const needed = isEmail() ? draft.email.blocks.some(block => block.type === 'departures' || block.type === 'cards')
+        : !!template()?.variables.some(variable => variable.slot === 'card_item');
+      if (catalogue || catalogueLoading || !needed) return;
       catalogueLoading = true; catalogueError = '';
       try { catalogue = await request('catalogue', signal); }
       catch (failure) { if (failure.name === 'AbortError') return; catalogueError = failure.message; }
       catalogueLoading = false;
-      redrawMessage();
+      if (isEmail()) redrawDynamic(); else redrawMessage();
+    }
+
+    async function loadPromos() {
+      if (promos || promosLoading || !isEmail() || !draft.email.blocks.some(block => block.type === 'promo')) return;
+      promosLoading = true; promosError = '';
+      try { promos = (await request('promos', signal)).promos || []; }
+      catch (failure) { if (failure.name === 'AbortError') return; promosError = failure.message; }
+      promosLoading = false;
+      redrawDynamic(['promo']);
+    }
+
+    // The departures and cards blocks (or $types) again once their choices are read; the other blocks, and the focus, stay.
+    function redrawDynamic(types = ['departures', 'cards']) {
+      const lock = editable() ? '' : ' disabled', focused = document.activeElement?.closest?.('[data-block]') ? document.activeElement.id : '';
+      editor.querySelectorAll('[data-block]').forEach(row => {
+        const index = Number(row.dataset.block), block = draft?.email?.blocks[index];
+        if (!block || !types.includes(block.type)) return;
+        window.PrototypeControls?.release?.(row);
+        row.outerHTML = blockHtml(block, index, lock);
+        const fresh = editor.querySelector('[data-block="'+index+'"]');
+        if (fresh) window.PrototypeControls?.enhance?.(fresh);
+      });
+      if (focused) document.getElementById(focused)?.focus();
     }
 
     function redrawMessage() {
@@ -198,7 +235,7 @@
         +'<div class="campaign-actions" data-campaign-actions></div></form>');
       window.PrototypeControls?.enhance?.(editor);
       renderActions();
-      if (!email) void loadCatalogue();
+      void loadCatalogue(); void loadPromos();
     }
 
     // An email campaign's message: subject, preview text, layout, default first name, then its blocks.
@@ -214,7 +251,8 @@
         +'<fieldset class="campaign-group"><legend>Blocs <span class="count">'+e.blocks.length+'</span></legend><ol class="email-blocks" data-email-blocks>'+e.blocks.map((block, index) => blockHtml(block, index, lock)).join('')+'</ol>'
         +(lock ? '' : '<div class="email-add" role="group" aria-label="Ajouter un bloc">'+Object.entries(choices.blocks).map(([type, label]) => '<button type="button" class="button compact" data-block-add="'+esc(type)+'"'
           +(e.blocks.length >= 40 ? ' aria-disabled="true"' : '')+'>'+icon(BLOCK_ICONS[type] || 'plus')+'<span>'+esc(label)+'</span></button>').join('')+'</div>')
-        +'<p class="campaign-hint">Texte : une ligne vide sépare les paragraphes ; <code>**gras**</code> ; <code>[texte](https://…)</code> pour un lien. Chaque lien reçoit les UTM de la campagne (newsletter, email).</p></fieldset>';
+        +'<p class="campaign-hint">Texte : une ligne vide sépare les paragraphes ; <code>**gras**</code> ; <code>[texte](https://…)</code> pour un lien. Chaque lien reçoit les UTM de la campagne (newsletter, email).</p>'
+        +'<p class="campaign-hint">'+icon('rotate')+' Départs et cartes sont lus à chaque envoi : dates, prix et places du moment. Un départ complet ou un code promo qui n’est plus actif met la campagne en pause.</p></fieldset>';
     }
 
     function blockHtml(block, index, lock) {
@@ -233,16 +271,64 @@
         : block.type === 'image' ? '<div class="campaign-fields">'+field('url', 'Lien de l’image', ' type="url" inputmode="url" maxlength="1000" placeholder="https://…"')
             +(lock ? '' : '<button type="button" class="button compact email-block-pick" data-block-pick>'+icon('images')+'<span>Médiathèque</span></button>')
             +field('alt', 'Texte alternatif', ' maxlength="200" placeholder="Ce que montre l’image"')+field('link', 'Lien au clic (facultatif)', ' type="url" inputmode="url" maxlength="1000" placeholder="https://…"')+'</div>'
+        : block.type === 'departures' ? departuresHtml(block, id, lock)
+        : block.type === 'cards' ? cardsHtml(block, id, lock)
+        : block.type === 'promo' ? promoHtml(block, id, lock)
         : '<div class="campaign-fields">'+field('label', 'Texte du bouton', ' maxlength="60" placeholder="Réserver"')+field('url', 'Lien', ' type="url" inputmode="url" maxlength="1000" placeholder="https://…"')+'</div>';
       return '<li class="email-block" data-block="'+index+'" data-type="'+esc(block.type)+'"><div class="email-block-head"><span class="email-block-title">'+icon(BLOCK_ICONS[block.type] || 'square')
         +'<span>Bloc '+n+' · '+esc(label)+'</span></span>'+tools+'</div>'+body+'</li>';
+    }
+
+    // What a select of the catalogue says while it is read, or when it could not be.
+    const catalogueState = () => catalogue ? '' : catalogueLoading ? 'Chargement du catalogue…' : catalogueError ? 'Catalogue indisponible' : 'Chargement du catalogue…';
+    const choice = (value, label, chosen) => '<option value="'+esc(value)+'"'+(value === chosen ? ' selected' : '')+'>'+esc(label)+'</option>';
+
+    // « Départs »: a destination with departures on sale and how many of them.
+    function departuresHtml(block, id, lock) {
+      const onSale = catalogue?.on_sale || [], known = onSale.some(item => item.value === block.destination);
+      const wait = catalogueState();
+      return '<div class="campaign-fields email-block-departures"><label class="field" for="'+id+'-destination">Destination<select id="'+id+'-destination" data-block-field="destination"'+(catalogue ? lock : ' disabled')+'>'
+        +'<option value="">'+esc(wait || 'Choisir…')+'</option>'
+        +(block.destination && !known ? choice(block.destination, catalogue ? 'Plus de départ en vente ('+block.destination+')' : block.destination, block.destination) : '')
+        +onSale.map(item => choice(item.value, item.label, block.destination)).join('')+'</select></label>'
+        +'<label class="field" for="'+id+'-count">Départs affichés<select id="'+id+'-count" data-block-field="count"'+lock+'>'
+        +Array.from({length:DEPARTURES}, (_, index) => choice(String(index + 1), String(index + 1), String(block.count || 3))).join('')+'</select></label></div>'
+        +(catalogueError ? '<p class="campaign-hint is-error" role="alert">'+esc(catalogueError)+'</p>' : '');
+    }
+
+    // « Cartes »: up to three departures, destinations or activities of the catalogue; a saved choice no longer offered stays shown.
+    function cardsHtml(block, id, lock) {
+      const groups = catalogue?.groups || [], wait = catalogueState();
+      const select = index => {
+        const value = block.items?.[index] || '', known = groups.some(group => group.items.some(item => item.value === value));
+        return '<label class="field" for="'+id+'-card-'+index+'">Carte '+(index + 1)+'<select id="'+id+'-card-'+index+'" data-block-field="items" data-item="'+index+'"'+(catalogue ? lock : ' disabled')+'>'
+          +'<option value="">'+esc(wait || 'Aucune')+'</option>'
+          +(value && !known ? choice(value, catalogue ? 'Plus proposé : '+value : value, value) : '')
+          +groups.filter(group => group.items.length).map(group => '<optgroup label="'+esc(group.label)+'">'+group.items.map(item => choice(item.value, item.label, value)).join('')+'</optgroup>').join('')
+          +'</select></label>';
+      };
+      return '<div class="campaign-fields email-block-choices">'+Array.from({length:CARDS}, (_, index) => select(index)).join('')+'</div>'
+        +(catalogueError ? '<p class="campaign-hint is-error" role="alert">'+esc(catalogueError)+'</p>' : '');
+    }
+
+    // « Code promo »: an active travel code of « Codes promo », shown in the email as it is.
+    function promoHtml(block, id, lock) {
+      const list = promos || [], known = list.some(item => String(item.id) === block.promo);
+      const wait = promos ? '' : promosError ? 'Codes indisponibles' : 'Chargement des codes…';
+      return '<div class="campaign-fields email-block-choices"><label class="field" for="'+id+'-promo">Code<select id="'+id+'-promo" data-block-field="promo"'+(promos ? lock : ' disabled')+'>'
+        +'<option value="">'+esc(wait || 'Choisir…')+'</option>'+(block.promo && !known ? choice(block.promo, promos ? 'Plus accepté au paiement ('+block.promo+')' : block.promo, block.promo) : '')
+        +list.map(item => choice(String(item.id), item.label, block.promo)).join('')+'</select></label></div>'
+        +(promosError ? '<p class="campaign-hint is-error" role="alert">'+esc(promosError)+'</p>'
+          : promos && !list.length ? '<p class="campaign-hint">Aucun code voyage actif : créez-en un dans « Codes promo ».</p>' : '');
     }
 
     // The blocks again after an addition, a move or a removal; the rest of the form stays as typed.
     function redrawBlocks(focus) {
       const host = editor.querySelector('[data-email-blocks]');
       if (!host) return;
+      window.PrototypeControls?.release?.(host);
       host.innerHTML = draft.email.blocks.map((block, index) => blockHtml(block, index, '')).join('');
+      window.PrototypeControls?.enhance?.(host);
       const legend = host.closest('fieldset')?.querySelector('legend .count');
       if (legend) legend.textContent = String(draft.email.blocks.length);
       const full = draft.email.blocks.length >= 40;
@@ -258,7 +344,10 @@
       if (control.dataset.blockAdd) {
         if (blocks.length >= 40) return;
         blocks.push(emptyBlock(control.dataset.blockAdd));
-        redrawBlocks(() => editor.querySelector('[data-block="'+(blocks.length - 1)+'"] [data-block-field]')?.focus());
+        const first = (index => () => editor.querySelector('[data-block="'+index+'"] [data-block-field]'))(blocks.length - 1);
+        redrawBlocks(() => first()?.focus());
+        // A departures, cards or promo block's first select waits for its choices: the focus goes there once they are read.
+        if (document.activeElement !== first()) void Promise.all([loadCatalogue(), loadPromos()]).then(() => { if (document.activeElement === control || document.activeElement === document.body) first()?.focus(); });
         return;
       }
       const index = Number(row?.dataset.block);
@@ -273,8 +362,7 @@
         });
         return;
       }
-      const filled = Object.entries(blocks[index]).some(([key, value]) => key !== 'type' && String(value).trim());
-      if (filled && !(await confirm({signal, title:'Supprimer le bloc '+(index + 1)+' ?', message:'Son contenu sera perdu.', confirmLabel:'Supprimer'}))) return;
+      if (filledBlock(blocks[index]) && !(await confirm({signal, title:'Supprimer le bloc '+(index + 1)+' ?', message:'Son contenu sera perdu.', confirmLabel:'Supprimer'}))) return;
       blocks.splice(index, 1);
       redrawBlocks(() => (editor.querySelector('[data-block="'+Math.min(index, blocks.length - 1)+'"] [data-block-remove]') || editor.querySelector('[data-block-add]'))?.focus());
     }
@@ -528,7 +616,12 @@
         for (const key of ['subject', 'preheader', 'layout', 'first_name_default']) e[key] = form.elements[key].value;
         form.querySelectorAll('[data-block]').forEach(row => {
           const block = e.blocks[Number(row.dataset.block)];
-          if (block) row.querySelectorAll('[data-block-field]').forEach(input => { block[input.dataset.blockField] = input.value; });
+          if (!block) return;
+          row.querySelectorAll('[data-block-field]').forEach(input => {
+            if (input.dataset.item === undefined) { block[input.dataset.blockField] = input.value; return; }
+            if (!Array.isArray(block.items)) block.items = Array(CARDS).fill('');
+            block.items[Number(input.dataset.item)] = input.value;
+          });
         });
         return '';
       }

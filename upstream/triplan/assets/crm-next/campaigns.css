@@ -158,6 +158,9 @@
   .campaign-email-dialog-head .campaign-frame-switch { grid-column:1 / -1; grid-row:2; justify-self:start; }
 }
 .email-block-pick { justify-self:start; align-self:end; }
+/* #975 part 2: a card's or a code's choice is a long label, one per line; a departures block's count stays narrow. */
+.campaign-fields.email-block-choices { grid-template-columns:minmax(0,1fr); }
+.campaign-fields.email-block-departures { grid-template-columns:minmax(0,1fr) minmax(96px,140px); }
 .campaign-email-dialog > .campaign-email-subject { padding:10px 16px 0; }
 .campaign-frame-switch { display:inline-flex; gap:4px; }
 .campaign-frame-switch .button[aria-pressed="true"] { border-color:var(--accent-ink); background:var(--accent-soft); color:var(--accent-ink); }
@@ -173,7 +176,7 @@
 }
 @container (max-width:719px) {
   .campaigns { grid-template-columns:minmax(0,1fr); grid-template-areas:"list" "editor" "panel"; }
-  .campaign-fields { grid-template-columns:minmax(0,1fr); }
+  .campaign-fields, .campaign-fields.email-block-departures { grid-template-columns:minmax(0,1fr); }
   .campaign-variable, .campaign-variable:has(> .field[hidden]) { grid-template-columns:minmax(0,1fr); }
   .campaign-buttons .button { flex:1 1 140px; justify-content:center; }
   .campaign-buttons-end { flex:1 1 100%; }

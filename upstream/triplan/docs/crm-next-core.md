@@ -136,6 +136,13 @@ The entry file loads after the core and the modules' entry files. It registers, 
    `validate(key, editor, fields)` (after the kind's own `validate`; `false` stops the save), `forget(key)`, `step()`, `home()`,
    `interacting()`, `busy(key)`, `unsaved()`, `click(target, event)` (`true` when handled) and `actions`
    (`{name: (button, record) => …}` for the application's `data-action` values).
+   A record re-render held while the user interacts (a focused record field, an open dialog or menu, a part's
+   `interacting()`; `CrmNextWorkspace.defer()` holds one by hand) shows at the next `focusout` or dialog `close`.
+   A primary pointer press counts as interacting from `pointerdown` until its `click` (#1516): pressing a button
+   blurs the focused field, and a re-render before the release would take the button off the page, so the browser
+   would drop the click. A press with no click ends at `pointercancel`, `contextmenu`, the window's `blur`, 1 s
+   after `pointerup` (a tap blurs the field after it) or 10 s after the press. Modules need no `mousedown` guard
+   of their own.
 4. **Hooks** the modules read: `personalPages` (`route()` showing another route as « Mon profil » or
    « Mon calendrier », `styles: {page: [stylesheets]}`); `usersDirectory` (a directory of some users on the
    application's own route: `{page, list, skip, create, submit, hint, data()}`, where `data()` resolves to a source with

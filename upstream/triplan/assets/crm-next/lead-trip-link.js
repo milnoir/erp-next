@@ -11,6 +11,8 @@
 
   function mount(host, initial, options={}) {
     let record = initial, data = null, error = '', loading = false, editing = false, working = false, destroyed = false, generation = 0, loadedFor = 0, markup = '';
+    // The destination being saved: the list keeps it while the save runs and after a failure, for a retry.
+    let choice = null;
     const request = values => (options.request || window.TriplanNextActions.request)('triplan_next_trip_link', values);
     const id = () => Number(record.id);
     host.classList.add('trip-link');
@@ -19,12 +21,12 @@
     function value() {
       if (!data) return '<span class="value-field">'+(loading ? 'Chargement…' : '—')+'</span>';
       if (!editing) return '<span class="value-field">'+esc(data.destination?.label || 'Aucune')+'</span>';
-      const current = Number(data.destination?.id) || 0, choices = data.choices || [];
+      const current = Number(data.destination?.id) || 0, picked = choice ?? current, choices = data.choices || [];
       // A linked destination no longer published stays selectable until it is changed.
       const items = current && !choices.some(item => Number(item.id) === current) ? [data.destination, ...choices] : choices;
       // aria-label too: CRM Next's dropdown takes its name from it (controls.js labelFor), not from aria-labelledby.
       return '<select data-trip-link-select aria-labelledby="trip-link-'+id()+'" aria-label="'+esc(LABEL)+'"'+(working ? ' disabled' : '')+'><option value="0">Aucune</option>'
-        + items.map(item => '<option value="'+Number(item.id)+'"'+(Number(item.id) === current ? ' selected' : '')+'>'+esc(item.label)+'</option>').join('')+'</select>';
+        + items.map(item => '<option value="'+Number(item.id)+'"'+(Number(item.id) === picked ? ' selected' : '')+'>'+esc(item.label)+'</option>').join('')+'</select>';
     }
     function actions() {
       if (!data) return error ? button('retry', 'rotate', 'Recharger le lien', loading) : '';
@@ -74,18 +76,24 @@
       if (!select || working || !data?.editable) return;
       const destination = Number(select.value) || 0;
       if (destination === (Number(data.destination?.id) || 0)) { editing = false; render(); return; }
-      working = true; error = ''; render(); options.onChange?.();
+      choice = destination; working = true; error = ''; render(); options.onChange?.();
       let saved = false;
       try {
         data = await request({operation:'save', lead_id:id(), destination:String(destination), version:String(data.version ?? '')});
-        editing = false; saved = true;
+        editing = false; choice = null; saved = true;
         options.notify?.(data.destination ? 'Lien enregistré : '+data.destination.label+'.' : 'Lien retiré.');
       } catch (failure) {
         error = failure.message || 'Le lien n’a pas pu être enregistré.';
         // A link changed meanwhile: read it again, keep the message.
-        if (failure.status === 409 || /changé/.test(error)) { const message = error; working = false; editing = false; await load(); error = message; }
+        if (failure.status === 409 || /changé/.test(error)) { const message = error; working = false; editing = false; choice = null; await load(); error = message; }
       } finally {
-        working = false; if (!destroyed) { render(); if (saved) focus('[data-trip-link="edit"]'); options.onChange?.(); }
+        working = false;
+        if (!destroyed) {
+          // Back to the pen, or to the list after a failure, unless the user has moved on meanwhile.
+          const active = document.activeElement, lost = !active || active === document.body || host.contains(active);
+          render(); if (lost) { if (editing) focusSelect(); else focus('[data-trip-link="edit"]'); }
+          options.onChange?.();
+        }
       }
     }
     host.addEventListener('click', event => {
@@ -93,17 +101,17 @@
       if (!target || target.disabled) return;
       const action = target.dataset.tripLink;
       if (action === 'retry') void load();
-      else if (action === 'edit') { editing = true; error = ''; render(); focusSelect(); }
-      else if (action === 'cancel') { editing = false; error = ''; render(); focus('[data-trip-link="edit"]'); }
+      else if (action === 'edit') { editing = true; choice = null; error = ''; render(); focusSelect(); }
+      else if (action === 'cancel') { editing = false; choice = null; error = ''; render(); focus('[data-trip-link="edit"]'); }
       else if (action === 'save') void save();
     });
     host.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && editing && !working) { event.stopPropagation(); editing = false; render(); focus('[data-trip-link="edit"]'); }
+      if (event.key === 'Escape' && editing && !working) { event.stopPropagation(); editing = false; choice = null; render(); focus('[data-trip-link="edit"]'); }
     });
     render();
     if (available(record)) void load();
     return {
-      sync(next) { const changed = Number(next?.id) !== id(); record = next; if (changed) { data = null; editing = false; error = ''; } render(); if (available(record) && (changed || (!data && !loading && !error && loadedFor !== id()))) void load(); },
+      sync(next) { const changed = Number(next?.id) !== id(); record = next; if (changed) { data = null; editing = false; choice = null; error = ''; } render(); if (available(record) && (changed || (!data && !loading && !error && loadedFor !== id()))) void load(); },
       busy: () => working,
       hasDraft: () => editing && Number(host.querySelector('[data-trip-link-select]')?.value || 0) !== (Number(data?.destination?.id) || 0),
       destroy() { destroyed = true; generation++; return true; },

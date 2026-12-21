@@ -234,6 +234,74 @@ test('an application part fills a record before the shared pickers and can stop 
   expect(session.save).toHaveBeenCalledTimes(1);
 });
 
+test('a press keeps its button through a held update: the record redraws after the click (#1516)', async () => {
+  window.CrmNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: ['notes'], route: {page: 'notes', query: {}, title: 'Notes'}, navigation: {desktop: []}, creationTypes: {}};
+  CORE_SCRIPTS.forEach(evaluate);
+  MODULE_ENTRIES.forEach(evaluate);
+  const host = window.CrmNextHost, W = window.CrmNextWorkspace, confirm = jest.fn();
+  let renders = 0;
+  host.kind('note', {default: true, icon: 'note-sticky', label: 'note', load: id => window.NotesApi.get(Number(id)),
+    render: note => { renders++; return '<h2 id="record-name">' + note.name + '</h2><input id="note-field"><button type="button" data-action="note-ok">OK</button>'; }});
+  host.page('notes', {match: () => true, list: 'notes', mount: () => { W.region('notes', 'notes-page').hidden = false; }});
+  W.extend({actions: {'note-ok': confirm}});
+  host.start(); await flush();
+  await W.open(7); await flush();
+  const pointer = (target, type) => target.dispatchEvent(new Event(type, {bubbles: true}));
+  const field = () => document.querySelector('#note-field'), button = () => document.querySelector('[data-action="note-ok"]');
+  const press = async target => {
+    // The browser's order for a mouse press on a button while a record field has focus: the field blurs at the press.
+    pointer(target, 'pointerdown'); field().blur(); field().dispatchEvent(new FocusEvent('focusout', {bubbles: true})); await flush();
+  };
+
+  // An update arrives while the field has focus: the record holds it.
+  field().focus(); W.defer(); const before = renders, pressed = button();
+  await press(pressed);
+  // The blur at the press must not redraw the record under the pointer.
+  expect(pressed.isConnected).toBe(true); expect(renders).toBe(before); expect(W.pending()).toBe(true);
+  pointer(pressed, 'pointerup'); pressed.click();
+  expect(confirm).toHaveBeenCalledTimes(1);
+  // The held update shows once the click is through.
+  await new Promise(resolve => setTimeout(resolve, 0)); await flush();
+  expect(W.pending()).toBe(false); expect(renders).toBe(before + 1); expect(pressed.isConnected).toBe(false);
+
+  // A press that ends without a click (scrolled away: pointercancel) releases the held update too.
+  field().focus(); W.defer();
+  await press(button()); expect(W.pending()).toBe(true);
+  pointer(button(), 'pointercancel'); await new Promise(resolve => setTimeout(resolve, 0)); await flush();
+  expect(W.pending()).toBe(false); expect(renders).toBe(before + 2);
+
+  // A tap: pointerup comes first, then the field blurs with the compatibility mousedown, then the click.
+  field().focus(); W.defer();
+  pointer(button(), 'pointerdown'); pointer(button(), 'pointerup');
+  field().blur(); field().dispatchEvent(new FocusEvent('focusout', {bubbles: true})); await flush();
+  const tapped = button(); expect(tapped.isConnected).toBe(true); expect(W.pending()).toBe(true);
+  tapped.click(); expect(confirm).toHaveBeenCalledTimes(2);
+  await new Promise(resolve => setTimeout(resolve, 0)); await flush();
+  expect(W.pending()).toBe(false); expect(renders).toBe(before + 3);
+
+  // A context menu or the window losing focus ends a press; a secondary button never starts one.
+  for (const end of [() => pointer(button(), 'contextmenu'), () => window.dispatchEvent(new Event('blur'))]) {
+    field().focus(); W.defer(); await press(button()); expect(W.pending()).toBe(true);
+    end(); await new Promise(resolve => setTimeout(resolve, 0)); await flush(); expect(W.pending()).toBe(false);
+  }
+  field().focus(); W.defer();
+  button().dispatchEvent(Object.assign(new Event('pointerdown', {bubbles: true}), {button: 2}));
+  field().blur(); field().dispatchEvent(new FocusEvent('focusout', {bubbles: true})); await flush();
+  expect(W.pending()).toBe(false);
+  const rendered = renders;
+
+  // A release with no click (a press dragged away) gives the update back after 1 s; a press with no release, after 10 s.
+  jest.useFakeTimers({doNotFake: ['queueMicrotask', 'nextTick']});
+  try {
+    field().focus(); W.defer(); await press(button());
+    pointer(button(), 'pointerup'); jest.advanceTimersByTime(999); await flush(); expect(W.pending()).toBe(true);
+    jest.advanceTimersByTime(1); await flush(); expect(W.pending()).toBe(false); expect(renders).toBe(rendered + 1);
+    field().focus(); W.defer(); pointer(button(), 'pointerdown'); field().blur(); field().dispatchEvent(new FocusEvent('focusout', {bubbles: true})); await flush();
+    jest.advanceTimersByTime(9999); await flush(); expect(W.pending()).toBe(true);
+    jest.advanceTimersByTime(1); await flush(); expect(W.pending()).toBe(false); expect(renders).toBe(rendered + 2);
+  } finally { jest.useRealTimers(); }
+});
+
 test('the default kind opens bare ids; an unknown page lands on the pending page', async () => {
   window.CrmNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: [], route: {page: 'later', query: {}, title: 'Plus tard'}, navigation: {desktop: []}, creationTypes: {}};
   CORE_SCRIPTS.forEach(evaluate);

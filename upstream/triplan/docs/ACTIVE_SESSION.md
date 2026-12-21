@@ -1,15 +1,28 @@
+# Email campaigns, part 2 (v2) — #975 — 2026-12-22
+
+- Marketing epic #957. Branch `feature/975-email-dynamic-blocks-20261222`, after part 1 (PRs #1499 and #1508, on
+  staging; one test email from staging to Amazon's simulator went through SES and came back « Remis »).
+- Three blocks read when the email is built, once a batch: « Départs » (a destination's next departures with places),
+  « Cartes » (one to three departures, destinations or activities) and « Code promo » (an active travel code, shown
+  only, never applied; only a code the payment page accepts). A departure sold out or a code no longer accepted
+  pauses the campaign before anyone is claimed; a code's offer is part of what was tested. See [MARKETING.md](MARKETING.md#email-campaigns-975).
+- Owner's decision: the personalisation by each person's destination of interest is part 5, after the A/B subject
+  (part 3) and the warm-up cap (part 4, #973).
+
 # Private trip linked to a group-trip destination (v2) — #1442 — 2026-12-21
 
 - HR epic #1367 (RH-26). PR #1501 merged into `develop` as 479c5afa. PR #1507 merged as 0d854f9b: focus and name of
-  the dropdown, spacing. Both deployed on staging.
+  the dropdown, spacing. PR #1514 merged as ad285193: a phone tap on ✓ is no longer lost, and a failed save keeps the
+  pick. All three deployed on staging.
 - A YouVIP or Business request has « Même expérience que » (a group-trip destination). Its private trip, once ended
   and not cancelled, counts in its accompagnateurs' experience for that destination: the team picker, the
   « Expérience » card and « Mon expérience ». Decisions D-17 to D-20 are in [HR.md](HR.md). The field app part (D-19)
   is #1500, owned by the field app owner. Shared contract: milnoir/triplan-shared-context#38 (into `v2`), mobile
   acknowledgment pending.
-- Checked on staging with Business trip 208167 and YouVIP trip 208134; test data restored
-  ([release note](releases/2026-12-21-private-trip-destination.md)). Not yet checked in the browser: PR #1507 and the
-  375, 768, 1024 and 1440 px widths (sign-in was blocked). Card « Sur staging ».
+- Checked on staging with Business trip 208167 and YouVIP trip 208134, then in the browser at 375, 768, 1024 and
+  1440 px; test data restored ([release note](releases/2026-12-21-private-trip-destination.md)). Card « Sur staging ».
+- Open: the core record host can drop a tap on any record button when an update was held while a field had focus
+  (release note, Notes). It is not fixed here and belongs to the core.
 
 # Email campaigns, part 1b (v2) — #975 — 2026-12-21
 

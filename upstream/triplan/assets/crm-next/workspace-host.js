@@ -20,11 +20,11 @@
   const kindOf=key=>host.kindOf(key),idOf=key=>host.idOf(key),specOf=key=>host.spec(host.kindOf(key));
   const workspaceShape=kind=>host.spec(kind)?.shape||'workspace';
   const ACCESS_DENIED='Vous n’avez pas accès à ce module.',accessDenied=Object.hasOwn(config.route?.query||{},'access_denied');
-  let selected=null,opened=[],fullList=false,fullRecord=false,requestSequence=0,renderedKey=null,clearRecordLoading=()=>{},pendingModuleRender=false,currentNavKey='';
+  let selected=null,opened=[],fullList=false,fullRecord=false,requestSequence=0,renderedKey=null,clearRecordLoading=()=>{},pendingModuleRender=false,currentNavKey='',pressing=false,pressRelease=0;
   const records=new Map(),scrollStates=new Map(),editors=new Map(),recordModules=new Map(),controlSnapshots=new Map(),recordRequests=new Map(),heartbeatAt=new Map();
   // One script cache for every module and the application: a script shared by two modules loads once.
   const script=host.scriptLoader({error:()=>setting('scriptError')||t('Module indisponible. Réessayez.')});
-  const interacting=()=>some('interacting')||!!document.querySelector('dialog[open],.dropdown-menu.show,.daterangepicker.show-calendar[style*="display: block"]')||!!document.activeElement?.closest('#record-content input,#record-content textarea,#record-content select,#record-content [contenteditable="true"]');
+  const interacting=()=>pressing||some('interacting')||!!document.querySelector('dialog[open],.dropdown-menu.show,.daterangepicker.show-calendar[style*="display: block"]')||!!document.activeElement?.closest('#record-content input,#record-content textarea,#record-content select,#record-content [contenteditable="true"]');
   const currentEditor=()=>editors.get(selected);
   const currentRecord=()=>currentEditor()?.draft||records.get(selected);
   const openKey=key=>openRecord(idOf(key),kindOf(key));
@@ -317,6 +317,15 @@
   }
   function listen(){
     document.addEventListener('click',click);
+    // A primary pointer press holds re-renders until its click (#1516): the press blurs a focused field, and a held
+    // update drawn before the release would take the pressed button off the page, so the browser would drop the click.
+    // A press with no click releases them too: pointercancel, a context menu, the window losing focus, 1 s after
+    // pointerup (a tap blurs after it), or 10 s after the press when no pointerup reaches the page (a native list).
+    const released=delay=>{clearTimeout(pressRelease);pressRelease=setTimeout(()=>{pressing=false;idle();},delay);};
+    document.addEventListener('pointerdown',event=>{if((event.button||0)!==0)return;pressing=true;released(10000);},true);
+    document.addEventListener('pointerup',()=>{if(pressing)released(1000);},true);
+    for(const type of ['click','pointercancel','contextmenu'])document.addEventListener(type,()=>{if(pressing)released(0);},true);
+    window.addEventListener('blur',()=>{if(pressing)released(0);});
     document.addEventListener('focusout',()=>{queueMicrotask(idle);});
     document.addEventListener('close',()=>{queueMicrotask(idle);},true);
     document.addEventListener('crm:include-unavailable',event=>{if($('#record-content').contains(event.target))currentEditor()?.set('includeUnavailable',event.detail.value);});
