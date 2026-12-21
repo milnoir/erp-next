@@ -32,7 +32,7 @@
       "dependsOn": ["core", "comments", "rich-editor"],
       "crmNext": ["tasks"],
       "triplan": { "frontend": ["tasks.js", "task-data.js", "task-page.js", "task-create.js", "task-center.js", "task-types.js", "task-type-editor.js", "task-types-page.js"], "backend": ["includes/CrmNext/Modules/Tasks/ (triplan_assignments, task inbox, job log, comment mentions)"] },
-      "notes": "Mentions notify in the bell for task comments and for the threads the project lists in the hook tasks.mention_threads (Triplan #1411, synced for #1453). The starter lists none: task comments are the generic modules' only thread."
+      "notes": "Mentions notify in the bell for task comments and for the threads the project lists in the hook tasks.mention_threads (Triplan #1411, synced for #1453). The starter lists none: task comments are the generic modules' only thread. A project's own notifications without a task show through the hook tasks.notice_links (Triplan #1461, synced for #1470); the starter registers none."
     },
     {
       "id": "comments",

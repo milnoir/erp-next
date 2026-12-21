@@ -77,6 +77,18 @@ change.
     adapter's `readableBy`. Its `type` also needs a path in `tasks.record_paths`; without that path
     the bell leaves the notification out.
   - **Starter change:** the starter lists `comment_id` in its route keys.
+- Application notices in the bell (#1470): Triplan PR #1461, synced at `1ff6d15`, added the hook
+  `tasks.notice_links`. It lets an application show its own notifications that have no task:
+  - **How it works:** each entry maps an event type to a callable that receives the event's
+    payload and returns the notification's link. The callable runs as the reader and rechecks
+    access itself; an empty link or an exception hides the row. Comment mentions stay built in.
+    Triplan registers its three HR availability notices in its own `CrmNextApp\Hr`, which is not
+    copied.
+  - **Starter:** it registers no type and needs no change. Its bell shows task notifications and
+    comment mentions, as before.
+  - **What a project must add:** a project with its own notices writes them to the tasks module's
+    tables with task id 0, as `CommentMentions` does, and registers their event types in its
+    `includes/App/`.
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -340,7 +352,8 @@ Triplan-specific (never in ERP Next):
   - only Triplan's own `AssignmentsTest` tests mention delivery (`CommentMentions`,
     `ObjectComments::created()` and `readableBy()`), and projects do not get that test. No
     portable PHPUnit test covers it; the portable Jest suites cover only the bell and
-    `comments.js`.
+    `comments.js`. Since #1470 the same is true of the hook `tasks.notice_links`. At `1ff6d15`, a
+    scratch copy of Triplan's notice scenario passed in the assembled starter.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;

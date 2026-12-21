@@ -1,3 +1,42 @@
+# 2026-12-21 — Sync from Triplan 1ff6d15: application notices in the bell (#1470)
+
+- Synced Triplan `develop` at `1ff6d15`. The generic change is Triplan PR #1461: the tasks
+  module's bell reads the new hook `tasks.notice_links`.
+  - Each entry maps an event type to a callable that receives the payload and returns a link.
+  - A notification without a task shows when it is a comment mention (built in, checked first) or
+    one of the listed types.
+  - The callable runs as the reader and rechecks access. An exception or an empty link hides the
+    row.
+  - `docs/crm-next-core.md` has the hook's row. `build-crm-next.py` only adds Triplan's HR files
+    to `OWNED`.
+- Everything else is Triplan-only:
+  - the HR availability pages and grid (#1432, #1433, #1434);
+  - `CrmNextApp\Hr`, which registers Triplan's three notice types;
+  - inbox and editions changes.
+- All 872 mirror files match `1ff6d159` byte for byte, and no kit copy changed.
+  `kit/docs/TECHNICAL.md` and `ACTIVE_SESSION.md` were reconciled with no edit.
+- Starter: no change. It registers no notice type, so its bell shows task notifications and
+  comment mentions, as before.
+- ROADMAP « Current state » and `modules.json` (tasks): the hook, what a project with its own
+  notices must add, and that the starter registers none. Under « Risks and open points », the
+  coverage finding now includes this hook: only Triplan's own `AssignmentsTest` tests it.
+- Checks:
+  - `check` passes, and `sync:check` passes offline at `1ff6d159`;
+  - `test:starter` passes:
+    - every module: 340 files, 59 suites (592 tests, 2 skipped) and 76 PHPUnit tests;
+    - core only: 168 files, 24 suites (271 tests, 2 skipped) and 48 PHPUnit tests;
+  - `test:demo` passes.
+- Scratch test: Triplan's notice scenario, with its fake database, ran under the assembled
+  starter's PHPUnit bootstrap. It was not committed. Results:
+  - with no registration, an application notice stays hidden;
+  - with Triplan's registration, the listed type shows with its link;
+  - a refusing callable and an empty link hide the row;
+  - the `mention` override and the entry that is not a list are ignored.
+- The demo's preview does not run this PHP change, and no generic front-end file changed.
+- Also updated: the #1453 and #1305 entries now say they were pushed, and the #1453 checks name
+  the ref `sync:check` was run at.
+- Not pushed; the owner decides.
+
 # 2026-12-16 — Sync from Triplan d9d2824: comment mentions in the bell (#1453)
 
 - Synced Triplan `develop` at `d9d2824`, which carries the CRM Next port of #1411 (PRs #1441,
@@ -25,7 +64,7 @@
 - `modules.json`: the tasks and comments entries mention the bell's mentions and
   `comments.created`.
 - Checks:
-  - `check` and `sync:check` pass;
+  - `check` passes, and `sync:check` passes offline at `d9d2824a`;
   - `test:starter` passes:
     - every module: 340 files, 59 suites (592 tests, 2 skipped) and 76 PHPUnit tests;
     - core only: 168 files, 24 suites (271 tests, 2 skipped) and 48 PHPUnit tests;
@@ -38,7 +77,7 @@
   - looks right at 375 px and in dark mode;
   - logs no console error.
 - Not covered: neither the preview nor the portable tests run mention delivery on the server.
-- Not pushed; the owner decides.
+- Pushed: `origin/main` had these commits when the #1470 sync started.
 
 # 2026-12-15 — Sync from Triplan a6293d4: generic modules use the neutral names (#1298)
 
@@ -110,7 +149,7 @@
   and Triplan's notes.
 - `check`, `sync:check`, `test:starter` (all modules: 59 suites, 589 tests; core only: 24
   suites, 269 tests) and `test:demo` pass.
-- Not pushed; the owner decides.
+- Pushed: `origin/main` had these commits when the #1453 sync started.
 
 # 2026-12-15 — Sync from Triplan 2832777: no default creation request (#1296)
 
