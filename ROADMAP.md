@@ -138,7 +138,7 @@ change.
   - **Kit:** `includes/App/Shell.php` gives `MARK_STYLESHEET`, empty by default. A kickoff with
     an approved logo sets it to `app.css` (`scripts/brand.mjs`), so the card shows the logo in
     the project's colours. Without a logo the card keeps the letter: the starter's plain grey
-    square looks worse there.
+    square looks worse there. `HAS_LOGO` replaced it with #1583 (below).
   - **Tests:** `test:starter` now kicks the core-only project off with a test logo
     (`tests/starter/brand.json`). Its `StarterTest` renders the card and checks the mark or the
     letter against what `app.css` draws. The interview tests check what `brand.mjs` writes.
@@ -157,6 +157,22 @@ change.
     logo alone and no identity, and refuse icons that are not square PNGs.
   - **Existing projects:** they keep an empty icon until they add the file and the key
     (`docs/BRANDING.md`, `ADOPTING.md`).
+- Sign-in colours and the preview's tab icon (#1583, #1584): Triplan PR #1585, synced at
+  `0a0d3f5`. `renderer.brand` gains `letterMark`: with it, `stylesheet` only gives the colours
+  and the sign-in card keeps the letter. The two-step page's provider button uses `--on-accent`.
+  The preview shows `APPLICATION['brand']['icon']`.
+  - **Kit:** `includes/App/Shell.php` gives `'stylesheet' => 'app.css'` to every project and
+    `HAS_LOGO` (false by default, set by a kickoff with a logo) in place of
+    `MARK_STYLESHEET`. The card has the project's colours, the starter's neutral ones by
+    default, and its logo or the name's letter. `scripts/crm_next_application.py` reads
+    `TAB_ICON` from `Shell.php`, so the preview shows the same icon.
+  - **Tests:** the kit's `StarterTest` checks `app.css` on the card and the logo or the letter
+    (`core-only`: logo; `all-modules`: the plain starter). The interview tests check
+    `HAS_LOGO` for a logo, colours alone and no identity. A new kit Python test starts the
+    project's preview and checks the icon against `TAB_ICON` (`core-only`: icon;
+    `all-modules`: empty).
+  - **Existing projects:** they change `Shell.php` and `crm_next_application.py` themselves
+    (`docs/BRANDING.md`).
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -443,15 +459,18 @@ Triplan-specific (never in ERP Next):
     site has its own storage, so projects do not clash, but a project's browser storage shows
     Triplan's name. The vocabulary ratchet in `core-manifest.json` does not count them.
 - Found while syncing the sign-in mark (#1565, 2026-12-22), to raise in Triplan:
-  - the sign-in card loads the brand's `stylesheet` only to draw the mark. A project with
-    approved colours but no logo therefore shows the card in the core's colours, Triplan's navy
-    and teal: loading `app.css` for its colours would also swap the letter for `.brand-symbol`.
+  - resolved by Triplan PR #1585 (#1583), synced at `0a0d3f5`: `letterMark` lets every
+    project load `app.css` on the sign-in card for its colours and keep the letter without a
+    logo.
 - Found while syncing the tab icon (#1571, 2026-12-22):
   - decided by the owner (2026-12-22): with an SVG `logo` and no `icon`, a kickoff gives no
     tab icon. `scripts/brand.mjs` keeps inlining SVG in `app.css` and never serves it as a
     file; the kickoff decisions ask for a square PNG `icon` instead;
-  - to raise in Triplan: the preview (`scripts/preview-crm-next.py`) fills the brand's texts
-    but keeps the page's empty icon, so a project's local preview never shows `TAB_ICON`.
+  - resolved by Triplan PR #1585 (#1584), synced at `0a0d3f5`: the preview shows its
+    application's `icon`, which the kit's `crm_next_application.py` reads from `TAB_ICON`.
+- Found while syncing the sign-in colours (#1583, 2026-12-22), to raise in Triplan:
+  - on a phone the security provider's button on the two-step page is 37 px tall. The card's
+    phone rules give its own buttons and links 44 px, but not `.next-auth-provider` buttons.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;

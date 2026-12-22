@@ -99,15 +99,16 @@ export function applyBrand(plan, manifest, slug) {
   };
   for (const [name, buffer] of outputs) plan.push({ target: 'assets/crm-next/' + name, buffer });
   if (css.length) append('assets/crm-next/app.css', '/* Approved client identity */\n' + css.join('\n'));
-  const shell = (name, value) => {
+  const shell = (name, unset, value) => {
     const file = plan.find(entry => entry.target === 'includes/App/Shell.php');
-    const unset = `private const ${name} = '';`;
-    if (!file || file.buffer.toString('utf8').split(unset).length !== 2) throw Error(`includes/App/Shell.php has no ${name} to set`);
-    file.buffer = Buffer.from(file.buffer.toString('utf8').replace(unset, `private const ${name} = '${value}';`), 'utf8');
+    const line = value => `private const ${name} = ${value};`;
+    if (!file || file.buffer.toString('utf8').split(line(unset)).length !== 2) throw Error(`includes/App/Shell.php has no ${name} to set`);
+    file.buffer = Buffer.from(file.buffer.toString('utf8').replace(line(unset), line(value)), 'utf8');
   };
-  // With an approved logo, the sign-in card shows the mark app.css now draws; otherwise it keeps the name's letter.
-  if (logo) shell('MARK_STYLESHEET', 'app.css');
-  if (tabIcon) shell('TAB_ICON', tabIcon);
+  // With an approved logo, the sign-in card shows the logo app.css now draws; otherwise the name's letter, in the
+  // colours of app.css either way.
+  if (logo) shell('HAS_LOGO', 'false', 'true');
+  if (tabIcon) shell('TAB_ICON', "''", `'${tabIcon}'`);
   const rows = tokens.filter(key => light[key] || dark[key])
     .map(key => `| ${key} | ${light[key] ?? 'Default'} | ${dark[key] ?? 'Default or inherited'} |`);
   append('docs/VISUAL-IDENTITY.md', [

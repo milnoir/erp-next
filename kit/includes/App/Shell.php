@@ -12,14 +12,14 @@ final class Shell
 {{PROJECT_NAME}}
 NAME;
 
-    /** The stylesheet that draws the project's own mark (.brand-symbol): the sign-in card then shows that mark, with
-     * the project's colours, instead of the name's first letter. Empty while the mark is the starter's plain square.
-     * The kickoff sets 'app.css' when it applies an approved logo; set it yourself once app.css draws one. */
-    private const MARK_STYLESHEET = '';
+    /** Whether app.css draws the project's own logo (.brand-symbol). The sign-in card loads app.css for the project's
+     * colours and shows that logo, or the name's first letter while this is false (the starter's plain square is no
+     * logo). The kickoff sets it when it applies an approved logo; set it yourself once app.css draws one. */
+    private const HAS_LOGO = false;
 
     /** The browser tab's icon, a bundle file: a square PNG readable at 16 px on light and dark tabs. Empty keeps an
      * empty icon. The kickoff sets the approved icon, else the logo when it is a raster file; set it yourself when
-     * you add one (identity/ holds the approved files). */
+     * you add one (identity/ holds the approved files). The local preview reads it here too. */
     private const TAB_ICON = '';
 
     /** Staging host: the brand shows « Staging » there. */
@@ -56,7 +56,7 @@ NAME;
         ]);
     }
 
-    /** Shell texts, the mark's stylesheet and the tab icon (CrmNext::brand()); the core translates its own home label. */
+    /** Shell texts, sign-in colours and mark, tab icon (CrmNext::brand()); the core keeps its home label, translated. */
     private static function brand(): array
     {
         $staging = strtolower((string) parse_url((string) get_option('home', ''), PHP_URL_HOST)) === self::STAGING_HOST;
@@ -67,7 +67,8 @@ NAME;
             'team' => self::NAME,
             'teamInitial' => function_exists('mb_strtoupper') ? mb_strtoupper($initial) : strtoupper($initial),
             'environment' => $staging ? 'Staging' : '',
-            'stylesheet' => self::MARK_STYLESHEET,
+            'stylesheet' => 'app.css',
+            'letterMark' => !self::HAS_LOGO,
             'icon' => self::TAB_ICON,
         ];
     }

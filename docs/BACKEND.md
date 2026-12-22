@@ -31,7 +31,7 @@ Everything in `includes/App/` belongs to the project. The starter's version is a
 
 | File | What it sets | Typical change |
 |---|---|---|
-| `Shell.php` | Brand text (name, team initial, a « Staging » label on the staging host), the sign-in card's mark (`MARK_STYLESHEET`: `app.css` once it draws the project's logo, set by a kickoff with a logo; empty keeps the name's letter), the browser tab's icon (`TAB_ICON`: a square PNG under `assets/crm-next/identity/`, set by a kickoff from the approved icon or a raster logo; empty keeps an empty icon), page titles, the route's query keys (`renderer.query_keys`, with the contacts' `contact_id`), interface languages and currency, public holidays (every dataset copied under `assets/crm-next/holidays/`) | Currency, languages offered, titles of the project's pages, query keys its pages read |
+| `Shell.php` | Brand text (name, team initial, a « Staging » label on the staging host), the sign-in card's colours (`app.css`) and mark (`HAS_LOGO`: true once `app.css` draws the project's logo, set by a kickoff with a logo; false shows the name's letter), the browser tab's icon (`TAB_ICON`: a square PNG under `assets/crm-next/identity/`, set by a kickoff from the approved icon or a raster logo; empty keeps an empty icon), page titles, the route's query keys (`renderer.query_keys`, with the contacts' `contact_id`), interface languages and currency, public holidays (every dataset copied under `assets/crm-next/holidays/`) | Currency, languages offered, titles of the project's pages, query keys its pages read |
 | `Access.php` | Built-in roles, admin-only pages, the permission each record type and each AJAX action needs (`access.object_permission`, `access.ajax_permissions`), the records with history and presence (`records.types`: the contacts), the roles admitted to record leases (`presence.roles`: every CRM role) | The project's roles; one entry per record type and per AJAX action group |
 | `Navigation.php` | Menu sections and their permission keys (`tree()`: « Relations » with « Contacts », « Organisation » with the dashboard, « Agenda » and the tasks, « Configuration »), the pages the menu editor offers, the safe-link rule for menus (`normalize()`) | The project's sections and pages, and any query key its pages use |
 | `Modules.php` | The generic modules' hooks: which records the rich editor may attach images to, the task pages, the password and email-confirmation pages, avatars, an example dashboard (page `dashboard`, two blocks, no indicators yet), the contacts' phone country codes, and the « Créer » menu (`creationTypes`: contact and task) | One `rich.scopes` answer per record type that has comments or rich text; the project's dashboards, blocks and indicators; its phone country codes and contact statuses; its own kinds in the « Créer » menu |
@@ -76,7 +76,8 @@ The CRM page is CRM Next's application contract (Triplan #1094, « Application c
 
 `python scripts/preview-crm-next.py --port 5182` serves the CRM locally with synthetic data and no
 WordPress. `scripts/crm_next_application.py` (the project's file) gives it the project's name,
-page titles and example data; the generic modules bring their own fixtures.
+page titles, tab icon (read from `TAB_ICON` in `includes/App/Shell.php`) and example data; the
+generic modules bring their own fixtures.
 
 ## Tests
 
@@ -84,9 +85,12 @@ page titles and example data; the generic modules bring their own fixtures.
   (`crm-next-bootstrap.php`), adds the few the plugin needs, then loads the plugin.
   `App/StarterTest.php` checks the registrations, the services booted for the copied modules, the
   route, the permission tree, the AJAX map, the link rule, the example dashboard, the contacts'
-  records and presence, and the « Créer » menu.
+  records and presence, the « Créer » menu, the sign-in card's colours and mark, and the tab
+  icon.
   `CrmNext/` holds CRM Next's own portable tests. Suites in `phpunit.xml`: `field` (both, blocking),
   `crm-next` (CRM Next's alone) and `legacy` (non-blocking).
+- `tests/python/test_preview_icon.py`: the local preview shows the tab icon `Shell.php` names
+  (`TAB_ICON`), or the empty icon.
 - `tests/jest/crm-next-*.test.js` and `tests/python/test_crm_next_*.py`: Triplan's suites for the
   copied files, copied with them when every module they need is copied.
 - `python scripts/build-crm-next.py --check-core`: the core bundle's own checks.

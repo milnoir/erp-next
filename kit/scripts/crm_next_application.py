@@ -5,9 +5,15 @@ application(), configure(), register_action(), register_fixture(), register_rout
 stores (see the preview's docstring). Everything here is synthetic: no network, WordPress or customer data.
 KICKOFF: add the project's own pages, record kinds and fixtures here as the project grows.
 """
+import re
 from datetime import date, timedelta
 
 NAME = """{{PROJECT_NAME}}"""
+# The browser tab's icon, as includes/App/Shell.php gives it in WordPress (TAB_ICON, a bundle file; '' keeps the empty
+# icon). The public ERP Next demo packs no PHP file, so it has none.
+SHELL_FILE = ROOT / 'includes/App/Shell.php'
+TAB_ICON = SHELL_FILE.is_file() and re.search(r"private const TAB_ICON = '([^']*)';", SHELL_FILE.read_text(encoding='utf-8'))
+TAB_ICON = TAB_ICON[1] if TAB_ICON else ''
 # Page titles, as includes/App/Shell.php gives them in WordPress (TITLES; other pages: their key in words).
 TITLES = {'home': 'Accueil', 'profile': 'Mon profil', 'calendar': 'Mon calendrier', 'tasks': 'Tâches', 'task-types': 'Types de tâches',
           'users': 'Utilisateurs', 'roles': 'Rôles', 'menu-builder': 'Menus', 'dashboard': 'Tableaux de bord'}
@@ -18,7 +24,7 @@ CREATION_TYPES = {**({'contact': {'label': 'Contact', 'icon': 'fa-address-card'}
 
 application(
     brand={**APPLICATION['brand'], 'title': NAME + ' · Aperçu local · Données fictives', 'name': NAME, 'team': NAME,
-           'teamInitial': NAME[:1].upper()},
+           'teamInitial': NAME[:1].upper(), 'icon': TAB_ICON},
     title=lambda page, query: TITLES.get(page, page.replace('-', ' ').title()),
     phone_countries=[{'code': '+33', 'country': 'France', 'label': 'France (+33)'}, {'code': '+212', 'country': 'Maroc', 'label': 'Maroc (+212)'}],
     config=lambda query: {'creationTypes': creation_types(preview_i18n(query)['locale'])},

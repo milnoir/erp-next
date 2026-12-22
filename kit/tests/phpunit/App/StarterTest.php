@@ -217,12 +217,14 @@ final class StarterTest extends TestCase
         $this->assertSame(self::has('holidays-morocco') ? ['morocco'] : [], $i18n['holidays']);
     }
 
-    public function testTheSignInCardShowsTheProjectMarkOnlyOnceAppCssDrawsOne(): void
+    public function testTheSignInCardHasTheProjectColoursAndItsLogoOrElseTheLetter(): void
     {
-        // A logo is drawn by app.css (the kickoff appends it); the starter's plain square is no mark, so the card keeps
-        // the name's first letter until Shell names app.css as the mark's stylesheet.
+        // The card always loads app.css, for the project's colours (the starter's neutral ones by default). A logo is
+        // drawn by app.css (the kickoff appends it); the starter's plain square is no logo, so the card keeps the name's
+        // first letter until Shell says app.css draws one (HAS_LOGO).
         $logo = preg_match('~\.brand-symbol\s*\{[^}]*url\(~', (string) file_get_contents(dirname(__DIR__, 3) . '/assets/crm-next/app.css')) === 1;
-        $this->assertSame($logo ? 'app.css' : '', CrmNext::brand()['stylesheet']);
+        $this->assertSame('app.css', CrmNext::brand()['stylesheet']);
+        $this->assertSame($logo ? '' : '1', CrmNext::brand()['letterMark']);
         $views = dirname((new \ReflectionClass(CrmNext::class))->getFileName()) . '/Views/';
         $stores = array_map(static fn(string $store) => new \ReflectionProperty(Hooks::class, $store), ['values', 'lists']);
         $saved = array_map(static fn(\ReflectionProperty $store) => $store->getValue(), $stores);
@@ -239,13 +241,12 @@ final class StarterTest extends TestCase
             foreach ($stores as $index => $store) $store->setValue(null, $saved[$index]);
         }
         $name = esc_html(Shell::NAME) . '</a>';
+        $this->assertMatchesRegularExpression('~<link rel="stylesheet" href="[^"]*assets/crm-next/app\.css\?v=~', $card);
         if ($logo) {
             $this->assertStringContainsString('<span class="brand-symbol" aria-hidden="true"></span>' . $name, $card);
-            $this->assertMatchesRegularExpression('~<link rel="stylesheet" href="[^"]*assets/crm-next/app\.css\?v=~', $card);
         } else {
             $this->assertStringContainsString('<span class="next-auth-letter" aria-hidden="true">' . esc_html(mb_substr(Shell::NAME, 0, 1)) . '</span>' . $name, $card);
             $this->assertStringNotContainsString('brand-symbol', $card);
-            $this->assertStringNotContainsString('app.css', $card);
         }
     }
 

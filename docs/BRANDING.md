@@ -42,16 +42,16 @@ the owner as part of kickoff approval. This example illustrates the format.
   [identity guide](../kit/docs/VISUAL-IDENTITY.md) enter the project. The renderer versions
   the bundle from its files, so no build step follows. Omitting the flag keeps the neutral
   starter for tests and the demo.
-- With a `logo`, the kickoff also sets `MARK_STYLESHEET` to `app.css` in
-  `includes/App/Shell.php`: the sign-in card then shows the mark, in the project's colours.
-  Without a logo the card shows the name's first letter, in the core's colours: the
-  starter's plain square looks worse there.
+- Every project's sign-in card loads `app.css`, so it has the project's colours (the
+  starter's neutral palette until some are approved). With a `logo`, the kickoff also sets
+  `HAS_LOGO` to `true` in `includes/App/Shell.php`: the card then shows the logo. Without
+  one it shows the name's first letter: the starter's plain square looks worse there.
 - `icon` is the browser tab's icon: a square PNG of at least 32 px (64 px is plenty) that
   stays readable at 16 px on light and dark tabs. A compact, solid mark usually works as it
   is. A wide or thin mark almost disappears at 16 px: give it its own icon file, the mark in
   one solid colour on a filled tile. Triplan has one for that reason: its mountain alone was
   too thin. The kickoff copies the file into the bundle and sets `TAB_ICON` in
-  `includes/App/Shell.php`, which the CRM pages and the sign-in card use.
+  `includes/App/Shell.php`, which the CRM pages, the sign-in card and the local preview use.
   - Without an `icon`, a PNG, JPEG or WebP `logo` becomes the tab icon.
   - An SVG logo is only embedded in CSS, never served as a file, so with an SVG logo and no
     `icon` the tab keeps an empty icon. The kickoff notes it in `docs/VISUAL-IDENTITY.md`.
@@ -61,9 +61,17 @@ the owner as part of kickoff approval. This example illustrates the format.
   collapsed menu at all project widths. A public site, emails and PDFs can use different
   templates. Plan and verify each surface in scope separately. Record unresolved assets,
   font weights and any core limits as issues and gate only the affected work.
-- Projects kicked off earlier keep their own `includes/App/`, so an ERP Next update leaves
-  their brand as it was. To pick up these changes, edit `Shell::brand()`:
-  - before ERP Next synced Triplan `fec9f1e` (Triplan #1565), the sign-in card shows the
-    letter. Add `'stylesheet' => 'app.css'` once `app.css` draws the mark;
-  - before ERP Next synced Triplan `e1449a1` (Triplan #1571), the tab icon is empty. Put a
-    square PNG in `assets/crm-next/identity/` and add `'icon' => 'identity/<file>.png'`.
+- Projects kicked off earlier keep their own `includes/App/Shell.php` and
+  `scripts/crm_next_application.py`, so an ERP Next update leaves their brand as it was.
+  To pick up these changes, bring those files in line with the kit's:
+  - sign-in card (Triplan #1565, #1583): before ERP Next synced Triplan `0a0d3f5`, a project
+    without a logo shows the letter in the core's colours, Triplan's navy and teal (before
+    `fec9f1e`, every project does). Copy the kit's
+    `HAS_LOGO` (replacing `MARK_STYLESHEET` where a project has it), then give
+    `'stylesheet' => 'app.css'` and `'letterMark' => !self::HAS_LOGO` in `Shell::brand()`;
+  - tab icon (Triplan #1571): before ERP Next synced Triplan `e1449a1`, it is empty. Put a
+    square PNG in `assets/crm-next/identity/`, copy the kit's `TAB_ICON` with its path, and
+    give `'icon' => self::TAB_ICON`;
+  - local preview (Triplan #1584): before ERP Next synced Triplan `0a0d3f5`, it shows no
+    icon. Copy the kit's `TAB_ICON` lines into `scripts/crm_next_application.py`, which read
+    `Shell.php`, and give `'icon': TAB_ICON` in its `brand`.

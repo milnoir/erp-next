@@ -3,9 +3,9 @@
 Use the approved decisions below for every applicable screen and document. The CRM workspace
 uses `assets/crm-next/app.css` for colours, typography and the navigation mark. Its live and
 local preview names come from `includes/App/Shell.php` and `scripts/crm_next_application.py`.
-The sign-in card shows that mark, with these colours, only while `MARK_STYLESHEET` in
-`includes/App/Shell.php` is `app.css`; otherwise it shows the name's first letter.
-The browser tab shows `TAB_ICON` from the same file, a square PNG under
+The sign-in card loads `app.css` for these colours and shows that mark only while `HAS_LOGO`
+in `includes/App/Shell.php` is `true`; otherwise it shows the name's first letter.
+The browser tab and the local preview show `TAB_ICON` from the same file, a square PNG under
 `assets/crm-next/identity/` that stays readable at 16 px; empty keeps an empty icon.
 Keep the neutral defaults wherever a choice is pending. Preserve the core's layout,
 component behaviour, semantic feedback and accessible contrast.

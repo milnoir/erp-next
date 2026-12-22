@@ -86,10 +86,12 @@ project is not a WordPress plugin and cannot become one, stop after step 1: the 
 
 - Set the project's brand in `assets/crm-next/app.css`; register the project's record kinds and
   pages in `assets/crm-next/app.js` (see [docs/BACKEND.md](docs/BACKEND.md#the-front-end)).
-  Once `app.css` draws the project's own mark, set `MARK_STYLESHEET` to `'app.css'` in
-  `includes/App/Shell.php`, so the sign-in card shows it instead of the name's first letter.
+  The sign-in card loads `app.css` for the project's colours. Once `app.css` draws the
+  project's own logo, set `HAS_LOGO` to `true` in `includes/App/Shell.php`, so the card shows
+  it instead of the name's first letter.
   For a browser tab icon, put a square PNG readable at 16 px in `assets/crm-next/identity/`
-  and set `TAB_ICON` to `'identity/<file>.png'` (see [docs/BRANDING.md](docs/BRANDING.md)).
+  and set `TAB_ICON` to `'identity/<file>.png'`; the local preview reads it there too (see
+  [docs/BRANDING.md](docs/BRANDING.md)).
 
 ## 4. Verify
 

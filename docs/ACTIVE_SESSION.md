@@ -1,3 +1,63 @@
+# 2026-12-22 — Sync from Triplan 0a0d3f5: sign-in colours and the preview's tab icon (#1583, #1584)
+
+- Moved the pin from `e1449a1` to `0a0d3f5` (the merge of PR #1585), on top of `13afef4`.
+- Generic change, PR #1585:
+  - `renderer.brand` gains `letterMark`. With it, `stylesheet` only gives the colours and the
+    sign-in card keeps the name's first letter; `stylesheet` alone still shows the mark.
+  - The two-step page's provider button uses `--on-accent`.
+  - The preview replaces the empty icon with its application's `icon`.
+  - Tests: `RendererTest` and the portable preview test. Docs: `docs/crm-next-core.md`.
+- Everything else is Triplan-only: its preview icon, the email outage alert and retries
+  (with a `wp_mail` stub in the PHPUnit bootstrap), email destination names, HR docs. All 888
+  mirror files match `0a0d3f5e` byte for byte. No kit copy changed.
+  `kit/docs/ACTIVE_SESSION.md` was reconciled with no edit.
+- Kit:
+  - `includes/App/Shell.php` gives every project `'stylesheet' => 'app.css'`, and `HAS_LOGO`
+    (false by default) in place of `MARK_STYLESHEET`, as `'letterMark' => !HAS_LOGO`. The
+    card has the project's colours, the starter's neutral ones by default, and its logo or the
+    letter. `scripts/brand.mjs` sets `HAS_LOGO` with a logo.
+  - `scripts/crm_next_application.py` reads `TAB_ICON` from `Shell.php`, so the preview shows
+    the same icon. It reads it only when the file exists: the public demo packs no PHP file
+    (`demo/public/build.py`); the first `test:demo` run failed on that.
+- Tests:
+  - the kit's `StarterTest` checks `app.css` on the card and the logo or the letter.
+    `core-only` covers the logo, `all-modules` the plain starter;
+  - the interview tests check `HAS_LOGO` for a logo, colours alone and no identity;
+  - a new kit Python test, `tests/python/test_preview_icon.py`, starts the project's preview
+    and checks the icon against `TAB_ICON`. `core-only` covers an icon, `all-modules` none.
+- Docs: `docs/BRANDING.md` says what projects kicked off earlier change in `Shell.php` and
+  `crm_next_application.py`. `ADOPTING.md`, `docs/BACKEND.md` and the kit's
+  `VISUAL-IDENTITY.md` follow. The ROADMAP's two open points are resolved.
+- Checks:
+  - `check` passes, and `sync:check` passes offline at `0a0d3f5e`;
+  - `test:demo` passes;
+  - `test:starter` passes:
+    - every module: 59 suites (600 tests, 2 skipped), 9 Python files and 87 PHPUnit tests;
+    - core only: 24 suites (275 tests, 2 skipped), 3 Python files and 59 PHPUnit tests.
+- Served over HTTP, with the temporary PHP server of the last rounds. Its `.claude/launch.json`
+  entry was removed afterwards. Three projects:
+  - a copy of the every-module starter with a colours-only identity, applied by `brand.mjs`;
+  - the plain every-module starter;
+  - the core-only starter (logo) as a check.
+- Results for the two projects without a logo, sign-in and two-step pages at 1440 and 375 px:
+  - every page loads `app.css`;
+  - colours only: the letter, and the green button with white text (contrast 8.4), the
+    provider's button too;
+  - plain starter: the letter and the neutral grey button (8.1). Triplan's teal is gone;
+  - no overflow and no console errors.
+- The logo project was only read by script, on the two-step page at 1440 px: the mark, the
+  green provider button and its tab icon.
+- Limits: the two-step page used stand-in provider markup; the letter's tile stays the
+  starter's dark neutral, since the test identity approves accent colours only; dark mode and
+  the password pages were not rendered.
+- The server log had `/favicon.ico` 404s on several loads and none on a last plain load of
+  the no-icon card. Their cause is not established.
+- The demo (`npm start`) runs the new application module: its icon is `data:,`, with no failed
+  resources and no server errors.
+- The preview's icon: `core-only` shows `identity/icon-….png`, `all-modules` keeps `data:,`.
+- Finding for Triplan (ROADMAP): the provider's button is 37 px tall on a phone.
+- Not pushed; the owner decides.
+
 # 2026-12-22 — Sync from Triplan e1449a1: the browser tab's icon (#1571)
 
 - Moved the pin from `fec9f1e` to `e1449a1` (the merge of PR #1572). The six earlier commits

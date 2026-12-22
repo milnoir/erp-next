@@ -64,7 +64,7 @@ const pngHeader = (width, height) => {
   header.writeUInt32BE(height, 20);
   return header;
 };
-const shellConstants = "private const MARK_STYLESHEET = '';\nprivate const TAB_ICON = '';";
+const shellConstants = "private const HAS_LOGO = false;\nprivate const TAB_ICON = '';";
 
 test('kickoff applies an approved identity and leaves private files behind', t => {
   const { home, run, interview } = sandbox(t);
@@ -87,8 +87,8 @@ test('kickoff applies an approved identity and leaves private files behind', t =
   assert.ok(css.includes(light.accent) && css.includes(dark.accent) && css.includes('data:image/svg+xml;base64,'));
   assert.ok(css.includes('Atelier Sans') && !css.includes(home));
   const shell = read(join(project, 'includes/App/Shell.php'));
-  // The sign-in card shows the approved logo (app.css) instead of the name's letter; the tab shows the approved icon.
-  assert.ok(shell.includes("private const MARK_STYLESHEET = 'app.css';"));
+  // The sign-in card shows the logo app.css draws instead of the name's letter; the tab shows the approved icon.
+  assert.ok(shell.includes('private const HAS_LOGO = true;'));
   const icon = shell.match(/private const TAB_ICON = '(identity\/icon-\w+\.png)';/)[1];
   assert.deepEqual(readFileSync(join(bundle, icon)), squarePng);
   assert.deepEqual(readdirSync(join(bundle, 'identity')).sort(), [css.match(/identity\/(font-\w+\.woff2)/)[1], icon.slice(9)].sort());
@@ -108,7 +108,8 @@ test('neutral, pending and partial identities work without a complete guide', t 
     applyBrand(plan, manifest, 'atelier');
     assert.equal(plan[0].buffer.toString().includes(light.accent), partial);
     assert.ok(plan[1].buffer.toString().includes(status));
-    // Without a logo the sign-in card keeps the name's letter and the tab its empty icon, colours or not.
+    // Without a logo the sign-in card shows the name's letter (in the colours of app.css, the project's when it
+    // has some) and the tab keeps its empty icon.
     assert.equal(plan[2].buffer.toString(), shellConstants);
   }
 });
@@ -130,6 +131,7 @@ test('the tab icon is the approved icon, else a raster logo, else none', t => {
     applyBrand(plan, manifest, 'atelier');
     const value = plan[2].buffer.toString().match(/TAB_ICON = '([^']*)'/)[1];
     assert.match(value, icon);
+    assert.equal(plan[2].buffer.toString().includes('HAS_LOGO = true;'), Boolean(input.logo));
     assert.ok(plan[1].buffer.toString().includes('Tab icon · ') && plan[1].buffer.toString().includes(line));
     // The icon is the bundle file the kickoff writes, once: a raster logo is not copied twice.
     const files = plan.filter(entry => entry.target.startsWith('assets/crm-next/identity/')).map(entry => entry.target);
