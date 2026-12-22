@@ -31,6 +31,15 @@ the owner as part of kickoff approval. This example illustrates the format.
   Use six-digit hex. Supply `accent`, `accent-hover` and `on-accent` together per theme.
   The generator checks a minimum text contrast ratio of 4.5 for those buttons. Check other
   states visually. When a colour fails, propose an accessible variant and record approval.
+- `focus` is the outline of the focused button or field (Triplan #1589), per theme. It needs a
+  contrast ratio of 3 against that theme's `surface` and `canvas`, approved or the starter's;
+  the generator refuses less. Without it the theme's `accent` outlines when it reaches 3,
+  else the starter's neutral outline stays. The kickoff decisions in
+  `docs/VISUAL-IDENTITY.md` say which. An approved `surface` or `canvas` the starter's
+  outline does not reach 3 against needs its own `focus`. The core does not use `--focus`
+  everywhere yet (ROADMAP, open points). In dark mode it outlines every focused element with
+  `--accent`, and many controls use `--accent-ink` in both themes. Check a dark `accent`
+  against the dark surface too.
 - Use plain filenames for local PNG, JPEG, WebP or self-contained static SVG marks.
   The default mark appears in both modes unless `logoDark` is supplied. Prefer a compact
   mark with margins already allowed for. Preserve proportions. SVG is embedded as a CSS
@@ -61,9 +70,10 @@ the owner as part of kickoff approval. This example illustrates the format.
   collapsed menu at all project widths. A public site, emails and PDFs can use different
   templates. Plan and verify each surface in scope separately. Record unresolved assets,
   font weights and any core limits as issues and gate only the affected work.
-- Projects kicked off earlier keep their own `includes/App/Shell.php` and
-  `scripts/crm_next_application.py`, so an ERP Next update leaves their brand as it was.
-  To pick up these changes, bring those files in line with the kit's:
+- Projects kicked off earlier keep their own `includes/App/Shell.php`,
+  `scripts/crm_next_application.py` and `assets/crm-next/app.css`, so an ERP Next update
+  leaves their brand as it was. To pick up these changes, bring those files in line with the
+  kit's:
   - sign-in card (Triplan #1565, #1583): before ERP Next synced Triplan `0a0d3f5`, a project
     without a logo shows the letter in the core's colours, Triplan's navy and teal (before
     `fec9f1e`, every project does). Copy the kit's
@@ -74,4 +84,10 @@ the owner as part of kickoff approval. This example illustrates the format.
     give `'icon' => self::TAB_ICON`;
   - local preview (Triplan #1584): before ERP Next synced Triplan `0a0d3f5`, it shows no
     icon. Copy the kit's `TAB_ICON` lines into `scripts/crm_next_application.py`, which read
-    `Shell.php`, and give `'icon': TAB_ICON` in its `brand`.
+    `Shell.php`, and give `'icon': TAB_ICON` in its `brand`;
+  - focus outline (Triplan #1589): from ERP Next's sync of Triplan `64d5308`, it is the core's
+    teal `#147782` until `app.css` sets `--focus`. Add one `--focus` line to each theme block,
+    `html:root` and `html[data-theme="dark"]:root`. Both are needed: `html:root` outranks the
+    core's dark rules, so a light value alone also outlines in dark mode. Use the theme's
+    accent where it reaches 3:1 against that theme's surface and canvas, else the kit's
+    neutral `#2b2f34` (light) and `#dfe2e5` (dark).

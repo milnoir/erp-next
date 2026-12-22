@@ -2,7 +2,7 @@
    Triplan's own stylesheet). "html:root" outranks the core's ":root" and "html[data-theme=dark]" rules, including
    stylesheets loaded later on demand. Colours, the mark and nothing else: layout, components and behaviour are
    CRM Next's own. The values below are ERP Next's neutral palette.
-   KICKOFF: set the project's accent colours (check contrast in light and dark mode) and its mark. */
+   KICKOFF: set the project's accent colours and focus outline (check contrast in both modes) and its mark. */
 
 html:root {
   --nav: #25282c;
@@ -27,6 +27,8 @@ html:root {
   --crm-700: #43484e;
   /* Text on the accent colour: white on a dark accent (the core falls back to dark text). */
   --on-accent: #fff;
+  /* Outline of the focused button or field: at least 3:1 against --surface and --canvas, in each theme. */
+  --focus: #2b2f34;
 }
 
 html[data-theme="dark"]:root {
@@ -44,6 +46,7 @@ html[data-theme="dark"]:root {
   --nav: #2c3034;
   --nav-hover: #383c41;
   --on-accent: #1f2226;
+  --focus: #dfe2e5;
 }
 
 /* The mark beside the name in the menu: a plain rounded square until the project has its own. */

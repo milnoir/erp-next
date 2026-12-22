@@ -1,3 +1,68 @@
+# 2026-12-22 — Sync from Triplan 64d5308: the focus colour, the two-step button on phones (#1589, #1590)
+
+- Moved the pin from `0a0d3f5` to `64d5308` (the merge of PR #1593), on top of `21bc4af`.
+- Generic change, PR #1593:
+  - `styles.css` gains the `--focus` token (`#147782`) for the outline of the focused button
+    or field. The core and module sheets use it; the vendor copies use
+    `var(--focus, <earlier colour>)`. `crm-next-core.test.js` refuses fixed outline colours.
+  - Below 600 px the two-step page's provider button and fields are 44 px tall
+    (`--touch-height`). `RendererTest` checks it.
+  - Docs: `docs/crm-next-core.md`.
+- Everything else is Triplan-only: its own sheets' outlines (`editions-workspace.css`,
+  `providers-workspace.css`, `room-map.css`), the lead payment transfer (#1574) and session
+  notes. All 888 mirror files match `64d53085` byte for byte. No kit copy changed.
+  `kit/docs/ACTIVE_SESSION.md` was reconciled with no edit.
+- Kit:
+  - `app.css` sets `--focus` for the neutral palette: `#2b2f34` light, `#dfe2e5` dark, 12:1 or
+    more against surface and canvas.
+  - `scripts/brand.mjs` takes an approved `focus` per theme and refuses one under 3:1 against
+    that theme's surface and canvas (approved or the starter's). Without one, the accent
+    outlines when it reaches 3:1, else the neutral outline stays. An approved surface or
+    canvas the neutral outline does not reach 3:1 on needs its own `focus`. The kickoff
+    decisions in `docs/VISUAL-IDENTITY.md` record which.
+- Tests (interview tests): an approved focus, the accent as focus, an accent too light (a
+  yellow with dark text), no identity, the starter's own outline in both themes. They refuse
+  a focus under 3:1 and a surface the neutral outline cannot be seen on. The kickoff test
+  checks both accents as outlines. Unit fixtures now use the kit's real `app.css`.
+- Docs: `docs/BRANDING.md` gives the `focus` rule and what projects kicked off earlier add: a
+  `--focus` line in each theme block of `app.css`. One line is not enough, since `html:root`
+  outranks the core's dark rules. `ADOPTING.md` and the kit's `VISUAL-IDENTITY.md` follow;
+  the ROADMAP's two-step button point is resolved.
+- Checks:
+  - `check` passes, and `sync:check` passes offline at `64d53085`;
+  - `test:demo` passes;
+  - `test:starter` passes:
+    - every module: 59 suites (601 tests, 2 skipped), 9 Python files and 87 PHPUnit tests;
+    - core only: 24 suites (276 tests, 2 skipped), 3 Python files and 59 PHPUnit tests.
+    The new core outline test is in Jest; `RendererTest` adds two assertions.
+- Looked at, focus moved with Tab or a click. Pages:
+  - the plain starter: the demo's CRM pages and the every-module sign-in card;
+  - a coloured project: the core-only starter (green accents) and its sign-in card;
+  - CRM pages at 1440 px. Colours were read in the browser pane: the coloured CRM page in
+    both themes, the plain one in dark, both sign-in cards. Every image is a headless Chrome
+    screenshot, which also covers the plain CRM page in light: the pane takes none while the
+    session is not open in a window. Dark mode came from the app's own switch and stored
+    preference.
+- Outlines, with contrast against surface and canvas:
+
+  | Page | Light | Dark |
+  |---|---|---|
+  | Coloured CRM page | `#205746`, 8.4 and 7.5 | `#94D6B9`, 9.7 and 10.8 |
+  | Plain CRM page, search box | `#2b2f34`, 13.5 and 12.0 | `#dfe2e5`, 12.4 and 13.8 |
+  | Plain CRM page, buttons | `#2b2f34` | `#b9bec4`, the accent, 8.6 |
+  | Sign-in cards (light only) | project's colour or `#2b2f34` | — |
+
+  - The sign-in card has no dark mode.
+  - The two-step page (stand-in provider markup) at 375 px: the provider's button and field
+    are 44 px tall; no overflow. No console or server errors.
+- Finding for Triplan (ROADMAP): the core does not use `--focus` everywhere yet:
+  - in dark mode it outlines every focused element with `--accent`. An approved dark `focus`,
+    or the neutral one kept for a weak dark accent, reaches only the search box. The kickoff
+    line « Focus outline · Dark » can then name an outline the buttons do not show;
+  - many controls use `--accent-ink`;
+  - the new test accepts any token.
+- Not pushed; the owner decides.
+
 # 2026-12-22 — Sync from Triplan 0a0d3f5: sign-in colours and the preview's tab icon (#1583, #1584)
 
 - Moved the pin from `e1449a1` to `0a0d3f5` (the merge of PR #1585), on top of `13afef4`.
@@ -56,7 +121,7 @@
   resources and no server errors.
 - The preview's icon: `core-only` shows `identity/icon-….png`, `all-modules` keeps `data:,`.
 - Finding for Triplan (ROADMAP): the provider's button is 37 px tall on a phone.
-- Not pushed; the owner decides.
+- Pushed by the owner session (`origin/main` at `21bc4af`).
 
 # 2026-12-22 — Sync from Triplan e1449a1: the browser tab's icon (#1571)
 

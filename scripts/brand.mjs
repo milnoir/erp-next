@@ -3,7 +3,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 
-const tokens = ['nav', 'nav-hover', 'accent', 'accent-hover', 'accent-soft', 'accent-ink', 'on-accent',
+const tokens = ['nav', 'nav-hover', 'accent', 'accent-hover', 'accent-soft', 'accent-ink', 'on-accent', 'focus',
   'canvas', 'surface', 'field', 'border', 'control-border', 'text', 'muted', 'crm-300', 'crm-400', 'crm-500', 'crm-700'];
 
 function luminance(hex) {
@@ -12,7 +12,14 @@ function luminance(hex) {
     (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), 0);
 }
 
-function theme(name, colors) {
+export function contrast(first, second) {
+  const [dark, light] = [first, second].map(luminance).sort((x, y) => x - y);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+// One theme's approved colours as CSS lines, and where its focus outline comes from. `starter` gives the starter's
+// own surface, canvas and focus colours for the theme (app.css), which an approved palette may leave as they are.
+function theme(name, colors, starter) {
   if (!colors || typeof colors !== 'object' || Array.isArray(colors)) throw Error(`Invalid ${name} palette`);
   const css = [];
   for (const [key, value] of Object.entries(colors)) {
@@ -23,14 +30,22 @@ function theme(name, colors) {
   if (colors.accent || colors['on-accent'] || colors['accent-hover']) {
     if (!colors.accent || !colors['on-accent'] || !colors['accent-hover'])
       throw Error(`Supply accent, accent-hover and on-accent together for ${name}`);
-    for (const key of ['accent', 'accent-hover']) {
-      const [a, b] = [colors[key], colors['on-accent']].map(luminance).sort((x, y) => x - y);
-      if ((b + 0.05) / (a + 0.05) < 4.5) throw Error(`Insufficient ${name} text contrast on ${key}`);
-    }
+    for (const key of ['accent', 'accent-hover'])
+      if (contrast(colors[key], colors['on-accent']) < 4.5) throw Error(`Insufficient ${name} text contrast on ${key}`);
     css.push('  --crm-primary: var(--accent);', '  --crm-primary-dark: var(--accent-hover);',
       `  --crm-primary-ring: ${colors.accent}40;`);
   }
-  return css;
+  // The outline of the focused button or field needs 3:1 against the surface and the canvas: the approved focus
+  // colour, else the accent when it reaches that, else the starter's own outline.
+  const readable = colour => ['surface', 'canvas'].every(key => contrast(colour, colors[key] || starter(name)[key]) >= 3);
+  if (colors.focus) {
+    if (!readable(colors.focus)) throw Error(`Insufficient ${name} focus contrast: use 3:1 against surface and canvas`);
+    return { css, focus: 'approved' };
+  }
+  if (colors.accent && readable(colors.accent)) return { css: [...css, `  --focus: ${colors.accent};`], focus: 'accent' };
+  if ((colors.surface || colors.canvas) && !readable(starter(name).focus))
+    throw Error(`Approve a ${name} focus colour: the starter's outline is under 3:1 on this surface or canvas`);
+  return { css, focus: colors.accent ? 'weak accent' : 'starter' };
 }
 
 export function applyBrand(plan, manifest, slug) {
@@ -43,8 +58,17 @@ export function applyBrand(plan, manifest, slug) {
     throw Error('Ask about the charte graphique before kickoff. Record provided, partial, none or pending.');
   if (!Array.isArray(guidance) || guidance.some(line => typeof line !== 'string' || !line.trim() || /[\r\n<>]/.test(line) || line.includes('{{')))
     throw Error('Use plain, approved guidance lines');
-  const lightRules = theme('light', light);
-  const darkRules = theme('dark', dark);
+  // The starter's surface, canvas and focus colours per theme, from its own app.css (#RGB or #RRGGBB).
+  const starterCss = plan.find(entry => entry.target === 'assets/crm-next/app.css')?.buffer.toString('utf8') ?? '';
+  const starter = name => {
+    const block = starterCss.match(name === 'light' ? /html:root \{([^}]*)\}/ : /html\[data-theme="dark"\]:root \{([^}]*)\}/)?.[1] ?? '';
+    const values = Object.fromEntries([...block.matchAll(/--(surface|canvas|focus):\s*#([0-9a-f]{6}|[0-9a-f]{3});/gi)]
+      .map(([, key, hex]) => [key, '#' + (hex.length === 3 ? [...hex].map(digit => digit + digit).join('') : hex)]));
+    if (!values.surface || !values.canvas || !values.focus) throw Error(`assets/crm-next/app.css gives no ${name} surface, canvas and focus`);
+    return values;
+  };
+  const [lightTheme, darkTheme] = [theme('light', light, starter), theme('dark', dark, starter)];
+  const [lightRules, darkRules] = [lightTheme.css, darkTheme.css];
   const hasStyle = lightRules.length || darkRules.length || logo || logoDark || icon || fontFamily || fontFile;
   if (['none', 'pending'].includes(status) && hasStyle) throw Error('Use partial for any approved visual assets');
   if (['provided', 'partial'].includes(status) && !hasStyle && !guidance.length) throw Error('Missing approved brand details');
@@ -116,6 +140,8 @@ export function applyBrand(plan, manifest, slug) {
     '- Navigation mark · ' + (logo ? (logoDark ? 'Light and dark variants' : 'One approved mark') : 'Neutral starter'),
     '- Tab icon · ' + (icon ? 'Its own square PNG' : tabIcon ? 'The navigation mark (no separate icon)' :
       logo ? 'None: an SVG mark is not served as a file; add a square PNG icon' : 'None (empty icon)'),
+    '- Focus outline · ' + [['Light', lightTheme], ['Dark', darkTheme]].map(([label, { focus }]) => label + ': ' +
+      { approved: 'approved colour', accent: 'the accent', 'weak accent': "the starter's (the accent is under 3:1)", starter: "the starter's" }[focus]).join(', '),
     '- Typography · ' + (fontFamily ? fontFamily + (fontFile ? ' (bundled)' : ' (system fallback)') : 'Starter defaults'),
     ...guidance.map(line => '- ' + line),
     ...(rows.length ? ['', '| Token | Light | Dark |', '|---|---|---|', ...rows] : [])

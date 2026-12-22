@@ -84,7 +84,8 @@ project is not a WordPress plugin and cannot become one, stop after step 1: the 
   will not keep it open. Register no section kind named `navigation`: the core keeps the menu's
   state under that name.
 
-- Set the project's brand in `assets/crm-next/app.css`; register the project's record kinds and
+- Set the project's brand in `assets/crm-next/app.css`, with a `--focus` outline in each theme
+  block at 3:1 or more against its surface and canvas; register the project's record kinds and
   pages in `assets/crm-next/app.js` (see [docs/BACKEND.md](docs/BACKEND.md#the-front-end)).
   The sign-in card loads `app.css` for the project's colours. Once `app.css` draws the
   project's own logo, set `HAS_LOGO` to `true` in `includes/App/Shell.php`, so the card shows

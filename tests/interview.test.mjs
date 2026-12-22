@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyBrand } from '../scripts/brand.mjs';
+import { applyBrand, contrast } from '../scripts/brand.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = file => readFileSync(file, 'utf8');
@@ -65,6 +65,11 @@ const pngHeader = (width, height) => {
   return header;
 };
 const shellConstants = "private const HAS_LOGO = false;\nprivate const TAB_ICON = '';";
+// The files applyBrand changes, as the kit gives them (brand.mjs reads the starter's surface, canvas and focus colours).
+const starterCss = read(join(root, 'kit/assets/crm-next/app.css'));
+const starterPlan = () => [{ target: 'assets/crm-next/app.css', buffer: Buffer.from(starterCss) },
+  { target: 'docs/VISUAL-IDENTITY.md', buffer: Buffer.alloc(0) },
+  { target: 'includes/App/Shell.php', buffer: Buffer.from(shellConstants) }];
 
 test('kickoff applies an approved identity and leaves private files behind', t => {
   const { home, run, interview } = sandbox(t);
@@ -85,6 +90,10 @@ test('kickoff applies an approved identity and leaves private files behind', t =
   const bundle = join(project, 'assets/crm-next');
   const css = read(join(bundle, 'app.css'));
   assert.ok(css.includes(light.accent) && css.includes(dark.accent) && css.includes('data:image/svg+xml;base64,'));
+  // Both accents are readable on their theme's surface and canvas, so they outline the focused button or field.
+  const approved = css.split('/* Approved client identity */')[1];
+  assert.match(approved, /html:root \{[^}]*--focus: #205746;/);
+  assert.match(approved, /html\[data-theme="dark"\]:root \{[^}]*--focus: #94D6B9;/);
   assert.ok(css.includes('Atelier Sans') && !css.includes(home));
   const shell = read(join(project, 'includes/App/Shell.php'));
   // The sign-in card shows the logo app.css draws instead of the name's letter; the tab shows the approved icon.
@@ -102,9 +111,7 @@ test('neutral, pending and partial identities work without a complete guide', t 
   for (const status of ['none', 'pending', 'partial']) {
     const partial = status === 'partial';
     writeFileSync(manifest, JSON.stringify({ projectSlug: 'atelier', status, light: partial ? light : {} }));
-    const plan = [{ target: 'assets/crm-next/app.css', buffer: Buffer.from('neutral') },
-      { target: 'docs/VISUAL-IDENTITY.md', buffer: Buffer.alloc(0) },
-      { target: 'includes/App/Shell.php', buffer: Buffer.from(shellConstants) }];
+    const plan = starterPlan();
     applyBrand(plan, manifest, 'atelier');
     assert.equal(plan[0].buffer.toString().includes(light.accent), partial);
     assert.ok(plan[1].buffer.toString().includes(status));
@@ -125,9 +132,7 @@ test('the tab icon is the approved icon, else a raster logo, else none', t => {
     [{ logo: 'mark.svg' }, /^$/, 'add a square PNG icon']
   ]) {
     writeFileSync(manifest, JSON.stringify({ projectSlug: 'atelier', status: 'partial', ...input }));
-    const plan = [{ target: 'assets/crm-next/app.css', buffer: Buffer.from('neutral') },
-      { target: 'docs/VISUAL-IDENTITY.md', buffer: Buffer.alloc(0) },
-      { target: 'includes/App/Shell.php', buffer: Buffer.from(shellConstants) }];
+    const plan = starterPlan();
     applyBrand(plan, manifest, 'atelier');
     const value = plan[2].buffer.toString().match(/TAB_ICON = '([^']*)'/)[1];
     assert.match(value, icon);
@@ -136,6 +141,36 @@ test('the tab icon is the approved icon, else a raster logo, else none', t => {
     // The icon is the bundle file the kickoff writes, once: a raster logo is not copied twice.
     const files = plan.filter(entry => entry.target.startsWith('assets/crm-next/identity/')).map(entry => entry.target);
     assert.deepEqual(files, value ? ['assets/crm-next/' + value] : []);
+  }
+});
+
+test("the starter's focus outline is readable in both themes", () => {
+  for (const block of [starterCss.match(/html:root \{([^}]*)\}/)[1], starterCss.match(/html\[data-theme="dark"\]:root \{([^}]*)\}/)[1]]) {
+    const value = key => block.match(new RegExp(`--${key}: (#[0-9a-f]{6}|#[0-9a-f]{3});`, 'i'))[1].replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
+    for (const key of ['surface', 'canvas']) assert.ok(contrast(value('focus'), value(key)) >= 3, `--focus on --${key}`);
+  }
+});
+
+test("the focus outline is the approved colour, else a readable accent, else the starter's", t => {
+  const { manifest } = sandbox(t).interview('atelier');
+  // A light accent with dark text: its buttons are readable (4.5:1) but its outline would not be (3:1).
+  const yellow = { accent: '#E8C547', 'accent-hover': '#D9B53A', 'on-accent': '#1F2226' };
+  for (const [input, focus, line] of [
+    [{ status: 'none' }, {}, "Light: the starter's, Dark: the starter's"],
+    [{ status: 'partial', light, dark }, { light: light.accent, dark: dark.accent }, 'Light: the accent, Dark: the accent'],
+    [{ status: 'partial', light: yellow }, {}, "Light: the starter's (the accent is under 3:1), Dark: the starter's"],
+    [{ status: 'partial', light: { ...yellow, focus: '#6B5300' }, dark: { ...dark, focus: '#F0F2F4' } },
+      { light: '#6B5300', dark: '#F0F2F4' }, 'Light: approved colour, Dark: approved colour']
+  ]) {
+    writeFileSync(manifest, JSON.stringify({ projectSlug: 'atelier', ...input }));
+    const plan = starterPlan();
+    applyBrand(plan, manifest, 'atelier');
+    const approved = plan[0].buffer.toString().slice(starterCss.length);
+    const set = selector => approved.match(new RegExp(selector + ' \\{([^}]*)\\}'))?.[1].match(/--focus: (#\w+);/)?.[1];
+    assert.equal(set('html:root'), focus.light);
+    assert.equal(set('html\\[data-theme="dark"\\]:root'), focus.dark);
+    assert.equal((approved.match(/--focus:/g) || []).length, Object.keys(focus).length);
+    assert.ok(plan[1].buffer.toString().includes('- Focus outline · ' + line));
   }
 });
 
@@ -156,6 +191,9 @@ test('rejects missing decisions, mismatched clients, unsafe assets and illegible
     [{ icon: 'tiny.png' }, /square PNG/],
     [{ icon: 'icon.jpg' }, /square PNG/],
     [{ light: { ...light, accent: '#ffffff' } }, /contrast/],
+    [{ light: { ...light, focus: '#C9D3CF' } }, /light focus contrast/],
+    // A surface the starter's light-grey dark outline cannot be seen on needs its own approved focus colour.
+    [{ dark: { surface: '#E0E0E0' } }, /Approve a dark focus colour/],
     [{ fontFamily: '";{}' }, /font family/],
     [{ status: 'pending', light }, /partial/]
   ]) {

@@ -173,6 +173,20 @@ change.
     `all-modules`: empty).
   - **Existing projects:** they change `Shell.php` and `crm_next_application.py` themselves
     (`docs/BRANDING.md`).
+- Focus colour and the two-step button on phones (#1589, #1590): Triplan PR #1593, synced at
+  `64d5308`. The `--focus` token (`#147782` in `styles.css`) outlines the focused button or
+  field in the core, module and vendor sheets; a core test refuses fixed outline colours. Below
+  600 px the security provider's button and fields on the two-step page are 44 px tall.
+  - **Kit:** `app.css` sets `--focus` for the neutral palette, `#2b2f34` light and `#dfe2e5`
+    dark (12:1 or more against surface and canvas). `scripts/brand.mjs` takes an approved
+    `focus` per theme, refused under 3:1 against that theme's surface and canvas. Without one
+    it uses the accent when it reaches 3:1, else keeps the neutral outline, and records which.
+    The core does not use the token everywhere yet (open points).
+  - **Tests:** the interview tests cover an approved focus, the accent as focus, an accent
+    too light, no identity, the starter's own outline in both themes, and refuse a focus
+    under 3:1 or a surface the neutral outline does not reach 3:1 on.
+  - **Existing projects:** they add one `--focus` line to each theme block of their `app.css`
+    (`docs/BRANDING.md`).
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -468,9 +482,21 @@ Triplan-specific (never in ERP Next):
     file; the kickoff decisions ask for a square PNG `icon` instead;
   - resolved by Triplan PR #1585 (#1584), synced at `0a0d3f5`: the preview shows its
     application's `icon`, which the kit's `crm_next_application.py` reads from `TAB_ICON`.
-- Found while syncing the sign-in colours (#1583, 2026-12-22), to raise in Triplan:
-  - on a phone the security provider's button on the two-step page is 37 px tall. The card's
-    phone rules give its own buttons and links 44 px, but not `.next-auth-provider` buttons.
+- Found while syncing the sign-in colours (#1583, 2026-12-22):
+  - resolved by Triplan PR #1593 (#1590), synced at `64d5308`: on a phone the security
+    provider's button on the two-step page was 37 px tall; below 600 px it and the provider's
+    fields are now 44 px, like the card's own buttons.
+- Found while syncing the focus colour (#1589, 2026-12-22), to raise in Triplan:
+  - in dark mode `styles.css` still sets `html[data-theme="dark"] :focus-visible` (and
+    `.switch-field:focus-within`) to `outline-color: var(--accent)`, which outranks
+    `:focus-visible`. Every dark outline is the accent and a dark `--focus` has no effect, so
+    a dark accent under 3:1 against the dark surface gives an outline that is hard to see.
+    The core's dark block sets no `--focus` either;
+  - many focus rules in core and module sheets use `--accent-ink`: in `styles.css` the table
+    controls (they outrank the vendor rule), filter search and the rich editor; also the
+    accordion, actions, comments, menu editor, tasks and users sheets. So `--focus` reaches
+    only the base outline, the search box and switches;
+  - `crm-next-core.test.js` accepts any token, so it does not catch either.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;
