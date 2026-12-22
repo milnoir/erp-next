@@ -494,8 +494,8 @@ Triplan-specific (never in ERP Next):
     accent, so a dark `--focus` had no effect. The dark block now sets
     `--focus: var(--accent)`, that rule uses `var(--focus)`, and `crm-next-core.test.js`
     checks both;
-  - kept as they are (the owner, 2026-12-22): many focus rules in core and module sheets
-    outline with `--accent-ink`, a few with `--accent`, both project colours. In `styles.css`:
+  - kept as they are in Triplan PR #1609: many focus rules in core and module sheets outline
+    with `--accent-ink`, a few with `--accent`, both project colours. In `styles.css`:
     the table controls (they outrank the vendor rule), filter search and the rich editor; also
     the accordion, actions, comments, menu editor, tasks, users and section expand sheets.
     Those more specific than the dark rule, or as specific and later, keep their colour in

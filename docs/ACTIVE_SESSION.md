@@ -47,7 +47,7 @@
   page's corner), so the click landed on the page. The card's own button is the top element at
   its centre, and a real click there opens the record, with or without touch emulation. Not a
   defect.
-- Not pushed; the owner pushes after their check.
+- Not pushed; the owner session pushes after its check.
 
 # 2026-12-22 — Sync from Triplan b38ff66: section fullscreen, busy linked records (#1600, #1596)
 
