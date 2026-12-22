@@ -41,8 +41,16 @@ the owner as part of kickoff approval. This example illustrates the format.
   [identity guide](../kit/docs/VISUAL-IDENTITY.md) enter the project. The renderer versions
   the bundle from its files, so no build step follows. Omitting the flag keeps the neutral
   starter for tests and the demo.
-- Inspect the generated workspace in both themes and supported languages. Check the name,
-  logo, font loading, buttons, focus, contrast and collapsed menu at all project widths.
-  Sign-in, a public site, emails and PDFs can use different templates. Plan and verify each
-  surface in scope separately. Record unresolved assets, font weights and any core limits
-  as issues and gate only the affected work.
+- With a `logo`, the kickoff also sets `MARK_STYLESHEET` to `app.css` in
+  `includes/App/Shell.php`: the sign-in card then shows the mark, in the project's colours.
+  Without a logo the card shows the name's first letter, in the core's colours: the
+  starter's plain square looks worse there.
+- Inspect the generated workspace and the sign-in card in both themes and supported
+  languages. Check the name, logo, font loading, buttons, focus, contrast and collapsed menu
+  at all project widths. A public site, emails and PDFs can use different templates. Plan
+  and verify each surface in scope separately. Record unresolved assets, font weights and
+  any core limits as issues and gate only the affected work.
+- Projects kicked off before ERP Next synced Triplan `fec9f1e` (Triplan #1565) keep the
+  letter on the sign-in card after an ERP Next update, because `includes/App/` is theirs.
+  To show their mark there, add `'stylesheet' => 'app.css'` to `Shell::brand()` once
+  `app.css` draws it.

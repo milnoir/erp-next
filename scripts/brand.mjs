@@ -91,6 +91,13 @@ export function applyBrand(plan, manifest, slug) {
   };
   for (const [name, buffer] of outputs) plan.push({ target: 'assets/crm-next/' + name, buffer });
   if (css.length) append('assets/crm-next/app.css', '/* Approved client identity */\n' + css.join('\n'));
+  // With an approved logo, the sign-in card shows the mark app.css now draws; otherwise it keeps the name's letter.
+  if (logo) {
+    const shell = plan.find(entry => entry.target === 'includes/App/Shell.php');
+    const [unset, set] = ["private const MARK_STYLESHEET = '';", "private const MARK_STYLESHEET = 'app.css';"];
+    if (!shell || shell.buffer.toString('utf8').split(unset).length !== 2) throw Error('includes/App/Shell.php has no MARK_STYLESHEET to set');
+    shell.buffer = Buffer.from(shell.buffer.toString('utf8').replace(unset, set), 'utf8');
+  }
   const rows = tokens.filter(key => light[key] || dark[key])
     .map(key => `| ${key} | ${light[key] ?? 'Default'} | ${dark[key] ?? 'Default or inherited'} |`);
   append('docs/VISUAL-IDENTITY.md', [

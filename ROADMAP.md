@@ -131,6 +131,19 @@ change.
     the host's repository (`server_push` in `scripts/lib/server-env.sh`); `deploy.sh` sends the
     files themselves when that repository cannot take it. `server-env.sh` now gets the « deploy »
     copy rules, which name that repository after the project.
+- Brand mark on the sign-in card (#1565): Triplan PR #1567, synced at `fec9f1e`. `renderer.brand`
+  gains `stylesheet`, the bundle file that draws `.brand-symbol`. With one, the sign-in card
+  (login, two-step verification, password pages) loads it and shows the mark. Without one it
+  keeps the name's first letter.
+  - **Kit:** `includes/App/Shell.php` gives `MARK_STYLESHEET`, empty by default. A kickoff with
+    an approved logo sets it to `app.css` (`scripts/brand.mjs`), so the card shows the logo in
+    the project's colours. Without a logo the card keeps the letter: the starter's plain grey
+    square looks worse there.
+  - **Tests:** `test:starter` now kicks the core-only project off with a test logo
+    (`tests/starter/brand.json`). Its `StarterTest` renders the card and checks the mark or the
+    letter against what `app.css` draws. The interview tests check what `brand.mjs` writes.
+  - **Existing projects:** they keep the letter until they set the key themselves
+    (`docs/BRANDING.md`, `ADOPTING.md`).
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -416,6 +429,10 @@ Triplan-specific (never in ERP Next):
     (`layout.js`) and now `triplan-next-sections-<account>` (`workspace-preferences.js`). Each
     site has its own storage, so projects do not clash, but a project's browser storage shows
     Triplan's name. The vocabulary ratchet in `core-manifest.json` does not count them.
+- Found while syncing the sign-in mark (#1565, 2026-12-22), to raise in Triplan:
+  - the sign-in card loads the brand's `stylesheet` only to draw the mark. A project with
+    approved colours but no logo therefore shows the card in the core's colours, Triplan's navy
+    and teal: loading `app.css` for its colours would also swap the letter for `.brand-symbol`.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;

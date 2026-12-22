@@ -86,6 +86,8 @@ project is not a WordPress plugin and cannot become one, stop after step 1: the 
 
 - Set the project's brand in `assets/crm-next/app.css`; register the project's record kinds and
   pages in `assets/crm-next/app.js` (see [docs/BACKEND.md](docs/BACKEND.md#the-front-end)).
+  Once `app.css` draws the project's own mark, set `MARK_STYLESHEET` to `'app.css'` in
+  `includes/App/Shell.php`, so the sign-in card shows it instead of the name's first letter.
 
 ## 4. Verify
 

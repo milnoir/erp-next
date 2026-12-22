@@ -3,6 +3,8 @@
 Use the approved decisions below for every applicable screen and document. The CRM workspace
 uses `assets/crm-next/app.css` for colours, typography and the navigation mark. Its live and
 local preview names come from `includes/App/Shell.php` and `scripts/crm_next_application.py`.
+The sign-in card shows that mark, with these colours, only while `MARK_STYLESHEET` in
+`includes/App/Shell.php` is `app.css`; otherwise it shows the name's first letter.
 Keep the neutral defaults wherever a choice is pending. Preserve the core's layout,
 component behaviour, semantic feedback and accessible contrast.
 

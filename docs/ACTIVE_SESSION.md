@@ -1,3 +1,52 @@
+# 2026-12-22 — Sync from Triplan fec9f1e: the brand mark on the sign-in card (#1565)
+
+- Moved the pin from `e0719a2` to `fec9f1e` (the merge of PR #1567). The four #1535 commits stay.
+- Generic change, PR #1567: `renderer.brand` gains `stylesheet`, the bundle file that draws
+  `.brand-symbol` (default empty).
+  - With one, the sign-in card (login, two-step verification, password pages) loads it after
+    `styles.css` and shows the mark.
+  - Without one, it keeps the name's first letter (`.next-auth-letter`).
+  - Test: `RendererTest`. Docs: `docs/crm-next-core.md`.
+- Everything else is Triplan-only: email campaigns part 5 (#975), leave rules docs, Meta
+  production evidence. All 887 mirror files match `fec9f1e9` byte for byte. No kit copy changed.
+  `kit/docs/ACTIVE_SESSION.md` was reconciled with no edit.
+- The kit tells the two cases apart with one constant:
+  - `includes/App/Shell.php` has `MARK_STYLESHEET`, empty, given as the brand's `stylesheet`;
+  - `scripts/brand.mjs` sets it to `'app.css'` when it applies an approved `logo`. It refuses if
+    `Shell.php` has no such line.
+  - With a logo, the card shows the mark, and `app.css` also brings the project's colours.
+  - Without one, the card keeps the letter: the starter's plain grey square looks worse there.
+  - The letter case keeps the core's colours (navy letter, teal button): `app.css` can't load
+    without turning the letter into `.brand-symbol`. This page looked like that before too.
+- Tests:
+  - `test:starter` now kicks the core-only project off with a test identity:
+    `tests/starter/brand.json`, a green palette and the logo `tests/starter/mark.svg`;
+  - the kit's `StarterTest` renders the card around the core's login form. It checks the mark
+    and `app.css` when `app.css` draws a logo, and the letter otherwise. `core-only` covers the
+    first case, `all-modules` the second;
+  - the interview tests check that `brand.mjs` sets `app.css` with a logo and leaves `Shell.php`
+    alone with colours only.
+- Docs:
+  - `docs/BRANDING.md` replaces « Sign-in … can use different templates » with what the
+    kickoff does. It says projects kicked off before this sync keep the letter until they add
+    `'stylesheet' => 'app.css'`;
+  - `ADOPTING.md`, `docs/BACKEND.md` and the kit's `VISUAL-IDENTITY.md` name the constant.
+- Checks:
+  - `check` passes, and `sync:check` passes offline at `fec9f1e9`;
+  - `test:demo` passes;
+  - `test:starter` passes:
+    - every module: 341 files, 59 suites (600 tests, 2 skipped) and 85 PHPUnit tests;
+    - core only: 169 files, 24 suites (275 tests, 2 skipped) and 57 PHPUnit tests.
+- Sign-in card served over HTTP:
+  - a temporary PHP server rendered each starter's card with its test stubs. Its
+    `.claude/launch.json` entry was removed afterwards;
+  - at 1440 and 375 px:
+    - `core-only` shows the green mark, 30×30 px and centred on the name, with the green
+      button;
+    - `all-modules` shows « L » with the core's colours;
+  - no overflow and no console errors.
+- Not pushed; the owner decides.
+
 # 2026-12-22 — Sync from Triplan e0719a2: the menu shows even if a page fails (#1535)
 
 - Moved the pin from `79b9fff` to `e0719a2` (the merge of PR #1555), at the owner session's

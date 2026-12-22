@@ -78,6 +78,8 @@ test('kickoff applies an approved identity and leaves private files behind', t =
   assert.deepEqual(readdirSync(join(bundle, 'identity')), [css.match(/identity\/(font-\w+\.woff2)/)[1]]);
   assert.ok(read(join(project, 'docs/VISUAL-IDENTITY.md')).includes('Leave clear space.'));
   assert.ok(!existsSync(join(project, 'brand.json')));
+  // The sign-in card shows the approved logo (app.css) instead of the name's letter.
+  assert.ok(read(join(project, 'includes/App/Shell.php')).includes("private const MARK_STYLESHEET = 'app.css';"));
 });
 
 test('neutral, pending and partial identities work without a complete guide', t => {
@@ -85,11 +87,15 @@ test('neutral, pending and partial identities work without a complete guide', t 
   for (const status of ['none', 'pending', 'partial']) {
     const partial = status === 'partial';
     writeFileSync(manifest, JSON.stringify({ projectSlug: 'atelier', status, light: partial ? light : {} }));
+    const shell = "private const MARK_STYLESHEET = '';";
     const plan = [{ target: 'assets/crm-next/app.css', buffer: Buffer.from('neutral') },
-      { target: 'docs/VISUAL-IDENTITY.md', buffer: Buffer.alloc(0) }];
+      { target: 'docs/VISUAL-IDENTITY.md', buffer: Buffer.alloc(0) },
+      { target: 'includes/App/Shell.php', buffer: Buffer.from(shell) }];
     applyBrand(plan, manifest, 'atelier');
     assert.equal(plan[0].buffer.toString().includes(light.accent), partial);
     assert.ok(plan[1].buffer.toString().includes(status));
+    // Without a logo the sign-in card keeps the name's letter, colours or not.
+    assert.equal(plan[2].buffer.toString(), shell);
   }
 });
 

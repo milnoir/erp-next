@@ -12,6 +12,11 @@ final class Shell
 {{PROJECT_NAME}}
 NAME;
 
+    /** The stylesheet that draws the project's own mark (.brand-symbol): the sign-in card then shows that mark, with
+     * the project's colours, instead of the name's first letter. Empty while the mark is the starter's plain square.
+     * The kickoff sets 'app.css' when it applies an approved logo; set it yourself once app.css draws one. */
+    private const MARK_STYLESHEET = '';
+
     /** Staging host: the brand shows « Staging » there. */
     private const STAGING_HOST = '{{STAGING_HOST}}';
 
@@ -46,7 +51,7 @@ NAME;
         ]);
     }
 
-    /** Shell texts (CrmNext::brand()); the core keeps its own home label, translated. */
+    /** Shell texts and the mark's stylesheet (CrmNext::brand()); the core keeps its own home label, translated. */
     private static function brand(): array
     {
         $staging = strtolower((string) parse_url((string) get_option('home', ''), PHP_URL_HOST)) === self::STAGING_HOST;
@@ -57,6 +62,7 @@ NAME;
             'team' => self::NAME,
             'teamInitial' => function_exists('mb_strtoupper') ? mb_strtoupper($initial) : strtoupper($initial),
             'environment' => $staging ? 'Staging' : '',
+            'stylesheet' => self::MARK_STYLESHEET,
         ];
     }
 }

@@ -3,7 +3,9 @@
    Git-ignored .starter/, then runs a new project's checks on it: CRM Next files against their lock, the Jest
    suites, the core bundle check and Python tests (Triplan's build-crm-next.py and tests/python/), the PHP
    boundary check (check-crm-next-php.js), PHP syntax of every PHP file and the PHPUnit field suite (the project's
-   tests and CRM Next's portable ones), with every generic module and with the core alone.
+   tests and CRM Next's portable ones), with every generic module and with the core alone. The core-only project
+   also gets an approved identity with a logo (tests/starter/brand.json, scripts/brand.mjs), so the project's tests
+   see both a project with its own mark and one with the starter's.
 
    npm run test:starter
 
@@ -36,13 +38,13 @@ const step = (ok, label, detail = '') => {
 };
 const work = join(root, '.starter');
 mkdirSync(work, { recursive: true });
-for (const [name, modules] of [['all-modules', record.modules], ['core-only', ['core']]]) {
+for (const [name, modules, brand] of [['all-modules', record.modules], ['core-only', ['core'], join(root, 'tests', 'starter', 'brand.json')]]) {
   console.log(`\n— Starter ${name} (.starter/${name})`);
   const project = join(work, name);
   const values = join(work, `${name}.json`);
   rmSync(project, { recursive: true, force: true });
   writeFileSync(values, JSON.stringify({ ...record, modules }));
-  node(join(root, 'scripts', 'apply-kit.mjs'), '--target', project, '--values', values);
+  node(join(root, 'scripts', 'apply-kit.mjs'), '--target', project, '--values', values, ...(brand ? ['--brand', brand] : []));
   node(join(project, 'scripts', 'crm-next.mjs'), 'check', '--target', project);
 
   const preview = spawnSync(process.execPath, [join('scripts', 'orchestrate.mjs'), 'plan', join(root, 'docs', 'issue-plan.example.json')],
