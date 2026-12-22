@@ -988,13 +988,13 @@ table keeps its own behavior: its own loader, the clipboard copy of a row ID, th
   `TriplanNextConfig`, [Neutral names](#neutral-names-1187)). `vendor/contact-phone.js` (Triplan's lead and contact
   phone field) is in the core list but only Triplan uses it since #1187: Triplan's workspace part fills it
   (`prepare`) and checks it before a full save (`validate`).
-- Core files still contain Triplan knowledge recorded by the ratchet (713 counted words after #1187):
+- Core files still contain Triplan knowledge recorded by the ratchet (707 counted words after #1187 and #1600):
   - `vendor/table-core.js` (116 counted words, about half of them name joins the pattern matches, such as
     `enableAdminDatatable…` read as « leAd »; the rest are Triplan's per-type preference keys such as
     `activityLeadsCols`, the related-lead table state, the lead date helpers and the leads workspace markup), and the
     styles that could not move without a cascade risk (214 words in `styles.css`, see [Styles](#styles));
   - files #1187 did not cover: `vendor/table-chrome.css` (57: the leads pipeline pills, bulk menu and filter chips, the
-    editions table pipeline), `responsive-workspace.js` (51) and `responsive-workspace.css` (32) (Triplan's record kinds
+    editions table pipeline), `responsive-workspace.js` (51) and `responsive-workspace.css` (26) (Triplan's record kinds
     and their sections: lead summary, payments, edition and evaluation details), `row-context-menu.js` (42: the pages
     and record kinds behind a row), `vendor/reservation-dropdown.js` (40: the edition scope and lead choices),
     `workspace-actions.js` (29: lead actions, WhatsApp, payments), `vendor/table-framework.js` (25: name joins such as
@@ -1047,3 +1047,10 @@ preference keys; register the same names with PHP `preferences.sections`.
 The existing section controller owns accordion state, fullscreen/restore, keyboard handling,
 motion and draft-preserving DOM moves. A project provides its content and inline editors;
 it must not copy the section controller or impersonate a Triplan record kind.
+
+Fullscreen needs nothing from the project (#1600). While a section is expanded, the controller marks the host
+(`workspace-block-mode`) and every element between the host and its grid (`workspace-block-container`); the shared
+stylesheet hides whatever sits beside that path. A record may therefore wrap its sections in any element, at any
+depth. Never name a record's wrapper in `responsive-workspace.css`: until #1600 a list of three wrappers there blanked
+every other record. A host may be the scroller's child (a record) or its parent (a side pane): the scroll position
+saved and restored is that of the `.record-scroll` that holds the grid.

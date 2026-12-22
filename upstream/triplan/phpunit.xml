@@ -123,6 +123,7 @@
             <file>tests/phpunit/Analytics/Ga4LoaderTest.php</file>
             <file>tests/phpunit/Analytics/Ga4BehaviorReportTest.php</file>
             <file>tests/phpunit/Analytics/CampaignReturnsTest.php</file>
+            <file>tests/phpunit/Analytics/FirstContactDelayTest.php</file>
             <file>tests/phpunit/Analytics/ClarityInsightsTest.php</file>
             <file>tests/phpunit/Analytics/SalesNpsDepartureWindowTest.php</file>
             <file>tests/phpunit/Analytics/LeadStatsExclusionTest.php</file>
@@ -272,6 +273,7 @@
             <exclude>tests/phpunit/Analytics/Ga4LoaderTest.php</exclude>
             <exclude>tests/phpunit/Analytics/Ga4BehaviorReportTest.php</exclude>
             <exclude>tests/phpunit/Analytics/ClarityInsightsTest.php</exclude>
+            <exclude>tests/phpunit/Analytics/FirstContactDelayTest.php</exclude>
             <exclude>tests/phpunit/Analytics/SalesNpsDepartureWindowTest.php</exclude>
             <exclude>tests/phpunit/Analytics/LeadStatsExclusionTest.php</exclude>
             <exclude>tests/phpunit/Analytics/SalesDestinationProcedureNpsTest.php</exclude>

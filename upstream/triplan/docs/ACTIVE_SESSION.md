@@ -1,3 +1,23 @@
+# CRM Next: a section's fullscreen emptied the record (v2) — #1600 — 2026-12-22
+
+- Reported by the user on a prestataire record. Branch `fix/1600-section-fullscreen-20261222` from `develop`; PR to `develop`
+  only. Label « ERP Next »: the fix is in the shared core and is then synced to ERP Next.
+- `responsive-workspace.css` listed three record wrappers and hid all the others: prestataires, activities, tasks, task
+  types, users, roles and the edition pane of « Mon calendrier » went blank. The controller now marks the path to the
+  grid instead. In « Mon calendrier », Escape restores the section before it closes the pane. See the
+  [release note](releases/2026-12-22-section-fullscreen.md) and [crm-next-core.md](crm-next-core.md#application-workspace-sections).
+
+# Dashboard Marketing: time from first contact to booking (production hotfix) — #1588 — 2026-12-22
+
+- Issue #1588 (`v1`). Branch `hotfix/1588-first-contact-delay-20261222` from `main`, then the `develop` port with the CRM Next
+  Dashboard Marketing. New block after « Campagnes »: bookings by time since the first contact, the share within 7 days and
+  later, last 30 days by default. Read only; no schema or lead change. Definitions:
+  [DASHBOARD-METRICS](DASHBOARD-METRICS.md#first-contact-to-booking--1588); [release note](releases/2026-12-22-first-contact-delay.md).
+- CRM Next: block `mkt_first_contact` with its own renderer, and generic chart options in the shared
+  `dashboard-charts.js` ([CRM-NEXT-DASHBOARDS](CRM-NEXT-DASHBOARDS.md)). ERP Next can take them with its next core sync.
+- Open: the user chooses the production date (the issue advises mid-January 2027) and allows, or not, the read-only
+  comparison with a separate count in production.
+
 # Leads: transfer a payment to another lead (production hotfix) — #1574 — 2026-12-22
 
 - Issue #1574 (`v1`). Branch `hotfix/1574-lead-payment-transfer-20261222` from `main`, then the `develop` port. The payment

@@ -477,6 +477,13 @@ same actions ([costs page](CRM-NEXT-DASHBOARDS.md#costs-page-651), v2 staging). 
 [metric contract](DASHBOARD-METRICS.md#campaign-returns--699); tests `CampaignReturnsTest`,
 `campaign-returns-block.test.js`.
 
+### First contact to booking (#1588)
+
+`FirstContactDelay` (AJAX `dashboard_marketing_first_contact`) counts the bookings of a period by time since the client's
+first contact, for the Dashboard Marketing block `mkt_first_contact` (`first-contact-delay-block.js`). Definitions:
+[metric contract](DASHBOARD-METRICS.md#first-contact-to-booking--1588); tests `FirstContactDelayTest`,
+`first-contact-delay-block.test.js`.
+
 ### Campaign link builder (#698)
 
 `/CRM/campaign-links` (« Liens de campagne », Pilotage) builds a tracked link to a public page:

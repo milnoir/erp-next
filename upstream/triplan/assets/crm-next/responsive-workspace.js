@@ -48,7 +48,10 @@
     key=key==null?null:userScope()+':'+key;
     const state=recordStates.get(key)||{revealed:new Set(),full:null,scroll:0,fullScroll:0};
     if(key!=null)recordStates.set(key,state);
-    const scroll=host.closest('.record-scroll')||host.parentElement,container=grid.parentElement;
+    // The scroller holds the grid: outside the host for a record, inside it for a side pane.
+    const scroll=grid.closest('.record-scroll')||host.parentElement;
+    // Whatever wraps the grid inside its host, named by no one: fullscreen hides everything beside this path.
+    const containers=[];for(let node=grid.parentElement;node&&node!==host;node=node.parentElement)containers.push(node);
     let mono=false,disposed=false,restoreScroll=true;
     const animations=new Set();
     const collapsed=name=>!state.revealed.has(name)&&defaultCollapsed(kind,name);
@@ -96,7 +99,7 @@
     }
     function paint(){
       grid.classList.toggle('is-single-column',mono);
-      host.classList.toggle('workspace-block-mode',!!state.full);container.classList.toggle('workspace-block-container',!!state.full);
+      host.classList.toggle('workspace-block-mode',!!state.full);containers.forEach(node=>node.classList.toggle('workspace-block-container',!!state.full));
       scroll.classList.toggle('workspace-block-scroll',!!state.full);
       grid.classList.toggle('has-fullscreen-block',!!state.full);
       for(const block of blocks){
@@ -179,7 +182,7 @@
       if(restoreScroll){const full=blocks.find(block=>block.name===state.full);if(full)full.node.scrollTop=state.fullScroll;restoreScroll=false;}
     },destroy(){
       const full=blocks.find(block=>block.name===state.full);if(full?.node.isConnected)state.fullScroll=full.node.scrollTop;
-      disposed=true;host.removeEventListener('click',click,true);host.removeEventListener('workspace-block-reveal',reveal);host.removeEventListener('toggle',toggle,true);host.removeEventListener('scroll',rememberBlockScroll,true);document.removeEventListener('keydown',escape);animations.forEach(animation=>animation.cancel());host.classList.remove('workspace-block-mode');container.classList.remove('workspace-block-container');scroll.classList.remove('workspace-block-scroll');
+      disposed=true;host.removeEventListener('click',click,true);host.removeEventListener('workspace-block-reveal',reveal);host.removeEventListener('toggle',toggle,true);host.removeEventListener('scroll',rememberBlockScroll,true);document.removeEventListener('keydown',escape);animations.forEach(animation=>animation.cancel());host.classList.remove('workspace-block-mode');containers.forEach(node=>node.classList.remove('workspace-block-container'));scroll.classList.remove('workspace-block-scroll');
     }};
   }
   let cleanup = () => {};

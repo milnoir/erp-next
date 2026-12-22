@@ -58,9 +58,9 @@
 /* Fullscreen belongs to one block; the record identity is restored on exit. */
 .record-scroll.workspace-block-scroll { overflow:hidden; }
 #record-content.workspace-block-mode { display:flex; flex-direction:column; height:100%; min-height:0; gap:0; }
-.workspace-block-mode > :not(.responsive-record-grid):not(.destination-workspace):not(.edition-workspace):not(.evaluation-workspace),
-.workspace-block-container > :not(.responsive-record-grid) { display:none!important; }
-.workspace-block-mode > :is(.destination-workspace,.edition-workspace,.evaluation-workspace) { display:flex; flex-direction:column; flex:1; min-height:0; gap:0; }
+/* The controller marks every element between the host and the grid, so no record kind is named here. */
+:is(.workspace-block-mode,.workspace-block-container) > :not(.responsive-record-grid):not(.workspace-block-container) { display:none!important; }
+.workspace-block-mode .workspace-block-container { display:flex; flex-direction:column; flex:1; min-height:0; gap:0; }
 .responsive-record-grid.has-fullscreen-block { display:flex; flex-direction:column; align-items:stretch; flex:1; min-height:0; }
 .responsive-record-grid.has-fullscreen-block > [data-workspace-block]:not(.is-fullscreen-block) { display:none!important; }
 .responsive-record-grid.has-fullscreen-block > .is-fullscreen-block { flex:1; min-height:0; max-height:none; height:100%; overflow:auto; scrollbar-width:thin; }

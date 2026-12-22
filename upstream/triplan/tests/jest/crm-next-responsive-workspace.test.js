@@ -459,3 +459,50 @@ test('an unregistered application kind leaves its DOM unchanged',()=>{
   window.CrmNextResponsiveWorkspace.attach(host,{kind:'unknown',recordKey:'unknown:1'});
   expect(host.innerHTML).toBe(before);
 });
+
+// The fullscreen rules hide everything beside the expanded section. Jest computes no layout, so these tests ask the real
+// stylesheet which elements it hides (#1600: a rule naming three wrappers blanked every other record).
+const hiddenInFullscreen=(()=>{
+  const css=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/responsive-workspace.css'),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
+  const selectors=[...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([,,body])=>/display:\s*none/.test(body)).map(([,selector])=>selector.trim()).filter(selector=>/workspace-block-mode|has-fullscreen-block/.test(selector));
+  return element=>selectors.some(selector=>element.matches(selector));
+})();
+function shownThrough(element){for(let current=element;current&&current!==host;current=current.parentElement)if(hiddenInFullscreen(current))return false;return true;}
+const record=(wrapper,anchor,attribute,names)=>'<div class="'+wrapper+'"><section class="card record-identity">Identity</section><div class="'+anchor+'">'+names.map(name=>'<section class="card" data-'+attribute+'-block="'+name+'"><div class="card-heading"><h3>'+name+'</h3></div><input value="'+name+'"></section>').join('')+'</div></div>';
+
+test.each([
+  ['edition','edition-workspace','edition-details','edition',['pricing','team']],
+  ['destination','destination-workspace','destination-details','destination',['identity','offer']],
+  ['evaluation','evaluation-workspace','evaluation-details','evaluation',['context','scores']],
+  ['provider','provider-workspace','provider-details','provider',['identity','pricing']],
+  ['activity','activity-workspace','activity-details','activity',['identity','offer']],
+  ['task','task-workspace','task-details','task',['mission','description']],
+  ['task-type','task-workspace task-type-workspace','task-type-details','task-type',['identity','fields']],
+  ['user','user-workspace','user-details','user',['identity','access']],
+  ['role','user-workspace','user-details','user',['identity','menu']]
+])('fullscreen shows the expanded %s section alone and restores the whole record (#1600)',(kind,wrapper,anchor,attribute,names)=>{
+  reattachRecord(kind+':1600',{kind,markup:record(wrapper,anchor,attribute,names)});
+  const [other,name]=names,identity=node('.record-identity');expandControl(name).click();
+  expect(shownThrough(section(name))).toBe(true);expect(shownThrough(section(other))).toBe(false);expect(shownThrough(identity)).toBe(false);
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  for(const element of [section(name),section(other),identity])expect(shownThrough(element)).toBe(true);
+  expect(host.querySelector('.workspace-block-container')).toBeNull();
+});
+
+test('fullscreen follows any wrapper depth of an application record and leaves no mark when it detaches (#1600)',()=>{
+  window.CrmNextHooks={get:name=>name==='workspaceLayout'?(kind=>kind==='school'?{anchor:'.school-details',blocks:[['identity','[data-school-block="identity"]'],['staff','[data-school-block="staff"]']]}:undefined):undefined};
+  reattachRecord('school:1600',{kind:'school',markup:'<div class="school-shell"><p class="school-notice">Notice</p>'+record('school-body','school-details','school',['identity','staff'])+'</div>'});
+  expandControl('staff').click();
+  expect(shownThrough(section('staff'))).toBe(true);expect(shownThrough(section('identity'))).toBe(false);expect(shownThrough(node('.school-notice'))).toBe(false);expect(shownThrough(node('.record-identity'))).toBe(false);
+  window.CrmNextResponsiveWorkspace.detach();
+  expect(host.classList.contains('workspace-block-mode')).toBe(false);expect(host.querySelector('.workspace-block-container')).toBeNull();expect(shownThrough(node('.record-identity'))).toBe(true);
+});
+
+test('a side pane that scrolls inside its host expands a section and gets its own scroll back (#1600)',()=>{
+  reattachRecord('personal-edition:1600',{kind:'edition',markup:'<header class="pane-heading">Édition</header><div class="pane-content record-scroll"><div class="edition-details"><section class="card" data-edition-block="pricing"><div class="card-heading"><h3>Tarifs</h3></div></section><section class="card" data-edition-block="team"><div class="card-heading"><h3>Équipe</h3></div></section></div></div>'});
+  const content=node('.pane-content'),outer=document.querySelector('#record-scroll');content.scrollTop=140;outer.scrollTop=30;expandControl('team').click();
+  expect(shownThrough(section('team'))).toBe(true);expect(shownThrough(node('.pane-heading'))).toBe(false);
+  expect(content.classList.contains('workspace-block-scroll')).toBe(true);expect(content.scrollTop).toBe(0);expect(outer.scrollTop).toBe(30);
+  expandControl('team').click();
+  expect(content.scrollTop).toBe(140);expect(content.classList.contains('workspace-block-scroll')).toBe(false);expect(shownThrough(node('.pane-heading'))).toBe(true);
+});

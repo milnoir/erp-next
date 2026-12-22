@@ -58,3 +58,15 @@ test('personal edition refresh preserves unchanged content; revocation clears de
   api.mockImplementation(async operation=>operation==='calendar'?{rows:[row]}:row);controller=window.CrmNextPersonalPage.mount(host,{page:'calendar',api});await controller.ready;expect(painted[0].textColor).toBe('#fff');expect(painted[0].backgroundColor).toBe('#147c8b');options.eventClick({event:{id:'42'}});await settle();const content=host.querySelector('.personal-edition-content');expect(content.textContent).toContain('500');expect(content.textContent).toContain('Rabat');expect(host.querySelector('[data-personal-participants]')).toBeNull();expect(window.CrmNextResponsiveWorkspace.attach).toHaveBeenCalledWith(expect.any(HTMLElement),{kind:'edition',recordKey:'personal-edition:42'});
   await controller.heartbeat();expect(host.querySelector('.personal-edition-content')).toBe(content);api.mockImplementation(async operation=>{if(operation==='edition')throw Error('Affectation retirée');return {rows:[]};});options.eventClick({event:{id:'42'}});await settle();expect(host.querySelector('.personal-edition-pane').textContent).toContain('Affectation retirée');expect(host.querySelector('.personal-edition-pane').textContent).not.toContain('Rabat');delete window.CrmNextResponsiveWorkspace;
 });
+test('Escape leaves a section in fullscreen before it closes the edition pane (#1600)',async()=>{
+  let options;window.ResizeObserver=class{observe(){}disconnect(){}};window.CrmNextHolidays={ready:async()=>[],mount:()=>({sync(){},dayCellDidMount(){},dayCellWillUnmount(){}})};window.CrmNextResponsiveWorkspace={attach:jest.fn(),detach:jest.fn()};
+  window.FullCalendar={Calendar:class{constructor(node,opts){options=opts;}render(){options.datesSet({view:{currentStart:new Date('2027-02-01T12:00:00'),title:'février 2027'},start:new Date('2027-02-01T12:00:00'),end:new Date('2027-03-01T12:00:00')});}batchRendering(fn){fn();}removeAllEvents(){}addEventSource(){}destroy(){}updateSize(){}}};
+  // jsdom has no popover state: only that selector is answered here.
+  const query=Element.prototype.querySelector,spy=jest.spyOn(Element.prototype,'querySelector').mockImplementation(function(selector){return selector===':popover-open'?null:query.call(this,selector);});
+  const row={id:42,title:'Atlas',start:'2027-02-03',end:'2027-02-05',readOnlyDetails:{},canReadParticipants:false,color:'#147c8b'};
+  api.mockImplementation(async operation=>operation==='calendar'?{rows:[row]}:row);controller=window.CrmNextPersonalPage.mount(host,{page:'calendar',api});await controller.ready;options.eventClick({event:{id:'42'}});await settle();
+  const pane=host.querySelector('.personal-edition-pane'),escape=()=>{const event=new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true});pane.querySelector('button').dispatchEvent(event);return event;};
+  pane.classList.add('workspace-block-mode');expect(escape().defaultPrevented).toBe(false);expect(pane.hidden).toBe(false);
+  pane.classList.remove('workspace-block-mode');expect(escape().defaultPrevented).toBe(true);expect(pane.hidden).toBe(true);
+  spy.mockRestore();delete window.CrmNextResponsiveWorkspace;
+});

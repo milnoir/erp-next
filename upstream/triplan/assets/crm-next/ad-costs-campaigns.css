@@ -32,3 +32,7 @@
 .ad-costs-destinations ul { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
 @media (prefers-reduced-motion:reduce) { .ad-costs-dest-toggle i { transition:none; } }
 .dashboard-campaigns { align-content:start; }
+/* « Délai entre le premier contact et la réservation » (first-contact-block.js, #1588): the shares are the chart's legend. */
+.first-contact-shares { display:flex; flex-wrap:wrap; gap:4px 20px; margin:0 0 8px; padding:0; list-style:none; color:var(--muted); font-size:var(--type-ui); }
+.first-contact-shares strong { margin:0 2px; color:var(--text); font-size:18px; font-variant-numeric:tabular-nums; }
+.dashboard-chart ~ :is(.ad-costs-remark,.ad-costs-help) { margin-top:8px; }

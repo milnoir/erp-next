@@ -6,11 +6,12 @@ use CrmNext\Core\Hooks;
 use CrmNext\Modules\Dashboards\CrmNextDashboards;
 use TriplanCRM\Analytics\LeadAnalyticsStore as Leads;
 use TriplanCRM\Analytics\AdSpendStore;
+use TriplanCRM\Analytics\FirstContactDelay;
 
 /**
  * Triplan's dashboards on the CRM Next dashboards module: the four production dashboards, their blocks and
  * indicators, the destination and year controls. Analytics remain owned by the production services
- * (LeadAnalyticsStore, AdSpendStore). See docs/CRM-NEXT-DASHBOARDS.md.
+ * (LeadAnalyticsStore, AdSpendStore, FirstContactDelay). See docs/CRM-NEXT-DASHBOARDS.md.
  */
 final class Dashboards
 {
@@ -71,6 +72,8 @@ final class Dashboards
                 ['mkt_overview','Performance','performance',12,9,['range']],
                 // #1238: each campaign's cost per lead, arrival and requested destinations (renderer in ad-costs-campaigns.js).
                 ['mkt_campaigns','Campagnes','campaigns',12,10,['range']],
+                // #1588: bookings by time since the first contact (renderer in first-contact-block.js).
+                ['mkt_first_contact','Délai entre le premier contact et la réservation','first_contact',12,10,['range']],
                 ['leads_trend','Leads reçus vs départ','chart',8,9,$trend],
                 ['mkt_comparison','Comparaison N-1','chart',4,9,['period','axis','month','quarter','metric','type']],
                 ['mkt_upcoming_fill','Remplissage des éditions à venir','upcoming',12,10,$upcoming],
@@ -104,6 +107,7 @@ final class Dashboards
                 else { $choices[$control] = $options[$control]; $defaults[$control] = array_key_first($options[$control]); }
             }
             if ($kind === 'upcoming') { $defaults['start'] = ''; $defaults['end'] = ''; $choices['range'] = ['min'=>$today]; }
+            if ($kind === 'first_contact') $defaults['start'] = date('Y-m-d', strtotime($today.' -29 days')); // The last 30 days, as the classic block.
             if ($id === 'leads_accumulated') { $choices['granularity'] = ['hour'=>'Heures','day'=>'Jours']; $defaults['granularity'] = 'day'; }
             if ($id === 'mkt_comparison') {
                 $choices['metric'] = ['received'=>'Leads reçus','departure'=>'Leads au départ','cpl'=>'Coût par lead','fill_rate'=>'Taux de remplissage','fill_lead_score'=>'Score de remplissage','cost_per_filled_place'=>'Coût / place remplie'];
@@ -163,7 +167,7 @@ final class Dashboards
     {
         $result = [];
         $start = $f['start']??null; $end = $f['end']??null; $audience = $f['audience']??'all';
-        if (in_array($definition['kind'],['performance','campaigns'],true) || $page==='sales' || $id==='ov_evaluation_rate') {
+        if (in_array($definition['kind'],['performance','campaigns','first_contact'],true) || $page==='sales' || $id==='ov_evaluation_rate') {
             // Match ordinary analytics actions: legacy commercial/admin access or an
             // explicit configured grant, without relying on an unrelated request action.
             if (!array_intersect((array) wp_get_current_user()->roles,['administrator','commercial']) && !CrmAccess::explicitlyAllows(CrmNextDashboards::permission($page))) throw new \DomainException('Accès aux indicateurs commerciaux refusé.',403);
@@ -189,6 +193,13 @@ final class Dashboards
             // The cost per lead's campaign rows as « Coûts & publicités » shows them; nothing is recomputed.
             $costs = AdSpendStore::getCpl($start,$end);
             $result['rows'] = array_values($costs['campaigns']??[]); $result['currency'] = $costs['currency']??'MAD'; $result['meta_updated'] = $costs['meta_updated']??'';
+        } elseif ($definition['kind']==='first_contact') {
+            // The classic block's figures; nothing is recomputed. One series on each side of the 7-day line, so each has its colour.
+            $result = FirstContactDelay::get($start,$end); $bars = $result['bars'];
+            $side = static fn(bool $later): array => array_map(static fn(array $bar): ?int => $bar['later']===$later ? $bar['count'] : null,$bars);
+            $result['chart'] = ['labels'=>array_column($bars,'label'),'datasets'=>[['label'=>'Dans les 7 jours','data'=>$side(false),'color'=>1],['label'=>'Plus tard','data'=>$side(true),'color'=>2]],
+                'type'=>'bar','horizontal'=>false,'format'=>'number','currency'=>null,'stacked'=>true,'everyBar'=>true,'legend'=>false,
+                'marker'=>['after'=>count($bars)-count(array_filter(array_column($bars,'later'))),'label'=>'7 jours']];
         } elseif ($definition['kind']==='upcoming') {
             // #1100: `rows` is the short list, `more` the « Voir plus » rows; titles are plain text from the store.
             $raw = Leads::getUpcomingEditionFillRates(10, ['start'=>$start ?: null,'end'=>$end ?: null,'destinations'=>$f['destinations']]);

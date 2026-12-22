@@ -392,7 +392,8 @@ save nor discard drafts. Hidden bodies leave the focus order; accordion controls
 expose their expanded state and relationship to the body. Header actions remain
 separate from the accordion trigger. Escape first closes an active nested popup
 or dialog; otherwise it restores the fullscreen block and returns focus to its
-expand button. Keep the same recovery behavior on pointer restore and interruption.
+expand button. A pane that closes on Escape (« Mon calendrier ») leaves that first
+press to the block. Keep the same recovery behavior on pointer restore and interruption.
 
 The permitted **Ajouter/Reprendre** comment action remains visible in the comments
 header even when its body is collapsed. Keep it in the native summary's normal
