@@ -42,9 +42,9 @@
   - `all-modules`: both keep `data:,`, and the card asks for no icon at all.
 - Demo opened: no failed resources and no server errors. Its tab icon is `data:,`: the demo
   has no identity, and the preview never replaces that line (ROADMAP open point).
-- Open points in the ROADMAP: the SVG-logo case, for the owner to decide, and the preview's
-  icon, for Triplan.
-- Not pushed; the owner decides.
+- The owner kept the SVG rule: an SVG logo without an `icon` gives no tab icon (ROADMAP).
+  The preview's icon is an open point for Triplan.
+- Pushed with the owner's OK.
 
 # 2026-12-22 — Sync from Triplan fec9f1e: the brand mark on the sign-in card (#1565)
 
@@ -93,7 +93,7 @@
       button;
     - `all-modules` shows « L » with the core's colours;
   - no overflow and no console errors.
-- Not pushed; the owner decides.
+- Pushed with the owner's OK.
 
 # 2026-12-22 — Sync from Triplan e0719a2: the menu shows even if a page fails (#1535)
 

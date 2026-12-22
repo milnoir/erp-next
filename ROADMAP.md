@@ -447,10 +447,9 @@ Triplan-specific (never in ERP Next):
     approved colours but no logo therefore shows the card in the core's colours, Triplan's navy
     and teal: loading `app.css` for its colours would also swap the letter for `.brand-symbol`.
 - Found while syncing the tab icon (#1571, 2026-12-22):
-  - for the owner to decide: with an SVG `logo` and no `icon`, a kickoff gives no tab icon.
-    `scripts/brand.mjs` only inlines SVG in `app.css` and never serves it as a file. Writing
-    it to `identity/` would show the mark but reverse that rule. Until then the kickoff
-    decisions ask for a square PNG `icon`;
+  - decided by the owner (2026-12-22): with an SVG `logo` and no `icon`, a kickoff gives no
+    tab icon. `scripts/brand.mjs` keeps inlining SVG in `app.css` and never serves it as a
+    file; the kickoff decisions ask for a square PNG `icon` instead;
   - to raise in Triplan: the preview (`scripts/preview-crm-next.py`) fills the brand's texts
     but keeps the page's empty icon, so a project's local preview never shows `TAB_ICON`.
 - Vendored licences to carry along:
