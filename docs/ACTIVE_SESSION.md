@@ -1,3 +1,65 @@
+# 2026-12-22 — Sync from Triplan b38ff66: section fullscreen, busy linked records (#1600, #1596)
+
+- Moved the pin from `64d5308` to `b38ff66` (the merge of PR #1599), on top of `c50a391`, in two
+  sync commits: `d023999` (PR #1603, #1600) first, then `b38ff66` once #1596 was merged.
+- Generic change, PR #1603 (#1600):
+  - `responsive-workspace.js` marks every element between a record's host and its section grid
+    (`workspace-block-container`). `responsive-workspace.css` hides what is beside that path
+    and names no wrapper. Before, expanding a section blanked every record whose wrapper was
+    not one of three Triplan names. In ERP Next that meant tasks, task types, users and roles,
+    and any record registered through `workspaceLayout`.
+  - The saved scroll position is that of the `.record-scroll` holding the grid.
+  - `personal-pages.js`: Escape restores an expanded section before it closes the calendar
+    pane.
+  - Tests and docs: `crm-next-responsive-workspace.test.js`, `crm-next-personal-pages.test.js`,
+    `docs/crm-next-core.md`, `docs/DESIGN-CRM.md`; the ratchet's word count for
+    `responsive-workspace.css` drops from 32 to 26.
+- Generic change, PR #1599 (#1596): in `record-editor.js` `runAction`, a linked record (`ids`)
+  that cannot be leased stops the action before anything is sent. The record being edited
+  stays editable (status 422, the #645 rule). A linked record open read-only in the same page is
+  asked for again instead of being reported as a draft; a lost connection still locks. Test
+  `crm-next-record-editor.test.js`; docs `crm-next-core.md`. The lead wording in
+  `record-types.js` is Triplan's.
+- Also in the range:
+  - PR #1597 (#1588): `dashboard-charts.js` gains generic chart options (stacked bars, values on
+    bars, a dashed marker, wrapped axis labels, a colour per dataset) and exports its palette;
+    PR #1604 keeps the tallest value clear of the marker. Neither adds Triplan wording: the
+    marker's label comes from the caller. The Marketing dashboard's first-contact block is
+    Triplan's: `first-contact-block.js` is outside the core manifest, so no ERP Next bundle
+    carries it, and its `index.html`, `build-crm-next.py` and `bundle-manifest.json` entries
+    are Triplan's shell and bundle;
+  - PR #1595 (email campaigns, `campaigns-page.js`) and PR #1605 (docs): Triplan-only.
+- All 890 mirror files match `b38ff66e` byte for byte. No kit copy changed.
+  `kit/docs/TECHNICAL.md` and `kit/docs/ACTIVE_SESSION.md` were reconciled with no edit.
+- ERP Next side: no change. No kit or module stylesheet worked around the old wrapper list. No
+  kit or demo module passes `ids` to `runAction`: the demo's guarded actions are the workspace
+  actions, which pass `{refresh}`. #1596 rests on the portable test (see Checks).
+- Checks at `b38ff66`:
+  - `check` passes, and `sync:check` passes offline;
+  - `test:demo` passes;
+  - `test:starter` passes:
+    - every module: 59 suites (614 tests, 2 skipped), 9 Python files, 87 PHPUnit tests;
+    - core only: 24 suites (287 tests, 2 skipped), 3 Python files, 59 PHPUnit tests.
+  - Jest gains 13 tests with every module and 11 in the core-only project, mostly the
+    responsive workspace's fullscreen cases. The #1596 case extends an existing record-editor
+    test: the action is refused with « Une fiche liée est en cours de modification par un
+    autre utilisateur. », nothing is sent and the record stays editable.
+- Looked at, in the demo (`npm start`): task #9101, whose sections sit in its own
+  `.task-workspace` wrapper. « Description » was expanded, restored with its button, expanded
+  again and restored with Escape:
+  - at 1440 px, in the pane and in headless Chrome (real clicks and keys). Expanded, the
+    section fills the record pane (424 × 784, the scroller's size) and the other sections are
+    hidden; the wrapper carries `workspace-block-container`;
+  - at 375 px, in the pane with clicks under phone emulation, from the task card. The section
+    fills the scroller (616 of 696 px; the rest is the 80 px kept for the phone's menu bar);
+    no overflow. In headless Chrome a real click at this width did not reach the card (the
+    script's selector probably matched another element first; not looked into), so the
+    screenshots opened the record with a scripted click;
+  - both ways of restoring bring back all six sections, the record stays open and focus
+    returns to « Agrandir le bloc Description ». No server errors; the headless runs logged
+    no console error, and the pane only two refused connections from an earlier load.
+- Not pushed; the owner decides.
+
 # 2026-12-22 — Sync from Triplan 64d5308: the focus colour, the two-step button on phones (#1589, #1590)
 
 - Moved the pin from `0a0d3f5` to `64d5308` (the merge of PR #1593), on top of `21bc4af`.
