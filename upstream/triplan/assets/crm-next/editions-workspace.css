@@ -307,7 +307,7 @@ dialog.crm-confirm button.is-danger { background:var(--danger); border-color:var
 .edition-rooms .edition-rooms-option:has(input:checked) { border-color:var(--accent-ink); background:var(--accent-soft); }
 .edition-rooms [data-erc-check] { flex:none; width:18px; height:18px; margin:0 0 0 8px; accent-color:var(--accent-ink); }
 .edition-rooms [data-erc-check] + label { display:flex; flex:1; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px 8px; min-width:0; min-height:36px; padding:4px 8px; color:var(--text); font-size:13px; cursor:pointer; overflow-wrap:anywhere; }
-.edition-rooms [data-erc-check]:focus-visible { outline:3px solid #147782; outline-offset:2px; }
+.edition-rooms [data-erc-check]:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
 .edition-rooms [data-erc-count] { color:var(--muted); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
 /* A long plan keeps « Enregistrer » in reach, above the phone dock (#1053). */
 /* bottom:0, not --dock-space: the record scroll already ends with the dock's padding, which sticky offsets count. */

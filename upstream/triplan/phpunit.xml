@@ -51,6 +51,7 @@
             <file>tests/phpunit/Services/EditionRoomsTest.php</file>
             <file>tests/phpunit/Services/EditionPlacementTest.php</file>
             <file>tests/phpunit/Services/CrmBankTransferProofTest.php</file>
+            <file>tests/phpunit/Services/LeadPaymentTransferTest.php</file>
             <file>tests/phpunit/Services/EditionTableEditorTest.php</file>
             <file>tests/phpunit/Services/EditionTeamPlanningTest.php</file>
             <file>tests/phpunit/Services/EditionBulkActionsTest.php</file>
@@ -224,6 +225,7 @@
             <exclude>tests/phpunit/Support/ContactClientStatsTest.php</exclude>
             <exclude>tests/phpunit/Services/AssignmentsTest.php</exclude>
             <exclude>tests/phpunit/Services/DestinationPriceSummaryTest.php</exclude>
+            <exclude>tests/phpunit/Services/LeadPaymentTransferTest.php</exclude>
             <exclude>tests/phpunit/Website/DestinationPriceDisplayTest.php</exclude>
             <exclude>tests/phpunit/Website/DestinationDiscoveryTest.php</exclude>
             <exclude>tests/phpunit/Website/UnfinishedFormsTest.php</exclude>

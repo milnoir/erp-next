@@ -372,3 +372,51 @@ test.each([{charges:[]},{charges:[{id:'settled-charge',blocked:false,currency:'M
   confirm.mockResolvedValueOnce(false);dialog.querySelector('[data-pay-action="verify-gateway"]').click();await settle();expect(confirm.mock.calls.at(-1)[0].title).toBe('Vérifier les remboursements Payzone');expect(transport).toHaveBeenCalledTimes(1);
   dialog.querySelector('[data-pay-action="cancel"]').click();await settle();expect(document.querySelector('.next-payzone-entry')).toBeNull();expect(document.activeElement.dataset.payAction).toBe('refund');expect(controller.hasDraft()).toBe(false);
 });
+
+describe('payment transfer to another lead (#1574)',()=>{
+  const receiver={id:43,name:'Test <b>Receiver</b>',trip:'Test trip',payment_label:'En attente'};
+  const field=(name,value)=>{const node=find('[data-pay-transfer="'+name+'"]');node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}));};
+  const choose=async()=>{jest.useFakeTimers();transport.mockResolvedValueOnce(response({leads:[receiver]}));await click('transfer');field('search','Receiver');jest.advanceTimersByTime(300);await settle();find('[data-pay-transfer-lead="43"]').click();};
+  const done=(extra={})=>response({reference:'lead_transfer:42:test',payment:payment({net_amount:0}),lead:{id:42},other_lead:{id:43},affected_lead_ids:[42,43],message:'Test transfer',...extra});
+
+  test('is offered only while the lead holds money',()=>{
+    mount(record({serverPayment:payment({net_amount:0})}));expect(find('[data-pay-action="transfer"]')).toBeNull();
+    controller.destroy();mount();expect(find('[data-pay-action="transfer"]')).not.toBeNull();
+  });
+  test('confirms the effect on both leads, then sends one request under both leases',async()=>{
+    mount();await choose();expect(find('[data-pay-transfer-leads] b')).toBeNull();expect(find('[data-pay-transfer="amount"]').value).toBe('500.00');
+    transport.mockResolvedValueOnce(done());await submit('transfer');
+    expect(confirm.mock.calls[0][0].message).toContain('Ce lead repassera « En attente ». Test <b>Receiver</b> sera « Payé ».');
+    expect(guardedAction).toHaveBeenCalledWith(expect.any(Function),{ids:[43]});
+    expect(Object.fromEntries(body(1))).toEqual(expect.objectContaining({action:'transfer_lead_payment',lead_id:'42',target_lead_id:'43',amount:'500.00',note:'',_crm_presence:JSON.stringify(claims)}));
+    expect(find('.payment-net strong').textContent).toContain('0,00');expect(document.querySelector('.next-payment-entry')).toBeNull();expect(controller.hasDraft()).toBe(false);
+    expect(document.activeElement.dataset.payAction).toBe('incoming');
+  });
+  test('a partial amount says what stays; an excessive one or a missing receiver is refused locally',async()=>{
+    mount();await click('transfer');await submit('transfer');expect(find('[data-payment-error]').textContent).toContain('Choisissez le lead');
+    await choose();field('amount','500,01');await submit('transfer');expect(find('[data-payment-error]').textContent).toContain('dépasse le solde');
+    expect(find('[data-pay-transfer-lead="43"]').checked).toBe(true);
+    confirm.mockResolvedValueOnce(false);field('amount','200');await submit('transfer');
+    expect(confirm.mock.calls[0][0].message).toMatch(/restera « Payé » avec 300,00 MAD/);expect(transport).toHaveBeenCalledTimes(1);
+  });
+  test('a lost answer is retried with the same reference and both leases; a refusal frees the panel',async()=>{
+    mount();await choose();transport.mockRejectedValueOnce(new Error('network'));await submit('transfer');
+    const first=body(1).get('request_id');expect(controller.hasDraft()).toBe(true);
+    transport.mockResolvedValueOnce(failure(422,'Test refusal'));await click('retry');
+    expect(body(2).get('request_id')).toBe(first);expect(guardedAction.mock.calls[1][1]).toEqual({ids:[43]});
+    expect(find('[data-payment-error]').textContent).toContain('Test refusal');expect(find('[data-pay-action="retry"]')).toBeNull();
+  });
+  test('a lost answer that did move the money is settled by the replay',async()=>{
+    mount();await choose();transport.mockRejectedValueOnce(new Error('network'));await submit('transfer');
+    transport.mockResolvedValueOnce(done({replay:true}));await click('retry');
+    expect(body(2).get('request_id')).toBe(body(1).get('request_id'));expect(find('.payment-net strong').textContent).toContain('0,00');
+    expect(find('[data-pay-action="retry"]')).toBeNull();expect(controller.hasDraft()).toBe(false);
+  });
+  test('a transfer is labelled as such and cancelled on both leads',async()=>{
+    mount(record({serverPayment:payment({transactions:[{id:9,amount:-300,direction:'out',provider:'lead_transfer',can_delete:true,note:'Transfert vers le lead n° 43'}]})}));
+    expect(find('[data-pay-transaction="9"] strong').textContent).toBe('Transfert envoyé');
+    transport.mockResolvedValueOnce(response({deleted_count:2,payment:payment(),lead:{id:42},affected_lead_ids:[42,43]}));await click('remove');
+    expect(confirm.mock.calls[0][0]).toEqual(expect.objectContaining({title:'Annuler ce transfert',confirmLabel:'Annuler le transfert'}));
+    expect(body(0).get('action')).toBe('delete_lead_payment_transaction');
+  });
+});

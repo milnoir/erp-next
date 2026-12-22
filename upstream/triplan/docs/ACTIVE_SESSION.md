@@ -1,3 +1,11 @@
+# Leads: transfer a payment to another lead (production hotfix) — #1574 — 2026-12-22
+
+- Issue #1574 (`v1`). Branch `hotfix/1574-lead-payment-transfer-20261222` from `main`, then the `develop` port. The payment
+  panel moves money to another lead: emptied sender « En attente », receiver « Payé », no sale or refund tracked, no email.
+  Also fixes #1586: a lead stayed « Payé » after its last payment was deleted.
+  Live in production (`3d5660678`) and on staging (`c80d0f7b2`) since 2026-12-22.
+  See the [release note](releases/2026-12-22-lead-payment-transfer.md).
+
 # Emails: alert on a blocked mail account, seven days of retries (production hotfix) — 2026-12-22
 
 - Asked in chat after 310 production emails were given up, 292 of them while Hostinger blocked the account (7–11 September).

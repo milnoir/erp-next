@@ -20,7 +20,7 @@
 .room-group-head:hover,.room-tile:hover { background:var(--accent-soft); }
 .room-tile:hover { border-color:var(--accent-ink); }
 :is(.room-group-head,.room-tile)[aria-expanded="true"] { background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--accent-ink); }
-:is(.room-group-head,.room-tile):focus-visible { outline:3px solid #147782; outline-offset:2px; }
+:is(.room-group-head,.room-tile):focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
 .room-detail { display:grid; gap:10px; min-width:0; padding:10px 12px 12px; border:1px solid var(--accent-ink); border-radius:10px; background:var(--surface); }
 .room-detail[hidden] { display:none; }
 .room-detail-head { display:flex; align-items:flex-start; gap:8px; }

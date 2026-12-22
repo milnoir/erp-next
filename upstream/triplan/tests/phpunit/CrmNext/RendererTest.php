@@ -62,6 +62,9 @@ final class RendererTest extends CrmNextTestCase
         self::assertStringNotContainsString('<span class="next-auth-letter"', $mark);
         self::assertMatchesRegularExpression('~styles\.css\?v=v-styles\.css">\s*<link rel="stylesheet" href="[^"]*assets/crm-next/app\.css\?v=v-app\.css">\s*<style>~', $mark);
         self::assertStringContainsString('name="pwd"', $mark);
+        // #1590: on a phone the security provider's button and fields are as tall as the card's own.
+        self::assertMatchesRegularExpression('~@media\(max-width:600px\) \{ body\.next-auth \{[^}]*--touch-height:44px;~', $mark);
+        self::assertSame(2, substr_count($mark, 'min-height:var(--touch-height,'));
         // #1583: a project with colours but no logo loads its sheet and keeps the letter.
         Hooks::provide('renderer.brand', ['name' => 'Acme', 'stylesheet' => 'app.css', 'letterMark' => true]);
         $colours = $card();

@@ -11,6 +11,7 @@
   --field: #f0f4f7;
   --border: #dce5eb;
   --control-border: #7c8d9a;
+  --focus: #147782;
   --text: #182f42;
   --muted: #586a78;
   --success: #24735f;
@@ -51,7 +52,7 @@ button, select { cursor: pointer; }
 button { border: 0; background: none; }
 button:disabled { opacity: .4; cursor: default; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
-:focus-visible { outline: 3px solid #147782; outline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 [hidden] { display: none !important; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 21px; letter-spacing: -.5px; }
@@ -184,7 +185,7 @@ h3 { font-size: 14px; font-weight: 900; }
 .text-button { padding: 8px 4px; color: #536775; font-size: var(--type-meta); }
 .search { display: flex; align-items: center; gap: 9px; border: 1px solid var(--control-border); border-radius: 8px; padding: 0 10px; min-height: 37px; background: #f7f9fb; color: var(--muted); }
 .search input { width: 100%; min-width: 0; border: 0; outline: none; background: transparent; padding: 10px 0; font-size: var(--type-ui); }
-.search:focus-within { outline: 2px solid #147782; outline-offset: 1px; }
+.search:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
 .search-key { font-size: var(--type-meta); border: 1px solid var(--border); padding: 1px 5px; border-radius: 4px; }
 .filters { display:flex; gap:7px; }
 .filters select { width:0; flex:1; height:var(--workspace-control-height); min-height:var(--workspace-control-height); border:1px solid var(--control-border); background:var(--surface); border-radius:7px; padding:0 6px; font-size:var(--type-ui); }
@@ -276,7 +277,7 @@ h3 { font-size: 14px; font-weight: 900; }
 .crm-toggle:checked,.field input.crm-toggle:checked { background:#278895; }
 .crm-toggle:checked { --toggle-x:16px; }
 .crm-toggle:disabled { opacity:.45; cursor:default; }
-.switch-field:focus-within { outline: 3px solid #147782; outline-offset: 3px; }
+.switch-field:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
 .switch-field input:focus-visible { outline: none; }
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .94fr); gap:var(--workspace-gap); align-items: stretch; }
 .detail-column { display: grid; gap:var(--workspace-gap); }

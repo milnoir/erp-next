@@ -108,7 +108,7 @@
 .crm-table-icon:focus-visible,
 .crm-table-menu :is(button, input, select):focus-visible,
 .crm-table-search input:focus-visible {
-  outline: 2px solid #40a1b7;
+  outline: 2px solid var(--focus, #40a1b7);
   outline-offset: 2px;
 }
 .crm-table-menu[popover] {
@@ -240,7 +240,7 @@ body.crm-admin-shell .crm-leads-bulk-menu .crm-bulk-clear-btn {
   background: transparent; font-size: 14px; transition: background 180ms ease;
 }
 body.crm-admin-shell .crm-leads-bulk-menu .crm-bulk-clear-btn:hover { background: #edf4f6; color: #29525d; }
-body.crm-admin-shell .crm-leads-bulk-menu .crm-bulk-clear-btn:focus-visible { outline: 2px solid #29788b; outline-offset: 1px; }
+body.crm-admin-shell .crm-leads-bulk-menu .crm-bulk-clear-btn:focus-visible { outline: 2px solid var(--focus, #29788b); outline-offset: 1px; }
 body.crm-admin-shell .crm-leads-bulk-menu .crm-bulk-menu__progress { flex-basis: 100%; font-size: 12px; }
 .crm-bulk-action-options > div { padding-left: 12px; border-left: 1px solid #dbe4ef; margin: 0 9px 5px; }
 .crm-bulk-actions-empty { margin: 0; padding: 8px; color: #596b75; font-size: 13px; }

@@ -17,7 +17,7 @@ dialog.crm-confirm button.crm-confirm__accept { background: var(--crm-dark, #295
 dialog.crm-confirm :is(button.is-danger,button.btn-danger) { background: #df2444; border-color: #df2444; color: #fff; }
 dialog.crm-confirm button:hover { filter: brightness(.97); }
 dialog.crm-confirm button:disabled { opacity: .5; cursor: not-allowed; }
-dialog.crm-confirm :focus-visible { outline: 3px solid #40a1b7; outline-offset: 3px; }
+dialog.crm-confirm :focus-visible { outline: 3px solid var(--focus, #40a1b7); outline-offset: 3px; }
 @keyframes crm-confirm-enter { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 575px) { dialog.crm-confirm.crm-confirm { padding: 20px 18px; } dialog.crm-confirm :is(h2,h3,h4,h5) { font-size: 17px; } }
 @media (pointer: coarse) { dialog.crm-confirm button { min-height: 44px; } }

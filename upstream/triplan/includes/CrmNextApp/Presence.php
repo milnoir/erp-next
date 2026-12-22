@@ -29,6 +29,7 @@ final class Presence
             'change_edition_date' => ['id', 'edition_id'], 'change_available_places' => ['id', 'edition_id'],
             'save_edition_rooming' => ['edition_id'], 'save_prestataire' => ['id'], 'delete_prestataire' => ['id'],
             'record_lead_payment_transaction' => ['lead_id'], 'delete_lead_payment_transaction' => ['lead_id'],
+            'transfer_lead_payment' => ['lead_id', 'target_lead_id'],
             'review_bank_transfer_payment' => ['lead_id'],
             'upload_lead_bank_transfer_proof' => ['lead_id'],
             'set_manual_seat_block' => ['lead_id'],

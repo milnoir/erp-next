@@ -167,6 +167,16 @@ test('core and module scripts never send more requests outside the transport (re
   for (const name of ['workspace-actions.js', 'workspace-preferences.js', 'collection-table.js', 'create-wizards.js']) expect(counts[name]).toBeUndefined();
 });
 
+test('focus outlines in core and module sheets take the --focus colour or another token (#1589)', () => {
+  const sheets = [...owners.keys()].filter(name => name.endsWith('.css') && !name.startsWith('assets/') && present(name));
+  expect(sheets).toContain('styles.css');
+  // A token's own fallback, var(--focus, #40a1b7), is not a fixed colour.
+  const fixed = css => css.replace(/var\([^()]*\)/g, 'token').match(/outline(?:-color)?\s*:[^;}]*(?:#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\()/gi) || [];
+  expect(sheets.flatMap(name => fixed(fs.readFileSync(path.join(root, name), 'utf8')).map(rule => `${name}: ${rule}`))).toEqual([]);
+  expect(fixed('a { outline: 3px solid #147782 } b { outline:2px solid var(--focus, #147782) } i { outline-color:rgb(0 0 0) }')).toHaveLength(2);
+  expect(fs.readFileSync(path.join(root, 'styles.css'), 'utf8')).toMatch(/:root \{[^}]*--focus: #[0-9a-f]{6};/);
+});
+
 test('no module but the compatibility module lists it in its uses (#1298)', () => {
   const [module, spec] = Object.entries(manifest.modules).find(([name]) => name !== manifest.legacyNames.module);
   const uses = spec.uses;

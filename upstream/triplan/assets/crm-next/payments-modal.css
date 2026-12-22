@@ -12,6 +12,13 @@
 .next-payment-entry .payment-buttons .button { flex:none; min-height:36px; padding:8px 12px; }
 .next-payment-entry .payment-buttons .primary { margin-left:auto; }
 .next-payment-entry [data-payment-error]:not([hidden]),.next-payment-entry [data-payment-message]:not([hidden]) { margin-bottom:14px; }
+.payment-transfer-leads { display:grid; gap:6px; max-height:260px; margin:8px 0 14px; overflow-y:auto; overscroll-behavior:contain; }
+.payment-transfer-leads:empty,[data-pay-transfer-status]:empty { display:none; }
+.payment-transfer-leads label { display:flex; align-items:center; gap:10px; min-height:44px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; cursor:pointer; }
+.payment-transfer-leads label:has(input:checked) { border-color:var(--accent-ink); }
+.payment-transfer-leads input { flex:none; margin:0; }
+.payment-transfer-leads span { min-width:0; overflow-wrap:anywhere; }
+.payment-transfer-leads small { display:block; margin-top:2px; color:var(--muted); font-size:11px; }
 .next-payzone-entry { width:min(600px,calc(100vw - 24px)); }
 .next-payzone-entry .refund-option { overflow-wrap:anywhere; }
 .next-payzone-entry .refund-option > p { font-variant-numeric:tabular-nums; }

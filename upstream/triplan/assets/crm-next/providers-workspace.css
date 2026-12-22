@@ -32,7 +32,7 @@
 .provider-file-list li small { color:var(--muted); font-size:12px; }
 .provider-file-list .icon-button { flex:none; }
 .provider-file-add { justify-self:start; cursor:pointer; }
-.provider-file-add:focus-within { outline:3px solid #147782; outline-offset:3px; }
+.provider-file-add:focus-within { outline:3px solid var(--focus); outline-offset:3px; }
 .provider-contact-list { display:grid; gap:8px; min-width:0; container:provider-contacts / inline-size; }
 .provider-contact-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,220px) auto; align-items:end; gap:8px 12px; min-width:0; padding:8px 0; border-bottom:1px solid var(--border); }
 .provider-contact-row:last-child { border-bottom:0; }
