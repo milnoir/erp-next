@@ -144,6 +144,19 @@ change.
     letter against what `app.css` draws. The interview tests check what `brand.mjs` writes.
   - **Existing projects:** they keep the letter until they set the key themselves
     (`docs/BRANDING.md`, `ADOPTING.md`).
+- Tab icon (#1571): Triplan PR #1572, synced at `e1449a1`. `renderer.brand` gains `icon`, a
+  bundle file. `CrmNext::iconLink()` writes it in place of the page's empty icon and on the
+  sign-in card; without one the icon stays empty.
+  - **Kit:** `includes/App/Shell.php` gives `TAB_ICON`, empty by default. At kickoff
+    `scripts/brand.mjs` sets it to the approved `icon`, a square PNG of at least 32 px. Without
+    one it uses a PNG, JPEG or WebP `logo`. An SVG logo is never served as a file, so it gives
+    no icon. `docs/BRANDING.md` says what a good icon is.
+  - **Tests:** the core-only test identity adds `tests/starter/icon.png`. The kit's
+    `StarterTest` runs the project's own `index.html` through the core and checks the icon link
+    or the empty icon. The interview tests cover an approved icon, a raster logo alone, an SVG
+    logo alone and no identity, and refuse icons that are not square PNGs.
+  - **Existing projects:** they keep an empty icon until they add the file and the key
+    (`docs/BRANDING.md`, `ADOPTING.md`).
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -433,6 +446,13 @@ Triplan-specific (never in ERP Next):
   - the sign-in card loads the brand's `stylesheet` only to draw the mark. A project with
     approved colours but no logo therefore shows the card in the core's colours, Triplan's navy
     and teal: loading `app.css` for its colours would also swap the letter for `.brand-symbol`.
+- Found while syncing the tab icon (#1571, 2026-12-22):
+  - for the owner to decide: with an SVG `logo` and no `icon`, a kickoff gives no tab icon.
+    `scripts/brand.mjs` only inlines SVG in `app.css` and never serves it as a file. Writing
+    it to `identity/` would show the mark but reverse that rule. Until then the kickoff
+    decisions ask for a square PNG `icon`;
+  - to raise in Triplan: the preview (`scripts/preview-crm-next.py`) fills the brand's texts
+    but keeps the page's empty icon, so a project's local preview never shows `TAB_ICON`.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;

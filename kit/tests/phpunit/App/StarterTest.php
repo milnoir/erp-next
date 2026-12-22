@@ -248,4 +248,22 @@ final class StarterTest extends TestCase
             $this->assertStringNotContainsString('app.css', $card);
         }
     }
+
+    public function testTheTabIconIsTheProjectFileOrElseEmpty(): void
+    {
+        // Shell's TAB_ICON (the kickoff's approved icon, else a raster logo) replaces the page's empty icon; without one
+        // the page keeps it, so the browser asks for no /favicon.ico. The page is the project's own index.html.
+        $bundle = dirname(__DIR__, 3) . '/assets/crm-next/';
+        $page = CrmNext::document((string) file_get_contents($bundle . 'index.html'), ['i18n' => ['locale' => 'fr'],
+            'assetBase' => 'https://site.test/', 'user' => ['name' => 'Ada', 'initials' => 'A'], 'environment' => '',
+            'route' => ['title' => 'Accueil']]);
+        $icon = CrmNext::brand()['icon'];
+        if ($icon === '') {
+            $this->assertStringContainsString('<link rel="icon" href="data:,">', $page);
+            return;
+        }
+        $this->assertNotFalse(@getimagesize($bundle . $icon), $icon . ' is not an image in the bundle');
+        $this->assertMatchesRegularExpression('~<link rel="icon" href="[^"]*assets/crm-next/' . preg_quote($icon, '~') . '\?v=~', $page);
+        $this->assertStringNotContainsString('data:,', $page);
+    }
 }

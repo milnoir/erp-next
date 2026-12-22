@@ -4,5 +4,6 @@
   "light": { "accent": "#205746", "accent-hover": "#153E32", "on-accent": "#FFFFFF" },
   "dark": { "accent": "#94D6B9", "accent-hover": "#ACE6CB", "on-accent": "#102E26" },
   "logo": "mark.svg",
-  "guidance": ["Test identity of scripts/test-starter.mjs: the core-only starter is kicked off with a logo."]
+  "icon": "icon.png",
+  "guidance": ["Test identity of scripts/test-starter.mjs: the core-only starter is kicked off with a logo and a tab icon."]
 }

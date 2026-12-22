@@ -1,3 +1,51 @@
+# 2026-12-22 — Sync from Triplan e1449a1: the browser tab's icon (#1571)
+
+- Moved the pin from `fec9f1e` to `e1449a1` (the merge of PR #1572). The six earlier commits
+  stay.
+- Generic change, PR #1572: `renderer.brand` gains `icon`, a bundle file (default empty).
+  - `CrmNext::iconLink()` writes it in place of the page's empty icon (`data:,`) and on the
+    sign-in card. Without one the icon stays empty.
+  - Test: `RendererTest`. Docs: `docs/crm-next-core.md`.
+- Everything else is Triplan-only: its icon value and `triplan-icon.png`, and HR rule changes
+  (#1568: payroll, payslips, leave, employees). All 888 mirror files match `e1449a18` byte for
+  byte. No kit copy changed. `kit/docs/TECHNICAL.md` was reconciled with no edit. The
+  starters still copy 341 and 169 files: Triplan's icon is not among them.
+- Kit: `includes/App/Shell.php` gives `TAB_ICON`, empty by default, as the brand's `icon`.
+  `scripts/brand.mjs` sets it at kickoff:
+  - to the approved `icon`, which must be a square PNG of at least 32 px;
+  - else to a PNG, JPEG or WebP `logo`, the file the kickoff already writes;
+  - an SVG logo is only inlined in `app.css` and never served as a file, so it gives no icon.
+    The kickoff decisions in `docs/VISUAL-IDENTITY.md` say so, and suggest a PNG icon.
+- Tests:
+  - the core-only test identity adds `tests/starter/icon.png`, the test mark drawn at 64 px;
+  - the kit's new `StarterTest` runs the project's own `index.html` through the core. It
+    checks the icon link and the file, or the empty icon. `core-only` covers the first,
+    `all-modules` the second;
+  - the interview tests cover an approved icon, a raster logo alone, an SVG logo alone and no
+    identity. They refuse a wide, a 16 px and a JPEG icon.
+- Docs:
+  - `docs/BRANDING.md` says what a good icon is: a square PNG readable at 16 px on light and
+    dark tabs, and its own file on a filled tile for a wide or thin mark;
+  - it also says what projects kicked off earlier add: the file and `'icon' => ...`;
+  - `ADOPTING.md`, `docs/BACKEND.md` and the kit's `VISUAL-IDENTITY.md` name the constant.
+- Checks:
+  - `check` passes, and `sync:check` passes offline at `e1449a18`;
+  - `test:demo` passes;
+  - `test:starter` passes:
+    - every module: 59 suites (600 tests, 2 skipped) and 87 PHPUnit tests;
+    - core only: 24 suites (275 tests, 2 skipped) and 59 PHPUnit tests.
+- Served over HTTP: last round's temporary PHP server rendered each starter's CRM page and
+  sign-in card with its test stubs. Its `.claude/launch.json` entry was removed afterwards.
+  It is PHP's own server, so the kit's `.htaccess` was not applied.
+  - `core-only`: both icon links answer 200 `image/png` with the test icon's bytes. The
+    browser decodes it at 64×64.
+  - `all-modules`: both keep `data:,`, and the card asks for no icon at all.
+- Demo opened: no failed resources and no server errors. Its tab icon is `data:,`: the demo
+  has no identity, and the preview never replaces that line (ROADMAP open point).
+- Open points in the ROADMAP: the SVG-logo case, for the owner to decide, and the preview's
+  icon, for Triplan.
+- Not pushed; the owner decides.
+
 # 2026-12-22 — Sync from Triplan fec9f1e: the brand mark on the sign-in card (#1565)
 
 - Moved the pin from `e0719a2` to `fec9f1e` (the merge of PR #1567). The four #1535 commits stay.

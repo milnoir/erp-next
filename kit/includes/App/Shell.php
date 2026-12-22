@@ -17,6 +17,11 @@ NAME;
      * The kickoff sets 'app.css' when it applies an approved logo; set it yourself once app.css draws one. */
     private const MARK_STYLESHEET = '';
 
+    /** The browser tab's icon, a bundle file: a square PNG readable at 16 px on light and dark tabs. Empty keeps an
+     * empty icon. The kickoff sets the approved icon, else the logo when it is a raster file; set it yourself when
+     * you add one (identity/ holds the approved files). */
+    private const TAB_ICON = '';
+
     /** Staging host: the brand shows « Staging » there. */
     private const STAGING_HOST = '{{STAGING_HOST}}';
 
@@ -51,7 +56,7 @@ NAME;
         ]);
     }
 
-    /** Shell texts and the mark's stylesheet (CrmNext::brand()); the core keeps its own home label, translated. */
+    /** Shell texts, the mark's stylesheet and the tab icon (CrmNext::brand()); the core translates its own home label. */
     private static function brand(): array
     {
         $staging = strtolower((string) parse_url((string) get_option('home', ''), PHP_URL_HOST)) === self::STAGING_HOST;
@@ -63,6 +68,7 @@ NAME;
             'teamInitial' => function_exists('mb_strtoupper') ? mb_strtoupper($initial) : strtoupper($initial),
             'environment' => $staging ? 'Staging' : '',
             'stylesheet' => self::MARK_STYLESHEET,
+            'icon' => self::TAB_ICON,
         ];
     }
 }

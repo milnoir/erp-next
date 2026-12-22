@@ -35,8 +35,8 @@ function theme(name, colors) {
 
 export function applyBrand(plan, manifest, slug) {
   const config = JSON.parse(readFileSync(manifest, 'utf8'));
-  const { status, light = {}, dark = {}, logo, logoDark, fontFamily, fontFile, guidance = [] } = config;
-  const keys = ['projectSlug', 'status', 'light', 'dark', 'logo', 'logoDark', 'fontFamily', 'fontFile', 'guidance'];
+  const { status, light = {}, dark = {}, logo, logoDark, icon, fontFamily, fontFile, guidance = [] } = config;
+  const keys = ['projectSlug', 'status', 'light', 'dark', 'logo', 'logoDark', 'icon', 'fontFamily', 'fontFile', 'guidance'];
   for (const key of Object.keys(config)) if (!keys.includes(key)) throw Error(`Unknown brand field ${key}`);
   if (config.projectSlug !== slug) throw Error('Brand and project slugs must match');
   if (!['provided', 'partial', 'none', 'pending'].includes(status))
@@ -45,7 +45,7 @@ export function applyBrand(plan, manifest, slug) {
     throw Error('Use plain, approved guidance lines');
   const lightRules = theme('light', light);
   const darkRules = theme('dark', dark);
-  const hasStyle = lightRules.length || darkRules.length || logo || logoDark || fontFamily || fontFile;
+  const hasStyle = lightRules.length || darkRules.length || logo || logoDark || icon || fontFamily || fontFile;
   if (['none', 'pending'].includes(status) && hasStyle) throw Error('Use partial for any approved visual assets');
   if (['provided', 'partial'].includes(status) && !hasStyle && !guidance.length) throw Error('Missing approved brand details');
   if (logoDark && !logo) throw Error('Specify a default logo before a dark variant');
@@ -65,8 +65,13 @@ export function applyBrand(plan, manifest, slug) {
       // Keep the SVG in an image context. Never serve the original XML as a document.
       return 'data:image/svg+xml;base64,' + buffer.toString('base64');
     }
-    const valid = kind === 'font' ? ext === '.woff2' && buffer.toString('ascii', 0, 4) === 'wOF2' :
-      (ext === '.png' && buffer.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') ||
+    const png = ext === '.png' && buffer.subarray(0, 8).toString('hex') === '89504e470d0a1a0a';
+    if (kind === 'icon') {
+      // The tab icon: a square PNG, sharp at 16 px on a high-density screen.
+      const side = png && buffer.length >= 24 ? buffer.readUInt32BE(16) : 0;
+      if (side < 32 || buffer.readUInt32BE(20) !== side) throw Error('Use a square PNG of at least 32 px for the tab icon');
+    }
+    const valid = kind === 'font' ? ext === '.woff2' && buffer.toString('ascii', 0, 4) === 'wOF2' : png ||
       (['.jpg', '.jpeg'].includes(ext) && buffer[0] === 255 && buffer[1] === 216) ||
       (ext === '.webp' && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP');
     if (!valid) throw Error('Use PNG, JPEG, WebP or static SVG logos and WOFF2 fonts');
@@ -83,26 +88,33 @@ export function applyBrand(plan, manifest, slug) {
   }
   if (lightRules.length) css.push(`html:root {\n${lightRules.join('\n')}\n}`);
   if (darkRules.length) css.push(`html[data-theme="dark"]:root {\n${darkRules.join('\n')}\n}`);
-  if (logo) css.push(`html:root .brand-symbol { background: center / contain no-repeat url("${asset(logo, 'logo')}"); border-radius: 0; }`);
+  const mark = logo ? asset(logo, 'logo') : '';
+  if (logo) css.push(`html:root .brand-symbol { background: center / contain no-repeat url("${mark}"); border-radius: 0; }`);
   if (logoDark) css.push(`html[data-theme="dark"]:root .brand-symbol { background-image: url("${asset(logoDark, 'logo')}"); }`);
+  // The tab icon: the approved icon, else the logo when it is a file (an SVG logo is only ever inlined, never served).
+  const tabIcon = icon ? asset(icon, 'icon') : mark.startsWith('identity/') ? mark : '';
   const append = (path, text) => {
     const file = plan.find(entry => entry.target === path);
     file.buffer = Buffer.concat([file.buffer, Buffer.from('\n' + text + '\n')]);
   };
   for (const [name, buffer] of outputs) plan.push({ target: 'assets/crm-next/' + name, buffer });
   if (css.length) append('assets/crm-next/app.css', '/* Approved client identity */\n' + css.join('\n'));
+  const shell = (name, value) => {
+    const file = plan.find(entry => entry.target === 'includes/App/Shell.php');
+    const unset = `private const ${name} = '';`;
+    if (!file || file.buffer.toString('utf8').split(unset).length !== 2) throw Error(`includes/App/Shell.php has no ${name} to set`);
+    file.buffer = Buffer.from(file.buffer.toString('utf8').replace(unset, `private const ${name} = '${value}';`), 'utf8');
+  };
   // With an approved logo, the sign-in card shows the mark app.css now draws; otherwise it keeps the name's letter.
-  if (logo) {
-    const shell = plan.find(entry => entry.target === 'includes/App/Shell.php');
-    const [unset, set] = ["private const MARK_STYLESHEET = '';", "private const MARK_STYLESHEET = 'app.css';"];
-    if (!shell || shell.buffer.toString('utf8').split(unset).length !== 2) throw Error('includes/App/Shell.php has no MARK_STYLESHEET to set');
-    shell.buffer = Buffer.from(shell.buffer.toString('utf8').replace(unset, set), 'utf8');
-  }
+  if (logo) shell('MARK_STYLESHEET', 'app.css');
+  if (tabIcon) shell('TAB_ICON', tabIcon);
   const rows = tokens.filter(key => light[key] || dark[key])
     .map(key => `| ${key} | ${light[key] ?? 'Default'} | ${dark[key] ?? 'Default or inherited'} |`);
   append('docs/VISUAL-IDENTITY.md', [
     '## Kickoff decisions', '', '- Guide status · ' + status,
     '- Navigation mark · ' + (logo ? (logoDark ? 'Light and dark variants' : 'One approved mark') : 'Neutral starter'),
+    '- Tab icon · ' + (icon ? 'Its own square PNG' : tabIcon ? 'The navigation mark (no separate icon)' :
+      logo ? 'None: an SVG mark is not served as a file; add a square PNG icon' : 'None (empty icon)'),
     '- Typography · ' + (fontFamily ? fontFamily + (fontFile ? ' (bundled)' : ' (system fallback)') : 'Starter defaults'),
     ...guidance.map(line => '- ' + line),
     ...(rows.length ? ['', '| Token | Light | Dark |', '|---|---|---|', ...rows] : [])

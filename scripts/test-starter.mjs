@@ -4,8 +4,8 @@
    suites, the core bundle check and Python tests (Triplan's build-crm-next.py and tests/python/), the PHP
    boundary check (check-crm-next-php.js), PHP syntax of every PHP file and the PHPUnit field suite (the project's
    tests and CRM Next's portable ones), with every generic module and with the core alone. The core-only project
-   also gets an approved identity with a logo (tests/starter/brand.json, scripts/brand.mjs), so the project's tests
-   see both a project with its own mark and one with the starter's.
+   also gets an approved identity with a logo and a tab icon (tests/starter/brand.json, scripts/brand.mjs), so the
+   project's tests see both a project with its own mark and icon and one with the starter's.
 
    npm run test:starter
 

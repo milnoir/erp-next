@@ -17,6 +17,7 @@ the owner as part of kickoff approval. This example illustrates the format.
   "dark": { "accent": "#94D6B9", "accent-hover": "#ACE6CB", "on-accent": "#102E26" },
   "logo": "mark.svg",
   "logoDark": "mark-dark.png",
+  "icon": "icon.png",
   "fontFamily": "Atelier Sans",
   "fontFile": "regular.woff2",
   "guidance": ["Use the compact mark in navigation.", "Leave a clear margin around the mark."]
@@ -45,12 +46,24 @@ the owner as part of kickoff approval. This example illustrates the format.
   `includes/App/Shell.php`: the sign-in card then shows the mark, in the project's colours.
   Without a logo the card shows the name's first letter, in the core's colours: the
   starter's plain square looks worse there.
-- Inspect the generated workspace and the sign-in card in both themes and supported
-  languages. Check the name, logo, font loading, buttons, focus, contrast and collapsed menu
-  at all project widths. A public site, emails and PDFs can use different templates. Plan
-  and verify each surface in scope separately. Record unresolved assets, font weights and
-  any core limits as issues and gate only the affected work.
-- Projects kicked off before ERP Next synced Triplan `fec9f1e` (Triplan #1565) keep the
-  letter on the sign-in card after an ERP Next update, because `includes/App/` is theirs.
-  To show their mark there, add `'stylesheet' => 'app.css'` to `Shell::brand()` once
-  `app.css` draws it.
+- `icon` is the browser tab's icon: a square PNG of at least 32 px (64 px is plenty) that
+  stays readable at 16 px on light and dark tabs. A compact, solid mark usually works as it
+  is. A wide or thin mark almost disappears at 16 px: give it its own icon file, the mark in
+  one solid colour on a filled tile. Triplan has one for that reason: its mountain alone was
+  too thin. The kickoff copies the file into the bundle and sets `TAB_ICON` in
+  `includes/App/Shell.php`, which the CRM pages and the sign-in card use.
+  - Without an `icon`, a PNG, JPEG or WebP `logo` becomes the tab icon.
+  - An SVG logo is only embedded in CSS, never served as a file, so with an SVG logo and no
+    `icon` the tab keeps an empty icon. The kickoff notes it in `docs/VISUAL-IDENTITY.md`.
+  - With neither, the icon stays empty and the browser asks for no `/favicon.ico`.
+- Inspect the generated workspace, the sign-in card and the tab icon in both themes and
+  supported languages. Check the name, logo, font loading, buttons, focus, contrast and
+  collapsed menu at all project widths. A public site, emails and PDFs can use different
+  templates. Plan and verify each surface in scope separately. Record unresolved assets,
+  font weights and any core limits as issues and gate only the affected work.
+- Projects kicked off earlier keep their own `includes/App/`, so an ERP Next update leaves
+  their brand as it was. To pick up these changes, edit `Shell::brand()`:
+  - before ERP Next synced Triplan `fec9f1e` (Triplan #1565), the sign-in card shows the
+    letter. Add `'stylesheet' => 'app.css'` once `app.css` draws the mark;
+  - before ERP Next synced Triplan `e1449a1` (Triplan #1571), the tab icon is empty. Put a
+    square PNG in `assets/crm-next/identity/` and add `'icon' => 'identity/<file>.png'`.
