@@ -40,8 +40,9 @@ to a local session or the owner.
 ### Deployment
 
 `scripts/deploy.sh` deploys only commits already on GitHub, never local files: the tip of
-`origin/develop` for staging and of `origin/main` for production. It uploads that commit's
-runtime paths (the list at the top of the script, the same for both environments; the
+`origin/develop` for staging and of `origin/main` for production. It pushes that commit with
+Git to the host's own repository (the one described under « Tests »), exports its runtime
+paths there (the list at the top of the script, the same for both environments; the
 plugin's root `.htaccess` included), builds Composer's production `vendor/` on the server,
 copies the changed files with `rsync --checksum` into
 `wp-content/plugins/{{PLUGIN_DIR}}`, writes `.deployed-revision` in the plugin folder,
@@ -54,6 +55,9 @@ deployment catches up a forgotten one.
 - Deploy right after every merge that should be live, docs-only merges included (they
   change no server file but keep `--status` current). Quote the printed revision and smoke
   result as deployment evidence.
+- Only what the host lacks is uploaded, so a usual deployment uploads in seconds. If the host's
+  repository is missing, empty or refuses the push, the script says so and sends all the
+  runtime files instead, so a deployment never depends on the test tooling.
 - Files deleted or renamed in Git since the deployed revision are deleted on the server;
   nothing else is (uploads, `config/secrets.php` and other untracked files stay). `scripts/`,
   `docs/` and tests are not deployed; run a WP-CLI script from a `/tmp` copy.

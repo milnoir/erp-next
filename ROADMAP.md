@@ -111,20 +111,26 @@ change.
   - **Test:** a new portable Jest test in `crm-next-generic-app.test.js` covers it. That suite
     runs in a project that copies the tasks, users, personal-pages, dashboards, calendar,
     contacts and menus modules.
-- Menu state per account (#1535): Triplan PR #1536, synced at `79b9fff`. The account now keeps
-  the sidebar minimized and its submenus open, from page to page and in a new tab. The state is
-  saved under the core's reserved section kind `navigation`, in the same user meta and AJAX action
-  as the folded record sections; there is no migration. Before, only the minimized state was kept,
-  for the browser session only.
+- Menu state per account (#1535): Triplan PRs #1536 and #1555, synced at `e0719a2`. The account
+  now keeps the sidebar minimized and its submenus open, from page to page and in a new tab. The
+  state is saved under the core's reserved section kind `navigation`, in the same user meta and
+  AJAX action as the folded record sections; there is no migration. Before, only the minimized
+  state was kept, for the browser session only.
   - **Submenu ids:** a submenu is remembered by its `id` (letters, digits, `_`, `-`, unique in
     the menu); one without an id opens but is not remembered. The starter's default menus have
-    ids from the menus module (`relations`, `organisation`, `settings`). The preview's neutral
-    menu has none, so the kit's demo application (`kit/scripts/crm_next_application.py`) adds
-    them.
+    ids from the menus module (`relations`, `organisation`, `settings`). Since #1555 the
+    preview's neutral menu, which the demo uses, has ids too: `dashboards`, `relations`,
+    `organisation`, `settings`.
   - **Shell:** `shell.html` loads `workspace-preferences.js` before `shell.js` and minimizes the
-    sidebar before the first paint. The starter has no shell of its own: `crm-next.mjs`
-    composes its `index.html` from `shell.html`.
+    sidebar before the first paint. The menu stays hidden only while `#app` has
+    `data-nav-pending`, which `workspace-host.js` removes once the menu is drawn (#1555), so a
+    page that fails to open leaves the menu usable. The starter has no shell of its own:
+    `crm-next.mjs` composes its `index.html` from `shell.html`.
   - **Adopters:** `ADOPTING.md` asks for submenu ids and reserves the kind `navigation`.
+  - **Uploads (same range):** `server-test.sh` and now `deploy.sh` send a commit as a Git push to
+    the host's repository (`server_push` in `scripts/lib/server-env.sh`); `deploy.sh` sends the
+    files themselves when that repository cannot take it. `server-env.sh` now gets the « deploy »
+    copy rules, which name that repository after the project.
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -404,10 +410,8 @@ Triplan-specific (never in ERP Next):
     The section still collapses, but the preview does not keep it. Preview only; the file did not
     change in this sync.
 - Found while syncing the menu state (#1535, 2026-12-22), to raise in Triplan:
-  - the preview's neutral menu (`default_navigation()` in `preview-crm-next.py`) builds its
-    submenus without an `id`, so a neutral application's open submenus are not remembered there.
-    Triplan gave ids only to its own menu (`scripts/crm_next_application.py`). The kit's demo
-    adds them for now; once the neutral menu has ids, that code can go;
+  - resolved by Triplan PR #1555, synced at `e0719a2`: the preview's neutral menu
+    (`default_navigation()`) now gives its submenus ids, and the kit's demo no longer adds them;
   - the core still names browser storage keys after Triplan: `triplan-next-layouts`
     (`layout.js`) and now `triplan-next-sections-<account>` (`workspace-preferences.js`). Each
     site has its own storage, so projects do not clash, but a project's browser storage shows

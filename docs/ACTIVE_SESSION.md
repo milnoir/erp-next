@@ -1,3 +1,56 @@
+# 2026-12-22 — Sync from Triplan e0719a2: the menu shows even if a page fails (#1535)
+
+- Moved the pin from `79b9fff` to `e0719a2` (the merge of PR #1555), at the owner session's
+  request. The two #1535 commits stay as they were.
+- Generic change, PR #1555. #1536 hid the menu until the whole page was ready, so a page that
+  failed while being built left the menu hidden. The menu now has its own marker:
+  - `shell.html` puts `data-nav-pending` on `#app`;
+  - `workspace-host.js` removes it once the menu is drawn.
+  - The preview's neutral menu now gives its submenus the ids `dashboards`, `relations`,
+    `organisation` and `settings`. Those are the ids of the kit's workaround, which is removed.
+  - Docs: « Navigation menu state » in `docs/crm-next-core.md`. Tests: in
+    `crm-next-generic-app.test.js` and `test_crm_next_preview_portable.py`.
+  - Also generic: Triplan's leave files added to `OWNED` in `build-crm-next.py`.
+- Everything else is Triplan-only: leave (#1377), payslips (#1376), ad costs, employees, Payzone,
+  transport feedback and docs.
+- All 887 mirror files match `e0719a2b` byte for byte.
+- Kit copies regenerated: `deploy.sh`, `server-test.sh` and `lib/server-env.sh`.
+  - `deploy.sh` now sends the commit with the same Git push as `server-test.sh` (`server_push`,
+    moved to `server-env.sh`). When the host's repository cannot take it, it sends the files
+    themselves.
+  - `server-env.sh` was a plain copy, so `server_push` came with Triplan's folder name
+    (`~/.triplan-server-tests/repo.git`). A client project would push where `server-test.sh`
+    never looks. `sync/triplan.json` now gives that file the « deploy » rules, which turn it into
+    `~/.{{PROJECT_SLUG}}-server-tests/repo.git`.
+- Derived kit files:
+  - `DEVELOPMENT-WORKFLOW.md`: « Deployment » now describes that upload and the fallback,
+    without Triplan's size and date;
+  - `TECHNICAL.md`, `ACTIVE_SESSION.md` and `WORKING-TOGETHER.md` were reconciled with no edit.
+  - All four were reconciled with `--offline --ref e0719a2…`.
+- ROADMAP: the #1535 entry now covers #1555 and the uploads. The neutral-menu finding is
+  resolved. The `triplan-next-` storage key finding stays for the owner to decide.
+- Checks:
+  - `check` passes, and `sync:check` passes offline at `e0719a2b`;
+  - `test:demo` passes;
+  - `test:starter` passes:
+    - every module: 341 files, 59 suites (600 tests, 2 skipped) and 83 PHPUnit tests;
+    - core only: 169 files, 24 suites (275 tests, 2 skipped) and 55 PHPUnit tests.
+  - The assembled starter's scripts name only `~/.atelier-erp-server-tests`.
+- Demo:
+  - the four submenus carry their ids without kit code. No `pending` attribute is left on `#app`
+    once the page is drawn;
+  - 1440 px, light:
+    - « Relations » stayed open after following « Contacts »;
+    - the minimized menu stayed minimized after opening « Agenda » from its panel;
+  - 1440 px, dark: the menu shows with « Relations » open;
+  - 768 px, dark:
+    - the drawer starts closed, with no overflow;
+    - « Relations » and « Organisation » stayed open after following « Agenda »;
+  - 1024 px, dark: minimized, then a new tab on « Contacts » opened minimized with both
+    submenus open;
+  - no console or server errors from these pages.
+- Not pushed; the owner decides.
+
 # 2026-12-22 — Sync from Triplan 79b9fff: menu state saved per account (#1535)
 
 - Synced Triplan `develop` pinned at `79b9fff` (the merge of PR #1536), not the moving tip. The
