@@ -1,3 +1,54 @@
+# 2026-12-22 — Sync from Triplan 261999e: the dark outline follows `--focus` (#1589)
+
+- Moved the pin from `b38ff66` to `261999e` (the merge of PR #1609), on top of `268752d`.
+- Generic change, PR #1609 (#1589): `styles.css` sets `--focus:var(--accent)` in the dark
+  theme, `html[data-theme="dark"] :focus-visible` uses `var(--focus)`, and the dark rule for
+  `.switch-field` is gone. `crm-next-core.test.js` checks both; `crm-next-core.md` says where
+  the token applies.
+- Also in the range, Triplan-only:
+  - PR #1598 (#1587, HR equipment) and PR #1606 (#1601, campaign products). Neither changes
+    a file of the core or a generic module. They change Triplan's own `app.js`, its
+    `CrmNextApp` layer, `phpunit.xml`, its fixtures and tests. The one file a manifest names,
+    `build-crm-next.py`, only adds the equipment files to its list of Triplan files. One
+    file a project gets is touched: `scripts/crm_next_dashboard_fixtures.py`, copied byte
+    for byte with the dashboards module, gains a `CAMPAIGNS` hook (#1601) that only a
+    « campaigns » block kind calls. The kit's `crm_next_application.py` replaces the blocks
+    and defines no such kind, so nothing changes for ERP Next;
+  - PRs #1607 and #1611: Triplan's docs.
+- All 898 mirror files match `261999e0` byte for byte. No kit copy changed.
+  `kit/docs/TECHNICAL.md` and `kit/docs/ACTIVE_SESSION.md` were reconciled with no edit.
+- Docs: the dark-mode sentences in `docs/BRANDING.md`, `kit/docs/VISUAL-IDENTITY.md` and the
+  ROADMAP (current state and the open point, now resolved for dark mode).
+  - Kept: a project that sets only a light `--focus` still gets it in dark mode. In the demo,
+    with the kit's dark line removed, the dark outline became the light `#2b2f34`, hard to see
+    on the dark surface. The kit's `html:root` in `app.css`, loaded after `styles.css`, outranks
+    the core's dark block.
+  - Corrected: a rule that outlines with `--accent-ink` or `--accent` and outranks the new
+    dark rule (more specific, or as specific and later) keeps its colour in dark mode too.
+    With those two tokens painted, the section expand and collapse buttons outlined with
+    `--accent-ink` in dark mode; the button, table control and search took `--focus`. No
+    `--accent` case was seen. Triplan's `crm-next-core.md` says « in the light theme ».
+- Checks at `261999e`, `check` with `sync:check` and `test:starter` with `test:demo` run in
+  parallel (they write different folders):
+  - `check` (32 tests) and `sync:check` offline pass; `test:demo` passes;
+  - `test:starter` passes with the same counts as at `b38ff66`. Every module: 59 suites (614
+    tests, 2 skipped), 9 Python files, 87 PHPUnit tests. Core only: 24 suites (287 tests, 2
+    skipped), 3 Python files, 59 PHPUnit tests. The #1609 checks extend an existing test of
+    `crm-next-core.test.js`, copied unchanged into both projects.
+- Looked at, in the demo (`npm start`), dark theme, 1440 px, keyboard focus in headless
+  Chrome: « Créer une tâche », the « Statut » filter, « Configurer le tableau », « Rechercher
+  dans le tableau », a row checkbox and the search box all outline with the kit's `#dfe2e5`.
+  The kit's dark `--accent-ink` is `#dfe2e5` too: the painted run is what shows they follow
+  `--focus`. No server error; the console showed only refused connections from before the
+  server answered, and the server's one 404 is the browser's `/favicon.ico` (no tab icon in
+  the plain starter).
+- The 375 px click of the previous entry: the script's selector `[data-task-open="9101"]`
+  matched the table's title button first. That button is in the hidden table (0 × 0 at the
+  page's corner), so the click landed on the page. The card's own button is the top element at
+  its centre, and a real click there opens the record, with or without touch emulation. Not a
+  defect.
+- Not pushed; the owner pushes after their check.
+
 # 2026-12-22 — Sync from Triplan b38ff66: section fullscreen, busy linked records (#1600, #1596)
 
 - Moved the pin from `64d5308` to `b38ff66` (the merge of PR #1599), on top of `c50a391`, in two
@@ -53,8 +104,8 @@
   - at 375 px, in the pane with clicks under phone emulation, from the task card. The section
     fills the scroller (616 of 696 px; the rest is the 80 px kept for the phone's menu bar);
     no overflow. In headless Chrome a real click at this width did not reach the card (the
-    script's selector probably matched another element first; not looked into), so the
-    screenshots opened the record with a scripted click;
+    script's selector matched the hidden table's button first; see the `261999e` entry), so
+    the screenshots opened the record with a scripted click;
   - both ways of restoring bring back all six sections, the record stays open and focus
     returns to « Agrandir le bloc Description ». No server errors; the headless runs logged
     no console error, and the pane only two refused connections from an earlier load.

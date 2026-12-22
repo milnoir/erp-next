@@ -9,8 +9,9 @@ The browser tab and the local preview show `TAB_ICON` from the same file, a squa
 `assets/crm-next/identity/` that stays readable at 16 px; empty keeps an empty icon.
 `--focus`, in each theme block of `app.css`, outlines the focused button or field: at least 3:1
 against that theme's surface and canvas (the approved focus colour, the accent when it reaches
-that, else the neutral default). In dark mode the core still outlines with the accent, and
-some controls use `--accent-ink`. Keep the neutral defaults wherever a choice is pending.
+that, else the neutral default). Some controls outline with the accent or `--accent-ink`
+instead, in the light theme and a few in dark mode too. Keep the neutral defaults wherever a
+choice is pending.
 Preserve the core's layout, component behaviour, semantic feedback and accessible contrast.
 
 For changes, verify both themes, logo variants, compact navigation, text legibility, controls,
