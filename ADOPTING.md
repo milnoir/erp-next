@@ -80,6 +80,9 @@ project is not a WordPress plugin and cannot become one, stop after step 1: the 
 - Remove an interim front end copied from ERP Next, once the user agrees.
 - Adapt `includes/App/` (see [docs/BACKEND.md](docs/BACKEND.md#what-a-project-adapts)): roles,
   menu sections, the access map of the project's AJAX actions, languages and currency.
+- Give every submenu an `id` that is unique in its menu (letters, digits, `_`, `-`), or the account
+  will not keep it open. Register no section kind named `navigation`: the core keeps the menu's
+  state under that name.
 
 - Set the project's brand in `assets/crm-next/app.css`; register the project's record kinds and
   pages in `assets/crm-next/app.js` (see [docs/BACKEND.md](docs/BACKEND.md#the-front-end)).

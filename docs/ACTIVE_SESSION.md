@@ -1,3 +1,65 @@
+# 2026-12-22 — Sync from Triplan 79b9fff: menu state saved per account (#1535)
+
+- Synced Triplan `develop` pinned at `79b9fff` (the merge of PR #1536), not the moving tip. The
+  generic change: the account keeps the sidebar minimized and its submenus open, from page to
+  page and in a new tab.
+  - `CrmNextWorkspacePreferences` reserves the section kind `navigation` (`minimized`,
+    `open.<submenu id>`), in the same user meta and AJAX action as the folded record sections.
+    It keeps only true states, the latest 200. There is no migration.
+  - `shell.js` and `workspace-host.js` read and save that state. `workspace-preferences.js`
+    hands unsaved choices to the next page through `sessionStorage`. `shell.html` loads
+    `workspace-preferences.js` before `shell.js` and minimizes the sidebar before the first
+    paint.
+  - Docs: « Navigation menu state » in `docs/crm-next-core.md`. Tests: the new
+    `WorkspacePreferencesTest`, and additions to three portable suites.
+  - Also generic: a `get_attached_file()` stub in `crm-next-bootstrap.php`, and Triplan's
+    payroll files added to `OWNED` in `build-crm-next.py`.
+- Everything else is Triplan-only: payroll (#1375), field app, email campaigns, transport
+  feedback and docs.
+- All 880 mirror files match `79b9fff4` byte for byte.
+- Kit copies regenerated: `scripts/server-test.sh` and `scripts/lib/server-env.sh`. The upload
+  is now a Git push to a bare repository on the server.
+- Derived kit files:
+  - `DEVELOPMENT-WORKFLOW.md` gains the generic part of Triplan's four new bullets on that
+    upload (exit codes 255 and 4, `NOT RUN`, the 40-minute wait), without Triplan's sizes and
+    dates;
+  - `TECHNICAL.md`, `ACTIVE_SESSION.md` and `WORKING-TOGETHER.md` were reconciled with no edit.
+- Pitfall: `--reconciled` without `--ref` (and `--repo`, `--offline`) records the source hashes
+  at the moving `develop` tip, here `b8b5029`. Rerun at the pinned ref, it recorded `79b9fff`.
+  Run it with the same options as the sync.
+- The owner session's three checks:
+  - submenu ids: the starter's default menus have them from the menus module (`relations`,
+    `organisation`, `settings`). The preview's neutral menu has none, so the kit's demo
+    application (`kit/scripts/crm_next_application.py`) adds them: `dashboards`, `relations`,
+    `organisation`, `settings`;
+  - entry pages: ERP Next has no shell of its own. `crm-next.mjs` composes `index.html` from
+    `shell.html`. In both test projects it loads `workspace-preferences.js` just before
+    `shell.js` and carries the inline script;
+  - adopters: `ADOPTING.md` asks for submenu ids and reserves the kind `navigation`.
+- ROADMAP: « Current state » has the change. « Risks and open points » has two findings for
+  Triplan: the preview's neutral menu has no submenu ids, and the core's storage keys still
+  start with `triplan-next-`.
+- Checks:
+  - `check` passes, and `sync:check` passes offline at `79b9fff4`;
+  - `test:starter` passes:
+    - every module: 341 files, 59 suites (599 tests, 2 skipped) and 83 PHPUnit tests;
+    - core only: 169 files, 24 suites (275 tests, 2 skipped) and 55 PHPUnit tests;
+  - `test:demo` passes.
+- Demo, at 1024 px:
+  - I opened « Relations », then followed « Contacts »: the submenu stayed open;
+  - I minimized the menu, then opened « Agenda » from its panel: the menu stayed minimized, with
+    « Relations » open;
+  - a new tab on `/CRM/home` opened minimized with « Relations » open, from the saved state;
+  - with `?locale=en` the four submenus keep the same ids;
+  - at 375 px the saved « minimized » is ignored and the drawer starts closed. In the drawer
+    the menu shows with « Relations » open; after « Organisation » was opened and « Contacts »
+    followed, both stayed open;
+  - no console or server errors.
+- Also checked: a scratch PHPUnit test (not committed) in the assembled starter read the default
+  menu's submenus: `relations`, `organisation` and `settings`, valid and unique. The kit
+  registers no section kind, so none is named `navigation`.
+- Not pushed; the owner decides.
+
 # 2026-12-21 — Sync from Triplan 5b0012c: a press keeps its button (#1516)
 
 - Synced Triplan `develop` at `5b0012c`. The generic change is Triplan PR #1518, in the core's
@@ -33,7 +95,7 @@
   error. The only console errors were the contacts 422 above and a 404 from a URL I requested by
   hand.
 - Also updated: the #1510 entry now says it was pushed.
-- Not pushed; the owner decides.
+- Pushed: `origin/main` had these commits when the #1535 sync started.
 
 # 2026-12-21 — Sync from Triplan 2820a5f: plain sign-out link (#1510)
 

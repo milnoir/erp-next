@@ -81,6 +81,24 @@ tested commit. When the commit is on GitHub, the result is posted as its commit 
   Running the script again for the same commit follows the queued or running test, or reuses
   a pass from the last 24 hours, instead of queuing again. Exit code 255 means the connection
   could not be restored: rerun to collect the result.
+- The commit travels as a Git push over the same SSH connection to a bare repository on the
+  server (`~/.{{PROJECT_SLUG}}-server-tests/repo.git`), and the server exports the run's folder
+  from it. Only the objects the server lacks are sent, so the size of the change sets the upload
+  time, not the size of the repository. No GitHub token is sent. Each upload has its own ref
+  (`refs/runs/<time>-<commit>-<process>`), so sessions can upload at the same time. The newest
+  200 refs are kept, and Git removes older unused objects by itself, which bounds the disk space.
+- The first run, or the first after the server's repository was deleted, creates it and sends
+  the whole history once. Other runs started meanwhile wait for that upload, up to 40 minutes,
+  instead of sending it too. A cut upload starts again from zero.
+- An interrupted upload never blocks a later run of the same commit: it holds none of the
+  commit's locks and exits with code 255; rerunning pushes again. If the server still answers,
+  the commit's status becomes `error` (« Not run »), unless another session has a run or a
+  pass of that commit. When the output goes through a pipe (`… | tail`), the exit code is the
+  pipe's: read the script's last line (`PASS`, `FAIL` or `NOT RUN`) or set `pipefail`.
+- A run that cannot get the commit's lock on the server (`runs/<commit>.lock`) within a minute
+  stops with exit code 4 and names the process holding it, instead of waiting silently. For a
+  commit of an old branch, run the script from an up-to-date checkout with that commit as its
+  argument.
 - `bash scripts/server-test.sh --queue` shows the queue on the server: the run being tested and
   its step, the runs waiting in order with their wait, runs of older copies of the script, and
   the results of the last 24 hours with the median wait. `--watch` refreshes it every 15 seconds

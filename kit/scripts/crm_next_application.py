@@ -6,6 +6,7 @@ stores (see the preview's docstring). Everything here is synthetic: no network, 
 KICKOFF: add the project's own pages, record kinds and fixtures here as the project grows.
 """
 from datetime import date, timedelta
+import re
 
 NAME = """{{PROJECT_NAME}}"""
 # Page titles, as includes/App/Shell.php gives them in WordPress (TITLES; other pages: their key in words).
@@ -16,10 +17,26 @@ TITLES = {'home': 'Accueil', 'profile': 'Mon profil', 'calendar': 'Mon calendrie
 CREATION_TYPES = {**({'contact': {'label': 'Contact', 'icon': 'fa-address-card'}} if 'contacts' in MODULE_FIXTURES else {}),
                   **({'task': {'label': 'Tâche', 'icon': 'fa-list-check'}} if TASK_FIXTURE else {})}
 
+# A submenu needs an id, unique in the menu, for the account to keep it open from page to page (#1535). The preview's
+# neutral menu gives none, so its groups get the starter's section keys (includes/App/Navigation.php; the menus module
+# names « configuration » « settings »).
+SUBMENU_IDS = {'Tableaux de bord': 'dashboards', 'Relations': 'relations', 'Organisation': 'organisation', 'Configuration': 'settings'}
+
+
+def navigation():
+    """The preview's neutral menu, with an id on each submenu."""
+    menu = default_navigation()
+    for item in menu['desktop']:
+        if item['type'] == 'submenu':
+            item['id'] = SUBMENU_IDS.get(item['title']) or re.sub(r'[^a-z0-9]+', '-', item['title'].lower()).strip('-')[:80]
+    return menu
+
+
 application(
     brand={**APPLICATION['brand'], 'title': NAME + ' · Aperçu local · Données fictives', 'name': NAME, 'team': NAME,
            'teamInitial': NAME[:1].upper()},
     title=lambda page, query: TITLES.get(page, page.replace('-', ' ').title()),
+    navigation=navigation,
     phone_countries=[{'code': '+33', 'country': 'France', 'label': 'France (+33)'}, {'code': '+212', 'country': 'Maroc', 'label': 'Maroc (+212)'}],
     config=lambda query: {'creationTypes': creation_types(preview_i18n(query)['locale'])},
 )

@@ -111,6 +111,20 @@ change.
   - **Test:** a new portable Jest test in `crm-next-generic-app.test.js` covers it. That suite
     runs in a project that copies the tasks, users, personal-pages, dashboards, calendar,
     contacts and menus modules.
+- Menu state per account (#1535): Triplan PR #1536, synced at `79b9fff`. The account now keeps
+  the sidebar minimized and its submenus open, from page to page and in a new tab. The state is
+  saved under the core's reserved section kind `navigation`, in the same user meta and AJAX action
+  as the folded record sections; there is no migration. Before, only the minimized state was kept,
+  for the browser session only.
+  - **Submenu ids:** a submenu is remembered by its `id` (letters, digits, `_`, `-`, unique in
+    the menu); one without an id opens but is not remembered. The starter's default menus have
+    ids from the menus module (`relations`, `organisation`, `settings`). The preview's neutral
+    menu has none, so the kit's demo application (`kit/scripts/crm_next_application.py`) adds
+    them.
+  - **Shell:** `shell.html` loads `workspace-preferences.js` before `shell.js` and minimizes the
+    sidebar before the first paint. The starter has no shell of its own: `crm-next.mjs`
+    composes its `index.html` from `shell.html`.
+  - **Adopters:** `ADOPTING.md` asks for submenu ids and reserves the kind `navigation`.
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -389,6 +403,15 @@ Triplan-specific (never in ERP Next):
     contact record in the demo therefore logs a 422 « section ou état de préférence invalide ».
     The section still collapses, but the preview does not keep it. Preview only; the file did not
     change in this sync.
+- Found while syncing the menu state (#1535, 2026-12-22), to raise in Triplan:
+  - the preview's neutral menu (`default_navigation()` in `preview-crm-next.py`) builds its
+    submenus without an `id`, so a neutral application's open submenus are not remembered there.
+    Triplan gave ids only to its own menu (`scripts/crm_next_application.py`). The kit's demo
+    adds them for now; once the neutral menu has ids, that code can go;
+  - the core still names browser storage keys after Triplan: `triplan-next-layouts`
+    (`layout.js`) and now `triplan-next-sections-<account>` (`workspace-preferences.js`). Each
+    site has its own storage, so projects do not clash, but a project's browser storage shows
+    Triplan's name. The vocabulary ratchet in `core-manifest.json` does not count them.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;
