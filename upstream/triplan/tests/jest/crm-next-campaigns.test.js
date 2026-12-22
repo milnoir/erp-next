@@ -361,6 +361,51 @@ test('an email draft shows its first email in a sandboxed frame and is tested on
 });
 
 const tested={at:'2026-12-21T09:05:00Z',by:'Admin Triplan',to:'admin@triplan.ma',sent:true,result:'',current:true};
+
+test('a test email the mailbox refuses seconds later says so by itself and locks the launch again (#975)',async()=>{
+  withEmail();
+  rows.unshift(emailCampaign(5));
+  const base=request.getMockImplementation();
+  let answer=tested,failing=false;
+  request.mockImplementation(async(operation,signal,fields)=>{
+    if(operation==='test')return {sent:true,notice:'Test envoyé à admin@triplan.ma.',text:'…',campaign:emailCampaign(5,{tested})};
+    if(operation==='get'){ if(failing)throw Error('réseau'); return {campaign:emailCampaign(5,{tested:answer})}; }
+    return base(operation,signal,fields);
+  });
+  const page=await mount();
+  jest.useFakeTimers();
+  const pass=ms=>jest.advanceTimersByTimeAsync(ms);
+  const send=async()=>{q('[data-campaign="test"]').click();await pass(0);};
+  await send();
+  expect(q('[data-campaign="launch"]').hasAttribute('aria-disabled')).toBe(false);
+  await pass(4900);expect(calls('get')).toHaveLength(0);
+  // Nothing yet at the first look; a look that fails does not stop the next one.
+  failing=true;await pass(200);
+  expect(calls('get')).toHaveLength(1);
+  expect(text(q('.campaign-step .campaign-meta'))).toContain('Testé : le');
+  failing=false;answer={...tested,sent:false,result:'refusé par la messagerie du destinataire.',current:false};
+  q('[data-test-email]').value='autre@triplan.ma';
+  q('input[name="name"]').value='Nom en cours';
+  q('[data-campaign="test"]').focus();
+  await pass(10000);
+  expect(calls('get')).toHaveLength(2);
+  expect(text(q('.campaign-step .campaign-meta'))).toMatch(/^Test échoué : le .+ vers admin@triplan\.ma · refusé par la messagerie du destinataire\.$/);
+  expect(text(q('.campaign-panel .campaign-error'))).toBe('Le test n’est pas arrivé : refusé par la messagerie du destinataire.');
+  expect(q('.campaign-panel .campaign-error').getAttribute('role')).toBe('alert');
+  expect(q('[data-campaign="launch"]').getAttribute('aria-disabled')).toBe('true');
+  // What was being typed stays, and so does the focus.
+  expect([q('[data-test-email]').value,q('input[name="name"]').value]).toEqual(['autre@triplan.ma','Nom en cours']);
+  expect(document.activeElement).toBe(q('[data-campaign="test"]'));
+  await pass(60000);
+  expect(calls('get')).toHaveLength(2);
+  // A test that arrives is looked at three times, no more; leaving the page stops it.
+  answer=tested;await send();await pass(150000);
+  expect(calls('get')).toHaveLength(5);
+  expect(q('.campaign-panel .campaign-error')).toBeNull();
+  await send();page.destroy();await pass(60000);
+  expect(calls('get')).toHaveLength(5);
+});
+
 const sesPreview=ready=>{
   const base=request.getMockImplementation();
   request.mockImplementation(async(operation,signal,fields)=>{

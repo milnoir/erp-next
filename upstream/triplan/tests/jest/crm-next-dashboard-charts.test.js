@@ -30,7 +30,7 @@ test('theme updates reuse the existing chart, preserve format and settle without
 test('bars read one by one show every label and value, a marker line and chosen colours; other charts keep their axes (#1588)',()=>{
   const bars=spec({type:'bar',format:'number',currency:null,labels:['Moins d’1 h','4–7 jours','Plus de 30 jours'],datasets:[{label:'Dans les 7 jours',data:[31,8,null],color:1},{label:'Plus tard',data:[null,null,21],color:2}],stacked:true,everyBar:true,legend:false,marker:{after:2,label:'7 jours'}});
   const {options,plugins,data}=C.config(bars),{x,y}=options.scales;
-  expect(data.datasets.map(set=>set.backgroundColor)).toEqual([C.palette[1],C.palette[2]]);expect([x.stacked,y.stacked,y.display,x.ticks.autoSkip,options.plugins.legend.display]).toEqual([true,true,false,false,false]);
+  expect(data.datasets.map(set=>set.backgroundColor)).toEqual([C.palette[1],C.palette[2]]);expect([x.stacked,y.stacked,y.display,y.grace,x.ticks.autoSkip,options.plugins.legend.display]).toEqual([true,true,false,'15%',false,false]);
   const label=(index,width)=>x.ticks.callback.call({chart:{width},getLabelForValue:value=>bars.labels[value]},index);expect(label(2,300)).toEqual(['Plus de 30','jours']);expect(label(2,100)).toEqual(['Plus','de 30','jours']);
   expect([{raw:31},{raw:null}].filter(options.plugins.tooltip.filter)).toEqual([{raw:31}]);
   const written=[],lines=[],ctx={save(){},restore(){},setLineDash(){},beginPath(){},stroke(){},moveTo:(...at)=>lines.push(at),lineTo:(...at)=>lines.push(at),fillText:(...text)=>written.push(text)};

@@ -33,7 +33,7 @@
     if(spec.everyBar&&spec.type==='bar'&&!horizontal){
       const {options}=result,{x,y}=options.scales;result.plugins=[barMarks];
       options.plugins.crmBars={color:text,marker:spec.marker,text:value=>format(value,spec)};options.plugins.tooltip.filter=item=>item.raw!=null;
-      options.layout.padding={top:spec.marker?24:18};options.interaction={mode:'index',intersect:false};y.display=false; // The values are on the bars.
+      options.layout.padding={top:spec.marker?24:18};options.interaction={mode:'index',intersect:false};y.display=false;y.grace='15%'; // The values are on the bars; the tallest one's stays clear of the marker's label.
       Object.assign(x.ticks,{autoSkip:false,callback(value){return wrap(this.getLabelForValue(value),Math.max(6,Math.floor(this.chart.width/spec.labels.length/7)));}});delete x.ticks.maxTicksLimit;
     }
     return result;

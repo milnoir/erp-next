@@ -209,6 +209,14 @@ test('a guarded action\'s related records are leased for it, read with the recor
   expect(result.claims).toEqual({ 11: { token: expect.any(String), revision: 2 }, 12: { token: expect.any(String), revision: 7 } });
   expect(api.presence).toHaveBeenCalledWith('release', expect.objectContaining({ object_id: 12 }), { keepalive: false });
   await expect(session.runAction(action, { ids: [-1] })).rejects.toThrow('Fiche liée invalide.');
+  // A related record held elsewhere: nothing is sent and the record stays editable (#1596).
+  const presence = api.presence.getMockImplementation();
+  api.presence.mockImplementation(async (operation, input) => operation === 'acquire' && input.object_id === 12
+    ? { record: { id: 12, revision: 7, owned: false, owner_id: 99, expires_in: 45 } } : presence(operation, input));
+  await expect(session.runAction(action, { ids: [12] })).rejects.toThrow('Une fiche liée est en cours de modification par un autre utilisateur.');
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(session.readOnly).toBe(false);
+  api.presence.mockImplementation(presence);
   hooks.provide('recordEditor:invoice', { messages: { relatedInvalid: 'Facture liée invalide.' } });
   api.invoice = api.order;
   const invoice = create('invoice', rows[12]);

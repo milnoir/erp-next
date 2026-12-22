@@ -52,6 +52,8 @@
   const holdsFocus = field => !!field && (document.activeElement === field || !!field.parentElement.querySelector('.choice-control')?.contains(document.activeElement));
   const PREVIEW_DELAY = 450;
   const POLL = 15000;
+  // After a test email: Amazon SES reports a refusal a few seconds later. Each wait follows the previous one.
+  const TEST_CHECKS = [5000, 10000, 25000];
   // Below this many people per subject, the A/B test's result hangs on a few opens.
   const SMALL_GROUP = 50;
 
@@ -82,7 +84,7 @@
     let current = null, draft = null, saved = '', busy = '', error = '', stepError = '';
     // The destination chosen for the preview and the test of an email that shows each person theirs.
     let shownDestination = '';
-    let preview = null, previewError = '', previewing = false, timer = 0, pending = null, poll = 0;
+    let preview = null, previewError = '', previewing = false, timer = 0, pending = null, poll = 0, testCheck = 0;
     // The catalogue's choices for a carousel's cards, read once when a carousel is chosen.
     let catalogue = null, catalogueLoading = false, catalogueError = '';
     // The travel codes a « Code promo » block may show, read once when one first needs them.
@@ -582,8 +584,8 @@
       const testable = stored && !(p.test_problems || p.problems || []).length;
       const testTo = item?.tested?.to ? '+'+item.tested.to : testNumbers[0] ? '+'+testNumbers[0] : '';
       const test = !rights.can_prepare ? '' : '<div class="campaign-step"><h4>'+icon(tested ? 'circle-check' : 'paper-plane')+'<span>Test</span></h4>'
-        +(item?.tested?.at ? '<p class="campaign-meta">'+(tested ? 'Testé' : 'Message changé depuis le test')+' : le '+esc(when(item.tested.at))+(item.tested.to ? ' vers +'+esc(item.tested.to) : '')
-          +(item.tested.sent ? '' : ' · échec : '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">Obligatoire avant le lancement.</p>')
+        +(item?.tested?.at ? '<p class="campaign-meta">'+(tested ? 'Testé' : item.tested.sent ? 'Message changé depuis le test' : 'Test échoué')+' : le '+esc(when(item.tested.at))+(item.tested.to ? ' vers +'+esc(item.tested.to) : '')
+          +(item.tested.sent ? '' : ' · '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">Obligatoire avant le lancement.</p>')
         +'<div class="campaign-inline"><label class="field"><span class="sr-only">Numéro du test</span><input data-test-number type="tel" inputmode="tel" autocomplete="off" value="'+esc(testTo)+'" placeholder="+212…"></label>'
         +'<button type="button" class="button" data-campaign="test"'+(busy || !testable ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
         +(testable && !ready && stored ? '<p class="campaign-hint">Un test vers un numéro de test reste possible ; le lancement attend la correction ci-dessus.</p>' : '')
@@ -639,8 +641,8 @@
       const problems = p.problems?.length ? '<ul class="campaign-problems">'+p.problems.map(text => '<li>'+icon('triangle-exclamation')+'<span>'+esc(text)+'</span></li>').join('')+'</ul>' : '';
       const places = destinationsHtml(p);
       const test = !rights.can_prepare ? '' : '<div class="campaign-step"><h4>'+icon(tested ? 'circle-check' : 'paper-plane')+'<span>Test</span></h4>'
-        +(item?.tested?.at ? '<p class="campaign-meta">'+(tested ? 'Testé' : 'Email changé depuis le test')+' : le '+esc(when(item.tested.at))+(item.tested.to ? ' vers '+esc(item.tested.to) : '')
-          +(item.tested.sent ? '' : ' · échec : '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">Obligatoire avant le lancement.</p>')
+        +(item?.tested?.at ? '<p class="campaign-meta">'+(tested ? 'Testé' : item.tested.sent ? 'Email changé depuis le test' : 'Test échoué')+' : le '+esc(when(item.tested.at))+(item.tested.to ? ' vers '+esc(item.tested.to) : '')
+          +(item.tested.sent ? '' : ' · '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">Obligatoire avant le lancement.</p>')
         +'<div class="campaign-inline"><label class="field"><span class="sr-only">Adresse du test</span><input data-test-email type="email" inputmode="email" autocomplete="email" value="'
           +esc(item?.tested?.to || testEmail)+'" placeholder="nom@triplan.ma"></label>'
         +'<button type="button" class="button" data-campaign="test"'+(busy || !testable ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
@@ -899,6 +901,7 @@
         apply(data);
         if (name === 'test' && data.sent !== true) stepError = data.notice || 'Test non envoyé.';
         else notice(data.notice || (name === 'test' ? 'Test envoyé.' : 'Fait.'));
+        if (name === 'test' && data.sent === true && isEmail()) checkTest(current.id, current.tested?.at);
         busy = '';
         if (name === 'launch') { open(current); editor.querySelector('.campaign-follow-head h3')?.setAttribute('tabindex', '-1'); editor.querySelector('.campaign-follow-head h3')?.focus(); return; }
       } catch (failure) {
@@ -907,6 +910,32 @@
       }
       busy = ''; renderList(); renderActions(); renderPanel();
       panel.querySelector('[data-campaign="'+name+'"]')?.focus();
+    }
+
+    // The test left, but the recipient's mailbox may refuse it: the panel says so and the launch waits for another test.
+    function checkTest(id, at, turn = 0) {
+      clearTimeout(testCheck);
+      if (turn >= TEST_CHECKS.length) return;
+      testCheck = setTimeout(async () => {
+        const same = () => current?.id === id && current.tested?.at === at;
+        if (!same()) return;
+        let tested = null;
+        try { tested = (await request('get', signal, {id:String(id)})).campaign?.tested; }
+        catch (failure) { if (failure.name === 'AbortError') return; }
+        if (!same()) return;
+        if (busy || !tested || tested.at !== at || tested.sent) { checkTest(id, at, turn + 1); return; }
+        // Only the test's result: a change being typed in the form or the address stays.
+        const typed = panel.querySelector('[data-test-email]')?.value, focused = panel.contains(document.activeElement) ? document.activeElement : null;
+        const held = focused?.matches('[data-test-email]') ? '[data-test-email]' : focused?.dataset.campaign ? '[data-campaign="'+focused.dataset.campaign+'"]' : '';
+        current.tested = tested;
+        const row = campaigns.find(item => item.id === id);
+        if (row) row.tested = tested;
+        stepError = 'Le test n’est pas arrivé : '+tested.result;
+        renderPanel();
+        const next = panel.querySelector('[data-test-email]');
+        if (next && typed !== undefined) next.value = typed;
+        if (held) panel.querySelector(held)?.focus({preventScroll:true});
+      }, TEST_CHECKS[turn]);
     }
 
     // Commands of a launched campaign.
@@ -1026,7 +1055,7 @@
       open(campaigns.find(item => item.id === wanted) || campaigns[0] || null);
     })();
     ready.catch(() => {});
-    return {ready, destroy() { clearTimeout(timer); clearTimeout(poll); dialog?.remove(); picking?.remove?.(); events.abort(); window.PrototypeControls?.release?.(host); }};
+    return {ready, destroy() { clearTimeout(timer); clearTimeout(poll); clearTimeout(testCheck); dialog?.remove(); picking?.remove?.(); events.abort(); window.PrototypeControls?.release?.(host); }};
   }
   window.TriplanNextCampaigns = {mount};
 })();

@@ -15,6 +15,8 @@
   [DASHBOARD-METRICS](DASHBOARD-METRICS.md#first-contact-to-booking--1588); [release note](releases/2026-12-22-first-contact-delay.md).
 - CRM Next: block `mkt_first_contact` with its own renderer, and generic chart options in the shared
   `dashboard-charts.js` ([CRM-NEXT-DASHBOARDS](CRM-NEXT-DASHBOARDS.md)). ERP Next can take them with its next core sync.
+- On staging since 2026-12-22 (PR #1597, `f1647e4c1`), with a follow-up for the count of the tallest bar on phones. The
+  production PR #1594 passed its server tests and waits for the user.
 - Open: the user chooses the production date (the issue advises mid-January 2027) and allows, or not, the read-only
   comparison with a separate count in production.
 
@@ -25,6 +27,14 @@
   Also fixes #1586: a lead stayed « Payé » after its last payment was deleted.
   Live in production (`3d5660678`) and on staging (`c80d0f7b2`) since 2026-12-22.
   See the [release note](releases/2026-12-22-lead-payment-transfer.md).
+
+# CRM Next core: a busy linked record no longer locks the record being edited (v2) — #1596 — 2026-12-22
+
+- Branch `fix/1596-linked-record-lock-20261222` from `develop`; PR to `develop` only. Found while checking #1574.
+- `record-editor.js` `runAction`: when a linked record (`ids`) cannot be leased, nothing is sent and the record stays
+  editable (status 422, the #645 rule). A linked record open read-only in the same page is asked for again instead of
+  being reported as a draft. A lost connection still locks. Lead wording in `record-types.js`.
+- Core file: to copy to ERP Next.
 
 # Emails: alert on a blocked mail account, seven days of retries (production hotfix) — 2026-12-22
 
@@ -89,6 +99,12 @@
   [release note](releases/2026-12-22-transport-feedback-everyone.md).
 - PRs #1541 and #1552 deployed to production (4543f9ea); #1540 and #1553 checked on staging (c5f74b81). Shared contract:
   milnoir/triplan-shared-context#40, waiting for a person to merge it.
+
+# Email campaigns: a test the mailbox refuses (v2) — #975 — 2026-12-22
+
+- Marketing epic #957. Branch `fix/975-refused-test-email-20261222`. Found by the first real campaign on staging: a test email
+  refused by the recipient's mailbox stayed « Testé » and opened the launch. It now reads « Test échoué » with the reason and
+  the launch waits for another test. See [MARKETING.md](MARKETING.md#email-campaigns-975).
 
 # Email campaigns, part 5 (v2) — #975 — 2026-12-22
 

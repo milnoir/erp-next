@@ -312,6 +312,33 @@ test('foreign linked edition prevents a multi-edition write and cleans up its te
   expect(api.presence.mock.calls.some(([op,value])=>op==='release'&&value.object_id===91)).toBe(true);
   expect(api.presence.mock.calls.some(([op])=>op==='takeover')).toBe(false);
 });
+// Nothing was sent, so the record stays editable and the action can be tried again (#1596).
+test('a linked record held elsewhere refuses the action without locking the record',async()=>{
+  const session=create('edition',editionApi());await session.load();blocked.add(91);const action=jest.fn(async()=>({}));
+  await expect(session.runAction(action,{ids:[91]})).rejects.toThrow('autre utilisateur');expect(action).not.toHaveBeenCalled();
+  expect(session.state).toBe('owned');expect(session.readOnly).toBe(false);expect(session.error).toBe('');
+  blocked.delete(91);await session.runAction(action,{ids:[91]});expect(action).toHaveBeenCalledTimes(1);
+});
+test('a linked record open read-only in this page is asked for again, never reported as a draft',async()=>{
+  const row=editionApi(),first=create('edition',row),second=create('edition',{...row,id:91,revisions:{91:4}});blocked.add(91);
+  await first.load();await second.load();expect(second.state).toBe('blocked');const action=jest.fn(async()=>({}));
+  await expect(first.runAction(action,{ids:[91]})).rejects.toThrow('autre utilisateur');
+  expect(action).not.toHaveBeenCalled();expect(first.readOnly).toBe(false);
+  blocked.delete(91);await first.runAction(action,{ids:[91]});expect(action).toHaveBeenCalledTimes(1);
+});
+test('a draft on the linked record in this page refuses the action without locking either record',async()=>{
+  const first=create(),second=create('lead',{...lead,id:43,contactId:0});versions[43]=1;api.lead.mockImplementation(async id=>({...lead,id,contactId:id===43?0:lead.contactId,revisions:{[id]:versions[id]}}));
+  await first.load();await second.load();second.set('note','Brouillon');const action=jest.fn();
+  blocked.add(44);await expect(first.runAction(action,{ids:[44]})).rejects.toThrow('ouvert ailleurs');
+  await expect(first.runAction(action,{ids:[43]})).rejects.toThrow('aussi ouvert dans cette page');
+  expect(action).not.toHaveBeenCalled();expect(first.readOnly).toBe(false);expect(second.draft.note).toBe('Brouillon');expect(second.readOnly).toBe(false);
+});
+test('a lost connection while asking for the linked record still locks the record',async()=>{
+  const session=create('edition',editionApi());await session.load();const action=jest.fn(),presence=api.presence.getMockImplementation();
+  api.presence.mockImplementation(async(operation,input)=>{if(operation==='acquire'&&input.object_id===91)throw Error('Failed to fetch');return presence(operation,input);});
+  await expect(session.runAction(action,{ids:[91]})).rejects.toThrow('Failed to fetch');expect(action).not.toHaveBeenCalled();
+  expect(session.state).toBe('offline');expect(session.readOnly).toBe(true);
+});
 // A heartbeat poll read before this page's own save can be answered after it.
 function latePoll(){
   let finish;

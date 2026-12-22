@@ -32,7 +32,9 @@
       record.blacklisted=contact.blacklisted;record.blacklistReason=contact.blacklistReason;
       if(!action&&record.editData){record.editData.blacklist=contact.blacklisted;record.editData.blacklist_reason=contact.blacklistReason;}
     },
-    messages:{linkBusy:'Le contact lié est en cours de modification.',linkChanged:'Le contact lié a changé. Réconciliez la fiche avant de modifier.'},
+    messages:{linkBusy:'Le contact lié est en cours de modification.',linkChanged:'Le contact lié a changé. Réconciliez la fiche avant de modifier.',
+      relatedDraft:'L’autre lead est aussi ouvert dans cette page. Enregistrez, annulez ou actualisez ses modifications, puis réessayez.',
+      relatedBusy:'L’autre lead est ouvert ailleurs. Fermez-le, ou demandez à la personne qui le modifie, puis réessayez.'},
     // Group trips load trips/departures; activities load activities and the chosen one's options (#626).
     options(record,api){
       const read=record.pipeline==='group'?api.reservationOptions:record.pipeline==='activity'?api.activityOptions:null;

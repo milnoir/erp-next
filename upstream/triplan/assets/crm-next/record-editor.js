@@ -259,16 +259,17 @@
           const claims=await writableClaims();
           // An action can also write other records of the same kind (its `ids`). Reuse the shared
           // lease token without revoking leases held by another open workspace.
-          const messages=type.messages;
+          // A refusal here sends nothing: like a refused write (422), it keeps the record editable (#1596).
+          const messages=type.messages,refused=message=>Object.assign(Error(message),{status:422});
           for(const id of extraIds){
-            if(!Number.isSafeInteger(id)||id<=0)throw Error(messages.relatedInvalid||t('Fiche liée invalide.'));
+            if(!Number.isSafeInteger(id)||id<=0)throw refused(messages.relatedInvalid||t('Fiche liée invalide.'));
             const existing=leases.get(id);
-            if([...(existing?.refs||[])].some(other=>other!==session&&(other.dirty()||other.busy||other.readOnly)))throw Error(messages.relatedDraft||t('Réconciliez les modifications de la fiche liée avant de poursuivre.'));
+            if([...(existing?.refs||[])].some(other=>other!==session&&(other.dirty()||other.busy||other.readOnly&&other.state!=='blocked')))throw refused(messages.relatedDraft||t('Réconciliez les modifications de la fiche liée avant de poursuivre.'));
             remember(id,session);temporary.push(id);
             if(!owned(id)){const acquired=await leaseRequest(api,'acquire',id);accept(acquired.record);}
-            if(!owned(id))throw Error(messages.relatedBusy||t('Une fiche liée est en cours de modification par un autre utilisateur.'));
+            if(!owned(id))throw refused(messages.relatedBusy||t('Une fiche liée est en cours de modification par un autre utilisateur.'));
             const fresh=await api[kind](id),revision=Number(fresh.revisions?.[id]);
-            if(!Number.isInteger(revision)||fresh.revisions?.[id]==null)throw Error(messages.relatedVersion||t('Version de la fiche liée indisponible.'));
+            if(!Number.isInteger(revision)||fresh.revisions?.[id]==null)throw refused(messages.relatedVersion||t('Version de la fiche liée indisponible.'));
             claims[id]={token,revision};
           }
           const result=await action(claims);written=true;

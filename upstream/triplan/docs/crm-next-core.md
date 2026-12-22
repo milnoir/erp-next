@@ -221,7 +221,10 @@ right after `create-wizards.js`.
   | `writes` | `{name: {readOnly, dirty}}`: other writes the record allows, run by `session.write(name, value)` through `api[name](record, value, {claims})`, never over unsaved changes, with the type's wording. |
   | `messages` | The type's wording for `linkBusy`, `linkChanged`, `relatedInvalid`, `relatedDraft`, `relatedBusy`, `relatedVersion`; the core's neutral text otherwise. |
 
-  A guarded action's other records (`runAction(action, {ids})`) are read with the record's own kind. Triplan types
+  A guarded action's other records (`runAction(action, {ids})`) are read with the record's own kind. When one of them
+  cannot be leased (held elsewhere, or with a draft or a pending refresh in this page), the action is not sent and the
+  record stays editable: that refusal carries status 422, like a write the server refused. A lost connection still locks
+  the record. Triplan types
   leads (contact link, departure and activity choices, blacklist, group and activity rules, the seat hold
   `setSeatBlock`), contacts (blacklist and phone rules), editions (wording of their related editions) and its
   consulted kinds (destinations, activities, providers, evaluations: read only when `canManage` is false). The
