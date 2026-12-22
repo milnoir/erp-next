@@ -32,6 +32,35 @@
 .ad-costs-destinations ul { display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none; }
 @media (prefers-reduced-motion:reduce) { .ad-costs-dest-toggle i { transition:none; } }
 .dashboard-campaigns { align-content:start; }
+/* Products of a campaign (#1601): the cell, the « À associer » filter and the dialog. */
+/* Ten columns: long names and headings wrap before the table scrolls. */
+.ad-costs-campaign-tools ~ .ad-costs-scroll thead th { white-space:normal; vertical-align:bottom; }
+.ad-costs-scroll .ad-costs-campaign > td:first-child { min-width:120px; white-space:normal; overflow-wrap:anywhere; }
+.ad-costs-product { display:flex; align-items:center; gap:6px; min-width:110px; max-width:240px; white-space:normal; }
+.ad-costs-product .is-none { color:var(--muted); }
+.ad-costs-product .is-warning { flex:none; color:var(--warning); background:var(--warning-surface); }
+.ad-costs-product .button.is-warning { border-color:var(--warning-border); }
+.ad-costs-product .button { min-height:30px; padding:4px 10px; font-weight:600; }
+.ad-costs-product .icon-button { flex:none; width:28px; height:28px; color:var(--muted); font-size:11px; }
+.ad-costs-campaign-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; }
+.ad-costs-campaign-tools .button { margin-left:auto; }
+.ad-costs-campaign-tools .button[aria-pressed="true"] { border-color:var(--accent-ink); background:var(--accent-soft); color:var(--accent-ink); }
+.ad-costs-count { font-variant-numeric:tabular-nums; }
+.ad-costs-table.is-todo .is-settled,.ad-costs-table:not(.is-todo) .ad-costs-todo-empty { display:none; }
+.campaign-products-name { display:grid; gap:4px; margin:0 0 16px; font-size:var(--type-ui); overflow-wrap:anywhere; }
+.campaign-products-name span { color:var(--muted); }
+.campaign-products-dialog .field { margin:0; }
+.campaign-products-dialog .form-error { margin:16px 0 0; }
+.campaign-products-dialog .dialog-actions { flex-wrap:wrap; }
+.campaign-products-dialog [data-remove] { margin-right:auto; }
+.campaign-products-boxes { display:grid; gap:4px; }
+.campaign-products-boxes label { display:flex; align-items:center; gap:8px; min-height:32px; font-size:var(--type-ui); }
+@media (max-width:767px) {
+  .ad-costs-product .button,.ad-costs-campaign-tools .button,.campaign-products-dialog .button,.campaign-products-boxes label { min-height:44px; }
+  .ad-costs-product .icon-button { width:44px; height:44px; }
+  .ad-costs-scroll .ad-costs-dest-toggle { min-height:44px; }
+  .campaign-products-dialog [data-remove] { flex:1 0 100%; order:1; }
+}
 /* « Délai entre le premier contact et la réservation » (first-contact-block.js, #1588): the shares are the chart's legend. */
 .first-contact-shares { display:flex; flex-wrap:wrap; gap:4px 20px; margin:0 0 8px; padding:0; list-style:none; color:var(--muted); font-size:var(--type-ui); }
 .first-contact-shares strong { margin:0 2px; color:var(--text); font-size:18px; font-variant-numeric:tabular-nums; }

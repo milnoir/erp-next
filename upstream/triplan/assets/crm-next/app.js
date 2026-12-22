@@ -1161,7 +1161,7 @@
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureEmployees();await window.PrototypeEmployeesPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'employee');chrome();}catch(error){W.clearLoading();$('#employees-page').innerHTML=empty({title:'Employés indisponibles',detail:error.message,action:'retry-employees-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-employees-page"]')){employeesTask=null;void ready();}});void ready();
-    window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values()){void entry.controllers.employee?.heartbeat?.().catch(()=>{});void entry.controllers.leave?.heartbeat?.();}if(document.hidden||interacting())return;return window.PrototypeEmployeesPage?.reload({quiet:true});});
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values()){void entry.controllers.employee?.heartbeat?.().catch(()=>{});void entry.controllers.leave?.heartbeat?.();void entry.controllers['equipment-card']?.heartbeat?.();}if(document.hidden||interacting())return;return window.PrototypeEmployeesPage?.reload({quiet:true});});
   }});
   W.extend({selected(selected,opened){window.PrototypeEmployeesPage?.selected(selected,opened);}});
   // « RH › Caisses » (#1373): the accompagnateurs' cash through triplan_next_cash, which checks the cash right on every
@@ -1211,6 +1211,42 @@
       leaveView=(name==='leave'?window.TriplanNextLeavePage:window.TriplanNextMyLeave).mount(host,{year:config.route.query?.annee,leaveId:config.route.query?.leave_id,notice:notify,employeeUrl:config.baseUrl+'employees?user_id='});await leaveView.ready;}catch(error){host.innerHTML=empty({title:'Congés indisponibles',detail:error.message,action:'retry-leave',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-leave"]'))void ready();});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting())return;return leaveView?.reload();});
+  }});
+  // « Matériel » (#1587) on an employee file: what the person holds, read only, kept apart from the file's data and version.
+  if(employeeKind){const ensure=employeeKind.ensure,render=employeeKind.render,mount=employeeKind.mount;Object.assign(employeeKind,{
+    async ensure(...args){await ensure(...args);assetStyle('equipment.css');await editionScript('equipment.js');},
+    render:record=>render(record)+window.TriplanNextEquipment.card.render(),
+    mount(record,api){mount.call(this,record,api);api.attach('equipment-card','[data-equipment-card]',placeholder=>window.TriplanNextEquipment.card.mount(placeholder,{id:record.id,url:config.allowedPages.includes('equipment')?config.baseUrl+'equipment?equipment_id=':''}),controller=>controller?.sync?.(record));}});}
+  // « RH › Matériel » (#1587): everything Triplan owns and who has it, for organisers and administrators, through
+  // triplan_next_equipment, which checks every call; ?equipment_id= opens an object. Its version guards each change.
+  let equipmentTask;
+  function ensureEquipment(){
+    return equipmentTask ||= (async()=>{W.region('equipment','equipment-page');assetStyle('equipment.css');for(const name of ['equipment.js','equipment-record.js','equipment-page.js'])await editionScript(name);window.PrototypeEquipmentPage.mount({open:id=>openRecord(id,'equipment'),notice:notify,modal,confirm:spec=>window.CrmConfirm.open(spec)});})().catch(error=>{equipmentTask=null;throw error;});
+  }
+  const equipmentRecord=record=>({...record,name:record.label,detailsLoaded:true});
+  crmHost.kind('equipment',{icon:'toolbox',label:'objet',shape:'contactWorkspace',keep:true,headerMenu:true,ensure:ensureEquipment,
+    load:async(id,options)=>equipmentRecord(await window.TriplanNextEquipment.client()('read',{equipment_id:Number(id)},options)),render:record=>window.PrototypeEquipment.render(record),
+    actions:record=>window.PrototypeEquipment.actions(record),run:({key,action})=>recordModules.get(key)?.controllers.equipment?.act(action),
+    mount(record,api){const key=api.key;api.attach('equipment','.eq-workspace',placeholder=>window.PrototypeEquipment.mount(placeholder,record,{notify,modal,confirm:spec=>window.CrmConfirm.open(spec),
+      context:()=>({...window.PrototypeEquipmentPage?.context(),me:Number(config.user?.id)||0}),onSaved:fresh=>{records.set(key,equipmentRecord(fresh));chrome();window.PrototypeEquipmentPage?.update(fresh);}}),
+      controller=>controller?.sync?.(record));}});
+  crmHost.page('equipment',{match:()=>page==='equipment',list:'objets',opens:route=>route.equipment_id?'equipment':null,mount:()=>{
+    const initial=Number(config.route.query?.equipment_id)||0;W.region('equipment','equipment-page');
+    window.PrototypeLayout.prepare('equipment',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#equipment-page';$('.skip-link').textContent='Aller au matériel';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureEquipment();await window.PrototypeEquipmentPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'equipment');chrome();}catch(error){W.clearLoading();$('#equipment-page').innerHTML=empty({title:'Matériel indisponible',detail:error.message,action:'retry-equipment-page',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-equipment-page"]')){equipmentTask=null;void ready();}});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values())void entry.controllers.equipment?.heartbeat?.().catch(()=>{});if(document.hidden||interacting())return;return window.PrototypeEquipmentPage?.reload({quiet:true});});
+  }});
+  W.extend({selected(selected,opened){window.PrototypeEquipmentPage?.selected(selected,opened);}});
+  // « Mon matériel » (#1587): what the signed-in person must confirm and what they hold, full width; ?equipment_id= points at one.
+  let myEquipment;
+  crmHost.page('my-equipment',{match:()=>page==='my-equipment',mount:()=>{
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Mon matériel');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à mon matériel';
+    const ready=async()=>{try{for(const style of ['analytics-loaders.css','trip-pay.css','equipment.css'])assetStyle(style);await editionScript('equipment.js');await editionScript('my-equipment-page.js');myEquipment?.destroy();
+      myEquipment=window.TriplanNextMyEquipment.mount(host,{equipmentId:config.route.query?.equipment_id,notice:notify,modal,confirm:spec=>window.CrmConfirm.open(spec)});await myEquipment.ready;}catch(error){host.innerHTML=empty({title:'Matériel indisponible',detail:error.message,action:'retry-my-equipment',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-my-equipment"]'))void ready();});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting())return;return myEquipment?.reload();});
   }});
   // « RH › Paie des voyages » (#1371): each trip's accompagnateur pay by departure month and the pay settings, full width,
   // through triplan_next_trip_pay, which checks the HR right (page rh.trip-pay and action hr.trip-pay) on every request.

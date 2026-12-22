@@ -137,6 +137,8 @@ OWNED.update({'trip-pay-page.js', 'trip-pay.css'})
 OWNED.update({'pay-statements-page.js', 'pay-statements.css', 'my-pay-page.js'})
 # Leave (#1377): « Mes congés », « RH › Congés » and the « Congés » card of an employee file, loaded there only.
 OWNED.update({'leave.js', 'leave.css', 'my-leave-page.js', 'leave-page.js', 'leave-card.js'})
+# Equipment (#1587): « RH › Matériel », « Mon matériel » and the « Matériel » card of an employee file, loaded there only.
+OWNED.update({'equipment.js', 'equipment-record.js', 'equipment-page.js', 'my-equipment-page.js', 'equipment.css'})
 # « RH › Paie des salariés » (#1375): the salaried payroll and its settings, loaded on their own page only.
 OWNED.update({'payroll-page.js', 'payroll-settings.js', 'payroll.css'})
 # Accompagnateur experience (#1431): the « Expérience » card of a member's record and « Mon expérience », loaded there only.

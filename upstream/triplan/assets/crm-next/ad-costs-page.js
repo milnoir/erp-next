@@ -36,7 +36,7 @@
       view:typeof prefs.returns?.view === 'string' ? prefs.returns.view : 'ads'};
     const store = () => { try { localStorage.setItem(STORE, JSON.stringify({cpl:cplRange, returns:returnsState})); } catch { /* private mode */ } };
     const loads = {};
-    let rate = {settings:null, error:'', failed:false, saving:false}, spendRows = [], platforms = {}, editing = null, syncing = false, returnsData = null, destroyed = false;
+    let rate = {settings:null, error:'', failed:false, saving:false}, spendRows = [], platforms = {}, editing = null, syncing = false, returnsData = null, campaigns = [], todo = false, destroyed = false;
     const pickers = [];
 
     const block = (key, title, tools = '') => '<section class="dashboard-block ad-costs-block" data-ad-costs-block="'+key+'" aria-labelledby="ad-costs-'+key+'-title" aria-busy="true">'
@@ -144,7 +144,8 @@
       if (error) { root.innerHTML = failure('cpl', 'Données indisponibles. Réessayez avec le sélecteur de période.'); return; }
       const currency = result.currency || 'MAD', overall = result.overall || {}, mixed = Object.keys(overall.spend_by_currency || {}).length > 1;
       const platformsRows = (result.platforms || []).map(row => '<tr><td>'+esc(row.label)+'</td><td>'+esc(F.spend(row))+'</td><td>'+esc(row.leads)+'</td><td>'+esc(F.unit(row.cpl, row.currency || currency))+'</td></tr>').join('');
-      const campaignRows = (result.campaigns || []).map((row, index) => R.row(row, currency, 'ad-costs-destinations-'+index)).join('');
+      campaigns = result.campaigns || [];
+      const campaignRows = R.body(campaigns, currency, 'ad-costs-destinations-', {can:canEdit});
       root.innerHTML = '<div class="dashboard-metrics ad-costs-metrics">'
         +metric('Dépense totale', F.spend({currency, ...overall}))+metric('Coût par visiteur', F.unit(overall.cpv, currency))+metric('Coût par lead', F.unit(overall.cpl, currency))
         +metric('Leads', String(overall.leads ?? 0))+metric('Clients', String(overall.clients || 0), 'Leads reçus et payés')+metric('Coût par client', F.unit(overall.cost_per_client, currency))+'</div>'
@@ -153,8 +154,9 @@
         +'<p class="ad-costs-note">Événements Meta Purchase : <strong>'+esc(overall.purchases ?? 0)+'</strong> · Coût par événement : <strong>'+esc(F.unit(overall.cpp, currency))+'</strong></p>'
         +'<div class="ad-costs-tables is-stacked">'
         +table('ad-costs-platforms', 'Par plateforme', ['Plateforme', 'Dépense', 'Leads', 'CPL'], platformsRows || emptyRow(4, 'Aucune dépense sur la période'))
-        +table('ad-costs-campaigns', 'Par campagne', R.HEAD, campaignRows || emptyRow(R.HEAD.length, 'Aucune campagne'), '', R.footer({rows:result.campaigns}), R.updated(result))
+        +table('ad-costs-campaigns', 'Par campagne', R.HEAD, campaignRows || emptyRow(R.HEAD.length, 'Aucune campagne'), '', R.footer({rows:campaigns}), R.tools(result, campaigns))
         +'</div>';
+      R.filter(root, todo);
     }
     const loadCpl = () => load('cpl', signal => data.cpl(cplRange.start, cplRange.end, signal), renderCpl);
 
@@ -351,6 +353,11 @@
       else if (target.dataset.spendDelete) void remove(Number(target.dataset.spendDelete));
       else if (target.hasAttribute('data-spend-cancel')) resetForm();
       else if (target.hasAttribute('data-cpl-destinations')) R.flip(target, part('cpl'));
+      else if (target.hasAttribute('data-campaigns-todo')) { todo = !todo; R.filter(part('cpl'), todo); }
+      else if (target.dataset.campaignProducts !== undefined) {
+        const row = campaigns.find(item => R.campaignKey(item) === target.dataset.campaignProducts);
+        if (row) R.associate(row, {notice, saved:async () => { await loadCpl(); if (!destroyed) R.refocus(part('cpl'), R.campaignKey(row)); }});
+      }
     }
     function submit(event) {
       if (event.target.matches('[data-rate-form]')) { event.preventDefault(); void saveRate(event.target); }

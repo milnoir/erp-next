@@ -90,11 +90,15 @@ final class Access
         Hooks::provide('access.record_targets', [self::class, 'recordTargets']);
     }
 
-    /** A role's access is what its menu links to; « Agenda » is for the office roles, whatever a shared menu shows (#1377, D-36). */
+    /**
+     * A role's access is what its menu links to; « Agenda » is for the office roles, whatever a shared menu shows (#1377, D-36),
+     * and « RH › Matériel » for the organisers beside the administrators (#1587, D-64).
+     */
     public static function menuRole(string $role): ?array
     {
         $access = \CrmNext\Modules\Menus\CrmMenus::roleAccess($role);
         if ($access && !in_array($role, \TriplanCRM\Hr\Leaves::officeRoles(), true)) $access['permissions'] = array_values(array_diff($access['permissions'], ['organisation.agenda']));
+        if ($access && $role !== 'organisateur') $access['permissions'] = array_values(array_diff($access['permissions'], [\TriplanCRM\Hr\Equipment::PAGE]));
         return $access;
     }
 
@@ -202,6 +206,8 @@ final class Access
         // Leave (#1377): each operation checks the person or the administrator itself (Leaves); the certificate is administrators only.
         if ($action === 'triplan_next_leave') return [];
         if ($action === 'triplan_leave_certificate') return ['rh.leave'];
+        // Equipment (#1587): Equipment checks the organiser, the administrator or the person in each operation and for the photo.
+        if (in_array($action, ['triplan_next_equipment', 'triplan_equipment_photo'], true)) return [];
         // MarketingGate checks the exact right of each operation (settings, send or emergency stop).
         if ($action === 'triplan_marketing_settings') return ['marketing.marketing-settings', 'marketing.campaigns'];
         // Audiences (#963): reading needs the Audiences or Campagnes page; Audiences checks the « Préparer » right to change one.

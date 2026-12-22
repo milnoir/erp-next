@@ -161,14 +161,14 @@ describe('campaign arrival and requested destinations (#1238)',()=>{
   test('each campaign shows how its leads arrived and opens the destinations they asked for',async()=>{
     data.cpl.mockImplementation(async()=>({...cpl(),campaigns:[
       {campaign:'IMSFRANE | LEADGEN - 2027',platform_label:'Meta Ads',spend:1090,currency:'MAD',spend_by_currency:{MAD:1090},leads:4,cpl:272.5,on_ad:1,later:3,
-        destination_id:11,destination:'Cathédrale d’Imsfrane',same_destination:2,destinations:[
+        products:[{type:'destination',id:11,title:'Cathédrale d’Imsfrane & Bin El Ouidane',label:'Cathédrale d’Imsfrane'}],needs_product:false,destination_id:11,destination_ids:[11],destination:'Cathédrale d’Imsfrane',same_destination:2,destinations:[
           {id:11,title:'Cathédrale d’Imsfrane & Bin El Ouidane',label:'Cathédrale d’Imsfrane',leads:2},{id:12,title:'Imilchil',label:'Imilchil',leads:1},{id:0,title:'Sans destination',label:'Sans destination',leads:1}]},
       {campaign:'RAMADAN <b>',platform_label:'Meta Ads',spend:100,currency:'MAD',spend_by_currency:{MAD:100},leads:2,cpl:50,on_ad:2,later:0,
-        destination_id:0,destination:'',same_destination:null,destinations:[{id:12,title:'Imilchil',label:'Imilchil',leads:2}]},
+        products:[],needs_product:true,destination_id:0,destination_ids:[],destination:'',same_destination:null,destinations:[{id:12,title:'Imilchil',label:'Imilchil',leads:2}]},
       {campaign:'TIDGHINE | LEADGEN',platform_label:'Meta Ads',spend:0,currency:'MAD',spend_by_currency:{MAD:0},leads:0,cpl:null,on_ad:0,later:0,destination_id:15,destination:'Tidghine',same_destination:0,destinations:[]}]}));
     await mount();
     const table=block('cpl').querySelector('#ad-costs-campaigns').parentElement;
-    expect([...table.querySelectorAll('thead th')].map(text)).toEqual(['Campagne','Plateforme','Dépense','Leads (voyageurs)','Réservations','Réservations Meta (clic 7 j)','Arrivée','Même destination','CPL']);
+    expect([...table.querySelectorAll('thead th')].map(text)).toEqual(['Campagne','Produit','Plateforme','Dépense','Leads (voyageurs)','Réservations','Réservations Meta (clic 7 j)','Arrivée','Même destination','CPL']);
     const rows=[...table.querySelectorAll('tbody > tr')];
     expect(rows).toHaveLength(5);
     expect(rows[0].querySelector('.ad-costs-split > span').style.width).toBe('25%');
@@ -182,12 +182,12 @@ describe('campaign arrival and requested destinations (#1238)',()=>{
     expect(rows[1].querySelector('li:not(.neutral)').title).toBe('Cathédrale d’Imsfrane & Bin El Ouidane');
     toggle.click();expect(rows[1].hidden).toBe(true);
     expect(text(rows[2].children[0])).toBe('RAMADAN <b>');
-    expect(text(rows[2].querySelector('[data-cpl-destinations]'))).toContain('Non reconnue');
+    expect(text(rows[2].querySelector('[data-cpl-destinations]'))).toBe('Voir les destinations demandées');
     rows[2].querySelector('[data-cpl-destinations]').click();
-    expect(text(rows[3].querySelector('.ad-costs-destinations-label'))).toBe('Destinations demandées · destination de la campagne non reconnue dans son nom');
+    expect(text(rows[3].querySelector('.ad-costs-destinations-label'))).toBe('Destinations demandées');
     expect([...rows[3].querySelectorAll('li')].map(text)).toEqual(['Imilchil 2']);
-    expect([4,5,6,7,8].map(i=>text(rows[4].children[i]))).toEqual(['0','—','—','—','—']);
-    expect(rows[1].cells[0].colSpan).toBe(9);
+    expect([5,6,7,8,9].map(i=>text(rows[4].children[i]))).toEqual(['0','—','—','—','—']);
+    expect(rows[1].cells[0].colSpan).toBe(10);
     expect(text(block('cpl').querySelector('.ad-costs-legend'))).toContain('Revenus plus tard');
   });
 
@@ -196,6 +196,16 @@ describe('campaign arrival and requested destinations (#1238)',()=>{
     await mount();
     const updated=block('cpl').querySelector('.ad-costs-remark');
     expect(text(updated)).toBe('Meta : mis à jour à 15:02 · dépense du jour partielle');
-    expect([updated.previousElementSibling.id,updated.nextElementSibling.className]).toEqual(['ad-costs-campaigns','ad-costs-scroll']);
+    expect([updated.parentElement.previousElementSibling.id,updated.parentElement.nextElementSibling.className]).toEqual(['ad-costs-campaigns','ad-costs-scroll']);
   });
+});
+
+test('« À associer » stays pressed when the figures are read again; only administrators get « Associer » (#1601)',async()=>{
+  const campaigns=[{campaign:'GRAND NORD 1 - 2026',campaign_id:'121',platform:'meta',platform_label:'Meta Ads',spend:200,currency:'MAD',leads:0,products:[],needs_product:true,same_destination:null,destinations:[]}];
+  data.cpl.mockImplementation(async()=>({...cpl(),campaigns}));await mount();
+  const filter=()=>block('cpl').querySelector('[data-campaigns-todo]');
+  expect(block('cpl').querySelector('[data-campaign-products="meta|121"]').textContent).toContain('Associer');
+  filter().click();expect(filter().closest('.ad-costs-table').classList.contains('is-todo')).toBe(true);
+  await page.reload();await flush();expect(filter().getAttribute('aria-pressed')).toBe('true');expect(filter().closest('.ad-costs-table').classList.contains('is-todo')).toBe(true);
+  page.destroy();await mount({canEdit:false});expect(block('cpl').querySelector('[data-campaign-products]')).toBeNull();expect(block('cpl').querySelector('.ad-costs-product .badge').textContent).toBe('À associer');
 });

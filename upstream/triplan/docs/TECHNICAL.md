@@ -591,6 +591,13 @@ sign-off on that version of the settings (`sign_off`, `withdraw_sign_off`); befo
 « Ma paie » lists the person's paid months (`Payroll::mine()`).
 `Services/Pdf/PdfDocument` is the dompdf shell (fonts, options, logo) shared with `TicketPdf`
 ([HR.md](HR.md#payslips-1376)).
+« RH › Matériel » (#1587, CRM Next only, `equipment-page.js`, `equipment-record.js`) and « Mon matériel »
+(`/CRM/my-equipment`, `my-equipment-page.js`) follow Triplan's objects and who holds each one through
+`triplan_next_equipment` (`CrmNextEquipment`); `equipment.js` holds the calls, the forms and the « Matériel » card of an
+employee file. `Hr/Equipment` keeps the table `triplan_equipment` and every rule, `Hr/EquipmentPhotos` the private photos
+(`triplan_equipment_photo`), `Hr/EquipmentNotices` the bell and the late reminder, `Hr/EquipmentRecovery` the departure task
+(created, like the contract one, by `Hr/HrTask`). Page right `rh.equipment`, for administrators and organisers only; tests
+`EquipmentTest`, `AssignmentsTest` and `tests/jest/crm-next-equipment.test.js` ([HR.md](HR.md#equipment-1587)).
 Accompagnateur experience (#1431): `Hr/Experience` counts each person's past, non-cancelled group trips per
 destination (repérage apart) from one pivot query over the editions; the team picker context
 (`EditionTableEditor`, field `team`) adds the counts for the trip's destination and orders the options, the
@@ -674,6 +681,22 @@ its name for the cost per lead's « Par campagne » table (`AdSpendStore::getCpl
 costs page and in the Marketing Dashboard's « Campagnes » block (partial
 `admin/views/partials/dashboard-cpl-campaigns.php`); tests `CampaignDestinationsTest`,
 `MarketingCplLeadCountTest`, Jest `marketing-costs`, `marketing-dashboard-campaigns`.
+`CampaignProducts` (2026-12-22, #1601, v2) keeps the products an administrator chose for a
+campaign, read before that name:
+- **Storage:** option `triplan_campaign_products` (not autoloaded), one entry per campaign: key
+  `platform|id:<Meta campaign id>`, else `platform|name:<normalized name>`, so a choice survives a
+  sync and a rename. `choice` is `none` or a comma-separated list of `destination:<id>`,
+  `activite:<id>`, `product:<id>`, `youvip`, `team_building`; YouVIP and Business have no catalogue
+  records, so each is one choice. A deleted product is ignored; with none left the name is read again.
+- **AJAX** `triplan_campaign_products` (POST, `triplan_nonce`, administrators): `operation=options`
+  returns the lists and the current `choice`; `operation=save` takes `choice` (empty removes it) and
+  `expected`, the choice the dialog was opened on (409 when it changed meanwhile). Writes hold a
+  database lock (503 when busy).
+- **Read by** `AdSpendStore::getCpl`: each campaign row carries `products`, `product_source`
+  (`manual`, `name` or empty), `needs_product`, `destination_ids`; `destination` and
+  `same_destination` follow the choice. Spend, leads, bookings and CPL do not use it.
+- **Tests:** `CampaignProductsTest`, Jest `crm-next-dashboard-campaigns`, `crm-next-ad-costs`,
+  Python `test_crm_next_ad_cost_fixtures`.
 
 ### Messaging configuration (2026-10-12)
 

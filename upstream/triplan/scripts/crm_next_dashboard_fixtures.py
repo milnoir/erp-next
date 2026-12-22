@@ -18,6 +18,7 @@ CONFIG = {'pages': [{'key': key, 'page': page, 'label': label} for key, page, la
     'context': ['destinations', 'years']}
 TREND = ['range', 'destinations', 'granularity', 'type']
 POPULATION = ['range', 'audience']
+CAMPAIGNS = None  # callable(start, end): the rows of an application's « campaigns » block, set by that application (#1601).
 UPCOMING = ['range', 'destinations']  # #1100: optional departure period, destinations
 DEFINITIONS = {
     'overview': [
@@ -200,6 +201,8 @@ def block(page, identifier, filters, stores):
             result['groups'] = [{'key': 'acquisition', 'title': 'Acquisition', 'metrics': [_metric('visitors', 'Visiteurs', 2400), _metric('received', 'Leads reçus', received), _metric('conversion', 'Taux de conversion', received / 24, 'percent')]},
                                 {'key': 'sales', 'title': 'Ventes', 'metrics': sales},
                                 {'key': 'budget', 'title': 'Budget', 'metrics': [_metric('spend', 'Dépense totale', 1800, 'money', 'MAD'), _metric('cpv', 'Coût par visiteur', .75, 'money', 'MAD'), _metric('cpl', 'Coût par lead reçu', round(1800 / received, 2) if received else None, 'money', 'MAD'), _metric('cost_per_client', 'Coût par client', round(1800 / paid, 2) if paid else None, 'money', 'MAD')]}]
+    elif definition['kind'] == 'campaigns':
+        result.update(CAMPAIGNS(filters['start'], filters['end']))
     elif definition['kind'] == 'upcoming':
         # Same rule as LeadAnalyticsStore::getUpcomingEditionFillRates (#1100): short list, then « Voir plus ».
         today = _today(stores); window_end = (today + timedelta(days=10)).isoformat()

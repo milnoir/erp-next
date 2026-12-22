@@ -50,6 +50,8 @@ final class Menus
         $rows[] = ['title'=>'Agenda', 'url'=>'/CRM/agenda'];
         // « Mes congés » (#1377): the office staff, by its page rule.
         $rows[] = ['title'=>'Mes congés', 'url'=>'/CRM/' . Hr::MY_LEAVE];
+        // « Mon matériel » (#1587): the whole staff, by its page rule.
+        $rows[] = ['title'=>'Mon matériel', 'url'=>'/CRM/' . Hr::MY_EQUIPMENT];
         return $rows;
     }
 

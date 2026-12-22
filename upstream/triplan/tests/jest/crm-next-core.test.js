@@ -174,7 +174,11 @@ test('focus outlines in core and module sheets take the --focus colour or anothe
   const fixed = css => css.replace(/var\([^()]*\)/g, 'token').match(/outline(?:-color)?\s*:[^;}]*(?:#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\()/gi) || [];
   expect(sheets.flatMap(name => fixed(fs.readFileSync(path.join(root, name), 'utf8')).map(rule => `${name}: ${rule}`))).toEqual([]);
   expect(fixed('a { outline: 3px solid #147782 } b { outline:2px solid var(--focus, #147782) } i { outline-color:rgb(0 0 0) }')).toHaveLength(2);
-  expect(fs.readFileSync(path.join(root, 'styles.css'), 'utf8')).toMatch(/:root \{[^}]*--focus: #[0-9a-f]{6};/);
+  const styles = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+  expect(styles).toMatch(/:root \{[^}]*--focus: #[0-9a-f]{6};/);
+  // The dark theme sets the token too, and its rules use it: a project's dark --focus must take effect.
+  expect(styles).toMatch(/html\[data-theme="dark"\] \{[^}]*--focus:var\(--accent\);/);
+  expect(styles.match(/html\[data-theme="dark"\][^{}]*:focus[^{}]*\{[^}]*outline[^}]*\}/g)).toEqual(['html[data-theme="dark"] :focus-visible { outline-color:var(--focus); }']);
 });
 
 test('no module but the compatibility module lists it in its uses (#1298)', () => {

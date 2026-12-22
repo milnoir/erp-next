@@ -1,3 +1,11 @@
+# Marketing: associate a campaign with its products (v2) — #1601 — 2026-12-22
+
+- Issue #1601 (`v2 — 2027`), asked by the user. Branch `feature/1601-campaign-products-20261222` from `develop`. The
+  « Campagnes » table flags a campaign whose name gives no product; an administrator chooses its products or
+  « Aucun produit ». Figures other than « Même destination » do not change. Stays on staging until the v2 launch (#622).
+  See the [release note](releases/2026-12-22-campaign-products.md).
+- #1602 (pause, resume and budget from the CRM) is planned only.
+
 # CRM Next: a section's fullscreen emptied the record (v2) — #1600 — 2026-12-22
 
 - Reported by the user on a prestataire record. Branch `fix/1600-section-fullscreen-20261222` from `develop`; PR to `develop`
@@ -15,10 +23,10 @@
   [DASHBOARD-METRICS](DASHBOARD-METRICS.md#first-contact-to-booking--1588); [release note](releases/2026-12-22-first-contact-delay.md).
 - CRM Next: block `mkt_first_contact` with its own renderer, and generic chart options in the shared
   `dashboard-charts.js` ([CRM-NEXT-DASHBOARDS](CRM-NEXT-DASHBOARDS.md)). ERP Next can take them with its next core sync.
-- On staging since 2026-12-22 (PR #1597, `f1647e4c1`), with a follow-up for the count of the tallest bar on phones. The
-  production PR #1594 passed its server tests and waits for the user.
-- Open: the user chooses the production date (the issue advises mid-January 2027) and allows, or not, the read-only
-  comparison with a separate count in production.
+- Live in production (PR #1594, `e40bfde21`) and on staging (PR #1597 and PR #1604, `e465f8a04`) since 2026-12-22. The user chose
+  that date over mid-January, so « 30 derniers jours » is fully covered only from mid-January 2027.
+- Production figures compared with a separate read-only count on 2026-12-22: identical on every bar.
+- Open: a look at the block in the production CRM with a real account.
 
 # Leads: transfer a payment to another lead (production hotfix) — #1574 — 2026-12-22
 

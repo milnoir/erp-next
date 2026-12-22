@@ -5,25 +5,8 @@
 (() => {
   'use strict';
 
-  async function call(action, fields = {}, signal) {
-    const config = window.TriplanNextConfig || {}, url = new URL(config.ajaxUrl || '', location.href);
-    if (!config.ajaxUrl || !config.nonce || url.origin !== location.origin) throw Error('Session indisponible. Reconnectez-vous.');
-    let response, result;
-    try {
-      response = await fetch(url.href, {method:'POST', credentials:'same-origin', cache:'no-store', signal, body:new URLSearchParams({...fields, action, nonce:config.nonce})});
-      result = await response.json().catch(() => null);
-    } catch (error) {
-      if (error.name === 'AbortError') throw error;
-      throw Error('Connexion impossible. Réessayez.');
-    }
-    if (!response.ok || result?.success !== true) {
-      const error = Error(result?.data?.message || (response.status === 403 && !result ? 'Session expirée. Rechargez la page.' : 'Données indisponibles. Réessayez.'));
-      error.status = response.status; error.data = result?.data || null;
-      throw error;
-    }
-    return result.data ?? {};
-  }
-
+  // One action's call and the amounts as the campaign rows show them (ad-costs-campaigns.js, loaded with the shell).
+  const {call, format:{money, unit, spend}} = window.TriplanNextCampaignRows;
   const api = {
     cpl:(start, end, signal) => call('dashboard_cpl', {start, end}, signal),
     returns:(start, end, destination, signal) => call('dashboard_marketing_returns', {start, end, destination:String(destination || 0)}, signal),
@@ -38,8 +21,6 @@
 
   // Formats of the classic page, value for value.
   const fr = (value, options) => Number(value).toLocaleString('fr-FR', options);
-  // Amounts as the campaign rows show them (ad-costs-campaigns.js, loaded with the shell).
-  const {money, unit, spend} = window.TriplanNextCampaignRows.format;
   const exchange = rate => fr(rate, {maximumFractionDigits:4}) + ' MAD';
   const frDate = iso => { const p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso || ''); };
   // Campaign returns: whole amounts, shares, ROAS and the median delay.

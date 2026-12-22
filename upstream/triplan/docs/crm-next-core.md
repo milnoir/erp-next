@@ -310,9 +310,10 @@ Text on the accent colour uses the `--on-accent` token: `.primary` and the dark 
 falls back to its current dark colour (`#0b303b`, `#09343a` in `confirmation.css`); a project with a dark
 accent sets `--on-accent` instead of overriding those rules.
 
-The outline of the focused button or field is the `--focus` token (#1589, `#147782` in `styles.css`), in core and
-module sheets and in the vendor copies. A project sets its own: at least 3:1 against `--surface` and `--canvas`, in
-both themes. `crm-next-core.test.js` refuses a fixed outline colour in those sheets.
+The outline of the focused button or field is the `--focus` token (#1589) in the shared rules of `styles.css` and in
+the vendor copies: `#147782` in the light theme, `--accent` in the dark one. Some controls outline with `--accent` or
+`--accent-ink` instead in the light theme. A project sets `--focus` in both theme blocks, at least 3:1 against
+`--surface` and `--canvas`. `crm-next-core.test.js` refuses a fixed outline colour in core and module sheets.
 
 ## Brand and environment
 

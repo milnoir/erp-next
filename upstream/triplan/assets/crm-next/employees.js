@@ -95,6 +95,8 @@
         +(rows.length||state?'<p class="employee-hint">Chaque paie prend le salaire en vigueur ce mois-là.</p>':'');
       window.PrototypeControls?.enhance(body);
     }
+    // What a leaving person still has (#1587): said before the exit is saved, never a reason to refuse it.
+    const toRecover=exit=>exit.equipment?.length?'<p class="employee-warn">'+icon('toolbox')+'<span><strong>Matériel à récupérer :</strong> '+esc(exit.equipment.join(', '))+'</span></p>':'';
     // The exit: none, pending (the account closes on its date), due (date reached, account still open) or effective.
     function drawExit(){
       const surface=block('exit'),state=drafts.get('exit'),body=surface.querySelector('[data-employee-body]'),exit=record.exit||{state:'none'},pen=surface.querySelector('[data-employee-edit]');
@@ -104,9 +106,10 @@
         body.innerHTML='<form id="employee-'+esc(record.id)+'-exit" class="employee-edit-form" data-employee-form="exit"><label class="employee-field"><span>Date de départ</span><input type="date" name="date" value="'+esc(state.values.date)+'" autocomplete="off" required'+(record.contract?.start_date?' min="'+esc(record.contract.start_date)+'"':'')+'></label>'
           +'<label class="employee-field"><span>Motif</span><select name="reason" aria-label="Motif" autocomplete="off" required><option value="">Choisir…</option>'+Object.entries(record.exit_reasons||{}).map(([key,text])=>'<option value="'+esc(key)+'"'+(key===state.values.reason?' selected':'')+'>'+esc(text)+'</option>').join('')+'</select></label>'
           +'<p class="employee-hint">Le compte passe en Former à cette date : connexion bloquée, sessions fermées, fiche en lecture seule.</p>'
+          +toRecover(exit)
           +(exit.state!=='none'?'<p class="employee-wide"><button type="button" class="button employee-exit-clear" data-employee-exit-clear>'+icon('rotate-left')+'<span>Annuler le départ</span></button></p>':'')+'<p class="employee-error" role="alert" hidden></p></form>';}
       else{const day=esc(date(exit.date||'')),hints={pending:'Le compte passera en Former le '+day+'.',due:'Date atteinte : le compte est encore actif.',effective:'Compte fermé depuis le '+day+'. Fiche en lecture seule.'};
-        body.innerHTML=exit.state==='none'?'<p class="employee-hint">Aucun départ enregistré.</p>':facts([['Date de départ',day],['Motif',esc(exit.reason_label||exit.reason)]])+'<p class="employee-hint">'+hints[exit.state]+'</p>';}
+        body.innerHTML=exit.state==='none'?'<p class="employee-hint">Aucun départ enregistré.</p>':facts([['Date de départ',day],['Motif',esc(exit.reason_label||exit.reason)]])+'<p class="employee-hint">'+hints[exit.state]+'</p>'+toRecover(exit);}
       window.PrototypeControls?.enhance(body);
     }
     function documents(){
@@ -168,6 +171,7 @@
       const now=!clear&&values.date<=(record.exit?.today||'');
       const spec=clear?{title:'Annuler ce départ ?',message:'Le départ prévu le '+date(record.exit?.date||'')+' est supprimé ; le compte reste actif.',confirmLabel:'Annuler le départ',danger:true}
         :{title:'Enregistrer ce départ ?',message:now?'Le compte de '+record.name+' passe en Former dès maintenant : connexion bloquée et sessions fermées. La fiche passe en lecture seule.':'Le compte de '+record.name+' passera en Former le '+date(values.date)+' : la connexion sera bloquée à partir de ce jour et la fiche passera en lecture seule.',confirmLabel:'Enregistrer le départ',danger:true};
+      if(!clear&&record.exit?.equipment?.length)spec.message+=' Matériel à récupérer : '+record.exit.equipment.join(', ')+'. Les administrateurs reçoivent une tâche.';
       if(!await options.confirm?.(spec)||!canExit()||drafts.get('exit')!==state)return;
       busy=true;lock();emit();
       try{const next=await data.exit(record.id,values.date,values.reason,state.version);if(disposed)return;drafts.delete('exit');await written(next,state.version,clear?'Départ annulé':now?'Départ enregistré, compte fermé':'Départ enregistré');}

@@ -1,8 +1,8 @@
 """« Coûts & publicités » (#651) for the loopback CRM Next preview. Synthetic data only; no network, Meta or WordPress.
 
 Shapes follow the production actions: AdminAjaxHandler dashboard_cpl, dashboard_ad_rate_get/save,
-dashboard_ad_spend_list/save/delete, dashboard_meta_ads_sync (AdSpendStore, AdSpendExchangeRate, MetaAdsSync) and
-CampaignReturns dashboard_marketing_returns. The figures are plausible, not the production formulas: the preview only
+dashboard_ad_spend_list/save/delete, dashboard_meta_ads_sync (AdSpendStore, AdSpendExchangeRate, MetaAdsSync),
+CampaignReturns dashboard_marketing_returns and CampaignProducts triplan_campaign_products (#1601). The figures are plausible, not the production formulas: the preview only
 exercises the page.
 """
 from datetime import date, timedelta
@@ -13,14 +13,18 @@ import re
 PLATFORMS = {'meta': 'Meta Ads', 'google': 'Google Ads', 'tiktok': 'TikTok Ads', 'instagram': 'Instagram', 'other': 'Autre'}
 LEADS = {'test_ramadan': 12, 'test_search': 3, 'test_meta_api': 8}
 META_BOOKINGS = {'test_ramadan': None, 'test_meta_api': 11}  # None: a day of the period was never read from Meta (#1534)
-ACTIONS = {'dashboard_cpl', 'dashboard_ad_rate_get', 'dashboard_ad_rate_save', 'dashboard_ad_spend_list', 'dashboard_ad_spend_save',
+PRODUCTS = {'destination:101': 'Test — Toubkal', 'destination:102': 'Test — Merzouga', 'activite:201': 'Test — Canyoning', 'product:301': 'Test — Gourde'}
+FAMILIES = {'youvip': 'YouVIP', 'team_building': 'Business'}
+NAMED = {'test_ramadan': 'destination:101'}  # the campaign whose name gives its destination
+ASKED = {101: .5, 102: .25}  # share of each campaign's leads that asked for the destination
+ACTIONS = {'triplan_campaign_products', 'dashboard_cpl', 'dashboard_ad_rate_get', 'dashboard_ad_rate_save', 'dashboard_ad_spend_list', 'dashboard_ad_spend_save',
            'dashboard_ad_spend_delete', 'dashboard_meta_ads_sync', 'dashboard_marketing_returns'}
 STATE = {}
 
 
 def reset(today=None):
     today = today or date.today()
-    STATE.update(today=today, next_id=4, history={(today.replace(day=1) - timedelta(days=30)).isoformat(): {'rate': 10.0, 'initial_rate': 9.8},
+    STATE.update(today=today, next_id=4, choices={}, history={(today.replace(day=1) - timedelta(days=30)).isoformat(): {'rate': 10.0, 'initial_rate': 9.8},
                                                   today.replace(day=1).isoformat(): {'rate': 10.2}},
                  rows=[
                      {'id': 1, 'platform': 'meta', 'campaign': 'test_ramadan', 'spend_date': (today - timedelta(days=3)).isoformat(), 'amount': 1200.0, 'currency': 'MAD', 'note': 'Test local', 'source': 'manual'},
@@ -68,6 +72,46 @@ def _iso(value):
     return value if isinstance(value, str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', value) else None
 
 
+def arrival(campaign, leads):
+    choice = STATE['choices'].get(campaign, '')
+    source = 'manual' if choice else 'name' if campaign in NAMED else ''
+    values = [] if choice == 'none' else choice.split(',') if choice else [NAMED[campaign]] if source else []
+    products = [{'type': value.split(':')[0], 'id': int(value.split(':')[1]) if ':' in value else 0, 'title': {**PRODUCTS, **FAMILIES}[value], 'label': {**PRODUCTS, **FAMILIES}[value]} for value in values]
+    own = [item['id'] for item in products if item['type'] == 'destination']
+    asked = {key: int(leads * share) for key, share in ASKED.items()}
+    asked[0] = leads - sum(asked.values())
+    return {'on_ad': leads - leads // 3, 'later': leads // 3, 'products': products, 'product_source': source, 'needs_product': not source,
+            'destination_id': own[0] if own else 0, 'destination_ids': own, 'destination': ', '.join(item['label'] for item in products if item['type'] == 'destination'),
+            'same_destination': sum(asked.get(key, 0) for key in own) if own else None,
+            'destinations': [{'id': key, 'title': PRODUCTS.get('destination:%d' % key, 'Sans destination'), 'label': PRODUCTS.get('destination:%d' % key, 'Sans destination'), 'leads': count} for key, count in asked.items() if count]}
+
+
+def products(params, error):
+    campaign = params.get('campaign', '')
+    if not any(row['campaign'] == campaign and row['platform'] == params.get('platform') for row in STATE['rows']):
+        raise error('Campagne introuvable dans les dépenses. Rechargez la page.', 400)
+    current = STATE['choices'].get(campaign, '')
+    if params.get('operation') != 'save':
+        groups = [{'type': kind, 'label': label, 'items': [{'value': value, 'label': title} for value, title in PRODUCTS.items() if value.startswith(kind + ':')]}
+                  for kind, label in (('destination', 'Voyages de groupe'), ('activite', 'Activités'), ('product', 'Boutique'))]
+        return {'groups': groups, 'families': [{'value': value, 'label': label} for value, label in FAMILIES.items()], 'choice': current}
+    choice = params.get('choice', '')
+    if choice not in ('', 'none') and any(value not in {**PRODUCTS, **FAMILIES} for value in choice.split(',')):
+        raise error('Un des produits choisis n’existe plus. Rouvrez la liste.', 400)
+    if params.get('expected', '') != current:
+        raise error('Ce choix a été modifié entre-temps. Vérifiez-le puis enregistrez de nouveau.', 409)
+    STATE['choices'][campaign] = choice
+    return {'choice': choice}
+
+
+def block(start, end):
+    """The Marketing dashboard's « Campagnes » block (Dashboards::block, kind campaigns)."""
+    if not STATE:
+        reset()
+    figures = cpl(_iso(start), _iso(end))
+    return {'rows': figures['campaigns'], 'currency': 'MAD', 'meta_updated': figures['meta_updated'], 'can_associate': True, 'range': {'start': start, 'end': end}}
+
+
 def cpl(start, end):
     rows = _rows(start, end)
     spend = round(sum(row['reporting_amount'] for row in rows), 2)
@@ -79,6 +123,7 @@ def cpl(start, end):
         platform = platforms.setdefault(row['platform'], {'platform': row['platform'], 'label': row['platform_label'], 'spend': 0.0, 'leads': 0})
         platform['spend'] += row['reporting_amount']
     for entry in campaigns.values():
+        entry.update(campaign_id='', **arrival(entry['campaign'], entry['leads']))
         platforms[entry['platform']]['leads'] += entry['leads']
     money = lambda item: {**item, 'spend': round(item['spend'], 2), 'currency': 'MAD', 'spend_by_currency': {'MAD': round(item['spend'], 2)}, 'cpl': _unit(item['spend'], item['leads'])}
     leads = sum(entry['leads'] for entry in campaigns.values())
@@ -125,7 +170,9 @@ def handle(handler, params, state):
     if not STATE:
         reset()
     error = state['PreviewError']
-    if action == 'dashboard_cpl':
+    if action == 'triplan_campaign_products':
+        handler.send_json(products(params, error))
+    elif action == 'dashboard_cpl':
         handler.send_json(cpl(_iso(params.get('start')), _iso(params.get('end'))))
     elif action == 'dashboard_marketing_returns':
         handler.send_json(returns(_iso(params.get('start')), _iso(params.get('end')), int(params.get('destination') or 0)))

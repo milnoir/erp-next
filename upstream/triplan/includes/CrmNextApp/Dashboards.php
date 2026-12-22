@@ -6,6 +6,7 @@ use CrmNext\Core\Hooks;
 use CrmNext\Modules\Dashboards\CrmNextDashboards;
 use TriplanCRM\Analytics\LeadAnalyticsStore as Leads;
 use TriplanCRM\Analytics\AdSpendStore;
+use TriplanCRM\Analytics\CampaignProducts;
 use TriplanCRM\Analytics\FirstContactDelay;
 
 /**
@@ -193,6 +194,8 @@ final class Dashboards
             // The cost per lead's campaign rows as « Coûts & publicités » shows them; nothing is recomputed.
             $costs = AdSpendStore::getCpl($start,$end);
             $result['rows'] = array_values($costs['campaigns']??[]); $result['currency'] = $costs['currency']??'MAD'; $result['meta_updated'] = $costs['meta_updated']??'';
+            // #1601: who may choose a campaign's products, and the period the renderer reads again after a choice.
+            $result['can_associate'] = CampaignProducts::allowed(); $result['range'] = ['start'=>$start,'end'=>$end];
         } elseif ($definition['kind']==='first_contact') {
             // The classic block's figures; nothing is recomputed. One series on each side of the 7-day line, so each has its colour.
             $result = FirstContactDelay::get($start,$end); $bars = $result['bars'];

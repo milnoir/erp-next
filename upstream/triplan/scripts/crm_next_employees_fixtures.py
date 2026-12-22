@@ -83,10 +83,10 @@ def salaries_view(row):
     return [{**item, 'state': 'coming' if item['from'] > TODAY else 'current' if item['from'] == started[-1] else 'past', 'added_label': '15/12/2026 · Admin Test' if item['from'] else ''} for item in reversed(rows)]
 
 
-def record(row):
+def record(row, state):
     documents = [{**item, 'kind_label': KINDS[item['kind']], 'url': '/wp-admin/admin-ajax.php?action=triplan_hr_document&user_id=%d&document_id=%s&nonce=preview' % (row['id'], item['id'])}
                  for item in reversed(row['documents'])]
-    view = exit_view(row)
+    view = {**exit_view(row), 'equipment': EQUIPMENT.held_labels(state, row['id'])}
     return {'kind': 'employee', **identity(row), **copy.deepcopy(row['file']), 'salaries': salaries_view(row), 'exit': view, 'documents': documents, 'updated_label': row['updated_label'],
             'contracts': CONTRACTS, 'document_kinds': KINDS, 'exit_reasons': REASONS, 'version': version(row), 'canEdit': view['state'] != 'effective', 'detailsLoaded': True}
 
@@ -102,7 +102,7 @@ def handle(handler, params, state):
     if not row:
         raise error('Employé introuvable.', 404)
     if operation == 'read':
-        handler.send_json(record(row))
+        handler.send_json(record(row, state))
         return True
     if handler.command != 'POST' or operation not in ('save', 'salary', 'remove_salary', 'upload', 'remove', 'exit'):
         raise error('Opération inconnue.', 422)
@@ -151,5 +151,5 @@ def handle(handler, params, state):
             raise error('Document introuvable.', 404)
         row['documents'] = kept
     row['updated_label'] = '15/12/2026 10:30 · Admin Test'
-    handler.send_json(record(row))
+    handler.send_json(record(row, state))
     return True

@@ -69,6 +69,20 @@ class AdCostFixturesTest(unittest.TestCase):
         with self.assertRaises(PreviewError):
             self.call('dashboard_ad_rate_save', rate='0', version=saved['version'])
 
+    def test_campaign_products_follow_the_choice_then_the_name(self):
+        campaign = lambda name: next(row for row in self.call('dashboard_cpl', start='2026-11-01', end='2026-12-09')[0]['campaigns'] if row['campaign'] == name)
+        self.assertEqual((False, 'name', 6), tuple(campaign('test_ramadan')[key] for key in ('needs_product', 'product_source', 'same_destination')))
+        self.assertTrue(campaign('test_search')['needs_product'])
+        chosen = dict(platform='google', campaign='test_search', campaign_id='')
+        self.assertEqual('', self.call('triplan_campaign_products', operation='options', **chosen)[0]['choice'])
+        self.call('triplan_campaign_products', operation='save', choice='none', expected='', **chosen)
+        self.assertEqual((False, 'manual', None), tuple(campaign('test_search')[key] for key in ('needs_product', 'product_source', 'same_destination')))
+        for expected, choice in (('', 'youvip'), ('none', 'destination:999')):
+            with self.assertRaises(PreviewError):
+                self.call('triplan_campaign_products', operation='save', choice=choice, expected=expected, **chosen)
+        self.call('triplan_campaign_products', operation='save', choice='', expected='none', **chosen)
+        self.assertTrue(campaign('test_search')['needs_product'])
+
     def test_manual_spend_is_saved_in_mad_edited_and_deleted(self):
         identifier = self.call('dashboard_ad_spend_save', platform='google', campaign='test_local', spend_date='2026-12-08', amount='99.5', note='Test', currency='USD')[0]['id']
         row = next(row for row in self.call('dashboard_ad_spend_list')[0]['rows'] if row['id'] == identifier)

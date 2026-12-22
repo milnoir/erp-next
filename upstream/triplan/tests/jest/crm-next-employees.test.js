@@ -189,6 +189,15 @@ describe('employee record',()=>{
     expect(data.exit).toHaveBeenLastCalledWith(44,'','','v2');
   });
 
+  test('an exit names what the person still has (#1587), and never refuses for it',async()=>{
+    const exit={date:'',reason:'',reason_label:'',state:'none',can_change:true,today:'2026-12-15',equipment:['Talkie <03>','Enceinte 01']};data.exit=jest.fn(async(id,date,reason)=>employee({exit:{...exit,date,reason,state:'pending'},version:'v2'}));
+    mount(employee({exit}));expect(q('[data-employee-block="exit"]').textContent).not.toContain('Matériel');
+    edit('exit',{date:'2026-12-31',reason:'demission'});expect(q('[data-employee-block="exit"] .employee-warn').textContent).toBe('Matériel à récupérer : Talkie <03>, Enceinte 01');
+    submit('[data-employee-form="exit"]');await settle();
+    expect(options.confirm).toHaveBeenLastCalledWith(expect.objectContaining({message:expect.stringContaining('Matériel à récupérer : Talkie <03>, Enceinte 01. Les administrateurs reçoivent une tâche.')}));
+    expect(data.exit).toHaveBeenCalledWith(44,'2026-12-31','demission','v1');expect(q('[data-employee-block="exit"] .employee-warn')).not.toBeNull();
+  });
+
   test('an effective exit leaves the file read only: no edit, upload, removal or exit change; documents still download',()=>{
     mount(employee({canEdit:false,status:'former',status_label:'Former',former:true,exit:{date:'2026-12-01',reason:'demission',reason_label:'Démission',state:'effective',can_change:false,today:'2026-12-15'}}));
     expect([...host.querySelectorAll('[data-employee-edit]')].every(button=>button.hidden)).toBe(true);

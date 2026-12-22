@@ -6,6 +6,9 @@ use CrmNext\Modules\Menus\CrmMenus;
 use CrmNext\Modules\PersonalPages\CrmNextPersonal;
 use TriplanCRM\Hr\Availability;
 use TriplanCRM\Hr\AvailabilityNotices;
+use TriplanCRM\Hr\EmployeeFiles;
+use TriplanCRM\Hr\Equipment;
+use TriplanCRM\Hr\EquipmentNotices;
 use TriplanCRM\Hr\Experience;
 use TriplanCRM\Hr\HrAccess;
 use TriplanCRM\Hr\LeaveNotices;
@@ -21,12 +24,14 @@ use TriplanCRM\Support\Admin\CrmMenu;
  * account may open: it shows only the signed-in person's own approved statements. And availability (#1432): « Mes
  * disponibilités » for the accompagnateurs and « Disponibilités » (?user_id=) for the organisers, both over the REST routes
  * of TriplanCRM\Hr\AvailabilityRest, which check every call. And leave (#1377): « Mes congés » for the office staff and
- * « RH › Congés » for the administrators, both over triplan_next_leave, which checks every call.
+ * « RH › Congés » for the administrators, both over triplan_next_leave, which checks every call. And equipment (#1587): « Mon
+ * matériel » for the whole staff and « RH › Matériel » for the organisers and administrators, both over triplan_next_equipment,
+ * which checks every call.
  */
 final class Hr
 {
     private const TITLES = ['employees' => 'Employés', 'cash' => 'Caisses', 'trip-pay' => 'Paie des voyages', 'pay-statements' => 'Relevés de paie', 'payroll' => 'Paie des salariés', 'my-pay' => 'Ma paie', 'my-experience' => 'Mon expérience',
-        'my-availability' => 'Mes disponibilités', 'availability' => 'Disponibilités', 'my-leave' => 'Mes congés', 'leave' => 'Congés'];
+        'my-availability' => 'Mes disponibilités', 'availability' => 'Disponibilités', 'my-leave' => 'Mes congés', 'leave' => 'Congés', 'my-equipment' => 'Mon matériel', 'equipment' => 'Matériel'];
     /** « Ma paie » (#1372): a personal page, like « Mon calendrier ». */
     public const MY_PAY = 'my-pay';
     /** « Mon expérience » (#1431): a personal page too, the person's own trips per destination. */
@@ -39,6 +44,10 @@ final class Hr
     public const MY_LEAVE = 'my-leave';
     /** « RH › Congés » (#1377): requests, balances and settings, administrators only. */
     public const LEAVE = 'leave';
+    /** « Mon matériel » (#1587): the objects a person holds or must confirm. */
+    public const MY_EQUIPMENT = 'my-equipment';
+    /** « RH › Matériel » (#1587): the inventory, organisers and administrators. */
+    public const EQUIPMENT = 'equipment';
 
     public static function register(): void
     {
@@ -78,6 +87,12 @@ final class Hr
         // Approved leaves in « Agenda »: who is absent and when, in one colour, never the kind or the reason (D-36).
         Hooks::add('calendar.sources', ['key' => 'absences', 'label' => 'Absences', 'color' => '#7a4f8c', 'icon' => 'umbrella-beach',
             'available' => static fn(): bool => Leaves::isOffice(get_current_user_id()), 'items' => [self::class, 'absences']]);
+        // Equipment (#1587): « Mon matériel » has no module permission, its page rule admits the staff; « Matériel » is the page
+        // rh.equipment, which only the organisers' menus can give (Access::menuRole()).
+        Hooks::add('access.open_pages', self::MY_EQUIPMENT);
+        Hooks::add('menus.open_pages', self::MY_EQUIPMENT);
+        Hooks::add('menus.migrations', ['equipment_version' => [self::class, 'addEquipmentPages']]);
+        Hooks::add('tasks.notice_links', EquipmentNotices::links());
         Hooks::add('renderer.config', [self::class, 'config']);
     }
 
@@ -170,6 +185,27 @@ final class Hr
             $items = self::insertAfter($items, CrmMenus::item(self::MY_LEAVE, 'Mes congés', 'fa-solid fa-umbrella-beach', 'url', '/CRM/' . self::MY_LEAVE), ['/CRM/calendar'], true);
         }
         if ($admin) $items = self::insertAfter($items, CrmMenus::item('rh-' . self::LEAVE, 'Congés', 'fa-solid fa-umbrella-beach', 'url', '/CRM/' . self::LEAVE), ['/CRM/employees'], false);
+        $menu['surfaces']['desktop'] = $items;
+    }
+
+    /**
+     * Equipment (#1587) joins saved menus once: « Mon matériel » after « Ma paie » (else at the end of the computer menu) in every
+     * menu a staff role uses; « Matériel » after « Congés » or « Employés » in an Administrateur menu that lists the « RH » pages
+     * (extend() adds the whole group to the others), and after « Disponibilités », « Accompagnateurs » or « Éditions », else at
+     * the end, in the menus of the Organisateur role: the link gives them the page.
+     */
+    public static function addEquipmentPages(array &$menu): void
+    {
+        $saved = get_option(CrmMenus::OPTION, null);
+        $roles = is_array($saved) ? array_keys((array) ($saved['roles'] ?? []), $menu['id'] ?? null, true) : [];
+        $admin = ($menu['id'] ?? '') === CrmMenus::ADMIN_MENU;
+        $items = $menu['surfaces']['desktop'] ?? [];
+        if ($admin || array_intersect($roles, EmployeeFiles::staffRoles())) {
+            $items = self::insertAfter($items, CrmMenus::item(self::MY_EQUIPMENT, 'Mon matériel', 'fa-solid fa-toolbox', 'url', '/CRM/' . self::MY_EQUIPMENT), ['/CRM/' . self::MY_PAY], true);
+        }
+        $item = CrmMenus::item('rh-' . self::EQUIPMENT, 'Matériel', 'fa-solid fa-toolbox', 'url', '/CRM/' . self::EQUIPMENT);
+        if ($admin) $items = self::insertAfter($items, $item, ['/CRM/' . self::LEAVE, '/CRM/employees'], false);
+        if (in_array('organisateur', $roles, true)) $items = self::insertAfter($items, $item, ['/CRM/' . self::AVAILABILITY, '/CRM/accompagnateurs', '/CRM/editions'], true);
         $menu['surfaces']['desktop'] = $items;
     }
 
@@ -292,6 +328,8 @@ final class Hr
         if ($page === self::AVAILABILITY) return Availability::mayUse($userId) && Availability::isOrganiser($userId);
         if ($page === self::MY_LEAVE) return Leaves::isOffice($userId);
         if ($page === self::LEAVE && !Leaves::isAdministrator($userId)) return false;
+        if ($page === self::MY_EQUIPMENT) return Equipment::isStaff($userId);
+        if ($page === self::EQUIPMENT && !Equipment::isManager($userId)) return false;
         return null;
     }
 
@@ -303,16 +341,21 @@ final class Hr
 
     /**
      * A menu that shows no RH page gains the « RH » group, before Configuration when present, holding only the pages
-     * the user may open (administrators until a role's menu shows them), as the Marketing group does. And « Mes congés »
-     * leaves the menu of a person without leave, when an accompagnateur shares a menu with an office role (#1377).
+     * the user may open (administrators until a role's menu shows them), as the Marketing group does. « Matériel » (#1587) is
+     * also a link of its own in the organisers' menus: alone, it does not stand for the group, and the group never repeats it.
+     * And « Mes congés » or « Mon matériel » leaves the menu of a person who has none, when roles share a menu (#1377, #1587).
      */
     public static function extend(array $result, callable $filter, $user): array
     {
-        if (!Leaves::isOffice((int) $user->ID)) $result = array_map([self::class, 'withoutLeave'], $result);
-        $items = self::items();
+        $hidden = array_merge(Leaves::isOffice((int) $user->ID) ? [] : ['/CRM/' . self::MY_LEAVE], Equipment::isStaff((int) $user->ID) ? [] : ['/CRM/' . self::MY_EQUIPMENT]);
+        if ($hidden) $result = array_map(static fn(array $items): array => self::without($items, $hidden), $result);
+        $administrator = Leaves::isAdministrator((int) $user->ID);
         foreach (['desktop', 'mobile'] as $surface) {
-            foreach ($items as $item) if (CrmMenus::showsPage($result[$surface], $item['id'])) continue 2;
-            $children = array_map(static fn($item) => CrmMenus::item('rh-' . $item['id'], $item['label'], $item['icon'], 'url', '/CRM/' . $item['id']), $items);
+            $items = self::items();
+            $shown = array_column(array_filter($items, static fn(array $item): bool => CrmMenus::showsPage($result[$surface], $item['id'])), 'id');
+            if (array_diff($shown, [self::EQUIPMENT])) continue;
+            if ($shown || !$administrator) $items = array_filter($items, static fn(array $item): bool => $item['id'] !== self::EQUIPMENT);
+            $children = array_map(static fn($item) => CrmMenus::item('rh-' . $item['id'], $item['label'], $item['icon'], 'url', '/CRM/' . $item['id']), array_values($items));
             $group = $filter([CrmMenus::item('rh', 'RH', 'fa-solid fa-id-card', 'submenu', '', $children, false)]);
             if (!$group) continue;
             $at = array_search('settings', array_column($result[$surface], 'id'), true);
@@ -321,13 +364,14 @@ final class Hr
         return $result;
     }
 
-    private static function withoutLeave(array $items): array
+    /** The items without the links to $targets, nor a group they leave empty. */
+    private static function without(array $items, array $targets): array
     {
         $out = [];
         foreach ($items as $item) {
-            if (($item['target'] ?? '') === '/CRM/' . self::MY_LEAVE) continue;
+            if (in_array($item['target'] ?? '', $targets, true)) continue;
             if ($item['children'] ?? []) {
-                $item['children'] = self::withoutLeave($item['children']);
+                $item['children'] = self::without($item['children'], $targets);
                 if (!$item['children']) continue;
             }
             $out[] = $item;
