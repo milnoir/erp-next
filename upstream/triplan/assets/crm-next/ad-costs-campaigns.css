@@ -17,6 +17,12 @@
 .ad-costs-split > span { display:block; height:100%; }
 .ad-costs-key { display:inline-block; width:10px; height:10px; margin-right:5px; border-radius:2px; vertical-align:-1px; }
 .ad-costs-legend { display:flex; flex-wrap:wrap; gap:4px 14px; margin:0; color:var(--muted); font-size:var(--type-meta); }
+.ad-costs-scroll td.ad-costs-low,.ad-costs-remark,.ad-costs-help { color:var(--muted); }
+.ad-costs-low small { display:block; font-size:var(--type-meta); }
+.ad-costs-remark { margin:0; font-size:var(--type-meta); }
+.ad-costs-help { font-size:var(--type-meta); line-height:1.5; }
+.ad-costs-help summary { width:max-content; max-width:100%; font-weight:600; }
+.ad-costs-help ul { max-width:72ch; margin:0; padding-left:18px; }
 .ad-costs-scroll .ad-costs-dest-toggle { min-height:30px; padding:4px 10px; font-weight:600; }
 .ad-costs-dest-toggle:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
 .ad-costs-dest-toggle i { font-size:10px; transition:transform 180ms cubic-bezier(.23,1,.32,1); }

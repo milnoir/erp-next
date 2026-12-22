@@ -8,7 +8,10 @@ use TriplanCRM\Hr\Availability;
 use TriplanCRM\Hr\AvailabilityNotices;
 use TriplanCRM\Hr\Experience;
 use TriplanCRM\Hr\HrAccess;
+use TriplanCRM\Hr\LeaveNotices;
+use TriplanCRM\Hr\Leaves;
 use TriplanCRM\Hr\PayStatements;
+use TriplanCRM\Hr\Payroll;
 use TriplanCRM\Support\Admin\CrmMenu;
 
 /**
@@ -17,12 +20,13 @@ use TriplanCRM\Support\Admin\CrmMenu;
  * CrmMenu; the rights are described in HrAccess and docs/HR.md. Also « Ma paie » (#1372), a personal page every admitted
  * account may open: it shows only the signed-in person's own approved statements. And availability (#1432): « Mes
  * disponibilités » for the accompagnateurs and « Disponibilités » (?user_id=) for the organisers, both over the REST routes
- * of TriplanCRM\Hr\AvailabilityRest, which check every call.
+ * of TriplanCRM\Hr\AvailabilityRest, which check every call. And leave (#1377): « Mes congés » for the office staff and
+ * « RH › Congés » for the administrators, both over triplan_next_leave, which checks every call.
  */
 final class Hr
 {
     private const TITLES = ['employees' => 'Employés', 'cash' => 'Caisses', 'trip-pay' => 'Paie des voyages', 'pay-statements' => 'Relevés de paie', 'payroll' => 'Paie des salariés', 'my-pay' => 'Ma paie', 'my-experience' => 'Mon expérience',
-        'my-availability' => 'Mes disponibilités', 'availability' => 'Disponibilités'];
+        'my-availability' => 'Mes disponibilités', 'availability' => 'Disponibilités', 'my-leave' => 'Mes congés', 'leave' => 'Congés'];
     /** « Ma paie » (#1372): a personal page, like « Mon calendrier ». */
     public const MY_PAY = 'my-pay';
     /** « Mon expérience » (#1431): a personal page too, the person's own trips per destination. */
@@ -31,6 +35,10 @@ final class Hr
     public const MY_AVAILABILITY = 'my-availability';
     /** « Disponibilités » (#1432): an organiser reads and changes any accompagnateur's days (?user_id=). */
     public const AVAILABILITY = 'availability';
+    /** « Mes congés » (#1377): an office colleague's own leaves and balance. */
+    public const MY_LEAVE = 'my-leave';
+    /** « RH › Congés » (#1377): requests, balances and settings, administrators only. */
+    public const LEAVE = 'leave';
 
     public static function register(): void
     {
@@ -45,6 +53,8 @@ final class Hr
         Hooks::add('menus.open_pages', self::MY_PAY);
         Hooks::add('personal.operations', ['my_pay' => [self::class, 'myPay']]);
         Hooks::add('menus.migrations', ['my_pay_version' => [self::class, 'addMyPayPage']]);
+        // Payslips (#1376): « Ma paie » also serves the salaried staff, so it joins the other staff menus.
+        Hooks::add('menus.migrations', ['my_pay_staff_version' => [self::class, 'addMyPayPageForStaff']]);
         // « Mon expérience » (#1431): the same rules as « Ma paie », with the personal operation my_experience.
         Hooks::add('access.open_pages', self::MY_EXPERIENCE);
         Hooks::add('menus.open_pages', self::MY_EXPERIENCE);
@@ -59,6 +69,15 @@ final class Hr
         Hooks::add('menus.migrations', ['availability_version' => [self::class, 'addAvailabilityPages']]);
         // #1434: the bell opens the reminders, requests and decisions on these pages, rechecked as the reader.
         Hooks::add('tasks.notice_links', AvailabilityNotices::links());
+        // Leave (#1377): « Mes congés » has no module permission, its page rule admits the office staff; « Congés » is the
+        // administrators' page rh.leave (Access keeps it out of every role).
+        Hooks::add('access.open_pages', self::MY_LEAVE);
+        Hooks::add('menus.open_pages', self::MY_LEAVE);
+        Hooks::add('menus.migrations', ['leave_version' => [self::class, 'addLeavePages'], 'agenda_version' => [self::class, 'addAgendaPage']]);
+        Hooks::add('tasks.notice_links', LeaveNotices::links());
+        // Approved leaves in « Agenda »: who is absent and when, in one colour, never the kind or the reason (D-36).
+        Hooks::add('calendar.sources', ['key' => 'absences', 'label' => 'Absences', 'color' => '#7a4f8c', 'icon' => 'umbrella-beach',
+            'available' => static fn(): bool => Leaves::isOffice(get_current_user_id()), 'items' => [self::class, 'absences']]);
         Hooks::add('renderer.config', [self::class, 'config']);
     }
 
@@ -70,7 +89,8 @@ final class Hr
     {
         $page = (string) ($config['route']['page'] ?? '');
         $userId = get_current_user_id();
-        return ['availability' => [
+        // `leave`: whether the person manages leave (the « Congés » card of an employee file).
+        return ['leave' => ['administrator' => Leaves::isAdministrator($userId)], 'availability' => [
             'organiser' => Availability::mayUse($userId) && Availability::isOrganiser($userId),
             'rest' => in_array($page, [self::MY_AVAILABILITY, self::AVAILABILITY], true) ? [
                 'url' => esc_url_raw(rest_url(\TriplanCRM\Hr\AvailabilityRest::NS . '/')),
@@ -103,8 +123,59 @@ final class Hr
     }
 
     /**
-     * $item after the first link to the first of $anchors found at any depth, else at the end when $append; unchanged
-     * when a link to $item already exists.
+     * The approved leaves that meet [start, end) as agenda items: « Absent · Nom », all day, the end exclusive. A half day at
+     * either end is said in the title of a single day, else in the details. The kind and the reason never leave the server;
+     * only an administrator and the person get the link to the leave.
+     */
+    public static function absences(string $start, string $end, array $filters = []): array
+    {
+        $reader = get_current_user_id();
+        if (!Leaves::isOffice($reader)) return [];
+        $administrator = Leaves::isAdministrator($reader);
+        $items = [];
+        foreach (Leaves::absences($start, (new \DateTimeImmutable($end))->modify('-1 day')->format('Y-m-d'), ($filters['scope'] ?? '') === 'mine' ? [$reader] : null) as $leave) {
+            if (!get_userdata($leave['user_id'])) continue;
+            $single = $leave['from'] === $leave['to'];
+            $half = !$single || $leave['from_half'] !== $leave['to_half'] ? '' : ($leave['from_half'] === 'am' ? ' (matin)' : ' (après-midi)');
+            $page = $leave['user_id'] === $reader ? self::MY_LEAVE : ($administrator ? self::LEAVE : '');
+            $items[] = ['id' => $leave['id'], 'title' => 'Absent' . $half . ' · ' . Availability::name($leave['user_id']), 'allDay' => true, 'start' => $leave['from'],
+                'end' => (new \DateTimeImmutable($leave['to']))->modify('+1 day')->format('Y-m-d'),
+                'url' => $page === '' ? '' : $page . '?' . http_build_query(['leave_id' => $leave['id'], 'annee' => substr($leave['from'], 0, 4)]),
+                'details' => [['Premier jour', !$single && $leave['from_half'] === 'pm' ? 'Après-midi' : ''], ['Dernier jour', !$single && $leave['to_half'] === 'am' ? 'Matin' : '']]];
+        }
+        return $items;
+    }
+
+    /** « Agenda » joins every menu an office role uses once (#1377, D-36), after « Mon calendrier »; the link gives the page. */
+    public static function addAgendaPage(array &$menu): void
+    {
+        $saved = get_option(CrmMenus::OPTION, null);
+        $roles = is_array($saved) ? array_keys((array) ($saved['roles'] ?? []), $menu['id'] ?? null, true) : [];
+        if (($menu['id'] ?? '') !== CrmMenus::ADMIN_MENU && !array_intersect($roles, Leaves::officeRoles())) return;
+        $menu['surfaces']['desktop'] = self::insertAfter($menu['surfaces']['desktop'] ?? [], CrmMenus::item('agenda', 'Agenda', 'fa-solid fa-calendar-week', 'url', '/CRM/agenda'), ['/CRM/calendar'], true);
+    }
+
+    /**
+     * Leave (#1377) joins saved menus once: « Mes congés » after « Mon calendrier » (else at the end of the computer menu)
+     * in every menu an office role uses; « Congés » after « Employés » in an Administrateur menu that already lists the
+     * « RH » pages (extend() adds the whole group to the others).
+     */
+    public static function addLeavePages(array &$menu): void
+    {
+        $saved = get_option(CrmMenus::OPTION, null);
+        $roles = is_array($saved) ? array_keys((array) ($saved['roles'] ?? []), $menu['id'] ?? null, true) : [];
+        $admin = ($menu['id'] ?? '') === CrmMenus::ADMIN_MENU;
+        $items = $menu['surfaces']['desktop'] ?? [];
+        if ($admin || array_intersect($roles, Leaves::officeRoles())) {
+            $items = self::insertAfter($items, CrmMenus::item(self::MY_LEAVE, 'Mes congés', 'fa-solid fa-umbrella-beach', 'url', '/CRM/' . self::MY_LEAVE), ['/CRM/calendar'], true);
+        }
+        if ($admin) $items = self::insertAfter($items, CrmMenus::item('rh-' . self::LEAVE, 'Congés', 'fa-solid fa-umbrella-beach', 'url', '/CRM/' . self::LEAVE), ['/CRM/employees'], false);
+        $menu['surfaces']['desktop'] = $items;
+    }
+
+    /**
+     * $item after the first link to the first of $anchors found at any depth, else at the end (before Configuration) when
+     * $append; unchanged when a link to $item already exists.
      */
     private static function insertAfter(array $items, array $item, array $anchors, bool $append): array
     {
@@ -129,16 +200,17 @@ final class Hr
         };
         foreach ($anchors as $after) if (($placed = $place($items, $after)) !== null) return $placed;
         if (!$append) return $items;
-        if (in_array($item['id'], array_column($items, 'id'), true)) $item['id'] .= '-availability';
-        $items[] = $item;
+        if (in_array($item['id'], array_column($items, 'id'), true)) $item['id'] .= '-' . substr(md5($item['target']), 0, 6);
+        $settings = array_search('settings', array_column($items, 'id'), true);
+        array_splice($items, $settings === false ? count($items) : $settings, 0, [$item]);
         return $items;
     }
 
-    /** « Ma paie »: the signed-in person's approved and paid statements, read only. */
+    /** « Ma paie »: the signed-in person's approved and paid statements (#1372) and their payslips (#1376), read only. */
     public static function myPay(array $input = []): array
     {
         CrmNextPersonal::authorize();
-        return PayStatements::mine(get_current_user_id());
+        return PayStatements::mine(get_current_user_id()) + ['bulletins' => Payroll::mine(get_current_user_id())];
     }
 
     public static function myPayItem(): array
@@ -165,6 +237,18 @@ final class Hr
         if ($linked($items) || in_array($item['id'], array_column($items, 'id'), true)) return;
         $items[] = $item;
         $menu['surfaces']['desktop'] = $items;
+    }
+
+    /**
+     * « Ma paie » joins, once, every other menu assigned to a role and the Administrateur menu (#1376): after « Mon
+     * calendrier » when the menu has it, else at the end. Afterwards the menu builder moves or removes it like any page.
+     */
+    public static function addMyPayPageForStaff(array &$menu): void
+    {
+        $saved = get_option(CrmMenus::OPTION, null);
+        $assigned = is_array($saved) && in_array($menu['id'] ?? null, (array) ($saved['roles'] ?? []), true);
+        if (!$assigned && ($menu['id'] ?? '') !== CrmMenus::ADMIN_MENU) return;
+        $menu['surfaces']['desktop'] = self::insertAfter($menu['surfaces']['desktop'] ?? [], self::myPayItem(), ['/CRM/calendar'], true);
     }
 
     /** « Mon expérience »: the signed-in person's own trips per destination, read only (any user_id is ignored). */
@@ -206,6 +290,8 @@ final class Hr
         $userId = get_current_user_id();
         if ($page === self::MY_AVAILABILITY) return Availability::mayUse($userId) && Availability::isAccompagnateur($userId);
         if ($page === self::AVAILABILITY) return Availability::mayUse($userId) && Availability::isOrganiser($userId);
+        if ($page === self::MY_LEAVE) return Leaves::isOffice($userId);
+        if ($page === self::LEAVE && !Leaves::isAdministrator($userId)) return false;
         return null;
     }
 
@@ -217,10 +303,12 @@ final class Hr
 
     /**
      * A menu that shows no RH page gains the « RH » group, before Configuration when present, holding only the pages
-     * the user may open (administrators until a role's menu shows them), as the Marketing group does.
+     * the user may open (administrators until a role's menu shows them), as the Marketing group does. And « Mes congés »
+     * leaves the menu of a person without leave, when an accompagnateur shares a menu with an office role (#1377).
      */
     public static function extend(array $result, callable $filter, $user): array
     {
+        if (!Leaves::isOffice((int) $user->ID)) $result = array_map([self::class, 'withoutLeave'], $result);
         $items = self::items();
         foreach (['desktop', 'mobile'] as $surface) {
             foreach ($items as $item) if (CrmMenus::showsPage($result[$surface], $item['id'])) continue 2;
@@ -231,5 +319,19 @@ final class Hr
             array_splice($result[$surface], $at === false ? count($result[$surface]) : $at, 0, $group);
         }
         return $result;
+    }
+
+    private static function withoutLeave(array $items): array
+    {
+        $out = [];
+        foreach ($items as $item) {
+            if (($item['target'] ?? '') === '/CRM/' . self::MY_LEAVE) continue;
+            if ($item['children'] ?? []) {
+                $item['children'] = self::withoutLeave($item['children']);
+                if (!$item['children']) continue;
+            }
+            $out[] = $item;
+        }
+        return $out;
     }
 }

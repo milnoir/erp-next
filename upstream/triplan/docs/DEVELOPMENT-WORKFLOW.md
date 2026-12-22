@@ -30,8 +30,9 @@ to a local session or the user.
 ### Deployment
 
 `scripts/deploy.sh` deploys only commits already on GitHub, never local files: the tip of
-`origin/develop` for staging and of `origin/main` for production. It uploads that commit's
-runtime paths (`admin assets includes public ops config/constants.php triplan-crm.php
+`origin/develop` for staging and of `origin/main` for production. It pushes that commit with
+Git to the host's own repository (the one described under « Tests »), exports its runtime
+paths there (`admin assets includes public ops config/constants.php triplan-crm.php
 composer.json composer.lock .htaccess`, the same list for both environments), builds
 Composer's production `vendor/` on the server, copies the changed files with
 `rsync --checksum`, writes `.deployed-revision` in the plugin folder, purges LiteSpeed and the
@@ -44,6 +45,11 @@ deployment catches up a forgotten one.
 - Deploy right after every merge that should be live, docs-only merges included (they
   change no server file but keep `--status` current). Quote the printed revision and smoke
   result as deployment evidence.
+- Only what the host lacks is uploaded, so a usual deployment uploads in seconds. If the host's
+  repository is missing, empty or refuses the push, the script says so and sends all the
+  runtime files instead (about 40 MB), so a deployment never depends on the test tooling. The
+  checkout that runs the script decides: one that predates this change (2026-12-22) still
+  sends all the files each time, for either environment.
 - Files deleted or renamed in Git since the deployed revision are deleted on the server;
   nothing else is (uploads, `config/secrets.php` and other untracked files stay). `scripts/`,
   `docs/` and tests are not deployed; run a WP-CLI script from a `/tmp` copy.

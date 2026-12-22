@@ -1,5 +1,5 @@
-/* « RH › Employés » (#1368): one staff member's private file. Three sections edited one at a time (personal details,
-   contract, pay), the exit (#1369: date and reason; on that date the account closes and the file turns read only) and the
+/* « RH › Employés » (#1368): one staff member's private file. Sections edited one at a time (personal details,
+   contract, an accompagnateur's tax status (#1528), pay), the exit (#1369: date and reason; on that date the account closes and the file turns read only) and the
    scanned documents. Every save, upload and removal names the file's version; another draft
    opened on the same version moves to the new one. Values stay in memory only (no browser storage, autocomplete off);
    documents download through the access-checked endpoint, never a public address. */
@@ -21,12 +21,18 @@
       {name:'job_title',label:'Poste',attrs:'maxlength="100"'},
       {name:'start_date',label:'Date de début',type:'date'},
       {name:'end_date',label:'Date de fin',type:'date'}]},
+    // The ICE and the IF go with « Oui » only: shown and required then, cleared by the server otherwise.
+    tax:{label:'Statut fiscal',role:'accompagnateur',fields:[
+      {name:'auto_entrepreneur',label:'Auto-entrepreneur',type:'select',options:{yes:'Oui',no:'Non'}},
+      {name:'ice',label:'ICE',mono:true,when:{auto_entrepreneur:'yes'},attrs:'inputmode="numeric" maxlength="25" placeholder="15 chiffres"'},
+      {name:'tax_id',label:'IF (identifiant fiscal)',mono:true,when:{auto_entrepreneur:'yes'},attrs:'inputmode="numeric" maxlength="15"'}]},
     pay:{label:'Paie',hint:'Montants en dirhams (MAD).',fields:[
       {name:'rib',label:'RIB',attrs:'inputmode="numeric" maxlength="40"'},
       {name:'cnss',label:'Numéro CNSS',attrs:'inputmode="numeric" maxlength="20"'},
       {name:'salary',label:'Salaire mensuel brut',money:true,attrs:'inputmode="decimal" maxlength="20"'},
       {name:'daily_rate',label:'Tarif journalier',money:true,attrs:'inputmode="decimal" maxlength="20"'}]},
   };
+  const applies=(field,values)=>Object.entries(field.when||{}).every(([name,value])=>values?.[name]===value);
   const date=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split('-').reverse().join('/'):value;
   const rib=value=>value.replace(/^(\d{3})(\d{3})(\d{16})(\d{2})$/,'$1 $2 $3 $4');
   const money=value=>window.CrmNextI18n?.money?window.CrmNextI18n.money(Number(value)):value+' MAD';
@@ -35,7 +41,7 @@
   function render(record){
     return '<div class="employee-workspace"><section class="card employee-identity"><div class="identity-top"><div><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2><p data-employee-updated></p></div><span class="record-id"><span>#'+esc(record.id)+'</span>'+button('data-employee-copy','Copier l’identifiant','copy')+'</span></div>'
       +'<div class="contact-actions" data-employee-badges></div><p class="employee-hint">'+icon('lock')+' Confidentiel : visible avec le droit RH uniquement.</p><p class="employee-hint employee-readonly" data-employee-readonly hidden></p></section><div class="employee-details">'
-      +Object.entries(SECTIONS).map(([key,section])=>'<section class="card" data-employee-block="'+key+'"><div class="card-heading"><h3>'+esc(section.label)+'</h3>'+button('data-employee-edit="'+key+'"','Modifier '+section.label.toLocaleLowerCase('fr'),'pen')+'</div><div data-employee-body></div></section>').join('')
+      +Object.entries(SECTIONS).filter(([,section])=>!section.role||(record.roles||[]).includes(section.role)).map(([key,section])=>'<section class="card" data-employee-block="'+key+'"><div class="card-heading"><h3>'+esc(section.label)+'</h3>'+button('data-employee-edit="'+key+'"','Modifier '+section.label.toLocaleLowerCase('fr'),'pen')+'</div><div data-employee-body></div></section>').join('')
       +'<section class="card" data-employee-block="exit"><div class="card-heading"><h3>Départ</h3>'+button('data-employee-edit="exit"','Enregistrer un départ','pen')+'</div><div data-employee-body></div></section>'
       +'<section class="card" data-employee-block="documents"><div class="card-heading"><h3>Documents</h3><span class="employee-count" data-employee-count></span></div><ul class="employee-documents" data-employee-documents></ul>'
       +'<form class="employee-upload" data-employee-upload><label class="employee-field"><span>Type de document</span><select name="document_kind" aria-label="Type de document" required>'+Object.entries(record.document_kinds||{}).map(([value,label])=>'<option value="'+esc(value)+'">'+esc(label)+'</option>').join('')+'</select></label>'
@@ -50,15 +56,21 @@
     const values=key=>Object.fromEntries(SECTIONS[key].fields.map(field=>[field.name,String(record[key]?.[field.name]??'')]));
     function shown(key,field){
       const value=String(record[key]?.[field.name]??'');if(!value)return '—';
-      if(field.type==='date')return esc(date(value));if(field.type==='select')return esc(record.contracts?.[value]||value);
-      if(field.name==='rib')return '<span class="employee-mono">'+esc(rib(value))+'</span>';if(field.money)return esc(money(value));
+      if(field.type==='date')return esc(date(value));if(field.type==='select')return esc((field.options||record.contracts)?.[value]||value);
+      if(field.name==='rib'||field.mono)return '<span class="employee-mono">'+esc(field.name==='rib'?rib(value):value)+'</span>';if(field.money)return esc(money(value));
       return '<span class="employee-text">'+esc(value)+'</span>';
     }
-    function input(field,value){
+    function input(field,draft){
+      const value=draft[field.name],when=applies(field,draft);
       const attrs='name="'+field.name+'" autocomplete="off" '+(field.attrs||''),label='<span>'+esc(field.label)+'</span>';
-      if(field.type==='select')return '<label class="employee-field">'+label+'<select '+attrs+' aria-label="'+esc(field.label)+'"><option value="">Non renseigné</option>'+Object.entries(record.contracts||{}).map(([key,text])=>'<option value="'+esc(key)+'"'+(key===value?' selected':'')+'>'+esc(text)+'</option>').join('')+'</select></label>';
+      if(field.type==='select')return '<label class="employee-field">'+label+'<select '+attrs+' aria-label="'+esc(field.label)+'"><option value="">Non renseigné</option>'+Object.entries(field.options||record.contracts||{}).map(([key,text])=>'<option value="'+esc(key)+'"'+(key===value?' selected':'')+'>'+esc(text)+'</option>').join('')+'</select></label>';
       if(field.type==='textarea')return '<label class="employee-field employee-wide">'+label+'<textarea '+attrs+'>'+esc(value)+'</textarea></label>';
-      return '<label class="employee-field">'+label+'<input type="'+(field.type||'text')+'" value="'+esc(value)+'" spellcheck="false" '+attrs+'></label>';
+      return '<label class="employee-field"'+(when?'':' hidden')+'>'+label+'<input type="'+(field.type||'text')+'" value="'+esc(value)+'" spellcheck="false" '+attrs+(field.when&&when?' required':'')+'></label>';
+    }
+    // A choice shows or hides the fields that depend on it; what was typed stays in the draft until the save.
+    function dependents(key,form){
+      const draft=drafts.get(key)?.values;if(!draft)return;
+      for(const field of SECTIONS[key]?.fields||[]){if(!field.when)continue;const control=form.elements[field.name],when=applies(field,draft);control.required=when;control.closest('.employee-field').hidden=!when;}
     }
     function draw(key){
       if(key==='exit')return drawExit();
@@ -66,7 +78,7 @@
       window.PrototypeControls?.release(body);surface.querySelector('[data-section-save]')?.remove();surface.querySelector('[data-employee-edit]').hidden=!!state||record.canEdit!==true;
       if(state){const actions=document.createElement('div');actions.className='section-save-actions';actions.dataset.sectionSave='';actions.innerHTML='<button type="submit" form="employee-'+esc(record.id)+'-'+key+'" class="icon-button" aria-label="Enregistrer '+esc(section.label.toLocaleLowerCase('fr'))+'" title="Enregistrer">'+icon('check')+'</button>'+button('data-employee-cancel="'+key+'"','Annuler les modifications','xmark');surface.querySelector('.card-heading').append(actions);}
       const hint=section.hint?'<p class="employee-hint">'+esc(section.hint)+'</p>':'';
-      body.innerHTML=state?'<form id="employee-'+esc(record.id)+'-'+key+'" class="employee-edit-form" data-employee-form="'+key+'">'+section.fields.map(field=>input(field,state.values[field.name])).join('')+hint+'<p class="employee-error" role="alert" hidden></p></form>':facts(section.fields.map(field=>[field.label,shown(key,field)]))+hint;
+      body.innerHTML=state?'<form id="employee-'+esc(record.id)+'-'+key+'" class="employee-edit-form" data-employee-form="'+key+'">'+section.fields.map(field=>input(field,state.values)).join('')+hint+'<p class="employee-error" role="alert" hidden></p></form>':facts(section.fields.filter(field=>applies(field,record[key])).map(field=>[field.label,shown(key,field)]))+hint;
       window.PrototypeControls?.enhance(body);
     }
     // The exit: none, pending (the account closes on its date), due (date reached, account still open) or effective.
@@ -101,11 +113,11 @@
       q('[data-employee-upload]').hidden=record.canEdit!==true;
       window.PrototypeControls?.enhance(host);
     }
-    function sync(next){record=next;header();[...Object.keys(SECTIONS),'exit'].forEach(key=>{if(!drafts.has(key))draw(key);});documents();lock();}
+    function sync(next){record=next;header();[...Object.keys(SECTIONS),'exit'].forEach(key=>{if(block(key)&&!drafts.has(key))draw(key);});documents();lock();}
     // A write moves the open drafts started on the same version to the new one; an older draft stays refused.
     function moved(previous,next){for(const draft of drafts.values())if(draft.version===previous)draft.version=next.version;record=next;sync(next);}
     async function written(next,previous,message){if(disposed)return;moved(previous,next);await options.onSaved?.(next);notify(message);}
-    function edit(key){const exit=key==='exit';if(!(exit?canExit():canEdit()&&SECTIONS[key])||drafts.has(key))return;drafts.set(key,{version:record.version,values:exit?{date:record.exit?.date||'',reason:record.exit?.reason||''}:values(key)});draw(key);lock();block(key).querySelector('input:not(:disabled),select:not(:disabled),textarea:not(:disabled)')?.focus({preventScroll:true});emit();}
+    function edit(key){const exit=key==='exit';if(!(exit?canExit():canEdit()&&SECTIONS[key])||drafts.has(key))return;drafts.set(key,{version:record.version,values:exit?{date:record.exit?.date||'',reason:record.exit?.reason||''}:values(key)});draw(key);lock();block(key).querySelector('input:not(:disabled),select:not(:disabled):not(.choice-native-hidden),.choice-control button:not(:disabled),textarea:not(:disabled)')?.focus({preventScroll:true});emit();}
     async function persist(key){
       const state=drafts.get(key),form=block(key).querySelector('form');if(!canEdit()||!state||!form)return;
       const alert=form.querySelector('[role="alert"]');alert.hidden=true;busy=true;lock();emit();
@@ -149,7 +161,7 @@
     async function heartbeat(){if(busy||drafts.size||disposed)return;const next=await data.get(record.id);if(disposed||busy||drafts.size)return;const changed=next.version!==record.version;uncertain=false;sync(next);if(changed)await options.onReconciled?.(next);}
     const signal={signal:events.signal};
     host.addEventListener('input',event=>{const input=event.target,state=drafts.get(input.closest('[data-employee-form]')?.dataset.employeeForm);if(state&&Object.hasOwn(state.values,input.name)){state.values[input.name]=input.value;emit();}},signal);
-    host.addEventListener('change',event=>{const input=event.target,state=drafts.get(input.closest('[data-employee-form]')?.dataset.employeeForm);if(state&&Object.hasOwn(state.values,input.name))state.values[input.name]=input.value;emit();},signal);
+    host.addEventListener('change',event=>{const input=event.target,form=input.closest('[data-employee-form]'),state=drafts.get(form?.dataset.employeeForm);if(state&&Object.hasOwn(state.values,input.name)){state.values[input.name]=input.value;dependents(form.dataset.employeeForm,form);}emit();},signal);
     host.addEventListener('click',event=>{
       const target=event.target.closest('button');if(!target)return;
       if(target.hasAttribute('data-employee-edit'))edit(target.dataset.employeeEdit);

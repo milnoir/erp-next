@@ -1,7 +1,8 @@
 /* « Paie des salariés › Réglages » (#1375): the payroll settings as the accountant gives them, each version with its start
    date (a month uses the one in force on its last day). Everything ships empty: no value, example or default is suggested
    here, and what is missing is named. A version an approved month uses is read only. Choices and labels come from the
-   server (PayrollSettings::context()), which validates every value; the whole version is saved against the settings' version. */
+   server (PayrollSettings::context()), which validates every value; the whole version is saved against the settings' version.
+   An administrator records here the accountant's sign-off on a version and its test month (#1376), which opens the payslips. */
 (() => {
   'use strict';
   const ACTION = 'triplan_next_payroll';
@@ -21,7 +22,7 @@
     const transport = () => options.transport || window.CrmNextTransport;
     const events = new AbortController(), on = (type, handler) => host.addEventListener(type, handler, {signal:events.signal});
     const q = selector => host.querySelector(selector);
-    let data = null, failure = '', draft = null, busy = '', error = '', dead = false;
+    let data = null, failure = '', draft = null, sign = null, busy = '', error = '', dead = false;
 
     const field = path => path.split('.').reduce((value, key) => value[key], draft.values);
     const set = (path, value) => { const keys = path.split('.'), last = keys.pop(); keys.reduce((item, key) => item[key], draft.values)[last] = value; };
@@ -78,16 +79,31 @@
         +'<button type="button" class="button" data-prs-cancel'+(busy ? ' disabled' : '')+'>'+(locked ? 'Retour' : 'Annuler')+'</button></div></form>';
     }
 
+    // The accountant's sign-off (RH-17): said to finance, recorded and withdrawn by an administrator.
+    function signOff(row) {
+      if (row.manquants.length) return '';
+      if (row.accord) return '<p class="prs-accord is-given">'+icon('circle-check')+'<span>Approuvés par '+esc(row.accord.comptable)+' le '+esc(fullDay(row.accord.date))+', mois de test : '+esc(monthLabel(row.accord.mois_test))+'. Les bulletins de paie sont ouverts.</span>'
+        +(data.peut_noter_accord ? '<button type="button" class="button compact" data-prs-withdraw="'+esc(row.id)+'"'+(busy ? ' disabled' : '')+'>Retirer l’accord</button>' : '')+'</p>';
+      if (sign?.id !== row.id) return '<p class="prs-accord">'+icon('flask')+'<span>Sans accord du comptable : mois de test, aucun bulletin de paie.</span>'
+        +(data.peut_noter_accord ? '<button type="button" class="button compact" data-prs-sign="'+esc(row.id)+'">Noter l’accord</button>' : '<small>Un administrateur note l’accord.</small>')+'</p>';
+      const off = busy ? ' disabled' : '';
+      return '<form class="prs-sign" data-prs-sign-form novalidate aria-label="Accord du comptable"><div class="prs-fields"><label class="field">Nom du comptable<input name="accountant" maxlength="80" autocomplete="off" value="'+esc(sign.accountant)+'"'+off+'></label>'
+        +'<label class="field">Date de l’accord<input type="date" name="date" value="'+esc(sign.date)+'"'+off+'></label><label class="field">Mois de test vérifié<select name="month"'+off+'><option value="">À choisir</option>'
+        +row.mois_test.map(month => '<option value="'+month+'"'+(month === sign.month ? ' selected' : '')+'>'+esc(monthLabel(month))+'</option>').join('')+'</select></label></div>'
+        +(error ? '<p class="al-notice is-error" role="alert">'+esc(error)+'</p>' : '')
+        +'<div class="al-actions"><button type="submit" class="button primary"'+off+'>'+icon('check')+'<span>'+(busy === 'sign' ? 'Enregistrement…' : 'Enregistrer l’accord')+'</span></button><button type="button" class="button" data-prs-sign-cancel'+off+'>Annuler</button></div></form>';
+    }
+
     function versions() {
       const rows = [...data.versions].reverse().map(row => {
         const locked = row.mois_valides.length, count = row.manquants.length;
         const state = count ? '<span class="badge psp-badge is-blocked">'+icon('triangle-exclamation')+count+(count > 1 ? ' valeurs manquantes' : ' valeur manquante')+'</span>' : '<span class="badge psp-badge is-paid">'+icon('circle-check')+'Complets</span>';
         return '<li><div class="prs-version"><strong>À partir du '+esc(fullDay(row.debut))+'</strong><small>'+(locked ? icon('lock')+' Utilisés en '+esc(row.mois_valides.map(monthLabel).join(', ')) : row.modifie_par ? 'Modifiés par '+esc(row.modifie_par) : '')+'</small></div>'+state
           +'<div class="al-actions"><button type="button" class="button compact" data-prs-edit="'+esc(row.id)+'">'+(locked ? 'Voir' : 'Modifier')+'</button>'
-          +(locked ? '' : '<button type="button" class="button icon-only compact" data-prs-delete="'+esc(row.id)+'" aria-label="Supprimer les réglages du '+esc(fullDay(row.debut))+'"'+(busy ? ' disabled' : '')+'>'+icon('trash')+'</button>')+'</div></li>';
+          +(locked ? '' : '<button type="button" class="button icon-only compact" data-prs-delete="'+esc(row.id)+'" aria-label="Supprimer les réglages du '+esc(fullDay(row.debut))+'"'+(busy ? ' disabled' : '')+'>'+icon('trash')+'</button>')+'</div>'+signOff(row)+'</li>';
       }).join('');
       return (rows ? '<ul class="prs-versions">'+rows+'</ul>' : '<p class="tpp-muted psp-empty">Aucun réglage. Les taux et les règles viennent du comptable.</p>')
-        +(error ? '<p class="al-notice is-error" role="alert">'+esc(error)+' <button type="button" class="button compact" data-prs-reload>Recharger</button></p>' : '')
+        +(error && !sign ? '<p class="al-notice is-error" role="alert">'+esc(error)+' <button type="button" class="button compact" data-prs-reload>Recharger</button></p>' : '')
         +'<div class="al-actions"><button type="button" class="button" data-prs-new>'+icon('plus')+'<span>Nouveaux réglages</span></button></div>';
     }
 
@@ -103,20 +119,20 @@
     const valid = next => { if (!Array.isArray(next.versions) || !next.choix || typeof next.version !== 'string') throw Error('Réponse incomplète.'); return next; };
 
     async function load() {
-      data = null; failure = ''; error = ''; paint();
+      data = null; failure = ''; error = ''; sign = null; paint();
       try { const next = valid(await transport().read(ACTION, {operation:'settings'}, undefined, 'POST', {object:true, messages, timeout:30000})); if (dead) return; data = next; }
       catch (reason) { if (dead) return; failure = reason.message || messages.failed; }
       paint();
     }
 
     async function write(operation, values, success) {
-      busy = operation === 'save_settings' ? 'save' : 'delete'; error = ''; paint();
+      busy = {save_settings:'save', sign_off:'sign'}[operation] || operation; error = ''; paint();
       try {
         const next = valid(await transport().read(ACTION, {operation, version:data.version, ...values}, undefined, 'POST', {write:true, object:true, messages:saveMessages, timeout:30000}));
         if (dead) return;
-        data = next; draft = null; options.notice?.(success); options.saved?.();
+        data = next; draft = null; sign = null; options.notice?.(success); options.saved?.();
       } catch (reason) { if (dead) return; error = reason.message || saveMessages.failed; }
-      busy = ''; paint(draft ? '' : '[data-prs-new]');
+      busy = ''; paint(draft ? '' : sign ? '[data-prs-sign-form] [name="accountant"]' : '[data-prs-new]');
       if (error) q('[role="alert"]')?.scrollIntoView?.({block:'nearest'});
     }
 
@@ -125,7 +141,7 @@
       const from = id ? data.versions.find(row => row.id === id) : data.versions.at(-1);
       draft = {id:id || '', start:id ? from.debut : '', from:!id && from ? from.debut : '', values:copy(Object.fromEntries(PARTS.map(part => [part, (from || data.vide)[part]])))};
       if (!draft.values.bareme.tranches.length) draft.values.bareme.tranches.push({...BRACKET});
-      error = ''; paint('[data-prs-start]');
+      error = ''; sign = null; paint('[data-prs-start]');
     }
 
     // The scale's last bracket has no maximum: what was typed there is dropped once it is last.
@@ -144,7 +160,13 @@
       else if (control.matches('[data-prs-new]')) edit('');
       else if (control.matches('[data-prs-edit]')) edit(control.dataset.prsEdit);
       else if (control.matches('[data-prs-cancel]')) { draft = null; error = ''; paint('[data-prs-new]'); }
-      else if (control.matches('[data-prs-add]')) {
+      else if (control.matches('[data-prs-sign]')) { sign = {id:control.dataset.prsSign, accountant:'', date:'', month:''}; error = ''; paint('[data-prs-sign-form] [name="accountant"]'); }
+      else if (control.matches('[data-prs-sign-cancel]')) { const id = sign.id; sign = null; error = ''; paint('[data-prs-sign="'+id+'"]'); }
+      else if (control.matches('[data-prs-withdraw]')) {
+        const row = data.versions.find(item => item.id === control.dataset.prsWithdraw);
+        void Promise.resolve(options.confirm({title:'Retirer l’accord du comptable', message:'Les bulletins de paie des mois validés avec ces réglages ne seront plus accessibles, ni aux employés ni à la finance.', confirmLabel:'Retirer l’accord', danger:true,
+          details:[{label:'En vigueur à partir du', value:fullDay(row.debut)}, {label:'Comptable', value:row.accord.comptable}]})).then(accepted => { if (accepted) void write('withdraw_sign_off', {id:row.id}, 'Accord retiré.'); });
+      } else if (control.matches('[data-prs-add]')) {
         const rows = control.dataset.prsAdd === 'bracket' ? draft.values.bareme.tranches : draft.values.deductions.lignes;
         rows.push({...(control.dataset.prsAdd === 'bracket' ? BRACKET : DEDUCTION)});
         paint(control.dataset.prsAdd === 'bracket' ? '[data-prs="bareme.tranches.'+Math.max(0, rows.length - 2)+'.jusqua"]' : '[data-prs="deductions.lignes.'+(rows.length - 1)+'.libelle"]');
@@ -160,10 +182,12 @@
     });
     on('input', event => {
       const control = event.target;
-      if (control.matches('[data-prs-start]')) draft.start = control.value;
+      if (control.closest('[data-prs-sign-form]')) sign[control.name] = control.value;
+      else if (control.matches('[data-prs-start]')) draft.start = control.value;
       else if (control.dataset.prs) set(control.dataset.prs, control.value);
     });
     on('change', event => {
+      if (event.target.closest('[data-prs-sign-form]')) { sign[event.target.name] = event.target.value; return; }
       const path = event.target.dataset.prs || '';
       if (event.target.tagName !== 'SELECT' || !path) return;
       set(path, event.target.value);
@@ -173,7 +197,12 @@
         paint();
       }
     });
-    on('submit', event => { event.preventDefault(); if (!busy) void write('save_settings', {id:draft.id, start:draft.start, values:values()}, 'Réglages enregistrés.'); });
+    on('submit', event => {
+      event.preventDefault();
+      if (busy) return;
+      if (event.target.matches('[data-prs-sign-form]')) void write('sign_off', {...sign}, 'Accord du comptable enregistré.');
+      else void write('save_settings', {id:draft.id, start:draft.start, values:values()}, 'Réglages enregistrés.');
+    });
 
     void load();
     return {destroy() { dead = true; events.abort(); }};

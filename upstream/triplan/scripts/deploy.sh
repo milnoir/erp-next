@@ -8,11 +8,13 @@
 #        deploy another commit of that branch on purpose (production rollback: human only)
 #
 # Only commits already on GitHub are deployed, never local files: staging = origin/develop,
-# production = origin/main. Both environments receive the same path list plus Composer's
-# production vendor/, built on the server. rsync --checksum copies changed files only; the
-# only deletions are files Git deleted between the deployed and the new revision (server
-# uploads and config/secrets.php stay). A lock serializes each environment, and a newer
-# deployed revision is never replaced without --rollback.
+# production = origin/main. The commit travels as a Git push to the host's own repository
+# (server_push), so only what the host lacks is sent. Both environments receive the same
+# path list, exported from it, plus Composer's production vendor/, built on the server.
+# rsync --checksum copies changed files only; the only deletions are files Git deleted
+# between the deployed and the new revision (server uploads and config/secrets.php stay).
+# A lock serializes each environment, and a newer deployed revision is never replaced
+# without --rollback.
 # Policy: docs/DEVELOPMENT-WORKFLOW.md « Deployment ».
 set -euo pipefail
 
@@ -41,17 +43,25 @@ done
 
 cd "$(git rev-parse --show-toplevel)"
 . scripts/lib/server-env.sh
+declare -F server_push > /dev/null || { echo "scripts/lib/server-env.sh here is older than this script: run it from inside an up-to-date checkout." >&2; exit 2; }
 wp_path=$(cred "$wp_key")
 site_url=$(cred "$url_key")
 plugin_dir="$wp_path/wp-content/plugins/Triplan-CRM"
 
-# Runs on the server, inside the uploaded release folder.
+# Runs on the server, inside the release folder: exported here from the pushed commit, or
+# already uploaded ($upload is "files").
 remote_deploy() {
   set -euo pipefail
   local mode=$1 env=$2 sha=$3 expected=$4 release=$HOME/$5 plugin=$6 wp=$7 url=$8 who=$9
-  local removed=${10} current changes code out f ok=1
+  local removed=${10} upload=${11} paths=${12} current changes code out f ok=1
   trap "rm -rf '$release'" EXIT
   find "$HOME/.triplan-deploy" -mindepth 1 -maxdepth 1 -mmin +240 -exec rm -rf {} + 2>/dev/null || true
+  if [ "$upload" = git ]; then
+    rm -rf "$release"
+    mkdir -p "$release"
+    git -C "$HOME/.triplan-server-tests/repo.git" archive "$sha" -- $paths | tar -xf - -C "$release" \
+      || { echo "Could not export the commit on the host; nothing was deployed." >&2; exit 1; }
+  fi
   cd "$release"
   echo "Composer install (production dependencies) ..."
   composer install --no-dev --optimize-autoloader --no-interaction --no-progress -q
@@ -147,12 +157,22 @@ fi
 short=$(git rev-parse --short "$target")
 release=".triplan-deploy/$env_name-$short-$$"
 echo "Uploading $short ($mode) ..."
-# autocrlf off: Git for Windows would otherwise add CRs to the archived files.
-git -c core.autocrlf=false archive --format=tar.gz "$target" -- $DEPLOY_PATHS \
-  | server_ssh "rm -rf ~/'$release' && mkdir -p ~/'$release' && tar -xzf - -C ~/'$release'"
+SECONDS=0
+# A missing or empty repository refuses the push at once: a deployment never waits for the
+# whole history. The runtime files are then sent themselves, about 40 MB.
+if server_push "$target" '[ -n "$(git -C ~/.triplan-server-tests/repo.git for-each-ref --count=1)" ] && timeout 1200 git-receive-pack'; then
+  upload=git
+else
+  upload=files
+  echo "The host's repository did not take the commit: sending all the runtime files instead ..."
+  # autocrlf off: Git for Windows would otherwise add CRs to the archived files.
+  git -c core.autocrlf=false archive --format=tar.gz "$target" -- $DEPLOY_PATHS \
+    | server_ssh "rm -rf ~/'$release' && mkdir -p ~/'$release' && tar -xzf - -C ~/'$release'"
+fi
+echo "Uploaded in $SECONDS s."
 who="$(git config user.name || echo unknown) on $(hostname)"
 {
   declare -f remote_deploy
-  printf 'remote_deploy %q %q %q %q %q %q %q %q %q %q\n' "$mode" "$env_name" "$target" \
-    "$deployed" "$release" "$plugin_dir" "$wp_path" "$site_url" "$who" "$removed"
+  printf 'remote_deploy %q %q %q %q %q %q %q %q %q %q %q %q\n' "$mode" "$env_name" "$target" \
+    "$deployed" "$release" "$plugin_dir" "$wp_path" "$site_url" "$who" "$removed" "$upload" "$DEPLOY_PATHS"
 } | server_ssh "bash -s"

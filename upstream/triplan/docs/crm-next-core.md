@@ -719,8 +719,8 @@ from the context lists of the same names) and links an upcoming row to `edition/
 
 `calendar` (`CrmNextCalendar`, `CalendarEvents`, #1116, ERP Next phase 6): the « Agenda » page (route `agenda`,
 full width) and the `crm_next_calendar` request. Access is the permission of the CRM page `agenda`
-(`CrmAccess::pagePermission()`); Triplan maps it to `organisation.agenda`, reserved to administrators
-(`access.admin_only`) and in no menu until the owner adds it. The module stores its own events (private post type
+(`CrmAccess::pagePermission()`); Triplan maps it to `organisation.agenda`, which follows the
+menus: the menus of the office roles gained the link once with leave (#1377). The module stores its own events (private post type
 `crm_next_event`: the event as JSON in `_crm_next_event`, its start and end as epochs in `_crm_next_event_start` and
 `_crm_next_event_end` for the period query, the creation key in `_crm_next_event_request`): a title, a period (all
 day or timed, at most a year), a place, notes and attendees among the staff who may open the agenda. Its author or
@@ -1018,7 +1018,8 @@ the folded record sections, under the reserved kind `navigation`. An application
 - `shell.js` and `workspace-host.js` read the state while they draw the menu, so `workspace-preferences.js` loads before
   `shell.js`. A submenu opened in the minimized menu's panel also opens in the menu.
 - `shell.html` minimizes the sidebar itself, before the first paint, and hides the menu while `#app` has
-  `data-layout-pending`: a slow first load never shows another menu state.
+  `data-nav-pending`: a slow first load never shows another menu state. `workspace-host.js` removes that
+  attribute as soon as it has drawn the menu, so a page that then fails to open leaves the menu usable.
 - A long menu starts on the current page's link (`CrmNextShell.revealActive()`).
 
 A click on a menu link often opens the next page before the save ends. On `pagehide`, `workspace-preferences.js` leaves

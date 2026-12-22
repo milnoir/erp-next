@@ -46,9 +46,9 @@ class PreviewTest(unittest.TestCase):
             self.edition_request('triplan_next_destination_collection', operation='save')
 
     def test_agenda_adds_the_tasks_and_the_accounts_editions_read_only(self):
-        """The agenda's sources in Triplan (#1116): the tasks module's, then « Mes éditions », each opening its page."""
+        """The agenda's sources in Triplan (#1116): the tasks module's, « Mes éditions », then the absences (#1377), each opening its page."""
         config = self.edition_request('crm_next_calendar', operation='config')
-        self.assertEqual(['events', 'tasks', 'editions'], [source['key'] for source in config['sources']])
+        self.assertEqual(['events', 'tasks', 'editions', 'absences'], [source['key'] for source in config['sources']])
         first = date.today().replace(day=1)
         items = self.edition_request('crm_next_calendar', operation='range', start=first.isoformat(), end=(first + timedelta(days=41)).isoformat(),
                                      sources='editions')['items']
@@ -60,6 +60,10 @@ class PreviewTest(unittest.TestCase):
                                      sources='tasks')['items']
         self.assertTrue(tasks)
         self.assertTrue(all(item['url'] == 'tasks?task_id=' + item['id'].split(':')[1] and not item['allDay'] for item in tasks))
+        # Colleagues see who is absent and when, never the kind or the reason.
+        absences = self.edition_request('crm_next_calendar', operation='range', start=f'{first.year}-08-01', end=f'{first.year}-08-31', sources='absences')['items']
+        self.assertEqual([(f'{first.year}-08-03', f'{first.year}-08-08')], [(item['start'], item['end']) for item in absences])
+        self.assertTrue(all(item['title'].startswith('Absent · ') and item['allDay'] and not item['editable'] and not item['details'] for item in absences))
 
     def test_edition_range_and_presence_read_use_canonical_synthetic_values(self):
         rows = self.edition_request('get_editions_by_date_range', start_date='2026-11-24', end_date='2026-11-24')

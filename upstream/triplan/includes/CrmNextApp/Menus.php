@@ -46,6 +46,10 @@ final class Menus
         // Availability (#1432): pages without a module permission; their page rule admits accompagnateurs and organisers.
         $rows[] = ['title'=>'Mes disponibilités', 'url'=>'/CRM/' . Hr::MY_AVAILABILITY];
         $rows[] = ['title'=>'Disponibilités', 'url'=>'/CRM/' . Hr::AVAILABILITY];
+        // « Agenda » (#1116): in the office roles' menus since #1377.
+        $rows[] = ['title'=>'Agenda', 'url'=>'/CRM/agenda'];
+        // « Mes congés » (#1377): the office staff, by its page rule.
+        $rows[] = ['title'=>'Mes congés', 'url'=>'/CRM/' . Hr::MY_LEAVE];
         return $rows;
     }
 

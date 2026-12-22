@@ -12,6 +12,8 @@ import hashlib
 import json
 import uuid
 
+PAYROLL = None  # The « Paie des salariés » fixtures, set by the application: « Ma paie » lists Karim's payslips too.
+
 
 def trip(edition, name, destination, depart, back, nights, role, rate, source, pay, commission, rate_pct, margin, parts, total, status, alerts=()):
     return {'edition_id': edition, 'nom': name, 'destination': destination, 'prive': False, 'date_depart': depart, 'date_retour': back, 'nuits': nights,
@@ -98,7 +100,7 @@ def mine(store):
 def handle(handler, params, state):
     action, operation = params.get('action'), params.get('operation')
     if action == 'triplan_next_personal' and operation == 'my_pay':
-        handler.send_json(mine(seed(state)))
+        handler.send_json(dict(mine(seed(state)), bulletins=PAYROLL.mine(PAYROLL.seed(state)) if PAYROLL else []))
         return True
     if action != 'triplan_next_pay_statements':
         return False

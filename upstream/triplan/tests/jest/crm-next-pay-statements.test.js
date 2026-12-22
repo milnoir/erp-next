@@ -129,10 +129,10 @@ describe('Ma paie page',()=>{
   let host,controller,transport;
   const text=()=>host.textContent.replace(/\s+/g,' ');
   afterEach(()=>{controller?.destroy();delete window.TriplanNextMyPay;});
-  const mount=async rows=>{
+  const mount=async(rows,bulletins=[])=>{
     document.body.innerHTML='<main id="dashboards-page"></main>';host=document.querySelector('#dashboards-page');
     window.eval(read('my-pay-page.js'));
-    transport={read:jest.fn(async()=>({releves:rows}))};
+    transport={read:jest.fn(async()=>({releves:rows,bulletins}))};
     controller=window.TriplanNextMyPay.mount(host,{transport});await controller.ready;await flush();
   };
 
@@ -155,6 +155,21 @@ describe('Ma paie page',()=>{
 
   test('says so when nothing is approved yet',async()=>{
     await mount([]);
-    expect(text()).toContain('Aucun relevé validé pour le moment.');
+    expect(text()).toContain('Aucun relevé ni bulletin de paie disponible pour le moment.');
+  });
+
+  test('lists the payslips with their amounts and PDF, in month order with the statements',async()=>{
+    const slip=(mois,over={})=>({mois,statut:'paye',brut:'10000.00',cotisations:'300.00',impot:'940.00',net:'8760.00',valide_le:'2026-04-02',paiement:{date:'2026-04-05',reference:'VIR-<9>'},url:'https://exemple.test/?month='+mois+'&nonce=n',...over});
+    await mount([{mois:'2026-03',statut:'valide',voyages:[],ajustements:[],totaux:{voyages:0,paie_voyage:'0.00',commission:'0.00',primes:'120.00',retenues:'0.00',total:'120.00'},valide_le:'2026-04-02',paiement:null}],
+      [slip('2026-04'),slip('2026-02',{statut:'valide',paiement:null})]);
+    const months=[...host.querySelectorAll('.mpp-month')];
+    expect(months.map(month=>month.querySelector('summary strong').textContent.toLowerCase())).toEqual(['avril 2026','mars 2026','février 2026']);
+    expect(months.map(month=>month.open)).toEqual([true,false,false]);
+    const clean=node=>node.textContent.replace(/\s+/g,' ').trim();
+    expect([...months[0].querySelectorAll('.psp-totals > div')].map(clean)).toEqual(['Salaire brut10 000,00 MAD','Cotisations−300,00 MAD','Impôt sur le revenu−940,00 MAD','Net à payer8 760,00 MAD']);
+    expect(clean(months[0])).toContain('réf. VIR-<9>');
+    expect(months[0].querySelector('a[download]').getAttribute('href')).toBe('https://exemple.test/?month=2026-04&nonce=n');
+    expect(months[1].querySelector('a')).toBeNull();
+    expect(clean(months[2])).toContain('Le virement n’est pas encore noté.');
   });
 });

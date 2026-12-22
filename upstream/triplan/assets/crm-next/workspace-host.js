@@ -93,6 +93,7 @@
     const groups=[...$('.expanded-nav').querySelectorAll(':scope > .nav-group')];
     $('.rail-nav').innerHTML=groups.map((group,index)=>{const heading=group.querySelector('summary');return '<button class="rail-button" data-rail="'+index+'" aria-label="'+esc(heading.textContent.trim())+'" title="'+esc(heading.textContent.trim())+'" aria-expanded="false" aria-controls="rail-menu">'+heading.querySelector('i').outerHTML+'</button>';}).join('');
     [...$('.expanded-nav').children].filter(node=>!node.matches('details')).forEach(node=>{const copy=node.cloneNode(true);copy.className='rail-button';copy.setAttribute('aria-label',node.textContent.trim());copy.title=node.textContent.trim();copy.querySelectorAll('span').forEach(span=>span.remove());$('.rail-nav').append(copy);});
+    $('#app').removeAttribute('data-nav-pending');// Drawn: a page that fails to mount must not keep the menu hidden.
     $('.expanded-nav').querySelectorAll('details').forEach(group=>group.addEventListener('toggle',()=>{
       activeNav();if(group.dataset.navState)window.CrmNextWorkspacePreferences?.set('navigation',group.dataset.navState,group.open);
     }));

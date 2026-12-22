@@ -76,7 +76,7 @@ def registry():
         job('seo_sitemap_generate', 'Generation des sitemaps', 'wp_cron', 'triplan_seo_sitemap_generate', 'Quotidienne.', 'SEO',
             {'status': 'empty', 'message': 'File WP-Cron.', 'pending': 0}, None,
             manual('job', 'Regenerera les sitemaps et llms.txt via le hook de production.'), logic='Regenere les sitemaps XML et llms.txt.'),
-        job('meta_ads_daily_sync', 'Synchronisation Meta Ads', 'action_scheduler', 'triplan_meta_ads_daily_sync', 'Quotidienne, reprise glissante de 30 jours.', 'Marketing',
+        job('meta_ads_daily_sync', 'Synchronisation des dépenses Meta Ads', 'action_scheduler', 'triplan_meta_ads_daily_sync', 'Toutes les heures, tous les jours, toutes les semaines ou tous les 30 jours.', 'Marketing',
             {'status': 'not_available', 'message': 'API Action Scheduler indisponible.'}, latest('running', -45, 0, 0),
             manual('job', 'Lance une synchronisation Meta Ads immediate via la file.'), logic='Synchronise la depense publicitaire par campagne et par jour.'),
         job('manual_scheduled_action_dispatch', 'Lancement manuel depuis le CRM', 'crm_manual', '', 'A la demande d un administrateur.', 'Audit CRM',

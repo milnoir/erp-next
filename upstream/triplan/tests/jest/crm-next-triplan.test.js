@@ -29,6 +29,19 @@ describe('public holidays', () => {
       expect(fields(window.CrmNextHolidays.forYear(year))).toEqual(fields(window.TriplanMoroccoHolidays.forYear(year)));
     }
   });
+
+  // The server counts leave days with the same dataset (TriplanCRM\Hr\PublicHolidays, #1377): LeaveTest.php reads this fixture too.
+  test('the calendars and the server share the same dates', () => {
+    window.TriplanNextConfig = { i18n: { holidays: ['morocco'] } };
+    window.eval(i18n);
+    delete window.CrmNextHolidays;
+    window.eval(read('assets/crm-next/holidays.js'));
+    window.eval(read('assets/crm-next/holidays/morocco.js'));
+    const years = JSON.parse(read('tests/fixtures/moroccan-holidays.json'));
+    Object.entries(years).forEach(([year, rows]) => {
+      expect(window.CrmNextHolidays.forYear(Number(year)).map(({ date, name, provisional }) => [date, name, provisional])).toEqual(rows);
+    });
+  });
 });
 
 describe('bundle assets', () => {

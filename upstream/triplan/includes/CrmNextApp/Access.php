@@ -66,12 +66,14 @@ final class Access
         Hooks::add('roles.delete_cleanup', [self::class, 'forgetEditionTeamRole'], [\CrmNext\Modules\Menus\CrmMenus::class, 'forgetRole'], [self::class, 'forgetMobileMenuRole']);
         // Customer roles must never acquire CRM access, even through stale saved settings.
         Hooks::add('access.never_admitted', 'email_validation', 'email_validation_success');
-        Hooks::provide('access.menu_role', [\CrmNext\Modules\Menus\CrmMenus::class, 'roleAccess']);
+        Hooks::provide('access.menu_role', [self::class, 'menuRole']);
         Hooks::provide('access.permission_keys', [\TriplanCRM\Support\Admin\CrmMenu::class, 'permissions']);
         Hooks::provide('access.menu_tree', [\TriplanCRM\Support\Admin\CrmMenu::class, 'all']);
         Hooks::provide('access.default_permissions', [self::class, 'defaultPermissions']);
-        // « Agenda » (calendar module, #1116) stays reserved to administrators until the owner adds it to menus.
-        Hooks::add('access.admin_only', 'configuration.task-types', 'configuration.menu-builder', 'organisation.agenda');
+        // « Agenda » (organisation.agenda) follows the menus of the office roles since #1377 (menuRole() keeps it from the others).
+        Hooks::add('access.admin_only', 'configuration.task-types', 'configuration.menu-builder');
+        // « RH › Congés » (#1377): the reasons and the certificates are for administrators only, whatever a role's menu shows.
+        Hooks::add('access.admin_only', 'rh.leave');
         Hooks::provide('access.page_permission', [self::class, 'pagePermission']);
         Hooks::provide('access.menu_page_permissions', [self::class, 'menuPagePermissions']);
         Hooks::provide('access.denied_path', [self::class, 'deniedPath']);
@@ -86,6 +88,14 @@ final class Access
         Hooks::provide('access.record_permissions', [self::class, 'recordPermissions']);
         Hooks::add('access.record_fields', 'lead_id', 'lead_ids', 'contact_id', 'duplicate_id');
         Hooks::provide('access.record_targets', [self::class, 'recordTargets']);
+    }
+
+    /** A role's access is what its menu links to; « Agenda » is for the office roles, whatever a shared menu shows (#1377, D-36). */
+    public static function menuRole(string $role): ?array
+    {
+        $access = \CrmNext\Modules\Menus\CrmMenus::roleAccess($role);
+        if ($access && !in_array($role, \TriplanCRM\Hr\Leaves::officeRoles(), true)) $access['permissions'] = array_values(array_diff($access['permissions'], ['organisation.agenda']));
+        return $access;
     }
 
     public static function leadTab(string $type): string
@@ -179,6 +189,7 @@ final class Access
     /** Null denotes an unrelated/public action. [] denotes personal CRM services. */
     public static function ajaxPermissions(string $action, array $request): ?array
     {
+        if ($action === 'triplan_hr_payslip') return []; // Payslip::download(): one's own payslip, or anyone's with the payroll right.
         if ($action === 'tp_loyalty_manage') return []; // LoyaltyAdmin validates staff admission, contact/lead scopes and its nonce.
         if ($action === 'triplan_loyalty_register') return ['organisation.loyalty']; // The loyalty register (#652), read only.
         if (in_array($action, ['triplan_assignments','triplan_assignment_inbox','triplan_task_comments','triplan_task_comment_file'], true)) return []; // Task services enforce membership and exact-object permissions.
@@ -188,6 +199,9 @@ final class Access
         if (in_array($action, ['triplan_rich_members','triplan_rich_profile','triplan_rich_image'], true)) return []; // Services check admission, scope and nonce.
         if ($action === 'triplan_team_evaluation_resend') return ['organisation.editions','analytics.team-evaluations'];
         if ($action === 'triplan_edition_team_planning') return ['organisation.editions'];
+        // Leave (#1377): each operation checks the person or the administrator itself (Leaves); the certificate is administrators only.
+        if ($action === 'triplan_next_leave') return [];
+        if ($action === 'triplan_leave_certificate') return ['rh.leave'];
         // MarketingGate checks the exact right of each operation (settings, send or emergency stop).
         if ($action === 'triplan_marketing_settings') return ['marketing.marketing-settings', 'marketing.campaigns'];
         // Audiences (#963): reading needs the Audiences or Campagnes page; Audiences checks the « Préparer » right to change one.

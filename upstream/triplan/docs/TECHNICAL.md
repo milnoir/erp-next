@@ -578,6 +578,11 @@ the accountant's rates and rules as versions with a start date, empty by default
 net in whole centimes with those settings only and answers null while one is missing; `Hr/Payroll` stores each person's month
 in the user meta `tp_hr_payroll_<YYYY-MM>`. Right page `rh.payroll` plus action `hr.approve-pay`; tests `PayrollTest` and
 `tests/jest/crm-next-payroll.test.js` ([HR.md](HR.md#salaried-payroll-1375)).
+Payslips (#1376): `Hr/Payslip` makes the PDF at each download from the month's approved copy (admin-ajax
+`triplan_hr_payslip`, own payslip or `HrAccess::mayManagePayroll()`), only once an administrator recorded the accountant's
+sign-off on that version of the settings (`sign_off`, `withdraw_sign_off`); « Ma paie » lists them (`Payroll::mine()`).
+`Services/Pdf/PdfDocument` is the dompdf shell (fonts, options, logo) shared with `TicketPdf`
+([HR.md](HR.md#payslips-1376)).
 Accompagnateur experience (#1431): `Hr/Experience` counts each person's past, non-cancelled group trips per
 destination (repérage apart) from one pivot query over the editions; the team picker context
 (`EditionTableEditor`, field `team`) adds the counts for the trip's destination and orders the options, the

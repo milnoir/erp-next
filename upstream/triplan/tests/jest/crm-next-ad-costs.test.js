@@ -168,7 +168,7 @@ describe('campaign arrival and requested destinations (#1238)',()=>{
       {campaign:'TIDGHINE | LEADGEN',platform_label:'Meta Ads',spend:0,currency:'MAD',spend_by_currency:{MAD:0},leads:0,cpl:null,on_ad:0,later:0,destination_id:15,destination:'Tidghine',same_destination:0,destinations:[]}]}));
     await mount();
     const table=block('cpl').querySelector('#ad-costs-campaigns').parentElement;
-    expect([...table.querySelectorAll('thead th')].map(text)).toEqual(['Campagne','Plateforme','Dépense','Leads','Arrivée','Même destination','CPL']);
+    expect([...table.querySelectorAll('thead th')].map(text)).toEqual(['Campagne','Plateforme','Dépense','Leads (voyageurs)','Réservations','Réservations Meta (clic 7 j)','Arrivée','Même destination','CPL']);
     const rows=[...table.querySelectorAll('tbody > tr')];
     expect(rows).toHaveLength(5);
     expect(rows[0].querySelector('.ad-costs-split > span').style.width).toBe('25%');
@@ -186,7 +186,16 @@ describe('campaign arrival and requested destinations (#1238)',()=>{
     rows[2].querySelector('[data-cpl-destinations]').click();
     expect(text(rows[3].querySelector('.ad-costs-destinations-label'))).toBe('Destinations demandées · destination de la campagne non reconnue dans son nom');
     expect([...rows[3].querySelectorAll('li')].map(text)).toEqual(['Imilchil 2']);
-    expect([4,5].map(i=>text(rows[4].children[i]))).toEqual(['—','—']);
+    expect([4,5,6,7,8].map(i=>text(rows[4].children[i]))).toEqual(['0','—','—','—','—']);
+    expect(rows[1].cells[0].colSpan).toBe(9);
     expect(text(block('cpl').querySelector('.ad-costs-legend'))).toContain('Revenus plus tard');
+  });
+
+  test('the costs page says above the campaigns when Meta was last read (#1534)',async()=>{
+    data.cpl.mockImplementation(async()=>({...cpl(),meta_updated:'Meta : mis à jour à 15:02 · dépense du jour partielle'}));
+    await mount();
+    const updated=block('cpl').querySelector('.ad-costs-remark');
+    expect(text(updated)).toBe('Meta : mis à jour à 15:02 · dépense du jour partielle');
+    expect([updated.previousElementSibling.id,updated.nextElementSibling.className]).toEqual(['ad-costs-campaigns','ad-costs-scroll']);
   });
 });

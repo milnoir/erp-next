@@ -1,6 +1,7 @@
 // « RH › Paie des salariés » (#1375): the page shows the server's amounts (« — », never 0, when they are not known), names
 // what blocks a month, adds a bonus against its version, approves after a confirmation and records the transfer; the settings
-// ship empty, suggest nothing, and are saved whole against their version. Synthetic people and invented round numbers only.
+// ship empty, suggest nothing, and are saved whole against their version. Until the accountant's sign-off is recorded (#1376) the
+// month is a test and offers no payslip. Synthetic people and invented round numbers only.
 const fs=require('fs'),path=require('path');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8');
 const flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
@@ -10,9 +11,9 @@ const unknown={brut:'10000.00',cnss:null,amo:null,impot:null,net:null};
 const steps={cotisations:[{code:'cnss',libelle:'CNSS',assiette:'2000.00',taux:'10',montant:'200.00',deductible:true},{code:'amo',libelle:'AMO',assiette:'10000.00',taux:'1',montant:'100.00',deductible:true}],
   total_cotisations:'300.00',brut_imposable:'10000.00',cotisations_retirees:'300.00',deductions:[],base_imposable:'9700.00',impot:'940.00',net:'8760.00'};
 const payroll=(over={})=>({user_id:3,nom:'Karim <Test>',mois:'2026-03',contrat:'cdi',poste:'Commercial',statut:'brouillon',primes:[],voyages:[],montants:amounts(),calcul:steps,
-  reglages:{id:'s1',debut:'2026-01-01',manquants:[]},blocages:[],ecart:null,validation:null,paiement:null,actions:{modifier:true,valider:true,payer:false},soi:false,version:'v1',rib:'007780000123456789012345',cnss_manquant:false,...over});
+  reglages:{id:'s1',debut:'2026-01-01',manquants:[],approuves:true},bulletin:null,blocages:[],ecart:null,validation:null,paiement:null,actions:{modifier:true,valider:true,payer:false},soi:false,version:'v1',rib:'007780000123456789012345',cnss_manquant:false,...over});
 const month=(over={})=>({mois:'2026-03',salaries:[(({rib,cnss_manquant,...row})=>row)(payroll())],totaux:{salaries:1,a_valider:1,valides:0,payes:0,a_payer:'0.00',paye:'0.00',...amounts()},
-  reglages:{id:'s1',debut:'2026-01-01',manquants:[]},a_verifier:[{user_id:24,nom:'Nour Test',raison:'contrat_manquant'}],...over});
+  reglages:{id:'s1',debut:'2026-01-01',manquants:[],approuves:true},a_verifier:[{user_id:24,nom:'Nour Test',raison:'contrat_manquant'}],...over});
 const empty={cotisations:{cnss:{taux:'',plafond_type:'',plafond:'',deductible:''},amo:{taux:'',plafond_type:'',plafond:'',deductible:''}},assiettes:{salaire:{cnss:'',amo:'',ir:''},primes:{cnss:'',amo:'',ir:''},commission:{cnss:'',amo:'',ir:''}},
   deductions:{mode:'',lignes:[]},bareme:{methode:'',tranches:[]},arrondis:{cotisations:'',deductions:'',base:'',impot:'',net:''}};
 const choix={cotisations:{cnss:'CNSS',amo:'AMO'},elements:{salaire:'Salaire de base',primes:'Primes',commission:'Commission'},prelevements:{cnss:'CNSS',amo:'AMO',ir:'Impôt'},plafonds:{aucun:'Sans plafond',assiette:'Sur le salaire',montant:'Sur le montant'},
@@ -33,7 +34,8 @@ describe('Payroll page',()=>{
       expect(action).toBe('triplan_next_payroll');
       if(values.operation==='month')return list;
       if(values.operation==='settings')return JSON.parse(JSON.stringify(settings));
-      if(values.operation==='save_settings'){settings={...settings,version:'s1',versions:[{...JSON.parse(values.values),id:'n1',debut:values.start,manquants:['AMO : taux'],mois_valides:[],modifie_par:'Fatima Finance'}]};return JSON.parse(JSON.stringify(settings));}
+      if(values.operation==='save_settings'){settings={...settings,version:'s1',versions:[{...JSON.parse(values.values),id:'n1',debut:values.start,manquants:['AMO : taux'],mois_valides:[],mois_test:[],accord:null,modifie_par:'Fatima Finance'}]};return JSON.parse(JSON.stringify(settings));}
+      if(['sign_off','withdraw_sign_off'].includes(values.operation)){settings={...settings,version:'s2',versions:settings.versions.map(row=>({...row,accord:values.operation==='sign_off'?{comptable:values.accountant,date:values.date,mois_test:values.month,par:'Nadia Admin'}:null}))};return JSON.parse(JSON.stringify(settings));}
       if(values.operation==='read')return JSON.parse(JSON.stringify(current));
       if(values.version!==current.version)throw Error('La paie a changé. Relisez-la avant de continuer.');
       if(values.operation==='bonus'){current={...current,version:'v2',primes:[{id:'b1',montant:'500.00',motif:values.reason,par:'Fatima Finance'}]};return current;}
@@ -53,6 +55,16 @@ describe('Payroll page',()=>{
     expect(cells(q('.prp-table tfoot tr'))[8]).toBe('8 760,00');
     expect(text()).toContain('Nour Test · type de contrat à renseigner');
     expect(q('.prp-notice')).toBeNull();
+  });
+
+  test('shows the unpaid days of the month, without deducting them',async()=>{
+    expect(text()).not.toContain('Congé sans solde');
+    list=month({salaries:[{...month().salaries[0],conges_sans_solde:1.5}]});current=payroll({conges_sans_solde:1.5});
+    await controller.reload();await flush();
+    expect(q('.prp-leave').textContent).toBe('Congé sans solde : 1,5 jours');
+    await click('[data-prp-open="3"]');
+    expect(q('.psp-state').textContent).toBe('Congé sans solde : 1,5 jours en mars 2026. Rien n’est déduit : à vous de décider.');
+    expect(text()).toContain('8 760,00');
   });
 
   test('an amount that cannot be computed is a dash, never 0, and the missing settings are named',async()=>{
@@ -128,12 +140,49 @@ describe('Payroll page',()=>{
   });
 
   test('settings used by an approved month are read only',async()=>{
-    settings.versions=[{...JSON.parse(JSON.stringify(empty)),id:'s1',debut:'2026-01-01',manquants:[],mois_valides:['2026-01'],modifie_par:''}];
+    settings.versions=[{...JSON.parse(JSON.stringify(empty)),id:'s1',debut:'2026-01-01',manquants:[],mois_valides:['2026-01'],mois_test:['2026-01'],accord:null,modifie_par:''}];
     await click('[data-prp-settings-toggle]');
     expect(q('[data-prs-delete]')).toBeNull();
     await click('[data-prs-edit="s1"]');
     expect(q('.prs-all').disabled).toBe(true);
     expect(q('.prs-form [type="submit"]')).toBeNull();
     expect(text()).toContain('janvier 2026');
+  });
+
+  test('a month the accountant has not approved is marked as a test and offers no payslip',async()=>{
+    const test={id:'s1',debut:'2026-01-01',manquants:[],approuves:false};
+    current=payroll({reglages:test});list=month({reglages:test});
+    await controller.reload();await flush();
+    expect(q('.prp-notice').textContent).toContain('Mois de test.');
+    await click('[data-prp-open="3"]');await click('[data-prp-approve]');
+    expect(confirm.mock.calls[0][0].message).toContain('Le comptable n’a pas encore approuvé ces réglages');
+    expect(text()).toContain('Mois de test : pas de bulletin avant l’accord du comptable.');
+    expect(q('.psp-actions a')).toBeNull();
+    current={...current,reglages:{...test,approuves:true},bulletin:'https://exemple.test/wp-admin/admin-ajax.php?action=triplan_hr_payslip&month=2026-03&user_id=3&nonce=n'};
+    list=month();await controller.reload();await flush();await click('[data-prp-open="3"]');await click('[data-prp-open="3"]');
+    expect(q('.prp-notice')).toBeNull();
+    expect(q('.psp-actions a[download]').getAttribute('href')).toBe(current.bulletin);
+  });
+
+  test('an administrator records and withdraws the sign-off; finance only reads it',async()=>{
+    settings.versions=[{...JSON.parse(JSON.stringify(empty)),id:'s1',debut:'2026-01-01',manquants:[],mois_valides:[],mois_test:['2026-03','2026-02'],accord:null,modifie_par:''}];
+    await click('[data-prp-settings-toggle]');
+    expect(q('.prs-accord').textContent).toContain('Sans accord du comptable');
+    expect(q('[data-prs-sign]')).toBeNull();
+    settings.peut_noter_accord=true;controller.destroy();
+    controller=window.TriplanNextPayroll.mount(host,{transport,notice,confirm,month:'2026-03'});await controller.ready;await flush();
+    await click('[data-prp-settings-toggle]');
+    await click('[data-prs-sign="s1"]');
+    expect([...q('[data-prs-sign-form] select').options].map(option=>option.value)).toEqual(['','2026-03','2026-02']);
+    expect([...host.querySelectorAll('[data-prs-sign-form] input')].map(input=>input.value)).toEqual(['','']);
+    await type('[data-prs-sign-form] [name="accountant"]','Cabinet Test');await type('[data-prs-sign-form] [name="date"]','2026-04-10','change');await type('[data-prs-sign-form] [name="month"]','2026-03','change');
+    await submit('[data-prs-sign-form]');
+    expect(calls('sign_off')).toEqual([{operation:'sign_off',version:'s0',id:'s1',accountant:'Cabinet Test',date:'2026-04-10',month:'2026-03'}]);
+    expect(q('.prs-accord').textContent).toContain('Approuvés par Cabinet Test le 10 avril 2026, mois de test : mars 2026.');
+    confirm.mockResolvedValueOnce(false);await click('[data-prs-withdraw]');
+    expect(calls('withdraw_sign_off')).toEqual([]);
+    await click('[data-prs-withdraw]');
+    expect(calls('withdraw_sign_off')).toEqual([{operation:'withdraw_sign_off',version:'s2',id:'s1'}]);
+    expect(q('[data-prs-sign="s1"]')).not.toBeNull();
   });
 });

@@ -18,12 +18,13 @@ STATUSES = {'team': 'Team', 'freelance': 'Freelance', 'former': 'Former', 'banne
 REASONS = {'demission': 'Démission', 'fin_contrat': 'Fin de contrat', 'licenciement': 'Licenciement'}
 TODAY = '2026-12-15'
 SECTIONS = {'personal': ['cin', 'birth_date', 'address', 'emergency_name', 'emergency_phone'],
-            'contract': ['type', 'job_title', 'start_date', 'end_date'], 'pay': ['rib', 'cnss', 'salary', 'daily_rate']}
+            'contract': ['type', 'job_title', 'start_date', 'end_date'],
+            'tax': ['auto_entrepreneur', 'ice', 'tax_id'], 'pay': ['rib', 'cnss', 'salary', 'daily_rate']}
 
 
-def person(user_id, name, roles, status, contract=None, pay=None, personal=None, documents=(), exit=None):
+def person(user_id, name, roles, status, contract=None, pay=None, personal=None, documents=(), exit=None, tax=None):
     empty = {key: {field: '' for field in fields} for key, fields in SECTIONS.items()}
-    file = {'personal': {**empty['personal'], **(personal or {})}, 'contract': {**empty['contract'], **(contract or {})}, 'pay': {**empty['pay'], **(pay or {})},
+    file = {'personal': {**empty['personal'], **(personal or {})}, 'contract': {**empty['contract'], **(contract or {})}, 'tax': {**empty['tax'], **(tax or {})}, 'pay': {**empty['pay'], **(pay or {})},
             'exit': {'date': '', 'reason': '', **(exit or {})}}
     return {'id': user_id, 'name': name, 'roles': roles, 'status': status, 'file': file, 'documents': list(documents), 'updated_label': ''}
 
@@ -38,7 +39,8 @@ def seed(state):
             person(9101, 'Salma Test', ['accompagnateur'], 'freelance', {'type': 'freelance', 'job_title': 'Accompagnatrice', 'start_date': '2025-03-01'},
                    {'rib': '011780000012345678901234', 'cnss': '123456789', 'daily_rate': '450.00'},
                    {'cin': 'AB123456', 'birth_date': '1996-05-14', 'address': '12 rue Exemple\nCasablanca', 'emergency_name': 'Contact Test', 'emergency_phone': '+212 600 000 000'},
-                   [document('a1', 'contract', 'contrat-salma-test.pdf', 245760, '02/03/2025'), document('a2', 'cin', 'cin-salma-test.png', 820000, '02/03/2025')]),
+                   [document('a1', 'contract', 'contrat-salma-test.pdf', 245760, '02/03/2025'), document('a2', 'cin', 'cin-salma-test.png', 820000, '02/03/2025')],
+                   tax={'auto_entrepreneur': 'yes', 'ice': '000000000000000', 'tax_id': '00000000'}),
             person(9102, 'Karim Test', ['commercial'], 'team', {'type': 'cdi', 'job_title': 'Commercial', 'start_date': '2024-09-01'}, {'salary': '8000.00'}),
             person(9103, 'Nadia Test', ['organisateur'], 'team', {'type': 'cdd', 'job_title': 'Organisatrice', 'start_date': '2026-01-05', 'end_date': '2026-12-31'},
                    exit={'date': '2026-12-31', 'reason': 'fin_contrat'}),
@@ -114,6 +116,10 @@ def handle(handler, params, state):
             raise error('Modifications invalides.', 422)
         if section == 'pay' and values['rib'] and len(values['rib'].replace(' ', '')) != 24:
             raise error('Le RIB doit compter 24 chiffres.', 422)
+        if section == 'tax' and values['auto_entrepreneur'] == 'yes' and not (values['ice'].strip() and values['tax_id'].strip()):
+            raise error('Un auto-entrepreneur doit avoir un ICE et un IF.', 422)
+        if section == 'tax' and values['auto_entrepreneur'] != 'yes':
+            values = {**values, 'ice': '', 'tax_id': ''}
         row['file'][section] = {key: str(value).strip() for key, value in values.items()}
     elif operation == 'upload':
         files = params.get('__files') or []

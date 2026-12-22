@@ -134,7 +134,7 @@
 
     // --- Cost per lead -----------------------------------------------------------------------------------------
     const metric = (label, value, hint = '') => '<div class="dashboard-metric"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(hint ? '<small>'+esc(hint)+'</small>' : '')+'</div>';
-    const table = (id, title, head, body, foot = '', after = '') => '<div class="ad-costs-table"><h3 id="'+id+'">'+esc(title)+'</h3><div class="ad-costs-scroll" tabindex="0" role="region" aria-labelledby="'+id+'"><table>'
+    const table = (id, title, head, body, foot = '', after = '', before = '') => '<div class="ad-costs-table"><h3 id="'+id+'">'+esc(title)+'</h3>'+before+'<div class="ad-costs-scroll" tabindex="0" role="region" aria-labelledby="'+id+'"><table>'
       +'<thead><tr>'+head.map(label => '<th scope="col">'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody>'+(foot ? '<tfoot>'+foot+'</tfoot>' : '')+'</table></div>'+after+'</div>';
     const emptyRow = (columns, text) => '<tr><td colspan="'+columns+'" class="ad-costs-empty">'+esc(text)+'</td></tr>';
     // Each campaign's row, arrival and requested destinations (#1234, #1238): shared with the Marketing dashboard.
@@ -153,7 +153,7 @@
         +'<p class="ad-costs-note">Événements Meta Purchase : <strong>'+esc(overall.purchases ?? 0)+'</strong> · Coût par événement : <strong>'+esc(F.unit(overall.cpp, currency))+'</strong></p>'
         +'<div class="ad-costs-tables is-stacked">'
         +table('ad-costs-platforms', 'Par plateforme', ['Plateforme', 'Dépense', 'Leads', 'CPL'], platformsRows || emptyRow(4, 'Aucune dépense sur la période'))
-        +table('ad-costs-campaigns', 'Par campagne', R.HEAD, campaignRows || emptyRow(7, 'Aucune campagne'), '', R.legend)
+        +table('ad-costs-campaigns', 'Par campagne', R.HEAD, campaignRows || emptyRow(R.HEAD.length, 'Aucune campagne'), '', R.footer({rows:result.campaigns}), R.updated(result))
         +'</div>';
     }
     const loadCpl = () => load('cpl', signal => data.cpl(cplRange.start, cplRange.end, signal), renderCpl);

@@ -4,7 +4,8 @@
    never 0, and what is missing is named. Finance approves each person's month (it never changes afterwards), then records the
    bank transfer. Every write names the version finance read (409 when it moved); the server checks the right (page
    rh.payroll and action hr.approve-pay) on every request and refuses a person's own payroll. Frame, states and forms are
-   « Relevés de paie »'s (.psp-*, .tpp-*, .al-*); « Réglages » is payroll-settings.js. */
+   « Relevés de paie »'s (.psp-*, .tpp-*, .al-*); « Réglages » is payroll-settings.js. Until an administrator records the
+   accountant's sign-off on the month's settings (#1376), the month is marked as a test and gives no payslip. */
 (() => {
   'use strict';
   const ACTION = 'triplan_next_payroll';
@@ -82,7 +83,8 @@
     // The settings of the month, when they stop everyone's approval.
     function settingsNotice() {
       const used = data.reglages;
-      if (used && !used.manquants.length) return '';
+      // Complete but not approved by the accountant (RH-17): a test month, without payslips.
+      if (used && !used.manquants.length) return used.approuves ? '' : '<p class="al-notice prp-notice" role="status">'+icon('flask')+'<span><strong>Mois de test.</strong> Le comptable n’a pas encore approuvé ces réglages : aucun bulletin de paie n’est remis.</span></p>';
       const text = used ? 'Réglages du '+fullDay(used.debut)+' : '+plural(used.manquants.length, 'valeur manquante', 'valeurs manquantes')+'. Aucune paie ne peut être validée.'
         : 'Aucun réglage de paie en vigueur à la fin '+ofMonth(month)+' : aucune paie ne peut être validée.';
       return '<p class="al-notice prp-notice" role="status">'+icon('triangle-exclamation')+'<span>'+esc(text)+'</span>'
@@ -96,11 +98,14 @@
         +rows.map(row => '<li>'+esc(row.nom)+' · '+esc(ASIDE[row.raison] || row.raison)+'</li>').join('')+'</ul></details>';
     }
 
+    // Unpaid leave of the month (#1377): information for finance, the CRM deducts nothing.
+    const unpaid = row => row.conges_sans_solde > 0 ? 'Congé sans solde : '+plural(row.conges_sans_solde, 'jour', 'jours').replace('.', ',') : '';
+
     function listRow(row) {
       const expanded = open === row.user_id, about = [CONTRACTS[row.contrat] || row.contrat, row.poste].filter(Boolean).join(' · ');
       return '<tr class="'+(expanded ? 'is-open' : '')+'"><th scope="row"><button type="button" class="psp-open" data-prp-open="'+row.user_id+'" aria-expanded="'+expanded+'" aria-controls="prp-detail">'
         +icon(expanded ? 'chevron-down' : 'chevron-right')+'<span><strong>'+esc(row.nom)+'</strong>'+(about ? '<small>'+esc(about)+'</small>' : '')
-        +(row.ecart ? '<small class="psp-gap-flag">Commission changée depuis la validation</small>' : '')+'</span></button></th>'
+        +(row.ecart ? '<small class="psp-gap-flag">Commission changée depuis la validation</small>' : '')+(unpaid(row) ? '<small class="prp-leave">'+esc(unpaid(row))+'</small>' : '')+'</span></button></th>'
         +COLUMNS.map(([key, label]) => '<td data-label="'+label+'" class="is-number'+(key === 'net' ? ' tpp-total' : '')+'">'+amount(row.montants[key])+'</td>').join('')
         +'<td data-label="État">'+badge(row)+'</td></tr>';
     }
@@ -118,6 +123,8 @@
       if (row.validation) lines.push(icon('lock')+'<span>Validé le '+esc(fullDay(row.validation.le))+(row.validation.par ? ' par '+esc(row.validation.par) : '')+'. Les montants ne changent plus.</span>');
       if (row.paiement) lines.push(icon('money-bill-transfer')+'<span>Virement du '+esc(fullDay(row.paiement.date))+' · réf. '+esc(row.paiement.reference)+(row.paiement.par ? ' · noté par '+esc(row.paiement.par) : '')+'</span>');
       if (row.ecart) lines.push(icon('triangle-exclamation')+'<span>La commission a changé de <strong>'+esc((Number(row.ecart) > 0 ? '+' : '')+money(row.ecart))+'</strong> depuis la validation. Cette paie reste telle quelle.</span>');
+      if (row.statut !== 'brouillon' && !row.reglages.approuves) lines.push(icon('flask')+'<span>Mois de test : pas de bulletin avant l’accord du comptable.</span>');
+      if (unpaid(row)) lines.push(icon('umbrella-beach')+'<span>'+esc(unpaid(row))+' en '+esc(lower(row.mois))+'. Rien n’est déduit : à vous de décider.</span>');
       if (row.soi) lines.push(icon('user-lock')+'<span>Votre propre paie : un autre membre de la finance la traite.</span>');
       const blockers = row.blocages.map(code => '<li>'+icon('triangle-exclamation')+'<span>'+esc(BLOCKERS[code] || code)
         +(code === 'reglages_incomplets' ? ' Manque : '+esc(row.reglages.manquants.join(' ; '))+'.' : '')+'</span></li>').join('');
@@ -191,7 +198,8 @@
           +'<div class="al-actions"><button type="submit" class="button primary"'+disabled+'>'+icon('check')+'<span>'+(busy === 'pay' ? 'Enregistrement…' : 'Enregistrer le virement')+'</span></button>'
           +'<button type="button" class="button" data-prp-pay-cancel'+disabled+'>Annuler</button></div></form>';
       }
-      return '<div class="psp-actions">'+rib+cnss+(errorAt === 'state' ? failed() : '')+(controls ? '<div class="al-actions">'+controls+'</div>' : '')+'</div>';
+      const payslip = row.bulletin ? '<a class="button" href="'+esc(row.bulletin)+'" download>'+icon('file-pdf')+'<span>Bulletin de paie</span></a>' : '';
+      return '<div class="psp-actions">'+rib+cnss+(errorAt === 'state' ? failed() : '')+(payslip || controls ? '<div class="al-actions">'+controls+payslip+'</div>' : '')+'</div>';
     }
 
     function detailCard() {
@@ -292,7 +300,8 @@
       const row = detail;
       if (!row || !row.actions.valider) return;
       const details = [{label:'Employé', value:row.nom}, {label:'Mois', value:monthLabel(row.mois)}, {label:'Brut', value:money(row.montants.brut)}, {label:'Net à payer', value:money(row.montants.net)}];
-      const accepted = await confirm({title:'Valider la paie', message:'Les montants et les réglages utilisés seront figés : aucun changement ne modifiera plus cette paie.', confirmLabel:'Valider la paie', details});
+      const accepted = await confirm({title:'Valider la paie', message:'Les montants et les réglages utilisés seront figés : aucun changement ne modifiera plus cette paie.'
+        +(row.reglages.approuves ? '' : ' Le comptable n’a pas encore approuvé ces réglages : s’il les corrige, ce mois gardera ces montants.'), confirmLabel:'Valider la paie', details});
       if (accepted) await write('approve', {}, 'Paie validée.');
     }
 

@@ -910,6 +910,11 @@ attention banner retained. Internal capacity outcomes still guard late payments.
   versions (« Complets », or the number of missing values in amber), then one form: empty fields say « À renseigner » in lists
   and nothing in inputs, with no example value anywhere. A version an approved month uses is read only, with a lock and the
   months.
+- Accountant's sign-off (#1376): one line under each complete version, a flask and « Sans accord du comptable » or a green
+  check and who approved it, with « Noter l’accord » (an inline form: name, date, test month) or « Retirer l’accord »
+  (`CrmConfirm`) for an administrator. Until then a tinted « Mois de test » notice sits above the month.
+- Payslips: « Bulletin de paie » in a locked person's card, « Télécharger le bulletin » in « Ma paie ». Both are links drawn
+  as buttons (`a.button`), so the browser downloads the PDF itself.
 
 ### Disponibilités (RH)
 

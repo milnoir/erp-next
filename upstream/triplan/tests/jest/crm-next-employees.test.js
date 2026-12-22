@@ -8,7 +8,7 @@ const fileOf=(name,type,bytes=12)=>new File(['x'.repeat(bytes)],name,{type});
 function employee(extra={}){
   return {kind:'employee',id:44,name:'Salma <Test>',roles:['accompagnateur'],role_labels:['Accompagnateur'],status:'freelance',status_label:'Freelance',former:false,
     personal:{cin:'AB123456',birth_date:'1996-05-14',address:'12 rue Exemple\nVille',emergency_name:'Contact Test',emergency_phone:'+212 600 000 000'},
-    contract:{type:'freelance',job_title:'Accompagnatrice',start_date:'2025-03-01',end_date:''},
+    contract:{type:'freelance',job_title:'Accompagnatrice',start_date:'2025-03-01',end_date:''},tax:{auto_entrepreneur:'',ice:'',tax_id:''},
     pay:{rib:'011780000012345678901234',cnss:'123456789',salary:'',daily_rate:'450.00'},
     documents:[{id:'a'.repeat(48),kind:'contract',kind_label:'Contrat signé',name:'contrat.pdf',size:245760,uploaded_label:'02/03/2025',uploaded_by:'Admin Test',url:'/wp-admin/admin-ajax.php?action=triplan_hr_document&user_id=44&document_id=aaa&nonce=n1'}],
     updated_label:'15/12/2026 10:30 · Admin Test',contracts:{cdi:'CDI',cdd:'CDD',freelance:'Freelance',stage:'Stage'},
@@ -99,6 +99,23 @@ describe('employee record',()=>{
     expect(q('[data-employee-form="pay"] [name="rib"]').disabled).toBe(true);expect(q('[data-employee-edit="personal"]').disabled).toBe(true);
     q('[data-employee-cancel="pay"]').click();await settle();
     expect(data.get).toHaveBeenCalledWith(44);expect(q('[data-employee-edit="personal"]').disabled).toBe(false);
+  });
+
+  test('the ICE and the IF show and are required with « Oui » only; other staff have no tax status',async()=>{
+    const field=name=>q('[data-employee-form="tax"] [name="'+name+'"]'),choose=value=>{field('auto_entrepreneur').value=value;field('auto_entrepreneur').dispatchEvent(new Event('change',{bubbles:true}));};
+    expect(q('[data-employee-block="tax"]').textContent).toContain('Auto-entrepreneur—');expect(q('[data-employee-block="tax"]').textContent).not.toContain('ICE');
+    q('[data-employee-edit="tax"]').click();
+    for(const name of ['ice','tax_id']){expect(field(name).closest('label').hidden).toBe(true);expect(field(name).required).toBe(false);}
+    choose('yes');
+    for(const name of ['ice','tax_id']){expect(field(name).closest('label').hidden).toBe(false);expect(field(name).required).toBe(true);}
+    for(const [name,value] of [['ice','000000000000000'],['tax_id','00000000']]){field(name).value=value;field(name).dispatchEvent(new Event('input',{bubbles:true}));}
+    choose('no');expect(field('ice').closest('label').hidden).toBe(true);expect(field('ice').required).toBe(false);
+    choose('yes');expect(field('ice').value).toBe('000000000000000');
+    submit('[data-employee-form="tax"]');await settle();
+    expect(data.save).toHaveBeenCalledWith(44,'tax',{auto_entrepreneur:'yes',ice:'000000000000000',tax_id:'00000000'},'v1');
+    const text=q('[data-employee-block="tax"]').textContent;expect(text).toContain('Oui');expect(text).toContain('000000000000000');expect(text).toContain('00000000');
+    mount(employee({roles:['commercial'],role_labels:['Commercial']}));
+    expect(q('[data-employee-block="tax"]')).toBeNull();expect(q('[data-employee-block="pay"]')).not.toBeNull();
   });
 
   test('an upload is checked here first, then sent with the version; a removal is confirmed',async()=>{

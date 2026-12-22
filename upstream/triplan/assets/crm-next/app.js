@@ -1161,7 +1161,7 @@
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureEmployees();await window.PrototypeEmployeesPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'employee');chrome();}catch(error){W.clearLoading();$('#employees-page').innerHTML=empty({title:'Employés indisponibles',detail:error.message,action:'retry-employees-page',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-employees-page"]')){employeesTask=null;void ready();}});void ready();
-    window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values())void entry.controllers.employee?.heartbeat?.().catch(()=>{});if(document.hidden||interacting())return;return window.PrototypeEmployeesPage?.reload({quiet:true});});
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values()){void entry.controllers.employee?.heartbeat?.().catch(()=>{});void entry.controllers.leave?.heartbeat?.();}if(document.hidden||interacting())return;return window.PrototypeEmployeesPage?.reload({quiet:true});});
   }});
   W.extend({selected(selected,opened){window.PrototypeEmployeesPage?.selected(selected,opened);}});
   // « RH › Caisses » (#1373): the accompagnateurs' cash through triplan_next_cash, which checks the cash right on every
@@ -1195,6 +1195,23 @@
   if(userKind&&page==='accompagnateurs'){const render=userKind.render,mount=userKind.mount;Object.assign(userKind,{
     render:record=>render(record)+((record.roles||[]).includes('accompagnateur')?'<section class="card exp-section" data-experience-section><div class="card-heading"><h3>Expérience</h3></div><div data-experience-body></div></section>':''),
     mount(record,api){mount?.call(this,record,api);api.attach('experience','[data-experience-section]',placeholder=>window.TriplanNextExperience?.section(placeholder,{id:record.id,load:(id,options)=>window.TriplanNextFieldTeam.experience(id,options)}),controller=>controller?.sync?.(record));}});}
+  // « Congés » (#1377) on an employee file, administrators only: kept apart from the file's data and version (leave-card.js).
+  const employeeKind=crmHost.spec('employee');
+  if(employeeKind&&config.leave?.administrator){const ensure=employeeKind.ensure,render=employeeKind.render,mount=employeeKind.mount;Object.assign(employeeKind,{
+    async ensure(...args){await ensure(...args);assetStyle('leave.css');assetStyle('analytics-loaders.css');for(const name of ['leave.js','leave-card.js'])await editionScript(name);},
+    render:record=>render(record)+window.TriplanNextLeaveCard.render(),
+    mount(record,api){mount.call(this,record,api);api.attach('leave','[data-leave-card]',placeholder=>window.TriplanNextLeaveCard.mount(placeholder,{id:record.id,notice:notify,onChange:()=>syncSaveState()}),controller=>controller?.sync?.(record));}});}
+  // « Mes congés » (the signed-in office colleague's own) and « RH › Congés » (administrators: requests, balances, settings)
+  // (#1377), full width, through triplan_next_leave, which checks every call. ?annee= and ?leave_id= open a year and a leave: WordPress keeps ?year= for its posts and answers 404.
+  let leaveView;
+  W.extend({unsaved:()=>!!leaveView?.hasDraft()});
+  for(const [name,label,script] of [['my-leave','Mes congés','my-leave-page.js'],['leave','Congés','leave-page.js']])crmHost.page(name,{match:()=>page===name,mount:()=>{
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label',label);$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux congés';
+    const ready=async()=>{try{for(const style of ['analytics-loaders.css','trip-pay.css','leave.css'])assetStyle(style);await editionScript('leave.js');await editionScript(script);leaveView?.destroy();
+      leaveView=(name==='leave'?window.TriplanNextLeavePage:window.TriplanNextMyLeave).mount(host,{year:config.route.query?.annee,leaveId:config.route.query?.leave_id,notice:notify,employeeUrl:config.baseUrl+'employees?user_id='});await leaveView.ready;}catch(error){host.innerHTML=empty({title:'Congés indisponibles',detail:error.message,action:'retry-leave',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-leave"]'))void ready();});void ready();
+    window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting())return;return leaveView?.reload();});
+  }});
   // « RH › Paie des voyages » (#1371): each trip's accompagnateur pay by departure month and the pay settings, full width,
   // through triplan_next_trip_pay, which checks the HR right (page rh.trip-pay and action hr.trip-pay) on every request.
   let tripPay;

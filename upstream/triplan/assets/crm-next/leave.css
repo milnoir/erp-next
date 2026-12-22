@@ -1,0 +1,84 @@
+/* Leave (#1377): « Mes congés », « RH › Congés » and the « Congés » card of an employee file. The page frame, cards and
+   counters are the loaders' (.al-*) and the pay pages' (.tpp-*), loaded with this file on the two pages; the card also
+   lives in a record, so the pieces it uses are complete here. */
+.lv-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; }
+.lv-head h2 .badge { margin-left:6px; vertical-align:middle; }
+.lv-page h2:focus:not(:focus-visible), .lv-item:focus:not(:focus-visible) { outline:none; }
+.lv-page .lv-year { min-width:4em; }
+.lv-filters { display:flex; flex-wrap:wrap; gap:8px; }
+.lv-filters[hidden] { display:none; }
+.lv-filters .field { flex:0 1 200px; width:200px; }
+.lv-metrics dd small { display:block; color:var(--muted); font-size:var(--type-meta); font-weight:400; }
+.lv-people td small { display:block; color:var(--muted); font-size:var(--type-meta); }
+.lv-people th a { color:var(--text); font-weight:600; text-decoration:none; }
+.lv-people th a:hover { color:var(--accent-ink); text-decoration:underline; }
+.lv-people .is-negative strong { color:var(--danger); }
+
+.lv-dates { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap:12px 16px; }
+.lv-dates > .al-wide { grid-column:1 / -1; }
+.lv-halves { display:contents; }
+.lv-preview { display:flex; flex-direction:column; gap:6px; }
+.lv-preview:empty { display:none; }
+.lv-count { margin:0; color:var(--text); font-size:14px; }
+.lv-warn { display:flex; align-items:flex-start; gap:8px; margin:0; padding:8px 10px; border-radius:var(--control-radius); background:var(--warning-surface); color:var(--text); font-size:13px; line-height:1.45; }
+.lv-warn i { margin-top:3px; color:var(--warning); }
+
+.lv-list { display:flex; flex-direction:column; gap:12px; margin:0; padding:0; list-style:none; }
+.lv-item { display:flex; flex-direction:column; gap:6px; min-width:0; padding-top:12px; border-top:1px solid var(--border); }
+.lv-item:first-child { padding-top:0; border-top:0; }
+.lv-item.is-target { box-shadow:inset 3px 0 0 var(--accent-ink); padding-left:12px; }
+.lv-line { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; font-size:13px; }
+.lv-kind { font-weight:600; }
+.lv-badge { font-weight:600; }
+.lv-badge.is-waiting { color:var(--warning); background:var(--warning-surface); }
+.lv-badge.is-approved { color:var(--success); background:color-mix(in srgb, var(--success) 12%, transparent); }
+.lv-badge.is-refused { color:var(--danger); background:var(--danger-surface); }
+.lv-badge.is-closed { color:var(--muted); background:var(--field); }
+.lv-when { margin:0; font-size:13px; font-variant-numeric:tabular-nums; }
+.lv-fact { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; margin:0; color:var(--muted); font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
+.lv-fact a { display:inline-flex; align-items:center; gap:6px; color:var(--accent-ink); }
+.lv-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; }
+.lv-granted { display:flex; align-items:center; gap:8px; margin-right:auto; color:var(--muted); font-size:13px; }
+.lv-granted input { width:5em; min-height:36px; padding:0 8px; border:1px solid var(--control-border); border-radius:var(--control-radius); background:var(--field); color:var(--text); font-variant-numeric:tabular-nums; }
+.lv-file { position:relative; cursor:pointer; }
+.lv-file.is-disabled { cursor:default; opacity:.55; }
+.lv-file:focus-within { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.lv-shorten { display:flex; flex-direction:column; gap:12px; padding:12px; border-radius:var(--radius); background:var(--field); }
+.lv-shorten :is(input, select) { background:var(--surface); }
+.lv-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; }
+.lv-foot .lv-actions { flex:1 1 auto; }
+.lv-history[open] { flex:1 1 100%; }
+.lv-history summary { width:fit-content; color:var(--muted); font-size:var(--type-meta); cursor:pointer; }
+.lv-history ol { margin:6px 0 0; padding:0 0 0 18px; color:var(--muted); font-size:var(--type-meta); line-height:1.6; }
+
+.lv-days, .lv-events { min-width:0; margin:0; padding:0; border:0; }
+.lv-days legend, .lv-events legend { padding:0; margin-bottom:6px; color:var(--muted); font-size:var(--type-meta); }
+.lv-days > div { display:flex; flex-wrap:wrap; gap:0 16px; }
+.lv-days .al-check { display:flex; align-items:center; gap:8px; min-height:36px; color:var(--text); font-size:13px; cursor:pointer; }
+.lv-days .al-check input { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent-ink); }
+.lv-events ul { display:flex; flex-direction:column; gap:8px; margin:0 0 10px; padding:0; list-style:none; }
+.lv-events li { display:grid; grid-template-columns:minmax(0, 1fr) 6em auto; align-items:center; gap:8px; max-width:640px; }
+.lv-events .al-note { margin-bottom:10px; }
+
+.lv-card { margin-top:var(--workspace-gap); }
+.lv-card[hidden] { display:none; }
+.lv-card .card-heading h3 { margin:0; }
+.lv-card .workspace-facts { margin:0; }
+.lv-years { display:flex; flex-direction:column; gap:10px; margin:12px 0 0; padding:0; list-style:none; }
+.lv-years li { display:flex; flex-direction:column; gap:4px; padding-top:10px; border-top:1px solid var(--border); }
+.lv-years .lv-balance { font-weight:600; }
+.lv-cell { display:flex; flex-direction:column; gap:8px; max-width:420px; }
+
+@container loaders (max-width:639px) {
+  .lv-page .lv-actions .button { flex:1 1 auto; justify-content:center; }
+  .lv-granted { flex:1 1 100%; }
+  .lv-filters, .lv-page [data-lv-years] { flex:1 1 100%; }
+  .lv-filters .field { flex:1 1 140px; }
+  .lv-page [data-lv-new] { flex:1 1 100%; justify-content:center; }
+}
+@media (max-width:760px) {
+  .lv-actions .button, .lv-page .tpp-tools .button, .lv-days .al-check, .lv-events .button, .lv-history summary { min-height:44px; }
+  .lv-history summary { display:list-item; align-content:center; }
+  .lv-events .icon-button, .lv-card .icon-button { min-width:44px; min-height:44px; }
+  .lv-granted input { min-height:44px; font-size:16px; }
+}

@@ -11,7 +11,8 @@ import json
 import re
 
 PLATFORMS = {'meta': 'Meta Ads', 'google': 'Google Ads', 'tiktok': 'TikTok Ads', 'instagram': 'Instagram', 'other': 'Autre'}
-LEADS = {'test_ramadan': 12, 'test_search': 5, 'test_meta_api': 8}
+LEADS = {'test_ramadan': 12, 'test_search': 3, 'test_meta_api': 8}
+META_BOOKINGS = {'test_ramadan': None, 'test_meta_api': 11}  # None: a day of the period was never read from Meta (#1534)
 ACTIONS = {'dashboard_cpl', 'dashboard_ad_rate_get', 'dashboard_ad_rate_save', 'dashboard_ad_spend_list', 'dashboard_ad_spend_save',
            'dashboard_ad_spend_delete', 'dashboard_meta_ads_sync', 'dashboard_marketing_returns'}
 STATE = {}
@@ -72,7 +73,8 @@ def cpl(start, end):
     spend = round(sum(row['reporting_amount'] for row in rows), 2)
     campaigns, platforms = {}, {}
     for row in rows:
-        entry = campaigns.setdefault(row['campaign'], {'platform': row['platform'], 'platform_label': row['platform_label'], 'campaign': row['campaign'], 'spend': 0.0, 'leads': LEADS.get(row['campaign'], 0)})
+        entry = campaigns.setdefault(row['campaign'], {'platform': row['platform'], 'platform_label': row['platform_label'], 'campaign': row['campaign'], 'spend': 0.0, 'leads': LEADS.get(row['campaign'], 0),
+                                                        'bookings': (LEADS.get(row['campaign'], 0) + 1) // 2, 'meta_bookings': META_BOOKINGS.get(row['campaign']), 'cpl_low_sample': 0 < LEADS.get(row['campaign'], 0) < 5})
         entry['spend'] += row['reporting_amount']
         platform = platforms.setdefault(row['platform'], {'platform': row['platform'], 'label': row['platform_label'], 'spend': 0.0, 'leads': 0})
         platform['spend'] += row['reporting_amount']
@@ -85,7 +87,8 @@ def cpl(start, end):
                                            'visitors': visitors, 'cpv': _unit(spend, visitors), 'purchases': purchases, 'cpp': _unit(spend, purchases),
                                            'clients': clients, 'cost_per_client': _unit(spend, clients),
                                            'traffic': {'message': 'Test local : visiteurs fictifs.'}},
-            'platforms': [money(item) for item in platforms.values()], 'campaigns': [money(item) for item in campaigns.values()]}
+            'platforms': [money(item) for item in platforms.values()], 'campaigns': [money(item) for item in campaigns.values()],
+            'meta_updated': 'Meta : mis à jour à 15:02 · dépense du jour partielle' if rows else ''}
 
 
 def returns(start, end, destination):

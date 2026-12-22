@@ -175,7 +175,7 @@ if [ -n "$view" ]; then
   done
 fi
 
-: "${server_ssh_command:?scripts/lib/server-env.sh here is older than this script: run it from inside an up-to-date checkout, with the commit as its argument}"
+declare -F server_push > /dev/null || { echo "scripts/lib/server-env.sh here is older than this script: run it from inside an up-to-date checkout, with the commit as its argument." >&2; exit 2; }
 sha=$(git rev-parse --verify -q "$ref^{commit}") || { echo "Unknown commit: $ref" >&2; exit 2; }
 short=$(git rev-parse --short "$sha")
 if [ "$ref" = HEAD ] && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
@@ -426,17 +426,12 @@ state=$(launch check)
 if [ "$state" = NEW ] || [ "$state" = EMPTY ]; then
   status pending "Queued on the Hostinger host"
   echo "Uploading $short ($branch) ..."
-  # A Git push to the host's own repository: only the objects it lacks travel, and line
-  # endings stay as committed (also from Git for Windows). Each upload has its own ref, so
-  # sessions never compete for one. The first push into an empty repository sends the whole
-  # history: the others wait for it instead of sending it too. The time limits end a push
-  # whose connection died, which the host can take an hour to notice.
-  receive="timeout 1200 git-receive-pack"
+  # The first push into an empty repository sends the whole history: the others wait for it
+  # instead of sending it too.
+  receive=
   SECONDS=0
   [ "$state" = NEW ] || receive="flock -o -w 2400 ~/.triplan-server-tests/repo.lock timeout 2400 git-receive-pack"
-  GIT_SSH_COMMAND=$server_ssh_command git push -q --no-verify --receive-pack="$receive" \
-    "ssh://$SERVER_USER@$SERVER_HOST:$SERVER_PORT/~/.triplan-server-tests/repo.git" \
-    "$sha:refs/runs/$start-$short-$$" || {
+  server_push "$sha" "$receive" || {
     not_run; echo "NOT RUN $short: the upload was interrupted. Rerun to try again." >&2; exit 255; }
   echo "Uploaded in $SECONDS s."
   state=$(launch start) || {

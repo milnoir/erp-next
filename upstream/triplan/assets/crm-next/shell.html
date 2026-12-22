@@ -61,10 +61,10 @@
   <script defer src="row-context-menu.js"></script>
   <script defer src="menu-nav.js"></script>
   <script defer src="workspace-host.js"></script>
-<style>#app[data-layout-pending] :is(#split-layout,.expanded-nav,.rail-nav){visibility:hidden}</style></head>
+<style>#app[data-layout-pending] #split-layout,#app[data-nav-pending] :is(.expanded-nav,.rail-nav){visibility:hidden}</style></head>
 <body>
   <a class="skip-link" href="#workspace">Aller au contenu</a>
-  <div class="app" id="app" data-layout-pending>
+  <div class="app" id="app" data-layout-pending data-nav-pending>
     <script>/* The saved minimized menu, before the sidebar is painted (#1535); shell.js takes over. */
       if (window.CrmNextConfig.workspaceSections?.navigation?.minimized && !matchMedia('(max-width:1000px)').matches) document.getElementById('app').classList.add('nav-collapsed');</script>
     <aside class="sidebar" id="sidebar" aria-label="Navigation principale">

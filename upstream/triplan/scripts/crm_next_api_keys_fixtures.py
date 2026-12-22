@@ -171,7 +171,7 @@ def payload(state):
             for key, profile in meta['profiles'].items()]
     return {'canEdit': True, 'providers': providers, 'webhookUrl': 'https://staging.triplan.ma/wp-json/triplan/v1/whatsapp/webhook',
             'links': {'ga4Loader': '/CRM/ga4-loader', 'metaLoader': '/CRM/meta-campaign-loader'},
-            'metaAds': {'frequency': store['frequency'], 'frequencies': [{'key': 'daily', 'label': 'Quotidienne'}, {'key': 'weekly', 'label': 'Hebdomadaire'}, {'key': 'monthly', 'label': 'Tous les 30 jours'}],
+            'metaAds': {'frequency': store['frequency'], 'frequencies': [{'key': 'hourly', 'label': 'Toutes les heures'}, {'key': 'daily', 'label': 'Quotidienne'}, {'key': 'weekly', 'label': 'Hebdomadaire'}, {'key': 'monthly', 'label': 'Tous les 30 jours'}],
                         'nextRun': '15 décembre 2026 - 02:00' if meta['primary'] else '', 'revision': meta['revision'], 'keys': keys},
             'audiences': {'enabled': store['audiences'], 'production': False, 'scheduled': False, 'nextRun': '',
                           'last': {'at': '2 décembre 2026 - 04:00', 'ok': True, 'message': '', 'counts': {'past_travellers': 1840, 'booked_customers': 312}}},
@@ -270,7 +270,7 @@ def _save(state, params, error):
             reviews['layers'][str(form['google_review_scope'])] = chosen
         else:
             reviews['layers'].pop(str(form['google_review_scope']), None)
-    store['frequency'] = form.get('meta_ads_frequency') if form.get('meta_ads_frequency') in ('daily', 'weekly', 'monthly') else 'daily'
+    store['frequency'] = form.get('meta_ads_frequency') if form.get('meta_ads_frequency') in ('hourly', 'daily', 'weekly', 'monthly') else 'daily'
     store['audiences'] = bool(form.get('meta_audiences_enabled'))
     tested = None
     if form.get('tp_google_action') == 'test':

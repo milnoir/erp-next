@@ -188,7 +188,7 @@ final class Dashboards
         } elseif ($definition['kind']==='campaigns') {
             // The cost per lead's campaign rows as « Coûts & publicités » shows them; nothing is recomputed.
             $costs = AdSpendStore::getCpl($start,$end);
-            $result['rows'] = array_values($costs['campaigns']??[]); $result['currency'] = $costs['currency']??'MAD';
+            $result['rows'] = array_values($costs['campaigns']??[]); $result['currency'] = $costs['currency']??'MAD'; $result['meta_updated'] = $costs['meta_updated']??'';
         } elseif ($definition['kind']==='upcoming') {
             // #1100: `rows` is the short list, `more` the « Voir plus » rows; titles are plain text from the store.
             $raw = Leads::getUpcomingEditionFillRates(10, ['start'=>$start ?: null,'end'=>$end ?: null,'destinations'=>$f['destinations']]);

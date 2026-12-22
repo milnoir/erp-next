@@ -124,6 +124,8 @@ class PortablePreviewTest(unittest.TestCase):
         expected = [page for module in preview.MODULES for _, page, _ in preview.MODULE_PAGES.get(module, [])]
         shown = [child['page'] for group in config['navigation']['desktop'] for child in group['children']]
         self.assertEqual(sorted(shown), sorted(expected))
+        ids = [group.get('id') for group in config['navigation']['desktop']]
+        self.assertTrue(all(ids) and len(ids) == len(set(ids)), ids)  # A submenu is remembered by its id (#1535).
         self.assertTrue(set(expected) <= set(config['allowedPages']))
         # Application actions are not connected; core rules still apply.
         self.assertEqual(server.api(action='get_leads')[0], 405)

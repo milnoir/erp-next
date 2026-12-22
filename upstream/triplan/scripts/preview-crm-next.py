@@ -475,13 +475,13 @@ def nav_action(title, target, icon, show_title=True):
 
 def default_navigation():
     """The neutral application's menu: one entry per page of the generic modules in the bundle."""
-    groups = [('Tableaux de bord', 'chart-column', ['dashboards']), ('Relations', 'address-book', ['contacts']), ('Organisation', 'calendar-week', ['calendar']),
-              ('Configuration', 'gear', ['tasks', 'users', 'menus', 'personal-pages'])]
+    groups = [('dashboards', 'Tableaux de bord', 'chart-column', ['dashboards']), ('relations', 'Relations', 'address-book', ['contacts']),
+              ('organisation', 'Organisation', 'calendar-week', ['calendar']), ('settings', 'Configuration', 'gear', ['tasks', 'users', 'menus', 'personal-pages'])]
     desktop = []
-    for title, icon, modules in groups:
+    for key, title, icon, modules in groups:
         children = [nav_link(*page) for module in modules if module in MODULES for page in MODULE_PAGES[module]]
         if children:
-            desktop.append({'type': 'submenu', 'title': title, 'icon': 'fa-solid fa-' + icon, 'children': children})
+            desktop.append({'type': 'submenu', 'id': key, 'title': title, 'icon': 'fa-solid fa-' + icon, 'children': children})
     return {'desktop': desktop, 'header': [nav_action('Menu', 'toggle-nav', 'bars', False)], 'mobile': [nav_action('Menu', 'toggle-nav', 'bars', False)]}
 
 

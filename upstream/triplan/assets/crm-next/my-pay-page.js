@@ -1,4 +1,6 @@
-/* « Ma paie » (#1372, RH-06): the signed-in person's own monthly statements once finance has approved them, read only:
+/* « Ma paie » (#1372, RH-06; #1376, RH-16): the signed-in person's own monthly statements once finance has approved them, and
+   the salaried staff's payslips (« bulletins »: the month's amounts and the PDF) once the accountant has approved the rules.
+   Read only:
    each trip with its paid nights, rate, trip pay and commission share, the bonuses and deductions with their reason, the
    total and whether the transfer was made. Read through the personal operation my_pay of triplan_next_personal, which
    serves only the signed-in account (it refuses any user_id). Drafts are not shown: their amounts can still change.
@@ -22,7 +24,7 @@
   function mount(host, options = {}) {
     const transport = () => options.transport || window.CrmNextTransport;
     const events = new AbortController(), on = (type, handler) => host.addEventListener(type, handler, {signal:events.signal});
-    let rows = null, failure = '', reading = null, dead = false;
+    let rows = null, payslips = [], failure = '', reading = null, dead = false;
 
     function trip(row) {
       const dates = row.date_retour && row.date_retour !== row.date_depart ? day(row.date_depart)+' – '+day(row.date_retour) : day(row.date_depart);
@@ -56,15 +58,27 @@
         +'<div class="mpp-body">'+state+trips+adjustments+totals+'</div></details>';
     }
 
+    // A salaried month: its main amounts, then the payslip PDF, served to this person only (Payslip::download()).
+    function payslip(row, index) {
+      const paid = row.statut === 'paye' && row.paiement;
+      const badge = paid ? '<span class="badge psp-badge is-paid">'+icon('circle-check')+'Payé</span>' : '<span class="badge psp-badge is-approved">'+icon('lock')+'Validé, virement à venir</span>';
+      const totals = '<dl class="psp-totals">'+[['Salaire brut', money(row.brut)], ['Cotisations', '−'+money(row.cotisations)], ['Impôt sur le revenu', '−'+money(row.impot)]]
+        .map(([label, value]) => '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'<div class="is-total"><dt>Net à payer</dt><dd>'+esc(money(row.net))+'</dd></div></dl>';
+      const state = paid ? '<p class="psp-paid-line">'+icon('money-bill-transfer')+'<span>Virement du '+esc(fullDay(row.paiement.date))+' · réf. '+esc(row.paiement.reference)+'</span></p>'
+        : '<p class="psp-paid-line">'+icon('lock')+'<span>Validé par la finance'+(row.valide_le ? ' le '+esc(fullDay(row.valide_le)) : '')+'. Le virement n’est pas encore noté.</span></p>';
+      return '<details class="card al-card mpp-month"'+(index === 0 ? ' open' : '')+'><summary><span class="mpp-title"><strong>'+esc(monthLabel(row.mois))+'</strong><small>Bulletin de paie</small></span>'+badge+'<strong class="mpp-total">'+esc(money(row.net))+'</strong></summary>'
+        +'<div class="mpp-body">'+state+totals+'<div class="al-actions"><a class="button primary" href="'+esc(row.url)+'" download>'+icon('file-pdf')+'<span>Télécharger le bulletin</span></a></div></div></details>';
+    }
+
     function paint() {
       if (dead) return;
       let body;
       if (failure) body = '<section class="card al-card al-error" role="alert">'+icon('triangle-exclamation')+'<p>'+esc(failure)+'</p><div class="al-actions"><button type="button" class="button" data-mpp-retry>Réessayer</button></div></section>';
       else if (!rows) body = '<section class="card al-card" aria-hidden="true"><span class="skeleton-bar" style="width:40%"></span><span class="skeleton-bar" style="width:70%"></span></section><p class="visually-hidden" role="status">Chargement de votre paie…</p>';
-      else if (!rows.length) body = '<section class="card al-card tpp-none"><p>'+icon('wallet')+'Aucun relevé validé pour le moment. Un relevé apparaît ici quand la finance l’a validé.</p></section>';
-      else body = rows.map(statement).join('');
+      else if (!rows.length && !payslips.length) body = '<section class="card al-card tpp-none"><p>'+icon('wallet')+'Aucun relevé ni bulletin de paie disponible pour le moment.</p></section>';
+      else body = [...rows.map(row => [statement, row]), ...payslips.map(row => [payslip, row])].sort(([, a], [, b]) => b.mois.localeCompare(a.mois)).map(([render, row], index) => render(row, index)).join('');
       host.innerHTML = '<div class="al-page tpp-page psp-page mpp-page"><header class="al-head"><div><p class="al-eyebrow">'+icon('wallet')+'Personnel</p><h1>Ma paie</h1>'
-        +'<p>Vos relevés mensuels validés par la finance, par mois de départ des voyages.</p></div></header>'+body+'</div>';
+        +'<p>Vos relevés et bulletins de paie, par mois.</p></div></header>'+body+'</div>';
     }
 
     async function load() {
@@ -75,8 +89,8 @@
       try {
         const next = await transport().read(ACTION, {operation:'my_pay'}, request.signal, 'POST', {object:true, messages, timeout:30000});
         if (dead || reading !== request) return;
-        if (!Array.isArray(next.releves)) throw Error('Réponse incomplète.');
-        rows = next.releves;
+        if (!Array.isArray(next.releves) || !Array.isArray(next.bulletins)) throw Error('Réponse incomplète.');
+        rows = next.releves; payslips = next.bulletins;
       } catch (error) {
         if (dead || reading !== request) return;
         failure = error.name === 'AbortError' ? 'Délai dépassé. Réessayez.' : (error.message || messages.failed);

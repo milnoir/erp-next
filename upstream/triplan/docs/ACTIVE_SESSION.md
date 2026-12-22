@@ -1,3 +1,50 @@
+# Leave and absences of the office staff (v2) — #1377 — 2026-12-22
+
+- HR epic #1367 (RH-34 to RH-43, D-23 to D-39). PR #1533 (with #1529) and the address fix #1554 merged into `develop`
+  and deployed on staging. Card « Sur staging ».
+- « Mes congés », « RH › Congés » with the settings, the « Congés » card of the employee file, « Absent · Nom » in
+  « Agenda » (now open to the office roles) and the unpaid days on « Paie des salariés », with no deduction. See
+  [HR.md](HR.md#leave-and-absences-1377) and the [release note](releases/2026-12-22-hr-leave.md).
+- Settings are empty: the user or the accountant gives the yearly days, the counted weekdays and the family events.
+- For the user to confirm: the derived rules in HR.md. For the inbox (#981): `Leaves::absentOn()` and `absentAmong()`.
+
+# Salaried payroll and payslips (v2) — #1375, #1376 — 2026-12-22
+
+- HR epic #1367 (RH-13 to RH-17). PRs #1526 (b73c2880) and #1545 (d79ff226) are on `develop` and staging. Both cards
+  « Sur staging ». See [HR.md](HR.md#salaried-payroll-1375) and the release notes
+  [payroll](releases/2026-12-22-hr-salaried-payroll.md) and [payslips](releases/2026-12-22-hr-payslips.md).
+- The settings ship empty (D-22). A month with a missing value can't be approved, and no payslip opens before an administrator
+  records the accountant's sign-off. Choices D-40 to D-55 wait for confirmation.
+- Waiting on the accountant: every value and rule in [HR-LISTE-COMPTABLE.md](HR-LISTE-COMPTABLE.md), and a test month. The
+  criterion of #1375 (the test month matches exactly) can't be checked before.
+- The invented settings and test pay of the staging checks are deleted: staging holds no payroll settings.
+
+# Payzone: a second refund on one payment is confirmed (production hotfix) — 2026-12-22
+
+- Reported in chat (lead 116867). Production Payzone repeats one `gatewayProvidedId` on every operation of a charge, so the
+  second refund was taken for the first and dropped. `PayzoneRefundService::refundOperations()` now keeps each refund.
+- Live on staging (PR #1543) and production (PR #1542); the reported group is repaired and no other payment was stuck. See
+  the [release note](releases/2026-12-22-payzone-second-refund.md).
+
+# Auto-entrepreneur status on accompagnateurs' files (v2) — #1528 — 2026-12-22
+
+- HR epic #1367 (RH-09). PR #1530 merged into `develop` as 2f14ccd6 and deployed on staging. Card « Sur staging ».
+- « RH › Employés », file of an account with the Accompagnateur role: section « Statut fiscal » with
+  « Auto-entrepreneur » (Oui or Non), the ICE and the IF, both required with « Oui » and cleared otherwise. No effect
+  on pay. See [HR.md](HR.md#employee-file--as-built-1368).
+- Checked on staging with test accompagnateur 10927 (put back to empty) and test commercial 10929: refusals, save and
+  reload, « Non », no section for office staff, 375, 768, 1024 and 1440 px.
+
+# Team evaluation: transport questions for the whole team (production hotfix) — 2026-12-22
+
+- Asked in chat, no issue. With one confirmed transport everyone answers the transport and driver questions; « Équipe
+  affectée » only decides who receives the driver. Several confirmed transports split the questions by assignment; a
+  member assigned to none answers for all of them (user decision, PR #1552 and `develop` port #1553). See
+  [TEAM-EVALUATIONS.md](TEAM-EVALUATIONS.md#who-answers-about-a-transport) and the
+  [release note](releases/2026-12-22-transport-feedback-everyone.md).
+- PRs #1541 and #1552 deployed to production (4543f9ea); #1540 and #1553 checked on staging (c5f74b81). Shared contract:
+  milnoir/triplan-shared-context#40, waiting for a person to merge it.
+
 # Email campaigns, part 4 (v2) — #975, #973 — 2026-12-22
 
 - Marketing epic #957. Branch `feature/975-email-warmup-cap-20261222`: the marketing emails' daily cap and the pause on
@@ -35,6 +82,16 @@
   (part 3) and the warm-up cap (part 4, #973).
 - Checked on staging with test code `TEST-EMAIL975` (owner's OK; staging only, left active): the code now stays on
   one line on phones (#1520). Email photos are light JPEG copies (`EmailPhoto`, about 200 KB instead of 1.3–1.7 MB).
+
+# « Campagnes » compared with Meta, small samples, 25 October (production hotfix) — #1534 — 2026-12-22
+
+- Issue #1534 (`v1`). Branch `hotfix/1534-campagnes-meta-bookings-20261222` from `main`, then the `develop` port (CRM Next
+  « Coûts publicitaires » and « Campagnes »). Each campaign also shows its bookings and the bookings Meta credits to a
+  click (7 days); the CPL is grey under 5 leads; « Meta : mis à jour à hh:mm » says when Meta was last read and whether that
+  day is still partial. New hourly frequency for the Meta sync, with a growing wait after failures. Leads and CPL are unchanged. Schema `triplan_ad_spend` 1.3.0. See the [release note](releases/2026-12-22-campagnes-meta-bookings.md).
+- After the production deployment, each with the user's OK: set « Fréquence » to « Toutes les heures » (production is on
+  « Quotidienne »), and run `scripts/wp-cli/repair-meta-spend-20261025.php` once its previewed rows are approved (October
+  must total $2,552.86).
 
 # Private trip linked to a group-trip destination (v2) — #1442 — 2026-12-21
 

@@ -183,6 +183,20 @@ test('the page itself minimizes the menu before the first paint, on a wide scree
   window.matchMedia = () => ({matches: false}); window.eval(inline); expect(minimized()).toBe(true);
 });
 
+test('the menu shows once drawn, even when the page then fails to open (#1535)', () => {
+  document.head.insertAdjacentHTML('beforeend', shell.match(/<style>[^]*?<\/style>/)[0]);
+  const menu = document.querySelector('.expanded-nav'), visibility = () => getComputedStyle(menu).visibility;
+  expect(visibility()).toBe('hidden');
+  window.CrmNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: ['broken'], route: {page: 'broken', query: {}, title: 'Page'}, creationTypes: {},
+    navigation: {desktop: [{type: 'submenu', id: 'tools', title: 'Outils', children: [{type: 'url', page: 'notes', title: 'Notes', href: 'http://localhost/CRM/notes'}]}]}};
+  CORE_SCRIPTS.forEach(evaluate);
+  window.CrmNextHost.page('broken', {match: () => true, mount() { throw Error('Page en panne'); }});
+  expect(() => window.CrmNextHost.start()).toThrow('Page en panne');
+  expect(menu.textContent).toContain('Notes');
+  expect(visibility()).toBe('visible');
+  document.head.querySelectorAll('style').forEach(node => node.remove());
+});
+
 test('the calendar module mounts « Agenda » full width from its own files (#1116)', async () => {
   window.CrmNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, baseUrl: 'http://localhost/CRM/', allowedPages: ['agenda'], route: {page: 'agenda', query: {}, title: 'Agenda'}, navigation: {desktop: []}, creationTypes: {}};
   const controller = {ready: Promise.resolve(), dirty: jest.fn(() => true), heartbeat: jest.fn(), destroy: jest.fn()};

@@ -66,6 +66,22 @@ def in_force(store, month):
     return max(rows, key=lambda row: row['debut']) if rows else None
 
 
+def signed(store, identifier):
+    return any(row['id'] == identifier and row.get('accord') for row in store['settings'])
+
+
+def mine(store, user_id=9103):
+    """« Ma paie » (#1376): Karim's months with a payslip."""
+    rows = []
+    for (month, person), saved in sorted(store['people'].items(), reverse=True):
+        if person != user_id or saved.get('statut', 'brouillon') == 'brouillon' or not signed(store, saved['copie']['reglages']['id']):
+            continue
+        amounts, payment = saved['copie']['montants'], saved.get('paiement')
+        rows.append({'mois': month, 'statut': saved['statut'], 'brut': amounts['brut'], 'cotisations': saved['copie']['calcul']['total_cotisations'], 'impot': amounts['impot'], 'net': amounts['net'],
+                     'valide_le': saved['validation']['le'][:10], 'paiement': {'date': payment['date'], 'reference': payment['reference']} if payment else None, 'url': '#bulletin-%s' % month})
+    return rows
+
+
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode('utf-8')).hexdigest()
 
@@ -101,19 +117,22 @@ def build(store, month, user_id):
                          'total_cotisations': amount(cnss + amo), 'brut_imposable': amount(gross), 'cotisations_retirees': amount(cnss + amo), 'deductions': [], 'base_imposable': amount(base), 'impot': amount(tax), 'net': amount(base - tax)}
         row = {'user_id': user_id, 'nom': name, 'mois': month, 'contrat': contract, 'poste': job, 'voyages': trips, 'montants': amounts, 'calcul': steps,
                'reglages': {'id': settings['id'], 'debut': settings['debut'], 'manquants': gaps} if settings else None, 'blocages': blockers}
+    if row['reglages']:
+        row['reglages'] = dict(row['reglages'], approuves=signed(store, row['reglages']['id']))
     row.update({'statut': status, 'primes': saved.get('primes', []), 'ecart': None, 'validation': saved.get('validation'), 'paiement': saved.get('paiement'), 'soi': False,
                 'actions': {'modifier': status == 'brouillon', 'valider': status == 'brouillon' and not row['blocages'], 'payer': status == 'valide'}})
-    return dict(row, rib=rib, cnss_manquant=user_id != 9103, version=digest([saved, row['montants'], row['reglages']]))
+    payslip = status != 'brouillon' and row['reglages']['approuves']
+    return dict(row, rib=rib, cnss_manquant=user_id != 9103, conges_sans_solde=2.5 if user_id == 9103 else 0, bulletin='#bulletin-%s-%s' % (month, user_id) if payslip else None, version=digest([saved, row['montants'], row['reglages']]))
 
 
 def month_view(store, month):
-    rows = [{key: value for key, value in build(store, month, user_id).items() if key not in ('rib', 'cnss_manquant')} for user_id in sorted(PEOPLE, key=lambda user_id: PEOPLE[user_id][0])]
+    rows = [{key: value for key, value in build(store, month, user_id).items() if key not in ('rib', 'cnss_manquant', 'bulletin')} for user_id in sorted(PEOPLE, key=lambda user_id: PEOPLE[user_id][0])]
     count = lambda status: sum(1 for row in rows if row['statut'] == status)
     net = lambda status: amount(sum(float(row['montants']['net']) for row in rows if row['statut'] == status))
     totals = {key: None if any(row['montants'][key] is None for row in rows) else amount(sum(float(row['montants'][key]) for row in rows)) for key in rows[0]['montants']}
     settings = in_force(store, month)
     return {'mois': month, 'salaries': rows, 'totaux': dict(totals, salaries=len(rows), a_valider=count('brouillon'), valides=count('valide'), payes=count('paye'), a_payer=net('valide'), paye=net('paye')),
-            'reglages': {'id': settings['id'], 'debut': settings['debut'], 'manquants': missing(settings)} if settings else None,
+            'reglages': {'id': settings['id'], 'debut': settings['debut'], 'manquants': missing(settings), 'approuves': signed(store, settings['id'])} if settings else None,
             'a_verifier': [{'user_id': 9110, 'nom': 'Nour Test', 'raison': 'contrat_manquant'}]}
 
 
@@ -128,8 +147,8 @@ def used(store):
 def context(store):
     months = used(store)
     rows = sorted(store['settings'], key=lambda row: row['debut'])
-    return {'versions': [dict(row, manquants=missing(row), mois_valides=sorted(months.get(row['id'], ())), modifie_le='', modifie_par='Admin Test') for row in rows],
-            'vide': blank(), 'choix': CHOICES, 'version': digest(rows)}
+    return {'versions': [dict(row, manquants=missing(row), mois_valides=sorted(months.get(row['id'], ())), modifie_le='', modifie_par='Admin Test', accord=row.get('accord'), mois_test=[row['debut'][:7]]) for row in rows],
+            'vide': blank(), 'choix': CHOICES, 'peut_noter_accord': True, 'version': digest(rows)}
 
 
 def handle(handler, params, state):
@@ -138,6 +157,17 @@ def handle(handler, params, state):
     store, error, operation, month = seed(state), state['PreviewError'], params.get('operation'), params.get('month') or ''
     if operation in ('month', 'settings'):
         handler.send_json(month_view(store, month) if operation == 'month' else context(store))
+        return True
+    if operation in ('sign_off', 'withdraw_sign_off'):
+        if params.get('version') != context(store)['version']:
+            raise error('Les réglages ont changé. Rechargez-les avant d’enregistrer.', 409)
+        if operation == 'sign_off' and not (params.get('accountant') or '').strip():
+            raise error('Comptable : indiquez son nom.', 422)
+        if operation == 'sign_off' and not (params.get('date') and month):
+            raise error('Date de l’accord : indiquez une date valide.' if not params.get('date') else 'Mois de test : choisissez un mois qui utilise ces réglages.', 422)
+        accord = {'comptable': params['accountant'].strip(), 'date': params['date'], 'mois_test': month, 'par': 'Admin Test'} if operation == 'sign_off' else None
+        store['settings'] = [dict(row, accord=accord) if row['id'] == params.get('id') else row for row in store['settings']]
+        handler.send_json(context(store))
         return True
     if operation in ('save_settings', 'delete_settings'):
         if params.get('version') != context(store)['version']:

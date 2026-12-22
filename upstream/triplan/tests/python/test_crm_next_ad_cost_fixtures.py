@@ -51,6 +51,9 @@ class AdCostFixturesTest(unittest.TestCase):
         self.assertEqual(2016.0, data['overall']['spend'])
         self.assertEqual(['meta'], [row['platform'] for row in data['platforms']])
         self.assertEqual(20, data['overall']['leads'])
+        # #1534: bookings, Meta's (None when a day was never read) and when Meta was last read.
+        self.assertEqual([(4, 11, False), (6, None, False)], sorted((row['bookings'], row['meta_bookings'], row['cpl_low_sample']) for row in data['campaigns']))
+        self.assertIn('mis à jour à 15:02', data['meta_updated'])
         rows = self.call('dashboard_ad_spend_list')[0]['rows']
         meta = next(row for row in rows if row['source'] == 'api')
         self.assertEqual((816.0, 'MAD', 10.2), (meta['reporting_amount'], meta['reporting_currency'], meta['usd_mad_rate']))
