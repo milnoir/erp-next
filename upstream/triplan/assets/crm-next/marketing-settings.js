@@ -31,7 +31,8 @@
       enabledAt:String(data.enabled_at || ''), enabledBy:String(data.enabled_by || ''),
       pausedAt:String(data.paused_at || ''), pausedBy:String(data.paused_by || ''),
       canManage:data.can_manage === true, canStop:data.can_stop === true, canConfigureDelivery:data.can_configure_delivery === true,
-      weeklyCap:Number(data.weekly_cap) || 2, weeklyCapAt:String(data.weekly_cap_at || ''), weeklyCapBy:String(data.weekly_cap_by || '')};
+      caps:{weekly_cap:{value:Number(data.weekly_cap) || 2, at:String(data.weekly_cap_at || ''), by:String(data.weekly_cap_by || '')},
+        email_daily_cap:{value:Number(data.email_daily_cap) || 0, at:String(data.email_daily_cap_at || ''), by:String(data.email_daily_cap_by || '')}}};
   }
 
   const STREAMS = [['transactional', 'Messages automatiques', 'Confirmations, paiements, rappels et évaluations.'], ['marketing', 'Marketing', 'Campagnes et newsletter, depuis un autre sous-domaine.']];
@@ -52,7 +53,7 @@
     const confirm = options.confirm || (spec => window.CrmConfirm.open(spec));
     const request = options.request || call;
     const events = new AbortController(), signal = events.signal;
-    let state = null, busy = '', error = '', delivery = null, deliveryBusy = '', deliveryError = '', deliveryResult = '', capBusy = false, capError = '';
+    let state = null, busy = '', error = '', delivery = null, deliveryBusy = '', deliveryError = '', deliveryResult = '';
     let numbers = null, numbersBusy = '', numbersError = '';
     let assignment = null, assignmentBusy = false, assignmentError = '';
 
@@ -60,11 +61,12 @@
     host.innerHTML = '<div class="marketing-settings-page"><div class="marketing-settings" aria-busy="true"><div class="marketing-settings-part" data-part="module">'
       +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>'
       +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></div>'
-      +'<div class="marketing-settings-part" data-part="rules"></div><div class="marketing-settings-part" data-part="numbers"></div>'
+      +'<div class="marketing-settings-part" data-cap="weekly_cap"></div><div class="marketing-settings-part" data-cap="email_daily_cap"></div>'
+      +'<div class="marketing-settings-part" data-part="numbers"></div>'
       +'<div class="marketing-settings-part" data-part="assignment"></div>'
       +'<div class="marketing-settings-part" data-part="delivery"></div></div></div>';
     const page = host.querySelector('.marketing-settings'), root = page.querySelector('[data-part="module"]'), deliveryRoot = page.querySelector('[data-part="delivery"]');
-    const rulesRoot = page.querySelector('[data-part="rules"]'), numbersRoot = page.querySelector('[data-part="numbers"]');
+    const numbersRoot = page.querySelector('[data-part="numbers"]');
     const assignmentRoot = page.querySelector('[data-part="assignment"]');
 
     function status() {
@@ -136,7 +138,8 @@
     // The events address is selected whole, ready to copy into the SNS subscription.
     host.addEventListener('focusin', event => { if (event.target.matches?.('[data-delivery-select]')) event.target.select(); }, {signal});
     host.addEventListener('submit', event => {
-      if (event.target.closest('[data-cap-form]')) { event.preventDefault(); void saveCap(); return; }
+      const capForm = event.target.closest('[data-cap-form]');
+      if (capForm) { event.preventDefault(); void saveCap(capForm.dataset.capForm); return; }
       if (event.target.closest('[data-number-form]')) { event.preventDefault(); void addNumber(); return; }
       if (event.target.closest('[data-rules-form]')) { event.preventDefault(); void saveAssignment(); return; }
       if (!event.target.closest('[data-delivery-form]')) return;
@@ -144,29 +147,42 @@
       void saveDelivery();
     }, {signal});
 
-    /* Weekly cap (#960): its own part, so a typed value survives the switch and the stop. */
-    function renderRules(draft = null) {
-      const value = draft ?? String(state.weeklyCap), capTrace = trace('Modifié', state.weeklyCapAt, state.weeklyCapBy);
-      const count = state.weeklyCap+' message'+(state.weeklyCap > 1 ? 's' : '');
-      rulesRoot.innerHTML = '<section class="card marketing-settings-card marketing-cap" aria-labelledby="marketing-cap-title"><div class="marketing-settings-text">'
-        +'<h3 id="marketing-cap-title">Plafond de sollicitations</h3>'
-        +'<p>Au plus '+esc(count)+' marketing par personne sur 7 jours, email et WhatsApp confondus. Les messages automatiques ne comptent pas.</p>'
+    /* The two caps: per person and week (#960), and marketing emails per 24 hours (#975 part 4). Each is its own part, so a
+       typed value survives the switch, the stop and the other cap. */
+    const CAPS = {
+      weekly_cap:{id:'marketing-cap', title:'Plafond de sollicitations', label:'Messages par semaine', max:14, saved:'Plafond enregistré.',
+        text:value => 'Au plus '+value+' message'+(value > 1 ? 's' : '')+' marketing par personne sur 7 jours, email et WhatsApp confondus. Les messages automatiques ne comptent pas.'},
+      email_daily_cap:{id:'marketing-email-cap', title:'Plafond quotidien des emails', label:'Emails par 24 h', max:50000, optional:true, saved:'Plafond des emails enregistré.',
+        text:value => (value ? 'Au plus '+value.toLocaleString('fr-FR')+' email'+(value > 1 ? 's' : '')+' marketing sur 24 heures, toutes campagnes confondues. Une campagne qui l’atteint attend, puis reprend seule.'
+          : 'Aucun plafond : une campagne email part sans limite par jour.')+' Les messages automatiques ne comptent pas.'},
+    };
+    const capState = {weekly_cap:{busy:false, error:''}, email_daily_cap:{busy:false, error:''}};
+    const capRoot = key => page.querySelector('[data-cap="'+key+'"]');
+    function renderCap(key, draft = null) {
+      const spec = CAPS[key], {busy:saving, error:refused} = capState[key], cap = state.caps[key], value = draft ?? (cap.value ? String(cap.value) : ''), capTrace = trace('Modifié', cap.at, cap.by);
+      capRoot(key).innerHTML = '<section class="card marketing-settings-card marketing-cap" aria-labelledby="'+spec.id+'-title"><div class="marketing-settings-text">'
+        +'<h3 id="'+spec.id+'-title">'+spec.title+'</h3>'
+        +'<p>'+esc(spec.text(cap.value))+'</p>'
         +(capTrace ? '<p class="marketing-settings-meta">'+esc(capTrace)+'</p>' : '')
         +(state.canManage ? '' : '<p class="marketing-settings-meta">Réservé aux personnes qui gèrent les réglages marketing.</p>')
-        +(capError ? '<p class="marketing-settings-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(capError)+'</span></p>' : '')
-        +'</div>'+(state.canManage ? '<form class="marketing-cap-form" data-cap-form novalidate><label class="field">Messages par semaine'
-        +'<input type="number" name="weekly_cap" min="1" max="14" step="1" inputmode="numeric" required value="'+esc(value)+'"'+(capBusy ? ' disabled' : '')+'></label>'
-        +'<button type="submit" class="button primary"'+(capBusy ? ' disabled' : '')+'>'+(capBusy ? 'Enregistrement…' : 'Enregistrer')+'</button></form>' : '')
+        +(refused ? '<p class="marketing-settings-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(refused)+'</span></p>' : '')
+        +'</div>'+(state.canManage ? '<form class="marketing-cap-form" data-cap-form="'+key+'" novalidate><label class="field">'+spec.label
+        +'<input type="number" name="'+key+'" min="1" max="'+spec.max+'" step="1" inputmode="numeric"'+(spec.optional ? ' placeholder="Aucun plafond"' : ' required')+' value="'+esc(value)+'"'+(saving ? ' disabled' : '')+'></label>'
+        +'<button type="submit" class="button primary"'+(saving ? ' disabled' : '')+'>'+(saving ? 'Enregistrement…' : 'Enregistrer')+'</button></form>' : '')
         +'</section>';
     }
-    async function saveCap() {
-      const input = rulesRoot.querySelector('[name="weekly_cap"]');
-      if (capBusy || !input) return;
-      const value = input.value.trim();
-      capBusy = true; capError = ''; renderRules(value);
-      try { state = model(await request('weekly_cap', signal, {weekly_cap:value})); notice('Plafond enregistré.'); capBusy = false; renderRules(); }
-      catch (failure) { if (failure.name === 'AbortError') return; capBusy = false; capError = failure.message; renderRules(value); }
-      rulesRoot.querySelector('[name="weekly_cap"]')?.focus();
+    async function saveCap(key) {
+      const spec = CAPS[key], own = capState[key], field = () => capRoot(key).querySelector('input'), input = field();
+      if (own.busy || !input) return;
+      const value = input.value.trim(), done = refused => { own.busy = false; own.error = refused; renderCap(key, refused ? value : null); field()?.focus(); };
+      // A browser gives '' for a number it cannot read: never taken for « no cap ».
+      if (input.validity?.badInput) { done('Saisissez un nombre entier.'); return; }
+      if (spec.optional && !value && state.caps[key].value && !(await confirm({title:'Retirer le plafond quotidien ?', signal, confirmLabel:'Retirer',
+        message:'Les campagnes email en cours enverront tout ce qui attend, sans limite par jour.'}))) { if (!signal.aborted) done(''); return; }
+      if (signal.aborted) return;
+      own.busy = true; own.error = ''; renderCap(key, value);
+      try { state = model(await request(key, signal, {[key]:value})); notice(spec.saved); done(''); }
+      catch (failure) { if (failure.name === 'AbortError') return; done(failure.message); }
     }
 
     /* WhatsApp numbers (#1242): the automation number of « Clés API », and the conversation numbers added here. */
@@ -390,7 +406,7 @@
       try {
         const data = await request('read', signal); state = model(data); numbers = data.whatsapp_numbers || null;
         assignment = data.inbox_rules && Array.isArray(data.inbox_rules.products) ? data.inbox_rules : null;
-        render(); renderRules(); renderNumbers(); renderAssignment();
+        render(); Object.keys(CAPS).forEach(key => renderCap(key)); renderNumbers(); renderAssignment();
       }
       catch (failure) { if (failure.name !== 'AbortError') throw failure; return; }
       if (state.canConfigureDelivery) await loadDelivery();

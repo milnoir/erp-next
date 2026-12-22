@@ -6,13 +6,19 @@
   const mobile=matchMedia('(max-width:1000px)'), reduced=matchMedia('(prefers-reduced-motion:reduce)');
   const rail=$('#rail-menu'), results=$('#global-results'), search=$('#global-search');
   let currentPage=window.CrmNextConfig?.route?.page||'leads',currentPipeline='group',highlight,highlightKey;
-  let collapsed=false, railTrigger, searchRows=[], chooseResult, resizeTimer;
+  const preferences=window.CrmNextWorkspacePreferences;
+  let collapsed=!!preferences?.get('navigation','minimized'), railTrigger, searchRows=[], chooseResult, resizeTimer;
   let searchProvider=null,searchVersion=0;
-  try {collapsed=sessionStorage.getItem('triplan-next-nav')==='collapsed';} catch {}
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   function closeRail() {rail.hidePopover?.();railTrigger?.setAttribute('aria-expanded','false');}
   function closeSearch() {searchVersion++;results.hidePopover?.();search.setAttribute('aria-expanded','false');results.removeAttribute('aria-busy');}
+  // Submenus stay open from page to page (#1535), so the current page's link may be further down a long menu.
+  function revealActive() {
+    const nav=$('.expanded-nav'),link=nav.querySelector('.nav-selected');if(!link)return;
+    const box=nav.getBoundingClientRect(),row=link.getBoundingClientRect();
+    if(row.top<box.top||row.bottom>box.bottom)nav.scrollTop+=row.top-box.top-(box.height-row.height)/2;
+  }
   function syncNav() {
     const compact=collapsed&&!mobile.matches, open=app.classList.contains('nav-open');
     app.classList.toggle('nav-collapsed',compact);
@@ -23,6 +29,7 @@
       const label=mobile.matches?(open?t('Fermer le menu'):t('Ouvrir le menu')):(compact?t('Développer le menu'):t('Réduire le menu'));
       button.setAttribute('aria-expanded',String(mobile.matches?open:!compact));button.setAttribute('aria-label',label);button.title=label;
     });
+    revealActive();
   }
   function syncActive(page=currentPage,pipeline=currentPipeline){
     if(!window.document)return;
@@ -48,7 +55,7 @@
       (app.classList.contains('nav-open')?$('.nav-toggle'):dockToggle?.getClientRects().length?dockToggle:$('.mobile-nav-toggle')).focus({preventScroll:true});
     } else {
       collapsed=!collapsed;syncNav();
-      try {sessionStorage.setItem('triplan-next-nav',collapsed?'collapsed':'expanded');}catch{}
+      preferences?.set('navigation','minimized',collapsed);
     }
   }
   function positionPanel(panel,anchor,width) {
@@ -63,7 +70,10 @@
     const dynamic=!!document.querySelector('.expanded-nav [data-next-page]');
     const group=button.hasAttribute('data-dashboard-rail')?$('.dashboard-nav-group'):document.querySelectorAll(dynamic?'.expanded-nav > .nav-group':'.expanded-nav > .nav-group:not(.dashboard-nav-group)')[Number(button.dataset.rail)];
     if(!group)return;
-    const content=group.querySelector(':scope > .nav-children').cloneNode(true);
+    const source=group.querySelector(':scope > .nav-children'),content=source.cloneNode(true);
+    // The panel is a copy: a submenu opened in it opens in the menu too, which remembers it.
+    const originals=source.querySelectorAll('details');
+    content.querySelectorAll('details').forEach((node,index)=>node.addEventListener('toggle',()=>{originals[index].open=node.open;}));
     content.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
     const heading=document.createElement('h2');heading.textContent=button.getAttribute('aria-label');
     rail.replaceChildren(heading,content);rail.setAttribute('aria-label',heading.textContent);
@@ -128,6 +138,6 @@
     document.documentElement.classList.add('layout-resizing');
     clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>document.documentElement.classList.remove('layout-resizing'),220);
   });
-  window.CrmNextShell={syncActive,toggleNav,closeRail,setSearchProvider(load,choose){searchProvider=load;chooseResult=choose;closeSearch();},bindSearch(rows,choose){searchRows=rows;if(!searchProvider)chooseResult=choose;}};
+  window.CrmNextShell={syncActive,revealActive,toggleNav,closeRail,setSearchProvider(load,choose){searchProvider=load;chooseResult=choose;closeSearch();},bindSearch(rows,choose){searchRows=rows;if(!searchProvider)chooseResult=choose;}};
   syncNav();
 })();

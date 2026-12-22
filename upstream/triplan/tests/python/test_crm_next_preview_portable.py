@@ -175,6 +175,12 @@ class PortablePreviewTest(unittest.TestCase):
             self.assertEqual(saved[1]['data']['sections']['acme'], {'main': True})
             refused = server.api(post=True, action='triplan_next_workspace_preferences', operation='save', user_id='999999', patch='{"acme": {"other": true}}')
             self.assertEqual(refused[0], 422)
+            # The navigation menu's state is the core's own (#1535): no registration, only true states are kept.
+            menu = lambda patch: server.api(post=True, action='triplan_next_workspace_preferences', operation='save', user_id='999999', patch=json.dumps({'navigation': patch}))
+            self.assertEqual(menu({'minimized': True, 'open.docs': True})[1]['data']['sections']['navigation'], {'minimized': True, 'open.docs': True})
+            self.assertEqual(server.page('/CRM/')[2]['workspaceSections']['navigation'], {'minimized': True, 'open.docs': True})
+            self.assertNotIn('navigation', menu({'minimized': False, 'open.docs': False})[1]['data']['sections'])
+            self.assertEqual(menu({'other': True})[0], 422)
             self.assertEqual(server.request('/acme/health'), (200, 'ok'))
             self.assertIn('acme_read', preview.RECORD_READS)
             self.assertEqual(preview.TASK_FIXTURE.ROLES, {'manager': 'Manager'})

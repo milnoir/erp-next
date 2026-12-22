@@ -5,7 +5,7 @@ const transport=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/tr
 const ok=()=>({ok:true,json:async()=>({success:true,data:{sections:{}}})});
 const tick=async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve();await Promise.resolve();};
 const payload=call=>JSON.parse(call[1].body.get('patch'));
-beforeEach(()=>{jest.useFakeTimers();window.CrmNextConfig={user:{id:7},ajaxUrl:'/ajax',nonce:'nonce',workspaceSections:{lead:{notes:true,metadata:false}}};window.fetch=jest.fn().mockResolvedValue(ok());window.eval(transport);window.eval(source);});
+beforeEach(()=>{jest.useFakeTimers();sessionStorage.clear();window.CrmNextConfig={user:{id:7},ajaxUrl:'/ajax',nonce:'nonce',workspaceSections:{lead:{notes:true,metadata:false}}};window.fetch=jest.fn().mockResolvedValue(ok());window.eval(transport);window.eval(source);});
 afterEach(()=>{window.CrmNextWorkspacePreferences.destroy();delete window.CrmNextWorkspacePreferences;delete window.CrmNextConfig;delete window.fetch;jest.useRealTimers();});
 test('server defaults are user/kind scoped and metadata defaults collapsed without storing business data',()=>{
   const prefs=window.CrmNextWorkspacePreferences;expect(prefs.get('lead','notes')).toBe(true);expect(prefs.get('lead','metadata')).toBe(false);expect(prefs.get('contact','notes')).toBe(false);expect(prefs.get('contact','metadata')).toBe(true);expect(fetch).not.toHaveBeenCalled();
@@ -38,4 +38,32 @@ test('account changes before the transport microtask prevent the previous user w
 });
 test('page exit flushes a pending preference with keepalive',async()=>{
   window.CrmNextWorkspacePreferences.set('lead','notes',false);window.dispatchEvent(new Event('pagehide'));await tick();expect(fetch.mock.calls[0][1].keepalive).toBe(true);
+});
+
+// #1535: the next page is rendered while the last choices are still being saved.
+const nextPage=sections=>{window.CrmNextWorkspacePreferences.destroy();window.CrmNextConfig={...window.CrmNextConfig,workspaceSections:sections};window.eval(source);return window.CrmNextWorkspacePreferences;};
+test('a page left before its saves end hands every unsaved choice to the next page, which saves them again',async()=>{
+  fetch.mockImplementation(()=>new Promise(()=>{}));let prefs=window.CrmNextWorkspacePreferences;
+  prefs.set('navigation','open.docs',true);jest.advanceTimersByTime(300);await tick();expect(fetch).toHaveBeenCalledTimes(1);
+  prefs.set('navigation','open.guides',true);prefs.set('lead','notes',false);window.dispatchEvent(new Event('pagehide'));
+  fetch.mockReset().mockResolvedValue(ok());prefs=nextPage({lead:{notes:true}});
+  expect(prefs.get('navigation','open.docs')).toBe(true);expect(prefs.get('navigation','open.guides')).toBe(true);expect(prefs.get('lead','notes')).toBe(false);
+  jest.advanceTimersByTime(300);await tick();
+  expect(payload(fetch.mock.calls[0])).toEqual({navigation:{'open.docs':true,'open.guides':true},lead:{notes:false}});
+  // Taken once: the page after that one shows what the account holds.
+  window.dispatchEvent(new Event('pagehide'));expect(nextPage({}).get('navigation','open.docs')).toBe(false);
+});
+test('only the same account takes the unsaved choices, and refused ones are not handed over',async()=>{
+  let prefs=window.CrmNextWorkspacePreferences;prefs.set('navigation','minimized',true);window.dispatchEvent(new Event('pagehide'));
+  window.CrmNextConfig={...window.CrmNextConfig,user:{id:8}};prefs=nextPage({});expect(prefs.get('navigation','minimized')).toBe(false);
+  fetch.mockReset().mockRejectedValue(new Error('Refused'));prefs.set('lead','unknown',true);await prefs.flush();window.dispatchEvent(new Event('pagehide'));
+  expect(nextPage({}).get('lead','unknown')).toBe(false);
+});
+test('a tab that comes back later ignores the choices it had left',()=>{
+  window.CrmNextWorkspacePreferences.set('navigation','minimized',true);window.dispatchEvent(new Event('pagehide'));
+  jest.setSystemTime(Date.now()+61000);expect(nextPage({}).get('navigation','minimized')).toBe(false);expect(sessionStorage).toHaveLength(0);
+});
+test('nothing is handed over once everything is saved',async()=>{
+  const prefs=window.CrmNextWorkspacePreferences;prefs.set('navigation','minimized',true);await prefs.flush();window.dispatchEvent(new Event('pagehide'));
+  expect(sessionStorage).toHaveLength(0);
 });

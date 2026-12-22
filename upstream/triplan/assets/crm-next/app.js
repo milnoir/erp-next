@@ -1212,6 +1212,15 @@
     const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('trip-pay.css');assetStyle('pay-statements.css');await editionScript('pay-statements-page.js');payStatements?.destroy();payStatements=window.TriplanNextPayStatements.mount(host,{month:config.route.query?.month,userId:config.route.query?.user_id,notice:notify});await payStatements.ready;}catch(error){host.innerHTML=empty({title:'Relevés de paie indisponibles',detail:error.message,action:'retry-pay-statements',label:'Réessayer'});}};
     document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-pay-statements"]'))void ready();});void ready();
   }});
+  // « RH › Paie des salariés » (#1375): the salaried staff's monthly payroll, its approval and payment, and the payroll
+  // settings, full width, through triplan_next_payroll, which checks the right (page rh.payroll and action hr.approve-pay) on
+  // every request. ?month= and ?user_id= open a month and a person.
+  let payroll;
+  crmHost.page('payroll',{match:()=>page==='payroll',mount:()=>{
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Paie des salariés');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à la paie des salariés';
+    const ready=async()=>{try{for(const style of ['analytics-loaders.css','trip-pay.css','pay-statements.css','payroll.css'])assetStyle(style);await editionScript('payroll-settings.js');await editionScript('payroll-page.js');payroll?.destroy();payroll=window.TriplanNextPayroll.mount(host,{month:config.route.query?.month,userId:config.route.query?.user_id,notice:notify});await payroll.ready;}catch(error){host.innerHTML=empty({title:'Paie des salariés indisponible',detail:error.message,action:'retry-payroll',label:'Réessayer'});}};
+    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-payroll"]'))void ready();});void ready();
+  }});
   // « Ma paie » (#1372): the signed-in person's approved statements, read only, through the personal operation my_pay, which
   // serves only the signed-in account. Open to every admitted account, like « Mon calendrier ».
   let myPay;

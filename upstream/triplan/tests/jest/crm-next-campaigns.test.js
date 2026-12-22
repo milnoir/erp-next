@@ -391,21 +391,84 @@ test('a tested email campaign launches after a confirmation that names its subje
   expect(notice).toHaveBeenCalledWith('Envoi lancé.');
 });
 
+// The marketing emails' daily cap (#975 part 4).
+test('the panel, the confirmation and the follow-up say what the daily cap changes (#975)',async()=>{
+  withEmail();sesPreview(true);
+  const base=request.getMockImplementation();let cap={cap:50,used:12,capacity:38,days:5};
+  const note='Plafond quotidien atteint (50 emails marketing par 24 h) : reprise automatique.';
+  const sending=emailCampaign(6,{status:'sending',status_label:'En cours',note,recipients_count:230,counts:{sent:50,queued:180},stats:{pending:180,accepted:50,cap:{cap:50,used:50,capacity:0,days:5}}});
+  request.mockImplementation(async(operation,signal,fields)=>operation==='preview'?{...emailPreview,ses_ready:true,cap}:operation==='get'?{campaign:sending}:base(operation,signal,fields));
+  rows.unshift(emailCampaign(5,{tested}),sending);
+  history.replaceState(null,'','/CRM/campaigns?campaign=5');
+  await mount();
+  const panel=()=>text(q('.campaign-panel'));
+  expect(panel()).toContain('Plafond quotidien : 12 / 50 emails sur 24 h, toutes campagnes confondues · envoi sur environ 5 jours. Au-delà, l’envoi reprend seul.');
+  confirm.mockResolvedValueOnce(false);
+  q('[data-campaign="launch"]').click();await wait(0);
+  expect(confirm.mock.calls.at(-1)[0].details.at(-1)).toEqual({label:'Durée',value:'Environ 5 jours (plafond quotidien)'});
+  q('[data-campaign-open="6"]').click();await wait(0);
+  expect(text(q('.campaign-follow .campaign-note'))).toBe(note);
+  expect(panel()).toContain('Plafond quotidien : 50 / 50 emails sur 24 h');
+
+  // Enough room today: no number of days; without a cap, nothing.
+  cap={cap:50,used:0,capacity:50,days:1};
+  q('[data-campaign-open="5"]').click();await wait(0);await wait(0);
+  expect(panel()).toContain('Plafond quotidien : 0 / 50 emails sur 24 h, toutes campagnes confondues. Au-delà');
+  q('[data-campaign-open="6"]').click();await wait(0);
+  cap={cap:0,used:0,capacity:0,days:0};
+  q('[data-campaign-open="5"]').click();await wait(0);await wait(0);
+  expect(panel()).not.toContain('Plafond');
+});
+
+test('resuming a campaign paused for its bounces asks first, any other pause does not (#975)',async()=>{
+  withEmail();
+  const paused=(id,extra)=>emailCampaign(id,{status:'paused',status_label:'En pause',recipients_count:20,counts:{queued:20},stats:{pending:20},...extra});
+  rows.unshift(paused(6,{note:'Réputation d’envoi : 3 % de rebonds définitifs.',reputation_hold:true}),paused(7,{note:'',reputation_hold:false}));
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>['get','resume'].includes(operation)?{campaign:rows.find(row=>row.id===Number(fields.id))}:base(operation,signal,fields));
+  history.replaceState(null,'','/CRM/campaigns?campaign=6');
+  await mount();
+  confirm.mockResolvedValueOnce(false);
+  q('[data-campaign="resume"]').click();await wait(0);
+  expect(confirm.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({title:'Reprendre malgré ces chiffres ?',confirmLabel:'Reprendre'}));
+  expect(confirm.mock.calls.at(-1)[0].message).toMatch(/^Réputation d’envoi : 3 % .*pour toutes les campagnes email : la prochaine pause automatique attend 100 nouveaux emails\.$/);
+  expect(calls('resume')).toHaveLength(0);
+  q('[data-campaign="resume"]').click();await wait(0);
+  expect(calls('resume')).toHaveLength(1);
+  const asked=confirm.mock.calls.length;
+  q('[data-campaign-open="7"]').click();await wait(0);
+  q('[data-campaign="resume"]').click();await wait(0);
+  expect([calls('resume').length,confirm.mock.calls.length]).toEqual([2,asked]);
+});
+
 test('an image block takes its picture from the media library (#975)',async()=>{
   withEmail();
   rows.unshift(emailCampaign(5));
   const item={id:7,url:'https://staging.triplan.ma/wp-content/uploads/desert.jpg',alt:'Dunes',sizes:{large:{url:'https://staging.triplan.ma/wp-content/uploads/desert-1024x683.jpg'}}};
   window.CrmMediaLibrary={pick:jest.fn().mockResolvedValue([item])};
+  // The email's light JPEG copy of the picked image; without one, its large size.
+  const light='https://staging.triplan.ma/wp-content/uploads/triplan-email/7-0123456789ab.jpg';
+  const base=request.getMockImplementation();
+  const photo=jest.fn().mockResolvedValueOnce({url:light}).mockResolvedValueOnce({url:''}).mockRejectedValueOnce(Error('Image indisponible.'));
+  request.mockImplementation(async(operation,signal,fields)=>operation==='photo'?photo(fields):base(operation,signal,fields));
   try {
     await mount();
     q('[data-block-add="image"]').click();
     const pick=q('[data-block="2"] [data-block-pick]');
+    const url=()=>q('[data-block="2"] [data-block-field="url"]').value;
     pick.click();
     await wait(0);
     expect(window.CrmMediaLibrary.pick).toHaveBeenCalledWith({multiple:false,scope:'campaign',recordId:5,anchor:pick});
-    expect([q('[data-block="2"] [data-block-field="url"]').value,q('[data-block="2"] [data-block-field="alt"]').value]).toEqual([item.sizes.large.url,'Dunes']);
+    expect(photo).toHaveBeenLastCalledWith({attachment:'7'});
+    expect([url(),q('[data-block="2"] [data-block-field="alt"]').value]).toEqual([light,'Dunes']);
     expect(document.activeElement).toBe(q('[data-block="2"] [data-block-pick]'));
-  } finally { delete window.CrmMediaLibrary; }
+    for (let attempt=0;attempt<2;attempt++) {
+      q('[data-block="2"] [data-block-pick]').click();
+      await wait(0);
+      expect(url()).toBe(item.sizes.large.url);
+    }
+    expect(photo).toHaveBeenCalledTimes(3);
+  } finally { delete window.CrmMediaLibrary; request.mockImplementation(base); }
 });
 
 test('a sent email campaign counts what Amazon SES reported (#975)',async()=>{
@@ -423,6 +486,106 @@ test('a sent email campaign counts what Amazon SES reported (#975)',async()=>{
   expect(text(q('.campaign-follow > .campaign-hint:last-child'))).toContain('événements d’Amazon SES');
   expect(q('.campaign-panel .campaign-cost')).toBeNull();
   expect(text(q('.campaign-panel'))).not.toContain('Limite WhatsApp');
+});
+
+// Email campaigns (#975, part 3): the A/B test of the subject.
+const subjectSplit={shares:[10,20,30,50],hours:[1,2,4,8,24],share:20,wait:4};
+const twoSubjects={...message,ab:{subject:'3 départs en janvier',share:20,hours:4}};
+const withSplit=()=>{withEmail();Object.assign(options,{subject_split:subjectSplit});};
+const flip=(node,on)=>{node.checked=on;node.dispatchEvent(new Event('input',{bubbles:true}));node.dispatchEvent(new Event('change',{bubbles:true}));};
+
+test('the second subject is a switch in the editor: saved with its share and wait, absent when off (#975)',async()=>{
+  withSplit();
+  rows.unshift(emailCampaign(5));
+  await mount();
+  const toggle=q('input[name="ab"]'),fields=q('[data-split-fields]'),email=()=>JSON.parse(calls('save').at(-1)[2].email);
+  const submit=async()=>{q('[data-campaign-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await wait(0);};
+  expect([toggle.getAttribute('role'),toggle.checked,fields.hidden,text(q('[data-split-state]')),text(q('[data-subject-label]'))]).toEqual(['switch',false,true,'Non','Objet']);
+  expect([q('[name="ab_share"]').value,q('[name="ab_hours"]').value]).toEqual(['20','4']);
+  flip(toggle,true);
+  expect([fields.hidden,text(q('[data-split-state]')),text(q('[data-subject-label]'))]).toEqual([false,'Oui','Objet A']);
+  type(q('[name="subject_b"]'),'3 départs en janvier');
+  q('[name="ab_share"]').value='30';q('[name="ab_share"]').dispatchEvent(new Event('change',{bubbles:true}));
+  await submit();
+  expect(email().ab).toEqual({subject:'3 départs en janvier',share:30,hours:4});
+  expect(q('button[type="submit"]').getAttribute('aria-disabled')).toBe('true');
+  // Off: nothing of the test is saved; on again, the typed subject is still there.
+  flip(toggle,false);
+  await submit();
+  expect(email()).not.toHaveProperty('ab');
+  flip(toggle,true);
+  expect(q('[name="subject_b"]').value).toBe('3 départs en janvier');
+});
+
+test('the panel shows both subjects and who receives them, and the launch confirms them (#975)',async()=>{
+  withSplit();
+  const base=request.getMockImplementation();let each=2;
+  request.mockImplementation(async(operation,signal,fields)=>operation==='preview'
+    ?{...emailPreview,count:2*each+16,ses_ready:true,ab:{each,rest:16},sample:{...emailPreview.sample,subject_b:'3 départs en janvier'}}
+    :operation==='launch'?{...list,notice:'Envoi lancé.',campaign:emailCampaign(5,{email:twoSubjects})}:base(operation,signal,fields));
+  rows.unshift(emailCampaign(5,{tested,email:twoSubjects}));
+  await mount();
+  expect([q('input[name="ab"]').checked,q('[data-split-fields]').hidden,q('button[type="submit"]').getAttribute('aria-disabled')]).toEqual([true,false,'true']);
+  expect(texts('.campaign-email-sample .campaign-email-subject')).toEqual(['Objet A Nadia, l’hiver au désert','Objet B 3 départs en janvier']);
+  expect(text(q('.campaign-panel'))).toContain('Test A/B : 2 personnes reçoivent l’objet A, 2 l’objet B ; les 16 autres reçoivent le plus ouvert 4 heures après. Groupes petits');
+  q('[data-campaign="launch"]').click();
+  await wait(0);
+  expect(confirm.mock.calls[0][0].details.slice(2)).toEqual([{label:'Objet A',value:'{{prenom}}, l’hiver au désert'},{label:'Objet B',value:'3 départs en janvier'},
+    {label:'Test A/B',value:'20 % de l’audience, puis le plus ouvert 4 heures après'},{label:'Envoi',value:'Maintenant'}]);
+});
+
+test('during the wait the follow-up compares the subjects and a person may choose early (#975)',async()=>{
+  withSplit();
+  const ab={hours:4,until:'2026-12-22T14:05:00Z',winner:'',decided_at:'',decided_by:'',rest:16,a:{subject:'{{prenom}}, l’hiver au désert',total:2,sent:2,opened:1,clicked:0},
+    b:{subject:'3 <départs> en janvier',total:3,sent:3,opened:2,clicked:1}};
+  let state=emailCampaign(6,{status:'sending',status_label:'Test A/B',recipients_count:21,launched_at:'2026-12-22T10:00:00Z',email:twoSubjects,ab,counts:{sent:5,queued:16}});
+  rows.unshift(state);
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>{
+    if(operation==='get'&&fields.id==='6')return {campaign:state};
+    if(operation==='winner'){state={...state,status_label:'En cours',ab:{...ab,winner:fields.variant,decided_at:'2026-12-22T11:00:00Z',decided_by:'Admin Triplan'}};return {campaign:state,notice:'Objet B choisi : l’envoi continue.'};}
+    return base(operation,signal,fields);
+  });
+  history.replaceState(null,'','/CRM/campaigns?campaign=6');
+  await mount();
+  expect(text(q('.campaign-follow-head .campaign-status'))).toBe('Test A/B');
+  expect(text(q('.campaign-follow > .campaign-meta'))).toBe('Email · Voyageurs · Voyages en groupe');
+  expect(text(q('.campaign-split > .campaign-meta'))).toMatch(/^L’objet le plus ouvert part le 22\/12\/2026.* à 16 autres personnes\.$/);
+  expect(texts('.campaign-split-subject')).toEqual(['{{prenom}}, l’hiver au désert','3 <départs> en janvier']);
+  expect(texts('.campaign-split-option .campaign-meta')).toEqual(['2 envoyés · 1 ouvert (50 %) · 0 cliqué','3 envoyés · 2 ouverts (66,7 %) · 1 cliqué']);
+  const choose=q('[data-campaign="winner"][data-variant="b"]');
+  expect(text(choose)).toBe('Choisir l’objet B');
+  // A person who declines changes nothing.
+  confirm.mockResolvedValueOnce(false);
+  choose.click();await wait(0);
+  expect(calls('winner')).toHaveLength(0);
+  choose.click();await wait(0);
+  expect(confirm.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({title:'Choisir l’objet B ?',details:[{label:'Objet B',value:'3 <départs> en janvier'},{label:'Destinataires',value:'16'}]}));
+  expect(calls('winner')[0][2]).toEqual({id:'6',variant:'b'});
+  await wait(0);
+  expect(notice).toHaveBeenCalledWith('Objet B choisi : l’envoi continue.');
+  expect(q('[data-campaign="winner"]')).toBeNull();
+  expect(text(q('.campaign-split-option[data-kept]'))).toMatch(/^Objet B ?Retenu/);
+  expect(text(q('.campaign-split > .campaign-meta'))).toMatch(/^Objet B choisi par Admin Triplan le 22\/12\/2026.*, pour 16 autres personnes\.$/);
+});
+
+test('without the send right the test only reads; stopped or decided alone it says so (#975)',async()=>{
+  withSplit();
+  list={...list,can_send:false};
+  const group={total:2,sent:2,opened:0,clicked:0},ab={hours:4,until:'2026-12-22T14:05:00Z',winner:'',decided_at:'',decided_by:'',rest:1,a:{subject:'A',...group},b:{subject:'B',...group}};
+  const states={6:['sending',ab],7:['stopped',ab],8:['done',{...ab,winner:'a',decided_at:'2026-12-22T14:05:00Z'}],9:['paused',ab],10:['sending',{...ab,until:''}]};
+  for (const [id,[status,split]] of Object.entries(states)) rows.unshift(emailCampaign(Number(id),{status,status_label:status,recipients_count:5,email:twoSubjects,ab:split}));
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>operation==='get'?{campaign:rows.find(row=>row.id===Number(fields.id))}:base(operation,signal,fields));
+  history.replaceState(null,'','/CRM/campaigns?campaign=6');
+  await mount();
+  const seen={};
+  for (const id of Object.keys(states)) { q('[data-campaign-open="'+id+'"]').click(); await wait(0); seen[id]=text(q('.campaign-split > .campaign-meta')); expect(q('[data-campaign="winner"]')).toBeNull(); }
+  expect(seen[6]).toMatch(/à 1 autre personne\.$/);
+  expect(seen[7]).toBe('Campagne arrêtée avant le choix de l’objet.');
+  expect(seen[8]).toMatch(/^Objet A retenu automatiquement le /);
+  expect(seen[9]).toBe('En pause : 1 autre personne en attente de la reprise.');
+  expect(seen[10]).toBe('Les deux objets partent d’abord ; le plus ouvert part 4 heures après à 1 autre personne.');
 });
 
 // Email campaigns (#975, part 2): departures, cards and a promo code, chosen as references and read when the email is built.

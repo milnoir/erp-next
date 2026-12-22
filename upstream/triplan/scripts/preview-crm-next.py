@@ -131,6 +131,8 @@ def dictionary_scripts(locale):
 
 # Workspace sections each record kind may save; register_records() adds them.
 WORKSPACE_SECTION_NAMES = {}
+# The core's reserved kind for the navigation menu (#1535), as CrmNextWorkspacePreferences: only true states are kept.
+NAVIGATION_STATE = re.compile(r'minimized|open\.[A-Za-z0-9_-]{1,80}~{0,9}')
 TTL = 90
 
 
@@ -218,10 +220,14 @@ def workspace_preferences(params):
     if not isinstance(patch, dict) or not patch or len(params['patch']) > 8192:
         raise PreviewError('Test local : préférences invalides.', 422)
     for kind, sections in patch.items():
-        if kind not in WORKSPACE_SECTION_NAMES or not isinstance(sections, dict) or not sections or any(name not in WORKSPACE_SECTION_NAMES[kind] or type(value) is not bool for name, value in sections.items()):
+        known = NAVIGATION_STATE.fullmatch if kind == 'navigation' else WORKSPACE_SECTION_NAMES.get(kind, set()).__contains__
+        if not isinstance(sections, dict) or not sections or any(not known(name) or type(value) is not bool for name, value in sections.items()):
             raise PreviewError('Test local : section ou état de préférence invalide.', 422)
     for kind, sections in patch.items():
         WORKSPACE_SECTIONS.setdefault(kind, {}).update(sections)
+    WORKSPACE_SECTIONS['navigation'] = {name: True for name, value in WORKSPACE_SECTIONS.get('navigation', {}).items() if value}
+    if not WORKSPACE_SECTIONS['navigation']:
+        del WORKSPACE_SECTIONS['navigation']
     return {'sections': deepcopy(WORKSPACE_SECTIONS)}
 
 

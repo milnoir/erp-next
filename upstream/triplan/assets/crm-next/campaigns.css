@@ -161,6 +161,19 @@
 /* #975 part 2: a card's or a code's choice is a long label, one per line; a departures block's count stays narrow. */
 .campaign-fields.email-block-choices { grid-template-columns:minmax(0,1fr); }
 .campaign-fields.email-block-departures { grid-template-columns:minmax(0,1fr) minmax(96px,140px); }
+/* #975 part 3: the A/B test of the subject, its switch in the editor, then each subject's figures in the follow-up. */
+.campaign-group[hidden] { display:none; }
+.campaign-split { display:grid; gap:8px; min-width:0; }
+.campaign-split h4 { margin:0; font-size:13px; }
+.campaign-split-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; margin:0; padding:0; list-style:none; }
+/* The subject takes the spare height: figures and buttons line up between the two. */
+.campaign-split-option { display:grid; grid-template-rows:auto 1fr auto auto; gap:4px; min-width:0; padding:10px 12px; border:1px solid var(--border); border-radius:var(--control-radius); }
+.campaign-split-option[data-kept] { border-color:var(--success); }
+.campaign-split-option p { margin:0; }
+.campaign-split-name { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:22px; font-size:13px; }
+.campaign-split-name .campaign-status { gap:4px; }
+.campaign-split-subject { font-size:13px; line-height:1.4; overflow-wrap:anywhere; }
+.campaign-split-option .button { justify-self:start; min-height:44px; margin-top:4px; }
 .campaign-email-dialog > .campaign-email-subject { padding:10px 16px 0; }
 .campaign-frame-switch { display:inline-flex; gap:4px; }
 .campaign-frame-switch .button[aria-pressed="true"] { border-color:var(--accent-ink); background:var(--accent-soft); color:var(--accent-ink); }

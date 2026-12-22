@@ -104,6 +104,41 @@ describe('marketing settings page',()=>{
     expect(document.activeElement).toBe(cap());
   });
 
+  // The marketing emails' daily cap (#975 part 4): empty means none, so a typing mistake must never remove it.
+  test('the daily email cap is saved apart from the weekly one, and removing it asks first',async()=>{
+    await mount();
+    const cap=()=>host.querySelector('[name="email_daily_cap"]'),card=()=>host.querySelector('[data-cap="email_daily_cap"]');
+    const send=async value=>{cap().value=value;card().querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();};
+    expect(card().querySelector('h3').textContent).toBe('Plafond quotidien des emails');
+    expect(card().textContent).toContain('Aucun plafond : une campagne email part sans limite par jour.');
+    expect([cap().value,cap().placeholder,cap().required]).toEqual(['','Aucun plafond',false]);
+    host.querySelector('[name="weekly_cap"]').value='5';
+    request.mockImplementation(async()=>state({email_daily_cap:1500,email_daily_cap_at:'2026-12-22T13:00:00+00:00',email_daily_cap_by:'Admin Triplan'}));
+    await send('1500');
+    expect(request).toHaveBeenLastCalledWith('email_daily_cap',expect.any(AbortSignal),{email_daily_cap:'1500'});
+    expect(notice).toHaveBeenLastCalledWith('Plafond des emails enregistré.');
+    expect(card().textContent.replace(/\s/g,' ')).toContain('Au plus 1 500 emails marketing sur 24 heures, toutes campagnes confondues.');
+    expect(card().querySelector('.marketing-settings-meta').textContent).toMatch(/^Modifié le .+ par Admin Triplan$/);
+    expect(host.querySelector('[name="weekly_cap"]').value).toBe('5'); // Typed, not saved: still there.
+    expect(document.activeElement).toBe(cap());
+
+    // The browser gives '' for a number it cannot read.
+    const calls=request.mock.calls.length;
+    Object.defineProperty(cap(),'validity',{configurable:true,value:{badInput:true}});
+    await send('');
+    expect(card().querySelector('[role="alert"]').textContent).toBe('Saisissez un nombre entier.');
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockResolvedValueOnce(false);
+    await send('');
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({title:'Retirer le plafond quotidien ?',confirmLabel:'Retirer'}));
+    expect(request.mock.calls).toHaveLength(calls);
+    expect(cap().value).toBe('1500');
+    request.mockImplementation(async()=>state());
+    await send('');
+    expect(request).toHaveBeenLastCalledWith('email_daily_cap',expect.any(AbortSignal),{email_daily_cap:''});
+    expect(card().textContent).toContain('Aucun plafond');
+  });
+
   test('without the settings right the cap is shown, not editable',async()=>{
     request.mockResolvedValueOnce(state({can_manage:false,weekly_cap:1}));
     await mount();

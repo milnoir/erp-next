@@ -68,9 +68,16 @@
   // The application's navigation part: key(item) for saved menus, current() for the active key, matches(node) for the
   // active link, shell() for CrmNextShell.syncActive arguments; navAttributes(item) adds attributes to a link.
   const navKey=item=>setting('navigation')?.key?.(item)??(item.page||'');
+  // Open submenus are account preferences (#1535), one per menu item id; merged menus may repeat an id.
+  let navStates;
+  function navState(item){
+    if(!/^[\w-]{1,80}$/.test(item.id||''))return '';
+    let state='open.'+item.id;while(navStates.has(state))state+='~';
+    navStates.add(state);return ' data-nav-state="'+state+'"'+(window.CrmNextWorkspacePreferences?.get('navigation',state)?' open':'');
+  }
   function navItem(item){
     const symbol='<i class="'+esc(item.icon||'fa-solid fa-circle')+'" aria-hidden="true"></i>';
-    if(item.type==='submenu')return '<details class="nav-group"><summary>'+symbol+'<span class="nav-label">'+esc(item.title)+'</span><i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children">'+(item.children||[]).map(navItem).join('')+'</div></details>';
+    if(item.type==='submenu')return '<details class="nav-group"'+navState(item)+'><summary>'+symbol+'<span class="nav-label">'+esc(item.title)+'</span><i class="fa-solid fa-chevron-right nav-chevron" aria-hidden="true"></i></summary><div class="nav-children">'+(item.children||[]).map(navItem).join('')+'</div></details>';
     if(item.href&&safeHref(item.href))return '<a class="nav-item" href="'+esc(safeHref(item.href))+'" data-next-page="'+esc(item.page||'')+'"'+(setting('navAttributes')?.(item)||'')+'>'+symbol+'<span class="nav-label">'+esc(item.title)+'</span></a>';
     return '<button class="nav-item"'+(window.CrmNextMenuNav?.actionAttributes(item)||(item.target==='logout'?' data-action="logout"':''))+'>'+symbol+'<span class="nav-label">'+esc(item.title)+'</span></button>';
   }
@@ -82,16 +89,18 @@
     while(parent){if(!parent.open)target=parent.querySelector('summary');parent=parent.parentElement.closest('details');}target.classList.add('nav-selected');
   }
   function navigation(){
-    $('.expanded-nav').innerHTML=(config.navigation?.desktop||[]).map(navItem).join('');
+    navStates=new Set();$('.expanded-nav').innerHTML=(config.navigation?.desktop||[]).map(navItem).join('');
     const groups=[...$('.expanded-nav').querySelectorAll(':scope > .nav-group')];
     $('.rail-nav').innerHTML=groups.map((group,index)=>{const heading=group.querySelector('summary');return '<button class="rail-button" data-rail="'+index+'" aria-label="'+esc(heading.textContent.trim())+'" title="'+esc(heading.textContent.trim())+'" aria-expanded="false" aria-controls="rail-menu">'+heading.querySelector('i').outerHTML+'</button>';}).join('');
     [...$('.expanded-nav').children].filter(node=>!node.matches('details')).forEach(node=>{const copy=node.cloneNode(true);copy.className='rail-button';copy.setAttribute('aria-label',node.textContent.trim());copy.title=node.textContent.trim();copy.querySelectorAll('span').forEach(span=>span.remove());$('.rail-nav').append(copy);});
-    $('.expanded-nav').querySelectorAll('details').forEach(group=>group.addEventListener('toggle',activeNav));
+    $('.expanded-nav').querySelectorAll('details').forEach(group=>group.addEventListener('toggle',()=>{
+      activeNav();if(group.dataset.navState)window.CrmNextWorkspacePreferences?.set('navigation',group.dataset.navState,group.open);
+    }));
     $('.brand').href=config.baseUrl+'home';$('.prototype-mark').innerHTML='<span></span>'+esc(config.environment);
     $('.profile-copy').innerHTML=esc(config.user.name)+'<small>CRM</small>';
     document.querySelectorAll('.profile .avatar,.header-profile .avatar').forEach(node=>window.CrmNextAvatar?window.CrmNextAvatar.paint(node):node.textContent=config.user.initials);
     document.querySelectorAll('.profile,.header-profile').forEach(node=>node.setAttribute('aria-label',t('Compte {name}',{name:config.user.name})));
-    document.querySelectorAll('.notification-dot,.nav-count').forEach(node=>node.remove());window.CrmNextShell.syncActive(...(setting('navigation')?.shell?.()||[config.route?.page]));activeNav();
+    document.querySelectorAll('.notification-dot,.nav-count').forEach(node=>node.remove());window.CrmNextShell.syncActive(...(setting('navigation')?.shell?.()||[config.route?.page]));activeNav();window.CrmNextShell.revealActive?.();
     window.CrmNextMenuNav?.mount({navigation:config.navigation||{},safeHref,key:navKey,current:()=>currentNavKey,run:runMenuAction});
     // Header tools must never stop the workspace from loading.
     for(const part of parts)if(part.header){try{part.header();}catch(error){console.error(error);}}

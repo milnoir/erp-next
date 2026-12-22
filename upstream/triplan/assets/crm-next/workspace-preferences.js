@@ -1,16 +1,33 @@
-/* Only explicit section choices are account preferences; drafts and fullscreen stay local. */
+/* Only explicit section choices and the navigation menu's state (kind « navigation », #1535) are account preferences;
+   drafts and fullscreen stay local. */
 (() => {
   'use strict';
   const {t}=window.CrmNextI18n;
-  let account=null,values={},pending=new Map(),timer=null,inflight=null,generation=0,abort=null,notified=false;
+  let account=null,values={},pending=new Map(),sending=new Map(),timer=null,inflight=null,generation=0,abort=null,notified=false;
   const notice=()=>{if(!notified){notified=true;document.dispatchEvent(new CustomEvent('prototype:notice',{detail:t('Préférence non enregistrée. Votre affichage est conservé pour cette session.')}));}};
+  // A page opened before the save ends is rendered with the old choices: the page left hands it the unsaved ones,
+  // which it shows and saves again. Refused choices are not handed over, and a tab opened again later ignores old ones.
+  const handoff=()=>'triplan-next-sections-'+account;
+  function handOver(){
+    current();const rows=notified?[]:[...sending.values(),...pending.values()];
+    try{if(rows.length)sessionStorage.setItem(handoff(),JSON.stringify({at:Date.now(),rows}));else sessionStorage.removeItem(handoff());}catch{}
+  }
+  function takeOver(){
+    try{
+      const {at,rows}=JSON.parse(sessionStorage.getItem(handoff())||'{}');sessionStorage.removeItem(handoff());
+      if(Date.now()-at<60000)for(const {kind,name,collapsed} of rows){(values[kind]||={})[name]=collapsed;pending.set(kind+'.'+name,{kind,name,collapsed});}
+    }catch{}
+    if(pending.size)schedule();
+  }
+  const schedule=()=>{clearTimeout(timer);timer=setTimeout(()=>{timer=null;flush();},300);};
   function current(){
     const config=window.CrmNextConfig||{},id=Number(config.user?.id)||0;
     if(id!==account){
-      clearTimeout(timer);timer=null;abort?.abort();abort=null;inflight=null;generation++;account=id;values={};pending=new Map();notified=false;
+      clearTimeout(timer);timer=null;abort?.abort();abort=null;inflight=null;generation++;account=id;values={};pending=new Map();sending=new Map();notified=false;
       for(const [kind,sections] of Object.entries(config.workspaceSections||{}))if(sections&&typeof sections==='object'){
         values[kind]={};for(const [name,collapsed] of Object.entries(sections))if(typeof collapsed==='boolean')values[kind][name]=collapsed;
       }
+      takeOver();
     }
     return config;
   }
@@ -18,14 +35,14 @@
   function set(kind,name,collapsed){
     current();if(typeof collapsed!=='boolean'||get(kind,name)===collapsed)return;
     (values[kind]||={})[name]=collapsed;pending.set(kind+'.'+name,{kind,name,collapsed});
-    clearTimeout(timer);timer=setTimeout(()=>{timer=null;flush();},300);
+    schedule();
   }
   async function flush({keepalive=false}={}){
     const config=current();clearTimeout(timer);timer=null;
     if(inflight){await inflight;if(pending.size)return flush({keepalive});return;}
     if(!pending.size)return;
     if(!account||!config.ajaxUrl||!config.nonce){notice();return;}
-    const batch=pending;pending=new Map();const revision=generation,user=account,patch={};
+    const batch=sending=pending;pending=new Map();const revision=generation,user=account,patch={};
     for(const {kind,name,collapsed} of batch.values())(patch[kind]||={})[name]=collapsed;
     const values={operation:'save',user_id:String(user),patch:JSON.stringify(patch)};
     const controller=new AbortController();abort=controller;let succeeded=false;
@@ -39,12 +56,13 @@
         for(const [key,value] of batch)if(!pending.has(key))pending.set(key,value);
         notice();
       }finally{
-        if(revision===generation){inflight=null;abort=null;if(succeeded&&pending.size)timer=setTimeout(()=>{timer=null;flush();},0);}
+        if(revision===generation){inflight=null;abort=null;sending=new Map();if(succeeded&&pending.size)timer=setTimeout(()=>{timer=null;flush();},0);}
       }
     });inflight=task;await task;
   }
   const leave=()=>{flush({keepalive:true});};
   const hidden=()=>{if(document.visibilityState==='hidden')leave();};
-  window.addEventListener('pagehide',leave);document.addEventListener('visibilitychange',hidden);
-  window.CrmNextWorkspacePreferences={get,set,flush,destroy(){clearTimeout(timer);generation++;abort?.abort();window.removeEventListener('pagehide',leave);document.removeEventListener('visibilitychange',hidden);}};
+  const quit=()=>{handOver();leave();};
+  window.addEventListener('pagehide',quit);document.addEventListener('visibilitychange',hidden);
+  window.CrmNextWorkspacePreferences={get,set,flush,destroy(){clearTimeout(timer);generation++;abort?.abort();window.removeEventListener('pagehide',quit);document.removeEventListener('visibilitychange',hidden);}};
 })();

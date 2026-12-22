@@ -921,6 +921,10 @@ function get_post_field($field, $post = null, $context = 'display') {
 }
 function wp_get_attachment_url($id) { return "https://triplan.ma/wp-content/uploads/{$id}.jpg"; }
 function wp_get_attachment_image_url($id, $size = 'thumbnail') { return wp_get_attachment_url($id); }
+// A media file on disk, by attachment id ($GLOBALS['_wp_stubs']['attached_files']); none by default.
+if (!function_exists('get_attached_file')) {
+    function get_attached_file($id, $unfiltered = false) { return $GLOBALS['_wp_stubs']['attached_files'][(int) $id] ?? false; }
+}
 function wp_delete_attachment($id, $force = false) { $GLOBALS['_wp_stubs']['deleted_attachments'][] = (int) $id; return true; }
 function wp_get_attachment_image_src($id, $size = 'thumbnail', $icon = false) {
     return $GLOBALS['_wp_stubs']['attachment_image_src'][(int) $id][$size] ?? false;

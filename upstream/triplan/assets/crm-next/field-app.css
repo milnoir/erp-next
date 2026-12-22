@@ -49,6 +49,8 @@
 .field-outbox .text-button { min-height:44px; padding:0 4px; margin:-8px 0 -8px auto; font-weight:700; text-decoration:underline; }
 .field-card h3 { display:flex; align-items:center; gap:6px; margin:0 0 10px; font-size:14px; }
 .field-none { margin:0; color:var(--muted); font-size:13px; }
+/* A private trip (#1500): the destination its programme follows, and the people it expects. */
+.field-reference,.field-people { display:flex; align-items:center; gap:8px; margin:0 0 10px; color:var(--muted); font-size:13px; }
 .field-notes { margin:0; font-size:13px; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
 .field-day+.field-day { margin-top:14px; }
 .field-day h4 { margin:0 0 6px; color:var(--muted); font-size:var(--type-ui); text-transform:uppercase; letter-spacing:.03em; }
@@ -260,14 +262,16 @@ html.field-mode .field-app.has-organiser { padding-bottom:calc(210px + env(safe-
 html.field-mode .toast { bottom:calc(140px + env(safe-area-inset-bottom)); }
 /* Field mode's pages follow a finger sideways; the page still scrolls up and down. */
 html.field-mode .field-body { touch-action:pan-y; }
-.field-tabs { position:fixed; z-index:45; left:50%; bottom:calc(10px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(420px,calc(100% - 16px)); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); padding:5px; border:1px solid var(--border); border-radius:24px; background:var(--surface); box-shadow:0 4px 16px #182f4214; isolation:isolate; }
+.field-tabs { position:fixed; z-index:45; left:50%; bottom:calc(10px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(calc(var(--field-tab-count,5) * 84px),calc(100% - 16px)); display:grid; grid-template-columns:repeat(var(--field-tab-count,5),minmax(0,1fr)); padding:5px; border:1px solid var(--border); border-radius:24px; background:var(--surface); box-shadow:0 4px 16px #182f4214; isolation:isolate; }
 .field-tabs[hidden] { display:none; }
 /* The highlight slides to the tab opened, as the CRM's segmented controls (2026-12-08). */
-.field-tab-indicator { position:absolute; z-index:-1; top:5px; bottom:5px; left:5px; width:calc((100% - 10px) / 5); border-radius:19px; background:var(--accent-soft); opacity:0; transform:translateX(calc(var(--field-tab,0) * 100%)); transition:transform 200ms var(--ease),opacity 160ms var(--ease); pointer-events:none; }
+.field-tab-indicator { position:absolute; z-index:-1; top:5px; bottom:5px; left:5px; width:calc((100% - 10px) / var(--field-tab-count,5)); border-radius:19px; background:var(--accent-soft); opacity:0; transform:translateX(calc(var(--field-tab,0) * 100%)); transition:transform 200ms var(--ease),opacity 160ms var(--ease); pointer-events:none; }
 .field-tabs.has-current .field-tab-indicator { opacity:1; }
 .field-tab { display:flex; align-items:center; justify-content:center; min-width:0; min-height:48px; padding:0; border:0; border-radius:19px; background:transparent; color:var(--muted); cursor:pointer; transition:color 160ms var(--ease); }
 .field-tab i { font-size:19px; }
 .field-tab[aria-current="page"] { color:var(--accent-ink); }
+/* A private trip (#1500) shows only the tabs it carries. */
+.field-tab[hidden] { display:none; }
 .field-tab:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .field-fab { position:fixed; z-index:44; right:max(12px,calc((100% - 420px) / 2)); bottom:calc(82px + env(safe-area-inset-bottom)); display:inline-grid; place-items:center; width:56px; height:56px; padding:0; border:0; border-radius:50%; background:var(--nav); color:#fff; font-size:21px; box-shadow:0 6px 20px #182f4233; cursor:pointer; transition:transform 160ms var(--ease); }
 .field-fab[hidden] { display:none; }

@@ -79,9 +79,9 @@ afterEach(() => {
   delete window.NotesApi;
 });
 
-async function boot() {
+async function boot(config = {}) {
   window.CrmNextConfig = {user: {id: 9, name: 'Agent', initials: 'A'}, environment: 'Test', baseUrl: 'http://localhost/CRM/', allowedPages: ['notes'],
-    route: {page: 'notes', query: {}, title: 'Notes'}, navigation: {desktop: []}, creationTypes: {}};
+    route: {page: 'notes', query: {}, title: 'Notes'}, navigation: {desktop: []}, creationTypes: {}, ...config};
   CORE_SCRIPTS.forEach(evaluate);
   MODULE_ENTRIES.forEach(evaluate);
   window.eval(APPLICATION);
@@ -130,6 +130,57 @@ test('a minimal application opens a task, a user and a role in tabs with core an
   // Nothing Triplan ran: every file evaluated or loaded belongs to the core or a generic module.
   expect([...evaluated, ...loaded].filter(name => ownerOf(name) === 'triplan')).toEqual([]);
   expect(window.TriplanNextApp).toBeUndefined();
+});
+
+test('the account keeps the menu as it was left: open submenus and the minimized state (#1535)', async () => {
+  const link = page => ({type: 'url', title: page, page, href: 'http://localhost/CRM/' + page, icon: ''});
+  const group = (id, title, children) => ({type: 'submenu', id, title, icon: '', children});
+  const navigation = {desktop: [group('team', 'Équipe', [link('notes'), group('team-more', 'Plus', [link('users')])]), group('docs', 'Docs', [link('docs')]),
+    // Merged menus may repeat an id, and an application may give none.
+    group('docs', 'Guides', [link('guides')]), group(undefined, 'Sans identifiant', [link('other')])]};
+  const settle = async () => { await new Promise(resolve => setTimeout(resolve, 20)); await flush(); };
+  await boot({navigation, ajaxUrl: '/ajax', nonce: 'n', workspaceSections: {navigation: {minimized: true, 'open.team': true, 'open.docs~': true}}});
+  const save = jest.spyOn(window.CrmNextTransport, 'read').mockResolvedValue({});
+  const groups = () => [...document.querySelectorAll('.expanded-nav details')];
+  const app = document.querySelector('#app'), rail = document.querySelector('#rail-menu'), P = window.CrmNextWorkspacePreferences;
+
+  expect(groups().map(node => [node.querySelector('summary').textContent.trim(), node.open])).toEqual([['Équipe', true], ['Plus', false], ['Docs', false], ['Guides', true], ['Sans identifiant', false]]);
+  expect(app.classList.contains('nav-collapsed')).toBe(true);
+  expect(document.querySelector('.rail-nav').hidden).toBe(false);
+  // Drawing the saved state saves nothing.
+  await settle(); await P.flush();
+  expect(save).not.toHaveBeenCalled();
+
+  // In the minimized menu, a submenu opened in the panel opens in the menu too.
+  document.querySelector('[data-rail="0"]').click();
+  rail.querySelector('details').open = true; await settle();
+  expect(groups()[1].open).toBe(true);
+
+  window.CrmNextShell.toggleNav();
+  groups()[3].open = false; groups()[4].open = true; await settle(); await P.flush();
+  expect(app.classList.contains('nav-collapsed')).toBe(false);
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(save.mock.calls[0][0]).toBe('triplan_next_workspace_preferences');
+  expect(JSON.parse(save.mock.calls[0][1].patch)).toEqual({navigation: {'open.team-more': true, minimized: false, 'open.docs~': false}});
+
+  // A long menu shows the current page's link; a link already in view does not move it.
+  const nav = document.querySelector('.expanded-nav'), current = nav.querySelector('[aria-current="page"]');
+  nav.getBoundingClientRect = () => ({top: 0, bottom: 100, height: 100});
+  current.getBoundingClientRect = () => ({top: 300, bottom: 330, height: 30});
+  window.CrmNextShell.revealActive();
+  expect(nav.scrollTop).toBe(265);
+  current.getBoundingClientRect = () => ({top: 35, bottom: 65, height: 30});
+  window.CrmNextShell.revealActive();
+  expect(nav.scrollTop).toBe(265);
+});
+
+test('the page itself minimizes the menu before the first paint, on a wide screen only (#1535)', () => {
+  const inline = shell.match(/id="app"[^>]*>\s*<script>([^]*?)<\/script>\s*<aside class="sidebar"/)[1], minimized = () => document.querySelector('#app').classList.contains('nav-collapsed');
+  window.CrmNextConfig = {workspaceSections: []};
+  window.eval(inline); expect(minimized()).toBe(false);
+  window.CrmNextConfig = {workspaceSections: {navigation: {minimized: true}}};
+  window.matchMedia = () => ({matches: true}); window.eval(inline); expect(minimized()).toBe(false);
+  window.matchMedia = () => ({matches: false}); window.eval(inline); expect(minimized()).toBe(true);
 });
 
 test('the calendar module mounts « Agenda » full width from its own files (#1116)', async () => {

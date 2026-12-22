@@ -10,10 +10,25 @@ final class CrmNextWorkspacePreferences
 {
     public const META = '_crm_next_workspace_sections_v1';
 
+    /**
+     * Reserved kind (#1535): the navigation menu. « minimized », and « open.<menu item id> » per open submenu
+     * (« ~ » marks a repeated id when several menus are merged).
+     */
+    private const NAVIGATION = 'navigation';
+    private const NAVIGATION_STATE = '/^(?:minimized|open\.[A-Za-z0-9_-]{1,80}~{0,9})$/D';
+    private const MAX_NAVIGATION = 200;
+
     /** Collapsible sections per record kind (hook preferences.sections: kind => [section names]). */
     private static function sections(): array
     {
-        return array_merge(...Hooks::all('preferences.sections'));
+        return array_diff_key(array_merge(...Hooks::all('preferences.sections')),[self::NAVIGATION=>true]);
+    }
+
+    /** Menus change, so submenus that no longer exist must not pile up: only true states are kept, the latest ones. */
+    private static function navigation($states): array
+    {
+        $states=array_filter(is_array($states)?$states:[],static fn($on,$name)=>$on===true&&preg_match(self::NAVIGATION_STATE,(string)$name)===1,ARRAY_FILTER_USE_BOTH);
+        return array_slice($states,-self::MAX_NAVIGATION,null,true);
     }
 
     public static function boot(): void
@@ -32,6 +47,8 @@ final class CrmNextWorkspacePreferences
         $input=is_array($input)?$input:[];
         $clean=[];
         foreach(self::sections() as $kind=>$names)foreach($names as $name)if(is_array($input[$kind]??null)&&is_bool($input[$kind][$name]??null))$clean[$kind][$name]=$input[$kind][$name];
+        $navigation=self::navigation($input[self::NAVIGATION]??[]);
+        if($navigation)$clean[self::NAVIGATION]=$navigation;
         return $clean;
     }
 
@@ -48,8 +65,9 @@ final class CrmNextWorkspacePreferences
         if(!$patch||strlen(wp_json_encode($patch))>8192)throw new \InvalidArgumentException('Préférences invalides.');
         $known=self::sections();
         foreach($patch as $kind=>$sections){
-            if(!isset($known[$kind])||!is_array($sections)||!$sections)throw new \InvalidArgumentException('Section de préférences invalide.');
-            foreach($sections as $name=>$collapsed)if(!in_array($name,$known[$kind],true)||!is_bool($collapsed))throw new \InvalidArgumentException('État de section invalide.');
+            $navigation=$kind===self::NAVIGATION;
+            if((!$navigation&&!isset($known[$kind]))||!is_array($sections)||!$sections)throw new \InvalidArgumentException('Section de préférences invalide.');
+            foreach($sections as $name=>$state)if(!is_bool($state)||!($navigation?preg_match(self::NAVIGATION_STATE,(string)$name)===1:in_array($name,$known[$kind],true)))throw new \InvalidArgumentException('État de section invalide.');
         }
         global $wpdb;
         $lock='crm_next_sections_'.md5($wpdb->prefix.':'.$user);
@@ -58,6 +76,8 @@ final class CrmNextWorkspacePreferences
             // Another browser tab may have saved a different section while this request waited.
             wp_cache_delete($user,'user_meta');$merged=self::current();
             foreach($patch as $kind=>$sections)$merged[$kind]=array_replace($merged[$kind]??[],$sections);
+            $merged[self::NAVIGATION]=self::navigation($merged[self::NAVIGATION]??[]);
+            if(!$merged[self::NAVIGATION])unset($merged[self::NAVIGATION]);
             $encoded=wp_json_encode($merged,JSON_UNESCAPED_UNICODE);
             update_user_meta($user,self::META,$encoded);wp_cache_delete($user,'user_meta');
             if(get_user_meta($user,self::META,true)!==$encoded)throw new \RuntimeException('Les préférences n’ont pas pu être enregistrées.');

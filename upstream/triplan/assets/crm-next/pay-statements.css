@@ -31,6 +31,7 @@
 .psp-detail:focus { outline:none; }
 .psp-detail:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .psp-detail-tools { display:flex; align-items:center; gap:8px; }
+.tpp-trip-head > .psp-detail-tools { flex:none; }
 .psp-state { display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none; }
 .psp-state li, .psp-paid-line { display:flex; align-items:flex-start; gap:8px; margin:0; color:var(--text); font-size:13px; line-height:1.45; }
 .psp-state i, .psp-paid-line i { margin-top:2px; color:var(--muted); }

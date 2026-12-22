@@ -899,6 +899,18 @@ attention banner retained. Internal capacity outcomes still guard late payments.
   holds the month, trip count, state badge and total. Below 760 px the chevron stays on the month's line and the badge
   and total wrap under it; targets are 44 px and inputs 16 px.
 
+### Paie des salariés (RH)
+
+- CRM Next (#1375, `payroll-page.js`, `payroll-settings.js`, `payroll.css` over `pay-statements.css` and `trip-pay.css`): the
+  frame, month switcher, rows, states and forms of « Relevés de paie ». Amount columns drop « MAD » (said once above the
+  table) and end with a total row; an unknown amount is « — », never 0,00.
+- « Du brut au net » is a table (element, base, rate, amount); below 640 px of page width the base and the rate move under
+  the element's name.
+- « Réglages » opens above the month in its own element, so repainting the month never touches a form being filled. A list of
+  versions (« Complets », or the number of missing values in amber), then one form: empty fields say « À renseigner » in lists
+  and nothing in inputs, with no example value anywhere. A version an approved month uses is read only, with a lock and the
+  months.
+
 ### Disponibilités (RH)
 
 - CRM Next (#1432, `availability-page.js`, `availability.css` over `pay-statements.css`, `trip-pay.css` and the `.al-*`

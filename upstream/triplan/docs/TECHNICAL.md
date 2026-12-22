@@ -571,6 +571,13 @@ records the transfer through `triplan_next_pay_statements` (`CrmNextPayStatement
 `my-pay-page.js`) reads the person's own approved statements through the personal operation `my_pay`; tests
 `PayStatementsTest` and `tests/jest/crm-next-pay-statements.test.js`
 ([HR.md](HR.md#monthly-pay-statements-1372)).
+« RH › Paie des salariés » (#1375, CRM Next only, `payroll-page.js`, `payroll-settings.js`, `payroll.css`) runs the salaried
+staff's month from draft to approved (a frozen copy) and paid through `triplan_next_payroll` (`CrmNextPayroll`: `month`,
+`read`, `bonus`, `remove_bonus`, `approve`, `pay`, `settings`, `save_settings`, `delete_settings`). `Hr/PayrollSettings` holds
+the accountant's rates and rules as versions with a start date, empty by default; `Hr/PayrollCalculator` goes from gross to
+net in whole centimes with those settings only and answers null while one is missing; `Hr/Payroll` stores each person's month
+in the user meta `tp_hr_payroll_<YYYY-MM>`. Right page `rh.payroll` plus action `hr.approve-pay`; tests `PayrollTest` and
+`tests/jest/crm-next-payroll.test.js` ([HR.md](HR.md#salaried-payroll-1375)).
 Accompagnateur experience (#1431): `Hr/Experience` counts each person's past, non-cancelled group trips per
 destination (repérage apart) from one pivot query over the editions; the team picker context
 (`EditionTableEditor`, field `team`) adds the counts for the trip's destination and orders the options, the

@@ -12,7 +12,7 @@ use TriplanCRM\Hr\PayStatements;
 use TriplanCRM\Support\Admin\CrmMenu;
 
 /**
- * « RH » section (#1367, #1368, #1373, #1371, #1372): its rights in the role action catalogue, its page titles, its group in
+ * « RH » section (#1367, #1368, #1373, #1371, #1372, #1375): its rights in the role action catalogue, its page titles, its group in
  * menus that do not show it yet and the page rules of its pages. The pages and their permissions (rh.<page>) come from
  * CrmMenu; the rights are described in HrAccess and docs/HR.md. Also « Ma paie » (#1372), a personal page every admitted
  * account may open: it shows only the signed-in person's own approved statements. And availability (#1432): « Mes
@@ -21,7 +21,7 @@ use TriplanCRM\Support\Admin\CrmMenu;
  */
 final class Hr
 {
-    private const TITLES = ['employees' => 'Employés', 'cash' => 'Caisses', 'trip-pay' => 'Paie des voyages', 'pay-statements' => 'Relevés de paie', 'my-pay' => 'Ma paie', 'my-experience' => 'Mon expérience',
+    private const TITLES = ['employees' => 'Employés', 'cash' => 'Caisses', 'trip-pay' => 'Paie des voyages', 'pay-statements' => 'Relevés de paie', 'payroll' => 'Paie des salariés', 'my-pay' => 'Ma paie', 'my-experience' => 'Mon expérience',
         'my-availability' => 'Mes disponibilités', 'availability' => 'Disponibilités'];
     /** « Ma paie » (#1372): a personal page, like « Mon calendrier ». */
     public const MY_PAY = 'my-pay';
@@ -202,6 +202,7 @@ final class Hr
         if ($page === 'cash' && !HrAccess::mayManageCash()) return false;
         if ($page === 'trip-pay' && !HrAccess::mayManageTripPay()) return false;
         if ($page === 'pay-statements' && !HrAccess::mayApprovePay()) return false;
+        if ($page === 'payroll' && !HrAccess::mayManagePayroll()) return false;
         $userId = get_current_user_id();
         if ($page === self::MY_AVAILABILITY) return Availability::mayUse($userId) && Availability::isAccompagnateur($userId);
         if ($page === self::AVAILABILITY) return Availability::mayUse($userId) && Availability::isOrganiser($userId);

@@ -13,7 +13,9 @@
 # « server-tests », shown on pull requests like a check.
 # Exit code: 0 = pass (or skipped: only documentation that no test reads changed;
 # --full runs anyway), 3 = not run because a newer commit of the same branch is queued,
-# 255 = connection lost (the run goes on on the host: rerun to collect it), other = fail.
+# 4 = not started (another process has held this commit's lock on the host for a minute;
+# the message names it), 255 = connection lost (rerun: it collects a run that goes on on
+# the host, or uploads again), other = fail.
 # The run lives on the host: rerunning for the same commit follows the queued or
 # running test, or reuses a pass from the last 24 hours, instead of queuing again.
 # --queue shows the host's queue: the run being tested and its step, the runs waiting
@@ -38,7 +40,7 @@ for arg in "$@"; do
     --json) view=json ;;
     --web) view=web ;;
     --no-open) open=0 ;;
-    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) ref=$arg ;;
   esac
 done
@@ -173,6 +175,7 @@ if [ -n "$view" ]; then
   done
 fi
 
+: "${server_ssh_command:?scripts/lib/server-env.sh here is older than this script: run it from inside an up-to-date checkout, with the commit as its argument}"
 sha=$(git rev-parse --verify -q "$ref^{commit}") || { echo "Unknown commit: $ref" >&2; exit 2; }
 short=$(git rev-parse --short "$sha")
 if [ "$ref" = HEAD ] && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
@@ -340,27 +343,49 @@ remote_tests() {
   finish "$rc"
 }
 
-# On the host: NEW (nothing to reuse), ATTACH (a run of this commit is queued or
-# running), DONE (it passed in the last 24 hours) or, with mode start, STARTED after
-# unpacking the uploaded tree and starting the run.
+# On the host: NEW (nothing to reuse; EMPTY when the host's repository has no commit
+# yet), ATTACH (a run of this commit is queued or running), DONE (it passed in the last
+# 24 hours) or, with mode start, STARTED after exporting the pushed commit and starting
+# the run. LOCKED <holders> when another process has held this commit's lock for a minute.
 remote_launch() {
   set -euo pipefail
-  local mode=$1 sha=$2 branch=$3 dir=$4 runs=$HOME/.{{PROJECT_SLUG}}-server-tests/runs pid i
+  local mode=$1 sha=$2 branch=$3 dir=$4 runs=$HOME/.{{PROJECT_SLUG}}-server-tests/runs pid i holders
+  local repo=$HOME/.{{PROJECT_SLUG}}-server-tests/repo.git
   mkdir -p "$runs" "$HOME/.{{PROJECT_SLUG}}-server-tests/queue"
   find "$runs" -type f -mmin +1440 -delete 2>/dev/null || true
+  # Created aside, then renamed: two sessions never initialise the same folder.
+  if [ ! -d "$repo" ]; then
+    i=$(mktemp -d "$repo.XXXXXX")
+    git init -q --bare "$i"
+    mv -T "$i" "$repo" 2>/dev/null || rm -rf "$i"
+  fi
   exec 8>"$runs/$sha.lock"
-  flock 8
+  # Older copies of this script hold the lock while uploading: wait a minute at most.
+  if ! flock -w 60 8; then
+    exec 8>&-
+    holders=$(for i in /proc/[0-9]*/fd/*; do
+      if [ "$(readlink "$i" 2>/dev/null)" = "$runs/$sha.lock" ]; then i=${i#/proc/}; echo "${i%%/*}"; fi
+    done | sort -un | paste -sd , -)
+    [ -z "$holders" ] || holders=$(ps -o pid=,etimes=,comm= -p "$holders" \
+      | awk '{ printf "%s%s (pid %s, %d min)", (NR > 1 ? ", " : ""), $3, $1, $2 / 60 }' || true)
+    echo "LOCKED ${holders:-unknown process}"; return 0
+  fi
   pid=$(cat "$runs/$sha.pid" 2>/dev/null || true)
-  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-    [ "$mode" = check ] || cat > /dev/null; echo ATTACH; return 0
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then echo ATTACH; return 0; fi
+  if [ "$(cat "$runs/$sha.rc" 2>/dev/null || true)" = 0 ]; then echo DONE; return 0; fi
+  if [ "$mode" = check ]; then
+    [ -n "$(git -C "$repo" for-each-ref --count=1)" ] && echo NEW || echo EMPTY
+    return 0
   fi
-  if [ "$(cat "$runs/$sha.rc" 2>/dev/null || true)" = 0 ]; then
-    [ "$mode" = check ] || cat > /dev/null; echo DONE; return 0
-  fi
-  [ "$mode" = start ] || { echo NEW; return 0; }
+  mkdir -p "$dir"
+  git -C "$repo" archive "$sha" | timeout 600 tar -xf - -C "$dir" \
+    || { rm -rf "$dir"; echo "Could not export the commit on the host." >&2; return 1; }
+  # The newest 200 uploads keep their ref: what the next pushes are compared with. Git
+  # removes the objects of older ones by itself, two weeks later at the earliest.
+  git -C "$repo" for-each-ref --sort=-refname --format='delete %(refname)' refs/runs | tail -n +201 \
+    | git -C "$repo" update-ref --stdin 2>/dev/null || true
   rm -f "$runs/$sha.rc" "$runs/$sha.started"
   [ ! -f "$runs/$sha.log" ] || mv -f "$runs/$sha.log" "$runs/$sha.previous.log"
-  mkdir -p "$dir" && tar -xzf - -C "$dir"
   { declare -f remote_tests; printf 'remote_tests %q %q %q "${1:-}"\n' "$dir" "$sha" "$branch"; } > "$runs/$sha.job"
   setsid nohup bash "$runs/$sha.job" > "$runs/$sha.log" 2>&1 < /dev/null 8>&- &
   for i in $(seq 1 50); do [ -s "$runs/$sha.pid" ] && break; sleep 0.2; done
@@ -387,21 +412,45 @@ launch() {
     | server_ssh "bash -s"
 }
 
+# After an interrupted upload or start: the commit's status stops saying it is queued,
+# unless another session has a run or a pass of the same commit on the host.
+not_run() {
+  case $(launch check 2>/dev/null || true) in
+    NEW|EMPTY) status error "Not run: the upload was interrupted, run scripts/server-test.sh again" ;;
+  esac
+}
+
 start=$(date +%s)
 dir="/tmp/{{PROJECT_SLUG}}-tests-$short-$$"
 state=$(launch check)
-if [ "$state" = NEW ]; then
+if [ "$state" = NEW ] || [ "$state" = EMPTY ]; then
   status pending "Queued on the Hostinger host"
   echo "Uploading $short ($branch) ..."
-  # autocrlf off: Git for Windows would otherwise add CRs to the archived files.
-  # The launch script travels in the command, as the tree takes the standard input.
-  call="$(declare -f remote_tests remote_launch); $(printf 'remote_launch start %q %q %q' "$sha" "$branch" "$dir")"
-  state=$(git -c core.autocrlf=false archive --format=tar.gz "$sha" | server_ssh "bash -c $(printf '%q' "$call")")
+  # A Git push to the host's own repository: only the objects it lacks travel, and line
+  # endings stay as committed (also from Git for Windows). Each upload has its own ref, so
+  # sessions never compete for one. The first push into an empty repository sends the whole
+  # history: the others wait for it instead of sending it too. The time limits end a push
+  # whose connection died, which the host can take an hour to notice.
+  receive="timeout 1200 git-receive-pack"
+  SECONDS=0
+  [ "$state" = NEW ] || receive="flock -o -w 2400 ~/.{{PROJECT_SLUG}}-server-tests/repo.lock timeout 2400 git-receive-pack"
+  GIT_SSH_COMMAND=$server_ssh_command git push -q --no-verify --receive-pack="$receive" \
+    "ssh://$SERVER_USER@$SERVER_HOST:$SERVER_PORT/~/.{{PROJECT_SLUG}}-server-tests/repo.git" \
+    "$sha:refs/runs/$start-$short-$$" || {
+    not_run; echo "NOT RUN $short: the upload was interrupted. Rerun to try again." >&2; exit 255; }
+  echo "Uploaded in $SECONDS s."
+  state=$(launch start) || {
+    rc=$?; not_run
+    echo "NOT RUN $short: the start was interrupted (exit $rc). Rerun to try again: a run that did start is followed, not repeated." >&2; exit "$rc"; }
 fi
 case $state in
   STARTED) ;;
   ATTACH) echo "A run of $short is already queued or running on the host: following it."; status pending "Queued on the Hostinger host" ;;
   DONE) echo "$short already passed on the host in the last 24 hours: reusing that result." ;;
+  LOCKED*)
+    echo "Not started: the host's lock for $short has been held for over a minute by ${state#LOCKED }." >&2
+    echo "This is usually a stalled upload by an older copy of this script, which the host ends within the hour; rerun later." >&2
+    exit 4 ;;
   *) echo "Could not start the run on the host (got: ${state:-nothing})." >&2; exit 1 ;;
 esac
 

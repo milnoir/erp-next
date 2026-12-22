@@ -68,6 +68,13 @@ const bilanPacket=(overrides={})=>{
     reste_a_encaisser:690,clients_a_encaisser:1,clients:[{lead_id:9911,nom:'Sara <b>Chihab</b>',reste_du:690}],alertes:['reliquat_non_encaisse:9911'],soumis_at:'',decide_at:'',...overrides.bilan};
   return base;
 };
+/** A private YouVIP trip linked to a destination (#1500): its own place, dates and people, the destination's programme, kit and contacts, its team. */
+const privatePacket=(overrides={})=>({packet_version:1,
+  edition:{id:880,type:'youvip',modules:['preparation','programme','equipe'],destination:'Famille <b>Benali</b>',destination_court:'Famille <b>Benali</b>',reference:'Toubkal & Imlil',date_depart:'2026-08-07',date_retour:'2026-08-08',statut:'preparation',nb_personnes:6,notes_orga:'',organisateur:{id:3,nom:'Nadia Alaoui',telephone:'0611111111'}},
+  equipe:[{id:17,nom:'Youssef Amrani',telephone:'0600000017',role:'accompagnateur'},{id:18,nom:'Soufian Idrissi',telephone:'0600000018',role:'reperage'}],
+  participants:[],programme:dated().slice(0,2),contacts_importants:[{nom:'Gendarmerie royale',telephone:'0524000000',note:'',portee:'destination'}],
+  preparation:{materiel:[{id:'m-aaaaaaaaaaaa',texte:'Frontale',source:'destination',fait:false,fait_at:null}],message_bienvenue:''},...overrides});
+const privateRow={id:880,type:'youvip',modules:['preparation','programme','equipe'],destination:'Famille <b>Benali</b>',reference:'Toubkal & Imlil',date_depart:'2026-08-07',date_retour:'2026-08-08',statut:'preparation',nb_participants:0,nb_personnes:6,packet_version:1};
 const expenseRow=(id,categorie,libelle,montant,extra={})=>({id,categorie,libelle,montant,engage_id:null,note:null,recu:null,recorded_at:'2026-08-07T13:00:00+01:00',annule:false,raison_annulation:null,...extra});
 const photo=(name='IMG_1.jpg')=>new File(['photo'],name,{type:'image/jpeg'});
 const choose=(input,file)=>{Object.defineProperty(input,'files',{value:file?[file]:[],configurable:true});input.dispatchEvent(new Event('change',{bubbles:true}));};
@@ -138,6 +145,13 @@ describe('field sync',()=>{
     expect(window.TriplanFieldSync.diff(before,{...before,participants:before.participants.map(row=>({...row,check_depart:true})),prestataires:before.prestataires.map(row=>({...row,check_appel:true}))})).toEqual([]);
     expect(window.TriplanFieldSync.diff(before,after)).toEqual(['Chambre de Sara <b>Chihab</b> : Chambre 4 → Chambre 1',expect.stringMatching(/^Reste dû de Sara <b>Chihab<\/b> : 690 MAD → 0 MAD$/),'Voyageur ajouté : Nadia','Voyageur retiré : Omar Guide']);
     expect(window.TriplanFieldSync.diff(before,{...before,programme:[],edition:{...before.edition,notes_orga:'Nouveau'}})).toEqual(['Notes de l’organisateur mises à jour','Programme modifié']);
+  });
+  test('a private trip has no price to report; its people and team are office changes (#1500)',()=>{
+    const before=privatePacket(),diff=window.TriplanFieldSync.diff;
+    expect(diff(before,privatePacket())).toEqual([]);
+    expect(diff(before,privatePacket({edition:{...before.edition,nb_personnes:8},equipe:before.equipe.slice(0,1)}))).toEqual(['Nombre de personnes : 6 → 8','Équipe du voyage modifiée']);
+    // A group trip saved before #1500 gains its type and modules without a notice.
+    expect(diff(packet(),packet({edition:{...packet().edition,type:'groupe',modules:['preparation']}}))).toEqual([]);
   });
   test('who sleeps where is an office change by hébergement; a trip saved before it reports nothing (#1167)',()=>{
     const diff=window.TriplanFieldSync.diff,after=roomingPacket();
@@ -354,12 +368,12 @@ describe('field sync',()=>{
 });
 
 describe('field app screens',()=>{
-  let host,controller,pushState,notices=[];const mounted=[];
+  let host,controller,pushState,replaceState,notices=[];const mounted=[];
   const config=(query={})=>({user:{id:17,name:'Youssef Amrani'},assetVersion:'abc',route:{query},fieldApp:{enabled:true,restUrl:location.origin+'/wp-json/triplan/v1/',restNonce:'aaaaaaaaaa',nonceUrl:''}});
   async function mount(query,data=sync()){
     mounted.push(data);
-    document.body.innerHTML='<main id="host"></main>';host=document.querySelector('main');pushState=jest.fn();
-    notices=[];controller=window.TriplanNextFieldApp.mount(host,{sync:data,config:config(query),history:{pushState},notice:message=>notices.push(message)});await controller.ready;await settle();return data;
+    document.body.innerHTML='<main id="host"></main>';host=document.querySelector('main');pushState=jest.fn();replaceState=jest.fn();
+    notices=[];controller=window.TriplanNextFieldApp.mount(host,{sync:data,config:config(query),history:{pushState,replaceState},notice:message=>notices.push(message)});await controller.ready;await settle();return data;
   }
   // Each test's sync stops listening, so a later « online » event does not resend its outbox (#1374).
   afterEach(()=>{controller?.destroy();mounted.splice(0).forEach(data=>data.destroy());window.history.replaceState(null,'','/');});
@@ -1639,6 +1653,42 @@ describe('field app screens',()=>{
     const providers=host.querySelector('[data-field-bilan-providers]');
     expect(providers.querySelector('input')).toBeNull();expect(text(providers)).toContain('Atlas <b>Bus</b>');expect(text(providers)).toContain('Payé au chauffeur');expect(text(providers)).toContain('900 MAD');
     expect(host.querySelector('[data-field-closure-note-wrap]').hidden).toBe(true);expect(host.querySelector('[data-field-bilan-note-read]').textContent).toBe('RAS');
+    window.history.replaceState(null,'','/');
+  });
+  test('a private trip linked to a destination: its people, Préparation and Programme only, its team and a kit that ticks (#1500)',async()=>{
+    jest.setSystemTime(new Date('2026-08-07T10:00:00'));
+    server=async url=>url.endsWith('/packet')?json(200,privatePacket()):url.includes('/field/editions')?json(200,[privateRow]):json(500,{});
+    await mount();
+    const card=host.querySelector('[data-field-open="880"]');
+    expect(text(card)).toContain('6 personnes');expect(text(card)).toContain('YouVIP');expect(text(card)).not.toContain('voyageur');
+    card.click();await settle();
+    expect(host.querySelector('[data-field-title]').textContent).toBe('Famille <b>Benali</b>');
+    // Two tabs, the highlight under Programme; no expenses, closure, scanner or organiser button.
+    const shown=[...host.querySelectorAll('[data-field-tab]')].filter(node=>!node.hidden).map(node=>node.dataset.fieldTab);
+    const bar=host.querySelector('[data-field-tabs]');
+    expect(shown).toEqual(['preparation','trip']);
+    expect([bar.style.getPropertyValue('--field-tab-count'),bar.style.getPropertyValue('--field-tab')]).toEqual(['2','1']);
+    expect(['[data-field-fab]','[data-field-close-open]','[data-field-scan-open]','[data-field-organiser]'].map(selector=>host.querySelector(selector).hidden)).toEqual([true,true,true,true]);
+    expect(host.querySelector('.field-reference').textContent.trim()).toBe('Programme de Toubkal & Imlil');
+    expect([...host.querySelectorAll('[data-field-block]')].map(node=>node.dataset.fieldBlock)).toEqual(['maintenant','programme','equipe','contacts']);
+    const team=host.querySelector('[data-field-block="equipe"]');
+    expect(team.querySelector('.field-people').textContent.trim()).toBe('6 personnes');
+    expect([...team.querySelectorAll('li')].map(node=>[...node.querySelectorAll('strong,.field-row-main > span')].map(part=>part.textContent))).toEqual([['Youssef Amrani','Accompagnateur · vous'],['Soufian Idrissi','Repérage'],['Nadia Alaoui','Organisateur']]);
+    expect([...team.querySelectorAll('a')].map(node=>node.getAttribute('href'))).toEqual(['tel:0600000018','tel:0611111111']);
+    // Préparation: the kit only, ticked without network; no treasury, provider calls or welcome message, and « Ma caisse » is not read.
+    const before=calls.length;host.querySelector('[data-field-tab="preparation"]').click();await settle();
+    expect(host.querySelector('[data-field-treasury]')).toBeNull();expect(host.querySelector('[data-field-appel-list]')).toBeNull();expect(host.querySelector('[data-field-welcome]')).toBeNull();
+    expect(calls.slice(before).some(call=>call.url.includes('/caisse'))).toBe(false);
+    online=false;host.querySelector('[data-field-kit="m-aaaaaaaaaaaa"]').click();await settle();
+    expect(outbox()).toEqual([expect.objectContaining({editionId:880,type:'check_materiel',payload:{materiel_id:'m-aaaaaaaaaaaa',value:true},state:'pending'})]);
+    expect(host.querySelector('[data-field-kit-count]').textContent).toBe('1 / 1');
+    // An old link to a screen the trip does not carry opens its programme.
+    online=true;controller.destroy();
+    window.history.replaceState(null,'','/?edition_id=880&vue=paiements');
+    await mount({edition_id:'880',vue:'paiements'});
+    expect(host.querySelector('[data-field-block="programme"]')).not.toBeNull();
+    expect(host.querySelector('[data-field-tab="trip"]').getAttribute('aria-current')).toBe('page');
+    expect(new URL(replaceState.mock.calls.at(-1)[2]).searchParams.get('vue')).toBe('programme');
     window.history.replaceState(null,'','/');
   });
 });

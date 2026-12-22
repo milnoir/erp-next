@@ -1,0 +1,75 @@
+/* « RH › Paie des salariés » (#1375, payroll-page.js, payroll-settings.js). The page frame, the month switcher, the tables,
+   states and forms are « Relevés de paie »'s (pay-statements.css, trip-pay.css, analytics-loaders.css, loaded with this
+   file). Here: the month's total row, the gross-to-net table and the settings form. No animation. */
+.prp-body { display:flex; flex-direction:column; gap:12px; }
+.prp-notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+.prp-notice span { flex:1 1 260px; min-width:0; }
+.prp-table tbody th { min-width:180px; }
+.prp-table :is(th, td) { padding-inline:8px; }
+.psp-open small { display:block; margin-top:2px; color:var(--muted); font-size:var(--type-meta); font-weight:400; }
+.psp-open small.psp-gap-flag { color:var(--warning); font-weight:600; }
+.prp-table tfoot :is(th, td) { border-top:2px solid var(--border); border-bottom:0; font-weight:700; }
+
+.prp-steps { width:100%; max-width:720px; border-collapse:collapse; font-size:13px; }
+.prp-steps :is(th, td) { padding:6px 10px; border-bottom:1px solid var(--border); color:var(--text); text-align:left; font-weight:400; }
+.prp-steps thead th { color:var(--muted); font-size:var(--type-meta); font-weight:600; }
+.prp-steps .is-number { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.prp-steps .is-sum > * { font-weight:600; background:color-mix(in srgb, var(--accent-soft) 35%, transparent); }
+.prp-steps .is-note > * { color:var(--muted); }
+.prp-steps .is-note th { padding-left:22px; }
+.prp-basis { display:none; }
+.prp-steps .is-total > * { border-bottom:0; font-size:15px; font-weight:700; }
+
+.prs-card .al-card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.prs-versions { display:flex; flex-direction:column; margin:0; padding:0; border:1px solid var(--border); border-radius:var(--radius); list-style:none; }
+.prs-versions li { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 12px; border-top:1px solid var(--border); }
+.prs-versions li:first-child { border-top:0; }
+.prs-version { flex:1 1 220px; min-width:0; font-size:13px; }
+.prs-version small { display:block; margin-top:2px; color:var(--muted); font-size:var(--type-meta); }
+.prs-form, .prs-all { display:flex; flex-direction:column; gap:14px; min-width:0; margin:0; padding:0; border:0; }
+.prs-form h3 { margin:0; font-size:15px; }
+.prs-block { display:flex; flex-direction:column; align-items:flex-start; gap:10px; min-width:0; margin:0; padding:12px 0 0; border:0; border-top:1px solid var(--border); }
+.prs-block > legend { float:left; width:100%; padding:0; color:var(--text); font-size:14px; font-weight:600; }
+.prs-block > :not(legend) { clear:both; }
+.prs-block > p { margin:0; }
+.prs-fields { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 200px), 1fr)); align-items:end; gap:10px 12px; width:100%; min-width:0; }
+.prs-fields :is(input, select), .prs-bases select { width:100%; }
+.prs-fields input { font-variant-numeric:tabular-nums; }
+.prs-fields .is-wide { grid-column:span 2; }
+.prs-row { display:flex; align-items:flex-end; gap:10px; width:100%; max-width:720px; min-width:0; }
+.prs-row .prs-fields { flex:1 1 auto; width:auto; }
+.prs-last { margin:0; padding-bottom:8px; color:var(--muted); font-size:13px; }
+.prs-last span { display:block; color:var(--text); font-size:var(--type-meta); font-weight:600; }
+.prs-block .tpp-table-wrap { width:100%; }
+.prs-bases { width:100%; max-width:760px; border-collapse:collapse; font-size:13px; }
+.prs-bases :is(th, td) { padding:6px 10px 6px 0; color:var(--text); text-align:left; font-weight:400; }
+.prs-bases thead th { color:var(--muted); font-size:var(--type-meta); font-weight:600; }
+.prs-cell-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+.prs-missing summary { width:fit-content; color:var(--warning); font-size:13px; font-weight:600; cursor:pointer; }
+.prs-missing ul { margin:6px 0 0; padding-left:18px; color:var(--text); font-size:13px; line-height:1.5; columns:2 260px; }
+
+@container loaders (max-width:899px) {
+  .prp-table tfoot { display:block; }
+  .prp-table tfoot tr { border-top:2px solid var(--border); border-bottom:0; }
+  .prp-table tfoot :is(th, td) { border:0; }
+  .prp-table tfoot th { grid-column:1 / -1; }
+  .prp-table tfoot td:last-child { display:none; }
+}
+@container loaders (max-width:639px) {
+  .prs-fields { grid-template-columns:repeat(auto-fill, minmax(min(100%, 130px), 1fr)); }
+  .prs-fields .is-wide { grid-column:1 / -1; }
+  .prs-fields.is-long { grid-template-columns:1fr; }
+  /* The base and the rate move under the element's name. */
+  .prp-steps :is(th, td):is(:nth-child(2), :nth-child(3)) { display:none; }
+  .prp-basis { display:block; margin-top:2px; color:var(--muted); font-size:var(--type-meta); font-weight:400; }
+  .prs-bases thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+  .prs-bases, .prs-bases tbody { display:block; }
+  .prs-bases tr { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap:8px 12px; padding:8px 0; border-bottom:1px solid var(--border); }
+  .prs-bases tr:last-child { border-bottom:0; }
+  .prs-bases :is(th, td) { padding:0; }
+  .prs-bases th { grid-column:1 / -1; font-weight:600; }
+  .prs-cell-label { position:static; width:auto; height:auto; overflow:visible; clip:auto; }
+}
+@media (max-width:760px) {
+  .prs-missing summary { min-height:44px; display:flex; align-items:center; }
+}

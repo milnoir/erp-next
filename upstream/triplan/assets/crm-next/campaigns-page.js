@@ -1,6 +1,7 @@
 /* « Marketing › Campagnes » (#968): WhatsApp campaigns, and email campaigns (#975: subject, preview text, layout and
    blocks, an image from the media library, departures, cards and a promo code read when the email is built, previewed
-   in a sandboxed frame, tested on one address, sent in batches with their results from Amazon SES). The list, the open campaign (its draft: audience, consent theme,
+   in a sandboxed frame, tested on one address, sent in batches with their results from Amazon SES; an A/B test of the
+   subject, with each group's opens and an early choice). The list, the open campaign (its draft: audience, consent theme,
    approved marketing template, a source for each variable, the media link, and for a carousel (#967) each card's content
    from the catalogue (a departure, a destination or an activity, whose photo, name, date, price, places and tracked link
    the card's variables may take), media link and variables; or, once launched, what happened to its
@@ -35,11 +36,15 @@
     : block.type === 'cards' ? {type:block.type, items:Array.from({length:CARDS}, (_, index) => String(block.items?.[index] || ''))}
     : block.type === 'promo' ? {type:block.type, promo:block.promo ? String(block.promo) : ''} : {...block};
   const cloneEmail = email => ({subject:email?.subject || '', preheader:email?.preheader || '', layout:email?.layout || '', first_name_default:email?.first_name_default || '',
-    blocks:(Array.isArray(email?.blocks) ? email.blocks : []).map(cloneBlock)});
+    blocks:(Array.isArray(email?.blocks) ? email.blocks : []).map(cloneBlock),
+    // The A/B test of the subject, absent without one, last as read() writes it.
+    ...(email?.ab ? {ab:{subject:email.ab.subject || '', share:Number(email.ab.share), hours:Number(email.ab.hours)}} : {})});
   // Whether removing the block loses something typed or chosen (a count alone is not).
   const filledBlock = block => Object.entries(block).some(([key, value]) => key !== 'type' && key !== 'count' && (Array.isArray(value) ? value.some(item => String(item).trim()) : String(value).trim()));
   const PREVIEW_DELAY = 450;
   const POLL = 15000;
+  // Below this many people per subject, the A/B test's result hangs on a few opens.
+  const SMALL_GROUP = 50;
 
   async function call(operation, signal, fields = {}) {
     const config = window.TriplanNextConfig || {}, url = new URL(config.ajaxUrl || '', location.href);
@@ -62,7 +67,7 @@
     const request = options.request || call;
     const events = new AbortController(), signal = events.signal;
     let campaigns = [], rights = {}, sending = {enabled:false, paused:false}, threshold = 100, simulated = false, testNumbers = [], testEmail = '';
-    let choices = {audiences:[], templates:[], others:[], sources:{}, topics:{}, layouts:[], default_layout:'', blocks:{}};
+    let choices = {audiences:[], templates:[], others:[], sources:{}, topics:{}, layouts:[], default_layout:'', blocks:{}, split:{shares:[], hours:[]}};
     // The channel of the last new campaign, offered again; the email preview's dialog and its width.
     let newChannel = 'whatsapp', dialog = null, frameWidth = 'desktop';
     let current = null, draft = null, saved = '', busy = '', error = '', stepError = '';
@@ -242,17 +247,31 @@
     function emailHtml(lock) {
       const e = draft.email, layouts = choices.layouts.some(item => item.key === e.layout) || !e.layout ? choices.layouts : [...choices.layouts, {key:e.layout, name:e.layout+' (indisponible)'}];
       return '<fieldset class="campaign-group"><legend>Email</legend><div class="campaign-fields">'
-        +'<label class="field">Objet<input name="subject" maxlength="150" autocomplete="off" value="'+esc(e.subject)+'"'+lock+'></label>'
+        +'<label class="field"><span data-subject-label>'+(e.ab ? 'Objet A' : 'Objet')+'</span><input name="subject" maxlength="150" autocomplete="off" value="'+esc(e.subject)+'"'+lock+'></label>'
         +'<label class="field">Texte d’aperçu<input name="preheader" maxlength="150" autocomplete="off" placeholder="Affiché après l’objet dans la boîte" value="'+esc(e.preheader)+'"'+lock+'></label>'
         +'<label class="field">Mise en page<select name="layout"'+lock+'><option value="">Choisir…</option>'+layouts.map(item => '<option value="'+esc(item.key)+'"'+(item.key === e.layout ? ' selected' : '')+'>'
           +esc(item.name)+'</option>').join('')+'</select></label>'
         +'<label class="field">Prénom par défaut<input name="first_name_default" maxlength="40" autocomplete="off" placeholder="Ex. voyageur" value="'+esc(e.first_name_default)+'"'+lock+'></label></div>'
         +'<p class="campaign-hint">'+icon('user')+' Écrivez <code>{{prenom}}</code> pour le prénom de chaque personne (objet, titre, texte, bouton) ; sans prénom connu, le prénom par défaut le remplace.</p></fieldset>'
+        +splitFieldsHtml(e, lock)
         +'<fieldset class="campaign-group"><legend>Blocs <span class="count">'+e.blocks.length+'</span></legend><ol class="email-blocks" data-email-blocks>'+e.blocks.map((block, index) => blockHtml(block, index, lock)).join('')+'</ol>'
         +(lock ? '' : '<div class="email-add" role="group" aria-label="Ajouter un bloc">'+Object.entries(choices.blocks).map(([type, label]) => '<button type="button" class="button compact" data-block-add="'+esc(type)+'"'
           +(e.blocks.length >= 40 ? ' aria-disabled="true"' : '')+'>'+icon(BLOCK_ICONS[type] || 'plus')+'<span>'+esc(label)+'</span></button>').join('')+'</div>')
         +'<p class="campaign-hint">Texte : une ligne vide sépare les paragraphes ; <code>**gras**</code> ; <code>[texte](https://…)</code> pour un lien. Chaque lien reçoit les UTM de la campagne (newsletter, email).</p>'
         +'<p class="campaign-hint">'+icon('rotate')+' Départs et cartes sont lus à chaque envoi : dates, prix et places du moment. Un départ complet ou un code promo qui n’est plus actif met la campagne en pause.</p></fieldset>';
+    }
+
+    // The A/B test of the subject: off, its fields stay hidden and nothing of it is saved.
+    function splitFieldsHtml(e, lock) {
+      const {shares, hours, share, wait} = choices.split, ab = e.ab || {subject:'', share, hours:wait};
+      const options = (values, chosen, label) => values.map(value => '<option value="'+value+'"'+(value === chosen ? ' selected' : '')+'>'+label(value)+'</option>').join('');
+      return '<fieldset class="campaign-group"><legend>Test A/B de l’objet</legend>'
+        +'<label class="field"><span>Tester un deuxième objet</span><span class="switch-field"><span data-split-state>'+(e.ab ? 'Oui' : 'Non')+'</span>'
+        +'<input class="crm-toggle" type="checkbox" role="switch" name="ab" aria-label="Tester un deuxième objet"'+(e.ab ? ' checked' : '')+lock+'></span></label>'
+        +'<div class="campaign-group" data-split-fields'+(e.ab ? '' : ' hidden')+'><label class="field">Objet B<input name="subject_b" maxlength="150" autocomplete="off" value="'+esc(ab.subject)+'"'+lock+'></label>'
+        +'<div class="campaign-fields"><label class="field">Part de l’audience testée<select name="ab_share"'+lock+'>'+options(shares, ab.share, value => value+' %')+'</select></label>'
+        +'<label class="field">Attente avant le choix<select name="ab_hours"'+lock+'>'+options(hours, ab.hours, value => plural(value, 'heure', 'heures'))+'</select></label></div>'
+        +'<p class="campaign-hint">Une moitié de cette part reçoit l’objet A, l’autre l’objet B. Après l’attente, le reste de l’audience reçoit l’objet le plus ouvert ; à égalité, l’objet A.</p></div></fieldset>';
     }
 
     function blockHtml(block, index, lock) {
@@ -367,7 +386,8 @@
       redrawBlocks(() => (editor.querySelector('[data-block="'+Math.min(index, blocks.length - 1)+'"] [data-block-remove]') || editor.querySelector('[data-block-add]'))?.focus());
     }
 
-    // An image block's picture from the media library (scope « campaign »): its large size and its alternative text.
+    // An image block's picture from the media library (scope « campaign »): its light JPEG copy for emails (#975), or
+    // its large size when none can be made, and its alternative text.
     let picking = null;
     async function pickImage(control) {
       if (!editable() || picking) return;
@@ -378,8 +398,14 @@
       picking = window.CrmMediaLibrary.pick({multiple:false, scope:'campaign', recordId:current?.id || 0, anchor:control});
       const item = (await picking)?.[0];
       picking = null;
-      if (!item || !draft?.email?.blocks[index]) return;
-      block.url = item.sizes?.large?.url || item.url || '';
+      if (!item || draft?.email?.blocks[index] !== block) return;
+      let url = item.sizes?.large?.url || item.url || '';
+      if (Number(item.id) > 0) {
+        try { url = (await request('photo', signal, {attachment:String(item.id)})).url || url; }
+        catch (failure) { if (failure.name === 'AbortError') return; }
+        if (draft?.email?.blocks[index] !== block) return;
+      }
+      block.url = url;
       if (!block.alt.trim()) block.alt = item.alt || '';
       redrawBlocks(() => editor.querySelector('[data-block="'+index+'"] [data-block-pick]')?.focus());
     }
@@ -419,11 +445,12 @@
         +(item.status === 'paused' ? command('resume', 'Reprendre', 'play', ' primary') : '')
         +(['scheduled', 'sending', 'paused'].includes(item.status) ? command('stop', 'Arrêter', 'stop', ' is-danger') : '');
       editor.innerHTML = '<div class="campaign-follow"><div class="campaign-follow-head"><h3>'+esc(item.name)+'</h3>'+badge(item)+'</div>'
-        +'<p class="campaign-meta">'+esc([email ? 'Email' : 'WhatsApp', item.audience || 'Audience supprimée', item.topic ? choices.topics[item.topic] || item.topic : 'Tous les thèmes', email ? item.email?.subject : item.template].filter(Boolean).join(' · '))+'</p>'
+        +'<p class="campaign-meta">'+esc([email ? 'Email' : 'WhatsApp', item.audience || 'Audience supprimée', item.topic ? choices.topics[item.topic] || item.topic : 'Tous les thèmes', email ? (item.ab ? '' : item.email?.subject) : item.template].filter(Boolean).join(' · '))+'</p>'
         +(item.note ? '<p class="campaign-note" role="status">'+icon('circle-info')+'<span>'+esc(item.note)+'</span></p>' : '')
         +(item.status === 'scheduled' ? '<p class="campaign-reach">Envoi prévu le '+esc(when(item.scheduled_at))+' à '+plural(total, 'destinataire', 'destinataires')+' (liste arrêtée au lancement).</p>'
           : '<div class="campaign-progress"><div class="campaign-progress-label"><span>'+number(done)+' sur '+plural(total, 'destinataire', 'destinataires')+' traités</span><span>'+percent+' %</span></div>'
             +'<div class="campaign-bar" role="progressbar" aria-label="Destinataires traités" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percent+'"><span style="width:'+percent+'%"></span></div></div>')
+        +splitHtml(item)
         +(item.stats ? '<div class="campaign-tiles">'+(email ? tile('Envoyés', stats.accepted)+tile('Remis', stats.delivered)+tile('Ouverts', stats.opened)+tile('Cliqués', stats.clicked)
             +tile('Rebonds', stats.bounced)+(stats.complaints ? tile('Plaintes', stats.complaints, 'signalé comme spam') : '')
             : tile('Acceptés par Meta', stats.accepted)+tile('Remis', stats.delivered)+tile('Lus', stats.read)+tile('Réponses', stats.replied))
@@ -436,6 +463,26 @@
           : ['scheduled', 'sending', 'paused'].includes(item.status) ? '<p class="campaign-hint">Mettre en pause ou arrêter demande le droit « Envoyer une campagne ».</p>' : '')
         +'<p class="campaign-hint">'+(email ? 'Remis, ouverts, cliqués et rebonds viennent des événements d’Amazon SES ; une ouverture compte seulement si la messagerie affiche les images.'
           : 'Remis, lus et réponses viennent des accusés de Meta et de la boîte de réception ; les réponses arrivent dans la boîte de réception.')+'</p></div>';
+    }
+
+    // A launched campaign's A/B test: what each subject got, the one kept, or the choice before the end of the wait.
+    function splitHtml(item) {
+      const ab = item.ab;
+      if (!ab) return '';
+      const others = plural(ab.rest, 'autre personne', 'autres personnes'), waiting = !ab.winner && !!ab.until, open = ['sending', 'paused'].includes(item.status);
+      const state = ab.winner ? 'Objet '+ab.winner.toUpperCase()+(ab.decided_by ? ' choisi par '+ab.decided_by : ' retenu automatiquement')+' le '+when(ab.decided_at)+', pour '+others+'.'
+        : !open && item.status !== 'scheduled' ? 'Campagne arrêtée avant le choix de l’objet.'
+        : waiting && item.status === 'paused' ? 'En pause : '+others+' en attente de la reprise.'
+        : waiting ? 'L’objet le plus ouvert part le '+when(ab.until)+' à '+others+'.'
+        : 'Les deux objets partent d’abord ; le plus ouvert part '+plural(ab.hours, 'heure', 'heures')+' après à '+others+'.';
+      const option = (key, group) => {
+        const name = 'Objet '+key.toUpperCase(), rate = group.sent ? (group.opened * 100 / group.sent).toLocaleString('fr-FR', {maximumFractionDigits:1}) : '0';
+        return '<li class="campaign-split-option"'+(ab.winner === key ? ' data-kept' : '')+'><p class="campaign-split-name"><strong>'+name+'</strong>'+(ab.winner === key ? '<span class="campaign-status" data-status="done">'+icon('check')+' Retenu</span>' : '')+'</p>'
+          +'<p class="campaign-split-subject">'+esc(group.subject)+'</p><p class="campaign-meta">'+plural(group.sent, 'envoyé', 'envoyés')+' · '+plural(group.opened, 'ouvert', 'ouverts')+' ('+rate+' %) · '+plural(group.clicked, 'cliqué', 'cliqués')+'</p>'
+          +(waiting && open && rights.can_send ? '<button type="button" class="button" data-campaign="winner" data-variant="'+key+'"'+(busy ? ' disabled' : '')+'>'+icon('paper-plane')+'<span>Choisir l’objet '+key.toUpperCase()+'</span></button>' : '')+'</li>';
+      };
+      return '<section class="campaign-split" aria-labelledby="campaign-split-title"><h4 id="campaign-split-title">Test A/B de l’objet</h4><p class="campaign-meta">'+esc(state)+'</p>'
+        +'<ul class="campaign-split-options">'+option('a', ab.a)+option('b', ab.b)+'</ul></section>';
     }
 
     // The send panel: who receives it, the message, the cost, the limit, then test, approval and launch.
@@ -457,6 +504,12 @@
       if (!limit) return '';
       return '<p class="campaign-meta">'+icon('gauge')+' Limite WhatsApp : '+number(limit.used)+' / '+number(limit.limit)+' personnes sur 24 h'+(limit.known ? '' : ' (palier le plus bas supposé)')
         +' · '+number(limit.capacity)+' encore possibles pour les campagnes. Au-delà, l’envoi reprend seul.</p>';
+    }
+
+    // The marketing emails' daily cap (« Réglages marketing »), every campaign together; nothing without one.
+    function capHtml(cap) {
+      return !cap?.cap ? '' : '<p class="campaign-meta">'+icon('gauge')+' Plafond quotidien : '+number(cap.used)+' / '+plural(cap.cap, 'email', 'emails')+' sur 24 h, toutes campagnes confondues'
+        +(cap.days > 1 ? ' · envoi sur environ '+number(cap.days)+' jours' : '')+'. Au-delà, l’envoi reprend seul.</p>';
     }
 
     function sendHtml() {
@@ -532,7 +585,8 @@
       const reasons = p.reasons?.length ? '<ul class="campaign-list-reasons">'+p.reasons.map(row => '<li><span>'+esc(row.label)+'</span><span>'+number(row.count)+'</span></li>').join('')+'</ul>' : '';
       const email = sample ? '<div class="campaign-sample campaign-email-sample"><div class="campaign-email-head"><h4>'+(sample.contact ? 'Email de '+esc(sample.contact) : 'Email')+'</h4>'
         +'<button type="button" class="button compact" data-email-expand>'+icon('up-right-and-down-left-from-center')+'<span>Agrandir</span></button></div>'
-        +'<p class="campaign-email-subject"><span>Objet</span> '+esc(sample.subject || 'Sans objet')+'</p>'
+        +'<p class="campaign-email-subject"><span>'+(sample.subject_b === undefined ? 'Objet' : 'Objet A')+'</span> '+esc(sample.subject || 'Sans objet')+'</p>'
+        +(sample.subject_b === undefined ? '' : '<p class="campaign-email-subject"><span>Objet B</span> '+esc(sample.subject_b || 'Sans objet')+'</p>')
         +(sample.preheader ? '<p class="campaign-email-preheader">'+esc(sample.preheader)+'</p>' : '')
         +'<div class="campaign-email-frame">'+frame(sample.html, 'Aperçu de l’email')+'</div></div>' : '';
       const problems = p.problems?.length ? '<ul class="campaign-problems">'+p.problems.map(text => '<li>'+icon('triangle-exclamation')+'<span>'+esc(text)+'</span></li>').join('')+'</ul>' : '';
@@ -544,6 +598,9 @@
         +'<button type="button" class="button" data-campaign="test"'+(busy || !testable ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
         +(!stored ? '<p class="campaign-hint">Enregistrez la campagne pour la tester.</p>' : '')
         +(simulated ? '<p class="campaign-hint">Hors production, le test part seulement vers une adresse @triplan.ma.</p>' : '')+'</div>';
+      const split = p.ab && draft.email.ab ? '<p class="campaign-meta">'+icon('code-compare')+' Test A/B : '+plural(p.ab.each, 'personne reçoit', 'personnes reçoivent')+' l’objet A, '+number(p.ab.each)+' l’objet B ; '
+        +(p.ab.rest > 1 ? 'les '+number(p.ab.rest)+' autres reçoivent' : 'la dernière reçoit')+' le plus ouvert '+plural(draft.email.ab.hours, 'heure', 'heures')+' après.'
+        +(p.ab.each < SMALL_GROUP ? ' Groupes petits : quelques ouvertures suffisent à décider.' : '')+'</p>' : '';
       // Marketing email leaves only through Amazon SES.
       const launch = launchHtml(ready && tested && (!approvalNeeded || approved) && p.count > 0, stored, tested, ready,
         p.ses_ready === false ? 'Amazon SES ne porte pas encore les emails du site (« Réglages marketing › Service d’envoi des emails ») : la campagne ne peut pas partir.' : '');
@@ -551,7 +608,7 @@
         +(p.contacts ? '<p class="campaign-meta">Sur '+plural(p.contacts, 'contact', 'contacts')+' de l’audience</p>' : '')+reasons
         +(simulated && p.count ? '<p class="campaign-note">'+icon('flask')+'<span>Hors production : '+plural(p.live, 'adresse @triplan.ma recevrait', 'adresses @triplan.ma recevraient')
           +' l’email ; '+plural(p.simulated, 'envoi simulé', 'envois simulés')+'.</span></p>' : '')
-        +email+problems+(stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')
+        +capHtml(p.cap)+split+email+problems+(stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')
         +test+approvalHtml(approvalNeeded, approved, ready)+launch;
     }
 
@@ -598,7 +655,7 @@
         ['Début de l’envoi', item.started_at, ''], ['Mise en pause', item.status === 'paused' ? item.paused_at : '', item.paused_by || (item.status === 'paused' ? 'automatique' : '')],
         ['Arrêtée', item.stopped_at, item.stopped_by], ['Terminée', item.finished_at, '']].filter(row => row[1]);
       // Meta's cost and daily limit are WhatsApp's.
-      return (email ? '' : '<p class="campaign-cost">'+icon('coins')+'<span>Coût réel : '+(stats.cost ? esc(stats.cost.label) : 'indisponible')+'</span></p>'+limitHtml(stats.limit))
+      return (email ? (['scheduled', 'sending', 'paused'].includes(item.status) ? capHtml(stats.cap) : '') : '<p class="campaign-cost">'+icon('coins')+'<span>Coût réel : '+(stats.cost ? esc(stats.cost.label) : 'indisponible')+'</span></p>'+limitHtml(stats.limit))
         +'<ol class="campaign-timeline">'+rows.map(([label, at, by]) => '<li><span>'+esc(label)+'</span><span>'+esc(when(at))+(by ? ' · '+esc(by) : '')+'</span></li>').join('')+'</ol>'
         +(item.tested?.at ? '<p class="campaign-meta">Test le '+esc(when(item.tested.at))+(item.tested.to ? ' vers '+(email ? '' : '+')+esc(item.tested.to) : '')+(item.tested.by ? ' par '+esc(item.tested.by) : '')+'</p>' : '')
         +(item.approved?.at ? '<p class="campaign-meta">Validée le '+esc(when(item.approved.at))+' par '+esc(item.approved.by)+'</p>' : '');
@@ -614,6 +671,12 @@
       if (draft.channel === 'email') {
         const e = draft.email;
         for (const key of ['subject', 'preheader', 'layout', 'first_name_default']) e[key] = form.elements[key].value;
+        const split = form.elements.ab.checked;
+        form.querySelector('[data-split-fields]').hidden = !split;
+        form.querySelector('[data-split-state]').textContent = split ? 'Oui' : 'Non';
+        form.querySelector('[data-subject-label]').textContent = split ? 'Objet A' : 'Objet';
+        // Turned off, the typed subject stays in its hidden field until the campaign is left.
+        if (split) e.ab = {subject:form.elements.subject_b.value, share:Number(form.elements.ab_share.value), hours:Number(form.elements.ab_hours.value)}; else delete e.ab;
         form.querySelectorAll('[data-block]').forEach(row => {
           const block = e.blocks[Number(row.dataset.block)];
           if (!block) return;
@@ -756,7 +819,10 @@
         const later = draft.when === 'later';
         if (later && !draft.at) { stepError = 'Choisissez la date et l’heure de l’envoi.'; renderPanel(); panel.querySelector('[data-launch-at]')?.focus(); return; }
         const details = [{label:'Destinataires', value:number(preview?.count)}, {label:'Audience', value:current.audience},
-          isEmail() ? {label:'Objet', value:draft.email.subject} : {label:'Modèle', value:current.template}, {label:'Envoi', value:later ? when(draft.at) : 'Maintenant'}];
+          ...(!isEmail() ? [{label:'Modèle', value:current.template}] : !draft.email.ab ? [{label:'Objet', value:draft.email.subject}]
+            : [{label:'Objet A', value:draft.email.subject}, {label:'Objet B', value:draft.email.ab.subject},
+              {label:'Test A/B', value:draft.email.ab.share+' % de l’audience, puis le plus ouvert '+plural(draft.email.ab.hours, 'heure', 'heures')+' après'}]), {label:'Envoi', value:later ? when(draft.at) : 'Maintenant'},
+          ...(isEmail() && preview?.cap?.days > 1 ? [{label:'Durée', value:'Environ '+number(preview.cap.days)+' jours (plafond quotidien)'}] : [])];
         if (!(await confirm({signal, title:(later ? 'Programmer' : 'Lancer')+' la campagne « '+current.name+' » ?', details,
           message:(simulated ? (isEmail() ? 'Hors production : seules les adresses @triplan.ma reçoivent l’email ; les autres envois sont simulés. '
             : 'Hors production : seuls les numéros de test reçoivent le message ; les autres envois sont simulés. ') : '')
@@ -782,13 +848,16 @@
     }
 
     // Commands of a launched campaign.
-    async function command(name) {
+    async function command(name, variant = '') {
       if (busy || !current || !rights.can_send) return;
       if (name === 'stop' && !(await confirm({signal, title:'Arrêter la campagne « '+current.name+' » ?', message:'Les personnes pas encore servies ne recevront pas le message. Une campagne arrêtée ne reprend pas.', confirmLabel:'Arrêter'}))) return;
       if (name === 'cancel' && !(await confirm({signal, title:'Annuler la programmation ?', message:'La campagne redevient un brouillon ; ses destinataires seront recalculés au prochain lancement.', confirmLabel:'Annuler la programmation', cancelLabel:'Garder'}))) return;
+      if (name === 'resume' && current.reputation_hold && !(await confirm({signal, title:'Reprendre malgré ces chiffres ?', message:current.note+' Le calcul recommence pour toutes les campagnes email : la prochaine pause automatique attend 100 nouveaux emails.', confirmLabel:'Reprendre'}))) return;
+      if (name === 'winner' && !(await confirm({signal, title:'Choisir l’objet '+variant.toUpperCase()+' ?', details:[{label:'Objet '+variant.toUpperCase(), value:current.ab?.[variant]?.subject}, {label:'Destinataires', value:number(current.ab?.rest)}],
+        message:(current.status === 'paused' ? 'Le reste de l’audience le reçoit à la reprise.' : 'Le reste de l’audience le reçoit maintenant, sans attendre la fin du test.')+' Ce choix est définitif.', confirmLabel:'Choisir cet objet'}))) return;
       busy = name; error = ''; renderEditor();
       try {
-        const data = await request(name, signal, {id:String(current.id)});
+        const data = await request(name, signal, {id:String(current.id), ...(variant ? {variant} : {})});
         apply(data); busy = ''; notice(data.notice || 'Fait.');
         open(current);
         editor.querySelector('[data-campaign]')?.focus();
@@ -809,7 +878,12 @@
         const data = await request('get', signal, {id:String(id)});
         if (current?.id !== id) return;
         apply(data);
-        if (!busy) { renderList(); renderEditor(); renderPanel(); }
+        if (!busy) {
+          // The follow-up is drawn again every 15 seconds: the button in use keeps the focus.
+          const held = editor.contains(document.activeElement) ? document.activeElement.dataset : {};
+          renderList(); renderEditor(); renderPanel();
+          if (held.campaign) editor.querySelector('[data-campaign="'+held.campaign+'"]'+(held.variant ? '[data-variant="'+held.variant+'"]' : ''))?.focus({preventScroll:true});
+        }
       } catch (failure) {
         if (failure.name === 'AbortError') return;
         if (current?.id === id && !current.stats) { error = failure.message; renderEditor(); }
@@ -843,6 +917,7 @@
       else if (name === 'preview') { preview = null; previewError = ''; renderPanel(); schedulePreview(true); }
       else if (['test', 'approve', 'launch'].includes(name)) void step(name);
       else if (['cancel', 'pause', 'resume', 'stop'].includes(name)) void command(name);
+      else if (name === 'winner') void command(name, action.dataset.variant);
     }, {signal});
     host.addEventListener('submit', event => { if (event.target.closest('[data-campaign-form]')) { event.preventDefault(); void save(); } }, {signal});
     host.addEventListener('input', event => {
@@ -881,7 +956,8 @@
     const ready = (async () => {
       const [data, criteria] = await Promise.all([request('list', signal), request('options', signal)]);
       apply(data); choices = {audiences:criteria.audiences || [], templates:criteria.templates || [], others:criteria.others || [], sources:criteria.sources || {}, topics:criteria.topics || {},
-        layouts:criteria.layouts || [], default_layout:criteria.default_layout || '', blocks:criteria.blocks || {}};
+        layouts:criteria.layouts || [], default_layout:criteria.default_layout || '', blocks:criteria.blocks || {},
+        split:criteria.subject_split || {shares:[], hours:[]}};
       page.removeAttribute('aria-busy');
       const wanted = Number(new URL(location.href).searchParams.get('campaign'));
       open(campaigns.find(item => item.id === wanted) || campaigns[0] || null);

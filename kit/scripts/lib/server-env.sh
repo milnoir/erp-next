@@ -23,8 +23,10 @@ SERVER_HOST=$(cred SSH_HOST)
 SERVER_USER=$(cred SSH_USER)
 SERVER_PORT=$(cred SSH_PORT)
 
+# Also given to git as GIT_SSH_COMMAND.
+server_ssh_command="ssh -o BatchMode=yes -o RemoteCommand=none -o RequestTTY=no -o ConnectTimeout=20 \
+-o ServerAliveInterval=30 -o StrictHostKeyChecking=accept-new"
+
 server_ssh() {
-  ssh -o BatchMode=yes -o RemoteCommand=none -o RequestTTY=no -o ConnectTimeout=20 \
-    -o ServerAliveInterval=30 -o StrictHostKeyChecking=accept-new \
-    -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" "$@"
+  $server_ssh_command -p "$SERVER_PORT" "$SERVER_USER@$SERVER_HOST" "$@"
 }

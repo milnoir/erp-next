@@ -132,6 +132,8 @@ OWNED.update({'cash-data.js', 'cash.js', 'cash-page.js', 'cash.css'})
 OWNED.update({'trip-pay-page.js', 'trip-pay.css'})
 # « RH › Relevés de paie » and « Ma paie » (#1372): the monthly statements and the person's own, loaded on their pages only.
 OWNED.update({'pay-statements-page.js', 'pay-statements.css', 'my-pay-page.js'})
+# « RH › Paie des salariés » (#1375): the salaried payroll and its settings, loaded on their own page only.
+OWNED.update({'payroll-page.js', 'payroll-settings.js', 'payroll.css'})
 # Accompagnateur experience (#1431): the « Expérience » card of a member's record and « Mon expérience », loaded there only.
 OWNED.update({'experience.js', 'experience.css'})
 # « Mes disponibilités » and « Disponibilités » (#1432): accompagnateur availability, loaded on its two pages only;

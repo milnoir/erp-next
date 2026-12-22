@@ -71,6 +71,27 @@ result is posted as its commit status `server-tests`, which a pull request shows
   Running the script again for the same commit follows the queued or running test, or reuses
   a pass from the last 24 hours, instead of queuing again. Exit code 255 means the connection
   could not be restored: rerun to collect the result.
+- The commit travels as a Git push over the same SSH connection to a bare repository on the
+  host (`~/.triplan-server-tests/repo.git`, readable by the account only), and the host exports
+  the run's folder from it. Only the objects the host lacks are sent, so the size of the change
+  sets the upload time (seconds for a usual one), not the size of the repository. No GitHub
+  token is sent. Each upload has its own ref (`refs/runs/<time>-<commit>-<process>`), so
+  sessions can upload at the same time. The newest 200 refs are kept, and Git removes older
+  unused objects by itself, which bounds the disk space.
+- If the host's repository is ever deleted, the next run creates it again and sends the whole
+  history once (about 70 MB). Other runs started meanwhile wait for that upload, up to
+  40 minutes, instead of sending it too. A cut upload starts again from zero, so do it when no
+  other upload shares the line (on 2026-12-22 a busy line cut a 22 MB one).
+- An interrupted upload never blocks a later run of the same commit: it holds none of the
+  commit's locks and exits with code 255; rerunning pushes again. If the host still answers,
+  the commit's status becomes `error` (« Not run »), unless another session has a run or a
+  pass of that commit. When the output goes through a pipe (`… | tail`), the exit code is the
+  pipe's: read the script's last line (`PASS`, `FAIL` or `NOT RUN`) or set `pipefail`.
+  Copies of the script older than 2026-12-22 still send the whole tree (about 55 MB, given up
+  after 20 minutes), and the oldest hold the commit's lock (`runs/<commit>.lock`) meanwhile: a
+  run that cannot get it within a minute stops with exit code 4 and names the process holding
+  it, instead of waiting silently (observed 2026-12-15). For a commit of an old branch, run
+  the script from an up-to-date checkout with that commit as its argument.
 - `bash scripts/server-test.sh --queue` shows the queue on the host: the run being tested and
   its step, the runs waiting in order with their wait, runs of older copies of the script, and
   the results of the last 24 hours with the median wait. `--watch` refreshes it every 15 seconds

@@ -140,7 +140,7 @@
         +'<li>Envoyés : messages remis ou rebondis sur la période, une fois par destinataire.</li>'
         +'<li>Taux de remise : remis ÷ envoyés. Rebonds définitifs : rebonds définitifs ÷ envoyés ; les rebonds temporaires sont comptés à part.</li>'
         +'<li>Plaintes : plaintes (signalé comme spam) ÷ remis.</li>'
-        +'<li>Seuils : la chauffe s’arrête à 2 % de rebonds ou 0,1 % de plaintes ; Amazon SES examine un compte dès 5 % de rebonds ; Gmail et Yahoo exigent moins de 0,3 % de plaintes.</li>'
+        +'<li>Seuils : les campagnes email se mettent en pause au-delà de 2 % de rebonds ou 0,1 % de plaintes sur 7 jours (dès 100 emails) ; Amazon SES examine un compte dès 5 % de rebonds ; Gmail et Yahoo exigent moins de 0,3 % de plaintes.</li>'
         +'<li>Sans envoi, un taux s’affiche « — ».</li>'
         +'<li>Rapports DMARC : chaque jour, Gmail, Yahoo, Outlook… disent combien de messages au nom du domaine ils ont reçus de chaque expéditeur. Conforme : signature DKIM ou SPF réussie au nom du domaine de l’expéditeur. Un échec vient d’un outil à configurer, d’un transfert ou d’une usurpation.</li></ul></details>';
       page.innerHTML = tools+notes()+failure+body+reports()+help;

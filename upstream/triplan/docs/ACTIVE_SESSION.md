@@ -1,3 +1,28 @@
+# Email campaigns, part 4 (v2) — #975, #973 — 2026-12-22
+
+- Marketing epic #957. Branch `feature/975-email-warmup-cap-20261222`: the marketing emails' daily cap and the pause on
+  bounces or complaints (`EmailSendingLimits`). See [MARKETING.md](MARKETING.md#email-campaigns-975).
+- Owner's choices (2026-12-22): a number set by hand in Réglages marketing, empty for none, none at first; over 2 % of
+  bounces or 0.1 % of complaints in 7 days (from 100 emails) a campaign pauses until a person resumes it.
+- #973 stays open: the warm-up itself runs before the v2 launch with the sending service's own tool.
+- Not run for real: no email campaign can launch on staging until Amazon SES carries its email. Next: part 5
+  (destination of interest).
+
+# Lead panel: « Groupe WhatsApp » hidden in v1 (production hotfix) — 2026-12-22
+
+- Asked in chat after #1469. `develop` port of `hotfix/hide-lead-wa-group-20261222`.
+  The section stays in the DOM in a hidden wrapper so the header status, « Organisateur » and the copy button keep
+  working. See the [release note](releases/2026-12-22-hide-lead-whatsapp-group.md).
+
+# Email campaigns, part 3 (v2) — #975 — 2026-12-22
+
+- Marketing epic #957. Branch `feature/975-email-ab-subject-20261222`: the A/B test of an email's subject
+  (`EmailSubjectSplit`, `CampaignStore` schema 1.2.0). See [MARKETING.md](MARKETING.md#email-campaigns-975).
+- Owner's rules (2026-12-22): the subject opened by the larger share of its recipients wins and leaves by itself after
+  the wait (4 hours first), subject A on a draw; a person with the send right may choose before.
+- Not run for real yet: on staging Amazon SES does not carry the site's email (« Serveur actuel du site »), so no email
+  campaign can launch there.
+
 # Email campaigns, part 2 (v2) — #975 — 2026-12-22
 
 - Marketing epic #957. Branch `feature/975-email-dynamic-blocks-20261222`, after part 1 (PRs #1499 and #1508, on
@@ -8,6 +33,8 @@
   pauses the campaign before anyone is claimed; a code's offer is part of what was tested. See [MARKETING.md](MARKETING.md#email-campaigns-975).
 - Owner's decision: the personalisation by each person's destination of interest is part 5, after the A/B subject
   (part 3) and the warm-up cap (part 4, #973).
+- Checked on staging with test code `TEST-EMAIL975` (owner's OK; staging only, left active): the code now stays on
+  one line on phones (#1520). Email photos are light JPEG copies (`EmailPhoto`, about 200 KB instead of 1.3–1.7 MB).
 
 # Private trip linked to a group-trip destination (v2) — #1442 — 2026-12-21
 
@@ -21,8 +48,8 @@
   acknowledgment pending.
 - Checked on staging with Business trip 208167 and YouVIP trip 208134, then in the browser at 375, 768, 1024 and
   1440 px; test data restored ([release note](releases/2026-12-21-private-trip-destination.md)). Card « Sur staging ».
-- Open: the core record host can drop a tap on any record button when an update was held while a field had focus
-  (release note, Notes). It is not fixed here and belongs to the core.
+- The tap the record host could drop (a held update rendered on a field's blur) is fixed in the CRM Next core: #1516,
+  PR #1518. That PR removed the block's own guard from #1514; the kept pick after a failed save stays.
 
 # Email campaigns, part 1b (v2) — #975 — 2026-12-21
 

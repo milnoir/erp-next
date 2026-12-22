@@ -36,8 +36,11 @@
     if(was.date_depart!==now.date_depart||was.date_retour!==now.date_retour)changes.push('Dates du voyage modifiées');
     // Submitting the bilan is the accompagnateur's own act; the office's decisions are reported (#837).
     if(was.statut!==now.statut&&now.statut!=='soumis')changes.push(now.statut==='valide'?'Bilan validé par le bureau':now.statut==='cloture'?'Voyage clôturé par le bureau : plus aucune saisie':'Statut du voyage modifié');
-    if(Number(was.prix)!==Number(now.prix))changes.push('Prix du voyage : '+money(was.prix)+' → '+money(now.prix));
-    if(Number(was.budget_charges)!==Number(now.budget_charges))changes.push('Budget des dépenses : '+money(was.budget_charges)+' → '+money(now.budget_charges));
+    // A private trip (#1500) has no price or budget: a missing value is 0, never a change.
+    if(Number(was.prix||0)!==Number(now.prix||0))changes.push('Prix du voyage : '+money(was.prix)+' → '+money(now.prix));
+    if(Number(was.budget_charges||0)!==Number(now.budget_charges||0))changes.push('Budget des dépenses : '+money(was.budget_charges)+' → '+money(now.budget_charges));
+    if('nb_personnes' in was&&'nb_personnes' in now&&Number(was.nb_personnes)!==Number(now.nb_personnes))changes.push('Nombre de personnes : '+Number(was.nb_personnes)+' → '+Number(now.nb_personnes));
+    if(Array.isArray(before.equipe)&&Array.isArray(after.equipe)&&!same(before.equipe.map(row=>[row.id,row.role]),after.equipe.map(row=>[row.id,row.role])))changes.push('Équipe du voyage modifiée');
     if((was.notes_orga||'')!==(now.notes_orga||''))changes.push('Notes de l’organisateur mises à jour');
     const people=rows=>new Map((rows||[]).map(row=>[Number(row.lead_id),row]));
     // The office's payments of a traveller; null for a packet saved before #833 (no payment list).

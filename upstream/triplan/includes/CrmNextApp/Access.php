@@ -30,6 +30,7 @@ final class Access
         'rh.trip-pay' => 'triplan_next_trip_pay',
         // « RH › Relevés de paie » (#1372): HrAccess also requires the « RH » action hr.approve-pay in every operation.
         'rh.pay-statements' => 'triplan_next_pay_statements',
+        'rh.payroll' => 'triplan_next_payroll',
         // « Docs » (#668): the list needs the page right; CrmNextDocs checks each guide's own docs.<slug> right.
         'docs' => 'triplan_next_docs',
         'lead-management.cold' => 'triplan_cold_leads_export triplan_cold_lead_unsubscribe',

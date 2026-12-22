@@ -554,7 +554,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `presence.roles` | list of roles | `RecordPresence::handle()`, added to `administrator` | none |
 | `presence.reads` | list of `post type => callable(id, revision)` | `handle()`: operation named after the type, answers itself | none |
 | `presence.poll` | list of callable(user): ?callable(payload): payload | `handle()` poll: runs before the poll's validation | none |
-| `preferences.sections` | list of `kind => [sections]` | `CrmNextWorkspacePreferences` | none |
+| `preferences.sections` | list of `kind => [sections]` | `CrmNextWorkspacePreferences`; the kind `navigation` is the core's own ([menu state](#navigation-menu-state)) and ignored here | none |
 | `preferences.table_keys` | list of regex alternatives | `CrmNextTablePreferences`: table keys besides `next…Cols` | none |
 | `preferences.page_size_keys` | list of regex alternatives | `CrmNextTablePreferences`: page sizes besides `next…PageSize` | none |
 | `preferences.table_values` | list of `key => callable(value)` | `CrmNextTablePreferences::value()`: layouts with their own contract | none |
@@ -1005,6 +1005,25 @@ table keeps its own behavior: its own loader, the clipboard copy of a row ID, th
   `provider_status` (`Jobs/TaskCenter.php`), the notifications column `edition_id` (`TaskStore.php`) and the
   « Destination » icon label (`TaskTypes.php`, stored task types may use it).
 
+
+### Navigation menu state
+
+The sidebar stays as the user left it (#1535): `CrmNextWorkspacePreferences` saves its state to the account, next to
+the folded record sections, under the reserved kind `navigation`. An application registers nothing.
+
+- `minimized`: the sidebar is reduced to its icons (above 1000 px; the drawer below that width always starts closed).
+- `open.<menu item id>`: an open submenu, at any level. The id is the menu item's `id` (letters, digits, `_`, `-`, 80 at
+  most); a submenu without one works but is not remembered. When merged menus repeat an id, the next ones get a `~`.
+- Only true states are stored, the latest 200, so submenus removed from a menu do not pile up.
+- `shell.js` and `workspace-host.js` read the state while they draw the menu, so `workspace-preferences.js` loads before
+  `shell.js`. A submenu opened in the minimized menu's panel also opens in the menu.
+- `shell.html` minimizes the sidebar itself, before the first paint, and hides the menu while `#app` has
+  `data-layout-pending`: a slow first load never shows another menu state.
+- A long menu starts on the current page's link (`CrmNextShell.revealActive()`).
+
+A click on a menu link often opens the next page before the save ends. On `pagehide`, `workspace-preferences.js` leaves
+the unsaved choices (record sections too) in `sessionStorage`; the next page of that tab and account shows them and saves
+them again. Choices the server refused, or left more than a minute ago, are not taken over.
 
 ### Application workspace sections
 

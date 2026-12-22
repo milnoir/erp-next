@@ -5,7 +5,8 @@
    Paiements (#833, #1062); a floating button opens the expenses (#835). Entries go through the outbox and show at once
    (2026-12-08): a toast over the tabs offers to undo them. A sideways swipe moves between tabs; a traveller swiped to
    the left shows their options. The closure (#837, #1063) is sent online, once every entry is sent, with what was
-   paid to each provider. */
+   paid to each provider. A private YouVIP or Business trip linked to a destination (#1500) carries fewer `modules`: only
+   Préparation (its kit) and Programme (the destination's programme, its team and the important contacts). */
 (() => {
   'use strict';
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,7 +14,7 @@
   const STATUS={preparation:'Préparation',terrain:'Sur le terrain',soumis:'Clôture à valider',valide:'Validé',cloture:'Clôturé'};
   const ROLES={transport:'Transport',hebergement:'Hébergement',guide:'Guide',activite:'Activités',restaurant:'Restauration',chauffeur:'Chauffeur',autre:'Autre'};
   const ROOMS={double:'Double',triple:'Triple',twin:'Twin',suite:'Suite',double_single:'Double à usage single',autre:'Autre'};
-  const REASONS={edition_cloturee:'voyage clôturé',acces_refuse:'accès retiré',unknown_type:'saisie inconnue',missing_uuid:'saisie invalide',voyageur_hors_voyage:'voyageur retiré du voyage',consigne_inconnue:'consigne retirée par le bureau',montant_invalide:'montant invalide',type_invalide:'type d’encaissement inconnu',mode_invalide:'mode de paiement inconnu',equipe_sans_encaissement:'pas d’encaissement pour l’équipe',raison_manquante:'raison manquante',cible_inconnue:'saisie introuvable',cible_bureau:'paiement du bureau',deja_annulee:'déjà annulée',activite_manquante:'activité sans nom',prix_invalide:'prix invalide',equipe_sans_activite:'pas d’activité pour l’équipe',categorie_invalide:'catégorie inconnue',libelle_manquant:'libellé manquant',prestataire_hors_voyage:'prestataire retiré du voyage',prestataire_invalide:'prestataire invalide',ville_invalide:'point de départ invalide',compte_invalide:'destinataire inconnu',etat_invalide:'état inconnu',materiel_invalide:'matériel invalide',materiel_inconnu:'matériel retiré par le bureau',non_autorise:'non autorisé',administrateur_invalide:'administrateur invalide',accompagnateur_invalide:'accompagnateur invalide',destinataire_invalide:'destinataire invalide',hors_voyage:'pas dans ce voyage',edition_invalide:'voyage invalide',pas_accompagnateur_du_voyage:'réservé aux accompagnateurs du voyage',tresorier_existant:'trésorerie déjà prise',pas_tresorier:'vous ne tenez pas la trésorerie',passation_en_attente:'une passation attend déjà',mouvement_inconnu:'mouvement introuvable',mouvement_annule:'mouvement annulé',date_invalide:'date invalide',uuid_invalide:'saisie invalide',refuse:'refusée'};
+  const REASONS={edition_cloturee:'voyage clôturé',acces_refuse:'accès retiré',unknown_type:'saisie inconnue',missing_uuid:'saisie invalide',voyageur_hors_voyage:'voyageur retiré du voyage',voyage_prive:'fermé sur un voyage privé',consigne_inconnue:'consigne retirée par le bureau',montant_invalide:'montant invalide',type_invalide:'type d’encaissement inconnu',mode_invalide:'mode de paiement inconnu',equipe_sans_encaissement:'pas d’encaissement pour l’équipe',raison_manquante:'raison manquante',cible_inconnue:'saisie introuvable',cible_bureau:'paiement du bureau',deja_annulee:'déjà annulée',activite_manquante:'activité sans nom',prix_invalide:'prix invalide',equipe_sans_activite:'pas d’activité pour l’équipe',categorie_invalide:'catégorie inconnue',libelle_manquant:'libellé manquant',prestataire_hors_voyage:'prestataire retiré du voyage',prestataire_invalide:'prestataire invalide',ville_invalide:'point de départ invalide',compte_invalide:'destinataire inconnu',etat_invalide:'état inconnu',materiel_invalide:'matériel invalide',materiel_inconnu:'matériel retiré par le bureau',non_autorise:'non autorisé',administrateur_invalide:'administrateur invalide',accompagnateur_invalide:'accompagnateur invalide',destinataire_invalide:'destinataire invalide',hors_voyage:'pas dans ce voyage',edition_invalide:'voyage invalide',pas_accompagnateur_du_voyage:'réservé aux accompagnateurs du voyage',tresorier_existant:'trésorerie déjà prise',pas_tresorier:'vous ne tenez pas la trésorerie',passation_en_attente:'une passation attend déjà',mouvement_inconnu:'mouvement introuvable',mouvement_annule:'mouvement annulé',date_invalide:'date invalide',uuid_invalide:'saisie invalide',refuse:'refusée'};
   const CASH_TYPES={reliquat:'Reste du voyage',acompte:'Acompte',activite:'Activité',extra:'Extra',ecom:'Paiement en ligne',virement:'Virement'};
   const CASH_MODES={espece:'Espèces',virement:'Virement',carte:'Carte',payzone:'En ligne',autre:'Autre'};
   /** The field takes cash or a bank transfer (2026-12-08); the type follows what is owed, the trip first. */
@@ -29,6 +30,12 @@
   /** Field mode (#1056): where the trip stands by its dates, and its five tabs from left to right. */
   const PHASES={upcoming:'À venir',current:'En cours',past:'Terminé'};
   const TABS=[['preparation','Préparation','list-check'],['checkin','Présences','user-check'],['trip','Programme','route'],['activities','Activités','person-swimming'],['payments','Paiements','wallet']];
+  /** What a trip carries (#1500); a trip row or packet saved before then has no list and carries everything. */
+  const GROUP_MODULES=['preparation','presences','programme','activites','paiements','depenses','cloture','caisse','prestataires','bienvenue'];
+  const modulesOf=trip=>Array.isArray(trip?.modules)?trip.modules:GROUP_MODULES;
+  /** The module each screen needs: a private trip linked to a destination has only Préparation and Programme. */
+  const VIEW_MODULE={preparation:'preparation',checkin:'presences',trip:'programme',activities:'activites',payments:'paiements',client:'paiements',expenses:'depenses',bilan:'cloture'};
+  const KINDS={youvip:'YouVIP',business:'Business'};
   /** The `vue` of each screen in the address; the names used before field mode still open their screen. */
   const VUES={preparation:'preparation',checkin:'presences',trip:'programme',activities:'activites',payments:'paiements',expenses:'depenses',bilan:'cloture'};
   const VIEW_OF={...Object.fromEntries(Object.entries(VUES).map(([key,value])=>[value,key])),appels:'preparation',encaissements:'payments',bilan:'bilan'};
@@ -181,8 +188,10 @@
 
     // ── Trip list ──────────────────────────────────────────────────────────
     function tripCard(trip){
-      const id=Number(trip.id),waiting=sync.pending(id).filter(row=>row.state==='pending').length,offline=!!sync.cached(id);
-      return '<li><button type="button" class="card field-trip" data-field-open="'+id+'"><span class="field-trip-main"><strong>'+esc(trip.destination||'Voyage '+id)+'</strong><span>'+esc(range(trip.date_depart,trip.date_retour))+'</span></span><span class="field-trip-meta"><span>'+esc(plural(Number(trip.nb_participants||0),'voyageur','voyageurs'))+'</span><span class="badge neutral">'+esc(STATUS[trip.statut]||trip.statut||'Préparation')+'</span>'+(waiting?'<span class="badge amber">'+icon('clock')+esc(plural(waiting,'en attente','en attente'))+'</span>':'')+(offline?'<span class="field-offline-ready" title="Disponible sans réseau">'+icon('download')+'<span class="visually-hidden">Disponible sans réseau</span></span>':'')+'</span>'+icon('chevron-right')+'</button></li>';
+      const id=Number(trip.id),waiting=sync.pending(id).filter(row=>row.state==='pending').length,offline=!!sync.cached(id),kind=KINDS[trip.type];
+      // A private trip (#1500) counts the people the office expects and shows its kind instead of a closure status.
+      const count=kind?plural(Number(trip.nb_personnes||0),'personne','personnes'):plural(Number(trip.nb_participants||0),'voyageur','voyageurs');
+      return '<li><button type="button" class="card field-trip" data-field-open="'+id+'"><span class="field-trip-main"><strong>'+esc(trip.destination||'Voyage '+id)+'</strong><span>'+esc(range(trip.date_depart,trip.date_retour))+'</span></span><span class="field-trip-meta"><span>'+esc(count)+'</span><span class="badge neutral">'+esc(kind||STATUS[trip.statut]||trip.statut||'Préparation')+'</span>'+(waiting?'<span class="badge amber">'+icon('clock')+esc(plural(waiting,'en attente','en attente'))+'</span>':'')+(offline?'<span class="field-offline-ready" title="Disponible sans réseau">'+icon('download')+'<span class="visually-hidden">Disponible sans réseau</span></span>':'')+'</span>'+icon('chevron-right')+'</button></li>';
     }
     function renderList(value,failed){
       const today=localDay(new Date()),rows=value?.rows||[],groups={current:[],upcoming:[],past:[]};
@@ -689,14 +698,16 @@
     // ── Préparation (#836, #1057): the kit, the provider calls and the welcome message ──
     function renderPreparation(entry,failed){
       tripHeader(entry.packet?.edition||{});
-      if(!q('[data-field-prep]')){
+      // A private trip (#1500) has only its kit: no treasury, provider calls or welcome message.
+      const mods=modulesOf(entry.packet?.edition),shape=mods.join(' ');
+      if(q('[data-field-prep]')?.dataset.fieldPrep!==shape){
         // The client calls left this tab on 2026-12-08; the welcome message is written per destination.
-        body.innerHTML='<div data-field-fresh></div><div data-field-outbox></div><section class="field-checkin" data-field-prep aria-label="Préparation"><p class="field-locked" data-field-prep-locked hidden>'+icon('lock')+' Voyage clôturé : la préparation est fermée.</p>'
+        body.innerHTML='<div data-field-fresh></div><div data-field-outbox></div><section class="field-checkin" data-field-prep="'+esc(shape)+'" aria-label="Préparation"><p class="field-locked" data-field-prep-locked hidden>'+icon('lock')+' Voyage clôturé : la préparation est fermée.</p>'
           // The trip's treasurer (#1374): taken before the departure, needed by the closure.
-          +'<section class="field-check-group" aria-labelledby="field-prep-treasury"><h3 id="field-prep-treasury" tabindex="-1">'+icon('vault')+' Trésorerie</h3><div data-field-treasury></div></section>'
+          +(mods.includes('caisse')?'<section class="field-check-group" aria-labelledby="field-prep-treasury"><h3 id="field-prep-treasury" tabindex="-1">'+icon('vault')+' Trésorerie</h3><div data-field-treasury></div></section>':'')
           +'<section class="field-check-group" aria-labelledby="field-prep-kit"><h3 id="field-prep-kit" tabindex="-1">'+icon('suitcase-medical')+' Matériel à emporter <span data-field-kit-count></span></h3><div data-field-kit-list></div></section>'
-          +'<section class="field-check-group" aria-labelledby="field-prep-providers"><h3 id="field-prep-providers" tabindex="-1">'+icon('handshake')+' Appels prestataires <span data-field-appel-count></span></h3><div data-field-appel-list></div></section>'
-          +'<section class="field-check-group" aria-labelledby="field-prep-welcome"><h3 id="field-prep-welcome">'+icon('comment-dots')+' Message de bienvenue</h3><div data-field-welcome></div></section>'
+          +(mods.includes('prestataires')?'<section class="field-check-group" aria-labelledby="field-prep-providers"><h3 id="field-prep-providers" tabindex="-1">'+icon('handshake')+' Appels prestataires <span data-field-appel-count></span></h3><div data-field-appel-list></div></section>':'')
+          +(mods.includes('bienvenue')?'<section class="field-check-group" aria-labelledby="field-prep-welcome"><h3 id="field-prep-welcome">'+icon('comment-dots')+' Message de bienvenue</h3><div data-field-welcome></div></section>':'')
           +'</section>';
       }
       q('[data-field-fresh]').innerHTML=freshness(entry,failed)+changesBlock(entry.changes);
@@ -714,15 +725,16 @@
       const list=q('[data-field-kit-list]');if(!list)return;
       const packet=packetNow(),firms=providerCalls(packet),locked=closed(packet.edition),kit=kitState(packet);
       q('[data-field-outbox]').innerHTML=outboxBlock(editionId);q('[data-field-prep-locked]').hidden=!locked;
-      q('[data-field-appel-count]').textContent=firms.filter(firm=>firm.done).length+' / '+firms.length;
+      const appelCount=q('[data-field-appel-count]'),appelList=q('[data-field-appel-list]'),welcome=q('[data-field-welcome]'),treasury=q('[data-field-treasury]');
+      if(appelCount)appelCount.textContent=firms.filter(firm=>firm.done).length+' / '+firms.length;
       q('[data-field-kit-count]').textContent=kit.length?kit.filter(item=>item.done).length+' / '+kit.length:'';
       const active=host.contains(document.activeElement)?document.activeElement.dataset:{},focused=active.fieldAppel?'[data-field-appel="'+active.fieldAppel+'"]':active.fieldKit?'[data-field-kit="'+active.fieldKit+'"]':'';
-      q('[data-field-appel-list]').innerHTML=firms.length?'<ul class="field-rows">'+firms.map(firm=>firmRow(firm,locked)).join('')+'</ul>':'<p class="field-none">Aucun prestataire engagé.</p>';
+      if(appelList)appelList.innerHTML=firms.length?'<ul class="field-rows">'+firms.map(firm=>firmRow(firm,locked)).join('')+'</ul>':'<p class="field-none">Aucun prestataire engagé.</p>';
       // The kit (#1057): one tap per item, as the consignes of the programme.
       list.innerHTML=kit.length?'<ul class="field-consignes field-kit">'+kit.map(item=>'<li><button type="button" class="field-consigne'+(item.done?' is-done':'')+'" data-field-kit="'+esc(item.id)+'" aria-pressed="'+item.done+'"'+(locked?' disabled':'')+'>'+(item.done?icon('circle-check'):'<span class="field-check-ring" aria-hidden="true"></span>')+'<span class="field-consigne-text">'+esc(item.texte)+'</span></button></li>').join('')+'</ul>'
         :'<p class="field-none">'+(packet.preparation?'Aucun matériel listé pour ce voyage.':'Actualisez ce voyage avec du réseau pour voir le matériel.')+'</p>';
-      keep(q('[data-field-welcome]'),welcomeBlock(packet));
-      keep(q('[data-field-treasury]'),treasuryBlock(packet));
+      if(welcome)keep(welcome,welcomeBlock(packet));
+      if(treasury)keep(treasury,treasuryBlock(packet));
       if(focused)q(focused)?.focus({preventScroll:true});
     }
     function toggleFirm(key){
@@ -776,17 +788,19 @@
     function fieldChrome(){
       const inTrip=tripView()&&editionId>0;
       document.documentElement.classList.toggle('field-mode',inTrip);
-      q('[data-field-tabs]').hidden=!inTrip;q('[data-field-fab]').hidden=!inTrip||view==='expenses'||view==='bilan';q('[data-field-close-open]').hidden=!inTrip;
+      // A private trip (#1500) has no expenses and no closure.
+      const mods=inTrip?tripModules():GROUP_MODULES;
+      q('[data-field-tabs]').hidden=!inTrip;q('[data-field-fab]').hidden=!inTrip||view==='expenses'||view==='bilan'||!mods.includes('depenses');q('[data-field-close-open]').hidden=!inTrip||!mods.includes('cloture');
       const organiser=inTrip?packetNow().edition?.organisateur:null,organiserHref=phoneHref(organiser?.telephone),organiserButton=q('[data-field-organiser]');
       organiserButton.hidden=!organiserHref||q('[data-field-fab]').hidden;q('.field-app').classList.toggle('has-organiser',!organiserButton.hidden);
       const scan=q('[data-field-scan-open]');scan.hidden=!inTrip||view!=='checkin'||!canScan()||closed(packetNow().edition);
       q('.field-app').classList.toggle('has-scanner',!scan.hidden);if(scan.hidden)closeScanner();
       if(organiserHref){const label='Appeler l’organisateur : '+String(organiser.nom||'');organiserButton.href=organiserHref;organiserButton.setAttribute('aria-label',label);organiserButton.title=label;}else organiserButton.removeAttribute('href');
       if(!inTrip)return;
-      const active=TAB_OF[view]||'',index=TABS.findIndex(([key])=>key===active),bar=q('[data-field-tabs]');if(active)lastTab=active;
-      for(const tab of host.querySelectorAll('[data-field-tab]')){if(tab.dataset.fieldTab===active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');}
+      const active=TAB_OF[view]||'',shown=tabsShown(),index=shown.findIndex(([key])=>key===active),bar=q('[data-field-tabs]');if(active)lastTab=active;
+      for(const tab of host.querySelectorAll('[data-field-tab]')){tab.hidden=!shown.some(([key])=>key===tab.dataset.fieldTab);if(tab.dataset.fieldTab===active)tab.setAttribute('aria-current','page');else tab.removeAttribute('aria-current');}
       // The highlight slides to the tab opened, as the CRM's segmented controls (2026-12-08).
-      bar.style.setProperty('--field-tab',String(Math.max(index,0)));bar.classList.toggle('has-current',index>=0);
+      bar.style.setProperty('--field-tab',String(Math.max(index,0)));bar.style.setProperty('--field-tab-count',String(shown.length||TABS.length));bar.classList.toggle('has-current',index>=0);
       closeButton();
     }
     /** Who still blocks the closure: clients neither present nor in abandon, and clients not in abandon who still owe (#1063). */
@@ -992,27 +1006,40 @@
       if(!rows.length)return '<p class="field-none">Chambres non renseignées.</p>';
       return '<ul class="field-rows">'+rows.map(room=>{const guests=people.filter(person=>person.chambre&&person.chambre===room.nom).map(person=>person.nom_complet);return '<li><span class="field-row-main"><strong>'+esc(room.nom)+'</strong><span>'+esc([ROOMS[room.type]||room.type,room.capacite?plural(Number(room.capacite),'place','places'):''].filter(Boolean).join(' · '))+'</span>'+(guests.length?'<span>'+esc(guests.join(', '))+'</span>':'')+'</span></li>';}).join('')+'</ul>';
     }
+    /** A private trip's team and the people it expects (#1500); the organiser one tap away, as the headset button of a group trip. */
+    function team(packet){
+      const edition=packet.edition||{},people=Number(edition.nb_personnes||0),me=Number(config.user?.id||0),organiser=edition.organisateur;
+      const rows=(packet.equipe||[]).map(row=>{const self=Number(row.id)===me;return '<li><span class="field-row-main"><strong>'+esc(row.nom)+'</strong><span>'+esc((row.role==='reperage'?'Repérage':'Accompagnateur')+(self?' · vous':''))+'</span></span>'+(self?'':call(row.telephone,row.nom))+'</li>';});
+      if(organiser?.nom)rows.push('<li><span class="field-row-main"><strong>'+esc(organiser.nom)+'</strong><span>Organisateur</span></span>'+call(organiser.telephone,organiser.nom)+'</li>');
+      return '<p class="field-people">'+icon('users')+' '+esc(people?plural(people,'personne','personnes'):'Nombre de personnes non renseigné')+'</p>'
+        +(rows.length?'<ul class="field-rows">'+rows.join('')+'</ul>':'<p class="field-none">Aucun membre d’équipe.</p>');
+    }
     /** Programme (#832, #1056): the step under way, the organiser's notes, the programme, then the providers; the rooms are in Présences (#1167). */
     function renderTrip(entry,failed){
-      const packet=entry.packet||{},edition=packet.edition||{};
+      const packet=entry.packet||{},edition=packet.edition||{},mods=modulesOf(edition);
       const now=stepNow(packet.programme||[],edition,new Date());
       shownFailed=failed;shownStep=now?now.index+now.state:'';
       tripHeader(edition);
       body.innerHTML=freshness(entry,failed)+changesBlock(entry.changes)+'<div data-field-outbox>'+outboxBlock(editionId)+'</div>'
         +nowCard(packet,now)
         +(edition.notes_orga?card('notes','Notes de l’organisateur',null,'<p class="field-notes">'+esc(edition.notes_orga)+'</p>'):'')
-        +card('programme','Programme',null,programme(packet,now))
-        +card('prestataires','Prestataires',(packet.prestataires||[]).length+(packet.prestataires_activites||[]).length,providers([...(packet.prestataires||[]),...(packet.prestataires_activites||[])]))
+        // A private trip (#1500) follows its linked destination's programme and shows its team instead of providers.
+        +card('programme','Programme',null,(edition.reference?'<p class="field-reference">'+icon('route')+' Programme de '+esc(edition.reference)+'</p>':'')+programme(packet,now))
+        +(mods.includes('equipe')?card('equipe','Équipe',null,team(packet)):'')
+        +(mods.includes('prestataires')?card('prestataires','Prestataires',(packet.prestataires||[]).length+(packet.prestataires_activites||[]).length,providers([...(packet.prestataires||[]),...(packet.prestataires_activites||[])])):'')
         +card('contacts','Contacts importants',(packet.contacts_importants||[]).length||null,contacts(packet.contacts_importants||[]));
     }
-    const paint=(entry,failed)=>{shownEntry=entry;({checkin:renderCheckin,payments:renderPayments,client:renderClient,activities:renderActivities,expenses:renderExpenses,preparation:renderPreparation,bilan:renderBilan}[view]||renderTrip)(entry,failed);fieldChrome();};
+    const paint=(entry,failed)=>{shownEntry=entry;
+      // A trip opened on a screen it does not carry (an old link to a private trip, #1500) shows its programme.
+      if(VIEW_MODULE[view]&&!modulesOf(entry.packet?.edition).includes(VIEW_MODULE[view])){view='trip';const url=new URL(location.href);url.searchParams.set('vue',VUES.trip);url.searchParams.delete('voyageur');browser.replaceState?.(browser.state??null,'',url.href);}
+      ({checkin:renderCheckin,payments:renderPayments,client:renderClient,activities:renderActivities,expenses:renderExpenses,preparation:renderPreparation,bilan:renderBilan}[view]||renderTrip)(entry,failed);fieldChrome();};
     async function loadTrip(quiet=false){
       read?.abort();read=new AbortController();const signal=read.signal,id=editionId,cached=sync.cached(id);
       if(!quiet){signature='';if(cached){signature=JSON.stringify(cached.packet);paint(cached,false);}else{loadingHeader(id);body.innerHTML='<div class="field-loading" role="status" aria-label="Chargement du voyage">'+'<span class="skeleton-bar"></span>'.repeat(5)+'</div>';}}
       try{
         const entry=await sync.packet(id,signal);if(destroyed||signal.aborted||!tripView()||id!==editionId)return;
         // The treasury card shows the transfers waiting for this person's confirmation (#1374).
-        if(view==='preparation')void refreshCash();
+        if(view==='preparation'&&tripModules().includes('caisse'))void refreshCash();
         if(autoTab){
           autoTab=false;const tab=defaultTab(id);
           if(tab&&tab!==view){view=tab;signature='';const url=new URL(location.href);url.searchParams.set('vue',VUES[view]);browser.replaceState?.(browser.state??null,'',url.href);}
@@ -1029,6 +1056,9 @@
 
     // ── Cash collected from clients (#833) ────────────────────────────────
     const packetNow=()=>(sync.cached(editionId)||shownEntry)?.packet||{};
+    /** The open trip's modules (#1500): from its packet, else from its row in the trip list. */
+    const tripModules=()=>modulesOf(packetNow().edition||(sync.cachedTrips()?.rows||[]).find(row=>Number(row.id)===editionId));
+    const tabsShown=()=>{const mods=tripModules();return TABS.filter(([key])=>mods.includes(VIEW_MODULE[key]));};
     const clientsOf=packet=>(packet.participants||[]).filter(row=>!isStaff(row));
     const personOf=packet=>(packet.participants||[]).find(row=>Number(row.lead_id)===clientId);
     /** A client's payments: the trip as downloaded, then this device's entries still waiting (cancellations applied), newest first. */
@@ -1950,7 +1980,9 @@
     /** Before the trip its preparation, during it the programme, after it the payments; '' while its dates are unknown. */
     function defaultTab(id){
       const edition=sync.cached(id)?.packet?.edition||(sync.cachedTrips()?.rows||[]).find(row=>Number(row.id)===id);
-      return edition?.date_depart?{upcoming:'preparation',current:'trip',past:'payments'}[phase(edition,localDay(new Date()))]||'trip':'';
+      const tab=edition?.date_depart?{upcoming:'preparation',current:'trip',past:'payments'}[phase(edition,localDay(new Date()))]||'trip':'';
+      // A private trip (#1500) has no payments: after it, its programme.
+      return tab&&!modulesOf(edition).includes(VIEW_MODULE[tab])?'trip':tab;
     }
     const titleFocus=()=>q('[data-field-title]')?.focus({preventScroll:true});
     /** Downloads the screen shown again: « Ma caisse », the trip or the trip list. */
@@ -2151,7 +2183,7 @@
         if(swipeOpen&&swipeOpen!==current.id)setSwipe(swipeOpen,false);
         swipeOpen=open?current.id:0;setSwipe(current.id,open);return;
       }
-      const index=TABS.findIndex(([key])=>key===TAB_OF[view]),next=index>=0?TABS[index+(current.dx<0?1:-1)]:null;
+      const shown=tabsShown(),index=shown.findIndex(([key])=>key===TAB_OF[view]),next=index>=0?shown[index+(current.dx<0?1:-1)]:null;
       if(!cancelled&&next&&Math.abs(current.dx)>=70&&Date.now()-current.at<900){activityFrom=0;void show(editionId,{vue:VUES[next[0]],focus:false});}
       else slideIn(0);
     };

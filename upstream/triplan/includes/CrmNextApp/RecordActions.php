@@ -34,7 +34,7 @@ final class RecordActions
         // « RH › Paie des voyages » (#1371): reading the pay and saving the rates need the « RH » trip pay action.
         if($action==='triplan_next_trip_pay')return 'hr.trip-pay';
         // « RH › Relevés de paie » (#1372): reading, adjusting, approving and paying need the « RH » approval action.
-        if($action==='triplan_next_pay_statements')return 'hr.approve-pay';
+        if($action==='triplan_next_pay_statements'||$action==='triplan_next_payroll')return 'hr.approve-pay';
         if($action==='delete_lead')return $operation==='restore'||($operation===''&&get_post_status(absint(is_scalar($input['lead_id']??null)?$input['lead_id']:0))==='trash')?'lead.restore':'lead.trash';
         if($action==='queue_lead_trash_job'&&in_array($operation,['trash','restore'],true))return 'lead.'.$operation;
         if($action==='crm_trash_catalogue'&&is_string($input['kind']??null)&&in_array(sanitize_key($input['kind']),['destination','activity'],true))return sanitize_key($input['kind']).'.trash';

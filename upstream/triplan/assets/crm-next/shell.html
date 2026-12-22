@@ -46,6 +46,7 @@
   <script defer src="records.js"></script>
   <script defer src="tabs.js"></script>
   <script defer src="table-reorder.js"></script>
+  <script defer src="workspace-preferences.js"></script>
   <script defer src="shell.js"></script>
   <script defer src="layout.js"></script>
   <script defer src="collection-table.js"></script>
@@ -53,7 +54,6 @@
   <script defer src="record-editor.js"></script>
   <script defer src="workspace-actions.js"></script>
   <script defer src="account-menu.js"></script>
-  <script defer src="workspace-preferences.js"></script>
   <script defer src="responsive-workspace.js"></script>
   <script defer src="vendor/confirmations.js"></script>
   <script defer src="confirmation.js"></script>
@@ -61,10 +61,12 @@
   <script defer src="row-context-menu.js"></script>
   <script defer src="menu-nav.js"></script>
   <script defer src="workspace-host.js"></script>
-<style>#app[data-layout-pending] #split-layout{visibility:hidden}</style></head>
+<style>#app[data-layout-pending] :is(#split-layout,.expanded-nav,.rail-nav){visibility:hidden}</style></head>
 <body>
   <a class="skip-link" href="#workspace">Aller au contenu</a>
   <div class="app" id="app" data-layout-pending>
+    <script>/* The saved minimized menu, before the sidebar is painted (#1535); shell.js takes over. */
+      if (window.CrmNextConfig.workspaceSections?.navigation?.minimized && !matchMedia('(max-width:1000px)').matches) document.getElementById('app').classList.add('nav-collapsed');</script>
     <aside class="sidebar" id="sidebar" aria-label="Navigation principale">
       <div class="brand-row"><a href="./" class="brand" aria-label="<!--TRIPLAN_NEXT_BRAND_HOME_LABEL-->"><span class="brand-symbol" aria-hidden="true"></span><span class="brand-name"><!--TRIPLAN_NEXT_BRAND_NAME--></span></a><button class="icon-button nav-toggle" data-action="toggle-nav" aria-controls="sidebar" aria-expanded="true" aria-label="Réduire le menu" title="Réduire le menu"><span class="sidebar-toggle-icon" aria-hidden="true"></span></button></div>
       <button class="team-switch" data-action="about"><span class="team-logo"><!--TRIPLAN_NEXT_BRAND_TEAM_INITIAL--></span><span><!--TRIPLAN_NEXT_BRAND_TEAM--><small><!--TRIPLAN_NEXT_BRAND_SPACE--></small></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
