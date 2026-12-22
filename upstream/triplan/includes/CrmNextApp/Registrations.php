@@ -34,6 +34,7 @@ final class Registrations
         Dashboards::register();
         Preferences::register();
         Marketing::register();
+        \TriplanCRM\Messaging\Email\EmailOutageNotice::register();
         Hr::register();
         Contacts::register();
     }

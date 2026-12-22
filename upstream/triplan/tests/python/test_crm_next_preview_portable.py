@@ -17,7 +17,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / 'scripts/preview-crm-next.py'
-SHELL = ('<!doctype html><html lang="fr"><head><!--TRIPLAN_NEXT_BOOTSTRAP--><title><!--TRIPLAN_NEXT_PAGE_TITLE--></title>'
+SHELL = ('<!doctype html><html lang="fr"><head><!--TRIPLAN_NEXT_BOOTSTRAP--><title><!--TRIPLAN_NEXT_PAGE_TITLE--></title><link rel="icon" href="data:,">'
          '<!--CRM_NEXT_I18N--></head><body><a aria-label="<!--TRIPLAN_NEXT_BRAND_HOME_LABEL-->"><!--TRIPLAN_NEXT_BRAND_NAME--></a></body></html>')
 APP = '''
 ACME = {'hits': 0}
@@ -35,7 +35,7 @@ register_fixture(acme_fixture)
 register_action('acme_save', lambda handler, params: handler.send_json({'saved': params.get('value')}), post=True)
 register_records(ids=(501,), sections={'acme': {'main'}}, comments=('acme_comments',), reads=('acme_read',))
 register_route(lambda handler, parsed: parsed.path == '/acme/health' and (send_bytes(handler, 'text/plain', b'ok') or True))
-application(home='acme', pages=['home', 'acme'], title=lambda page, query: 'Acme · ' + page, brand={**APPLICATION['brand'], 'name': 'Acme'},
+application(home='acme', pages=['home', 'acme'], title=lambda page, query: 'Acme · ' + page, brand={**APPLICATION['brand'], 'name': 'Acme', 'icon': 'assets/acme.png'},
             config=lambda query: {'acmeFlag': True}, config_order=['acmeFlag', 'ajaxUrl'])
 configure('tasks', ROLES={'manager': 'Manager'})
 '''
@@ -149,6 +149,7 @@ class PortablePreviewTest(unittest.TestCase):
             status, html, config = server.page('/CRM/tasks')
             self.assertEqual(config['allowedPages'], ['home', 'tasks', 'task-types'])
             self.assertIn('>CRM Next</a>', html)
+            self.assertIn('<link rel="icon" href="data:,">', html)
             self.assertEqual(server.api(action='triplan_next_users', operation='list')[0], 405)
             self.assertTrue(server.api(action='triplan_assignments', operation='config')[1]['success'])
             self.assertEqual(server.request('/assets/crm-next/tasks.js')[0], 200)
@@ -164,6 +165,8 @@ class PortablePreviewTest(unittest.TestCase):
             self.assertEqual(config['route'], {'page': 'acme', 'pipeline': '', 'query': {}, 'title': 'Acme · acme'})
             self.assertEqual(list(config)[:2], ['acmeFlag', 'ajaxUrl'])
             self.assertIn('>Acme</a>', html)
+            self.assertIn('<link rel="icon" href="/assets/crm-next/assets/acme.png">', html)
+            self.assertNotIn('data:,', html)
             self.assertEqual(server.api(action='acme_fixture')[1]['data'], {'hits': 1})
             self.assertEqual(server.api(action='acme_save', value='x')[0], 405)
             self.assertEqual(server.api(post=True, action='acme_save', value='x')[1]['data'], {'saved': 'x'})

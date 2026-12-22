@@ -49,11 +49,11 @@ body.next-auth { display:grid; place-items:center; min-height:100dvh; height:aut
 .next-auth-google { margin-bottom:20px; min-height:44px; }
 .next-auth-provider { display:grid; gap:12px; overflow-wrap:anywhere; }
 .next-auth-provider input:not([type=hidden]):not([type=checkbox]) { max-width:100%; min-height:42px; }
-.next-auth-provider :is(button,input[type=submit]) { padding:10px 14px; border-radius:var(--control-radius); background:var(--accent); color:var(--text); cursor:pointer; }
+.next-auth-provider :is(button,input[type=submit]) { padding:10px 14px; border-radius:var(--control-radius); background:var(--accent); color:var(--on-accent,var(--text)); cursor:pointer; }
 @media(max-width:600px) { body.next-auth { padding:16px; } .next-auth-card { padding:22px; } .next-auth-form .field input { height:44px; font-size:16px; } .next-auth-submit,.next-auth-check,.next-auth-password button,.next-auth-links a { min-height:44px; } .next-auth-links a { display:flex; align-items:center; } }
 </style></head>
 <body class="next-auth"><main class="next-auth-card" aria-labelledby="next-auth-title">
-<a class="next-auth-brand" href="<?php echo esc_url(home_url('/CRM/login')); ?>"><?php if ($brand['stylesheet'] !== ''): ?><span class="brand-symbol" aria-hidden="true"></span><?php else: ?><span class="next-auth-letter" aria-hidden="true"><?php echo esc_html(mb_substr($brand['name'], 0, 1)); ?></span><?php endif; ?><?php echo esc_html($brand['name']); ?></a>
+<a class="next-auth-brand" href="<?php echo esc_url(home_url('/CRM/login')); ?>"><?php if ($brand['stylesheet'] !== '' && $brand['letterMark'] === ''): ?><span class="brand-symbol" aria-hidden="true"></span><?php else: ?><span class="next-auth-letter" aria-hidden="true"><?php echo esc_html(mb_substr($brand['name'], 0, 1)); ?></span><?php endif; ?><?php echo esc_html($brand['name']); ?></a>
 <h1 id="next-auth-title"><?php echo esc_html($title); ?></h1>
 <?php include $entry['form']; ?>
 </main>

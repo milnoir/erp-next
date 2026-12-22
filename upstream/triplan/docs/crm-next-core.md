@@ -268,10 +268,11 @@ edition, payment, …) and appears in no core or module file. A rule stayed in c
 could tie with it (same property, same specificity, possibly the same element), so the cascade cannot
 change; the vocabulary ratchet records what is left. The brand mark and colours of `.brand-symbol` are in
 `triplan.css`. The sign-in card (`crm-next-auth.php`) loads that sheet too, named by `renderer.brand`'s
-`stylesheet` (#1565); without it the card shows the first letter of the brand name.
+`stylesheet` (#1565); without it the card shows the first letter of the brand name, in the
+core's colours. An application with colours but no logo adds `letterMark` (#1583): its colours, and the letter.
 The tab icon (`renderer.brand`'s `icon`, #1571) is `assets/triplan-icon.png`: the mark in white on a rounded tile of
 its gradient, because the mark alone is too thin at 16 px. `CrmNext::iconLink()` writes it in place of the empty icon
-of `shell.html`, and on the sign-in card.
+of `shell.html`, and on the sign-in card. The local preview shows the `icon` of its application's `brand` (#1584).
 
 Part 5 of #1187 (14 December 2026) moved 85 more selectors; the Triplan words in `styles.css` went from 325 to
 214 (ratchet `vocabulary.counts["styles.css"]`). They open `triplan.css`, in their original order and inside
@@ -628,7 +629,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `menus.migrations` | list of `version key => callable(&menu)` | `CrmMenus::data()`: read-through upgrades of saved menus, each once | none |
 | `menus.open_pages` | list of pages | `CrmMenus::current()` and `validate()`: pages shown without a module permission and accepted as menu targets, added to `home`, `profile`, `calendar` | none |
 | `menus.extend` | list of callable(surfaces, filter, user): surfaces | `CrmMenus::current()`: pages added to saved menus, before the administrator's recovery route | none |
-| `renderer.brand` | `{title, name, homeLabel, team, teamInitial, space, environment, stylesheet, icon}` | `CrmNext::brand()`: shell texts, then the `triplan_crm_next_brand` filter; the sign-in card's title suffix (`team`), wordmark (`name`) and mark: `stylesheet` is the bundle file that draws `.brand-symbol`; the browser tab's icon: `icon` is its bundle file, a square PNG readable at 16 px on light and dark tabs | « CRM Next », no subtitle or environment; the sign-in card shows the name's first letter; an empty tab icon |
+| `renderer.brand` | `{title, name, homeLabel, team, teamInitial, space, environment, stylesheet, letterMark, icon}` | `CrmNext::brand()`: shell texts, then the `triplan_crm_next_brand` filter; the sign-in card's title suffix (`team`), wordmark (`name`) and mark: `stylesheet` is the bundle file that gives the colours and draws `.brand-symbol`, `letterMark` (true) when it draws no logo, so the card keeps the letter; the browser tab's icon: `icon` is its bundle file, a square PNG readable at 16 px on light and dark tabs | « CRM Next », no subtitle or environment; the sign-in card shows the name's first letter; an empty tab icon |
 | `renderer.navigation` | callable(): menu surfaces | `CrmNext::config()` `navigation`, allowed pages and titles (Triplan: `CrmMenus::current()`) | no menu |
 | `renderer.route_rule` | list of callable(page, query): ?bool | `CrmNext::config()`: the application decides first (true open, false denied) | open pages (`home`, `profile`, `access.open_pages`) or the page permission |
 | `renderer.pages` | list of callable(): pages | `CrmNext::config()` `allowedPages`: pages outside the menu | none |

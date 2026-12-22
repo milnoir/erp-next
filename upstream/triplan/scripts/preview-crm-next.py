@@ -493,7 +493,7 @@ APPLICATION = {
     'navigation': default_navigation,
     # CrmNext::brand() defaults; the preview keeps its own title.
     'brand': {'title': 'CRM Next · TEST LOCAL · Données fictives', 'name': 'CRM Next', 'homeLabel': 'Accueil du CRM', 'team': 'CRM Next',
-              'teamInitial': 'C', 'space': ''},
+              'teamInitial': 'C', 'space': '', 'icon': ''},  # icon: the bundle file of the browser tab's icon (#1584).
     'phone_countries': [{'code': '+212', 'country': 'Maroc', 'label': 'Maroc (+212)'}, {'code': '+33', 'country': 'France', 'label': 'France (+33)'}],
     'config': lambda query: {'creationTypes': []},  # Extra configuration keys of the application.
     'config_order': None,  # Optional key order of the configuration.
@@ -612,6 +612,8 @@ class Handler(SimpleHTTPRequestHandler):
         tokens.update({token: APPLICATION['brand'][key] for key, token in BRAND_TOKENS.items()})
         for token, value in tokens.items():
             html = html.replace('<!--' + token + '-->', value)
+        if APPLICATION['brand'].get('icon'):  # CrmNext::iconLink(): in place of the shell's empty icon.
+            html = html.replace('<link rel="icon" href="data:,">', f'<link rel="icon" href="/assets/crm-next/{APPLICATION["brand"]["icon"]}">')
 
         locale = config['i18n']['locale']
         html = html.replace('<html lang="fr">', f'<html lang="{locale}">').replace('<!--CRM_NEXT_I18N-->', dictionary_scripts(locale))

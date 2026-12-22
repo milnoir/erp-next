@@ -20,7 +20,7 @@ final class CrmNext
     /** Route query values the page receives when the application lists none (hook renderer.query_keys). */
     private const QUERY_KEYS = ['tab', 'view', 'doc', 'id', 'user_id', 'role_id', 'task_id', 'type_id', 'comment_id', 'preview', 'access_denied'];
     /** Shell texts when the application gives none (hook renderer.brand). */
-    private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => '', 'stylesheet' => '', 'icon' => ''];
+    private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => '', 'stylesheet' => '', 'letterMark' => '', 'icon' => ''];
     /** Transient holding the last computed asset version and the file fingerprint it belongs to (#1271). */
     private const VERSION_CACHE = 'crm_next_asset_version';
     /** Bundle files hashed with LF line endings, so a Windows checkout gives the same version. */
@@ -210,9 +210,10 @@ final class CrmNext
      * Shell brand and environment label (#1017): the application's values (hook renderer.brand), each overridable
      * through the `triplan_crm_next_brand` filter. The generated shell carries one TRIPLAN_NEXT_BRAND_* token per text.
      * `stylesheet` is the bundle file that draws the mark (.brand-symbol): the sign-in card loads it (#1565).
+     * `letterMark` (true): that sheet only gives the colours, the card keeps the name's first letter (#1583).
      * `icon` is the bundle file of the browser tab's icon (#1571).
      *
-     * @return array{title:string,name:string,homeLabel:string,team:string,teamInitial:string,space:string,environment:string,stylesheet:string,icon:string}
+     * @return array{title:string,name:string,homeLabel:string,team:string,teamInitial:string,space:string,environment:string,stylesheet:string,letterMark:string,icon:string}
      */
     public static function brand(): array
     {

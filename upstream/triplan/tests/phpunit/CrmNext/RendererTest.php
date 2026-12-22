@@ -8,7 +8,7 @@ use CrmNext\Core\Renderer\CrmNext;
 /** The CRM Next page: shell brand and the generated document, with the core's neutral defaults. */
 final class RendererTest extends CrmNextTestCase
 {
-    private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => '', 'stylesheet' => '', 'icon' => ''];
+    private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => '', 'stylesheet' => '', 'letterMark' => '', 'icon' => ''];
 
     protected function setUp(): void
     {
@@ -62,6 +62,12 @@ final class RendererTest extends CrmNextTestCase
         self::assertStringNotContainsString('<span class="next-auth-letter"', $mark);
         self::assertMatchesRegularExpression('~styles\.css\?v=v-styles\.css">\s*<link rel="stylesheet" href="[^"]*assets/crm-next/app\.css\?v=v-app\.css">\s*<style>~', $mark);
         self::assertStringContainsString('name="pwd"', $mark);
+        // #1583: a project with colours but no logo loads its sheet and keeps the letter.
+        Hooks::provide('renderer.brand', ['name' => 'Acme', 'stylesheet' => 'app.css', 'letterMark' => true]);
+        $colours = $card();
+        self::assertStringContainsString('assets/crm-next/app.css?v=v-app.css">', $colours);
+        self::assertStringContainsString('<span class="next-auth-letter" aria-hidden="true">A</span>Acme</a>', $colours);
+        self::assertStringNotContainsString('brand-symbol', $colours);
         self::assertStringContainsString('<link rel="icon" href="data:,">', $mark);
         Hooks::provide('renderer.brand', ['name' => 'Acme', 'icon' => 'assets/acme.png']);
         self::assertStringContainsString('<link rel="icon" href="' . TestRegistration::URL . 'assets/crm-next/assets/acme.png?v=v-acme.png">', $card());

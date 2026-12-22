@@ -1,3 +1,19 @@
+# Emails: alert on a blocked mail account, seven days of retries (production hotfix) — 2026-12-22
+
+- Asked in chat after 310 production emails were given up, 292 of them while Hostinger blocked the account (7–11 September).
+  A blocked account now shows a banner in the CRM and its emails wait up to seven days. Live on staging (PR #1576, with a
+  bell notice) and production (PR #1575). See the [release note](releases/2026-12-22-email-outage-alert.md).
+- Open: ask Hostinger why it blocked the account. The 310 old emails are not sent again.
+
+# Six HR rules changed after the review (v2) — #1568 — 2026-12-22
+
+- HR epic #1367 (D-56 to D-61). PR #1570 merged into `develop` as 5f9bf5f84 and deployed on staging. Card « Sur staging ».
+- Dated salaries in the employee file, « Rouvrir » on an approved month until it is paid, payslips in « Ma paie » once paid,
+  a Team accompagnateur's commission in the month of return, « SPÉCIMEN » payslips for the accountant, 0 paid days for Freelance
+  office staff. See [HR.md](HR.md#decisions) and the [release note](releases/2026-12-22-hr-rule-changes.md).
+- Next for HR, last by the user's choice (D-21): the staff import (#1370, needs the spreadsheet's headers, and fills each
+  salary's start date) and the sheet comparison (#1435, needs the link).
+
 # Leave and absences of the office staff (v2) — #1377 — 2026-12-22
 
 - HR epic #1367 (RH-34 to RH-43, D-23 to D-39). PR #1533 (with #1529) and the address fix #1554 merged into `develop`
@@ -6,8 +22,8 @@
   « Agenda » (now open to the office roles) and the unpaid days on « Paie des salariés », with no deduction. See
   [HR.md](HR.md#leave-and-absences-1377) and the [release note](releases/2026-12-22-hr-leave.md).
 - Settings are empty: the user or the accountant gives the yearly days, the counted weekdays and the family events.
-- Derived rules reviewed with the user on 2026-12-22: rule 2 changes (D-56: paid days start at 0 for a Freelance contract),
-  not built yet; the others stay as built. For the inbox (#981): `Leaves::absentOn()` and `absentAmong()`.
+- Derived rules reviewed with the user on 2026-12-22: rule 2 changed (D-56: paid days start at 0 for a Freelance contract,
+  built in #1568); the others stay as built. For the inbox (#981): `Leaves::absentOn()` and `absentAmong()`.
 
 # Salaried payroll and payslips (v2) — #1375, #1376 — 2026-12-22
 
@@ -15,7 +31,7 @@
   « Sur staging ». See [HR.md](HR.md#salaried-payroll-1375) and the release notes
   [payroll](releases/2026-12-22-hr-salaried-payroll.md) and [payslips](releases/2026-12-22-hr-payslips.md).
 - The settings ship empty (D-22). A month with a missing value can't be approved, and no payslip opens before an administrator
-  records the accountant's sign-off. Choices D-40 to D-55 wait for confirmation.
+  records the accountant's sign-off. The choices were reviewed with the user; the changes are in #1568.
 - Waiting on the accountant: every value and rule in [HR-LISTE-COMPTABLE.md](HR-LISTE-COMPTABLE.md), and a test month. The
   criterion of #1375 (the test month matches exactly) can't be checked before.
 - The invented settings and test pay of the staging checks are deleted: staging holds no payroll settings.
@@ -52,6 +68,8 @@
   the texts (`{{destination}}`) and the « Départs » blocks, with a default (`DestinationInterest`, `EmailDestinations`).
   See [MARKETING.md](MARKETING.md#email-campaigns-975).
 - Owner's rule (2026-12-22): a favourite of the website first, else the latest request, never a trip already booked or made.
+- Merged as 6c475e54 (PR #1560) and on staging. Follow-up `feature/975-email-destination-names-20261222`: names stored in
+  capitals are written normally by `{{destination}}`.
 - Last part of #975. Not run for real: no email campaign can launch on staging until Amazon SES carries its email. Next: one
   real test of all the parts together, on the owner's agreement.
 

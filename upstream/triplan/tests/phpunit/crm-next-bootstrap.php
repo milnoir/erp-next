@@ -424,6 +424,15 @@ function wp_mail($to, $subject, $message, $headers = '', $attachments = []) {
         'headers' => $headers,
         'attachments' => $attachments,
     ];
+    // The mail server's reply, as PHPMailer keeps it when it refuses a message.
+    if (isset($GLOBALS['_wp_stubs']['wp_mail_reply'])) {
+        $GLOBALS['phpmailer'] = (object) ['ErrorInfo' => $GLOBALS['_wp_stubs']['wp_mail_reply']];
+        $callbacks = array_column($GLOBALS['_wp_stubs']['registered_actions']['wp_mail_failed'] ?? [], 'callback');
+        foreach (array_unique($callbacks, SORT_REGULAR) as $callback) {
+            $callback(new WP_Error('wp_mail_failed', explode(' SMTP server error', $GLOBALS['_wp_stubs']['wp_mail_reply'])[0]));
+        }
+        return false;
+    }
     return $GLOBALS['_wp_stubs']['wp_mail_result'] ?? true;
 }
 
