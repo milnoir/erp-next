@@ -7,7 +7,7 @@
   const PHOTO = '.jpg,.jpeg,.png,image/jpeg,image/png';
   const facts = rows => '<dl class="identity-read workspace-facts">'+rows.map(([label, value]) => '<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
   const when = value => new Date(value).toLocaleString('fr-FR', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
-  const money = value => window.CrmNextI18n?.money ? window.CrmNextI18n.money(Number(value), {minimumFractionDigits:0, maximumFractionDigits:2}) : Number(value)+' MAD';
+  const money = value => window.CrmNextI18n?.money ? window.CrmNextI18n.money(Number(value), {minimumFractionDigits:2, maximumFractionDigits:2}) : Number(value).toFixed(2)+' MAD';
   const CLOSED = ' <span class="status-cell canceled">Compte fermé</span>';
   /** [what happened, the detail typed with it] */
   const step = row => ({

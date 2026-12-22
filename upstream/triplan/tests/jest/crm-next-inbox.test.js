@@ -732,6 +732,20 @@ test('« Attribuer » gives the conversation to a commercial with a note; a chan
   expect(q('[data-inbox-assign]').getAttribute('aria-label')).toBe('Attribuée à Salma Idrissi. Changer l’attribution');
 });
 
+test('« Attribuer » names who is on leave and still lets the team choose them (#981)',async()=>{
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>operation==='assignees'
+    ? {people:[{id:7,name:'Karim Benali',away:'absent ce matin'},{id:8,name:'Salma Idrissi',away:''},{id:9,name:'Omar <b>',away:'absent jusqu’au 28/12'}],assignee:{id:12,name:'Ancien'},me:7}
+    : operation==='history' ? {items:[]} : base(operation,signal,fields));
+  await mount();
+  await click('[data-inbox-open="2"]');
+  await click('[data-inbox-assign]');
+  await wait(0);
+  const options=[...document.querySelectorAll('dialog.inbox-assign-dialog [data-assign-person] option')];
+  expect(options.map(option=>[option.textContent,option.disabled])).toEqual([['Personne',false],['Karim Benali (moi) (absent ce matin)',false],['Salma Idrissi',false],
+    ['Omar <b> (absent jusqu’au 28/12)',false],['Ancien (inactif)',true]]);
+});
+
 test('a reply held because a colleague replied meanwhile shows theirs and can still go; replies name who sent them (#981 part 3)',async()=>{
   threads[1].push(message(16,'out','Je vous envoie le programme.',{source_label:'Boîte de réception',created_at:'2026-12-11 11:30:00',by:'Karim Benali'}));
   await mount();

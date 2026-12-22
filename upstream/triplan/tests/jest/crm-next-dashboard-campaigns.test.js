@@ -17,7 +17,7 @@ test('draws the costs page campaign table: arrival, same destination and CPL',()
   expect([...content().querySelectorAll('thead th')].map(th=>th.textContent)).toEqual(['Campagne','Produit','Plateforme','Dépense','Leads (voyageurs)','Réservations','Réservations Meta (clic 7 j)','Arrivée','Même destination','CPL']);
   expect(content().querySelector('[role=region]').getAttribute('aria-label')).toBe('Campagnes');
   const first=content().querySelector('tbody tr');
-  expect([...first.cells].map(cell=>cell.textContent.replace(/\s+/g,' ').trim())).toEqual(['IMILCHIL | LEADGEN - 2027','Imilchil','Meta','1 310 MAD','6','4','9',
+  expect([...first.cells].map(cell=>cell.textContent.replace(/\s+/g,' ').trim())).toEqual(['IMILCHIL | LEADGEN - 2027','Imilchil : Lacs Isly & Tislit','Meta','1 310 MAD','6','4','9',
     '2 + 42 sur la pub, 4 revenus plus tard','5 sur 6 : voir les destinations demandées','218,33 MAD']);
   expect(first.querySelector('.ad-costs-split > span').style.width).toBe('33%');
   expect(content().querySelectorAll('.ad-costs-dest-toggle')[1].textContent).toBe('Voir les destinations demandées');
@@ -115,7 +115,7 @@ describe('products chosen by hand (#1601)',()=>{
     expect(sent[1]).toMatchObject({operation:'save',choice:'destination:12,youvip',expected:'',campaign_id:'121'});
     expect(sent[2]).toEqual({start:'2026-12-01',end:'2026-12-22',action:'dashboard_cpl',nonce:'n0nce'});
     expect(dialog()).toBeNull();expect(notify).toHaveBeenCalledWith('Campagne associée.');
-    expect(button(121).previousElementSibling.textContent).toBe('Imilchil, YouVIP');
+    expect(button(121).previousElementSibling.innerHTML).toBe('Imilchil<br>YouVIP');
     expect(document.activeElement).toBe(button(121));
     // The block itself is kept: the dashboard measures it.
     expect(content().children).toHaveLength(1);
@@ -135,7 +135,7 @@ describe('products chosen by hand (#1601)',()=>{
 
   test('a recognised campaign opens on its product; « Aucun produit » excludes the others',async()=>{
     draw([imilchil]);await open(120);
-    expect(dialog().querySelector('.campaign-products-name span').textContent).toBe('Reconnu dans le nom : Imilchil');
+    expect(dialog().querySelector('.campaign-products-name span').textContent).toBe('Reconnu dans le nom : Imilchil : Lacs Isly & Tislit');
     expect([...dialog().querySelectorAll('option:checked')].map(option=>option.value)).toEqual(['destination:12']);
     const box=dialog().querySelector('[name="none"]');box.checked=true;box.dispatchEvent(new Event('change',{bubbles:true}));
     expect([...dialog().querySelectorAll('select,[name="family"]')].every(input=>input.disabled)).toBe(true);

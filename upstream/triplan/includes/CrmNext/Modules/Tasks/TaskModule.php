@@ -51,6 +51,8 @@ final class TaskModule
         return ['statuses'=>CrmNextLocale::labels(TaskPolicy::STATUSES,'tâche'),'types'=>array_map(static fn($type)=>$type['title'],$types),'type_definitions'=>$types,'field_kinds'=>CrmNextLocale::labels(TaskFields::KINDS),'type_icons'=>CrmNextLocale::labels(TaskTypes::ICONS,'icône'),'priorities'=>CrmNextLocale::labels(TaskPolicy::PRIORITIES),'members'=>$members,
             'initial_statuses'=>array_map(static fn($type)=>CrmNextLocale::labels(TaskPolicy::initialStatuses($type),'tâche'),array_combine(array_keys($types),array_keys($types))),
             'relation_types'=>TaskTypes::relationTypes(),
+            // The automations a type can use besides « standard » (hook tasks.workflows).
+            'workflows'=>array_keys(TaskTypes::workflows()),
             'create_types'=>array_values(array_filter(array_keys($types),[TaskAccess::class,'canCreate'])),
             'pages'=>TaskService::pages(),'admin'=>TaskAccess::admin(),'roles'=>TaskAccess::admin()?CrmRoles::shown():[]]
             // The application's own settings (hook tasks.config: callable(): array).

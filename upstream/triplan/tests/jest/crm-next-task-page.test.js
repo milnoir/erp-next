@@ -6,6 +6,10 @@ const config={statuses:{new:'Nouvelle',in_progress:'En cours',blocked:'Bloquée'
   type_definitions:{general:{icon:'fa-list-check',color:'#64748b'},capacity_increase:{icon:'fa-users" onclick="x',color:'red'}}};
 const row=extra=>({id:7,title:'Test — Tâche',type:'general',status:'new',priority:'urgent',due_at:1,updated_at:2,assignees:[{id:9,name:'Agent'}],overdue:true,progress:{resolved:1,total:2},version:1,...extra});
 let api,options,dt,width,tasks,callback;
+// An application that names its tasks' items (hook taskItems) mounts the page again with them.
+function provideItems(){
+  window.CrmNextTaskPage.destroy();window.CrmNextHooks={get:name=>name==='taskItems'?{column:'Étapes <b>',count:({resolved,total})=>resolved+' sur '+total+' <i>étapes</i>'}:undefined};mountPage();
+}
 function mountPage(){
   window.eval(source);window.CrmNextTaskPage.mount(api);
 }
@@ -23,7 +27,7 @@ beforeEach(()=>{
   tasks={config:jest.fn(async()=>config),list:jest.fn(async filters=>({rows:[row()],total:1,counts:{new:1,blocked:2},payload:{action:'triplan_assignments',operation:'list',payload:JSON.stringify(filters)}}))};window.CrmNextTaskData=tasks;
   api={open:jest.fn(),notice:jest.fn(),modal:jest.fn()};mountPage();
 });
-afterEach(()=>window.CrmNextTaskPage.destroy());
+afterEach(()=>{window.CrmNextTaskPage.destroy();delete window.CrmNextHooks;});
 
 test('the list asks the service for my tasks first, with its filters, sort and page size',async()=>{
   await window.CrmNextTaskPage.activate();dt._triplanSortState={col:'due_at',dir:'asc'};await dt._load();
@@ -47,17 +51,24 @@ test('a pipeline choice is saved for the session and reloads from the first page
 });
 
 test('cells keep the classic wording and export plain values; an unsafe type icon is dropped',async()=>{
-  await window.CrmNextTaskPage.activate();const columns=Object.fromEntries(options.columns.map(column=>[column.name,column]));const value=row();
+  provideItems();await window.CrmNextTaskPage.activate();const columns=Object.fromEntries(options.columns.map(column=>[column.name,column]));const value=row();
   expect(columns.due_at.render(value.due_at,'display',value)).toContain('En retard');expect(columns.priority.render('urgent','display',value)).toContain('fa-flag');
   expect(columns.progress.exportValue(value)).toBe('1 / 2');expect(columns.assignees.exportValue(value)).toBe('Agent');expect(columns.status.exportValue(value)).toBe('Nouvelle');
   expect(columns.type.render('capacity_increase','display',row({type:'capacity_increase'}))).not.toContain('onclick');
   expect(columns.type.render('general','display',value)).toContain('fa-list-check');
 });
 
+test('the items column and counter carry the application\'s own words, and no column without them (#1618)',async()=>{
+  await window.CrmNextTaskPage.activate();expect(options.columns.map(column=>column.name)).not.toContain('progress');
+  window.CrmNextTaskPage.destroy();width=500;provideItems();await window.CrmNextTaskPage.activate();await dt._load();
+  expect(options.columns.find(column=>column.name==='progress').title).toBe('Étapes <b>');
+  const card=document.querySelector('.task-list-row[data-id="7"]');expect(card.textContent).toContain('1 sur 2 <i>étapes</i>');expect(card.querySelector('i:not([class])')).toBeNull();
+});
+
 test('narrow panes show one card per task that opens the record',async()=>{
   width=500;await window.CrmNextTaskPage.activate();await dt._load();
   expect(document.querySelector('#task-list').hidden).toBe(false);const card=document.querySelector('.task-list-row[data-id="7"]');
-  expect(card.textContent).toContain('1 / 2 éditions');card.querySelector('[data-task-open]').click();expect(api.open).toHaveBeenCalledWith(7);
+  expect(card.textContent).toContain('1 / 2 éléments');card.querySelector('[data-task-open]').click();expect(api.open).toHaveBeenCalledWith(7);
   window.CrmNextTaskPage.selected('task:7',['task:7']);expect(card.classList.contains('is-selected')).toBe(true);
   tasks.list.mockResolvedValueOnce({rows:[],total:0,counts:{},payload:{}});await dt._load();expect(document.querySelector('#task-list').textContent).toBe('Aucune tâche');
 });
@@ -98,6 +109,13 @@ test('« Créer une tâche » follows the creation right; administrators choose 
   form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
   expect(tasks.call).toHaveBeenLastCalledWith('settings',{capacity_creators:['commercial']},{},{write:true});
   expect(admin.capacity_creators).toEqual(['commercial']);expect(dialog.close).toHaveBeenCalled();expect(api.notice).toHaveBeenCalledWith('Rôles enregistrés.');
+});
+
+test('an administrator without capacity requests in the application sees no roles setting (#1618)',async()=>{
+  tasks.config.mockResolvedValue({...config,create_types:['general'],admin:true,roles:{commercial:'Commercial'}});
+  await window.CrmNextTaskPage.activate();
+  expect(document.querySelector('[data-task-settings]').hidden).toBe(true);expect(document.querySelector('[data-task-types-link]').hidden).toBe(false);
+  document.querySelector('[data-task-settings]').click();expect(api.modal).not.toHaveBeenCalled();
 });
 
 test('other people see neither the roles setting nor a create button without the right',async()=>{

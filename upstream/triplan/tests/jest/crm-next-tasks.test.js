@@ -24,6 +24,12 @@ const form=()=>host.querySelector('[data-task-transition]');
 function choose(status,reason=''){const node=form();node.elements.status.value=status;node.elements.status.dispatchEvent(new Event('change',{bubbles:true}));node.elements.reason.value=reason;node.elements.reason.dispatchEvent(new Event('input',{bubbles:true}));}
 const submit=()=>form().dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
 
+test('the block of a workflow\'s items is named by the application (#1618)',()=>{
+  const title=()=>{host.innerHTML=window.CrmNextTasks.render(task());return host.querySelector('[data-task-block="capacity"] h3').textContent;};
+  expect(title()).toBe('Éléments');
+  window.CrmNextHooks={get:name=>name==='taskItems'?{title:'Étapes & contrôles'}:undefined};window.eval(read('tasks.js'));expect(title()).toBe('Étapes & contrôles');delete window.CrmNextHooks;
+});
+
 test('the record shows the mission, a safe description, linked objects and task comments',()=>{
   mount();
   expect(host.querySelector('#record-name').textContent).toBe('Test — Rappeler');

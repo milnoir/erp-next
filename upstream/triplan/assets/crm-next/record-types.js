@@ -14,6 +14,9 @@
     evaluationWorkspace:()=>skeleton.workspace([['Contexte','form'],['Notes','form'],['Réponses','notes']])
   });
 
+  // Tasks (task-page.js, tasks.js): the items of a capacity request are editions.
+  window.CrmNextHooks.provide('taskItems',{column:'Éditions',count:({resolved,total})=>resolved+' / '+total+' éditions',title:'Demandes par édition'});
+
   // Record fields (record-editor.js, hook recordEditor:<kind>): what each kind's record lease edits and its rules.
   const hooks=window.CrmNextHooks;
   // The value of a field the server leaves out (else '').

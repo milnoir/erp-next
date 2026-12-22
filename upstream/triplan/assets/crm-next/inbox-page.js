@@ -728,7 +728,7 @@
         select.innerHTML = (chosen === '' ? '<option value="" selected disabled>Choisir…</option>' : '')
           +'<option value="0"'+(chosen === '0' ? ' selected' : '')+'>Personne</option>'
           +[...people, ...known].map(person => '<option value="'+person.id+'"'+(String(person.id) === chosen ? ' selected' : '')+(known.includes(person) ? ' disabled' : '')+'>'
-            +esc(person.name)+(person.id === options.me ? ' (moi)' : '')+(known.includes(person) ? ' (inactif)' : '')+'</option>').join('');
+            +esc(person.name)+(person.id === options.me ? ' (moi)' : '')+(known.includes(person) ? ' (inactif)' : person.away ? ' ('+esc(person.away)+')' : '')+'</option>').join('');
         select.disabled = busy;
         window.PrototypeControls?.enhance?.(dialog.querySelector('[data-assign-form]'));
         save();

@@ -38,6 +38,13 @@ test('the catalogue mounts a local table: type, fields, objects, automatic title
   expect(api.onTypes).toHaveBeenCalledWith(options.data);expect(window.CrmNextCollectionTable.capabilities).toHaveBeenCalledWith(dt,{export:true});
 });
 
+test('the automation filter lists only what the application runs (#1618)',async()=>{
+  const choices=async()=>(await options.columns.find(column=>column.name==='automation').filterConfig.options()).map(option=>option.value);
+  await window.CrmNextTaskTypesPage.activate();expect(await choices()).toEqual(['Aucune automatisation']);
+  window.CrmNextTaskTypesPage.destroy();config={...config,workflows:['capacity_increase']};window.eval(read('assets/crm-next/task-types-page.js'));window.CrmNextTaskTypesPage.mount(api);
+  await window.CrmNextTaskTypesPage.activate();expect(await choices()).toEqual(['Aucune automatisation','Augmenter la capacité des éditions']);
+});
+
 test('narrow panes show one card per type; a card or a row opens the type by its identifier',async()=>{
   width=400;await window.CrmNextTaskTypesPage.activate();
   const cards=[...document.querySelectorAll('#task-type-list [data-type-row]')];

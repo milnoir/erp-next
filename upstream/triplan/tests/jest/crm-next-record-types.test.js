@@ -26,6 +26,11 @@ const cards = html => [...parse(html).querySelectorAll('.skeleton-workspace-grid
   return [title, shape, card.className.replace('card skeleton-workspace-card', '').trim(), card.parentElement.classList.contains('skeleton-workspace-primary')];
 });
 
+test('the items of a Triplan task are editions (hook taskItems, #1618)', () => {
+  const items = window.CrmNextHooks.get('taskItems');
+  expect([items.column, items.count({ resolved: 0, total: 2 }), items.title]).toEqual(['Éditions', '0 / 2 éditions', 'Demandes par édition']);
+});
+
 describe('loading skeletons', () => {
   test('every Triplan record kind keeps its loading blocks', () => {
     expect(cards(skeleton.shapes.workspace())).toEqual([

@@ -333,7 +333,7 @@ describe('inbox assignment rules',()=>{
   test('shows the order of the rules, the saved people and an inactive person still named',async()=>{
     await mount(rules());
     expect(card().querySelector('h3').textContent).toBe('Attribution des conversations Désactivée');
-    expect(card().textContent).toContain('commercial responsable du lead, produit, canal, puis tour de rôle');
+    expect(card().textContent).toContain('commercial responsable du lead, produit, canal, puis tour de rôle. Si la personne est absente (congé approuvé), un collègue présent prend le relais');
     expect(card().textContent).toContain('2 commerciaux peuvent être choisis');
     const form=card().querySelector('[data-rules-form]');
     expect(form.elements.enabled.checked).toBe(false);

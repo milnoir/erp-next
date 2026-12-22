@@ -21,7 +21,7 @@
   function record(type,config){
     const id=String(type?.id||'');if(!id)throw Error(t('Un type de tâche reçu est invalide.'));
     return {...type,id,kind:'task-type',name:String(type.title||'').trim()||t('Type sans titre'),version:Number(type.version)||0,active:type.active!==false,
-      catalogue:{field_kinds:config.field_kinds||{},relation_types:config.relation_types||{},type_icons:config.type_icons||{}}};
+      catalogue:{field_kinds:config.field_kinds||{},relation_types:config.relation_types||{},type_icons:config.type_icons||{},workflows:config.workflows||[]}};
   }
   async function context({fresh=true,signal}={}){
     const config=await window.CrmNextTaskData.config({fresh,signal});

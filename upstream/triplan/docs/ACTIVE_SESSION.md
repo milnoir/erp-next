@@ -2,7 +2,8 @@
 
 - Issue #1601 (`v2 — 2027`), asked by the user. Branch `feature/1601-campaign-products-20261222` from `develop`. The
   « Campagnes » table flags a campaign whose name gives no product; an administrator chooses its products or
-  « Aucun produit ». Figures other than « Même destination » do not change. Stays on staging until the v2 launch (#622).
+  « Aucun produit ». Figures other than « Même destination » do not change. PR #1606 is on staging (`b1a38ee34`),
+  with a follow-up that shows the products by full title. Stays there until the v2 launch (#622).
   See the [release note](releases/2026-12-22-campaign-products.md).
 - #1602 (pause, resume and budget from the CRM) is planned only.
 
@@ -50,6 +51,16 @@
   A blocked account now shows a banner in the CRM and its emails wait up to seven days. Live on staging (PR #1576, with a
   bell notice) and production (PR #1575). See the [release note](releases/2026-12-22-email-outage-alert.md).
 - Open: ask Hostinger why it blocked the account. The 310 old emails are not sent again.
+
+# Triplan's equipment and who holds it (v2) — #1587 — 2026-12-22
+
+- HR epic #1367 (D-62 to D-72). PR #1598 merged into `develop` as 69f262db and deployed on staging; #1614 only shows a price's
+  centimes. Card « Sur staging ».
+- « RH › Matériel » (administrators and organisers), « Mon matériel » (every staff account), the « Matériel » card of an
+  employee file, the « Matériel à récupérer » task at a departure and one late-return reminder. New table
+  `triplan_equipment`, permission `rh.equipment`. Bell only, nothing in the field app. See
+  [HR.md](HR.md#equipment-1587) and the [release note](releases/2026-12-22-hr-equipment.md).
+- Checked signed in as an organiser too: test account `qa-hr-organisateur`, kept on staging ([HR.md](HR.md)).
 
 # Six HR rules changed after the review (v2) — #1568 — 2026-12-22
 
@@ -108,11 +119,20 @@
 - PRs #1541 and #1552 deployed to production (4543f9ea); #1540 and #1553 checked on staging (c5f74b81). Shared contract:
   milnoir/triplan-shared-context#40, waiting for a person to merge it.
 
+# Inbox: colleagues on leave (v2) — #981 — 2026-12-22
+
+- Marketing epic #957. Branch `feature/981-inbox-absences-20261222`: the assignment rules pass over whoever has an approved
+  leave (#1377), a present colleague takes over, and the client's first message after the return gives the conversation
+  back. « Attribuer » names who is away. See [MARKETING.md](MARKETING.md#inbox-977).
+- User decisions, 2026-12-22: a present colleague covers; the conversation goes back by itself, unless someone assigned it
+  by hand during the leave. Only the language rule is left in #981 (the CRM records no language).
+
 # Email campaigns: a test the mailbox refuses (v2) — #975 — 2026-12-22
 
 - Marketing epic #957. Branch `fix/975-refused-test-email-20261222`. Found by the first real campaign on staging: a test email
   refused by the recipient's mailbox stayed « Testé » and opened the launch. It now reads « Test échoué » with the reason and
   the launch waits for another test. See [MARKETING.md](MARKETING.md#email-campaigns-975).
+- Merged as f13fdf629 (PR #1595) and on staging, read back there on the real refused test.
 
 # Email campaigns, part 5 (v2) — #975 — 2026-12-22
 
@@ -122,8 +142,9 @@
 - Owner's rule (2026-12-22): a favourite of the website first, else the latest request, never a trip already booked or made.
 - Merged as 6c475e54 (PR #1560) and on staging. Follow-up `feature/975-email-destination-names-20261222`: names stored in
   capitals are written normally by `{{destination}}`.
-- Last part of #975. Not run for real: no email campaign can launch on staging until Amazon SES carries its email. Next: one
-  real test of all the parts together, on the owner's agreement.
+- Last part of #975. Run for real once on staging on 2026-12-22 (« TEST réel #975 », with Amazon SES switched on for the
+  test only): 6 emails, 5 delivered, 1 bounced on purpose. Not seen for real: a click in a sent campaign, the pause (needs
+  100 emails) and the approval of large audiences.
 
 # Email campaigns, part 4 (v2) — #975, #973 — 2026-12-22
 

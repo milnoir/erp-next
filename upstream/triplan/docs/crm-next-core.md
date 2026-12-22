@@ -70,6 +70,7 @@ every hook with that prefix.
 | `contactsPage` | `contacts` module: `contacts-page.js` | The contacts list: `{noun, key, prefs, statusField, statuses, flags, export, list(input, signal), counts(signal), columns(helpers), reach(row), facts(row), canCreate()}`. | `contact-host.js` provides the module's own list (ID, name, phone, e-mail, city, creation date). |
 | `calendarPalette` | `personal-pages` module: `personal-pages.js` | `row => ({backgroundColor})`: the colour of an edition on the personal calendar (`row.statusCategory` is set). | Red when cancelled, green when ended, else the row's `color` or teal. |
 | `personalPages` | `personal-pages` module: `personal-host.js` | `{route(), styles}`: `route()` returns `{page, …}` to show the current route as a personal page, or `null`; `styles` is `{[page]: [stylesheet, …]}`. | Only « Mon profil » and « Mon calendrier ». |
+| `taskItems` | `tasks` module: `task-page.js`, `tasks.js` | `{column, count({resolved, total}), title}`: what the application calls the items of its automated tasks (`tasks.workflows`): the list's column, the counter on narrow cards and the record's block. Triplan: « Éditions ». | No column; the counter and the block say « éléments ». |
 | `usersDirectory` | `users` module: `user-host.js` | `{page, list, skip, create, submit, hint, data()}`: a directory of some users on the application's own route. See [Entry file](#entry-file), step 4. | The users page shows every user. |
 | `mediaCropPreview` | `media` module: `media-crop.js` | `(stage, {record, variant, html, onReady, onError}) => viewer`: the public card around a photo being cropped. The viewer has `update(record)`, `setContent(visible)`, `setDevice(device)`, `geometry()` and `destroy()`. | The plain photo. |
 | `dashboardData` | `dashboards` module: `dashboards.js` | `{context(page, options), block(page, block, filters, options), save(page, patch, version, options)}`, each returning a promise of the server's answer. | The module's `dashboard-transport.js` (`CrmNextDashboardData`). |
@@ -312,7 +313,8 @@ accent sets `--on-accent` instead of overriding those rules.
 
 The outline of the focused button or field is the `--focus` token (#1589) in the shared rules of `styles.css` and in
 the vendor copies: `#147782` in the light theme, `--accent` in the dark one. Some controls outline with `--accent` or
-`--accent-ink` instead in the light theme. A project sets `--focus` in both theme blocks, at least 3:1 against
+`--accent-ink` instead: in the light theme only, except the buttons that expand or collapse a section, which keep
+`--accent-ink` in the dark theme too. A project sets `--focus` in both theme blocks, at least 3:1 against
 `--surface` and `--canvas`. `crm-next-core.test.js` refuses a fixed outline colour in core and module sheets.
 
 ## Brand and environment
@@ -578,7 +580,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `media.configured_images` | list of callable(): ids | `CrmNextMedia::configuredImages()`: images shown by site settings | none |
 | `tasks.default_types` | list of `id => type` | `TaskTypes::defaults()`: built-in types after `general` (common keys added) | `general` only |
 | `tasks.relation_types` | list of `type => label` | `TaskTypes::relationTypes()`: objects a task links to; besides `crm_page`, `website_page` and `website`, each is a post type | none |
-| `tasks.workflows` | list of `kind => class` (`TaskWorkflow`) | automated types: items, statuses, completion, item operations | none (standard tasks) |
+| `tasks.workflows` | list of `kind => class` (`TaskWorkflow`) | automated types: items, statuses, completion, item operations. Their keys reach the pages as `config.workflows`: the type editor and the types list offer only those | none (standard tasks) |
 | `tasks.lookup` | callable(input): {rows, more} | `TaskModule::lookup()`: the object pickers | « Type d’objet inconnu » |
 | `tasks.pages` | callable(): [{key, label, url}] | `TaskService::pages()`: CRM pages a task links to | none |
 | `tasks.record_permissions` | list of `post type => permissions` | `TaskAccess::record()` | `CrmAjaxAccess::recordPermissions()` |
@@ -588,7 +590,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `tasks.notice_links` | list of `event type => callable(array $payload): string` | task inbox (bell): the link of a task-less notification (`task_id` 0) of that event type, unlike `tasks.notice_type` (rows of a record). The callable runs as the reader and must recheck access itself; throwing or returning `''` hides the row, so no text shows without a checked link. An application entry named `mention` is ignored (the built-in comment mention always wins); a registration that is not a list is ignored. Triplan's availability reminders, requests and decisions use it (#1434) | mention only: only comment mentions show without a task |
 | `tasks.fields` | list of callable(task, input): task | `TaskService` fields: the application's checks of its own types | none |
 | `tasks.member` | list of callable(user): array | `TaskModule::config()`: extra keys of each member | none |
-| `tasks.config` | list of callable(): array | `TaskModule::config()`: extra settings | none |
+| `tasks.config` | list of callable(): array | `TaskModule::config()`: extra settings. The capacity-request roles button shows only when `capacity_creators` is given (Triplan) | none |
 | `tasks.permissions` | list of callable(task): array | `TaskService::present()`: extra `permissions` keys | none |
 | `tasks.operations` | list of `operation => callable(id, input): array` | `triplan_assignments`: the application's own operations | none |
 | `tasks.history_labels` | list of `event => label` | `TaskService::history()` | core events only |

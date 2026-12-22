@@ -49,7 +49,9 @@
   }
   function automation(record,state){
     const rule=state.automation,repeaters=(state.fields||record.fields||[]).filter(row=>row.kind==='repeater');
-    let html=field(t('À la validation'),'<select data-type-a="kind" aria-label="'+t('À la validation')+'">'+AUTOMATIONS.map(([value,label])=>option(value,label,value===rule.kind)).join('')+'</select>',true);
+    // Only the automations the application runs (TaskTypes::workflows()), and the one already saved.
+    const offered=AUTOMATIONS.filter(([value])=>value==='standard'||value===record.automation?.kind||(record.catalogue?.workflows||[]).includes(value));
+    let html=field(t('À la validation'),'<select data-type-a="kind" aria-label="'+t('À la validation')+'">'+offered.map(([value,label])=>option(value,label,value===rule.kind)).join('')+'</select>',true);
     if(rule.kind!=='capacity_increase')return html;
     html+=hint(t('L’organisateur consigne les confirmations puis valide chaque édition. La capacité est appliquée et les commerciaux sont informés.'));
     if(!repeaters.length)return html+hint(t('Ajoutez d’abord, dans « Champs spécifiques », un groupe répétable avec un champ édition et un champ nombre.'));

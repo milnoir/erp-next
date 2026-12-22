@@ -21,7 +21,7 @@ describe('Equipment',()=>{
     document.body.innerHTML='<main></main><dialog id="modal"><h2 id="modal-title"></h2><button type="button" data-action="close-modal">Fermer</button><div id="modal-body"></div></dialog>';
     host=document.querySelector('main');dialog=document.querySelector('#modal');Element.prototype.scrollIntoView=jest.fn();
     let made=0;Object.defineProperty(window.crypto,'randomUUID',{configurable:true,value:()=>'uuid-'+(++made)});
-    window.CrmNextI18n={money:value=>value.toFixed(2)+' MAD'};
+    window.CrmNextI18n={money:(value,options)=>value.toLocaleString('fr-FR',options)+' MAD'};
     for(const name of ['equipment.js','equipment-record.js','my-equipment-page.js'])window.eval(read(name));
     answers={};notice=jest.fn();confirm=jest.fn(async()=>true);
     modal=jest.fn((title,content)=>{document.querySelector('#modal-title').textContent=title;document.querySelector('#modal-body').replaceChildren(content);dialog.showModal();});
@@ -70,7 +70,7 @@ describe('Equipment',()=>{
       expect(clean(q('[data-eq-facts]'))).toBe('ÉtatRemisAvecSalma <Test>Retour prévu20 déc. 2026');expect(host.innerHTML).not.toContain('<Test>');
       expect([...host.querySelectorAll('[data-eq-history] strong')].map(clean)).toEqual(['Reçu par Salma Test','Remis à Salma Test, à confirmer']);
       expect(clean(q('[data-eq-details]'))).not.toContain('Prix');
-      open(object({purchase:{date:'',price:450}}));expect(clean(q('[data-eq-details]'))).toContain('Prix d’achat450.00 MAD');
+      open(object({purchase:{date:'',price:450.5}}));expect(clean(q('[data-eq-details]'))).toContain('Prix d’achat450,50 MAD');
     });
     test('offers only what the server allows',()=>{
       expect(buttons()).toEqual(['Noter le retour','Remettre à quelqu’un d’autre']);

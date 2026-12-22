@@ -129,6 +129,9 @@ CATALOGUE = {'lead': [(1001, 'Lead Test N° 1001'), (1002, 'Lead Test N° 1002')
              'prestataire': [(8101, 'Test — Transport Atlas'), (8102, 'Test — Riad Test')]}
 CAPACITIES = {3001: 24, 3002: 17, 3003: 20}
 RESOLVED = {'applied', 'unavailable', 'canceled'}
+# TaskTypes::workflows() (hook tasks.workflows): the application's automated task types. Triplan's preview sets
+# ['capacity_increase']; without it the capacity type, its tasks and its roles setting are absent, as on a server.
+WORKFLOWS = []
 # CrmRoles::manageable(): the roles an administrator can allow to ask for capacity (option triplan_task_capacity_creators).
 ROLES = {'administrator': 'Administrateur', 'organisateur': 'Organisateur', 'commercial': 'Commercial', 'content_creator': 'Créateur de contenu'}
 REASONED = {'blocked', 'canceled', 'completed'}
@@ -553,8 +556,10 @@ def save(task, payload, capacities=CAPACITIES):
 
 
 def assignment_store(stores):
-    return stores.setdefault('ASSIGNMENT_STORE', {'tasks': assignments(), 'events': [], 'receipts': set(), 'capacities': dict(CAPACITIES),
-                                                  'creates': {}, 'capacity_creators': ['organisateur'], 'types': deepcopy(TYPES), 'type_receipts': {}})
+    known = {'standard', *WORKFLOWS}
+    return stores.setdefault('ASSIGNMENT_STORE', {'tasks': {key: row for key, row in assignments().items() if workflow(row) in known}, 'events': [], 'receipts': set(), 'capacities': dict(CAPACITIES),
+                                                  'creates': {}, 'capacity_creators': ['organisateur'], 'type_receipts': {},
+                                                  'types': {key: deepcopy(row) for key, row in TYPES.items() if row['automation']['kind'] in known}})
 
 
 def initial_statuses(kind, types=TYPES):
@@ -589,7 +594,7 @@ def configuration(store):
             'members': [dict(member, roles=[t(role) for role in member['roles']]) for member in MEMBERS],
             'initial_statuses': {key: labels(initial_statuses(key, types), 'tâche') for key in types}, 'relation_types': RELATION_TYPES,
             'create_types': [key for key, value in types.items() if value['active']], 'pages': PAGES, 'admin': True, 'roles': labels(ROLES),
-            'capacity_creators': list(store['capacity_creators'])}
+            'workflows': list(WORKFLOWS), **({'capacity_creators': list(store['capacity_creators'])} if 'capacity_increase' in WORKFLOWS else {})}
 
 
 # TaskCalendar::boot(): the tasks module's source in the calendar module's agenda (#1116, hook calendar.sources).
@@ -781,7 +786,7 @@ def save_type(payload, key, raw, store):
     definition['fields'] = schema(payload.get('fields', []))
     definition['title_rule'] = title_rule(payload.get('title_rule', {'enabled': False, 'template': ''}), definition)
     automation = payload.get('automation', {'kind': 'standard'})
-    if not isinstance(automation, dict) or automation.get('kind') not in ('standard', 'capacity_increase'):
+    if not isinstance(automation, dict) or automation.get('kind') not in ('standard', *WORKFLOWS):
         raise Refused('Automatisation inconnue.')
     definition['automation'] = {'kind': automation['kind']}
     if automation['kind'] == 'capacity_increase':
@@ -812,7 +817,7 @@ def handle_assignments(params, stores):
             raise error(str(refused), refused.status)
     if operation == 'config':
         return configuration(store)
-    if operation == 'settings':
+    if operation == 'settings' and 'capacity_increase' in WORKFLOWS:
         roles = payload.get('capacity_creators')
         if not isinstance(roles, list) or any(not isinstance(role, str) for role in roles) or set(roles) - set(ROLES):
             raise error('Rôle inconnu.', 422)

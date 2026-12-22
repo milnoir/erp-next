@@ -21,6 +21,8 @@ class AssignmentFixturesTest(unittest.TestCase):
 
     def setUp(self):
         self.stores = {'PreviewError': PreviewError}
+        module.WORKFLOWS = ['capacity_increase']
+        self.addCleanup(setattr, module, 'WORKFLOWS', [])
 
     def call(self, operation, payload=None, **extra):
         params = {'action': 'triplan_assignments', 'operation': operation, 'payload': json.dumps(payload or {})}
@@ -263,6 +265,23 @@ class AssignmentFixturesTest(unittest.TestCase):
         with self.assertRaisesRegex(PreviewError, 'Rôle inconnu'):
             self.call('settings', {'capacity_creators': ['pirate']})
 
+
+    def test_without_a_workflow_nothing_is_about_capacity(self):
+        module.WORKFLOWS = []
+        config = self.call('config')
+        self.assertNotIn('capacity_creators', config)
+        self.assertEqual([], config['workflows'])
+        self.assertEqual(['general', 'development', 'quality_check'], config['create_types'])
+        rows = self.call('list', {'scope': 'all', 'length': 200})['rows']
+        self.assertTrue(rows)
+        self.assertEqual({0}, {row['progress']['total'] for row in rows})
+        with self.assertRaises(PreviewError):
+            self.call('read', id=9102)
+        with self.assertRaises(PreviewError):
+            self.call('settings', {'capacity_creators': ['commercial']}, id=0)
+        quality = config['type_definitions']['quality_check']
+        with self.assertRaisesRegex(PreviewError, 'Automatisation inconnue.'):
+            self.call('type_save', dict(quality, automation={'kind': 'capacity_increase'}), request_key='type-save-0000-neutral')
 
     def test_type_save_follows_the_classic_builder_and_replays_a_request_key(self):
         """#656 part 2: the whole definition with its version and a request key, as TaskTypes::save()."""

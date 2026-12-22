@@ -19,7 +19,7 @@
       column('fields',t('Champs'),row=>esc(T().count(row)),row=>(row.fields||[]).length,{filterConfig:{type:'number'}}),
       column('object_types',t('Objets liés'),row=>esc(T().objects(row)),row=>T().objects(row)),
       column('title_rule',t('Titre automatique'),row=>yesNo(row),yesNo,{filterConfig:choice([t('Oui'),t('Non')])}),
-      column('automation',t('Automatisation'),row=>esc(T().automation(row)),row=>T().automation(row),{filterConfig:choice([t('Aucune automatisation'),t('Augmenter la capacité des éditions')])}),
+      column('automation',t('Automatisation'),row=>esc(T().automation(row)),row=>T().automation(row),{filterConfig:choice([t('Aucune automatisation'),...(catalogue?.workflows.includes('capacity_increase')?[t('Augmenter la capacité des éditions')]:[])])}),
       column('active',t('Statut'),row=>T().state(row),status,{filterConfig:choice([t('Actif'),t('Archivé')])}),
       column('version',t('Version'),row=>esc(row.version),row=>row.version,{filterConfig:{type:'number'}})
     ];
@@ -65,7 +65,7 @@
     try{
       const next=await T().context({signal:request.signal});if(ticket!==generation||!active||disposed)return false;
       const changed=JSON.stringify(next.types)!==signature;types=next.types;
-      catalogue={field_kinds:next.config.field_kinds||{},relation_types:next.config.relation_types||{},type_icons:next.config.type_icons||{}};
+      catalogue={field_kinds:next.config.field_kinds||{},relation_types:next.config.relation_types||{},type_icons:next.config.type_icons||{},workflows:next.config.workflows||[]};
       if(changed||!quiet||!table){signature=JSON.stringify(types);if(!table)await init(ticket);else refresh();}else highlight();
       if(ticket!==generation||!active||disposed)return false;api?.onTypes?.(types);return true;
     }catch(error){if(ticket===generation&&error.name!=='AbortError')errorView(error);return false;}

@@ -27,7 +27,7 @@ beforeEach(()=>{
   document.body.innerHTML='<div id="host"></div>';uuid=0;
   window.crypto.randomUUID=()=>String(++uuid).padStart(8,'0')+'-aaaa-4bbb-8ccc-dddddddddddd';
   Element.prototype.getClientRects=function(){return this.closest('[hidden]')?[]:[{}];};
-  config={admin:true,field_kinds:FIELD_KINDS,relation_types:RELATIONS,type_icons:ICONS,type_definitions:{capacity_increase:clone(capacity),[quality.id]:clone(quality)}};
+  config={admin:true,field_kinds:FIELD_KINDS,relation_types:RELATIONS,type_icons:ICONS,workflows:['capacity_increase'],type_definitions:{capacity_increase:clone(capacity),[quality.id]:clone(quality)}};
   window.CrmNextTaskData={config:jest.fn(async()=>config),call:jest.fn(async(_operation,payload)=>store(payload))};
   window.CrmNextControls={enhance:jest.fn(),release:jest.fn()};
   for(const file of ['assets/crm-next/vendor/task-titles.js','assets/crm-next/task-types.js','assets/crm-next/task-type-editor.js'])window.eval(read(file));
@@ -107,6 +107,13 @@ test('a broken condition or capacity mapping is refused before sending, and the 
   expect(automation.querySelector('[data-type-a="edition"]').options).toHaveLength(1);expect(document.activeElement).toBe(automation.querySelector('[data-type-a="repeater"]'));
   await save('automation');
   expect(error('automation')).toBe('Associez un groupe répétable, son édition et sa capacité, ou choisissez « Aucune automatisation ».');expect(window.CrmNextTaskData.call).not.toHaveBeenCalled();
+});
+
+test('the editor offers only the automations the application runs, and the saved one (#1618)',async()=>{
+  config.workflows=[];const kinds=form=>[...form.querySelector('[data-type-a="kind"]').options].map(option=>option.value);
+  expect(kinds((await open(quality)).edit('automation'))).toEqual(['standard']);
+  expect(kinds((await open(capacity)).edit('automation'))).toEqual(['standard','capacity_increase']);
+  config.workflows=['capacity_increase'];expect(kinds((await open(quality)).edit('automation'))).toEqual(['standard','capacity_increase']);
 });
 
 test('capacity automation keeps its mapping, and can be turned off',async()=>{

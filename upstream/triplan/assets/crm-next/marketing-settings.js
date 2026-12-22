@@ -262,7 +262,7 @@
       const count = people.length;
       assignmentRoot.innerHTML = '<section class="card marketing-settings-card marketing-inbox-rules" aria-labelledby="marketing-inbox-rules-title"><div class="marketing-settings-text">'
         +'<h3 id="marketing-inbox-rules-title">Attribution des conversations <span class="badge'+(assignment.enabled ? '' : ' neutral')+'">'+(assignment.enabled ? 'Activée' : 'Désactivée')+'</span></h3>'
-        +'<p>Quand une personne écrit et que sa conversation n’a personne, la boîte de réception l’attribue dans cet ordre : commercial responsable du lead, produit, canal, puis tour de rôle.</p>'
+        +'<p>Quand une personne écrit et que sa conversation n’a personne, la boîte de réception l’attribue dans cet ordre : commercial responsable du lead, produit, canal, puis tour de rôle. Si la personne est absente (congé approuvé), un collègue présent prend le relais ; la conversation lui revient quand le client écrit après son retour.</p>'
         +'<p class="marketing-settings-meta">'+(count ? count+' commercia'+(count > 1 ? 'ux' : 'l')+' peu'+(count > 1 ? 'vent' : 't')+' être choisi'+(count > 1 ? 's' : '')+' : les commerciaux actifs qui ont la page « Boîte de réception ».'
           : 'Aucun commercial ne peut être choisi : donnez la page « Boîte de réception » au rôle Commercial.')+'</p>'
         +(changed ? '<p class="marketing-settings-meta">'+esc(changed)+'</p>' : '')

@@ -36,13 +36,14 @@
   const key = row => String(row.campaign_id || row.campaign || '');
   const campaignKey = row => (row.platform || '')+'|'+key(row);
 
-  /** The campaign's products (chosen by hand, else read in its name). Without any it is flagged: « Associer » for who may choose, else « À associer ». */
+  /** The campaign's products (chosen by hand, else read in its name), by full title: the short name of « Bin El Ouidane
+      & Grand Cascade Ouzoud » would look wrong beside the campaign « OUZOUD ». Without any it is flagged: « Associer » for who may choose, else « À associer ». */
   const product = (row, can) => {
     const items = row.products || [], attribute = 'data-campaign-products="'+esc(campaignKey(row))+'"';
     if (row.needs_product) return '<span class="ad-costs-product">'+(can
       ? '<button type="button" class="button compact is-warning" '+attribute+'>'+icon('triangle-exclamation')+'<span>Associer<span class="sr-only"> la campagne '+esc(row.campaign)+' à un produit</span></span></button>'
       : '<span class="badge is-warning">À associer</span>')+'</span>';
-    return '<span class="ad-costs-product">'+(items.length ? '<span title="'+esc(items.map(item => item.title).join(', '))+'">'+esc(items.map(item => item.label).join(', '))+'</span>' : '<span class="is-none">Aucun produit</span>')
+    return '<span class="ad-costs-product">'+(items.length ? '<span>'+items.map(item => esc(item.title)).join('<br>')+'</span>' : '<span class="is-none">Aucun produit</span>')
       +(can ? '<button type="button" class="icon-button" '+attribute+' aria-label="Modifier le produit de la campagne '+esc(row.campaign)+'" title="Modifier">'+icon('pen')+'</button>' : '')+'</span>';
   };
 
@@ -116,7 +117,7 @@
     dialog.className = 'campaign-products-dialog';
     dialog.setAttribute('aria-labelledby', 'campaign-products-title');
     dialog.innerHTML = '<div class="dialog-header"><h2 id="campaign-products-title">Produit de la campagne</h2><button type="button" class="icon-button" data-close aria-label="Fermer">'+icon('xmark')+'</button></div>'
-      +'<form novalidate><p class="campaign-products-name"><strong>'+esc(row.campaign)+'</strong>'+(row.product_source === 'name' ? '<span>Reconnu dans le nom : '+esc(row.destination)+'</span>' : '')+'</p>'
+      +'<form novalidate><p class="campaign-products-name"><strong>'+esc(row.campaign)+'</strong>'+(row.product_source === 'name' ? '<span>Reconnu dans le nom : '+esc((row.products || []).map(item => item.title).join(', '))+'</span>' : '')+'</p>'
       +'<div class="dialog-fields" data-fields aria-busy="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>'
       +'<p class="form-error" role="alert" data-error hidden></p>'
       +'<div class="dialog-actions"><button type="button" class="button" data-remove hidden>Retirer le choix</button><button type="button" class="button" data-close>Annuler</button><button type="submit" class="button primary" disabled>Enregistrer</button></div></form>';
