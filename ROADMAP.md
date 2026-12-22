@@ -189,6 +189,16 @@ change.
     under 3:1 or a surface the neutral outline does not reach 3:1 on.
   - **Existing projects:** they add one `--focus` line to each theme block of their `app.css`
     (`docs/BRANDING.md`).
+- Generic task wording (#1618): Triplan PR #1619, synced at `baa1eb1`. The tasks module asks
+  the application what the items of its automated tasks are called (JS hook `taskItems`).
+  Without it, as in ERP Next, the list has no « Éditions » column and the texts say
+  « éléments ». The « Demandes de capacité » button needs `capacity_creators` in
+  `tasks.config`, and the type editor and the types filter offer only the automations of
+  `tasks.workflows`. The preview's task fixtures default to `WORKFLOWS = []`: no capacity
+  type, tasks or setting.
+  - **Kit:** no change. Its application module sets neither `taskItems` nor `WORKFLOWS`.
+  - **Existing projects:** the shared table saves a column order by position, so a user's
+    own order of the tasks list can move once the column is gone (`docs/ACTIVE_SESSION.md`).
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -428,7 +438,9 @@ Triplan-specific (never in ERP Next):
   - still open: page headings (`config.route.title`) and the preview's default menu groups are
     not translated in English (« Tâches » in the English demo);
   - still open: the module fixtures (tasks, users, calendar, dashboards) are Triplan's synthetic
-    data and mention leads and trip editions; the starter replaces only the dashboards'.
+    data and mention leads and trip editions; the starter replaces only the dashboards'. Since
+    Triplan PR #1619 (synced at `baa1eb1`) the task fixtures have no capacity type or tasks.
+    The remaining travel words are sample data, covered by Triplan #1303.
 - Found while syncing phase 6 (2026-12-08), to raise in Triplan. None was resolved by phase 7
   (rechecked at `87f2f8e`):
   - the renderer's default route keys (`CrmNext::QUERY_KEYS`) lack `contact_id`, which the
@@ -500,7 +512,7 @@ Triplan-specific (never in ERP Next):
     the accordion, actions, comments, menu editor, tasks, users and section expand sheets.
     Those more specific than the dark rule, or as specific and later, keep their colour in
     dark mode: the section expand and collapse buttons outline with `--accent-ink` in both
-    themes. Triplan's `crm-next-core.md` says this happens in the light theme only.
+    themes. Triplan PR #1619, synced at `baa1eb1`, corrected `crm-next-core.md` to say so.
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;

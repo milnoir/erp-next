@@ -1,3 +1,53 @@
+# 2026-12-22 — Sync from Triplan baa1eb1: generic task wording (#1618)
+
+- Moved the pin from `261999e` to `baa1eb1` (the merge of PR #1619), on top of `860acc9`.
+- Generic change, PR #1619 (#1618), all in the tasks module:
+  - JS hook `taskItems` (`{column, count({resolved, total}), title}`), read by `task-page.js`
+    and `tasks.js`. Triplan gives « Éditions » in its own `record-types.js`; ERP Next gives
+    nothing, so the list has no « Éditions » column and the texts say « éléments »;
+  - the « Demandes de capacité » button shows only when `tasks.config` gives
+    `capacity_creators` (Triplan only);
+  - `TaskModule::config()` returns `workflows`: the type editor and the types filter offer only
+    those automations;
+  - `scripts/crm_next_task_fixtures.py` defaults to `WORKFLOWS = []`: no capacity type, no
+    tasks 9102, 9108 and 9109, no capacity setting. The kit's application module sets neither
+    `WORKFLOWS` nor `taskItems`;
+  - `crm-next-core.md`: the hook table, `tasks.config`, `tasks.workflows`, and the accent
+    outline sentence corrected (the section buttons keep `--accent-ink` in dark mode too).
+- Also in the range, Triplan-only: inbox absences (PR #1612, #981), campaign product titles
+  (#1613), equipment prices (#1614), docs (#1615, #1616, #1617). None changes a file that a
+  project gets: every changed file found in `.starter/` comes from PR #1619.
+- All 898 mirror files match `baa1eb18` byte for byte. No kit copy changed.
+  `kit/docs/ACTIVE_SESSION.md` was reconciled with no edit.
+- Projects already in use: the shared table saves a column order by position, so removing the
+  « Éditions » column can move a user's own order of the tasks list. Such a user may need to
+  reorder it once.
+- Docs: a ROADMAP current-state entry; the fixtures open point says the task fixtures lost the
+  capacity type and that the remaining travel words are sample data (Triplan #1303); the
+  focus-colour point says `crm-next-core.md` is now right. The demo README names #1303.
+  Nothing in `demo/public` described the old wording.
+- Checks at `baa1eb1`, `test:starter` with `test:demo` and then `check` with `sync:check` run in
+  parallel:
+  - `check` (32 tests) and `sync:check` offline pass; `test:demo` passes;
+  - `test:starter` passes. Every module: 59 suites (619 tests, 2 skipped; 5 more, the tasks
+    module's), 9 Python files, 87 PHPUnit tests. Core only: unchanged, 24 suites (287 tests,
+    2 skipped), 3 Python files, 59 PHPUnit tests.
+- Looked at, in the demo (`npm start`, dark theme):
+  - `/CRM/tasks` at 1440 px: columns ID, Tâche, Type, Statut, Priorité, Assignés, Échéance,
+    Modifiée (no « Éditions »); « Mes tâches » totals 29, without 9102, 9108 and 9109. The
+    « Demandes de capacité » button is in the page but `hidden`;
+  - at 375 px: 20 cards, no « édition », « élément » or capacity text, no overflow. Task #9101
+    opens with six sections; its hidden items section is titled « Éléments »;
+  - `/CRM/task-types`: four types, all « Aucune automatisation », no capacity type. The
+    Automatisation column filter lists only « Aucune automatisation ». In « Tâche générale »,
+    editing « Automatisation » offers only « Aucune automatisation »; Annuler restores it and
+    the type stays at version 1;
+  - the travel words left are sample data (#1303): « Contrôle qualité » links « Édition,
+    Prestataire », and the bell shows « préparer le rooming de l’édition Test » and « vérifier
+    le paiement N° 9001 »;
+  - no console or server error.
+- Not pushed; the owner session pushes after its check.
+
 # 2026-12-22 — Sync from Triplan 261999e: the dark outline follows `--focus` (#1589)
 
 - Moved the pin from `b38ff66` to `261999e` (the merge of PR #1609), on top of `268752d`.

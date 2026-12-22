@@ -68,7 +68,7 @@ independent browser sessions.
 ## Limits
 
 - Sample tasks, users, contacts and calendar entries come from Triplan's module fixtures. Some still mention
-  Triplan's records (leads, trip editions).
+  Triplan's records (leads, trip editions), covered by Triplan #1303.
 - The dashboard chart colours are fixed in CRM Next (`dashboard-charts.js`) and start with Triplan's
   teal until Triplan reads them from tokens.
 - The media library has no sample photos.
