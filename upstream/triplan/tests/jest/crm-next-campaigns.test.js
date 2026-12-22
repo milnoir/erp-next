@@ -615,7 +615,7 @@ test('departures, cards and a promo code are chosen from the catalogue and « Co
     const destination=q('[data-block="1"] [data-block-field="destination"]');
     expect(calls('catalogue')).toHaveLength(1);
     expect(document.activeElement).toBe(destination);
-    expect([...destination.options].map(option=>option.textContent)).toEqual(['Choisir…','Merzouga · 2 départs']);
+    expect([...destination.options].map(option=>option.textContent)).toEqual(['Choisir…','Destination d’intérêt de chaque personne','Merzouga · 2 départs']);
     expect([...q('[data-block="1"] [data-block-field="count"]').options].map(option=>option.value)).toEqual(['1','2','3','4','5','6']);
     change(destination,'7');change(q('[data-block="1"] [data-block-field="count"]'),'2');
     q('[data-block-add="cards"]').click();
@@ -640,6 +640,49 @@ test('departures, cards and a promo code are chosen from the catalogue and « Co
     const stored=[{type:'text',text:''},{type:'departures',destination:'7',count:'2'},{type:'cards',items:['','destination:7','']},{type:'promo',promo:'90'}];
     expect(JSON.parse(calls('save')[0][2].email).blocks).toEqual(stored);
     expect(JSON.parse(calls('preview').at(-1)[2].email).blocks).toEqual(stored);
+  } finally { Object.assign(options,{blocks}); }
+});
+
+// Part 5: each person's destination of interest, in the texts and the departures, with a default.
+test('each person’s destination of interest asks for a default, then the preview and the test show the one chosen (#975)',async()=>{
+  withDynamic([]);
+  const base=request.getMockImplementation(),list=[{id:7,name:'Merzouga',count:218,default:true},{id:8,name:'Chefchaouen',count:12,default:false}];
+  request.mockImplementation(async(operation,signal,fields)=>{
+    if(operation!=='preview'||!fields.email.includes('{{destination}}'))return base(operation,signal,fields);
+    const chosen=JSON.parse(fields.email).destination_default;
+    return {...emailPreview,count:230,problems:chosen?[]:['Choisissez la destination par défaut, pour les personnes sans destination d’intérêt.'],
+      destinations:{list:chosen?list:[{id:0,name:'',count:230,default:true}],own:chosen?12:0,shown:Number(fields.destination)||(chosen?8:0)}};
+  });
+  try {
+    rows.unshift(emailCampaign(5,{email:{...message,blocks:[{type:'text',text:'Bonjour'},{type:'departures',destination:'interest',count:2}],destination_default:7},tested}));
+    await mount();
+    await wait(0);
+    // A saved draft reads back as it was: not « modified » by its choices.
+    const box=q('[data-destination-default]');
+    expect([box.hidden,q('select[name="destination_default"]').value,q('[data-block="1"] [data-block-field="destination"]').value]).toEqual([false,'7','interest']);
+    expect(q('[data-campaign-form] button[type="submit"]').getAttribute('aria-disabled')).toBe('true');
+    // Nothing speaks of it any more: the field goes, and its choice is not saved; back again, it returns.
+    change(q('[data-block="1"] [data-block-field="destination"]'),'7');
+    expect(q('[data-destination-default]').hidden).toBe(true);
+    const area=q('[data-block="0"] textarea');area.setSelectionRange(7,7);
+    q('[data-block="0"] [data-text-tool="destination"]').click();
+    expect(area.value).toBe('Bonjour{{destination}}');
+    expect([q('[data-destination-default]').hidden,q('select[name="destination_default"]').value]).toEqual([false,'7']);
+    await wait();
+    expect(JSON.parse(calls('preview').at(-1)[2].email)).toEqual({subject:message.subject,preheader:message.preheader,layout:'promo',first_name_default:'voyageur',
+      blocks:[{type:'text',text:'Bonjour{{destination}}'},{type:'departures',destination:'7',count:'2'}],destination_default:'7'});
+    // Who sees what, and any of them in the preview: the select keeps the focus.
+    expect(text(q('.campaign-panel'))).toContain('12 personnes voient leur destination d’intérêt, 218 la destination par défaut.');
+    const shown=q('[data-shown-destination]');
+    expect([shown.value,...[...shown.options].map(option=>option.textContent)]).toEqual(['8','Merzouga (par défaut) · 218 personnes','Chefchaouen · 12 personnes']);
+    shown.focus();change(shown,'7');
+    await wait(0);
+    expect(calls('preview').at(-1)[2].destination).toBe('7');
+    expect([q('[data-shown-destination]').value,document.activeElement===q('[data-shown-destination]')]).toEqual(['7',true]);
+    q('[data-campaign-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    await wait();
+    q('[data-campaign="test"]').click();await wait(0);
+    expect(calls('test')[0][2]).toEqual(expect.objectContaining({destination:'7'}));
   } finally { Object.assign(options,{blocks}); }
 });
 

@@ -8,7 +8,7 @@ use CrmNext\Core\Renderer\CrmNext;
 /** The CRM Next page: shell brand and the generated document, with the core's neutral defaults. */
 final class RendererTest extends CrmNextTestCase
 {
-    private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => ''];
+    private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => '', 'stylesheet' => ''];
 
     protected function setUp(): void
     {
@@ -40,6 +40,28 @@ final class RendererTest extends CrmNextTestCase
         Hooks::provide('renderer.brand', ['name' => 'Acme', 'team' => 'Acme team', 'unknown' => 'ignored']);
         $GLOBALS['_wp_stubs']['filters']['triplan_crm_next_brand'] = static fn(array $brand): array => ['environment' => 'Test', 'space' => ['not text'], 'extra' => 'ignored'] + $brand;
         self::assertSame(array_replace(self::BRAND, ['name' => 'Acme', 'team' => 'Acme team', 'environment' => 'Test']), CrmNext::brand());
+    }
+
+    public function testTheSignInCardShowsTheBrandMarkOrElseTheLetter(): void
+    {
+        // #1565: the application's sheet draws .brand-symbol, as in the menu; without one the card keeps the letter.
+        $views = dirname((new \ReflectionClass(CrmNext::class))->getFileName()) . '/Views/';
+        Hooks::provide('signin.forgot_url', static fn(): string => 'https://example.test/forgot');
+        Hooks::add('renderer.sign_in_pages', ['card-test' => static fn(): array => ['title' => 'Sign in', 'auth' => ['mode' => 'password'], 'form' => $views . 'crm-next-auth-login.php']]);
+        $card = static function () use ($views): string {
+            $page = 'card-test';
+            ob_start(); include $views . 'crm-next-auth.php'; return (string) ob_get_clean();
+        };
+        Hooks::provide('renderer.brand', ['name' => 'Acme']);
+        $letter = $card();
+        Hooks::provide('renderer.brand', ['name' => 'Acme', 'stylesheet' => 'app.css']);
+        $mark = $card();
+        self::assertStringContainsString('<span class="next-auth-letter" aria-hidden="true">A</span>Acme</a>', $letter);
+        self::assertStringNotContainsString('brand-symbol', $letter);
+        self::assertStringContainsString('<span class="brand-symbol" aria-hidden="true"></span>Acme</a>', $mark);
+        self::assertStringNotContainsString('<span class="next-auth-letter"', $mark);
+        self::assertMatchesRegularExpression('~styles\.css\?v=v-styles\.css">\s*<link rel="stylesheet" href="[^"]*assets/crm-next/app\.css\?v=v-app\.css">\s*<style>~', $mark);
+        self::assertStringContainsString('name="pwd"', $mark);
     }
 
     public function testTheCoreHomeLabelFollowsTheUserLanguageUnlessTheApplicationNamedIt(): void

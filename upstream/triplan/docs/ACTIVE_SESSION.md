@@ -6,7 +6,8 @@
   « Agenda » (now open to the office roles) and the unpaid days on « Paie des salariés », with no deduction. See
   [HR.md](HR.md#leave-and-absences-1377) and the [release note](releases/2026-12-22-hr-leave.md).
 - Settings are empty: the user or the accountant gives the yearly days, the counted weekdays and the family events.
-- For the user to confirm: the derived rules in HR.md. For the inbox (#981): `Leaves::absentOn()` and `absentAmong()`.
+- Derived rules reviewed with the user on 2026-12-22: rule 2 changes (D-56: paid days start at 0 for a Freelance contract),
+  not built yet; the others stay as built. For the inbox (#981): `Leaves::absentOn()` and `absentAmong()`.
 
 # Salaried payroll and payslips (v2) — #1375, #1376 — 2026-12-22
 
@@ -45,6 +46,15 @@
 - PRs #1541 and #1552 deployed to production (4543f9ea); #1540 and #1553 checked on staging (c5f74b81). Shared contract:
   milnoir/triplan-shared-context#40, waiting for a person to merge it.
 
+# Email campaigns, part 5 (v2) — #975 — 2026-12-22
+
+- Marketing epic #957. Branch `feature/975-email-destination-interest-20261222`: each person's destination of interest in
+  the texts (`{{destination}}`) and the « Départs » blocks, with a default (`DestinationInterest`, `EmailDestinations`).
+  See [MARKETING.md](MARKETING.md#email-campaigns-975).
+- Owner's rule (2026-12-22): a favourite of the website first, else the latest request, never a trip already booked or made.
+- Last part of #975. Not run for real: no email campaign can launch on staging until Amazon SES carries its email. Next: one
+  real test of all the parts together, on the owner's agreement.
+
 # Email campaigns, part 4 (v2) — #975, #973 — 2026-12-22
 
 - Marketing epic #957. Branch `feature/975-email-warmup-cap-20261222`: the marketing emails' daily cap and the pause on
@@ -52,8 +62,7 @@
 - Owner's choices (2026-12-22): a number set by hand in Réglages marketing, empty for none, none at first; over 2 % of
   bounces or 0.1 % of complaints in 7 days (from 100 emails) a campaign pauses until a person resumes it.
 - #973 stays open: the warm-up itself runs before the v2 launch with the sending service's own tool.
-- Not run for real: no email campaign can launch on staging until Amazon SES carries its email. Next: part 5
-  (destination of interest).
+- Not run for real: no email campaign can launch on staging until Amazon SES carries its email.
 
 # Lead panel: « Groupe WhatsApp » hidden in v1 (production hotfix) — 2026-12-22
 
@@ -89,9 +98,10 @@
   « Coûts publicitaires » and « Campagnes »). Each campaign also shows its bookings and the bookings Meta credits to a
   click (7 days); the CPL is grey under 5 leads; « Meta : mis à jour à hh:mm » says when Meta was last read and whether that
   day is still partial. New hourly frequency for the Meta sync, with a growing wait after failures. Leads and CPL are unchanged. Schema `triplan_ad_spend` 1.3.0. See the [release note](releases/2026-12-22-campagnes-meta-bookings.md).
-- After the production deployment, each with the user's OK: set « Fréquence » to « Toutes les heures » (production is on
-  « Quotidienne »), and run `scripts/wp-cli/repair-meta-spend-20261025.php` once its previewed rows are approved (October
-  must total $2,552.86).
+- In production since 22 December 2026 (PR #1537, 286b1de6). First full sync: 305 rows, no duplicate. With the user's OK:
+  « Fréquence » is on « Toutes les heures » (first run at 15:18 UTC succeeded) and 25 October is corrected (October totals
+  $2,552.86, no other month changed). Meta bookings show « — » before 22 November, days not read again. The production
+  page itself has not been checked in a browser.
 
 # Private trip linked to a group-trip destination (v2) — #1442 — 2026-12-21
 

@@ -19,13 +19,16 @@ $brand = CrmNext::brand();
 <link rel="stylesheet" href="<?php echo esc_url(CrmNext::asset('assets/fontawesome.min.css')); ?>">
 <link rel="stylesheet" href="<?php echo esc_url(CrmNext::asset('assets/solid.min.css')); ?>">
 <link rel="stylesheet" href="<?php echo esc_url(CrmNext::asset('styles.css')); ?>">
+<?php if ($brand['stylesheet'] !== ''): ?>
+<link rel="stylesheet" href="<?php echo esc_url(CrmNext::asset($brand['stylesheet'])); ?>">
+<?php endif; ?>
 <?php if ($providerStyles && function_exists('wp_print_styles')) wp_print_styles($providerStyles); ?>
 <style>
 html.next-auth-page { height:auto; min-height:100%; overflow:auto; }
 body.next-auth { display:grid; place-items:center; min-height:100dvh; height:auto; overflow:visible; padding:24px; }
 .next-auth-card { width:min(440px,100%); min-width:0; padding:28px; background:var(--surface); border-radius:var(--radius); }
 .next-auth-brand { display:inline-flex; align-items:center; gap:9px; color:var(--text); font-size:22px; font-weight:900; text-decoration:none; margin-bottom:28px; }
-.next-auth-brand span { display:grid; place-items:center; width:32px; height:34px; border-radius:9px; background:var(--text); color:var(--accent-soft); }
+.next-auth-letter { display:grid; place-items:center; width:32px; height:34px; border-radius:9px; background:var(--text); color:var(--accent-soft); }
 .next-auth-card h1 { margin:0 0 20px; font-size:22px; line-height:1.25; }
 .next-auth-form { display:grid; gap:16px; }
 .next-auth-form .field { display:grid; gap:7px; font-size:13px; }
@@ -49,7 +52,7 @@ body.next-auth { display:grid; place-items:center; min-height:100dvh; height:aut
 @media(max-width:600px) { body.next-auth { padding:16px; } .next-auth-card { padding:22px; } .next-auth-form .field input { height:44px; font-size:16px; } .next-auth-submit,.next-auth-check,.next-auth-password button,.next-auth-links a { min-height:44px; } .next-auth-links a { display:flex; align-items:center; } }
 </style></head>
 <body class="next-auth"><main class="next-auth-card" aria-labelledby="next-auth-title">
-<a class="next-auth-brand" href="<?php echo esc_url(home_url('/CRM/login')); ?>"><span aria-hidden="true"><?php echo esc_html(mb_substr($brand['name'], 0, 1)); ?></span><?php echo esc_html($brand['name']); ?></a>
+<a class="next-auth-brand" href="<?php echo esc_url(home_url('/CRM/login')); ?>"><?php if ($brand['stylesheet'] !== ''): ?><span class="brand-symbol" aria-hidden="true"></span><?php else: ?><span class="next-auth-letter" aria-hidden="true"><?php echo esc_html(mb_substr($brand['name'], 0, 1)); ?></span><?php endif; ?><?php echo esc_html($brand['name']); ?></a>
 <h1 id="next-auth-title"><?php echo esc_html($title); ?></h1>
 <?php include $entry['form']; ?>
 </main>

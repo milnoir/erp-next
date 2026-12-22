@@ -1,7 +1,8 @@
 /* « Marketing › Campagnes » (#968): WhatsApp campaigns, and email campaigns (#975: subject, preview text, layout and
    blocks, an image from the media library, departures, cards and a promo code read when the email is built, previewed
    in a sandboxed frame, tested on one address, sent in batches with their results from Amazon SES; an A/B test of the
-   subject, with each group's opens and an early choice). The list, the open campaign (its draft: audience, consent theme,
+   subject, with each group's opens and an early choice; each person's destination of interest in the texts and the departures,
+   with a default). The list, the open campaign (its draft: audience, consent theme,
    approved marketing template, a source for each variable, the media link, and for a carousel (#967) each card's content
    from the catalogue (a departure, a destination or an activity, whose photo, name, date, price, places and tracked link
    the card's variables may take), media link and variables; or, once launched, what happened to its
@@ -37,10 +38,18 @@
     : block.type === 'promo' ? {type:block.type, promo:block.promo ? String(block.promo) : ''} : {...block};
   const cloneEmail = email => ({subject:email?.subject || '', preheader:email?.preheader || '', layout:email?.layout || '', first_name_default:email?.first_name_default || '',
     blocks:(Array.isArray(email?.blocks) ? email.blocks : []).map(cloneBlock),
-    // The A/B test of the subject, absent without one, last as read() writes it.
+    // Each absent without one, as read() writes them: the default destination, then the A/B test of the subject.
+    ...(email?.destination_default ? {destination_default:String(email.destination_default)} : {}),
     ...(email?.ab ? {ab:{subject:email.ab.subject || '', share:Number(email.ab.share), hours:Number(email.ab.hours)}} : {})});
   // Whether removing the block loses something typed or chosen (a count alone is not).
   const filledBlock = block => Object.entries(block).some(([key, value]) => key !== 'type' && key !== 'count' && (Array.isArray(value) ? value.some(item => String(item).trim()) : String(value).trim()));
+  // A « Départs » block that shows each person their own destination, and whether an email needs one per person (#975 part 5).
+  const PERSONAL = 'interest', PERSONAL_LABEL = 'Destination d’intérêt de chaque personne';
+  const usesDestination = email => email.blocks.some(block => block.type === 'departures' && block.destination === PERSONAL)
+    || [email.subject, email.preheader, email.ab?.subject, ...email.blocks.flatMap(block => [block.text, block.label])].some(text => /\{\{\s*destination\s*\}\}/i.test(text || ''));
+  // On a computer CRM Next hides a select behind its own button: the one shown takes and holds the focus.
+  const shownField = field => (field?.classList.contains('choice-native-hidden') && field.parentElement.querySelector('.choice-control .dropdown-toggle')) || field;
+  const holdsFocus = field => !!field && (document.activeElement === field || !!field.parentElement.querySelector('.choice-control')?.contains(document.activeElement));
   const PREVIEW_DELAY = 450;
   const POLL = 15000;
   // Below this many people per subject, the A/B test's result hangs on a few opens.
@@ -71,6 +80,8 @@
     // The channel of the last new campaign, offered again; the email preview's dialog and its width.
     let newChannel = 'whatsapp', dialog = null, frameWidth = 'desktop';
     let current = null, draft = null, saved = '', busy = '', error = '', stepError = '';
+    // The destination chosen for the preview and the test of an email that shows each person theirs.
+    let shownDestination = '';
     let preview = null, previewError = '', previewing = false, timer = 0, pending = null, poll = 0;
     // The catalogue's choices for a carousel's cards, read once when a carousel is chosen.
     let catalogue = null, catalogueLoading = false, catalogueError = '';
@@ -168,14 +179,14 @@
 
     // Read once, when a carousel's cards first need it; the cards are drawn again with the choices.
     async function loadCatalogue() {
-      const needed = isEmail() ? draft.email.blocks.some(block => block.type === 'departures' || block.type === 'cards')
+      const needed = isEmail() ? usesDestination(draft.email) || draft.email.blocks.some(block => block.type === 'departures' || block.type === 'cards')
         : !!template()?.variables.some(variable => variable.slot === 'card_item');
       if (catalogue || catalogueLoading || !needed) return;
       catalogueLoading = true; catalogueError = '';
       try { catalogue = await request('catalogue', signal); }
       catch (failure) { if (failure.name === 'AbortError') return; catalogueError = failure.message; }
       catalogueLoading = false;
-      if (isEmail()) redrawDynamic(); else redrawMessage();
+      if (isEmail()) { redrawDynamic(); redrawDestination(); } else redrawMessage();
     }
 
     async function loadPromos() {
@@ -189,7 +200,7 @@
 
     // The departures and cards blocks (or $types) again once their choices are read; the other blocks, and the focus, stay.
     function redrawDynamic(types = ['departures', 'cards']) {
-      const lock = editable() ? '' : ' disabled', focused = document.activeElement?.closest?.('[data-block]') ? document.activeElement.id : '';
+      const lock = editable() ? '' : ' disabled', focused = [...editor.querySelectorAll('[data-block] [data-block-field]')].find(holdsFocus)?.id || '';
       editor.querySelectorAll('[data-block]').forEach(row => {
         const index = Number(row.dataset.block), block = draft?.email?.blocks[index];
         if (!block || !types.includes(block.type)) return;
@@ -198,7 +209,28 @@
         const fresh = editor.querySelector('[data-block="'+index+'"]');
         if (fresh) window.PrototypeControls?.enhance?.(fresh);
       });
-      if (focused) document.getElementById(focused)?.focus();
+      if (focused) shownField(document.getElementById(focused))?.focus();
+    }
+
+    // The default destination's field: hidden, and its choice unsaved, while nothing speaks of each person's destination.
+    function syncDestination() {
+      const box = editor.querySelector('[data-destination-default]'), chosen = box?.querySelector('select')?.value || '';
+      if (!box) return;
+      const own = usesDestination(draft.email);
+      if (own && chosen) draft.email.destination_default = chosen; else delete draft.email.destination_default;
+      box.hidden = !own;
+      if (own && !catalogueError) void loadCatalogue();
+    }
+
+    // The same field again with its choices, which come from the catalogue.
+    function redrawDestination() {
+      const box = editor.querySelector('[data-destination-default]');
+      if (!box || !draft?.email) return;
+      const focused = holdsFocus(box.querySelector('select'));
+      window.PrototypeControls?.release?.(box);
+      box.innerHTML = destinationHtml(draft.email, editable() ? '' : ' disabled');
+      window.PrototypeControls?.enhance?.(box);
+      if (focused) shownField(box.querySelector('select')).focus();
     }
 
     function redrawMessage() {
@@ -252,13 +284,20 @@
         +'<label class="field">Mise en page<select name="layout"'+lock+'><option value="">Choisir…</option>'+layouts.map(item => '<option value="'+esc(item.key)+'"'+(item.key === e.layout ? ' selected' : '')+'>'
           +esc(item.name)+'</option>').join('')+'</select></label>'
         +'<label class="field">Prénom par défaut<input name="first_name_default" maxlength="40" autocomplete="off" placeholder="Ex. voyageur" value="'+esc(e.first_name_default)+'"'+lock+'></label></div>'
-        +'<p class="campaign-hint">'+icon('user')+' Écrivez <code>{{prenom}}</code> pour le prénom de chaque personne (objet, titre, texte, bouton) ; sans prénom connu, le prénom par défaut le remplace.</p></fieldset>'
+        +'<p class="campaign-hint">'+icon('user')+' Dans l’objet, un titre, un texte ou un bouton : <code>{{prenom}}</code> donne le prénom de chaque personne (sinon le prénom par défaut), <code>{{destination}}</code> sa destination d’intérêt.</p>'
+        +'<div class="campaign-group" data-destination-default'+(usesDestination(e) ? '' : ' hidden')+'>'+destinationHtml(e, lock)+'</div></fieldset>'
         +splitFieldsHtml(e, lock)
         +'<fieldset class="campaign-group"><legend>Blocs <span class="count">'+e.blocks.length+'</span></legend><ol class="email-blocks" data-email-blocks>'+e.blocks.map((block, index) => blockHtml(block, index, lock)).join('')+'</ol>'
         +(lock ? '' : '<div class="email-add" role="group" aria-label="Ajouter un bloc">'+Object.entries(choices.blocks).map(([type, label]) => '<button type="button" class="button compact" data-block-add="'+esc(type)+'"'
           +(e.blocks.length >= 40 ? ' aria-disabled="true"' : '')+'>'+icon(BLOCK_ICONS[type] || 'plus')+'<span>'+esc(label)+'</span></button>').join('')+'</div>')
         +'<p class="campaign-hint">Texte : une ligne vide sépare les paragraphes ; <code>**gras**</code> ; <code>[texte](https://…)</code> pour un lien. Chaque lien reçoit les UTM de la campagne (newsletter, email).</p>'
         +'<p class="campaign-hint">'+icon('rotate')+' Départs et cartes sont lus à chaque envoi : dates, prix et places du moment. Un départ complet ou un code promo qui n’est plus actif met la campagne en pause.</p></fieldset>';
+    }
+
+    // The destination of the people who have none of their own on sale.
+    function destinationHtml(e, lock) {
+      return '<div class="campaign-fields"><label class="field">Destination par défaut<select name="destination_default"'+(catalogue ? lock : ' disabled')+'>'+onSaleOptions(e.destination_default || '')+'</select></label></div>'
+        +'<p class="campaign-hint">'+icon('location-dot')+' Chaque personne voit son favori du site, sinon sa dernière demande, jamais un voyage déjà réservé ou fait. Sans départ en vente : la destination par défaut.</p>';
     }
 
     // The A/B test of the subject: off, its fields stay hidden and nothing of it is saved.
@@ -285,7 +324,8 @@
         : block.type === 'text' ? (lock ? '' : '<div class="email-text-tools" role="group" aria-label="Mise en forme du bloc '+n+'">'
             +'<button type="button" class="button compact" data-text-tool="bold">'+icon('bold')+'<span>Gras</span></button>'
             +'<button type="button" class="button compact" data-text-tool="link">'+icon('link')+'<span>Lien</span></button>'
-            +'<button type="button" class="button compact" data-text-tool="name">'+icon('user')+'<span>Prénom</span></button></div>')
+            +'<button type="button" class="button compact" data-text-tool="name">'+icon('user')+'<span>Prénom</span></button>'
+            +'<button type="button" class="button compact" data-text-tool="destination">'+icon('location-dot')+'<span>Destination</span></button></div>')
           +'<label class="field" for="'+id+'-text"><span class="sr-only">Texte du bloc '+n+'</span><textarea id="'+id+'-text" data-block-field="text" rows="5" maxlength="5000"'+lock+'>'+esc(block.text)+'</textarea></label>'
         : block.type === 'image' ? '<div class="campaign-fields">'+field('url', 'Lien de l’image', ' type="url" inputmode="url" maxlength="1000" placeholder="https://…"')
             +(lock ? '' : '<button type="button" class="button compact email-block-pick" data-block-pick>'+icon('images')+'<span>Médiathèque</span></button>')
@@ -302,14 +342,18 @@
     const catalogueState = () => catalogue ? '' : catalogueLoading ? 'Chargement du catalogue…' : catalogueError ? 'Catalogue indisponible' : 'Chargement du catalogue…';
     const choice = (value, label, chosen) => '<option value="'+esc(value)+'"'+(value === chosen ? ' selected' : '')+'>'+esc(label)+'</option>';
 
-    // « Départs »: a destination with departures on sale and how many of them.
+    // The destinations with departures on sale ($first: a choice put before them); a saved one no longer on sale stays shown.
+    function onSaleOptions(chosen, first = null) {
+      const onSale = catalogue?.on_sale || [], known = first?.value === chosen || onSale.some(item => item.value === chosen);
+      return '<option value="">'+esc(catalogueState() || 'Choisir…')+'</option>'+(first ? choice(first.value, first.label, chosen) : '')
+        +(chosen && !known ? choice(chosen, catalogue ? 'Plus de départ en vente ('+chosen+')' : chosen, chosen) : '')
+        +onSale.map(item => choice(item.value, item.label, chosen)).join('');
+    }
+
+    // « Départs »: a destination with departures on sale, or each person's own, and how many of them.
     function departuresHtml(block, id, lock) {
-      const onSale = catalogue?.on_sale || [], known = onSale.some(item => item.value === block.destination);
-      const wait = catalogueState();
       return '<div class="campaign-fields email-block-departures"><label class="field" for="'+id+'-destination">Destination<select id="'+id+'-destination" data-block-field="destination"'+(catalogue ? lock : ' disabled')+'>'
-        +'<option value="">'+esc(wait || 'Choisir…')+'</option>'
-        +(block.destination && !known ? choice(block.destination, catalogue ? 'Plus de départ en vente ('+block.destination+')' : block.destination, block.destination) : '')
-        +onSale.map(item => choice(item.value, item.label, block.destination)).join('')+'</select></label>'
+        +onSaleOptions(block.destination, {value:PERSONAL, label:PERSONAL_LABEL})+'</select></label>'
         +'<label class="field" for="'+id+'-count">Départs affichés<select id="'+id+'-count" data-block-field="count"'+lock+'>'
         +Array.from({length:DEPARTURES}, (_, index) => choice(String(index + 1), String(index + 1), String(block.count || 3))).join('')+'</select></label></div>'
         +(catalogueError ? '<p class="campaign-hint is-error" role="alert">'+esc(catalogueError)+'</p>' : '');
@@ -353,6 +397,7 @@
       const full = draft.email.blocks.length >= 40;
       editor.querySelectorAll('[data-block-add]').forEach(button => { if (full) button.setAttribute('aria-disabled', 'true'); else button.removeAttribute('aria-disabled'); });
       focus?.();
+      syncDestination();
       renderActions(); lockSteps(); schedulePreview();
     }
 
@@ -364,9 +409,9 @@
         if (blocks.length >= 40) return;
         blocks.push(emptyBlock(control.dataset.blockAdd));
         const first = (index => () => editor.querySelector('[data-block="'+index+'"] [data-block-field]'))(blocks.length - 1);
-        redrawBlocks(() => first()?.focus());
+        redrawBlocks(() => shownField(first())?.focus());
         // A departures, cards or promo block's first select waits for its choices: the focus goes there once they are read.
-        if (document.activeElement !== first()) void Promise.all([loadCatalogue(), loadPromos()]).then(() => { if (document.activeElement === control || document.activeElement === document.body) first()?.focus(); });
+        if (!holdsFocus(first())) void Promise.all([loadCatalogue(), loadPromos()]).then(() => { if (document.activeElement === control || document.activeElement === document.body) shownField(first())?.focus(); });
         return;
       }
       const index = Number(row?.dataset.block);
@@ -410,13 +455,13 @@
       redrawBlocks(() => editor.querySelector('[data-block="'+index+'"] [data-block-pick]')?.focus());
     }
 
-    // Bold, a link or the first name at the caret of a text block.
+    // Bold, a link, the first name or the destination at the caret of a text block.
     function textTool(control) {
       const area = control.closest('[data-block]')?.querySelector('textarea');
       if (!area || area.disabled) return;
       const start = area.selectionStart, end = area.selectionEnd, chosen = area.value.slice(start, end);
       const tool = control.dataset.textTool;
-      const text = tool === 'bold' ? '**'+(chosen || 'texte')+'**' : tool === 'link' ? '['+(chosen || 'texte du lien')+'](https://)' : '{{prenom}}';
+      const text = tool === 'bold' ? '**'+(chosen || 'texte')+'**' : tool === 'link' ? '['+(chosen || 'texte du lien')+'](https://)' : tool === 'destination' ? '{{destination}}' : '{{prenom}}';
       area.focus();
       area.setRangeText(text, start, end, 'end');
       // A new link selects its address, to type it at once.
@@ -494,8 +539,10 @@
       body.classList.toggle('is-stale', previewing && !!preview && isDraft());
       if (!draft && !current) { body.innerHTML = '<p class="campaign-empty">Aucune campagne ouverte.</p>'; return; }
       if (!isDraft()) { body.innerHTML = timelineHtml(); return; }
+      const choosing = holdsFocus(body.querySelector('[data-shown-destination]'));
       body.innerHTML = preview ? (isEmail() ? emailSendHtml() : sendHtml()) : previewError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(previewError)+'</span></p><button type="button" class="button" data-campaign="preview">'+icon('rotate-right')+'<span>Réessayer</span></button>'
         : '<span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span>';
+      if (choosing) { window.PrototypeControls?.enhance?.(body); shownField(body.querySelector('[data-shown-destination]'))?.focus(); }
       // Screen readers hear the count once it is fresh.
       if (preview && !previewing) status.textContent = plural(preview.count, 'destinataire', 'destinataires')+(isEmail() ? ' par email.' : ' sur WhatsApp.');
     }
@@ -590,6 +637,7 @@
         +(sample.preheader ? '<p class="campaign-email-preheader">'+esc(sample.preheader)+'</p>' : '')
         +'<div class="campaign-email-frame">'+frame(sample.html, 'Aperçu de l’email')+'</div></div>' : '';
       const problems = p.problems?.length ? '<ul class="campaign-problems">'+p.problems.map(text => '<li>'+icon('triangle-exclamation')+'<span>'+esc(text)+'</span></li>').join('')+'</ul>' : '';
+      const places = destinationsHtml(p);
       const test = !rights.can_prepare ? '' : '<div class="campaign-step"><h4>'+icon(tested ? 'circle-check' : 'paper-plane')+'<span>Test</span></h4>'
         +(item?.tested?.at ? '<p class="campaign-meta">'+(tested ? 'Testé' : 'Email changé depuis le test')+' : le '+esc(when(item.tested.at))+(item.tested.to ? ' vers '+esc(item.tested.to) : '')
           +(item.tested.sent ? '' : ' · échec : '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">Obligatoire avant le lancement.</p>')
@@ -608,8 +656,19 @@
         +(p.contacts ? '<p class="campaign-meta">Sur '+plural(p.contacts, 'contact', 'contacts')+' de l’audience</p>' : '')+reasons
         +(simulated && p.count ? '<p class="campaign-note">'+icon('flask')+'<span>Hors production : '+plural(p.live, 'adresse @triplan.ma recevrait', 'adresses @triplan.ma recevraient')
           +' l’email ; '+plural(p.simulated, 'envoi simulé', 'envois simulés')+'.</span></p>' : '')
-        +capHtml(p.cap)+split+email+problems+(stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')
+        +capHtml(p.cap)+split+places+email+problems+(stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')
         +test+approvalHtml(approvalNeeded, approved, ready)+launch;
+    }
+
+    // Who sees their own destination, and the one the preview and the test show.
+    function destinationsHtml(p) {
+      const list = p.destinations?.list || [], own = p.destinations?.own || 0, others = Math.max(0, p.count - own);
+      // Without a default destination, the problem below asks for it.
+      if (!p.count || !list[0]?.name) return '';
+      return '<p class="campaign-meta">'+icon('location-dot')+' '+(own ? plural(own, 'personne voit sa', 'personnes voient leur')+' destination d’intérêt'+(others ? ', '+number(others)+' la destination par défaut' : '')
+          : 'Personne n’a de destination d’intérêt en vente : tous voient la destination par défaut')+'.</p>'
+        +(list.length > 1 ? '<label class="field">Destination dans l’aperçu et le test<select data-shown-destination>'
+          +list.map(item => choice(String(item.id), item.name+(item.default ? ' (par défaut)' : '')+' · '+plural(item.count, 'personne', 'personnes'), String(p.destinations.shown))).join('')+'</select></label>' : '');
     }
 
     // The email in a dialog, as wide as a computer's mail client or a phone (375 px).
@@ -686,6 +745,7 @@
             block.items[Number(input.dataset.item)] = input.value;
           });
         });
+        syncDestination();
         return '';
       }
       const chosen = form.elements.template.value;
@@ -726,7 +786,7 @@
       signal.addEventListener('abort', () => controller.abort(), {once:true});
       try {
         const data = await request('preview', controller.signal, isEmail()
-          ? {channel:'email', audience_id:String(draft.audience_id || ''), topic:draft.topic, email:JSON.stringify(draft.email), name:draft.name.trim()}
+          ? {channel:'email', audience_id:String(draft.audience_id || ''), topic:draft.topic, email:JSON.stringify(draft.email), name:draft.name.trim(), ...(shownDestination ? {destination:shownDestination} : {})}
           : {audience_id:String(draft.audience_id || ''), topic:draft.topic, template_id:draft.template_id, variables:JSON.stringify(variablesOf()), media:draft.media.trim(), name:draft.name.trim()});
         if (pending !== controller) return;
         preview = data; previewError = '';
@@ -746,7 +806,7 @@
           email:cloneEmail({layout:choices.default_layout, blocks:[emptyBlock('text')]}), when:'now', at:''} : null);
       // Completed with the template's defaults, as the server keeps them: an untouched draft is not « modified ».
       if (draft && template()) draft.variables = variablesOf();
-      saved = snapshot(); error = ''; stepError = ''; preview = null; previewError = '';
+      saved = snapshot(); error = ''; stepError = ''; preview = null; previewError = ''; shownDestination = '';
       const url = new URL(location.href);
       if (current) url.searchParams.set('campaign', String(current.id)); else url.searchParams.delete('campaign');
       history.replaceState(history.state, '', url);
@@ -814,6 +874,8 @@
           stepError = isEmail() ? 'Saisissez l’adresse qui reçoit le test.' : 'Saisissez le numéro qui reçoit le test.';
           renderPanel(); panel.querySelector('[data-test-number], [data-test-email]')?.focus(); return;
         }
+        // The test is the email the preview shows.
+        if (isEmail() && preview?.destinations) fields.destination = String(preview.destinations.shown || '');
       }
       if (name === 'launch') {
         const later = draft.when === 'later';
@@ -933,6 +995,7 @@
         if (button) button.textContent = draft.when === 'later' ? 'Programmer' : 'Lancer';
         return;
       }
+      if (event.target.matches('[data-shown-destination]')) { shownDestination = event.target.value; schedulePreview(true); return; }
       if (event.target.matches('input[name="channel"]') && draft && !current) {
         read();
         draft.channel = newChannel = event.target.value === 'email' ? 'email' : 'whatsapp';

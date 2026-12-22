@@ -195,6 +195,7 @@
   .campaign-buttons-end { flex:1 1 100%; }
   .campaign-when label { min-height:44px; }
   .email-add .button, .email-text-tools .button { flex:1 1 auto; justify-content:center; }
+  .email-text-tools { display:grid; grid-template-columns:1fr 1fr; }
 }
 @media (pointer:coarse) {
   .email-block-tools .icon-button, .email-add .button, .email-text-tools .button, .email-block-pick, .campaign-email-head .button, .campaign-frame-switch .button { min-width:44px; min-height:44px; }

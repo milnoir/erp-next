@@ -267,7 +267,8 @@ only Triplan code produces: a rule moved when one of its required selector token
 edition, payment, …) and appears in no core or module file. A rule stayed in core when a later core rule
 could tie with it (same property, same specificity, possibly the same element), so the cascade cannot
 change; the vocabulary ratchet records what is left. The brand mark and colours of `.brand-symbol` are in
-`triplan.css`.
+`triplan.css`. The sign-in card (`crm-next-auth.php`) loads that sheet too, named by `renderer.brand`'s
+`stylesheet` (#1565); without it the card shows the first letter of the brand name.
 
 Part 5 of #1187 (14 December 2026) moved 85 more selectors; the Triplan words in `styles.css` went from 325 to
 214 (ratchet `vocabulary.counts["styles.css"]`). They open `triplan.css`, in their original order and inside
@@ -624,7 +625,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `menus.migrations` | list of `version key => callable(&menu)` | `CrmMenus::data()`: read-through upgrades of saved menus, each once | none |
 | `menus.open_pages` | list of pages | `CrmMenus::current()` and `validate()`: pages shown without a module permission and accepted as menu targets, added to `home`, `profile`, `calendar` | none |
 | `menus.extend` | list of callable(surfaces, filter, user): surfaces | `CrmMenus::current()`: pages added to saved menus, before the administrator's recovery route | none |
-| `renderer.brand` | `{title, name, homeLabel, team, teamInitial, space, environment}` | `CrmNext::brand()`: shell texts, then the `triplan_crm_next_brand` filter; the sign-in card's title suffix (`team`) and wordmark (`name`) | « CRM Next », no subtitle or environment |
+| `renderer.brand` | `{title, name, homeLabel, team, teamInitial, space, environment, stylesheet}` | `CrmNext::brand()`: shell texts, then the `triplan_crm_next_brand` filter; the sign-in card's title suffix (`team`), wordmark (`name`) and mark: `stylesheet` is the bundle file that draws `.brand-symbol` | « CRM Next », no subtitle or environment; the sign-in card shows the name's first letter |
 | `renderer.navigation` | callable(): menu surfaces | `CrmNext::config()` `navigation`, allowed pages and titles (Triplan: `CrmMenus::current()`) | no menu |
 | `renderer.route_rule` | list of callable(page, query): ?bool | `CrmNext::config()`: the application decides first (true open, false denied) | open pages (`home`, `profile`, `access.open_pages`) or the page permission |
 | `renderer.pages` | list of callable(): pages | `CrmNext::config()` `allowedPages`: pages outside the menu | none |
