@@ -8,6 +8,7 @@
 .prp-table :is(th, td) { padding-inline:8px; }
 .psp-open small { display:block; margin-top:2px; color:var(--muted); font-size:var(--type-meta); font-weight:400; }
 .psp-open small.psp-gap-flag { color:var(--warning); font-weight:600; }
+.prp-reopen .field { flex:1 1 320px; max-width:560px; }
 .prp-table tfoot :is(th, td) { border-top:2px solid var(--border); border-bottom:0; font-weight:700; }
 
 .prp-steps { width:100%; max-width:720px; border-collapse:collapse; font-size:13px; }

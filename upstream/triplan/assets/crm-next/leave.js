@@ -42,7 +42,7 @@
     const allowance = balance.allowance, items = [['Solde', days(balance.balance), balance.balance === null ? 'à régler' : '']];
     if (balance.start) items.push(['Solde de départ', days(balance.start.days), 'au '+shortDay(balance.start.date)]);
     else {
-      items.push(['Droit de l’année', days(allowance.days), allowance.source === 'manual' ? 'fixé par un administrateur' : allowance.days !== null && allowance.months < 12 ? allowance.months+' mois sur 12' : '']);
+      items.push(['Droit de l’année', days(allowance.days), allowance.source === 'manual' ? 'fixé par un administrateur' : allowance.source === 'freelance' ? 'contrat Freelance' : allowance.days !== null && allowance.months < 12 ? allowance.months+' mois sur 12' : '']);
       if (balance.carry !== null) items.push(['Reportés de '+(balance.year - 1), days(balance.carry)]);
     }
     items.push(['Pris ou approuvés', days(balance.used)], ['En attente', days(balance.pending)]);

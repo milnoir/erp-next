@@ -13,7 +13,7 @@ The source of truth for the boundary is [`assets/crm-next/core-manifest.json`](.
 |---|---|---|
 | Core | The neutral shell (`shell.html`), the record workspace (`workspace-host.js`), layout, tabs, tables, record editor, presentation helpers, the three host files, shared styles, vendor libraries, fonts and icons | Reaches only core files |
 | Modules | `rich-editor`, `media`, `comments`, `tasks`, `users`, `menus`, `personal-pages`, `dashboards`, `calendar`, `contacts`; `legacy-names`, Triplan's compatibility module of the earlier global names, which no other module lists in its `uses` ([Neutral names](#neutral-names-1187)) | Reach the core, their own files and the modules listed in `uses` |
-| Triplan | Everything not listed: `app.js` (Triplan's kinds, pages and workspace part), its parts of `index.html` (in `scripts/build-crm-next.py`), lead list (`workspace.js`), lead/contact data (`live-data.js`), editions, destinations, activities, providers, evaluations, its contact kind and contacts page (`app.js`) and list columns (`contact-segments.js`), its record types (`record-types.js`), wishlists, booking forms, field app, payments, loyalty, `triplan.css`, `triplan-mark.svg` | May use anything |
+| Triplan | Everything not listed: `app.js` (Triplan's kinds, pages and workspace part), its parts of `index.html` (in `scripts/build-crm-next.py`), lead list (`workspace.js`), lead/contact data (`live-data.js`), editions, destinations, activities, providers, evaluations, its contact kind and contacts page (`app.js`) and list columns (`contact-segments.js`), its record types (`record-types.js`), wishlists, booking forms, field app, payments, loyalty, `triplan.css`, `triplan-mark.svg`, `triplan-icon.png` | May use anything |
 
 "Reach" means naming a global another file defines (`window.X =`, `globalThis.X ||=`, …) or loading
 another bundle file by name (`'vendor/x.js'`). The lead list stays Triplan in this phase: it is built on
@@ -269,6 +269,9 @@ could tie with it (same property, same specificity, possibly the same element), 
 change; the vocabulary ratchet records what is left. The brand mark and colours of `.brand-symbol` are in
 `triplan.css`. The sign-in card (`crm-next-auth.php`) loads that sheet too, named by `renderer.brand`'s
 `stylesheet` (#1565); without it the card shows the first letter of the brand name.
+The tab icon (`renderer.brand`'s `icon`, #1571) is `assets/triplan-icon.png`: the mark in white on a rounded tile of
+its gradient, because the mark alone is too thin at 16 px. `CrmNext::iconLink()` writes it in place of the empty icon
+of `shell.html`, and on the sign-in card.
 
 Part 5 of #1187 (14 December 2026) moved 85 more selectors; the Triplan words in `styles.css` went from 325 to
 214 (ratchet `vocabulary.counts["styles.css"]`). They open `triplan.css`, in their original order and inside
@@ -625,7 +628,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `menus.migrations` | list of `version key => callable(&menu)` | `CrmMenus::data()`: read-through upgrades of saved menus, each once | none |
 | `menus.open_pages` | list of pages | `CrmMenus::current()` and `validate()`: pages shown without a module permission and accepted as menu targets, added to `home`, `profile`, `calendar` | none |
 | `menus.extend` | list of callable(surfaces, filter, user): surfaces | `CrmMenus::current()`: pages added to saved menus, before the administrator's recovery route | none |
-| `renderer.brand` | `{title, name, homeLabel, team, teamInitial, space, environment, stylesheet}` | `CrmNext::brand()`: shell texts, then the `triplan_crm_next_brand` filter; the sign-in card's title suffix (`team`), wordmark (`name`) and mark: `stylesheet` is the bundle file that draws `.brand-symbol` | « CRM Next », no subtitle or environment; the sign-in card shows the name's first letter |
+| `renderer.brand` | `{title, name, homeLabel, team, teamInitial, space, environment, stylesheet, icon}` | `CrmNext::brand()`: shell texts, then the `triplan_crm_next_brand` filter; the sign-in card's title suffix (`team`), wordmark (`name`) and mark: `stylesheet` is the bundle file that draws `.brand-symbol`; the browser tab's icon: `icon` is its bundle file, a square PNG readable at 16 px on light and dark tabs | « CRM Next », no subtitle or environment; the sign-in card shows the name's first letter; an empty tab icon |
 | `renderer.navigation` | callable(): menu surfaces | `CrmNext::config()` `navigation`, allowed pages and titles (Triplan: `CrmMenus::current()`) | no menu |
 | `renderer.route_rule` | list of callable(page, query): ?bool | `CrmNext::config()`: the application decides first (true open, false denied) | open pages (`home`, `profile`, `access.open_pages`) or the page permission |
 | `renderer.pages` | list of callable(): pages | `CrmNext::config()` `allowedPages`: pages outside the menu | none |

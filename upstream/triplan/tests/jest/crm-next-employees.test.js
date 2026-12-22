@@ -9,7 +9,8 @@ function employee(extra={}){
   return {kind:'employee',id:44,name:'Salma <Test>',roles:['accompagnateur'],role_labels:['Accompagnateur'],status:'freelance',status_label:'Freelance',former:false,
     personal:{cin:'AB123456',birth_date:'1996-05-14',address:'12 rue Exemple\nVille',emergency_name:'Contact Test',emergency_phone:'+212 600 000 000'},
     contract:{type:'freelance',job_title:'Accompagnatrice',start_date:'2025-03-01',end_date:''},tax:{auto_entrepreneur:'',ice:'',tax_id:''},
-    pay:{rib:'011780000012345678901234',cnss:'123456789',salary:'',daily_rate:'450.00'},
+    pay:{rib:'011780000012345678901234',cnss:'123456789',daily_rate:'450.00'},
+    salaries:[{from:'2099-01-01',amount:'9000.00',state:'coming',added_label:'15/12/2026 · Admin <Test>'},{from:'',amount:'8000.00',state:'current',added_label:''}],
     documents:[{id:'a'.repeat(48),kind:'contract',kind_label:'Contrat signé',name:'contrat.pdf',size:245760,uploaded_label:'02/03/2025',uploaded_by:'Admin Test',url:'/wp-admin/admin-ajax.php?action=triplan_hr_document&user_id=44&document_id=aaa&nonce=n1'}],
     updated_label:'15/12/2026 10:30 · Admin Test',contracts:{cdi:'CDI',cdd:'CDD',freelance:'Freelance',stage:'Stage'},
     document_kinds:{contract:'Contrat signé',cin:'CIN',rib:'RIB',diploma:'Diplôme',certificate:'Attestation',other:'Autre'},version:'v1',canEdit:true,
@@ -28,18 +29,21 @@ describe('employee transport',()=>{
   test('each operation posts to triplan_next_employees with the version; the upload is multipart',async()=>{
     fetchMock.mockResolvedValue(answer(200,{success:true,data:employee({version:'v2'})}));
     await api.get(44);
-    await api.save(44,'pay',{rib:'1',cnss:'',salary:'',daily_rate:''},'v1');
+    await api.save(44,'pay',{rib:'1',cnss:'',daily_rate:''},'v1');
     await api.upload(44,'cin',fileOf('cin.png','image/png'),'v1');
     await api.remove(44,'b'.repeat(48),'v1');
     const bodies=fetchMock.mock.calls.map(call=>call[1].body);
     expect(Object.fromEntries(bodies[0])).toEqual({action:'triplan_next_employees',nonce:'page',operation:'read',user_id:'44'});
-    expect(Object.fromEntries(bodies[1])).toEqual({action:'triplan_next_employees',nonce:'page',operation:'save',user_id:'44',section:'pay',values:'{"rib":"1","cnss":"","salary":"","daily_rate":""}',version:'v1'});
+    expect(Object.fromEntries(bodies[1])).toEqual({action:'triplan_next_employees',nonce:'page',operation:'save',user_id:'44',section:'pay',values:'{"rib":"1","cnss":"","daily_rate":""}',version:'v1'});
     expect(bodies[2]).toBeInstanceOf(FormData);
     expect([bodies[2].get('action'),bodies[2].get('operation'),bodies[2].get('user_id'),bodies[2].get('document_kind'),bodies[2].get('version'),bodies[2].get('file').name]).toEqual(['triplan_next_employees','upload','44','cin','v1','cin.png']);
     expect(Object.fromEntries(bodies[3])).toEqual({action:'triplan_next_employees',nonce:'page',operation:'remove',user_id:'44',document_id:'b'.repeat(48),version:'v1'});
     await api.exit(44,'2026-12-31','demission','v1');await api.exit(44,'','','v2');
     expect(Object.fromEntries(fetchMock.mock.calls[4][1].body)).toEqual({action:'triplan_next_employees',nonce:'page',operation:'exit',user_id:'44',exit_date:'2026-12-31',exit_reason:'demission',version:'v1'});
     expect(Object.fromEntries(fetchMock.mock.calls[5][1].body)).toMatchObject({operation:'exit',exit_date:'',exit_reason:'',version:'v2'});
+    await api.salary(44,'2026-01-01','9 000','v1');await api.removeSalary(44,'','v2');
+    expect(Object.fromEntries(fetchMock.mock.calls[6][1].body)).toEqual({action:'triplan_next_employees',nonce:'page',operation:'salary',user_id:'44',from:'2026-01-01',amount:'9 000',version:'v1'});
+    expect(Object.fromEntries(fetchMock.mock.calls[7][1].body)).toEqual({action:'triplan_next_employees',nonce:'page',operation:'remove_salary',user_id:'44',from:'',version:'v2'});
   });
 
   test('refusals keep the server wording; an unreadable write is possibly saved; a bad id never leaves',async()=>{
@@ -118,6 +122,28 @@ describe('employee record',()=>{
     expect(q('[data-employee-block="tax"]')).toBeNull();expect(q('[data-employee-block="pay"]')).not.toBeNull();
   });
 
+  test('the salaries show newest first; one is added from its date, a same date is confirmed, and a removal too',async()=>{
+    const clean=node=>node.textContent.replace(/\s+/g,' ');
+    expect([...host.querySelectorAll('.employee-salaries li')].map(clean)).toEqual([expect.stringMatching(/^9.?000.*à partir du 01\/01\/2099Saisi le 15\/12\/2026 · Admin <Test>$/),expect.stringMatching(/^8.?000.*depuis le début du contrat · en vigueur$/)]);
+    data.salary=jest.fn(async()=>employee({version:'v2'}));data.removeSalary=jest.fn(async()=>employee({version:'v3',salaries:[]}));
+    const field=name=>q('[data-employee-form="salary"] [name="'+name+'"]');
+    edit('salary',{amount:'9 500'});
+    expect(field('from').value).toBe('');expect(q('[data-employee-salary-remove]')).toBeNull();
+    submit('[data-employee-form="salary"]');await settle();
+    expect(q('[data-employee-form="salary"] [role="alert"]').textContent).toBe('Indiquez la date de début.');expect(data.salary).not.toHaveBeenCalled();
+    field('from').value='2099-01-01';field('from').dispatchEvent(new Event('input',{bubbles:true}));
+    options.confirm.mockResolvedValueOnce(false);submit('[data-employee-form="salary"]');await settle();
+    expect(options.confirm.mock.calls[0][0].message).toContain('commence déjà le 01/01/2099');expect(data.salary).not.toHaveBeenCalled();expect(controller.hasDraft()).toBe(true);
+    submit('[data-employee-form="salary"]');await settle();
+    expect(data.salary).toHaveBeenCalledWith(44,'2099-01-01','9 500','v1');expect(controller.hasDraft()).toBe(false);
+    q('[data-employee-salary-remove=""]').click();await settle();
+    expect(options.confirm).toHaveBeenLastCalledWith(expect.objectContaining({title:'Supprimer ce salaire ?',danger:true}));
+    expect(data.removeSalary).toHaveBeenCalledWith(44,'','v2');expect(q('[data-employee-block="salary"]').textContent).toContain('Aucun salaire saisi.');
+    // The first salary is offered from the contract's start.
+    q('[data-employee-edit="salary"]').click();expect(field('from').value).toBe('2025-03-01');
+    mount(employee({canEdit:false}));expect(q('[data-employee-salary-remove]')).toBeNull();expect(q('[data-employee-edit="salary"]').hidden).toBe(true);
+  });
+
   test('an upload is checked here first, then sent with the version; a removal is confirmed',async()=>{
     choose(fileOf('notes.docx','application/msword'));submit('[data-employee-upload]');await settle();
     expect(q('[data-employee-upload] [role="alert"]').textContent).toBe('Formats acceptés : PDF, JPG et PNG.');
@@ -137,7 +163,7 @@ describe('employee record',()=>{
 
   test('nothing of the file goes to browser storage; inputs ask for no autocomplete',()=>{
     const set=jest.spyOn(Storage.prototype,'setItem');
-    edit('pay',{rib:'011780000012345678901234',salary:'8000'});edit('personal',{cin:'ZZ999999'});
+    edit('pay',{rib:'011780000012345678901234'});edit('salary',{amount:'8000'});edit('personal',{cin:'ZZ999999'});
     expect(set).not.toHaveBeenCalled();
     expect([...host.querySelectorAll('[data-employee-form] :is(input,select,textarea)')].every(input=>input.getAttribute('autocomplete')==='off')).toBe(true);
     set.mockRestore();

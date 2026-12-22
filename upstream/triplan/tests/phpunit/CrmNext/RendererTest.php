@@ -8,7 +8,7 @@ use CrmNext\Core\Renderer\CrmNext;
 /** The CRM Next page: shell brand and the generated document, with the core's neutral defaults. */
 final class RendererTest extends CrmNextTestCase
 {
-    private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => '', 'stylesheet' => ''];
+    private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => '', 'stylesheet' => '', 'icon' => ''];
 
     protected function setUp(): void
     {
@@ -62,6 +62,20 @@ final class RendererTest extends CrmNextTestCase
         self::assertStringNotContainsString('<span class="next-auth-letter"', $mark);
         self::assertMatchesRegularExpression('~styles\.css\?v=v-styles\.css">\s*<link rel="stylesheet" href="[^"]*assets/crm-next/app\.css\?v=v-app\.css">\s*<style>~', $mark);
         self::assertStringContainsString('name="pwd"', $mark);
+        self::assertStringContainsString('<link rel="icon" href="data:,">', $mark);
+        Hooks::provide('renderer.brand', ['name' => 'Acme', 'icon' => 'assets/acme.png']);
+        self::assertStringContainsString('<link rel="icon" href="' . TestRegistration::URL . 'assets/crm-next/assets/acme.png?v=v-acme.png">', $card());
+    }
+
+    public function testTheTabIconIsTheBrandFileOrElseEmpty(): void
+    {
+        // #1571: shell.html's own line is empty; the application's bundle file replaces it.
+        $html = '<html lang="fr"><head><!--TRIPLAN_NEXT_BOOTSTRAP--><link rel="icon" href="data:,"></head><body></body></html>';
+        self::assertStringContainsString('<link rel="icon" href="data:,">', CrmNext::document($html, $this->config('fr')));
+        Hooks::provide('renderer.brand', ['icon' => 'assets/acme.png']);
+        $document = CrmNext::document($html, $this->config('fr'));
+        self::assertStringContainsString('<link rel="icon" href="' . TestRegistration::URL . 'assets/crm-next/assets/acme.png?v=v-acme.png">', $document);
+        self::assertStringNotContainsString('data:,', $document);
     }
 
     public function testTheCoreHomeLabelFollowsTheUserLanguageUnlessTheApplicationNamedIt(): void

@@ -14,14 +14,14 @@
 
     function facts() {
       const rows = [['Jours décomptés', data.weekdays.length ? names(data.weekdays) : data.general_weekdays.length ? names(data.general_weekdays)+' (réglage général)' : 'À régler'],
-        ['Jours par an', data.allowance !== null ? days(data.allowance) : data.general_allowance !== null ? days(data.general_allowance)+' (réglage général)' : 'À régler'],
+        ['Jours par an', data.allowance !== null ? days(data.allowance) : data.freelance ? days(0)+' (contrat Freelance)' : data.general_allowance !== null ? days(data.general_allowance)+' (réglage général)' : 'À régler'],
         ['Solde de départ', data.start ? days(data.start.days)+' au '+shortDay(data.start.date) : 'Non saisi']];
       return '<dl class="identity-read workspace-facts">'+rows.map(([label, value]) => '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>';
     }
     function settingsForm() {
       const off = busy ? ' disabled' : '';
       return '<form class="employee-edit-form" data-leave-form="person" novalidate><fieldset class="lv-days employee-wide"><legend>Jours décomptés</legend><div>'+Object.entries(WEEKDAYS).map(([value, label]) => '<label class="al-check"><input type="checkbox" name="weekday" value="'+value+'"'+(draft.weekdays.includes(Number(value)) ? ' checked' : '')+off+'>'+label+'</label>').join('')+'</div><p class="employee-hint">Aucun jour coché : réglage général'+(data.general_weekdays.length ? ' ('+esc(names(data.general_weekdays))+')' : '')+'.</p></fieldset>'
-        +'<label class="employee-field"><span>Jours par an</span><input name="allowance" inputmode="decimal" autocomplete="off" maxlength="6" value="'+esc(draft.allowance)+'" placeholder="'+(data.general_allowance === null ? 'Réglage général' : esc(number(data.general_allowance)))+'"'+off+'></label>'
+        +'<label class="employee-field"><span>Jours par an</span><input name="allowance" inputmode="decimal" autocomplete="off" maxlength="6" value="'+esc(draft.allowance)+'" placeholder="'+(data.freelance ? '0' : data.general_allowance === null ? 'Réglage général' : esc(number(data.general_allowance)))+'"'+off+'></label>'
         +'<label class="employee-field"><span>Solde de départ (jours restants)</span><input name="start_days" inputmode="text" autocomplete="off" maxlength="7" value="'+esc(draft.start_days)+'"'+off+'></label>'
         +'<label class="employee-field"><span>Solde de départ : à la date du</span><input type="date" name="start_date" value="'+esc(draft.start_date)+'"'+off+'></label>'
         +'<p class="employee-hint employee-wide">Le solde de départ compte les congés à partir de cette date et remplace le droit de cette année-là.</p>'
@@ -32,7 +32,7 @@
     function years() {
       const change = (row, field, label) => editable() && !draft && !cell ? '<button type="button" class="icon-button" data-leave-cell="'+field+'" data-leave-year="'+row.year+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+icon('pen')+'</button>' : '';
       return '<ul class="lv-years">'+data.years.map(row => {
-        const a = row.allowance, right = row.start ? 'Solde de départ : '+days(row.start.days) : a.days === null ? 'Droit à régler' : 'Droit : '+days(a.days)+(a.source === 'manual' ? ' (fixé à la main)' : a.months < 12 ? ' ('+a.months+' mois sur 12)' : '');
+        const a = row.allowance, right = row.start ? 'Solde de départ : '+days(row.start.days) : a.days === null ? 'Droit à régler' : 'Droit : '+days(a.days)+(a.source === 'manual' ? ' (fixé à la main)' : a.source === 'freelance' ? ' (contrat Freelance)' : a.months < 12 ? ' ('+a.months+' mois sur 12)' : '');
         const carry = row.start ? '' : row.carry !== null ? 'Reportés de '+(row.year - 1)+' : '+days(row.carry)+(row.carry !== row.carry_chosen ? ' ('+number(row.carry_chosen)+' choisis, mais des congés les ont pris depuis)' : '') : row.carry_open && (row.carry_range[0] || row.carry_range[1]) ? 'Report de '+(row.year - 1)+' à choisir' : '';
         const editing = cell?.year === row.year;
         return '<li><div class="lv-line"><strong>'+row.year+'</strong><span class="lv-balance">'+(row.balance === null ? 'Solde à régler' : 'Solde : '+esc(days(row.balance)))+'</span></div>'

@@ -29,7 +29,7 @@
       return '<div class="tpp-table-wrap"><table class="tpp-table lv-people"><thead><tr><th scope="col">Personne</th><th scope="col" class="is-number">Droit</th><th scope="col" class="is-number">Reportés</th><th scope="col" class="is-number">Pris</th><th scope="col" class="is-number">En attente</th><th scope="col" class="is-number">Solde</th></tr></thead><tbody>'
         +data.people.map(row => { const b = row.balance, flags = [...(row.ready ? [] : ['Jours décomptés à régler']), ...(row.carry_due ? ['Report de '+(year - 1)+' à choisir'] : [])];
           return '<tr><th scope="row"><a href="'+esc(options.employeeUrl+encodeURIComponent(row.id))+'">'+esc(row.name)+'</a>'+flags.map(text => '<span class="tpp-flag">'+icon('triangle-exclamation')+esc(text)+'</span>').join('')+'</th>'
-            +cell(b.start ? 'Solde de départ' : 'Droit', b.start ? esc(number(b.start.days))+'<small>départ</small>' : b.allowance.days === null ? '—' : esc(number(b.allowance.days)))+cell('Reportés', b.carry === null ? '—' : esc(number(b.carry)))
+            +cell(b.start ? 'Solde de départ' : 'Droit', b.start ? esc(number(b.start.days))+'<small>départ</small>' : b.allowance.days === null ? '—' : esc(number(b.allowance.days))+(b.allowance.source === 'freelance' ? '<small>Freelance</small>' : ''))+cell('Reportés', b.carry === null ? '—' : esc(number(b.carry)))
             +cell('Pris', esc(number(b.used)))+cell('En attente', esc(number(b.pending)))+cell('Solde', b.balance === null ? 'À régler' : '<strong>'+esc(days(b.balance))+'</strong>', b.balance !== null && b.balance < 0 ? ' is-negative' : '')+'</tr>'; }).join('')+'</tbody></table></div>';
     }
 

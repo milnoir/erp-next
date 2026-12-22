@@ -13,7 +13,9 @@ from datetime import date, timedelta
 ME = 9105
 KINDS = {'paye': 'Congé payé', 'maladie': 'Congé maladie', 'special': 'Congé spécial', 'sans_solde': 'Congé sans solde'}
 STATUSES = {'en_attente': 'En attente', 'approuve': 'Approuvé', 'refuse': 'Refusé', 'retire': 'Retiré', 'annule': 'Annulé'}
-PEOPLE = {9102: 'Karim Test', 9103: 'Nadia Test', 9105: 'Admin Test'}
+PEOPLE = {9102: 'Karim Test', 9103: 'Nadia Test', 9105: 'Admin Test', 9107: 'Lina Test'}
+# A Freelance contract starts from 0 paid days (#1568).
+FREELANCE = (9107,)
 WEEKDAYS = {'1': 'Lundi', '2': 'Mardi', '3': 'Mercredi', '4': 'Jeudi', '5': 'Vendredi', '6': 'Samedi', '7': 'Dimanche'}
 
 
@@ -55,13 +57,13 @@ def counted(store, row):
 def balance(store, user, year):
     saved = own(store, user)
     paid = lambda status: sum(counted(store, row) for row in store['leaves'] if row['user'] == user and row['kind'] == 'paye' and row['status'] == status and row['from'].startswith(str(year)))
-    general = saved['allowance'] if saved['allowance'] is not None else store['settings']['allowance']
+    general = saved['allowance'] if saved['allowance'] is not None else 0.0 if user in FREELANCE else store['settings']['allowance']
     manual, carry = saved['years'].get(year, {}).get('allowance'), saved['years'].get(year, {}).get('carry')
     start = saved['start'] if saved['start'] and saved['start']['date'].startswith(str(year)) else None
     allowance = manual if manual is not None else general
     granted = start['days'] if start else (None if allowance is None else allowance + (carry or 0))
     used = paid('approuve')
-    return {'year': year, 'allowance': {'days': allowance, 'full': general, 'months': 12, 'source': 'manual' if manual is not None else 'general'}, 'carry': None if start else carry, 'carry_chosen': None if start else carry, 'start': start,
+    return {'year': year, 'allowance': {'days': allowance, 'full': general, 'months': 12, 'source': 'manual' if manual is not None else 'own' if saved['allowance'] is not None else 'freelance' if user in FREELANCE else 'general'}, 'carry': None if start else carry, 'carry_chosen': None if start else carry, 'start': start,
             'granted': granted, 'used': used, 'pending': paid('en_attente'), 'balance': None if granted is None else granted - used}
 
 
@@ -102,7 +104,7 @@ def person(store, user):
     for year in (now - 1, now, now + 1):
         left = balance(store, user, year - 1)['balance'] or 0
         years.append({**balance(store, user, year), 'carry_open': year == now + 1 and not saved['start'], 'carry_range': [min(0, left), max(0, left)]})
-    return {'user_id': user, 'office': user in PEOPLE, 'weekdays': saved['weekdays'], 'general_weekdays': store['settings']['weekdays'], 'allowance': saved['allowance'], 'general_allowance': store['settings']['allowance'],
+    return {'user_id': user, 'office': user in PEOPLE, 'weekdays': saved['weekdays'], 'general_weekdays': store['settings']['weekdays'], 'allowance': saved['allowance'], 'general_allowance': store['settings']['allowance'], 'freelance': user in FREELANCE,
             'start': saved['start'], 'years': years, 'updated_label': '', 'canEdit': user != 9106, 'version': digest([saved['weekdays'], saved['allowance'], saved['start'], sorted(saved['years'].items())])}
 
 

@@ -27,7 +27,7 @@ final class Shell
             if (function_exists('triplan_logger_write')) triplan_logger_write($channel, $data);
         });
         Hooks::provide('assets.version', static fn(string $file) => function_exists('triplan_asset_version') ? triplan_asset_version($file) : (is_file(TRIPLAN_CRM_PATH . $file) ? filemtime(TRIPLAN_CRM_PATH . $file) : 0));
-        Hooks::provide('renderer.brand', ['title' => 'Triplan CRM · Staging', 'name' => 'triplan.', 'homeLabel' => 'Triplan, accueil du CRM', 'team' => 'Triplan Team', 'teamInitial' => 'T', 'space' => 'Espace commercial', 'environment' => 'Staging · Reconstruction', 'stylesheet' => 'triplan.css']);
+        Hooks::provide('renderer.brand', ['title' => 'Triplan CRM · Staging', 'name' => 'triplan.', 'homeLabel' => 'Triplan, accueil du CRM', 'team' => 'Triplan Team', 'teamInitial' => 'T', 'space' => 'Espace commercial', 'environment' => 'Staging · Reconstruction', 'stylesheet' => 'triplan.css', 'icon' => 'assets/triplan-icon.png']);
         Hooks::provide('renderer.query_keys', self::QUERY_KEYS);
         Hooks::add('renderer.titles', self::TITLES);
         Hooks::add('renderer.route_rule', [self::class, 'personalEdition']);

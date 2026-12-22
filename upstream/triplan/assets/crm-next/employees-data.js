@@ -25,5 +25,8 @@
   const remove=async(id,documentId,version,options={})=>written(await request('remove',{user_id:userId(id),document_id:documentId,version},{...options,write:true}));
   // Records, changes or (both empty) cancels the exit (#1369); a date already reached closes the account at once.
   const leave=async(id,date,reason,version,options={})=>written(await request('exit',{user_id:userId(id),exit_date:date,exit_reason:reason,version},{...options,write:true}));
-  window.TriplanNextEmployees={list,get,save,upload,remove,exit:leave,model};
+  // The base salary from a day on (#1568): one already starting that day is replaced, the others stay as the history.
+  const salary=async(id,from,amount,version,options={})=>written(await request('salary',{user_id:userId(id),from,amount,version},{...options,write:true}));
+  const removeSalary=async(id,from,version,options={})=>written(await request('remove_salary',{user_id:userId(id),from,version},{...options,write:true}));
+  window.TriplanNextEmployees={list,get,save,upload,remove,salary,removeSalary,exit:leave,model};
 })();

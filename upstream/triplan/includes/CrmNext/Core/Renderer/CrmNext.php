@@ -15,10 +15,12 @@ use CrmNext\Core\Preferences\{CrmNextTablePreferences, CrmNextWorkspacePreferenc
 final class CrmNext
 {
     public const BOOTSTRAP = '<!--TRIPLAN_NEXT_BOOTSTRAP-->';
+    /** shell.html's tab icon: an empty one, so the browser asks for no /favicon.ico. */
+    private const NO_ICON = '<link rel="icon" href="data:,">';
     /** Route query values the page receives when the application lists none (hook renderer.query_keys). */
     private const QUERY_KEYS = ['tab', 'view', 'doc', 'id', 'user_id', 'role_id', 'task_id', 'type_id', 'comment_id', 'preview', 'access_denied'];
     /** Shell texts when the application gives none (hook renderer.brand). */
-    private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => '', 'stylesheet' => ''];
+    private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => '', 'stylesheet' => '', 'icon' => ''];
     /** Transient holding the last computed asset version and the file fingerprint it belongs to (#1271). */
     private const VERSION_CACHE = 'crm_next_asset_version';
     /** Bundle files hashed with LF line endings, so a Windows checkout gives the same version. */
@@ -208,8 +210,9 @@ final class CrmNext
      * Shell brand and environment label (#1017): the application's values (hook renderer.brand), each overridable
      * through the `triplan_crm_next_brand` filter. The generated shell carries one TRIPLAN_NEXT_BRAND_* token per text.
      * `stylesheet` is the bundle file that draws the mark (.brand-symbol): the sign-in card loads it (#1565).
+     * `icon` is the bundle file of the browser tab's icon (#1571).
      *
-     * @return array{title:string,name:string,homeLabel:string,team:string,teamInitial:string,space:string,environment:string,stylesheet:string}
+     * @return array{title:string,name:string,homeLabel:string,team:string,teamInitial:string,space:string,environment:string,stylesheet:string,icon:string}
      */
     public static function brand(): array
     {
@@ -220,6 +223,13 @@ final class CrmNext
         // The core's own home label follows the user's language; an application's label is its own (#1047).
         $brand['homeLabel'] = CrmNextLocale::shown($brand['homeLabel'], self::BRAND['homeLabel']);
         return $brand;
+    }
+
+    /** The tab icon's link (#1571): the brand's bundle file, or the empty icon. */
+    public static function iconLink(): string
+    {
+        $icon = self::brand()['icon'];
+        return $icon === '' ? self::NO_ICON : '<link rel="icon" href="' . esc_url(self::asset($icon)) . '">';
     }
 
     public static function document(string $html, array $config): string
@@ -233,6 +243,7 @@ final class CrmNext
         $html = str_replace([self::BOOTSTRAP, '<!--TRIPLAN_NEXT_USER_NAME-->', '<!--TRIPLAN_NEXT_USER_INITIALS-->', '<!--TRIPLAN_NEXT_ENVIRONMENT-->', '<!--TRIPLAN_NEXT_PAGE_TITLE-->'], [$bootstrap, esc_html($config['user']['name']), esc_html($config['user']['initials']), esc_html($config['environment']), esc_html($config['route']['title'])], $html);
         // The page language and, after i18n.js, the locale's dictionaries (none in French).
         $html = str_replace(['<html lang="fr">', CrmNextLocale::TOKEN], ['<html lang="' . esc_attr($locale) . '">', CrmNextLocale::scripts($locale)], $html);
+        $html = str_replace(self::NO_ICON, self::iconLink(), $html);
         $brand = self::brand();
         $html = str_replace(
             ['<!--TRIPLAN_NEXT_BRAND_TITLE-->', '<!--TRIPLAN_NEXT_BRAND_NAME-->', '<!--TRIPLAN_NEXT_BRAND_HOME_LABEL-->', '<!--TRIPLAN_NEXT_BRAND_TEAM-->', '<!--TRIPLAN_NEXT_BRAND_TEAM_INITIAL-->', '<!--TRIPLAN_NEXT_BRAND_SPACE-->'],

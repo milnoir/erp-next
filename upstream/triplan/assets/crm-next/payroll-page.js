@@ -1,11 +1,11 @@
 /* « RH › Paie des salariés » (#1375): the salaried staff's month as the server computes it (Payroll, triplan_next_payroll):
    base salary, bonuses finance enters with a reason, a Team accompagnateur's commission share, gross, contributions, income
    tax and net, from the payroll settings in force on the month's last day. An amount the server cannot compute yet is « — »,
-   never 0, and what is missing is named. Finance approves each person's month (it never changes afterwards), then records the
-   bank transfer. Every write names the version finance read (409 when it moved); the server checks the right (page
+   never 0, and what is missing is named. Finance approves each person's month, then records the bank transfer; until then an
+   administrator can reopen it with a reason (#1568). Every write names the version finance read (409 when it moved); the server checks the right (page
    rh.payroll and action hr.approve-pay) on every request and refuses a person's own payroll. Frame, states and forms are
    « Relevés de paie »'s (.psp-*, .tpp-*, .al-*); « Réglages » is payroll-settings.js. Until an administrator records the
-   accountant's sign-off on the month's settings (#1376), the month is marked as a test and gives no payslip. */
+   accountant's sign-off on the month's settings (#1376), the month is marked as a test and its payslip is a « spécimen ». */
 (() => {
   'use strict';
   const ACTION = 'triplan_next_payroll';
@@ -29,11 +29,13 @@
   const CONTRACTS = {freelance:'Freelance', cdi:'CDI', cdd:'CDD', stage:'Stage'};
   const COLUMNS = [['salaire', 'Salaire'], ['primes', 'Primes'], ['commission', 'Commission'], ['brut', 'Brut'], ['cnss', 'CNSS'], ['amo', 'AMO'], ['impot', 'Impôt'], ['net', 'Net']];
   const BLOCKERS = {contrat_manquant:'Type de contrat à renseigner dans la fiche employé.', contrat_non_salarie:'Le contrat de la fiche employé n’est plus un contrat salarié.',
-    salaire_manquant:'Salaire de base à renseigner dans la fiche employé.', debut_manquant:'Date de début du contrat à renseigner dans la fiche employé.',
+    salaire_manquant:'Aucun salaire de base en vigueur ce mois dans la fiche employé.',
+    salaire_en_cours_de_mois:'Le salaire change en cours de mois : la règle du comptable n’est pas encore connue.', debut_manquant:'Date de début du contrat à renseigner dans la fiche employé.',
     mois_partiel:'Mois travaillé en partie : la règle du comptable n’est pas encore connue.', mois_futur:'Le mois n’a pas commencé.', releve_valide:'Un relevé Freelance est déjà validé pour ce mois.',
     taux_manquant:'Pourcentage de commission non réglé (« Paie des voyages › Réglages »).', dates_manquantes:'Dates d’un voyage manquantes.', voyage_en_cours:'Un voyage n’est pas encore rentré : validez après son retour.',
     reglages_absents:'Aucun réglage de paie en vigueur à la fin du mois.', reglages_incomplets:'Réglages de paie incomplets.', net_negatif:'Le net est négatif.'};
-  const ASIDE = {contrat_manquant:'type de contrat à renseigner', freelance_bureau:'Freelance hors accompagnateurs : aucune paie prévue ici', contrat_termine:'contrat terminé, sans date de départ', compte_ferme:'compte fermé, sans date de départ'};
+  const ASIDE = {contrat_manquant:'type de contrat à renseigner', freelance_bureau:'Freelance hors accompagnateurs : aucune paie prévue ici', contrat_termine:'contrat terminé, sans date de départ', compte_ferme:'compte fermé, sans date de départ',
+    commission_hors_contrat:'commission d’un voyage rentré en dehors du contrat'};
   const messages = {session:'Session indisponible. Rechargez la page pour vous reconnecter.', offline:'Connexion impossible. Réessayez.',
     invalid:'Réponse invalide ou session expirée. Rechargez la page.', denied:'Accès à la paie des salariés refusé.', failed:'Paie indisponible. Réessayez.'};
   const writeMessages = {...messages, failed:'Enregistrement impossible.', uncertain:'Enregistrement non confirmé. Relisez la paie avant de réessayer.'};
@@ -54,8 +56,8 @@
     let month = /^\d{4}-(0[1-9]|1[0-2])$/.test(options.month || '') ? options.month : previousMonth();
     let data = null, failure = '', reading = null, dead = false, settings = null, settingsOpen = false;
     let open = Number(options.userId) || 0, detail = null, detailError = '', detailReading = null;
-    let busy = '', writeError = '', errorAt = '', payOpen = false;
-    const bonus = {amount:'', reason:''}, payment = {date:'', reference:''};
+    let busy = '', writeError = '', errorAt = '', payOpen = false, reopenOpen = false;
+    const bonus = {amount:'', reason:''}, payment = {date:'', reference:''}, reopening = {reason:''};
     host.innerHTML = '<div class="al-page tpp-page psp-page prp-page"><div data-prp-head></div><div data-prp-settings hidden></div><div class="prp-body" data-prp-body></div></div>';
 
     function url() {
@@ -66,7 +68,7 @@
 
     function header() {
       return '<header class="al-head tpp-head"><div><p class="al-eyebrow">'+icon('id-card')+'RH</p><h1>Paie des salariés</h1>'
-        +'<p>Équipe bureau et accompagnateurs Team. Une paie validée ne change plus.</p></div>'
+        +'<p>Équipe bureau et accompagnateurs Team. Une paie payée ne change plus.</p></div>'
         +'<div class="tpp-tools"><div class="tpp-month" role="group" aria-label="Mois de paie">'
         +'<button type="button" class="button icon-only" data-prp-month="-1" aria-label="Mois précédent">'+icon('chevron-left')+'</button>'
         +'<h2 aria-live="polite">'+esc(monthLabel(month))+'</h2>'
@@ -84,7 +86,7 @@
     function settingsNotice() {
       const used = data.reglages;
       // Complete but not approved by the accountant (RH-17): a test month, without payslips.
-      if (used && !used.manquants.length) return used.approuves ? '' : '<p class="al-notice prp-notice" role="status">'+icon('flask')+'<span><strong>Mois de test.</strong> Le comptable n’a pas encore approuvé ces réglages : aucun bulletin de paie n’est remis.</span></p>';
+      if (used && !used.manquants.length) return used.approuves ? '' : '<p class="al-notice prp-notice" role="status">'+icon('flask')+'<span><strong>Mois de test.</strong> Le comptable n’a pas encore approuvé ces réglages : les bulletins sont des spécimens, invisibles pour les employés.</span></p>';
       const text = used ? 'Réglages du '+fullDay(used.debut)+' : '+plural(used.manquants.length, 'valeur manquante', 'valeurs manquantes')+'. Aucune paie ne peut être validée.'
         : 'Aucun réglage de paie en vigueur à la fin '+ofMonth(month)+' : aucune paie ne peut être validée.';
       return '<p class="al-notice prp-notice" role="status">'+icon('triangle-exclamation')+'<span>'+esc(text)+'</span>'
@@ -105,7 +107,7 @@
       const expanded = open === row.user_id, about = [CONTRACTS[row.contrat] || row.contrat, row.poste].filter(Boolean).join(' · ');
       return '<tr class="'+(expanded ? 'is-open' : '')+'"><th scope="row"><button type="button" class="psp-open" data-prp-open="'+row.user_id+'" aria-expanded="'+expanded+'" aria-controls="prp-detail">'
         +icon(expanded ? 'chevron-down' : 'chevron-right')+'<span><strong>'+esc(row.nom)+'</strong>'+(about ? '<small>'+esc(about)+'</small>' : '')
-        +(row.ecart ? '<small class="psp-gap-flag">Commission changée depuis la validation</small>' : '')+(unpaid(row) ? '<small class="prp-leave">'+esc(unpaid(row))+'</small>' : '')+'</span></button></th>'
+        +(row.ecart ? '<small class="psp-gap-flag">Commission changée depuis la validation</small>' : '')+(row.ecart_salaire ? '<small class="psp-gap-flag">Salaire changé depuis la validation</small>' : '')+(unpaid(row) ? '<small class="prp-leave">'+esc(unpaid(row))+'</small>' : '')+'</span></button></th>'
         +COLUMNS.map(([key, label]) => '<td data-label="'+label+'" class="is-number'+(key === 'net' ? ' tpp-total' : '')+'">'+amount(row.montants[key])+'</td>').join('')
         +'<td data-label="État">'+badge(row)+'</td></tr>';
     }
@@ -119,11 +121,14 @@
     }
 
     function state(row) {
-      const lines = [];
-      if (row.validation) lines.push(icon('lock')+'<span>Validé le '+esc(fullDay(row.validation.le))+(row.validation.par ? ' par '+esc(row.validation.par) : '')+'. Les montants ne changent plus.</span>');
+      const lines = [], approved = row.statut === 'valide', gap = (label, value) => icon('triangle-exclamation')+'<span>'+label+' a changé de <strong>'+esc((Number(value) > 0 ? '+' : '')+money(value))+'</strong> depuis la validation.'+(approved ? '' : ' Cette paie reste telle quelle : la correction se fait sur le mois suivant.')+'</span>';
+      lines.push(...(row.reouvertures || []).map(item => icon('lock-open')+'<span>Rouverte le '+esc(fullDay(item.le))+(item.par ? ' par '+esc(item.par) : '')+' : « '+esc(item.motif)+' ». Net validé avant : '+esc(money(item.net))+'.</span>'));
+      if (row.validation) lines.push(icon('lock')+'<span>Validé le '+esc(fullDay(row.validation.le))+(row.validation.par ? ' par '+esc(row.validation.par) : '')+'. '+(approved ? 'Un administrateur peut rouvrir cette paie jusqu’au virement.' : 'Les montants ne changent plus.')+'</span>');
       if (row.paiement) lines.push(icon('money-bill-transfer')+'<span>Virement du '+esc(fullDay(row.paiement.date))+' · réf. '+esc(row.paiement.reference)+(row.paiement.par ? ' · noté par '+esc(row.paiement.par) : '')+'</span>');
-      if (row.ecart) lines.push(icon('triangle-exclamation')+'<span>La commission a changé de <strong>'+esc((Number(row.ecart) > 0 ? '+' : '')+money(row.ecart))+'</strong> depuis la validation. Cette paie reste telle quelle.</span>');
-      if (row.statut !== 'brouillon' && !row.reglages.approuves) lines.push(icon('flask')+'<span>Mois de test : pas de bulletin avant l’accord du comptable.</span>');
+      if (row.ecart) lines.push(gap('La commission', row.ecart));
+      if (row.ecart_salaire) lines.push(gap('Le salaire de base', row.ecart_salaire));
+      if (row.statut !== 'brouillon' && !row.reglages.approuves) lines.push(icon('flask')+'<span>Mois de test : l’employé ne voit aucun bulletin avant l’accord du comptable.</span>');
+      else if (approved) lines.push(icon('file-pdf')+'<span>L’employé verra son bulletin une fois le virement noté.</span>');
       if (unpaid(row)) lines.push(icon('umbrella-beach')+'<span>'+esc(unpaid(row))+' en '+esc(lower(row.mois))+'. Rien n’est déduit : à vous de décider.</span>');
       if (row.soi) lines.push(icon('user-lock')+'<span>Votre propre paie : un autre membre de la finance la traite.</span>');
       const blockers = row.blocages.map(code => '<li>'+icon('triangle-exclamation')+'<span>'+esc(BLOCKERS[code] || code)
@@ -143,7 +148,7 @@
           +(trip.sans_prix_achat ? '<span class="tpp-flag">'+icon('triangle-exclamation')+esc(plural(trip.sans_prix_achat, 'extra sans prix d’achat', 'extras sans prix d’achat'))+'</span>' : '')+'</th>'
           +'<td data-label="Commission" class="is-number">'+money(trip.commission)+(share ? '<small>'+esc(share)+'</small>' : '')+'</td><td data-label="État">'+status+'</td></tr>';
       };
-      return '<section class="psp-block" aria-labelledby="prp-trips-title"><h3 id="prp-trips-title">Commission des voyages du mois</h3><div class="tpp-table-wrap"><table class="tpp-table"><thead><tr><th scope="col">Voyage</th>'
+      return '<section class="psp-block" aria-labelledby="prp-trips-title"><h3 id="prp-trips-title">Commission des voyages rentrés ce mois</h3><div class="tpp-table-wrap"><table class="tpp-table"><thead><tr><th scope="col">Voyage</th>'
         +'<th scope="col" class="is-number">Commission</th><th scope="col">État</th></tr></thead><tbody>'+row.voyages.map(tr).join('')+'</tbody></table></div></section>';
     }
 
@@ -187,19 +192,24 @@
         : '<p class="psp-rib is-missing">'+icon('triangle-exclamation')+'<span>RIB manquant dans la fiche employé.</span></p>';
       const cnss = row.cnss_manquant ? '<p class="psp-rib is-missing">'+icon('triangle-exclamation')+'<span>N° CNSS manquant dans la fiche employé.</span></p>' : '';
       const disabled = busy ? ' disabled' : '';
-      let controls = '';
+      let controls = '', form = '';
       if (row.statut === 'brouillon' && !row.soi) {
         controls = '<button type="button" class="button primary" data-prp-approve'+(row.actions.valider ? disabled : ' disabled')+'>'+icon('lock')+'<span>'+(busy === 'approve' ? 'Validation…' : 'Valider la paie')+'</span></button>';
+      } else if (row.actions.rouvrir && reopenOpen) {
+        form = '<form class="psp-pay prp-reopen" data-prp-reopen novalidate><label class="field">Motif de la réouverture<input name="reason" maxlength="200" autocomplete="off" value="'+esc(reopening.reason)+'"'+disabled+'></label>'
+          +'<div class="al-actions"><button type="submit" class="button primary"'+disabled+'>'+icon('lock-open')+'<span>'+(busy === 'reopen' ? 'Réouverture…' : 'Rouvrir la paie')+'</span></button>'
+          +'<button type="button" class="button" data-prp-reopen-cancel'+disabled+'>Annuler</button></div></form>';
       } else if (row.actions.payer && !payOpen) {
-        controls = '<button type="button" class="button primary" data-prp-pay-open'+disabled+'>'+icon('money-bill-transfer')+'<span>Marquer payé</span></button>';
+        controls = '<button type="button" class="button primary" data-prp-pay-open'+disabled+'>'+icon('money-bill-transfer')+'<span>Marquer payé</span></button>'
+          +(row.actions.rouvrir ? '<button type="button" class="button" data-prp-reopen-open'+disabled+'>'+icon('lock-open')+'<span>Rouvrir</span></button>' : '');
       } else if (row.actions.payer) {
-        controls = '<form class="psp-pay" data-prp-pay novalidate><label class="field">Date du virement<input type="date" name="date" value="'+esc(payment.date)+'" max="'+localDay(new Date())+'" min="'+esc(row.mois)+'-01"'+disabled+'></label>'
+        form = '<form class="psp-pay" data-prp-pay novalidate><label class="field">Date du virement<input type="date" name="date" value="'+esc(payment.date)+'" max="'+localDay(new Date())+'" min="'+esc(row.mois)+'-01"'+disabled+'></label>'
           +'<label class="field">Référence du virement<input name="reference" maxlength="64" autocomplete="off" value="'+esc(payment.reference)+'"'+disabled+'></label>'
           +'<div class="al-actions"><button type="submit" class="button primary"'+disabled+'>'+icon('check')+'<span>'+(busy === 'pay' ? 'Enregistrement…' : 'Enregistrer le virement')+'</span></button>'
-          +'<button type="button" class="button" data-prp-pay-cancel'+disabled+'>Annuler</button></div></form>';
+          +'<button type="button" class="button" data-prp-pay-cancel'+disabled+'>Annuler</button></div></form><p class="tpp-muted">Une fois payée, cette paie ne change plus.</p>';
       }
-      const payslip = row.bulletin ? '<a class="button" href="'+esc(row.bulletin)+'" download>'+icon('file-pdf')+'<span>Bulletin de paie</span></a>' : '';
-      return '<div class="psp-actions">'+rib+cnss+(errorAt === 'state' ? failed() : '')+(payslip || controls ? '<div class="al-actions">'+controls+payslip+'</div>' : '')+'</div>';
+      const payslip = row.bulletin ? '<a class="button" href="'+esc(row.bulletin)+'" download>'+icon('file-pdf')+'<span>'+(row.bulletin_specimen ? 'Spécimen du bulletin' : 'Bulletin de paie')+'</span></a>' : '';
+      return '<div class="psp-actions">'+rib+cnss+(errorAt === 'state' ? failed() : '')+form+(payslip || controls ? '<div class="al-actions">'+controls+payslip+'</div>' : '')+'</div>';
     }
 
     function detailCard() {
@@ -273,8 +283,8 @@
     }
 
     function toggle(userId) {
-      payOpen = false; writeError = '';
-      Object.assign(bonus, {amount:'', reason:''}); Object.assign(payment, {date:'', reference:''});
+      payOpen = reopenOpen = false; writeError = '';
+      Object.assign(bonus, {amount:'', reason:''}); Object.assign(payment, {date:'', reference:''}); reopening.reason = '';
       open = open === userId ? 0 : userId;
       detail = null; url();
       if (open) { void read(open).then(() => q('#prp-detail')?.focus({preventScroll:false})); } else { detailReading?.abort(); paint(); }
@@ -300,12 +310,12 @@
       const row = detail;
       if (!row || !row.actions.valider) return;
       const details = [{label:'Employé', value:row.nom}, {label:'Mois', value:monthLabel(row.mois)}, {label:'Brut', value:money(row.montants.brut)}, {label:'Net à payer', value:money(row.montants.net)}];
-      const accepted = await confirm({title:'Valider la paie', message:'Les montants et les réglages utilisés seront figés : aucun changement ne modifiera plus cette paie.'
-        +(row.reglages.approuves ? '' : ' Le comptable n’a pas encore approuvé ces réglages : s’il les corrige, ce mois gardera ces montants.'), confirmLabel:'Valider la paie', details});
+      const accepted = await confirm({title:'Valider la paie', message:'Les montants et les réglages utilisés sont figés. Un administrateur peut rouvrir la paie jusqu’au virement.'
+        +(row.reglages.approuves ? '' : ' Le comptable n’a pas encore approuvé ces réglages : s’il les corrige, il faudra rouvrir ce mois.'), confirmLabel:'Valider la paie', details});
       if (accepted) await write('approve', {}, 'Paie validée.');
     }
 
-    function go(step) { month = shift(month, step); open = 0; detail = null; payOpen = false; url(); void load(); }
+    function go(step) { month = shift(month, step); open = 0; detail = null; payOpen = reopenOpen = false; url(); void load(); }
 
     function toggleSettings() {
       settingsOpen = !settingsOpen;
@@ -329,11 +339,14 @@
       else if (control.matches('[data-prp-approve]')) void approve();
       else if (control.matches('[data-prp-pay-open]')) { payOpen = true; payment.date ||= localDay(new Date()); paint(); q('[data-prp-pay] [name="reference"]')?.focus(); }
       else if (control.matches('[data-prp-pay-cancel]')) { payOpen = false; writeError = ''; paint(); q('[data-prp-pay-open]')?.focus(); }
+      else if (control.matches('[data-prp-reopen-open]')) { reopenOpen = true; paint(); q('[data-prp-reopen] [name="reason"]')?.focus(); }
+      else if (control.matches('[data-prp-reopen-cancel]')) { reopenOpen = false; writeError = ''; paint(); q('[data-prp-reopen-open]')?.focus(); }
     });
     on('input', event => {
       const input = event.target, form = input.closest('form');
       if (form?.matches('[data-prp-bonus]') && input.name in bonus) bonus[input.name] = input.value;
       else if (form?.matches('[data-prp-pay]') && input.name in payment) payment[input.name] = input.value;
+      else if (form?.matches('[data-prp-reopen]')) reopening.reason = input.value;
     });
     on('submit', event => {
       const form = event.target;
@@ -344,6 +357,9 @@
       } else if (form.matches('[data-prp-pay]')) {
         event.preventDefault();
         void write('pay', {date:payment.date, reference:payment.reference}, 'Virement enregistré.').then(ok => { if (ok) { payOpen = false; payment.reference = ''; paint(); } });
+      } else if (form.matches('[data-prp-reopen]')) {
+        event.preventDefault();
+        void write('reopen', {reason:reopening.reason}, 'Paie rouverte.').then(ok => { if (ok) { reopenOpen = false; reopening.reason = ''; paint(); q('#prp-detail')?.focus(); } });
       }
     });
 

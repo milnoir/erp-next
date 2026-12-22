@@ -1,7 +1,7 @@
 // « RH › Paie des salariés » (#1375): the page shows the server's amounts (« — », never 0, when they are not known), names
 // what blocks a month, adds a bonus against its version, approves after a confirmation and records the transfer; the settings
 // ship empty, suggest nothing, and are saved whole against their version. Until the accountant's sign-off is recorded (#1376) the
-// month is a test and offers no payslip. Synthetic people and invented round numbers only.
+// month is a test and its payslip a « spécimen »; an administrator reopens an approved month with a reason (#1568). Synthetic people and invented round numbers only.
 const fs=require('fs'),path=require('path');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',name),'utf8');
 const flush=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
@@ -40,6 +40,7 @@ describe('Payroll page',()=>{
       if(values.version!==current.version)throw Error('La paie a changé. Relisez-la avant de continuer.');
       if(values.operation==='bonus'){current={...current,version:'v2',primes:[{id:'b1',montant:'500.00',motif:values.reason,par:'Fatima Finance'}]};return current;}
       if(values.operation==='approve'){current={...current,statut:'valide',version:'v3',validation:{le:'2026-04-02T09:00:00+00:00',par:'Fatima Finance'},actions:{modifier:false,valider:false,payer:true}};return current;}
+      if(values.operation==='reopen'){current={...current,statut:'brouillon',version:'v5',validation:null,reouvertures:[{motif:values.reason,le:'2026-04-03T09:00:00+00:00',par:'Nadia Admin',net:'8760.00'}],actions:{modifier:true,valider:true,payer:false,rouvrir:false}};return current;}
       if(values.operation==='pay'){current={...current,statut:'paye',version:'v4',paiement:{date:values.date,reference:values.reference,par:'Fatima Finance'},actions:{modifier:false,valider:false,payer:false}};return current;}
       throw Error('unexpected '+values.operation);
     })};
@@ -149,19 +150,40 @@ describe('Payroll page',()=>{
     expect(text()).toContain('janvier 2026');
   });
 
-  test('a month the accountant has not approved is marked as a test and offers no payslip',async()=>{
+  test('an administrator reopens an approved month with a reason; finance has no such button; a changed salary is named',async()=>{
+    const approved=over=>payroll({statut:'valide',version:'v3',validation:{le:'2026-04-02T09:00:00+00:00',par:'Fatima Finance'},ecart_salaire:'500.00',actions:{modifier:false,valider:false,payer:true,rouvrir:false},...over});
+    current=approved();list=month({salaries:[current]});await controller.reload();await flush();
+    expect(q('.prp-table .psp-gap-flag').textContent).toBe('Salaire changé depuis la validation');
+    await click('[data-prp-open="3"]');
+    expect(q('[data-prp-reopen-open]')).toBeNull();
+    expect(q('.psp-state').textContent.replace(/\s+/g,' ')).toContain('Le salaire de base a changé de +500,00 MAD depuis la validation.');
+    current=approved({actions:{modifier:false,valider:false,payer:true,rouvrir:true}});await click('[data-prp-close]');await click('[data-prp-open="3"]');
+    await click('[data-prp-reopen-open]');
+    expect(q('[data-prp-pay-open]')).toBeNull();
+    await click('[data-prp-reopen-cancel]');expect(document.activeElement).toBe(q('[data-prp-reopen-open]'));
+    await click('[data-prp-reopen-open]');await type('[data-prp-reopen] [name="reason"]','Salaire <faux>');await submit('[data-prp-reopen]');
+    expect(calls('reopen')).toEqual([{operation:'reopen',month:'2026-03',user_id:'3',version:'v3',reason:'Salaire <faux>'}]);
+    expect(notice).toHaveBeenLastCalledWith('Paie rouverte.');
+    expect(q('.psp-state').textContent.replace(/\s+/g,' ')).toContain('Rouverte le 3 avril 2026 par Nadia Admin : « Salaire <faux> ». Net validé avant : 8 760,00 MAD.');
+    expect(q('[data-prp-approve]').disabled).toBe(false);
+  });
+
+  test('a month the accountant has not approved is marked as a test and gives a specimen',async()=>{
     const test={id:'s1',debut:'2026-01-01',manquants:[],approuves:false};
     current=payroll({reglages:test});list=month({reglages:test});
     await controller.reload();await flush();
     expect(q('.prp-notice').textContent).toContain('Mois de test.');
     await click('[data-prp-open="3"]');await click('[data-prp-approve]');
     expect(confirm.mock.calls[0][0].message).toContain('Le comptable n’a pas encore approuvé ces réglages');
-    expect(text()).toContain('Mois de test : pas de bulletin avant l’accord du comptable.');
-    expect(q('.psp-actions a')).toBeNull();
-    current={...current,reglages:{...test,approuves:true},bulletin:'https://exemple.test/wp-admin/admin-ajax.php?action=triplan_hr_payslip&month=2026-03&user_id=3&nonce=n'};
+    expect(text()).toContain('Mois de test : l’employé ne voit aucun bulletin avant l’accord du comptable.');
+    const bulletin='https://exemple.test/wp-admin/admin-ajax.php?action=triplan_hr_payslip&month=2026-03&user_id=3&nonce=n';
+    current={...current,bulletin,bulletin_specimen:true};await click('[data-prp-open="3"]');await click('[data-prp-open="3"]');
+    expect([q('.psp-actions a[download]').textContent,q('.psp-actions a[download]').getAttribute('href')]).toEqual(['Spécimen du bulletin',bulletin]);
+    current={...current,reglages:{...test,approuves:true},bulletin_specimen:false};
     list=month();await controller.reload();await flush();await click('[data-prp-open="3"]');await click('[data-prp-open="3"]');
     expect(q('.prp-notice')).toBeNull();
-    expect(q('.psp-actions a[download]').getAttribute('href')).toBe(current.bulletin);
+    expect([q('.psp-actions a[download]').textContent,q('.psp-actions a[download]').getAttribute('href')]).toEqual(['Bulletin de paie',bulletin]);
+    expect(text()).toContain('L’employé verra son bulletin une fois le virement noté.');
   });
 
   test('an administrator records and withdraws the sign-off; finance only reads it',async()=>{

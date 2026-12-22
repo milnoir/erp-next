@@ -225,6 +225,13 @@ describe('Leave',()=>{
       expect(calls('save_carry')[0][1]).toEqual({operation:'save_carry',user_id:'21',version:'p2',year:2027,days:'4'});expect(notice).toHaveBeenLastCalledWith('Report enregistré.');
     });
 
+    test('a Freelance contract shows 0 paid days, not the general number',async()=>{
+      const data=person({freelance:true});data.years=data.years.map(row=>({...row,allowance:{days:0,full:0,months:12,source:'freelance'}}));await open(data);
+      const text=clean(q('[data-leave-body]'));
+      expect(text).toContain('Jours par an0 jour (contrat Freelance)');expect(text).toContain('Droit : 0 jour (contrat Freelance)');expect(text).not.toContain('77');
+      await press('[data-leave-edit]');expect(q('[name="allowance"]').placeholder).toBe('0');
+    });
+
     test('says when leaves took the carried days after the choice, and edits the days chosen',async()=>{
       const data=person();data.years[2]={...data.years[2],carry:3,carry_chosen:6,carry_range:[0,3]};await open(data);
       expect(clean(q('[data-leave-body]'))).toContain('Reportés de 2026 : 3 jours (6 choisis, mais des congés les ont pris depuis)');

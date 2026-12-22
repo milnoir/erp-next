@@ -4,7 +4,8 @@ real values come from the accountant.
 
 Shapes follow Payroll and PayrollSettings through triplan_next_payroll. The gross-to-net here is a small copy for the
 interface only (rates on the full gross); the PHPUnit tests check the calculation. February 2027 is before the first settings;
-March 2027 has incomplete settings; April 2027 has complete ones, dated 1 April.
+March 2027 has incomplete settings; April 2027 has complete ones, dated 1 April. Once Karim's April is approved his salary
+reads as changed (#1568), so the gap and the reopening show.
 """
 import copy
 import hashlib
@@ -74,7 +75,7 @@ def mine(store, user_id=9103):
     """« Ma paie » (#1376): Karim's months with a payslip."""
     rows = []
     for (month, person), saved in sorted(store['people'].items(), reverse=True):
-        if person != user_id or saved.get('statut', 'brouillon') == 'brouillon' or not signed(store, saved['copie']['reglages']['id']):
+        if person != user_id or saved.get('statut') != 'paye' or not signed(store, saved['copie']['reglages']['id']):
             continue
         amounts, payment = saved['copie']['montants'], saved.get('paiement')
         rows.append({'mois': month, 'statut': saved['statut'], 'brut': amounts['brut'], 'cotisations': saved['copie']['calcul']['total_cotisations'], 'impot': amounts['impot'], 'net': amounts['net'],
@@ -119,14 +120,15 @@ def build(store, month, user_id):
                'reglages': {'id': settings['id'], 'debut': settings['debut'], 'manquants': gaps} if settings else None, 'blocages': blockers}
     if row['reglages']:
         row['reglages'] = dict(row['reglages'], approuves=signed(store, row['reglages']['id']))
-    row.update({'statut': status, 'primes': saved.get('primes', []), 'ecart': None, 'validation': saved.get('validation'), 'paiement': saved.get('paiement'), 'soi': False,
-                'actions': {'modifier': status == 'brouillon', 'valider': status == 'brouillon' and not row['blocages'], 'payer': status == 'valide'}})
-    payslip = status != 'brouillon' and row['reglages']['approuves']
-    return dict(row, rib=rib, cnss_manquant=user_id != 9103, conges_sans_solde=2.5 if user_id == 9103 else 0, bulletin='#bulletin-%s-%s' % (month, user_id) if payslip else None, version=digest([saved, row['montants'], row['reglages']]))
+    row.update({'statut': status, 'primes': saved.get('primes', []), 'ecart': None, 'ecart_salaire': '500.00' if status == 'valide' and user_id == 9103 else None, 'reouvertures': saved.get('reouvertures', []), 'validation': saved.get('validation'), 'paiement': saved.get('paiement'), 'soi': False,
+                'actions': {'modifier': status == 'brouillon', 'valider': status == 'brouillon' and not row['blocages'], 'payer': status == 'valide', 'rouvrir': status == 'valide'}})
+    specimen = not (row['reglages'] or {}).get('approuves')
+    payslip = status != 'brouillon' or (specimen and not row['blocages'])
+    return dict(row, rib=rib, cnss_manquant=user_id != 9103, conges_sans_solde=2.5 if user_id == 9103 else 0, bulletin='#bulletin-%s-%s' % (month, user_id) if payslip else None, bulletin_specimen=specimen, version=digest([saved, row['montants'], row['reglages']]))
 
 
 def month_view(store, month):
-    rows = [{key: value for key, value in build(store, month, user_id).items() if key not in ('rib', 'cnss_manquant', 'bulletin')} for user_id in sorted(PEOPLE, key=lambda user_id: PEOPLE[user_id][0])]
+    rows = [{key: value for key, value in build(store, month, user_id).items() if key not in ('rib', 'cnss_manquant', 'bulletin', 'bulletin_specimen')} for user_id in sorted(PEOPLE, key=lambda user_id: PEOPLE[user_id][0])]
     count = lambda status: sum(1 for row in rows if row['statut'] == status)
     net = lambda status: amount(sum(float(row['montants']['net']) for row in rows if row['statut'] == status))
     totals = {key: None if any(row['montants'][key] is None for row in rows) else amount(sum(float(row['montants'][key]) for row in rows)) for key in rows[0]['montants']}
@@ -192,7 +194,7 @@ def handle(handler, params, state):
     if operation == 'read':
         handler.send_json(current)
         return True
-    if operation not in ('bonus', 'remove_bonus', 'approve', 'pay'):
+    if operation not in ('bonus', 'remove_bonus', 'approve', 'reopen', 'pay'):
         raise error('Opération inconnue.', 422)
     if params.get('version') != current['version']:
         raise error('La paie a changé. Relisez-la avant de continuer.', 409)
@@ -213,6 +215,11 @@ def handle(handler, params, state):
         keep = {key: current[key] for key in ('user_id', 'nom', 'mois', 'contrat', 'poste', 'voyages', 'montants', 'calcul', 'reglages', 'blocages')}
         keep['voyages'] = [dict(trip, statut='definitif', en_attente_a_la_validation=trip['statut'] == 'en_attente') for trip in keep['voyages']]
         saved.update({'statut': 'valide', 'copie': keep, 'validation': {'le': '2027-05-02T09:00:00+00:00', 'par': 'Admin Test'}})
+    elif operation == 'reopen':
+        if not (params.get('reason') or '').strip():
+            raise error('Motif : indiquez pourquoi rouvrir cette paie.', 422)
+        saved.update({'statut': 'brouillon', 'reouvertures': saved.get('reouvertures', []) + [{'motif': params['reason'].strip(), 'le': '2027-05-03T09:00:00+00:00', 'par': 'Admin Test', 'net': current['montants']['net']}]})
+        saved.pop('validation')
     else:
         if not (params.get('reference') or '').strip() or not params.get('date'):
             raise error('Référence du virement : obligatoire.', 422)

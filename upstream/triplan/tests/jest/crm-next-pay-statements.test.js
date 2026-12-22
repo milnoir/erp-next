@@ -47,7 +47,7 @@ describe('Pay statements page',()=>{
     const rows=[...host.querySelectorAll('.psp-table tbody tr')].map(row=>[...row.children].map(cell=>cell.textContent.replace(/\s+/g,' ').trim()).join(' | '));
     expect(rows[0]).toBe('Ali Test | 11 en attente | 800,00 MAD | 100,00 MAD | — | 900,00 MAD | À valider');
     expect(rows[1]).toContain('Incomplet');
-    expect(text()).toContain('1 accompagnateur salarié a une commission ce mois : elle est versée avec le salaire.');
+    expect(text()).toContain('1 accompagnateur salarié a une commission sur ces voyages : elle est versée avec le salaire du mois de retour.');
     expect(q('[data-psp-other] option[value="25"]').textContent).toBe('Rania Test');
   });
 
@@ -161,7 +161,7 @@ describe('Ma paie page',()=>{
   test('lists the payslips with their amounts and PDF, in month order with the statements',async()=>{
     const slip=(mois,over={})=>({mois,statut:'paye',brut:'10000.00',cotisations:'300.00',impot:'940.00',net:'8760.00',valide_le:'2026-04-02',paiement:{date:'2026-04-05',reference:'VIR-<9>'},url:'https://exemple.test/?month='+mois+'&nonce=n',...over});
     await mount([{mois:'2026-03',statut:'valide',voyages:[],ajustements:[],totaux:{voyages:0,paie_voyage:'0.00',commission:'0.00',primes:'120.00',retenues:'0.00',total:'120.00'},valide_le:'2026-04-02',paiement:null}],
-      [slip('2026-04'),slip('2026-02',{statut:'valide',paiement:null})]);
+      [slip('2026-04'),slip('2026-02')]);
     const months=[...host.querySelectorAll('.mpp-month')];
     expect(months.map(month=>month.querySelector('summary strong').textContent.toLowerCase())).toEqual(['avril 2026','mars 2026','février 2026']);
     expect(months.map(month=>month.open)).toEqual([true,false,false]);
@@ -170,6 +170,6 @@ describe('Ma paie page',()=>{
     expect(clean(months[0])).toContain('réf. VIR-<9>');
     expect(months[0].querySelector('a[download]').getAttribute('href')).toBe('https://exemple.test/?month=2026-04&nonce=n');
     expect(months[1].querySelector('a')).toBeNull();
-    expect(clean(months[2])).toContain('Le virement n’est pas encore noté.');
+    expect(clean(months[2])).toContain('Virement du 5 avril 2026');
   });
 });

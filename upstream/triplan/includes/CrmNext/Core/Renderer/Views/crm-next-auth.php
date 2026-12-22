@@ -15,6 +15,7 @@ $brand = CrmNext::brand();
 <html lang="fr" class="next-auth-page"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <title><?php echo esc_html($title); ?> — <?php echo esc_html($brand['team']); ?></title>
+<?php echo CrmNext::iconLink(), "\n"; ?>
 <link rel="stylesheet" href="<?php echo esc_url(CrmNext::asset('assets/fonts.css')); ?>">
 <link rel="stylesheet" href="<?php echo esc_url(CrmNext::asset('assets/fontawesome.min.css')); ?>">
 <link rel="stylesheet" href="<?php echo esc_url(CrmNext::asset('assets/solid.min.css')); ?>">

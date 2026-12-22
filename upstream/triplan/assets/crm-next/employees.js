@@ -1,5 +1,5 @@
 /* « RH › Employés » (#1368): one staff member's private file. Sections edited one at a time (personal details,
-   contract, an accompagnateur's tax status (#1528), pay), the exit (#1369: date and reason; on that date the account closes and the file turns read only) and the
+   contract, an accompagnateur's tax status (#1528), pay), the base salaries by start date (#1568), the exit (#1369: date and reason; on that date the account closes and the file turns read only) and the
    scanned documents. Every save, upload and removal names the file's version; another draft
    opened on the same version moves to the new one. Values stay in memory only (no browser storage, autocomplete off);
    documents download through the access-checked endpoint, never a public address. */
@@ -29,7 +29,6 @@
     pay:{label:'Paie',hint:'Montants en dirhams (MAD).',fields:[
       {name:'rib',label:'RIB',attrs:'inputmode="numeric" maxlength="40"'},
       {name:'cnss',label:'Numéro CNSS',attrs:'inputmode="numeric" maxlength="20"'},
-      {name:'salary',label:'Salaire mensuel brut',money:true,attrs:'inputmode="decimal" maxlength="20"'},
       {name:'daily_rate',label:'Tarif journalier',money:true,attrs:'inputmode="decimal" maxlength="20"'}]},
   };
   const applies=(field,values)=>Object.entries(field.when||{}).every(([name,value])=>values?.[name]===value);
@@ -42,6 +41,7 @@
     return '<div class="employee-workspace"><section class="card employee-identity"><div class="identity-top"><div><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2><p data-employee-updated></p></div><span class="record-id"><span>#'+esc(record.id)+'</span>'+button('data-employee-copy','Copier l’identifiant','copy')+'</span></div>'
       +'<div class="contact-actions" data-employee-badges></div><p class="employee-hint">'+icon('lock')+' Confidentiel : visible avec le droit RH uniquement.</p><p class="employee-hint employee-readonly" data-employee-readonly hidden></p></section><div class="employee-details">'
       +Object.entries(SECTIONS).filter(([,section])=>!section.role||(record.roles||[]).includes(section.role)).map(([key,section])=>'<section class="card" data-employee-block="'+key+'"><div class="card-heading"><h3>'+esc(section.label)+'</h3>'+button('data-employee-edit="'+key+'"','Modifier '+section.label.toLocaleLowerCase('fr'),'pen')+'</div><div data-employee-body></div></section>').join('')
+      +'<section class="card" data-employee-block="salary"><div class="card-heading"><h3>Salaire mensuel brut</h3>'+button('data-employee-edit="salary"','Ajouter un salaire','plus')+'</div><div data-employee-body></div></section>'
       +'<section class="card" data-employee-block="exit"><div class="card-heading"><h3>Départ</h3>'+button('data-employee-edit="exit"','Enregistrer un départ','pen')+'</div><div data-employee-body></div></section>'
       +'<section class="card" data-employee-block="documents"><div class="card-heading"><h3>Documents</h3><span class="employee-count" data-employee-count></span></div><ul class="employee-documents" data-employee-documents></ul>'
       +'<form class="employee-upload" data-employee-upload><label class="employee-field"><span>Type de document</span><select name="document_kind" aria-label="Type de document" required>'+Object.entries(record.document_kinds||{}).map(([value,label])=>'<option value="'+esc(value)+'">'+esc(label)+'</option>').join('')+'</select></label>'
@@ -74,11 +74,25 @@
     }
     function draw(key){
       if(key==='exit')return drawExit();
+      if(key==='salary')return drawSalary();
       const surface=block(key),state=drafts.get(key),body=surface.querySelector('[data-employee-body]'),section=SECTIONS[key];
       window.PrototypeControls?.release(body);surface.querySelector('[data-section-save]')?.remove();surface.querySelector('[data-employee-edit]').hidden=!!state||record.canEdit!==true;
       if(state){const actions=document.createElement('div');actions.className='section-save-actions';actions.dataset.sectionSave='';actions.innerHTML='<button type="submit" form="employee-'+esc(record.id)+'-'+key+'" class="icon-button" aria-label="Enregistrer '+esc(section.label.toLocaleLowerCase('fr'))+'" title="Enregistrer">'+icon('check')+'</button>'+button('data-employee-cancel="'+key+'"','Annuler les modifications','xmark');surface.querySelector('.card-heading').append(actions);}
       const hint=section.hint?'<p class="employee-hint">'+esc(section.hint)+'</p>':'';
       body.innerHTML=state?'<form id="employee-'+esc(record.id)+'-'+key+'" class="employee-edit-form" data-employee-form="'+key+'">'+section.fields.map(field=>input(field,state.values)).join('')+hint+'<p class="employee-error" role="alert" hidden></p></form>':facts(section.fields.filter(field=>applies(field,record[key])).map(field=>[field.label,shown(key,field)]))+hint;
+      window.PrototypeControls?.enhance(body);
+    }
+    // The base salaries, newest first: each runs until the next one starts, and payroll takes the one in force that month.
+    const since=row=>row.from?'depuis le '+date(row.from):'depuis le début du contrat',coming=row=>'à partir du '+date(row.from);
+    function drawSalary(){
+      const surface=block('salary'),state=drafts.get('salary'),body=surface.querySelector('[data-employee-body]'),rows=record.salaries||[];
+      window.PrototypeControls?.release(body);surface.querySelector('[data-section-save]')?.remove();surface.querySelector('[data-employee-edit]').hidden=!!state||record.canEdit!==true;
+      if(state){const actions=document.createElement('div');actions.className='section-save-actions';actions.dataset.sectionSave='';actions.innerHTML='<button type="submit" form="employee-'+esc(record.id)+'-salary" class="icon-button" aria-label="Enregistrer le salaire" title="Enregistrer">'+icon('check')+'</button>'+button('data-employee-cancel="salary"','Annuler les modifications','xmark');surface.querySelector('.card-heading').append(actions);}
+      body.innerHTML=(state?'<form id="employee-'+esc(record.id)+'-salary" class="employee-edit-form" data-employee-form="salary"><label class="employee-field"><span>Montant (MAD)</span><input name="amount" value="'+esc(state.values.amount)+'" inputmode="decimal" maxlength="20" autocomplete="off" required></label>'
+        +'<label class="employee-field"><span>À partir du</span><input type="date" name="from" value="'+esc(state.values.from)+'" min="2000-01-01" autocomplete="off" required></label><p class="employee-error" role="alert" hidden></p></form>':'')
+        +(rows.length?'<ul class="employee-salaries">'+rows.map(row=>'<li class="is-'+esc(row.state)+'"><div><strong>'+esc(money(row.amount))+'</strong><span>'+esc(row.state==='coming'?coming(row):since(row))+(row.state==='current'?' · en vigueur':'')+'</span>'+(row.added_label?'<span>Saisi le '+esc(row.added_label)+'</span>':'')+'</div>'
+          +(record.canEdit===true&&!state?button('data-employee-salary-remove="'+esc(row.from)+'"','Supprimer le salaire de '+money(row.amount),'trash-can'):'')+'</li>').join('')+'</ul>':state?'':'<p class="employee-hint">Aucun salaire saisi.</p>')
+        +(rows.length||state?'<p class="employee-hint">Chaque paie prend le salaire en vigueur ce mois-là.</p>':'');
       window.PrototypeControls?.enhance(body);
     }
     // The exit: none, pending (the account closes on its date), due (date reached, account still open) or effective.
@@ -106,23 +120,44 @@
       const readOnly=q('[data-employee-readonly]');readOnly.hidden=record.canEdit===true;readOnly.innerHTML=icon('box-archive')+' Lecture seule : départ effectif le '+esc(date(record.exit?.date||''))+'.';
     }
     function lock(){
-      host.querySelectorAll('[data-employee-edit],[data-employee-remove],[data-employee-form] :is(input,select,textarea),[data-section-save] button[type=submit],[data-employee-upload] :is(input,select,button)').forEach(control=>{control.disabled=!canEdit();});
+      host.querySelectorAll('[data-employee-edit],[data-employee-remove],[data-employee-salary-remove],[data-employee-form] :is(input,select,textarea),[data-section-save] button[type=submit],[data-employee-upload] :is(input,select,button)').forEach(control=>{control.disabled=!canEdit();});
       host.querySelectorAll('[data-employee-edit="exit"],[data-employee-exit-clear]').forEach(control=>{control.disabled=!canExit();});
       host.querySelectorAll('[data-employee-cancel]').forEach(control=>{control.disabled=busy;});
       const send=q('[data-employee-send]');send.setAttribute('aria-busy',String(uploading));send.querySelector('span').textContent=uploading?'Envoi…':'Ajouter';
       q('[data-employee-upload]').hidden=record.canEdit!==true;
       window.PrototypeControls?.enhance(host);
     }
-    function sync(next){record=next;header();[...Object.keys(SECTIONS),'exit'].forEach(key=>{if(block(key)&&!drafts.has(key))draw(key);});documents();lock();}
+    function sync(next){record=next;header();[...Object.keys(SECTIONS),'salary','exit'].forEach(key=>{if(block(key)&&!drafts.has(key))draw(key);});documents();lock();}
     // A write moves the open drafts started on the same version to the new one; an older draft stays refused.
     function moved(previous,next){for(const draft of drafts.values())if(draft.version===previous)draft.version=next.version;record=next;sync(next);}
     async function written(next,previous,message){if(disposed)return;moved(previous,next);await options.onSaved?.(next);notify(message);}
-    function edit(key){const exit=key==='exit';if(!(exit?canExit():canEdit()&&SECTIONS[key])||drafts.has(key))return;drafts.set(key,{version:record.version,values:exit?{date:record.exit?.date||'',reason:record.exit?.reason||''}:values(key)});draw(key);lock();block(key).querySelector('input:not(:disabled),select:not(:disabled):not(.choice-native-hidden),.choice-control button:not(:disabled),textarea:not(:disabled)')?.focus({preventScroll:true});emit();}
+    // The first salary usually starts with the contract; a raise gets its own date.
+    const started=key=>key==='exit'?{date:record.exit?.date||'',reason:record.exit?.reason||''}:key==='salary'?{amount:'',from:record.salaries?.length?'':record.contract?.start_date||''}:values(key);
+    function edit(key){const exit=key==='exit';if(!(exit?canExit():canEdit()&&(key==='salary'||SECTIONS[key]))||drafts.has(key))return;drafts.set(key,{version:record.version,values:started(key)});draw(key);lock();block(key).querySelector('input:not(:disabled),select:not(:disabled):not(.choice-native-hidden),.choice-control button:not(:disabled),textarea:not(:disabled)')?.focus({preventScroll:true});emit();}
     async function persist(key){
       const state=drafts.get(key),form=block(key).querySelector('form');if(!canEdit()||!state||!form)return;
       const alert=form.querySelector('[role="alert"]');alert.hidden=true;busy=true;lock();emit();
       try{const next=await data.save(record.id,key,state.values,state.version);if(disposed)return;drafts.delete(key);await written(next,state.version,'Modifications enregistrées');}
       catch(error){if(disposed)return;if(error.saved)uncertain=true;alert.hidden=false;alert.textContent=error.message||'Enregistrement impossible.';alert.scrollIntoView?.({block:'nearest'});}
+      finally{busy=false;if(!disposed){lock();emit();}}
+    }
+    async function addSalary(){
+      const state=drafts.get('salary'),form=block('salary').querySelector('form');if(!canEdit()||!state||!form)return;
+      const alert=form.querySelector('[role="alert"]'),{amount,from}=state.values,same=(record.salaries||[]).find(row=>row.from===from);alert.hidden=true;
+      if(!amount.trim()||!from){alert.hidden=false;alert.textContent=!amount.trim()?'Indiquez le montant.':'Indiquez la date de début.';return;}
+      if(same&&!await options.confirm?.({title:'Remplacer ce salaire ?',message:'Un salaire de '+money(same.amount)+' commence déjà le '+date(from)+'. Le nouveau montant le remplace.',confirmLabel:'Remplacer'}))return;
+      if(!canEdit()||drafts.get('salary')!==state)return;
+      busy=true;lock();emit();
+      try{const next=await data.salary(record.id,from,amount,state.version);if(disposed)return;drafts.delete('salary');await written(next,state.version,'Salaire enregistré');}
+      catch(error){if(disposed)return;if(error.saved)uncertain=true;alert.hidden=false;alert.textContent=error.message||'Enregistrement impossible.';}
+      finally{busy=false;if(!disposed){lock();emit();}}
+    }
+    async function removeSalary(from){
+      const row=(record.salaries||[]).find(item=>item.from===from);if(!canEdit()||!row)return;
+      if(!await options.confirm?.({title:'Supprimer ce salaire ?',message:money(row.amount)+', '+(row.state==='coming'?coming(row):since(row))+', sera retiré de l’historique. Les paies déjà validées gardent leur montant.',confirmLabel:'Supprimer',danger:true})||!canEdit())return;
+      const previous=record.version;busy=true;lock();emit();
+      try{const next=await data.removeSalary(record.id,from,previous);await written(next,previous,'Salaire supprimé');}
+      catch(error){if(disposed)return;if(error.saved)uncertain=true;notify(error.message||'Suppression impossible.');}
       finally{busy=false;if(!disposed){lock();emit();}}
     }
     // An exit is confirmed first: it closes the account on its date, at once when that date is reached.
@@ -167,10 +202,11 @@
       if(target.hasAttribute('data-employee-edit'))edit(target.dataset.employeeEdit);
       if(target.hasAttribute('data-employee-cancel')){drafts.delete(target.dataset.employeeCancel);draw(target.dataset.employeeCancel);lock();emit();void heartbeat().catch(error=>notify(error.message));}
       if(target.hasAttribute('data-employee-remove'))void remove(target.dataset.employeeRemove);
+      if(target.hasAttribute('data-employee-salary-remove'))void removeSalary(target.dataset.employeeSalaryRemove);
       if(target.hasAttribute('data-employee-exit-clear'))void leave(true);
       if(target.hasAttribute('data-employee-copy'))window.PrototypeCopy?.write(target,String(record.id)).catch(()=>notify('Copie impossible.'));
     },signal);
-    host.addEventListener('submit',event=>{const form=event.target;event.preventDefault();if(form.matches('[data-employee-form="exit"]'))void leave(false);else if(form.matches('[data-employee-form]'))void persist(form.dataset.employeeForm);else if(form.matches('[data-employee-upload]'))void upload(form);},signal);
+    host.addEventListener('submit',event=>{const form=event.target;event.preventDefault();if(form.matches('[data-employee-form="exit"]'))void leave(false);else if(form.matches('[data-employee-form="salary"]'))void addSalary();else if(form.matches('[data-employee-form]'))void persist(form.dataset.employeeForm);else if(form.matches('[data-employee-upload]'))void upload(form);},signal);
     sync(record);
     return {sync,edit,heartbeat,refresh:heartbeat,hasDraft:()=>drafts.size>0||!!q('[data-employee-upload] input[type=file]')?.files?.length,busy:()=>busy,resume:lock,
       destroy(){if(busy)return false;disposed=true;events.abort();window.PrototypeControls?.release(host);return true;}};

@@ -77,7 +77,7 @@
       const rows = data.salaries || [];
       if (!rows.length) return '';
       return '<details class="card al-card psp-salaried"><summary>'+icon('circle-info')
-        +esc(plural(rows.length, 'accompagnateur salarié a', 'accompagnateurs salariés ont'))+' une commission ce mois : elle est versée avec le salaire.</summary><ul>'
+        +esc(plural(rows.length, 'accompagnateur salarié a', 'accompagnateurs salariés ont'))+' une commission sur ces voyages : elle est versée avec le salaire du mois de retour.</summary><ul>'
         +rows.map(row => '<li>'+esc(row.nom)+' · '+esc(CONTRACTS[row.contrat] || row.contrat || '')+' · '+esc(money(row.commission))+'</li>').join('')+'</ul></details>';
     }
 

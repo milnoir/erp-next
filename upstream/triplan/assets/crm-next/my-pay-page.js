@@ -58,14 +58,12 @@
         +'<div class="mpp-body">'+state+trips+adjustments+totals+'</div></details>';
     }
 
-    // A salaried month: its main amounts, then the payslip PDF, served to this person only (Payslip::download()).
+    // A paid salaried month (#1568): its main amounts, then the payslip PDF, served to this person only (Payslip::download()).
     function payslip(row, index) {
-      const paid = row.statut === 'paye' && row.paiement;
-      const badge = paid ? '<span class="badge psp-badge is-paid">'+icon('circle-check')+'Payé</span>' : '<span class="badge psp-badge is-approved">'+icon('lock')+'Validé, virement à venir</span>';
+      const badge = '<span class="badge psp-badge is-paid">'+icon('circle-check')+'Payé</span>';
       const totals = '<dl class="psp-totals">'+[['Salaire brut', money(row.brut)], ['Cotisations', '−'+money(row.cotisations)], ['Impôt sur le revenu', '−'+money(row.impot)]]
         .map(([label, value]) => '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'<div class="is-total"><dt>Net à payer</dt><dd>'+esc(money(row.net))+'</dd></div></dl>';
-      const state = paid ? '<p class="psp-paid-line">'+icon('money-bill-transfer')+'<span>Virement du '+esc(fullDay(row.paiement.date))+' · réf. '+esc(row.paiement.reference)+'</span></p>'
-        : '<p class="psp-paid-line">'+icon('lock')+'<span>Validé par la finance'+(row.valide_le ? ' le '+esc(fullDay(row.valide_le)) : '')+'. Le virement n’est pas encore noté.</span></p>';
+      const state = '<p class="psp-paid-line">'+icon('money-bill-transfer')+'<span>Virement du '+esc(fullDay(row.paiement.date))+' · réf. '+esc(row.paiement.reference)+'</span></p>';
       return '<details class="card al-card mpp-month"'+(index === 0 ? ' open' : '')+'><summary><span class="mpp-title"><strong>'+esc(monthLabel(row.mois))+'</strong><small>Bulletin de paie</small></span>'+badge+'<strong class="mpp-total">'+esc(money(row.net))+'</strong></summary>'
         +'<div class="mpp-body">'+state+totals+'<div class="al-actions"><a class="button primary" href="'+esc(row.url)+'" download>'+icon('file-pdf')+'<span>Télécharger le bulletin</span></a></div></div></details>';
     }
