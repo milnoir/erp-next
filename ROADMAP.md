@@ -199,6 +199,18 @@ change.
   - **Kit:** no change. Its application module sets neither `taskItems` nor `WORKFLOWS`.
   - **Existing projects:** the shared table saves a column order by position, so a user's
     own order of the tasks list can move once the column is gone (`docs/ACTIVE_SESSION.md`).
+- « Réessayer » is a registered action (#1625): Triplan PR #1627, synced at `92a180d`. The
+  workspace handles every `[data-action]` click and says « Action en cours de raccordement »
+  for a name nobody registered. The modules' « Réessayer » buttons now register with
+  `CrmNextWorkspace.extend({actions})` when their page mounts, so a retry no longer shows that
+  message, and « Effacer la recherche » stops its click. The portable suite
+  `crm-next-action-wiring.test.js` reads every script of a project's `assets/crm-next/`,
+  the project's own included (« Workspace part » in `crm-next-core.md`).
+  - **Kit:** a comment in `app.js`, under the page example, says how a page registers its own
+    buttons. No other change: no ERP Next file listens for a retry by hand.
+  - **Existing projects:** the new suite reads their own scripts too. It fails a listener that
+    reads an action by hand on `document`, or elsewhere without stopping the click, and a
+    « Réessayer » with no handler. Such a page registers the action instead.
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git

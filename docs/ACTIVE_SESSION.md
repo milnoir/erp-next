@@ -1,3 +1,51 @@
+# 2026-12-23 — Sync from Triplan 92a180d: « Réessayer » is a registered action (#1625)
+
+- Moved the pin from `baa1eb1` to `92a180d` (the merge of PR #1627), on top of `d253310`.
+- Generic change, PR #1627 (#1625):
+  - the « Réessayer » buttons of the calendar, contact, dashboard, menu, personal, task and
+    user hosts register with `CrmNextWorkspace.extend({actions: {'retry-…': handler}})` when
+    their page mounts, no longer with a click listener on `document`. The workspace used to
+    handle the same click too and say « Action en cours de raccordement »;
+  - `shell.js`: « Effacer la recherche » stops its click;
+  - new portable suite `crm-next-action-wiring.test.js`, listed in `crm-next-portable.json`.
+    It reads every script of the project's `assets/crm-next/`, its own `app.js` included.
+    `crm-next-generic-app.test.js` has 8 more cases; `crm-next-core.md` gives the contract
+    (« Workspace part »).
+- Also in the range, Triplan-only: campaign results and comparison (PR #1620, #1623, for
+  #964), campaign actions (PR #1621, #1602), docs (PR #1622, #1624, #1626). PR #1621 changes
+  one copied core file, `scripts/build-crm-next.py`: its new lines name only Triplan's
+  `ad-costs-campaign-actions.js`, which no assembled shell links.
+- All 902 mirror files match `92a180dd` byte for byte. No kit copy changed.
+  `kit/docs/TECHNICAL.md` and `kit/docs/ACTIVE_SESSION.md` were reconciled with no edit: their
+  Triplan changes are Triplan's campaign controls and its own log.
+- ERP Next's own files (kit, demo, scripts, `ADOPTING.md`): none listens for a retry by hand.
+  The one change outside the mirror is a comment in the kit's `app.js`, under the page
+  example, on how a page registers its buttons. It matches none of the new suite's patterns.
+- Projects already in use: the new suite reads their own scripts too. It fails a listener that
+  reads an action by hand on `document`, or elsewhere without stopping the click, and a
+  « Réessayer » with no handler. Such a page registers the action instead.
+- Checks at `92a180d`, `test:starter` with `test:demo` and then `check` with
+  `sync:check --ref 92a180dd` run in parallel:
+  - `check` (32 tests, 188 links) and `sync:check` offline pass; `test:demo` passes;
+  - `test:starter` passes. Every module: 60 suites (630 tests, 2 skipped; 11 more, the new
+    suite's 3 and the generic app's 8), 9 Python files, 87 PHPUnit tests. Core only: 25 suites
+    (290 tests, 2 skipped; the new suite's 3), 3 Python files, 59 PHPUnit tests;
+  - the new suite is in `.starter/all-modules` and `.starter/core-only`. No assembled shell
+    (`all-modules`, `core-only`, `demo`) links `ad-costs-campaign-actions.js`.
+- Looked at, in the demo (`npm start`, French):
+  - `/CRM/contacts` with `contact-data.js` moved out of `.starter/demo/` for the first load:
+    « Contacts indisponibles », « Module indisponible. Réessayez. » and « Réessayer ». The
+    console shows only that 404;
+  - with the file back and a watcher on the page for « raccordement », one click on
+    « Réessayer »: the list loads (6 rows) and no message appears. The server log shows
+    config, counts and list once (11:36:25), a reload at the first heartbeat tick (:28,
+    `heartbeat` starts at 0), then one every 30 s. A normal load does the same: 11:37:01, :16,
+    then every 30 s;
+  - control on the same page: a button with an unregistered `data-action` shows « Action en
+    cours de raccordement. Aucune modification enregistrée. » and the watcher records it;
+  - no other console error. The server's other 404s are `/favicon.ico` and my own probe.
+- Not pushed; the owner session pushes after its check.
+
 # 2026-12-22 — Sync from Triplan baa1eb1: generic task wording (#1618)
 
 - Moved the pin from `261999e` to `baa1eb1` (the merge of PR #1619), on top of `860acc9`.

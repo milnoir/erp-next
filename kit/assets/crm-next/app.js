@@ -33,6 +33,10 @@
   //   host.page('orders', {match: () => window.CrmNextConfig.route?.page === 'orders', list: 'commandes',
   //     opens: query => query.order_id ? 'order' : null,
   //     mount: () => { W.region('orders', 'orders-page').hidden = false; window.CrmNextLayout.prepare('orders', {hasTabs: true}); }});
+  // A button the page draws with data-action, « Réessayer » included, is registered when the page mounts, never with a
+  // click listener on document: W.extend({actions: {'retry-orders-page': () => { void ready(); }}}), where ready is the
+  // page's own loader. An action nobody registered says « Action en cours de raccordement » (« Workspace part » in
+  // docs/crm-next-core.md; tests/jest/crm-next-action-wiring.test.js checks this file too).
   // Optional hooks the core reads when provided (« Hooks (#1297) » in docs/crm-next-core.md lists them all): for example
   // « dashboardRenderers », {[kind]: {html(payload, helpers), and optionally bind(content, {id, payload})}}, for
   // dashboard blocks the project draws itself.
