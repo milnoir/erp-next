@@ -2,7 +2,8 @@
 
 Shapes follow the production actions: AdminAjaxHandler dashboard_cpl, dashboard_ad_rate_get/save,
 dashboard_ad_spend_list/save/delete, dashboard_meta_ads_sync (AdSpendStore, AdSpendExchangeRate, MetaAdsSync),
-CampaignReturns dashboard_marketing_returns and CampaignProducts triplan_campaign_products (#1601). The figures are plausible, not the production formulas: the preview only
+CampaignReturns dashboard_marketing_returns, CampaignProducts triplan_campaign_products (#1601) and CampaignControls
+triplan_campaign_controls (#1602: pretend Meta campaigns, one per case). The figures are plausible, not the production formulas: the preview only
 exercises the page.
 """
 from datetime import date, timedelta
@@ -17,20 +18,27 @@ PRODUCTS = {'destination:101': 'Test — Toubkal', 'destination:102': 'Test — 
 FAMILIES = {'youvip': 'YouVIP', 'team_building': 'Business'}
 NAMED = {'test_ramadan': 'destination:101'}  # the campaign whose name gives its destination
 ASKED = {101: .5, 102: .25}  # share of each campaign's leads that asked for the destination
-ACTIONS = {'triplan_campaign_products', 'dashboard_cpl', 'dashboard_ad_rate_get', 'dashboard_ad_rate_save', 'dashboard_ad_spend_list', 'dashboard_ad_spend_save',
+# Pretend Meta campaigns (#1602), one per case of the dialog. « simulate » as in MetaCampaignApi::fakeChange.
+CAMPAIGN_IDS = {'test_ramadan': '9000000001', 'test_meta_api': '9000000002', 'test_ensembles': '9000000003', 'test_total': '9000000004', 'test_refus': '9000000005', 'test_sans_reponse': '9000000006', 'test_illisible': '9000000007', 'test_absente': '9000000008'}
+META = {'9000000001': {'status': 'ACTIVE', 'daily': 4000}, '9000000002': {'status': 'PAUSED', 'daily': 2550}, '9000000003': {'status': 'ACTIVE'},
+        '9000000004': {'status': 'ACTIVE', 'lifetime': 50000, 'issues': True}, '9000000005': {'status': 'ACTIVE', 'daily': 1500, 'simulate': 'refused'},
+        '9000000006': {'status': 'ACTIVE', 'daily': 2000, 'simulate': 'timeout'}, '9000000007': {'status': 'ACTIVE', 'daily': 3000, 'simulate': 'unreadable'}}
+MAX_DAILY_BUDGET = 10000
+ACTIONS = {'triplan_campaign_controls', 'triplan_campaign_products', 'dashboard_cpl', 'dashboard_ad_rate_get', 'dashboard_ad_rate_save', 'dashboard_ad_spend_list', 'dashboard_ad_spend_save',
            'dashboard_ad_spend_delete', 'dashboard_meta_ads_sync', 'dashboard_marketing_returns'}
 STATE = {}
 
 
 def reset(today=None):
     today = today or date.today()
-    STATE.update(today=today, next_id=4, choices={}, history={(today.replace(day=1) - timedelta(days=30)).isoformat(): {'rate': 10.0, 'initial_rate': 9.8},
+    STATE.update(today=today, next_id=11, choices={}, meta={key: dict(value) for key, value in META.items()}, actions=[], history={(today.replace(day=1) - timedelta(days=30)).isoformat(): {'rate': 10.0, 'initial_rate': 9.8},
                                                   today.replace(day=1).isoformat(): {'rate': 10.2}},
                  rows=[
                      {'id': 1, 'platform': 'meta', 'campaign': 'test_ramadan', 'spend_date': (today - timedelta(days=3)).isoformat(), 'amount': 1200.0, 'currency': 'MAD', 'note': 'Test local', 'source': 'manual'},
                      {'id': 2, 'platform': 'google', 'campaign': 'test_search', 'spend_date': (today - timedelta(days=10)).isoformat(), 'amount': 450.5, 'currency': 'MAD', 'note': '', 'source': 'manual'},
                      {'id': 3, 'platform': 'meta', 'campaign': 'test_meta_api', 'spend_date': (today - timedelta(days=1)).isoformat(), 'amount': 80.0, 'currency': 'USD', 'note': 'Meta API', 'source': 'api'},
-                 ])
+                 ] + [{'id': 4 + index, 'platform': 'meta', 'campaign': campaign, 'spend_date': (today - timedelta(days=2)).isoformat(), 'amount': 90.0 - 10 * index, 'currency': 'USD', 'note': 'Meta API', 'source': 'api'}
+                      for index, campaign in enumerate(['test_ensembles', 'test_total', 'test_refus', 'test_sans_reponse', 'test_illisible', 'test_absente', 'test_sans_identifiant'])])
 
 
 def _rate_on(day):
@@ -104,6 +112,61 @@ def products(params, error):
     return {'choice': choice}
 
 
+def _campaign_state(identifier):
+    raw = STATE['meta'].get(identifier)
+    if not raw or raw.get('unread'):
+        return None
+    budget = 'daily' if raw.get('daily') else 'lifetime' if raw.get('lifetime') else 'adsets'
+    amount = raw.get('daily') or raw.get('lifetime')
+    return {'id': identifier, 'status': raw['status'], 'issues': bool(raw.get('issues')), 'ended': False, 'budget': budget, 'amount': amount, 'currency': 'USD', 'minimum': 100, 'maximum': MAX_DAILY_BUDGET,
+            'actions': ['pause' if raw['status'] == 'ACTIVE' else 'resume'] + (['budget'] if budget == 'daily' else []), 'version': '%s|%s|%s' % (raw['status'], budget, amount)}
+
+
+def controls(params, error):
+    """CampaignControls (#1602): (data, status). The server's rules in short, so the preview shows each answer."""
+    operation, identifier = params.get('operation'), params.get('campaign_id', '')
+    if operation == 'states':
+        found = [_campaign_state(key) for key in params.get('ids', '').split(',')]
+        unread = any(STATE['meta'].get(key, {}).get('unread') for key in params.get('ids', '').split(','))
+        return {'error': 'Connexion à Meta impossible (simulation).' if unread else '', 'campaigns': [state for state in found if state], 'can_manage': True, 'simulated': True}, 200
+    if identifier not in CAMPAIGN_IDS.values():
+        raise error('Campagne introuvable dans les dépenses Meta. Rechargez la page.', 400)
+    details = lambda message='': {**({'message': message} if message else {}), 'state': _campaign_state(identifier), 'link': 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=0&selected_campaign_ids=' + identifier,
+                                  'history': [entry for entry in STATE['actions'] if entry['id'] == identifier], 'simulated': True}
+    before = _campaign_state(identifier)
+    if not before:
+        raise error('Connexion à Meta impossible (simulation).', 503)
+    if operation == 'read':
+        return details(), 200
+    if operation not in ('pause', 'resume', 'budget'):
+        raise error('Action inconnue.', 400)
+    if params.get('expected') != before['version']:
+        return details('La campagne a changé dans Meta entre-temps. Vérifiez les valeurs, puis recommencez.'), 409
+    raw, field = STATE['meta'][identifier], 'daily' if operation == 'budget' else 'status'
+    if operation == 'budget':
+        match = re.fullmatch(r'(\d{1,6})(?:[.,](\d{1,2}))?', params.get('amount', ''))
+        value = int(match[1]) * 100 + int((match[2] or '').ljust(2, '0')) if match else 0
+        if not before['minimum'] <= value <= before['maximum']:
+            return details('Choisissez un budget entre 1 USD et 100 USD par jour. Au-delà, passez par Meta.'), 400
+    else:
+        value = 'PAUSED' if operation == 'pause' else 'ACTIVE'
+    case = raw.get('simulate')
+    entry = {'id': identifier, 'at': STATE['today'].strftime('%d/%m/%Y') + ' à 15:02', 'user': 'Utilisateur test', 'action': operation, 'old': str(raw[field]), 'new': str(value), 'currency': 'USD',
+             'outcome': {'refused': 'refused', None: 'done'}.get(case, 'unknown'), 'simulated': True}
+    STATE['actions'].insert(0, entry)
+    if case not in ('refused', 'timeout'):
+        raw[field] = value
+    if case == 'unreadable':
+        raw['unread'] = True
+    if case == 'refused':
+        return details('Le changement n’a pas été fait. Meta a refusé la requête (simulation, code 100).'), 422
+    if case == 'timeout':
+        return details('Meta n’a pas confirmé le changement. Voici l’état lu à l’instant : vérifiez-le de nouveau dans une minute avant de recommencer.'), 422
+    if case == 'unreadable':
+        return details('Meta ne répond plus : le changement est peut-être fait. Vérifiez la campagne dans Meta avant de recommencer.'), 422
+    return details('Meta confirme : ' + ('budget modifié.' if operation == 'budget' else 'campagne en pause.' if operation == 'pause' else 'campagne active.')), 200
+
+
 def block(start, end):
     """The Marketing dashboard's « Campagnes » block (Dashboards::block, kind campaigns)."""
     if not STATE:
@@ -123,7 +186,7 @@ def cpl(start, end):
         platform = platforms.setdefault(row['platform'], {'platform': row['platform'], 'label': row['platform_label'], 'spend': 0.0, 'leads': 0})
         platform['spend'] += row['reporting_amount']
     for entry in campaigns.values():
-        entry.update(campaign_id='', **arrival(entry['campaign'], entry['leads']))
+        entry.update(campaign_id=CAMPAIGN_IDS.get(entry['campaign'], ''), **arrival(entry['campaign'], entry['leads']))
         platforms[entry['platform']]['leads'] += entry['leads']
     money = lambda item: {**item, 'spend': round(item['spend'], 2), 'currency': 'MAD', 'spend_by_currency': {'MAD': round(item['spend'], 2)}, 'cpl': _unit(item['spend'], item['leads'])}
     leads = sum(entry['leads'] for entry in campaigns.values())
@@ -172,6 +235,9 @@ def handle(handler, params, state):
     error = state['PreviewError']
     if action == 'triplan_campaign_products':
         handler.send_json(products(params, error))
+    elif action == 'triplan_campaign_controls':
+        data, status = controls(params, error)
+        handler.send_json(data, status, status == 200)
     elif action == 'dashboard_cpl':
         handler.send_json(cpl(_iso(params.get('start')), _iso(params.get('end'))))
     elif action == 'dashboard_marketing_returns':

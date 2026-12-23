@@ -44,7 +44,7 @@
     window.CrmNextLayout.prepare('tasks',{hasTabs:Number(query.task_id)>0});$('.skip-link').href=location.href.split('#')[0]+'#tasks-page';$('.skip-link').textContent=t('Aller aux tâches');
     $('#global-search').placeholder=t('Rechercher une tâche…');$('#global-search').setAttribute('aria-label',t('Rechercher dans les tâches'));
     const ready=async()=>{try{await ensureTasks();await window.CrmNextTaskPage.activate();const initial=Number(query.task_id);if(initial>0&&!W.opened().includes('task:'+initial))await W.open(initial,'task');W.chrome();}catch(error){W.clearLoading();$('#tasks-page').innerHTML=W.empty({title:t('Tâches indisponibles'),detail:error.message,action:'retry-tasks-page',label:t('Réessayer')});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-tasks-page"]')){tasksTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-tasks-page':()=>{tasksTask=null;void ready();}}});void ready();
     window.CrmNextShell.setSearchProvider?.(async search=>{await ensureTasks();return window.CrmNextTaskPage.search(search);},id=>W.open(id,'task'));
     window.CrmNextEditor.watchHeartbeat?.(()=>{if(document.hidden||W.interacting()||Date.now()-heartbeat<30000)return;heartbeat=Date.now();for(const entry of W.modules.values())void entry.controllers.task?.heartbeat?.().catch(()=>{});return window.CrmNextTaskPage?.reload({quiet:true});});
   }});
@@ -55,7 +55,7 @@
     window.CrmNextLayout.prepare('task-types',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#task-types-page';$('.skip-link').textContent=t('Aller aux types de tâches');
     $('#global-search').placeholder=t('Rechercher un type de tâche…');$('#global-search').setAttribute('aria-label',t('Rechercher dans les types de tâches'));
     const ready=async()=>{try{await ensureTaskTypes();await window.CrmNextTaskTypesPage.activate();if(initial&&!W.opened().includes('task-type:'+initial))await W.open(initial,'task-type');W.chrome();}catch(error){W.clearLoading();$('#task-types-page').innerHTML=W.empty({title:t('Types de tâches indisponibles'),detail:error.message,action:'retry-task-types-page',label:t('Réessayer')});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-task-types-page"]')){taskTypesTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-task-types-page':()=>{taskTypesTask=null;void ready();}}});void ready();
     window.CrmNextShell.setSearchProvider?.(async search=>{await ensureTaskTypes();return window.CrmNextTaskTypesPage.search(search);},id=>W.open(id,'task-type'));
     window.CrmNextEditor.watchHeartbeat?.(()=>{if(document.hidden||W.interacting()||Date.now()-heartbeat<30000)return;heartbeat=Date.now();return window.CrmNextTaskTypesPage?.reload({quiet:true});});
   }});

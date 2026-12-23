@@ -9,6 +9,7 @@
     "activity-data.js",
     "activity-editor.js",
     "activity-page.js",
+    "ad-costs-campaign-actions.js",
     "ad-costs-campaigns.css",
     "ad-costs-campaigns.js",
     "ad-costs-data.js",

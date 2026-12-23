@@ -104,6 +104,9 @@ OWNED.update({'my-evaluations-data.js', 'my-evaluations.js', 'my-evaluations-pag
 OWNED.update({'ad-costs-data.js', 'ad-costs-page.js', 'ad-costs.css', 'ad-costs-campaigns.js', 'ad-costs-campaigns.css'})
 # The campaign table also draws the Marketing dashboard's « Campagnes » block (#1238), so it loads with the shell.
 ENTRY_SCRIPTS.add('ad-costs-campaigns.js')
+# Status, budget and the three actions of a Meta campaign in that table (#1602).
+OWNED.add('ad-costs-campaign-actions.js')
+ENTRY_SCRIPTS.add('ad-costs-campaign-actions.js')
 # The Marketing dashboard's « Délai entre le premier contact et la réservation » block (#1588).
 OWNED.add('first-contact-block.js')
 ENTRY_SCRIPTS.add('first-contact-block.js')
@@ -273,7 +276,7 @@ SHELL_AFTER = [
     (_script('create-wizards.js'), _script('record-types.js') + _script('media-library.js')),
     (_script('menu-nav.js'), ''.join(map(_script, ['task-center.js', 'lead-coupon.js', 'lead-whatsapp-group.js', 'lead-trip-link.js', 'contact-duplicates.js', 'contact-loyalty.js', 'contact-consent.js', 'contact-identities.js', 'message-timeline.js', 'contact-messages.js', 'lead-bulk-actions.js']))),
     # The application's entry: the generic modules' kinds and pages, then app.js (docs/crm-next-core.md).
-    (_script('workspace-host.js'), ''.join(map(_script, ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'contact-host.js', 'menu-host.js', 'ad-costs-campaigns.js', 'first-contact-block.js', 'app.js']))),
+    (_script('workspace-host.js'), ''.join(map(_script, ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'contact-host.js', 'menu-host.js', 'ad-costs-campaign-actions.js', 'ad-costs-campaigns.js', 'first-contact-block.js', 'app.js']))),
 ]
 # Triplan's static shell: its menu, heading, leads collection and region labels in place of the neutral ones.
 SHELL_REPLACE = [

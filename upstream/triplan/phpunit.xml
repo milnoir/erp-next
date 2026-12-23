@@ -124,6 +124,7 @@
             <file>tests/phpunit/Analytics/Ga4BehaviorReportTest.php</file>
             <file>tests/phpunit/Analytics/CampaignReturnsTest.php</file>
             <file>tests/phpunit/Analytics/CampaignProductsTest.php</file>
+            <file>tests/phpunit/Analytics/CampaignControlsTest.php</file>
             <file>tests/phpunit/Analytics/FirstContactDelayTest.php</file>
             <file>tests/phpunit/Analytics/ClarityInsightsTest.php</file>
             <file>tests/phpunit/Analytics/SalesNpsDepartureWindowTest.php</file>
@@ -271,6 +272,7 @@
             <exclude>tests/phpunit/Analytics/SalesDashboardGroupTripScopeTest.php</exclude>
             <exclude>tests/phpunit/Analytics/MarketingCplLeadCountTest.php</exclude>
             <exclude>tests/phpunit/Analytics/CampaignProductsTest.php</exclude>
+            <exclude>tests/phpunit/Analytics/CampaignControlsTest.php</exclude>
             <exclude>tests/phpunit/Analytics/MetaCampaignLoaderTest.php</exclude>
             <exclude>tests/phpunit/Analytics/Ga4LoaderTest.php</exclude>
             <exclude>tests/phpunit/Analytics/Ga4BehaviorReportTest.php</exclude>

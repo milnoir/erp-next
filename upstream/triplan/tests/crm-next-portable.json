@@ -27,6 +27,7 @@
     "setup": "tests/jest/setup.js",
     "suites": {
       "tests/jest/crm-next-account-menu.test.js": [],
+      "tests/jest/crm-next-action-wiring.test.js": [],
       "tests/jest/crm-next-assets.test.js": ["rich-editor"],
       "tests/jest/crm-next-calendar.test.js": ["calendar"],
       "tests/jest/crm-next-collection-table.test.js": [],

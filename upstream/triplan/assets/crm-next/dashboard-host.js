@@ -12,7 +12,7 @@
   host.page('dashboards',{match:()=>!!dashboard(),mount:()=>{
     $('#split-layout').hidden=true;$('#dashboards-page').hidden=false;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent=t('Aller au tableau de bord');$('#global-search').disabled=true;
     const ready=async()=>{try{await ensureDashboards();await window.CrmNextDashboards.activate(dashboard());}catch(error){$('#dashboards-page').innerHTML=W.empty({title:t('Tableau de bord indisponible'),detail:error.message,action:'retry-dashboards',label:t('Réessayer')});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-dashboards"]'))void ready();});void ready();
+    W.extend({actions:{'retry-dashboards':()=>{void ready();}}});void ready();
     window.CrmNextEditor.watchHeartbeat?.(()=>window.CrmNextDashboards?.heartbeat());
   }});
 })();

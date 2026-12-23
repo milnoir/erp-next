@@ -238,7 +238,8 @@ final class Access
         if (in_array($action, ['crm_personal_editions', 'crm_profile_request', 'crm_profile_cancel', 'crm_profile_confirm_phone', 'set_user_prefs', 'triplan_navigation_memory', 'get_crm_user_tasks', 'retry_crm_user_task'], true)) return [];
         if (str_starts_with($action, 'data_recovery_')) return ['developer-settings.data-recovery'];
         if (str_starts_with($action, 'dashboard_sales_')) return ['analytics.dashboard-sales'];
-        if (preg_match('/^dashboard_(ad_|meta_|visits_|cpl|marketing_)/', $action)) return ['analytics.dashboard-marketing'];
+        // Pause, resume and budget of a Meta campaign (#1602): CampaignControls also keeps them to administrators.
+        if ($action === 'triplan_campaign_controls' || preg_match('/^dashboard_(ad_|meta_|visits_|cpl|marketing_)/', $action)) return ['analytics.dashboard-marketing'];
         if (str_starts_with($action, 'dashboard_leads_')) return ['analytics.dashboard-lead'];
         if (str_contains($action, 'travel_promotion')) return ['organisation.travel-promotions'];
         if (str_starts_with($action, 'triplan_seo_')) return ['configuration.seo'];

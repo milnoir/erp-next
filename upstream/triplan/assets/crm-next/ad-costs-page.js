@@ -157,6 +157,7 @@
         +table('ad-costs-campaigns', 'Par campagne', R.HEAD, campaignRows || emptyRow(R.HEAD.length, 'Aucune campagne'), '', R.footer({rows:campaigns}), R.tools(result, campaigns))
         +'</div>';
       R.filter(root, todo);
+      window.TriplanNextCampaignActions?.sync(root);
     }
     const loadCpl = () => load('cpl', signal => data.cpl(cplRange.start, cplRange.end, signal), renderCpl);
 

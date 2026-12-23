@@ -1,3 +1,26 @@
+# CRM Next core: « Réessayer » no longer says « Action en cours de raccordement » (v2) — #1625 — 2026-12-23
+
+- Found while updating the launch dossier (blocker B3 of [V2-LAUNCH.md](V2-LAUNCH.md)). Branch
+  `fix/1625-retry-buttons-20261223` from `develop`; PR to `develop` only. Label « ERP Next »: synced to ERP Next after staging.
+- 59 « Réessayer » buttons and the search's « Effacer la recherche » worked, but the workspace also handled the same click
+  and showed the message of an action nobody registered. Each page now registers its button with
+  `CrmNextWorkspace.extend({actions})`; a listener on one element stops the click. An action that is really not
+  connected still shows the message.
+- Two new test suites: every page is opened with its scripts failing, then retried; no listener may read an action by hand
+  without stopping the click. Contract in [crm-next-core.md](crm-next-core.md), « Workspace part ».
+
+# Marketing: pause, resume and budget of a Meta campaign (v2) — #1602 — 2026-12-22
+
+- Issue #1602 (`v2 — 2027`), asked by the user. PR #1621 is on staging (`ebf30d125`), checked there against the
+  simulated Meta; it stays there until the v2 launch (#622). In the « Campagnes » table, each Meta campaign shows its status and budget; an
+  administrator can pause it, turn it back on or change its daily budget, up to 100 USD. Every action is confirmed,
+  followed by a new reading in Meta and kept in a history.
+- Only the production site reaches Meta. Staging and the local preview simulate it. No real campaign was changed.
+- Production's Meta key was checked read-only on 2026-12-22 (user's OK): it already has `ads_management` and the
+  advertiser role on the account; no new permission is needed.
+- Open: the first real action is the user's, in production after the launch, compared with Ads Manager.
+  See the [release note](releases/2026-12-22-campaign-actions.md) and [TECHNICAL](TECHNICAL.md), `CampaignControls`.
+
 # Marketing: associate a campaign with its products (v2) — #1601 — 2026-12-22
 
 - Issue #1601 (`v2 — 2027`), asked by the user. Branch `feature/1601-campaign-products-20261222` from `develop`. The
@@ -5,7 +28,6 @@
   « Aucun produit ». Figures other than « Même destination » do not change. PR #1606 is on staging (`b1a38ee34`),
   with a follow-up that shows the products by full title. Stays there until the v2 launch (#622).
   See the [release note](releases/2026-12-22-campaign-products.md).
-- #1602 (pause, resume and budget from the CRM) is planned only.
 
 # CRM Next: a section's fullscreen emptied the record (v2) — #1600 — 2026-12-22
 
@@ -119,9 +141,22 @@
 - PRs #1541 and #1552 deployed to production (4543f9ea); #1540 and #1553 checked on staging (c5f74b81). Shared contract:
   milnoir/triplan-shared-context#40, waiting for a person to merge it.
 
+# Campaign results (v2) — #964 — 2026-12-22
+
+- Marketing epic #957. Part 1, merged as a423cf3af (PR #1620) and on staging: « Résultats » on a launched campaign's follow-up
+  (requests, bookings, payments, money, cost), by link and by reply. Links of real sends carry `utm_id=crm-<number>`, and
+  such a request is never matched to a Meta campaign by its name. See [MARKETING.md](MARKETING.md#campaign-results-964).
+- User decision, 2026-12-22: a booking counts within 30 days of a click on the link or of a reply, shown separately.
+- Part 2, merged as bd13aa14c (PR #1623) and on staging: « Désinscriptions » on the follow-up, and « Comparer les
+  campagnes » (each channel, then each campaign, as rates, over 3, 6 or 12 months).
+- Real email test on staging, 2026-12-23: campaign 5 sent to one team address, opened, clicked, a booking made on the public
+  form (it kept `crm-5`), then a test payment written straight to the ledger, not through the payment page. The campaign and « Rentabilité des campagnes » both gave 1 request, 1 paid,
+  1 290 MAD, under « E-mail » and not as an ad. The request is in the trash, so campaign 5 shows 0 again.
+- Left in #964: the clicks on WhatsApp cards, and the same real test for a reply on WhatsApp.
+
 # Inbox: colleagues on leave (v2) — #981 — 2026-12-22
 
-- Marketing epic #957. Branch `feature/981-inbox-absences-20261222`: the assignment rules pass over whoever has an approved
+- Marketing epic #957. Merged as bc8e3cf3b (PR #1612), on staging, tested there with a real approved leave: the assignment rules pass over whoever has an approved
   leave (#1377), a present colleague takes over, and the client's first message after the return gives the conversation
   back. « Attribuer » names who is away. See [MARKETING.md](MARKETING.md#inbox-977).
 - User decisions, 2026-12-22: a present colleague covers; the conversation goes back by itself, unless someone assigned it
@@ -415,6 +450,9 @@
   production switch yet, untested fallback and team host, day-one defects, write paths never run on staging),
   changes that go live without a switch, production configuration, contracts, branch reconciliation and rollback.
   The pinned session « Parity & v2 launch — owner » keeps it current.
+- Updated 2026-12-23 (branch `docs/622-launch-dossier-20261223`): the week's HR, marketing and core work, the trial merge
+  and gap check on fresh refs. New findings: HR and marketing links join the menus even with the switch off, and 60 « Réessayer »
+  buttons also show a wrong « Action en cours de raccordement » message (the retry itself works; fixed by #1625).
 
 # HR: accompagnateur experience per destination (v2) — #1431 — 2026-12-16
 

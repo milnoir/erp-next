@@ -78,7 +78,7 @@
     window.CrmNextLayout.prepare('contacts',{hasTabs:Number(query.contact_id)>0});$('.skip-link').href=location.href.split('#')[0]+'#contacts-page';$('.skip-link').textContent=t('Aller aux contacts');
     $('#global-search').placeholder=t('Rechercher un contact…');$('#global-search').setAttribute('aria-label',t('Rechercher dans les contacts'));
     const ready=async()=>{try{await ensureContacts();await window.CrmNextContactsPage.activate();const initial=Number(query.contact_id);if(initial>0&&!W.opened().includes('contact:'+initial))await W.open(initial,'contact');W.chrome();}catch(error){W.clearLoading();$('#contacts-page').innerHTML=W.empty({title:t('Contacts indisponibles'),detail:error.message,action:'retry-contacts-page',label:t('Réessayer')});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-contacts-page"]')){contactsTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-contacts-page':()=>{contactsTask=null;void ready();}}});void ready();
     window.CrmNextShell.setSearchProvider?.(async search=>{await ensureContacts();return window.CrmNextContactsPage.search(search);},id=>W.open(id,'contact'));
     window.CrmNextEditor.watchHeartbeat?.(()=>{if(document.hidden||W.interacting()||Date.now()-heartbeat<30000)return;heartbeat=Date.now();return window.CrmNextContactsPage?.reload({quiet:true});});
   }});

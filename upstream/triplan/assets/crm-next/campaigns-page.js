@@ -9,7 +9,8 @@
    messages) and the send panel (recipients now, the message as the first one reads it, the cost when known, the daily
    limit, the test, the approval above the threshold, the launch now or later). All over triplan_marketing_campaigns;
    the server evaluates every number and decides every right. The form is drawn once per opened campaign, so the preview
-   and a save never redraw a draft. A running campaign is read again every 15 seconds while the page is visible. */
+   and a save never redraw a draft. A running campaign is read again every 15 seconds while the page is visible.
+   « Comparer les campagnes » (#964) takes the whole page: each channel's total, then a line per launched campaign. */
 (() => {
   'use strict';
   const ACTION = 'triplan_marketing_campaigns';
@@ -52,6 +53,13 @@
   const holdsFocus = field => !!field && (document.activeElement === field || !!field.parentElement.querySelector('.choice-control')?.contains(document.activeElement));
   const PREVIEW_DELAY = 450;
   const POLL = 15000;
+  // The comparison's columns (#964): with « of », the rate counts and the number is below it. Money needs its right.
+  const FIGURES = [{key:'accepted', label:'Envoyés'}, {key:'delivered', label:'Remis', of:'accepted'}, {key:'opened', label:'Ouverts ou lus', of:'delivered'}, {key:'clicked', label:'Clics', of:'delivered'},
+    {key:'replied', label:'Réponses', of:'delivered'}, {key:'unsubscribed', label:'Désinscriptions', of:'delivered'}, {key:'complaints', label:'Plaintes', of:'delivered'}, {key:'leads', label:'Demandes'},
+    {key:'bookings', label:'Réservations'}, {key:'paid', label:'Payés'}, {key:'received', label:'Encaissé (MAD)', money:true}, {key:'cost', label:'Coût'}, {key:'return', label:'Encaissé pour 1 MAD', money:true}];
+  // A figure to compare or sort by; null when the CRM does not know it.
+  const figure = (row, column) => column.key === 'cost' ? row.cost?.total ?? null : row[column.key] === null || (column.of && !row[column.of]) ? null : column.of ? row[column.key] / row[column.of] : Number(row[column.key]);
+  const rate = value => new Intl.NumberFormat('fr-FR', {style:'percent', maximumFractionDigits:value > 0 && value < .01 ? 2 : 1}).format(value);
   // After a test email: Amazon SES reports a refusal a few seconds later. Each wait follows the previous one.
   const TEST_CHECKS = [5000, 10000, 25000];
   // Below this many people per subject, the A/B test's result hangs on a few opens.
@@ -85,6 +93,10 @@
     // The destination chosen for the preview and the test of an email that shows each person theirs.
     let shownDestination = '';
     let preview = null, previewError = '', previewing = false, timer = 0, pending = null, poll = 0, testCheck = 0;
+    // What the open campaign brought in, with its id: read when it opens and when its send ends, not at each refresh.
+    let results = null, resultsError = '';
+    // The comparison: whether it is shown, its period (launch date), its answer, its order, and the campaign it was opened from.
+    let comparing = false, periods = [], period = 90, comparison = null, comparisonError = '', comparisonTurn = 0, order = {key:'launched_at', down:true}, before = 0;
     // The catalogue's choices for a carousel's cards, read once when a carousel is chosen.
     let catalogue = null, catalogueLoading = false, catalogueError = '';
     // The travel codes a « Code promo » block may show, read once when one first needs them.
@@ -101,6 +113,7 @@
     const snapshot = () => JSON.stringify(draft ? {channel:draft.channel, name:draft.name.trim(), audience:draft.audience_id, topic:draft.topic, template:draft.template_id, variables:draft.variables,
       media:draft.media.trim(), email:draft.channel === 'email' ? draft.email : null} : null);
     const isEmail = () => draft?.channel === 'email';
+    const launched = item => !['draft', 'scheduled'].includes(item.status);
     const dirty = () => !!draft && editable() && snapshot() !== saved;
     const template = () => choices.templates.find(item => item.id === draft?.template_id) || null;
     const copy = value => Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {}).map(([key, choice]) => [key, {...choice}]));
@@ -115,6 +128,7 @@
       if (data.threshold) threshold = Number(data.threshold) || 100;
       if ('simulated' in data) simulated = data.simulated === true;
       if (Array.isArray(data.test_numbers)) testNumbers = data.test_numbers;
+      if (Array.isArray(data.periods)) periods = data.periods;
       if (typeof data.test_email === 'string') testEmail = data.test_email;
       if (data.campaign) {
         current = data.campaign;
@@ -127,6 +141,7 @@
       const open = current?.id || 0;
       list.innerHTML = '<div class="campaign-list-head"><h3 id="campaign-list-title">Campagnes <span class="count">'+campaigns.length+'</span></h3>'
         +(rights.can_prepare ? '<button type="button" class="button compact" data-campaign="new"'+(busy ? ' disabled' : '')+'>'+icon('plus')+'<span>Nouvelle</span></button>' : '')+'</div>'
+        +(campaigns.filter(launched).length > 1 ? '<button type="button" class="button compact campaign-compare-open" data-campaign="compare"'+(busy ? ' disabled' : '')+'>'+icon('table-columns')+'<span>Comparer les campagnes</span></button>' : '')
         +(campaigns.length ? '<ul class="campaign-items">'+campaigns.map(item => '<li><button type="button" class="campaign-item" data-campaign-open="'+item.id+'"'
           +(item.id === open ? ' aria-current="true"' : '')+'><span class="campaign-item-name">'+esc(item.name)+'</span>'
           +'<span class="campaign-item-meta">'+badge(item)+'<span>'+channelIcon(item.channel)+' '+esc(item.channel_label)+'</span>'
@@ -245,6 +260,7 @@
 
     function renderEditor() {
       window.PrototypeControls?.release?.(editor);
+      if (comparing) { renderComparison(); return; }
       if (!draft && !current) {
         editor.innerHTML = '<p class="campaign-empty">'+(rights.can_prepare ? 'Choisissez une campagne ou créez-en une.' : 'Aucune campagne à afficher.')+'</p>';
         return;
@@ -485,6 +501,7 @@
       const item = current, email = item.channel === 'email', stats = item.stats || {}, total = item.recipients_count || 0, waiting = stats.pending ?? (item.counts?.queued || 0) + (item.counts?.sending || 0);
       const done = Math.max(0, total - waiting), percent = total ? Math.round(done * 100 / total) : 0;
       const tile = (label, value, hint = '') => '<div class="campaign-tile"><strong>'+number(value)+'</strong><span>'+esc(label)+'</span>'+(hint ? '<small>'+esc(hint)+'</small>' : '')+'</div>';
+      const left = tile('Désinscriptions', stats.unsubscribed, 'sous 30 jours');
       const reasons = (title, rows) => rows?.length ? '<div class="campaign-reasons"><h4>'+esc(title)+'</h4><ul>'+rows.map(row => '<li><span>'+esc(row.label)+'</span><span>'+number(row.count)+'</span></li>').join('')+'</ul></div>' : '';
       const command = (name, label, symbol, tone = '') => '<button type="button" class="button'+tone+'" data-campaign="'+name+'"'+(busy ? ' disabled' : '')+'>'+icon(symbol)+'<span>'+(busy === name ? label+'…' : label)+'</span></button>';
       const commands = !rights.can_send ? '' : (item.status === 'scheduled' ? command('cancel', 'Annuler la programmation', 'calendar-xmark') : '')
@@ -498,18 +515,139 @@
           : '<div class="campaign-progress"><div class="campaign-progress-label"><span>'+number(done)+' sur '+plural(total, 'destinataire', 'destinataires')+' traités</span><span>'+percent+' %</span></div>'
             +'<div class="campaign-bar" role="progressbar" aria-label="Destinataires traités" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+percent+'"><span style="width:'+percent+'%"></span></div></div>')
         +splitHtml(item)
-        +(item.stats ? '<div class="campaign-tiles">'+(email ? tile('Envoyés', stats.accepted)+tile('Remis', stats.delivered)+tile('Ouverts', stats.opened)+tile('Cliqués', stats.clicked)
+        +(item.stats ? '<div class="campaign-tiles">'+(email ? tile('Envoyés', stats.accepted)+tile('Remis', stats.delivered)+tile('Ouverts', stats.opened)+tile('Cliqués', stats.clicked)+left
             +tile('Rebonds', stats.bounced)+(stats.complaints ? tile('Plaintes', stats.complaints, 'signalé comme spam') : '')
-            : tile('Acceptés par Meta', stats.accepted)+tile('Remis', stats.delivered)+tile('Lus', stats.read)+tile('Réponses', stats.replied))
+            : tile('Acceptés par Meta', stats.accepted)+tile('Remis', stats.delivered)+tile('Lus', stats.read)+tile('Réponses', stats.replied)+left)
           +tile('Échecs', stats.failed)+tile('Ignorés', stats.skipped, 'consentement, valeur absente')
           +(stats.simulated ? tile('Simulés', stats.simulated, 'hors production') : '')+(stats.uncertain ? tile('Incertains', stats.uncertain, 'jamais renvoyés') : '')
           +(stats.cancelled ? tile('Non envoyés', stats.cancelled, 'campagne arrêtée') : '')+tile('En attente', stats.pending)+'</div>'
           +reasons('Échecs', stats.failed_reasons)+reasons('Ignorés', stats.skipped_reasons) : '<span class="skeleton-bar"></span>')
+        +resultsHtml()
         +(error ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(error)+'</span></p>' : '')
         +(commands ? '<div class="campaign-buttons"><span class="campaign-buttons-end">'+commands+'</span></div>'
           : ['scheduled', 'sending', 'paused'].includes(item.status) ? '<p class="campaign-hint">Mettre en pause ou arrêter demande le droit « Envoyer une campagne ».</p>' : '')
         +'<p class="campaign-hint">'+(email ? 'Remis, ouverts, cliqués et rebonds viennent des événements d’Amazon SES ; une ouverture compte seulement si la messagerie affiche les images.'
           : 'Remis, lus et réponses viennent des accusés de Meta et de la boîte de réception ; les réponses arrivent dans la boîte de réception.')+'</p></div>';
+    }
+
+    // What the campaign brought in, with Pilotage's words: by its link, then after a reply (WhatsApp).
+    function resultsHtml() {
+      if (!current || isDraft() || current.status === 'scheduled') return '';
+      const open = '<section class="campaign-results" data-campaign-results aria-labelledby="campaign-results-title"><h4 id="campaign-results-title" tabindex="-1">Résultats</h4>';
+      if (resultsError) return open+'<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(resultsError)+'</span></p>'
+        +'<button type="button" class="button" data-campaign="results">'+icon('rotate-right')+'<span>Réessayer</span></button></section>';
+      if (results?.id !== current.id) return open+'<span class="skeleton-bar"></span><span class="skeleton-bar"></span></section>';
+      const email = current.channel === 'email', money = results.total.received !== null, names = {link:'Par le lien', reply:'Après une réponse'};
+      const columns = [...results.rows.map(row => [names[row.key] || row.key, row]), ...(results.rows.length > 1 ? [['Total', results.total]] : [])];
+      const line = (label, key) => '<tr><th scope="row">'+label+'</th>'+columns.map(([, row]) => '<td>'+number(Math.round(row[key]))+'</td>').join('')+'</tr>';
+      const cost = email ? 'Coût des emails non suivi dans le CRM.' : !results.cost ? 'Coût indisponible.'
+        : 'Coût : '+results.cost.label+(!money ? '' : results.return !== null ? ' · '+number(results.return)+' MAD encaissés pour 1 MAD dépensé' : results.cost.currency !== 'MAD' ? ' · autre devise que l’encaissé, sans rapport calculé' : '')+'.';
+      const notes = [cost, results.outside_report ? 'Dont '+plural(results.outside_report, 'demande', 'demandes')+' hors voyages de groupe, absente'+(results.outside_report > 1 ? 's' : '')+' de « Rentabilité des campagnes ».' : '',
+        results.other_currencies ? plural(results.other_currencies, 'encaissement', 'encaissements')+' dans une autre devise, non compté'+(results.other_currencies > 1 ? 's' : '')+'.' : ''].filter(Boolean);
+      return open+'<div class="campaign-results-table"><table><thead><tr><th scope="col"><span class="sr-only">Résultat</span></th>'+columns.map(([label]) => '<th scope="col">'+esc(label)+'</th>').join('')+'</tr></thead>'
+        +'<tbody>'+line('Demandes', 'leads')+line('Réservations', 'bookings')+line('Payés', 'paid')+(money ? line('Encaissé (MAD)', 'received') : '')+'</tbody></table></div>'
+        +notes.map(text => '<p class="campaign-meta">'+esc(text)+'</p>').join('')
+        +'<p class="campaign-hint">Demandes faites dans les '+results.days+' jours après '+(email ? 'un clic dans l’email' : 'un clic sur une carte ou une réponse au message')+'.</p></section>';
+    }
+
+    async function loadResults() {
+      if (!current || isDraft() || current.status === 'scheduled') return;
+      const id = current.id;
+      try {
+        const data = await request('results', signal, {id:String(id)});
+        if (current?.id !== id) return;
+        results = {...data.results, id}; resultsError = '';
+      } catch (failure) {
+        if (failure.name === 'AbortError' || current?.id !== id) return;
+        // Figures already on screen stay: they are only older.
+        if (results?.id !== id) resultsError = failure.message;
+      }
+      drawResults();
+    }
+
+    // The section alone, again: the focus it held goes to « Réessayer », else to its title.
+    function drawResults() {
+      const section = editor.querySelector('[data-campaign-results]');
+      if (!section) return;
+      const held = section.contains(document.activeElement);
+      section.outerHTML = resultsHtml();
+      if (held) (editor.querySelector('[data-campaign="results"]') || editor.querySelector('#campaign-results-title')).focus();
+    }
+
+    // The head stays while the period changes, so its field keeps the focus; the table is drawn again.
+    function renderComparison() {
+      editor.innerHTML = '<div class="campaign-compare"><div class="campaign-compare-head"><button type="button" class="button compact" data-campaign="back">'+icon('arrow-left')+'<span>Campagnes</span></button>'
+        +'<h3 id="campaign-compare-title" tabindex="-1">Comparer les campagnes</h3><label class="field"><span>Lancées dans les</span><select data-compare-period>'
+        +periods.map(item => '<option value="'+item.days+'"'+(item.days === period ? ' selected' : '')+'>'+esc(item.label)+'</option>').join('')+'</select></label></div>'
+        +'<div class="campaign-compare-body" data-compare-body>'+comparisonHtml()+'</div><p class="sr-only" role="status" data-compare-status></p></div>';
+      window.PrototypeControls?.enhance?.(editor);
+    }
+
+    function comparisonHtml() {
+      if (comparisonError) return '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(comparisonError)+'</span></p>'
+        +'<button type="button" class="button" data-campaign="comparison">'+icon('rotate-right')+'<span>Réessayer</span></button>';
+      if (!comparison) return '<span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span>';
+      if (!comparison.campaigns.length) return '<p class="campaign-empty">Aucune campagne lancée sur cette période.</p>';
+      const money = comparison.campaigns[0].received !== null, columns = FIGURES.filter(column => money || !column.money);
+      const cell = (row, column) => {
+        const value = figure(row, column);
+        if (value === null) return '<td><span aria-hidden="true">—</span><span class="sr-only">Non disponible</span></td>';
+        return column.of ? '<td>'+rate(value)+'<small>'+number(row[column.key])+'</small></td>' : '<td>'+(column.key === 'cost' ? esc(row.cost.label) : number(column.key === 'received' ? Math.round(value) : value))+'</td>';
+      };
+      const line = (head, row) => '<tr><th scope="row">'+head+'</th>'+columns.map(column => cell(row, column)).join('')+'</tr>';
+      const sorter = (key, label, title = '') => '<th scope="col" aria-sort="'+(order.key !== key ? 'none' : order.down ? 'descending' : 'ascending')+'"><button type="button" data-compare-sort="'+key+'"'+(title ? ' title="'+esc(title)+'"' : '')+'>'
+        +'<span>'+esc(label)+'</span>'+icon(order.key !== key ? 'sort' : order.down ? 'sort-down' : 'sort-up')+'</button></th>';
+      const column = FIGURES.find(item => item.key === order.key), value = row => column ? figure(row, column) : Date.parse(row.launched_at);
+      // What is not known stays last, whatever the order.
+      const rows = [...comparison.campaigns].sort((a, b) => { const x = value(a), y = value(b); return x === y ? 0 : x === null ? 1 : y === null ? -1 : order.down ? y - x : x - y; });
+      const notes = ['Remis : part des envoyés. Ouverts, clics, réponses, désinscriptions et plaintes : part des remis. Une ouverture d’email est approximative : comparez plutôt les clics.',
+        'Demandes : dans les '+comparison.window+' jours après un clic ou une réponse. Désinscriptions : dans les '+comparison.window+' jours après la dernière campagne reçue.',
+        '— : non disponible, comme les clics sur WhatsApp, les réponses aux emails et leur coût.',
+        comparison.outside_report ? 'Dont '+plural(comparison.outside_report, 'demande', 'demandes')+' hors voyages de groupe, absente'+(comparison.outside_report > 1 ? 's' : '')+' de « Rentabilité des campagnes ».' : '',
+        comparison.other_currencies ? plural(comparison.other_currencies, 'encaissement', 'encaissements')+' dans une autre devise, non compté'+(comparison.other_currencies > 1 ? 's' : '')+'.' : ''].filter(Boolean);
+      return '<div class="campaign-compare-table" tabindex="0" role="region" aria-labelledby="campaign-compare-title"><table><thead><tr>'+sorter('launched_at', 'Campagne', 'Trier par date de lancement')
+        +columns.map(item => sorter(item.key, item.label)).join('')+'</tr></thead>'
+        +'<tbody class="campaign-compare-channels">'+comparison.channels.map(row => line('<span>'+channelIcon(row.channel)+' '+esc(row.label)+'</span><small>'+plural(row.campaigns, 'campagne', 'campagnes')+'</small>', row)).join('')+'</tbody>'
+        +'<tbody>'+rows.map(row => line('<button type="button" data-campaign-open="'+row.id+'">'+esc(row.name)+'</button><small>'+channelIcon(row.channel)+'<span class="sr-only">'+esc(row.channel === 'email' ? 'Email' : 'WhatsApp')+'</span> '
+          +esc(when(row.launched_at).slice(0, 10))+'</small>', row)).join('')+'</tbody></table></div>'
+        +notes.map(text => '<p class="campaign-hint">'+esc(text)+'</p>').join('');
+    }
+
+    function drawComparison() {
+      const body = editor.querySelector('[data-compare-body]');
+      if (!body) return;
+      const held = body.contains(document.activeElement);
+      body.innerHTML = comparisonHtml();
+      body.removeAttribute('aria-busy');
+      if (held) (body.querySelector('[data-campaign="comparison"]') || editor.querySelector('#campaign-compare-title')).focus();
+    }
+
+    async function loadComparison() {
+      const turn = ++comparisonTurn;
+      editor.querySelector('[data-compare-body]')?.setAttribute('aria-busy', 'true');
+      try {
+        const data = await request('compare', signal, {days:String(period)});
+        if (turn !== comparisonTurn || !comparing) return;
+        comparison = data; comparisonError = '';
+        drawComparison();
+        editor.querySelector('[data-compare-status]').textContent = plural(data.campaigns.length, 'campagne', 'campagnes')+' sur cette période.';
+      } catch (failure) {
+        if (failure.name === 'AbortError' || turn !== comparisonTurn || !comparing) return;
+        comparisonError = failure.message;
+        drawComparison();
+      }
+    }
+
+    function compare() {
+      before = current?.id || before;
+      comparing = true; current = null; draft = null; comparison = null; comparisonError = ''; error = '';
+      clearTimeout(timer); clearTimeout(poll); clearTimeout(testCheck); pending?.abort(); pending = null; previewing = false;
+      page.dataset.view = 'compare';
+      const url = new URL(location.href);
+      url.searchParams.set('view', 'compare'); url.searchParams.delete('campaign');
+      history.replaceState(history.state, '', url);
+      renderEditor();
+      void loadComparison();
     }
 
     // A launched campaign's A/B test: what each subject got, the one kept, or the choice before the end of the wait.
@@ -801,6 +939,7 @@
     }
 
     function open(item) {
+      comparing = false; delete page.dataset.view;
       current = item || null;
       draft = item ? {channel:item.channel || 'whatsapp', name:item.name, audience_id:item.audience_id, topic:item.topic, template_id:item.template_id, variables:copy(item.variables),
           media:item.media || '', email:cloneEmail(item.email), when:'now', at:''}
@@ -808,12 +947,13 @@
           email:cloneEmail({layout:choices.default_layout, blocks:[emptyBlock('text')]}), when:'now', at:''} : null);
       // Completed with the template's defaults, as the server keeps them: an untouched draft is not « modified ».
       if (draft && template()) draft.variables = variablesOf();
-      saved = snapshot(); error = ''; stepError = ''; preview = null; previewError = ''; shownDestination = '';
+      saved = snapshot(); error = ''; stepError = ''; preview = null; previewError = ''; shownDestination = ''; resultsError = '';
       const url = new URL(location.href);
+      url.searchParams.delete('view');
       if (current) url.searchParams.set('campaign', String(current.id)); else url.searchParams.delete('campaign');
       history.replaceState(history.state, '', url);
       renderList(); renderEditor(); renderPanel();
-      if (isDraft()) schedulePreview(true); else void refresh();
+      if (isDraft()) schedulePreview(true); else { void refresh(); void loadResults(); }
       watch();
     }
 
@@ -968,7 +1108,9 @@
       try {
         const data = await request('get', signal, {id:String(id)});
         if (current?.id !== id) return;
+        const status = current.status;
         apply(data);
+        if (current.status !== status) void loadResults();
         if (!busy) {
           // The follow-up is drawn again every 15 seconds: the button in use keeps the focus.
           const held = editor.contains(document.activeElement) ? document.activeElement.dataset : {};
@@ -994,6 +1136,16 @@
       if (block) { if (block.getAttribute('aria-disabled') !== 'true') void blockAction(block); return; }
       if (tool) { textTool(tool); return; }
       if (event.target.closest('[data-email-expand]')) { expandPreview(event.target.closest('[data-email-expand]')); return; }
+      const sorted = event.target.closest('[data-compare-sort]');
+      if (sorted) {
+        const key = sorted.dataset.compareSort;
+        order = {key, down:order.key === key ? !order.down : true};
+        const left = editor.querySelector('.campaign-compare-table').scrollLeft;
+        drawComparison();
+        editor.querySelector('.campaign-compare-table').scrollLeft = left;
+        editor.querySelector('[data-compare-sort="'+key+'"]').focus({preventScroll:true});
+        return;
+      }
       const opener = event.target.closest('[data-campaign-open]'), action = event.target.closest('[data-campaign]');
       if (opener) {
         const item = campaigns.find(row => row.id === Number(opener.dataset.campaignOpen));
@@ -1004,7 +1156,11 @@
       if (!action || action.getAttribute('aria-disabled') === 'true') return;
       const name = action.dataset.campaign;
       if (name === 'new') { if (busy || !(await leave())) return; open(null); editor.querySelector('input[name="name"]')?.focus(); }
+      else if (name === 'compare') { if (busy || !(await leave())) return; compare(); editor.querySelector('#campaign-compare-title').focus(); }
+      else if (name === 'back') { open(campaigns.find(item => item.id === before) || campaigns[0] || null); list.querySelector('[data-campaign="compare"]')?.focus(); }
+      else if (name === 'comparison') { comparisonError = ''; drawComparison(); void loadComparison(); }
       else if (name === 'delete') void remove();
+      else if (name === 'results') { resultsError = ''; drawResults(); void loadResults(); }
       else if (name === 'preview') { preview = null; previewError = ''; renderPanel(); schedulePreview(true); }
       else if (['test', 'approve', 'launch'].includes(name)) void step(name);
       else if (['cancel', 'pause', 'resume', 'stop'].includes(name)) void command(name);
@@ -1016,6 +1172,7 @@
       if (event.target.matches('[data-launch-at]')) draft.at = event.target.value;
     }, {signal});
     host.addEventListener('change', event => {
+      if (event.target.matches('[data-compare-period]')) { period = Number(event.target.value); comparisonError = ''; void loadComparison(); return; }
       if (event.target.matches('input[name="when"]')) {
         draft.when = event.target.value;
         const field = panel.querySelector('[data-launch-at]')?.closest('.field');
@@ -1052,6 +1209,7 @@
         split:criteria.subject_split || {shares:[], hours:[]}};
       page.removeAttribute('aria-busy');
       const wanted = Number(new URL(location.href).searchParams.get('campaign'));
+      if (new URL(location.href).searchParams.get('view') === 'compare') { renderList(); compare(); return; }
       open(campaigns.find(item => item.id === wanted) || campaigns[0] || null);
     })();
     ready.catch(() => {});

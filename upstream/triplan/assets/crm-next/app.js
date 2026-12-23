@@ -853,7 +853,6 @@
       'edition-pricing':(_button,record)=>{const task=window.PrototypeEditionEditor?.editPricing(record?.id);syncSaveState();void Promise.resolve(task).catch(error=>notify(error.message)).finally(syncSaveState);},
       'edition-whatsapp':(_button,record)=>{void editionWhatsApp(record?.id);},
       'edition-travelers-retry':(_button,record)=>{void loadTravelers(record?.id);},
-      'retry-editions-page':()=>{},'retry-client-duplicates':()=>{},'retry-explicit-sources':()=>{},'retry-data-recovery':()=>{},'retry-object-history':()=>{},
       'edit-additional':()=>{const selected=W.selected();if(currentEditor()?.readOnly)return;if(editingAdditional.has(selected)){if(currentEditor().dirty(['additional'])){void saveRecord(false,['additional']);return;}editingAdditional.delete(selected);}else editingAdditional.add(selected);renderRecord();},
       'edit-stay':()=>{const selected=W.selected();if(currentEditor()?.readOnly)return;if(editingStay.has(selected)){if(currentEditor().dirty(['additional'])){void saveRecord(false,['additional']);return;}editingStay.delete(selected);}else editingStay.add(selected);renderRecord();if(editingStay.has(selected))$('#record-content [name^="additional."]')?.focus();},
       'cancel-edit-stay':()=>{editingStay.delete(W.selected());currentEditor()?.cancelFields(['additional']);renderRecord();},
@@ -875,55 +874,55 @@
     window.PrototypeLayout.prepare('editions',{hasTabs:!!(config.route.query?.lead_id||config.route.query?.contact_id||config.route.query?.edition_id||config.route.query?.destination_id||config.route.query?.evaluation_id||config.route.query?.id)});$('.skip-link').href='#editions-page';$('.skip-link').textContent='Aller aux éditions';
     $('#global-search').placeholder='Rechercher une édition…';$('#global-search').setAttribute('aria-label','Rechercher dans les éditions');
     const ready=async()=>{try{await ensureEditions();await window.PrototypeEditionPage.activate();const initial=config.route.query?.edition_id||config.route.query?.id;if(initial&&!W.opened().length)await openRecord(Number(initial),'edition');chrome();}catch(error){W.clearLoading();$('#editions-page').innerHTML=empty({title:'Éditions indisponibles',detail:error.message,action:'retry-editions-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-editions-page"]'))void ready();});void ready();
+    W.extend({actions:{'retry-editions-page':()=>{void ready();}}});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureEditions();return window.PrototypeEditionPage.search?.(query)||[];},id=>openRecord(id,'edition'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return refreshEditions({quiet:true});});
   }}).page('destinations',{match:()=>destinationPage,list:'destinations',opens:route=>route.destination_id||route.id?'destination':null,mount:()=>{
     window.PrototypeLayout.prepare('destinations',{hasTabs:!!(config.route.query?.lead_id||config.route.query?.contact_id||config.route.query?.edition_id||config.route.query?.destination_id||config.route.query?.evaluation_id||config.route.query?.id)});$('.skip-link').href='#destinations-page';$('.skip-link').textContent='Aller aux destinations';
     $('#global-search').placeholder='Rechercher une destination…';$('#global-search').setAttribute('aria-label','Rechercher dans les destinations');
     const ready=async()=>{try{await ensureDestinationPage();await window.PrototypeDestinationPage.activate();const initial=config.route.query?.destination_id||config.route.query?.id;if(initial&&!W.opened().length)await openRecord(Number(initial),'destination');chrome();}catch(error){W.clearLoading();$('#destinations-page').innerHTML=empty({title:'Destinations indisponibles',detail:error.message,action:'retry-destinations-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-destinations-page"]'))void ready();});void ready();
+    W.extend({actions:{'retry-destinations-page':()=>{void ready();}}});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureDestinationPage();return window.PrototypeDestinationPage.search(query);},id=>openRecord(id,'destination'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeDestinationPage?.reload({quiet:true});});
   }}).page('activities',{match:()=>activityPage,list:'activités',opens:route=>route.activity_id||route.id?'activity':null,mount:()=>{
     window.PrototypeLayout.prepare('activities',{hasTabs:!!(config.route.query?.activity_id||config.route.query?.id)});$('.skip-link').href='#activities-page';$('.skip-link').textContent='Aller aux activités';
     $('#global-search').placeholder='Rechercher une activité…';$('#global-search').setAttribute('aria-label','Rechercher dans les activités');
     const ready=async()=>{try{await ensureActivityPage();await window.PrototypeActivityPage.activate();const initial=config.route.query?.activity_id||config.route.query?.id;if(initial&&!W.opened().length)await openRecord(Number(initial),'activity');chrome();}catch(error){W.clearLoading();$('#activities-page').innerHTML=empty({title:'Activités indisponibles',detail:error.message,action:'retry-activities-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-activities-page"]'))void ready();});void ready();
+    W.extend({actions:{'retry-activities-page':()=>{void ready();}}});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureActivityPage();return window.PrototypeActivityPage.search(query);},id=>openRecord(id,'activity'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeActivityPage?.reload({quiet:true});});
   }}).page('evaluations',{match:()=>evaluationPage,list:'évaluations',opens:route=>route.evaluation_id||route.id?'evaluation':null,mount:()=>{
     window.PrototypeLayout.prepare('evaluations',{hasTabs:!!(config.route.query?.lead_id||config.route.query?.contact_id||config.route.query?.edition_id||config.route.query?.destination_id||config.route.query?.evaluation_id||config.route.query?.id)});$('.skip-link').href=location.href.split('#')[0]+'#evaluations-page';$('.skip-link').textContent='Aller aux évaluations';
     $('#global-search').placeholder='Rechercher une évaluation…';$('#global-search').setAttribute('aria-label','Rechercher dans les évaluations');
     const ready=async()=>{try{await ensureEvaluations();await window.PrototypeEvaluationPage.activate();const initial=config.route.query?.evaluation_id||config.route.query?.id;if(initial&&!W.opened().length)await openRecord(Number(initial),'evaluation');chrome();}catch(error){W.clearLoading();$('#evaluations-page').innerHTML=empty({title:'Évaluations indisponibles',detail:error.message,action:'retry-evaluations-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-evaluations-page"]'))void ready();});void ready();
+    W.extend({actions:{'retry-evaluations-page':()=>{void ready();}}});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureEvaluations();return window.PrototypeEvaluationPage.search(query);},id=>openRecord(id,'evaluation'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeEvaluationPage?.reload({quiet:true});});
   }}).page('contacts',{match:()=>contactsPage,list:'contacts',mount:()=>{
     window.PrototypeLayout.prepare('contacts',{hasTabs:!!(config.route.query?.contact_id||config.route.query?.lead_id||config.route.query?.id)});$('.skip-link').href=location.href.split('#')[0]+'#contacts-page';$('.skip-link').textContent='Aller aux contacts';
     $('#global-search').placeholder='Rechercher un contact…';$('#global-search').setAttribute('aria-label','Rechercher dans les contacts');
     const ready=async()=>{try{await ensureContacts();await window.PrototypeContactsPage.activate();const lead=Number(config.route.query?.lead_id),initial=Number(config.route.query?.contact_id||config.route.query?.id);if(!W.opened().length){if(Number.isSafeInteger(initial)&&initial>0)await openRecord(initial,'contact');else if(Number.isSafeInteger(lead)&&lead>0)await openRecord(lead);}chrome();}catch(error){W.clearLoading();$('#contacts-page').innerHTML=empty({title:'Contacts indisponibles',detail:error.message,action:'retry-contacts-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-contacts-page"]'))void ready();});void ready();
+    W.extend({actions:{'retry-contacts-page':()=>{void ready();}}});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureContacts();return window.PrototypeContactsPage.search(query);},id=>openRecord(id,'contact'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeContactsPage?.reload({quiet:true});});
   }}).page('wishlists',{match:()=>page==='wishlists',list:'favoris clients',mount:()=>{
     window.PrototypeLayout.prepare('wishlists',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#wishlists-page';$('.skip-link').textContent='Aller aux favoris clients';
     $('#global-search').placeholder='Rechercher un favori…';$('#global-search').setAttribute('aria-label','Rechercher dans les favoris clients');
     const ready=async()=>{try{await ensureWishlists();await window.PrototypeWishlistPage.activate();chrome();}catch(error){$('#wishlists-page').innerHTML=empty({title:'Favoris clients indisponibles',detail:error.message,action:'retry-wishlists-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-wishlists-page"]')){wishlistsTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-wishlists-page':()=>{wishlistsTask=null;void ready();}}});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureWishlists();return window.PrototypeWishlistPage.search(query);},id=>openRecord(id,'contact'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeWishlistPage?.reload({quiet:true});});
   }}).page('newsletter',{match:()=>newsletterPage,list:'inscriptions newsletter',mount:()=>{
     window.PrototypeLayout.prepare('newsletter',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#newsletter-page';$('.skip-link').textContent='Aller à la newsletter';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureNewsletter();await window.PrototypeNewsletterPage.activate();chrome();}catch(error){$('#newsletter-page').innerHTML=empty({title:'Newsletter indisponible',detail:error.message,action:'retry-newsletter-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-newsletter-page"]')){newsletterTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-newsletter-page':()=>{newsletterTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeNewsletterPage?.reload({quiet:true});});
   }}).page('blacklist-requests',{match:()=>blacklistPage,list:'demandes de blacklist',mount:()=>{
     window.PrototypeLayout.prepare('blacklist-requests',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#blacklist-requests-page';$('.skip-link').textContent='Aller aux demandes de blacklist';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureBlacklistRequests();await window.PrototypeBlacklistRequestsPage.activate();chrome();}catch(error){$('#blacklist-requests-page').innerHTML=empty({title:'Demandes de blacklist indisponibles',detail:error.message,action:'retry-blacklist-requests-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-blacklist-requests-page"]')){blacklistTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-blacklist-requests-page':()=>{blacklistTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeBlacklistRequestsPage?.reload({quiet:true});});
   }}).page('my-evaluations',{match:()=>myEvaluationsPage,list:'évaluations',mount:()=>{
     // « Mes évaluations » (#649): read only, no deep link (a row has no shareable identifier).
@@ -931,7 +930,7 @@
     window.PrototypeLayout.prepare('my-evaluations',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#my-evaluations-page';$('.skip-link').textContent='Aller à mes évaluations';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureMyEvaluations();await window.PrototypeMyEvaluationsPage.activate();chrome();}catch(error){W.clearLoading();$('#my-evaluations-page').innerHTML=empty({title:'Évaluations indisponibles',detail:error.message,action:'retry-my-evaluations-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-my-evaluations-page"]')){myEvaluationsTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-my-evaluations-page':()=>{myEvaluationsTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeMyEvaluationsPage?.reload({quiet:true});});
   }}).page('loyalty',{match:()=>loyaltyPage,list:'points de fidélité',opens:route=>route.contact_id?'contact':null,mount:()=>{
     // « Fidélité » (#652): the loyalty register; ?contact_id= opens that contact and ?tab= chooses the view, as the classic page.
@@ -939,7 +938,7 @@
     window.PrototypeLayout.prepare('loyalty',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#loyalty-page';$('.skip-link').textContent='Aller à la fidélité';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureLoyalty();await window.PrototypeLoyaltyPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'contact');chrome();}catch(error){W.clearLoading();$('#loyalty-page').innerHTML=empty({title:'Fidélité indisponible',detail:error.message,action:'retry-loyalty-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-loyalty-page"]')){loyaltyTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-loyalty-page':()=>{loyaltyTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeLoyaltyPage?.reload({quiet:true});});
   }}).page('travel-promotions',{match:()=>travelPromotionsPage,list:'codes promo',opens:route=>route.promotion_id?'promotion':null,mount:()=>{
     // « Codes promo » (#653): the travel codes; ?promotion_id= opens that code's record, as the classic editor link.
@@ -947,7 +946,7 @@
     window.PrototypeLayout.prepare('travel-promotions',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#travel-promotions-page';$('.skip-link').textContent='Aller aux codes promo';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureTravelPromotions();await window.PrototypeTravelPromotionsPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'promotion');chrome();}catch(error){W.clearLoading();$('#travel-promotions-page').innerHTML=empty({title:'Codes promo indisponibles',detail:error.message,action:'retry-travel-promotions-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-travel-promotions-page"]')){travelPromotionsTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-travel-promotions-page':()=>{travelPromotionsTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeTravelPromotionsPage?.reload({quiet:true});});
   }}).page('commerce',{match:()=>commercePage,list:'éléments de la boutique',opens:route=>route.product_id?'product':null,mount:()=>{
     // « Boutique » (#654): the classic page's tabs, ?tab= as its menu entries; ?product_id= opens that product's record.
@@ -955,28 +954,28 @@
     window.PrototypeLayout.prepare('commerce',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#commerce-page';$('.skip-link').textContent='Aller à la boutique';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureCommerce();await window.PrototypeCommercePage.activate();if(initial&&!W.opened().length)await openRecord(initial,'product');chrome();}catch(error){W.clearLoading();$('#commerce-page').innerHTML=empty({title:'Boutique indisponible',detail:error.message,action:'retry-commerce-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-commerce-page"]')){commerceTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-commerce-page':()=>{commerceTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeCommercePage?.reload({quiet:true});});
   }}).page('emails',{match:()=>emailsPage,list:'envois',mount:()=>{
     // « Emails » (#657): the classic centre's views, ?view= as the classic page; « Suivi des envois » lists the outbox.
     W.region('emails','emails-page');window.PrototypeLayout.prepare('emails',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#emails-page';$('.skip-link').textContent='Aller aux emails';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureEmails();await window.PrototypeEmailsPage.activate();chrome();}catch(error){W.clearLoading();$('#emails-page').innerHTML=empty({title:'Emails indisponibles',detail:error.message,action:'retry-emails-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-emails-page"]')){emailsTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-emails-page':()=>{emailsTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeEmailsPage?.reload({quiet:true});});
   }}).page('whatsapp-templates',{match:()=>waTemplatesPage,list:'modèles WhatsApp',mount:()=>{
     // « Marketing › Modèles WhatsApp » (#966): Meta's templates on the shared table; « Synchroniser » reads them again.
     W.region('whatsapp-templates','whatsapp-templates-page');window.PrototypeLayout.prepare('whatsapp-templates',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#whatsapp-templates-page';$('.skip-link').textContent='Aller aux modèles WhatsApp';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureWaTemplates();await window.PrototypeWhatsAppTemplatesPage.activate();chrome();}catch(error){W.clearLoading();$('#whatsapp-templates-page').innerHTML=empty({title:'Modèles WhatsApp indisponibles',detail:error.message,action:'retry-whatsapp-templates-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-whatsapp-templates-page"]')){waTemplatesTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-whatsapp-templates-page':()=>{waTemplatesTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeWhatsAppTemplatesPage?.reload({quiet:true});});
   }}).page('whatsapp',{match:()=>whatsappPage,list:'messages',mount:()=>{
     // « WhatsApp » (#658): the classic page; « Journal » lists the messages sent, ?view= keeps the open view.
     W.region('whatsapp','whatsapp-page');window.PrototypeLayout.prepare('whatsapp',{hasTabs:false});$('.skip-link').href=location.href.split('#')[0]+'#whatsapp-page';$('.skip-link').textContent='Aller aux messages WhatsApp';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureWhatsApp();await window.PrototypeWhatsAppPage.activate();chrome();}catch(error){W.clearLoading();$('#whatsapp-page').innerHTML=empty({title:'WhatsApp indisponible',detail:error.message,action:'retry-whatsapp-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-whatsapp-page"]')){whatsappTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-whatsapp-page':()=>{whatsappTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeWhatsAppPage?.reload({quiet:true});});
   }}).page('team-evaluations',{match:()=>teamEvaluationsPage,list:'évaluations équipe',opens:route=>route.evaluation_id?'team-evaluation':null,mount:()=>{
     // « Évaluations équipe » (#648); ?evaluation_id= opens that evaluation, as the classic page.
@@ -984,18 +983,18 @@
     window.PrototypeLayout.prepare('team-evaluations',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#team-evaluations-page';$('.skip-link').textContent='Aller aux évaluations équipe';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureTeamEvaluations();await window.PrototypeTeamEvaluationsPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'team-evaluation');chrome();}catch(error){W.clearLoading();$('#team-evaluations-page').innerHTML=empty({title:'Évaluations équipe indisponibles',detail:error.message,action:'retry-team-evaluations-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-team-evaluations-page"]')){teamEvaluationsTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-team-evaluations-page':()=>{teamEvaluationsTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeTeamEvaluationsPage?.reload({quiet:true});});
   }}).page('terrain',{match:()=>page==='terrain',mount:()=>{
     // Field app (#830): the accompagnateur's trips through the field API, phone first, full width.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Terrain');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à mes voyages';
     const ready=async()=>{try{assetStyle('personal-pages.css');assetStyle('field-app.css');for(const name of ['field-sync.js','field-app.js'])await editionScript(name);fieldController?.destroy();fieldController=window.TriplanNextFieldApp.mount(host,{notice:notify});await fieldController.ready;}catch(error){host.innerHTML=empty({title:'Terrain indisponible',detail:error.message,action:'retry-field-app',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-field-app"]'))void ready();});void ready();window.TriplanNextEditor.watchHeartbeat?.(()=>fieldController?.heartbeat?.());
+    W.extend({actions:{'retry-field-app':()=>{void ready();}}});void ready();window.TriplanNextEditor.watchHeartbeat?.(()=>fieldController?.heartbeat?.());
   }}).page('team-evaluation',{match:()=>page==='team-evaluation',mount:()=>{
     // Team evaluation form (#647): the signed-in member's own evaluation, full width; the server decides who may answer.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Évaluation équipe');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à l’évaluation';
     const ready=async()=>{try{assetStyle('team-evaluation.css');await editionScript('team-evaluation.js');teamEvaluation?.destroy();teamEvaluation=window.TriplanNextTeamEvaluation.mount(host,{id:config.route.query?.evaluation_id||'',preview:config.route.query?.preview==='1'});await teamEvaluation.ready;}catch(error){host.innerHTML=empty({title:'Évaluation indisponible',detail:error.message,action:'retry-team-evaluation-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-team-evaluation-page"]'))void ready();});void ready();
+    W.extend({actions:{'retry-team-evaluation-page':()=>{void ready();}}});void ready();
   }}).page('prestataires',{match:()=>page==='prestataires',list:'prestataires',opens:route=>route.tab!=='tarifs-transport'&&(route.provider_id||route.id)?'provider':null,mount:()=>{
     // Prestataires (#645): the directory and its records in the split layout; « Tarifs transport » (#871) stays a full-width working table.
     const grid=$('#dashboards-page');let view=config.route.query?.tab==='tarifs-transport'?'tarifs-transport':'prestataires',deepLink=Number(config.route.query?.provider_id||config.route.query?.id),switching=Promise.resolve();
@@ -1018,7 +1017,7 @@
     // One switch at a time; each view keeps its state while the other is shown.
     prestatairesView=next=>{switching=switching.then(()=>next==='tarifs-transport'?gridView():listView());return switching;};
     prestatairesView.current=view;
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-prestataires"]'))void prestatairesView('tarifs-transport');if(event.target.closest('[data-action="retry-providers-page"]')){providerPageTask=null;void prestatairesView('prestataires');}});
+    W.extend({actions:{'retry-prestataires':()=>{void prestatairesView('tarifs-transport');},'retry-providers-page':()=>{providerPageTask=null;void prestatairesView('prestataires');}}});
     void prestatairesView(view);
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureProviderPage();return window.PrototypeProviderPage.search(query);},id=>openRecord(id,'provider'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-prestatairesHeartbeat<30000)return;prestatairesHeartbeat=Date.now();return prestatairesView.current==='tarifs-transport'?prestatairesPage?.heartbeat():window.PrototypeProviderPage?.reload({quiet:true});});
@@ -1026,121 +1025,121 @@
     // « Doublons clients » (#638): the DRY review, full width; a comparison holds its own 3-minute pair reservation, not a record lease.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Doublons clients');$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux doublons clients';$('#global-search').disabled=true;
     const ready=async()=>{try{assetStyle('contact-extras.css');assetStyle('client-duplicates.css');await editionScript('client-duplicates-page.js');clientDuplicates?.destroy();clientDuplicates=window.TriplanNextClientDuplicates.mount(host,{notice:notify});}catch(error){host.innerHTML=empty({title:'Doublons clients indisponibles',detail:error.message,action:'retry-client-duplicates',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-client-duplicates"]'))void ready();});void ready();
+    W.extend({actions:{'retry-client-duplicates':()=>{void ready();}}});void ready();
   }}).page('explicit-sources',{match:()=>page==='explicit-sources',mount:()=>{
     // « Sources explicites » (#635): the DRY merge of declared lead sources, its history and restoration, full width.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Sources explicites');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux sources explicites';
     const ready=async()=>{try{assetStyle('client-duplicates.css');assetStyle('data-recovery.css');await editionScript('explicit-sources-page.js');explicitSources?.destroy();explicitSources=window.TriplanNextExplicitSources.mount(host,{notice:notify});await explicitSources.ready;}catch(error){host.innerHTML=empty({title:'Sources explicites indisponibles',detail:error.message,action:'retry-explicit-sources',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-explicit-sources"]'))void ready();});void ready();
+    W.extend({actions:{'retry-explicit-sources':()=>{void ready();}}});void ready();
   }}).page('data-recovery',{match:()=>page==='data-recovery',mount:()=>{
     // « Migrations & corrections techniques » (#668): the classic DRY / Recovery tools, one at a time, full width; #tool opens one.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Migrations & corrections techniques');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux migrations et corrections';
     const ready=async()=>{try{assetStyle('client-duplicates.css');assetStyle('data-recovery.css');await editionScript('data-recovery-evaluations.js');await editionScript('data-recovery-page.js');dataRecovery?.destroy();dataRecovery=window.TriplanNextDataRecovery.mount(host,{...(config.dataRecovery||{}),baseUrl:config.baseUrl,allowedPages:config.allowedPages||[],notice:notify,confirm:spec=>window.CrmConfirm.open(spec)});await dataRecovery.ready;}catch(error){host.innerHTML=empty({title:'Migrations & corrections techniques indisponibles',detail:error.message,action:'retry-data-recovery',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-data-recovery"]'))void ready();});void ready();
+    W.extend({actions:{'retry-data-recovery':()=>{void ready();}}});void ready();
   }}).page('destination-form',{match:()=>page==='destination-form',mount:()=>{
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Formulaires de réservation');$('.skip-link').href='#dashboards-page';$('.skip-link').textContent='Aller aux formulaires';$('#global-search').disabled=true;
     const ready=async()=>{try{await ensureBookingForms();window.CrmBookingFormsPage.mount(host);}catch(error){host.innerHTML=empty({title:'Formulaires indisponibles',detail:error.message,action:'retry-booking-forms',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-booking-forms"]'))void ready();});void ready();
+    W.extend({actions:{'retry-booking-forms':()=>{void ready();}}});void ready();
   }}).page('marketing-settings',{match:()=>page==='marketing-settings',mount:()=>{
     // « Marketing › Réglages » (#959): the module switch and the emergency stop, full width; MarketingGate decides each right.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Réglages marketing');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux réglages marketing';
     const ready=async()=>{try{assetStyle('marketing-settings.css');await editionScript('marketing-settings.js');marketingSettings?.destroy();marketingSettings=window.TriplanNextMarketingSettings.mount(host,{notice:notify});await marketingSettings.ready;}catch(error){host.innerHTML=empty({title:'Réglages marketing indisponibles',detail:error.message,action:'retry-marketing-settings',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-marketing-settings"]'))void ready();});void ready();
+    W.extend({actions:{'retry-marketing-settings':()=>{void ready();}}});void ready();
   }}).page('campaigns',{match:()=>page==='campaigns',mount:()=>{
     // « Marketing › Campagnes » (#968): WhatsApp campaigns, their preparation, test, launch and follow-up, full width.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Campagnes');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux campagnes';
     const ready=async()=>{try{assetStyle('campaigns.css');await editionScript('campaigns-page.js');campaignsPage?.destroy();campaignsPage=window.TriplanNextCampaigns.mount(host,{notice:notify});await campaignsPage.ready;}catch(error){host.innerHTML=empty({title:'Campagnes indisponibles',detail:error.message,action:'retry-campaigns',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-campaigns"]'))void ready();});void ready();
+    W.extend({actions:{'retry-campaigns':()=>{void ready();}}});void ready();
   }}).page('marketing-emails',{match:()=>page==='marketing-emails',mount:()=>{
     // « Marketing › Emails marketing » (#972): the reputation of each sending sub-domain, full width.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Emails marketing');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux emails marketing';
     const ready=async()=>{try{assetStyle('email-reputation.css');await editionScript('email-reputation-page.js');emailReputation?.destroy();emailReputation=window.TriplanNextEmailReputation.mount(host,{notice:notify});await emailReputation.ready;}catch(error){host.innerHTML=empty({title:'Emails marketing indisponibles',detail:error.message,action:'retry-email-reputation',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-email-reputation"]'))void ready();});void ready();
+    W.extend({actions:{'retry-email-reputation':()=>{void ready();}}});void ready();
   }}).page('audiences',{match:()=>page==='audiences',mount:()=>{
     // « Marketing › Audiences » (#963): the saved audiences, their criteria and who each channel reaches, full width.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Audiences');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux audiences';
     const ready=async()=>{try{assetStyle('audiences.css');await editionScript('audiences-page.js');audiencesPage?.destroy();audiencesPage=window.TriplanNextAudiences.mount(host,{notice:notify});await audiencesPage.ready;}catch(error){host.innerHTML=empty({title:'Audiences indisponibles',detail:error.message,action:'retry-audiences',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-audiences"]'))void ready();});void ready();
+    W.extend({actions:{'retry-audiences':()=>{void ready();}}});void ready();
   }}).page('inbox',{match:()=>page==='inbox',mount:()=>{
     // « Marketing › Boîte de réception » (#977): the WhatsApp conversations beside the open one, full width; ?conversation= opens one.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Boîte de réception');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à la boîte de réception';
     const ready=async()=>{try{assetStyle('inbox.css');await editionScript('inbox-page.js');inboxPage?.destroy();inboxPage=window.TriplanNextInbox.mount(host,{notice:notify,conversation:config.route.query?.conversation});await inboxPage.ready;}catch(error){host.innerHTML=empty({title:'Boîte de réception indisponible',detail:error.message,action:'retry-inbox',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-inbox"]'))void ready();});void ready();
+    W.extend({actions:{'retry-inbox':()=>{void ready();}}});void ready();
   }}).page('website-content',{match:()=>page==='website-content',mount:()=>{
     // « Contenu du site » (#665): the classic editor of the public pages' texts and images, full width; ?page_tab= opens a page.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Contenu du site');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller au contenu du site';
     const ready=async()=>{try{assetStyle('website-content.css');await editionScript('website-content-page.js');websiteContent?.destroy();websiteContent=window.TriplanNextWebsiteContent.mount(host,{page:config.route.query?.page_tab,notice:notify});await websiteContent.ready;}catch(error){host.innerHTML=empty({title:'Contenu du site indisponible',detail:error.message,action:'retry-website-content',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-website-content"]'))void ready();});void ready();
+    W.extend({actions:{'retry-website-content':()=>{void ready();}}});void ready();
   }}).page('seo',{match:()=>page==='seo',mount:()=>{
     // « Référencement (SEO) » (#665): the classic SEO overview and pages, full width; ?tab= opens a tab. Charts come from the dashboards' module.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Référencement (SEO)');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller au référencement';
     const ready=async()=>{try{assetStyle('seo.css');await editionScript('dashboard-charts.js').catch(()=>{});await editionScript('seo-page.js');seoPage?.destroy();seoPage=window.TriplanNextSeo.mount(host,{tab:config.route.query?.tab,modal,notice:notify});await seoPage.ready;}catch(error){host.innerHTML=empty({title:'Référencement indisponible',detail:error.message,action:'retry-seo',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-seo"]'))void ready();});void ready();
+    W.extend({actions:{'retry-seo':()=>{void ready();}}});void ready();
   }}).page('ga4-loader',{match:()=>page==='ga4-loader',mount:()=>{
     // « Google Analytics 4 » (#666 part 2): the classic loader, full width, over its unchanged triplan_ga4_loader action.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Google Analytics 4');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à Google Analytics 4';
     const ready=async()=>{try{assetStyle('analytics-loaders.css');await editionScript('ga4-loader-page.js');ga4Loader?.destroy();ga4Loader=window.TriplanNextGa4Loader.mount(host,{config:config.ga4Loader||{}});await ga4Loader.ready;}catch(error){host.innerHTML=empty({title:'Google Analytics 4 indisponible',detail:error.message,action:'retry-ga4-loader',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-ga4-loader"]'))void ready();});void ready();
+    W.extend({actions:{'retry-ga4-loader':()=>{void ready();}}});void ready();
   }}).page('meta-campaign-loader',{match:()=>page==='meta-campaign-loader',mount:()=>{
     // « Chargeur de campagnes Meta » (#666 part 2): the classic loader, full width, over its unchanged triplan_meta_campaign_loader action.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Chargeur de campagnes Meta');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller au chargeur de campagnes Meta';
     const ready=async()=>{try{assetStyle('analytics-loaders.css');await editionScript('meta-loader-page.js');metaLoader?.destroy();metaLoader=window.TriplanNextMetaLoader.mount(host,{config:config.metaLoader||{}});await metaLoader.ready;}catch(error){host.innerHTML=empty({title:'Chargeur de campagnes Meta indisponible',detail:error.message,action:'retry-meta-loader',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-meta-loader"]'))void ready();});void ready();
+    W.extend({actions:{'retry-meta-loader':()=>{void ready();}}});void ready();
   }}).page('tracking-simulator',{match:()=>page==='tracking-simulator',mount:()=>{
     // « Simulateur de tracking » (#667): the classic tracking map and simulation, full width, over the unchanged tracking_diagnostics and tracking_simulate actions.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Simulateur de tracking');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller au simulateur de tracking';
     const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('tracking-simulator.css');await editionScript('tracking-simulator-page.js');trackingSimulator?.destroy();trackingSimulator=window.TriplanNextTrackingSimulator.mount(host,{confirm:spec=>window.CrmConfirm.open(spec),keysUrl:config.allowedPages.includes('api-keys')?config.baseUrl+'api-keys?tab=meta':''});await trackingSimulator.ready;}catch(error){host.innerHTML=empty({title:'Simulateur de tracking indisponible',detail:error.message,action:'retry-tracking-simulator',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-tracking-simulator"]'))void ready();});void ready();
+    W.extend({actions:{'retry-tracking-simulator':()=>{void ready();}}});void ready();
   }}).page('cron-audit',{match:()=>page==='cron-audit',mount:()=>{
     // « Tâches planifiées » (#668): the classic scheduled-jobs audit, full width, read through triplan_next_cron_audit; « Exécuter » and « Tester » call the unchanged run_scheduled_action_now action.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Tâches planifiées');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux tâches planifiées';
     const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('cron-audit.css');await editionScript('cron-audit-page.js');cronAudit?.destroy();cronAudit=window.TriplanNextCronAudit.mount(host,{notice:notify,confirm:spec=>window.CrmConfirm.open(spec),whatsappUrl:config.allowedPages.includes('whatsapp')?config.baseUrl+'whatsapp':''});await cronAudit.ready;}catch(error){host.innerHTML=empty({title:'Tâches planifiées indisponibles',detail:error.message,action:'retry-cron-audit',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-cron-audit"]'))void ready();});void ready();
+    W.extend({actions:{'retry-cron-audit':()=>{void ready();}}});void ready();
  }}).page('evaluation-forms',{match:()=>page==='evaluation-forms',mount:()=>{
     // « Formulaires d’évaluation » (#650): the classic configuration of the six evaluation forms, full width; ?type= opens one.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Formulaires d’évaluation');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux formulaires d’évaluation';
     const ready=async()=>{try{assetStyle('evaluation-forms.css');await editionScript('evaluation-forms-page.js');evaluationForms?.destroy();evaluationForms=window.TriplanNextEvaluationForms.mount(host,{type:config.route.query?.type,notice:notify,confirm:spec=>window.CrmConfirm.open(spec)});await evaluationForms.ready;}catch(error){host.innerHTML=empty({title:'Formulaires d’évaluation indisponibles',detail:error.message,action:'retry-evaluation-forms',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-evaluation-forms"]'))void ready();});void ready();
+    W.extend({actions:{'retry-evaluation-forms':()=>{void ready();}}});void ready();
   }}).page('lifecycle-workflows',{match:()=>page==='lifecycle-workflows',mount:()=>{
     // « Cycles de vie et workflows » (#664): the classic lifecycle and workflow manager, full width; ?type= opens a lead type, ?tab= a tab.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Cycles de vie et workflows');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux cycles de vie';
     const ready=async()=>{try{assetStyle('lifecycles.css');await editionScript('lifecycles-page.js');lifecyclesPage?.destroy();lifecyclesPage=window.TriplanNextLifecycles.mount(host,{type:config.route.query?.type,tab:config.route.query?.tab});await lifecyclesPage.ready;}catch(error){host.innerHTML=empty({title:'Cycles de vie indisponibles',detail:error.message,action:'retry-lifecycles',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-lifecycles"]'))void ready();});void ready();
+    W.extend({actions:{'retry-lifecycles':()=>{void ready();}}});void ready();
   }}).page('notification-settings',{match:()=>page==='notification-settings',mount:()=>{
     // « Notifications push » (#659): the classic push subscriptions per user and lead type, the devices and the test push, full width.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Notifications push');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux notifications push';
     const ready=async()=>{try{assetStyle('push-settings.css');await editionScript('push-settings-page.js');pushSettings?.destroy();pushSettings=window.TriplanNextPushSettings.mount(host,{notice:notify});await pushSettings.ready;}catch(error){host.innerHTML=empty({title:'Notifications push indisponibles',detail:error.message,action:'retry-push-settings',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-push-settings"]'))void ready();});void ready();
+    W.extend({actions:{'retry-push-settings':()=>{void ready();}}});void ready();
   }}).page('api-keys',{match:()=>page==='api-keys',mount:()=>{
     // « Clés API & intégrations » (#666): the classic integrations form, one tab per provider, full width; ?tab= opens a tab.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Clés API & intégrations');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux clés API';
     const ready=async()=>{try{assetStyle('api-keys.css');await editionScript('api-keys-page.js');apiKeysPage?.destroy();apiKeysPage=window.TriplanNextApiKeys.mount(host,{tab:config.route.query?.tab,notice:notify});await apiKeysPage.ready;}catch(error){host.innerHTML=empty({title:'Clés API indisponibles',detail:error.message,action:'retry-api-keys',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-api-keys"]'))void ready();});void ready();
+    W.extend({actions:{'retry-api-keys':()=>{void ready();}}});void ready();
   }}).page('triplan-options',{match:()=>page==='triplan-options',mount:()=>{
     // « Options Triplan » (#663): the classic options page, one tab per section, full width; ?tab= opens a tab. Saves through the classic handlers.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Options Triplan');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux options Triplan';
     const ready=async()=>{try{assetStyle('triplan-options.css');await editionScript('triplan-options-page.js');triplanOptionsPage?.destroy();triplanOptionsPage=window.TriplanNextTriplanOptions.mount(host,{tab:config.route.query?.tab,notice:notify});await triplanOptionsPage.ready;}catch(error){host.innerHTML=empty({title:'Options Triplan indisponibles',detail:error.message,action:'retry-triplan-options',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-triplan-options"]'))void ready();});void ready();
+    W.extend({actions:{'retry-triplan-options':()=>{void ready();}}});void ready();
   }}).page('finance',{match:()=>page==='finance',mount:()=>{
     // « Finance » (#662): the classic payment methods and targets editor, full width, over its unchanged save_crm_finance_config action.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Finance');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à la configuration finance';
     const ready=async()=>{try{assetStyle('finance.css');await editionScript('finance-page.js');financePage?.destroy();financePage=window.TriplanNextFinance.mount(host,{config:config.finance,canEdit:!!config.financeEditor?.canEdit,notice:notify,confirm:spec=>window.CrmConfirm.open(spec)});await financePage.ready;}catch(error){host.innerHTML=empty({title:'Configuration finance indisponible',detail:error.message,action:'retry-finance',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-finance"]'))void ready();});void ready();
+    W.extend({actions:{'retry-finance':()=>{void ready();}}});void ready();
   }}).page('object-history',{match:()=>page==='object-history',mount:()=>{
     // « Historique des fiches » (#668): the classic record history (versions, comparison, restore), full width, over the unchanged triplan_object_history action.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Historique des fiches');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à l’historique des fiches';
     const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('object-history.css');await editionScript('object-history-page.js');objectHistory?.destroy();objectHistory=window.TriplanNextObjectHistory.mount(host,{...(config.objectHistory||{}),canView:config.canViewRevisions===true,notice:notify});await objectHistory.ready;}catch(error){host.innerHTML=empty({title:'Historique des fiches indisponible',detail:error.message,action:'retry-object-history',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-object-history"]'))void ready();});void ready();
+    W.extend({actions:{'retry-object-history':()=>{void ready();}}});void ready();
   }}).page('docs',{match:()=>page==='docs',mount:()=>{
     // « Docs » (#668): the classic guides list and, with ?doc=, one guide rendered from its classic partial, full width.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Documentation');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à la documentation';
     const ready=async()=>{try{assetStyle('docs.css');await editionScript('docs-page.js');docsPage?.destroy();docsPage=window.TriplanNextDocs.mount(host,{doc:config.route.query?.doc,baseUrl:config.baseUrl});await docsPage.ready;}catch(error){host.innerHTML=empty({title:'Documentation indisponible',detail:error.message,action:'retry-docs',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-docs"]'))void ready();});void ready();
+    W.extend({actions:{'retry-docs':()=>{void ready();}}});void ready();
   }}).page('dashboard-marketing-costs',{match:()=>adCostsPage,mount:()=>{
     // « Coûts & publicités » (#651): the production costs page, full width, over its unchanged dashboard_* actions.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Coûts & publicités');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux coûts et publicités';
     const ready=async()=>{try{assetStyle('ad-costs.css');await editionScript('ad-costs-data.js');await editionScript('ad-costs-page.js');adCosts?.destroy();adCosts=window.PrototypeAdCostsPage.mount(host,{...(config.adCosts||{}),notice:notify,confirm:spec=>window.CrmConfirm.open(spec),dashboardUrl:config.allowedPages.includes('dashboard-marketing')?config.baseUrl+'dashboard-marketing':''});await adCosts.ready;}catch(error){host.innerHTML=empty({title:'Coûts & publicités indisponibles',detail:error.message,action:'retry-ad-costs',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-ad-costs"]'))void ready();});void ready();
+    W.extend({actions:{'retry-ad-costs':()=>{void ready();}}});void ready();
   }});
   // « RH › Employés » (#1368): the private employee files through triplan_next_employees, which checks the HR right
   // (page rh.employees and action hr.files) on every request; ?user_id= opens that file. Holders of the right also get
@@ -1160,7 +1159,7 @@
     window.PrototypeLayout.prepare('employees',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#employees-page';$('.skip-link').textContent='Aller aux employés';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureEmployees();await window.PrototypeEmployeesPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'employee');chrome();}catch(error){W.clearLoading();$('#employees-page').innerHTML=empty({title:'Employés indisponibles',detail:error.message,action:'retry-employees-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-employees-page"]')){employeesTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-employees-page':()=>{employeesTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values()){void entry.controllers.employee?.heartbeat?.().catch(()=>{});void entry.controllers.leave?.heartbeat?.();void entry.controllers['equipment-card']?.heartbeat?.();}if(document.hidden||interacting())return;return window.PrototypeEmployeesPage?.reload({quiet:true});});
   }});
   W.extend({selected(selected,opened){window.PrototypeEmployeesPage?.selected(selected,opened);}});
@@ -1182,7 +1181,7 @@
     window.PrototypeLayout.prepare('cash',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#cash-page';$('.skip-link').textContent='Aller aux caisses';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureCash();await window.PrototypeCashPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'cash');chrome();}catch(error){W.clearLoading();$('#cash-page').innerHTML=empty({title:'Caisses indisponibles',detail:error.message,action:'retry-cash-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-cash-page"]')){cashTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-cash-page':()=>{cashTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values())void entry.controllers.cash?.heartbeat?.().catch(()=>{});if(document.hidden||interacting())return;return window.PrototypeCashPage?.reload({quiet:true});});
   }});
   W.extend({selected(selected,opened){window.PrototypeCashPage?.selected(selected,opened);}});
@@ -1209,7 +1208,7 @@
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label',label);$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux congés';
     const ready=async()=>{try{for(const style of ['analytics-loaders.css','trip-pay.css','leave.css'])assetStyle(style);await editionScript('leave.js');await editionScript(script);leaveView?.destroy();
       leaveView=(name==='leave'?window.TriplanNextLeavePage:window.TriplanNextMyLeave).mount(host,{year:config.route.query?.annee,leaveId:config.route.query?.leave_id,notice:notify,employeeUrl:config.baseUrl+'employees?user_id='});await leaveView.ready;}catch(error){host.innerHTML=empty({title:'Congés indisponibles',detail:error.message,action:'retry-leave',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-leave"]'))void ready();});void ready();
+    W.extend({actions:{'retry-leave':()=>{void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting())return;return leaveView?.reload();});
   }});
   // « Matériel » (#1587) on an employee file: what the person holds, read only, kept apart from the file's data and version.
@@ -1235,7 +1234,7 @@
     window.PrototypeLayout.prepare('equipment',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#equipment-page';$('.skip-link').textContent='Aller au matériel';
     $('#global-search').disabled=true;
     const ready=async()=>{try{await ensureEquipment();await window.PrototypeEquipmentPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'equipment');chrome();}catch(error){W.clearLoading();$('#equipment-page').innerHTML=empty({title:'Matériel indisponible',detail:error.message,action:'retry-equipment-page',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-equipment-page"]')){equipmentTask=null;void ready();}});void ready();
+    W.extend({actions:{'retry-equipment-page':()=>{equipmentTask=null;void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values())void entry.controllers.equipment?.heartbeat?.().catch(()=>{});if(document.hidden||interacting())return;return window.PrototypeEquipmentPage?.reload({quiet:true});});
   }});
   W.extend({selected(selected,opened){window.PrototypeEquipmentPage?.selected(selected,opened);}});
@@ -1245,7 +1244,7 @@
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Mon matériel');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à mon matériel';
     const ready=async()=>{try{for(const style of ['analytics-loaders.css','trip-pay.css','equipment.css'])assetStyle(style);await editionScript('equipment.js');await editionScript('my-equipment-page.js');myEquipment?.destroy();
       myEquipment=window.TriplanNextMyEquipment.mount(host,{equipmentId:config.route.query?.equipment_id,notice:notify,modal,confirm:spec=>window.CrmConfirm.open(spec)});await myEquipment.ready;}catch(error){host.innerHTML=empty({title:'Matériel indisponible',detail:error.message,action:'retry-my-equipment',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-my-equipment"]'))void ready();});void ready();
+    W.extend({actions:{'retry-my-equipment':()=>{void ready();}}});void ready();
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting())return;return myEquipment?.reload();});
   }});
   // « RH › Paie des voyages » (#1371): each trip's accompagnateur pay by departure month and the pay settings, full width,
@@ -1254,7 +1253,7 @@
   crmHost.page('trip-pay',{match:()=>page==='trip-pay',mount:()=>{
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Paie des voyages');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à la paie des voyages';
     const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('trip-pay.css');await editionScript('trip-pay-page.js');tripPay?.destroy();tripPay=window.TriplanNextTripPay.mount(host,{month:config.route.query?.month,notice:notify});await tripPay.ready;}catch(error){host.innerHTML=empty({title:'Paie des voyages indisponible',detail:error.message,action:'retry-trip-pay',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-trip-pay"]'))void ready();});void ready();
+    W.extend({actions:{'retry-trip-pay':()=>{void ready();}}});void ready();
   }});
   // « RH › Relevés de paie » (#1372): each Freelance accompagnateur's monthly statement, bonuses and deductions, approval and
   // payment, full width, through triplan_next_pay_statements, which checks the approval right (page rh.pay-statements and action
@@ -1263,7 +1262,7 @@
   crmHost.page('pay-statements',{match:()=>page==='pay-statements',mount:()=>{
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Relevés de paie');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux relevés de paie';
     const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('trip-pay.css');assetStyle('pay-statements.css');await editionScript('pay-statements-page.js');payStatements?.destroy();payStatements=window.TriplanNextPayStatements.mount(host,{month:config.route.query?.month,userId:config.route.query?.user_id,notice:notify});await payStatements.ready;}catch(error){host.innerHTML=empty({title:'Relevés de paie indisponibles',detail:error.message,action:'retry-pay-statements',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-pay-statements"]'))void ready();});void ready();
+    W.extend({actions:{'retry-pay-statements':()=>{void ready();}}});void ready();
   }});
   // « RH › Paie des salariés » (#1375): the salaried staff's monthly payroll, its approval and payment, and the payroll
   // settings, full width, through triplan_next_payroll, which checks the right (page rh.payroll and action hr.approve-pay) on
@@ -1272,7 +1271,7 @@
   crmHost.page('payroll',{match:()=>page==='payroll',mount:()=>{
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Paie des salariés');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à la paie des salariés';
     const ready=async()=>{try{for(const style of ['analytics-loaders.css','trip-pay.css','pay-statements.css','payroll.css'])assetStyle(style);await editionScript('payroll-settings.js');await editionScript('payroll-page.js');payroll?.destroy();payroll=window.TriplanNextPayroll.mount(host,{month:config.route.query?.month,userId:config.route.query?.user_id,notice:notify});await payroll.ready;}catch(error){host.innerHTML=empty({title:'Paie des salariés indisponible',detail:error.message,action:'retry-payroll',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-payroll"]'))void ready();});void ready();
+    W.extend({actions:{'retry-payroll':()=>{void ready();}}});void ready();
   }});
   // « Ma paie » (#1372): the signed-in person's approved statements, read only, through the personal operation my_pay, which
   // serves only the signed-in account. Open to every admitted account, like « Mon calendrier ».
@@ -1280,7 +1279,7 @@
   crmHost.page('my-pay',{match:()=>page==='my-pay',mount:()=>{
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Ma paie');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à ma paie';
     const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('trip-pay.css');assetStyle('pay-statements.css');await editionScript('my-pay-page.js');myPay?.destroy();myPay=window.TriplanNextMyPay.mount(host,{});await myPay.ready;}catch(error){host.innerHTML=empty({title:'Ma paie indisponible',detail:error.message,action:'retry-my-pay',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-my-pay"]'))void ready();});void ready();
+    W.extend({actions:{'retry-my-pay':()=>{void ready();}}});void ready();
   }});
   // « Mon expérience » (#1431): the signed-in person's own trips per destination, read only, through the personal operation
   // my_experience, which serves only the signed-in account.
@@ -1288,7 +1287,7 @@
   crmHost.page('my-experience',{match:()=>page==='my-experience',mount:()=>{
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Mon expérience');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à mon expérience';
     const ready=async()=>{try{assetStyle('analytics-loaders.css');assetStyle('experience.css');await editionScript('experience.js');myExperience?.destroy();myExperience=window.TriplanNextExperience.mount(host,{});await myExperience.ready;}catch(error){host.innerHTML=empty({title:'Mon expérience indisponible',detail:error.message,action:'retry-my-experience',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-my-experience"]'))void ready();});void ready();
+    W.extend({actions:{'retry-my-experience':()=>{void ready();}}});void ready();
   }});
   // Availability (#1432): « Mes disponibilités » (an accompagnateur's own days) and « Disponibilités » (an organiser picks an
   // accompagnateur, ?user_id=), full width, over the REST routes triplan/v1/hr/disponibilites, which check every call.
@@ -1304,7 +1303,7 @@
       const view=availability=(grid?window.TriplanNextAvailabilityGrid:window.TriplanNextAvailability).mount(host,{mode,userId:config.route.query?.user_id,month:config.route.query?.month,rest:config.availability?.rest,notice:notify,slot});
       if(slot)availabilityRequests=window.TriplanNextAvailabilityRequests.mount(slot,{rest:config.availability?.rest,notice:notify,open:view.open?(id,month)=>view.open(id,month):null,changed:()=>{if(!view.dirty())void view.reload();}});
       await availability.ready;}catch(error){host.innerHTML=empty({title:'Impossible d’ouvrir '+label.toLowerCase(),detail:error.message,action:'retry-availability',label:'Réessayer'});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-availability"]'))void ready();});void ready();
+    W.extend({actions:{'retry-availability':()=>{void ready();}}});void ready();
   }});
   // An organiser opens an accompagnateur's days from the record (Utilisateurs, Accompagnateurs) through « Autres actions ».
   const availabilityKind=crmHost.spec('user');

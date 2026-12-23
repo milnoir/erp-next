@@ -136,7 +136,7 @@
       window.PrototypeSegments.sync(root.querySelector('.prestataires-views'), 'tarifs-transport');
       onView('prestataires');
     });
-    root.addEventListener('click', event => { if (event.target.closest('[data-action="retry-transport-grid"]')) void grid?.load(); });
+    root.addEventListener('click', event => { if (event.target.closest('[data-action="retry-transport-grid"]')) { event.stopPropagation(); void grid?.load(); } });
     const unmountSegments = window.PrototypeSegments.mount(root);
     start();
 

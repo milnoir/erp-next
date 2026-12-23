@@ -89,6 +89,52 @@
 .campaign-reasons li, .campaign-list-reasons li, .campaign-timeline li { display:flex; justify-content:space-between; gap:8px; color:var(--muted); font-size:var(--type-meta); font-variant-numeric:tabular-nums; }
 .campaign-timeline li span:last-child { text-align:right; }
 
+/* What the campaign brought in (#964): one line per figure, one column per origin, so it fits a phone. */
+.campaign-results { display:grid; gap:8px; min-width:0; }
+.campaign-results h4 { margin:0; font-size:13px; }
+.campaign-results h4:focus { outline:0; }
+.campaign-results .button { justify-self:start; min-height:44px; }
+.campaign-results-table { min-width:0; overflow-x:auto; border:1px solid var(--border); border-radius:var(--control-radius); }
+.campaign-results table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+.campaign-results th, .campaign-results td { padding:8px 10px; border-top:1px solid var(--border); text-align:right; }
+.campaign-results td { white-space:nowrap; }
+.campaign-results thead th { border-top:0; color:var(--muted); font-size:var(--type-meta); font-weight:600; vertical-align:bottom; }
+.campaign-results tbody th { color:var(--text); font-weight:400; text-align:left; }
+.campaign-results td:last-child { font-weight:700; }
+
+/* « Comparer les campagnes » (#964): the whole page; the table scrolls inside its frame, the campaign's name stays in view. */
+.campaigns[data-view="compare"] { grid-template-columns:minmax(0,1fr); grid-template-areas:"editor"; }
+.campaigns[data-view="compare"] > :is(.campaign-list,.campaign-panel) { display:none; }
+.campaign-compare-open { justify-content:center; width:100%; }
+.campaign-compare, .campaign-compare-body { display:grid; gap:10px; min-width:0; }
+.campaign-compare-body > .button { justify-self:start; min-height:44px; }
+.campaign-compare-body[aria-busy="true"] > .campaign-compare-table { opacity:.55; }
+.campaign-compare-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; min-width:0; }
+.campaign-compare-head h3 { margin:0; font-size:16px; }
+.campaign-compare-head h3:focus { outline:0; }
+.campaign-compare-head .field { display:flex; flex-direction:row; align-items:center; gap:8px; min-width:0; margin:0 0 0 auto; font-size:13px; }
+.campaign-compare-head .field > span:first-child { color:var(--muted); white-space:nowrap; }
+/* Positioned: the texts for screen readers inside stay in its scroll instead of widening the page. */
+.campaign-compare-table { position:relative; min-width:0; overflow-x:auto; border:1px solid var(--border); border-radius:var(--control-radius); transition:opacity var(--motion-fast) var(--ease); }
+.campaign-compare-table:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.campaign-compare table { width:100%; border-collapse:separate; border-spacing:0; font-size:13px; font-variant-numeric:tabular-nums; }
+.campaign-compare th, .campaign-compare td { padding:7px 6px; border-top:1px solid var(--border); text-align:right; vertical-align:middle; }
+.campaign-compare td { white-space:nowrap; }
+.campaign-compare tr > :first-child { position:sticky; left:0; z-index:1; width:180px; min-width:150px; max-width:220px; padding-left:10px; background:var(--surface); text-align:left; }
+.campaign-compare thead th { padding:0; border-top:0; vertical-align:bottom; }
+.campaign-compare :is(td,th) small { display:block; color:var(--muted); font-size:var(--type-meta); font-weight:400; }
+.campaign-compare-channels th, .campaign-compare-channels td { font-weight:700; }
+.campaign-compare-channels tr:last-child > * { border-bottom:2px solid var(--border); }
+.campaign-compare [data-compare-sort] { display:inline-flex; align-items:flex-end; justify-content:flex-end; gap:5px; width:100%; min-height:44px; padding:8px 6px; border:0; background:transparent;
+  color:var(--muted); font:inherit; font-size:var(--type-meta); font-weight:600; line-height:1.25; text-align:inherit; cursor:pointer; }
+.campaign-compare tr > :first-child [data-compare-sort] { justify-content:flex-start; padding-left:0; }
+.campaign-compare [data-compare-sort]:hover, .campaign-compare [aria-sort]:not([aria-sort="none"]) [data-compare-sort] { color:var(--text); }
+.campaign-compare [aria-sort="none"] i { opacity:.35; }
+.campaign-compare tbody th [data-campaign-open] { display:block; width:100%; min-height:24px; padding:0; border:0; background:transparent; color:var(--text); font:inherit; font-weight:600; overflow-wrap:anywhere; text-align:left; cursor:pointer; }
+/* Inside the button: the scrolling frame would cut a ring drawn around it. */
+.campaign-compare-table button:focus-visible { outline:2px solid var(--accent-ink); outline-offset:-2px; border-radius:4px; }
+.campaign-compare tbody th [data-campaign-open]:hover { color:var(--accent-ink); text-decoration:underline; }
+
 /* Send panel. */
 .campaign-panel-body { display:grid; gap:12px; min-width:0; transition:opacity var(--motion-fast) var(--ease); }
 .campaign-panel-body.is-stale { opacity:.55; }
@@ -196,8 +242,11 @@
   .campaign-when label { min-height:44px; }
   .email-add .button, .email-text-tools .button { flex:1 1 auto; justify-content:center; }
   .email-text-tools { display:grid; grid-template-columns:1fr 1fr; }
+  .campaign-compare-head .field { flex:1 1 100%; margin-left:0; }
+  .campaign-compare tr > :first-child { width:130px; min-width:130px; max-width:130px; }
 }
 @media (pointer:coarse) {
+  .campaign-compare tbody th [data-campaign-open] { min-height:44px; }
   .email-block-tools .icon-button, .email-add .button, .email-text-tools .button, .email-block-pick, .campaign-email-head .button, .campaign-frame-switch .button { min-width:44px; min-height:44px; }
 }
 @media (max-width:767px) {
@@ -205,5 +254,5 @@
   .app .campaigns-page { padding-bottom:var(--dock-space,0px); }
 }
 @media (prefers-reduced-motion:reduce) {
-  .campaign-item, .campaign-panel-body, .campaign-bar span, .campaign-email-stage .campaign-email-iframe { transition:none; }
+  .campaign-item, .campaign-panel-body, .campaign-compare-table, .campaign-bar span, .campaign-email-stage .campaign-email-iframe { transition:none; }
 }

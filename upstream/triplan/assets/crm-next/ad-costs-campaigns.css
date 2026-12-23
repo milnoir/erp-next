@@ -55,7 +55,37 @@
 .campaign-products-dialog [data-remove] { margin-right:auto; }
 .campaign-products-boxes { display:grid; gap:4px; }
 .campaign-products-boxes label { display:flex; align-items:center; gap:8px; min-height:32px; font-size:var(--type-ui); }
+/* Status and budget of a Meta campaign, and the dialog of its three actions (#1602, ad-costs-campaign-actions.js). */
+.ad-costs-state,.ad-costs-state > span { display:flex; align-items:center; gap:4px 8px; }
+.ad-costs-state > span { flex-wrap:wrap; }
+.ad-costs-state > span:empty { display:none; }
+.ad-costs-state { color:var(--muted); font-size:var(--type-meta); }
+.ad-costs-campaign .ad-costs-state { min-height:28px; margin-top:2px; white-space:nowrap; }
+.ad-costs-state .icon-button { width:28px; height:28px; color:var(--muted); font-size:12px; }
+.ad-costs-states { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
+.ad-costs-states:empty { display:none; }
+.ad-costs-campaign-tools .ad-costs-states .button { margin-left:0; }
+.ad-costs-state .is-warning,.campaign-actions-dialog .badge.is-warning { color:var(--warning); background:var(--warning-surface); }
+.campaign-actions-dialog { width:min(520px, calc(100% - 32px)); }
+.campaign-actions-dialog [data-now] { display:grid; gap:16px; }
+.campaign-actions-now { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+.campaign-actions-dialog .ad-costs-state { color:var(--text); font-size:var(--type-ui); }
+.campaign-actions-dialog form { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px; }
+.campaign-actions-dialog form .field { margin:0; }
+.campaign-actions-hint { grid-column:1 / -1; margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.5; }
+.campaign-actions-status { margin:16px 0 0; font-size:var(--type-ui); }
+.campaign-actions-status:empty { margin:0; }
+.campaign-actions-dialog .form-error { margin:16px 0 0; }
+.campaign-actions-dialog section { margin-top:20px; }
+.campaign-actions-dialog h3 { margin:0 0 8px; font-size:var(--type-ui); }
+.campaign-actions-dialog section ul { display:grid; max-height:190px; margin:0; padding:0; overflow-y:auto; list-style:none; }
+.campaign-actions-dialog li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 8px; padding:8px 0; border-top:1px solid var(--border); font-size:var(--type-ui); }
+.campaign-actions-dialog li small { grid-column:1 / -1; color:var(--muted); font-size:var(--type-meta); }
+.campaign-actions-dialog .dialog-actions { flex-wrap:wrap; }
+.campaign-actions-dialog [data-meta] { margin-right:auto; color:inherit; text-decoration:none; }
 @media (max-width:767px) {
+  .ad-costs-state .icon-button { width:44px; height:44px; }
+  .campaign-actions-dialog .button { min-height:44px; }
   .ad-costs-product .button,.ad-costs-campaign-tools .button,.campaign-products-dialog .button,.campaign-products-boxes label { min-height:44px; }
   .ad-costs-product .icon-button { width:44px; height:44px; }
   .ad-costs-scroll .ad-costs-dest-toggle { min-height:44px; }

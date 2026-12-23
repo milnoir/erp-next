@@ -67,8 +67,10 @@
   const cost = (item, currency) => item.cpl != null && item.cpl_low_sample
     ? '<td class="ad-costs-low">'+esc(unit(item.cpl, item.currency || currency))+'<small>trop peu de leads</small></td>'
     : '<td>'+esc(unit(item.cpl, item.currency || currency))+'</td>';
+  // Its status and budget in Meta, and the three actions (#1602): ad-costs-campaign-actions.js.
+  const actions = () => window.TriplanNextCampaignActions;
   /** One campaign's row, and the row of the destinations its leads asked for (id: that row's element id). */
-  const row = (item, currency, id, {open = false, can = false} = {}) => '<tr class="ad-costs-campaign'+settled(item)+'"><td>'+esc(item.campaign)+'</td><td>'+product(item, can)+'</td><td>'+esc(item.platform_label)+'</td><td>'+esc(spend(item))+'</td><td>'+esc(item.leads)+'</td><td>'+esc(Number(item.bookings) || 0)+'</td><td>'+esc(item.meta_bookings ?? '—')+'</td>'
+  const row = (item, currency, id, {open = false, can = false} = {}) => '<tr class="ad-costs-campaign'+settled(item)+'"><td>'+esc(item.campaign)+(actions()?.cell(item) || '')+'</td><td>'+product(item, can)+'</td><td>'+esc(item.platform_label)+'</td><td>'+esc(spend(item))+'</td><td>'+esc(item.leads)+'</td><td>'+esc(Number(item.bookings) || 0)+'</td><td>'+esc(item.meta_bookings ?? '—')+'</td>'
     +'<td class="ad-costs-arrival">'+arrival(item)+'</td><td>'+(item.leads ? toggle(item, id, open) : '—')+'</td>'+cost(item, currency)+'</tr>'
     +(item.leads ? detail(item, id, open) : '');
   const legend = '<p class="ad-costs-legend"><span><span class="ad-costs-key" aria-hidden="true"></span>Sur la pub</span>'
@@ -76,7 +78,7 @@
   /** Above the table: when Meta was last read, and whether that day is still partial (text from the server). */
   const updated = data => data.meta_updated ? '<p class="ad-costs-remark">'+esc(data.meta_updated)+'</p>' : '';
   /** Above the table (#1601): that text, and the filter on the campaigns no product is known for. */
-  const tools = (data, rows) => '<div class="ad-costs-campaign-tools">'+updated(data)+(rows.length ? '<button type="button" class="button compact" data-campaigns-todo aria-pressed="false">À associer <span class="ad-costs-count">'
+  const tools = (data, rows) => '<div class="ad-costs-campaign-tools">'+updated(data)+(actions()?.remark(rows) || '')+(rows.length ? '<button type="button" class="button compact" data-campaigns-todo aria-pressed="false">À associer <span class="ad-costs-count">'
     +rows.filter(item => item.needs_product).length+'</span></button>' : '')+'</div>';
   /** Every campaign's rows; with nothing left to associate, what the filter shows. */
   const body = (rows, currency, prefix, {can = false, open = () => false} = {}) => rows.map((item, index) => row(item, currency, prefix+index, {open:open(key(item)), can})).join('')
@@ -96,7 +98,7 @@
   const note = ({rows = []}) => rows.some(item => item.platform === 'meta' && item.meta_bookings == null)
     ? '<p class="ad-costs-remark" role="note">« — » : réservations Meta non relevées sur toute la période.</p>' : '';
   /** Under the table: the note, the arrival legend and why the CRM and Meta differ. */
-  const footer = (data, open = false) => note(data)+legend+'<details class="ad-costs-help"'+(open ? ' open' : '')+'><summary>Pourquoi le CRM et Meta diffèrent</summary><ul>'
+  const footer = (data, open = false) => note(data)+(actions()?.missing(data.rows || []) || '')+legend+'<details class="ad-costs-help"'+(open ? ' open' : '')+'><summary>Pourquoi le CRM et Meta diffèrent</summary><ul>'
     +'<li>Meta compte des réservations ; un lead du CRM est un voyageur.</li>'
     +'<li>« Réservations Meta » : celles faites dans les 7 jours après un clic sur la pub. Le total affiché dans Meta ajoute les personnes qui ont seulement vu la pub.</li>'
     +'<li>Les leads supprimés par l’équipe ne sont pas comptés dans le CRM.</li></ul></details>';
@@ -192,7 +194,7 @@
 
   // The Marketing dashboard's block. A quiet refresh repaints it, so what was left open is kept by block id: the
   // destinations by campaign key, the help by HELP, the « À associer » filter by TODO.
-  const opened = new Map(), HELP = '?help', TODO = '?todo';
+  const opened = new Map(), HELP = '?help', TODO = '?todo', ACTIONS = '?actions';
   // The same refresh can redraw the block while the dialog is open, or right after a choice: the figures then go to the
   // block shown now (`shownBlocks`), and the control that had the focus gets it back (`held`, for that redraw only).
   const shownBlocks = new Map(), held = new Map();
@@ -220,12 +222,16 @@
         shown = {...payload, rows:data.campaigns || [], currency:data.currency, meta_updated:data.meta_updated};
         table.innerHTML = draw(shown, id, content.querySelector('.ad-costs-scroll').getAttribute('aria-label'));
         filter(table, filtered());
+        actions()?.sync(table);
         refocus(table, campaign);
       }};
       if (table) shownBlocks.set(id, block);
       if (table && held.has(id)) {
-        if (held.get(id) === TODO) table.querySelector('[data-campaigns-todo]').focus({preventScroll:true}); else refocus(table, held.get(id));
+        if (held.get(id) === TODO) table.querySelector('[data-campaigns-todo]').focus({preventScroll:true});
+        else if (held.get(id).startsWith(ACTIONS)) actions()?.focus(held.get(id).slice(ACTIONS.length));
+        else refocus(table, held.get(id));
       }
+      if (table) actions()?.sync(table);
       // The costs action gives the same rows for the block's period: the figures after a choice come from the server.
       async function reread(campaign) {
         const range = shownBlocks.get(id)?.range;
@@ -252,7 +258,7 @@
       content.addEventListener('click', click);
       return () => {
         const focus = content.contains(document.activeElement) ? document.activeElement : null;
-        const control = focus?.hasAttribute('data-campaigns-todo') ? TODO : focus?.dataset.campaignProducts;
+        const control = focus?.hasAttribute('data-campaigns-todo') ? TODO : focus?.dataset.campaignActions ? ACTIONS+focus.dataset.campaignActions : focus?.dataset.campaignProducts;
         // The redraw follows at once; later (another page or period) the focus is not taken.
         if (control) { held.set(id, control); queueMicrotask(() => held.delete(id)); }
         if (shownBlocks.get(id) === block) shownBlocks.delete(id);

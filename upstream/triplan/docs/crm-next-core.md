@@ -137,6 +137,11 @@ The entry file loads after the core and the modules' entry files. It registers, 
    `validate(key, editor, fields)` (after the kind's own `validate`; `false` stops the save), `forget(key)`, `step()`, `home()`,
    `interacting()`, `busy(key)`, `unsaved()`, `click(target, event)` (`true` when handled) and `actions`
    (`{name: (button, record) => …}` for the application's `data-action` values).
+   The workspace dispatches every `[data-action]` click. A name nobody registered shows « Action en cours de
+   raccordement », so a page registers its own buttons, « Réessayer » included, when it mounts:
+   `CrmNextWorkspace.extend({actions: {'retry-notes-page': () => { void ready(); }}})`, never with a click listener on
+   `document`. A listener on one element keeps its button if it calls `event.stopPropagation()` (#1625, checked by
+   `tests/jest/crm-next-action-wiring.test.js`).
    A record re-render held while the user interacts (a focused record field, an open dialog or menu, a part's
    `interacting()`; `CrmNextWorkspace.defer()` holds one by hand) shows at the next `focusout` or dialog `close`.
    A primary pointer press counts as interacting from `pointerdown` until its `click` (#1516): pressing a button

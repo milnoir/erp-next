@@ -192,7 +192,7 @@ test('a test then a confirmed launch with the count read opens the follow-up (#9
   expect(text(q('.campaign-follow-head h3'))).toBe('Désert hiver');
   expect(text(q('.campaign-follow-head .campaign-status'))).toBe('En cours');
   expect(q('[data-campaign-form]')).toBeNull();
-  expect(texts('.campaign-tile span')).toEqual(['Acceptés par Meta','Remis','Lus','Réponses','Échecs','Ignorés','En attente']);
+  expect(texts('.campaign-tile span')).toEqual(['Acceptés par Meta','Remis','Lus','Réponses','Désinscriptions','Échecs','Ignorés','En attente']);
   expect(texts('.campaign-reasons li')).toEqual(['Désinscription1']);
   expect(q('#campaign-panel-title').textContent).toBe('Suivi');
 
@@ -525,8 +525,8 @@ test('a sent email campaign counts what Amazon SES reported (#975)',async()=>{
     :base(operation,signal,fields));
   history.replaceState(null,'','/CRM/campaigns?campaign=6');
   await mount();
-  expect(texts('.campaign-tile span')).toEqual(['Envoyés','Remis','Ouverts','Cliqués','Rebonds','Échecs','Ignorés','Simulés','En attente']);
-  expect(texts('.campaign-tile strong')).toEqual(['2','2','1','1','0','0','0','1','0']);
+  expect(texts('.campaign-tile span')).toEqual(['Envoyés','Remis','Ouverts','Cliqués','Désinscriptions','Rebonds','Échecs','Ignorés','Simulés','En attente']);
+  expect(texts('.campaign-tile strong')).toEqual(['2','2','1','1','0','0','0','0','1','0']);
   expect(text(q('.campaign-follow .campaign-meta'))).toBe('Email · Voyageurs · Voyages en groupe · {{prenom}}, l’hiver au désert');
   expect(text(q('.campaign-follow > .campaign-hint:last-child'))).toContain('événements d’Amazon SES');
   expect(q('.campaign-panel .campaign-cost')).toBeNull();
@@ -746,4 +746,157 @@ test('a saved choice no longer offered stays shown, the draft unchanged; without
     // Read back as saved: nothing to save.
     expect(q('[data-campaign-form] button[type="submit"]').getAttribute('aria-disabled')).toBe('true');
   } finally { Object.assign(options,{blocks}); }
+});
+
+// What a campaign brought in (#964).
+const brought=(extra={})=>({days:30,rows:[{key:'link',leads:3,bookings:2,paid:2,received:3150.5},{key:'reply',leads:1,bookings:1,paid:0,received:0}],
+  total:{leads:4,bookings:3,paid:2,received:3150.5},outside_report:0,other_currencies:0,cost:{label:'120,00 MAD',currency:'MAD'},return:26.25,...extra});
+const withResults=(answer,id=2)=>{
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>operation==='results'&&fields.id===String(id)?{results:typeof answer==='function'?answer():answer}:base(operation,signal,fields));
+};
+const cells=()=>[...host.querySelectorAll('[data-campaign-results] tbody tr')].map(row=>[...row.children].map(text));
+
+test('a launched campaign shows its requests, bookings, payments and money by origin, with its cost (#964)',async()=>{
+  withResults(brought());
+  history.replaceState(null,'','/CRM/campaigns?campaign=2');
+  await mount();
+  expect(texts('[data-campaign-results] thead th')).toEqual(['Résultat','Par le lien','Après une réponse','Total']);
+  expect(cells()).toEqual([['Demandes','3','1','4'],['Réservations','2','1','3'],['Payés','2','0','2'],['Encaissé (MAD)','3 151','0','3 151']]);
+  expect(texts('[data-campaign-results] .campaign-meta')).toEqual(['Coût : 120,00 MAD · 26,25 MAD encaissés pour 1 MAD dépensé.']);
+  expect(calls('results').map(call=>call[2])).toEqual([{id:'2'}]);
+  // A draft has none: nothing is asked for it.
+  q('[data-campaign-open="3"]').click();await wait(0);
+  expect(q('[data-campaign-results]')).toBeNull();
+  expect(calls('results')).toHaveLength(1);
+});
+
+test('an email campaign has one origin and no cost; what the report leaves out is said; without the right no money (#964)',async()=>{
+  withEmail();
+  rows.unshift(emailCampaign(6,{status:'done',status_label:'Terminée',recipients_count:3,launched_at:'2026-12-21T09:06:00Z',counts:{sent:3}}));
+  let answer=brought({rows:[{key:'link',leads:2,bookings:2,paid:1,received:350}],total:{leads:2,bookings:2,paid:1,received:350},outside_report:1,other_currencies:2,cost:null,return:null});
+  withResults(()=>answer,6);
+  history.replaceState(null,'','/CRM/campaigns?campaign=6');
+  await mount();
+  expect(cells()).toEqual([['Demandes','2'],['Réservations','2'],['Payés','1'],['Encaissé (MAD)','350']]);
+  expect(texts('[data-campaign-results] .campaign-meta')).toEqual(['Coût des emails non suivi dans le CRM.','Dont 1 demande hors voyages de groupe, absente de « Rentabilité des campagnes ».',
+    '2 encaissements dans une autre devise, non comptés.']);
+  answer=brought({rows:[{key:'link',leads:2,bookings:2,paid:1,received:null}],total:{leads:2,bookings:2,paid:1,received:null},cost:null,return:null});
+  q('[data-campaign-open="3"]').click();await wait(0);q('[data-campaign-open="6"]').click();await wait(0);await wait(0);
+  expect(texts('[data-campaign-results] thead th')).toEqual(['Résultat','Par le lien']);
+  expect(cells()).toEqual([['Demandes','2'],['Réservations','2'],['Payés','1']]);
+});
+
+test('results that cannot be read say so and are asked again; another currency gives no return (#964)',async()=>{
+  let fail=true;
+  withResults(()=>{if(fail)throw Error('Campagnes indisponibles. Réessayez.');return brought({cost:{label:'1,20 USD',currency:'USD'},return:null});});
+  history.replaceState(null,'','/CRM/campaigns?campaign=2');
+  await mount();
+  expect(text(q('[data-campaign-results] [role="alert"]'))).toBe('Campagnes indisponibles. Réessayez.');
+  expect(texts('.campaign-tile strong')).not.toHaveLength(0);
+  // The keyboard keeps its place: on « Réessayer » after another failure, then on the title.
+  q('[data-campaign="results"]').focus();q('[data-campaign="results"]').click();await wait(0);
+  expect(document.activeElement).toBe(q('[data-campaign="results"]'));
+  fail=false;q('[data-campaign="results"]').click();await wait(0);
+  expect(document.activeElement.id).toBe('campaign-results-title');
+  expect(q('[data-campaign-results] [role="alert"]')).toBeNull();
+  expect(texts('[data-campaign-results] .campaign-meta')).toEqual(['Coût : 1,20 USD · autre devise que l’encaissé, sans rapport calculé.']);
+});
+
+// The comparison of the campaigns and of the channels (#964).
+const compared=(id,name,channel,launched_at,figures={})=>({id,name,channel,launched_at,accepted:0,delivered:0,opened:0,clicked:0,replied:0,unsubscribed:0,complaints:0,leads:0,bookings:0,paid:0,received:0,cost:null,return:null,outside_report:0,...figures});
+const email5={accepted:200,delivered:160,opened:80,clicked:8,replied:null,unsubscribed:1,complaints:0,leads:4,bookings:3,paid:2,received:3150.5};
+const whats2={accepted:40,delivered:40,opened:30,clicked:null,replied:6,unsubscribed:0,complaints:null,leads:2,bookings:1,paid:1,received:900,cost:{total:20,currency:'MAD',label:'20,00 MAD'},return:45};
+const comparison=(extra={})=>({days:90,window:30,campaigns:[compared(5,'Hiver','email','2026-12-20T08:00:00Z',email5),compared(2,'Surf été','whatsapp','2026-12-10T08:00:00Z',whats2),compared(7,'Vide','email','2026-12-01T08:00:00Z',{replied:null})],
+  channels:[{channel:'whatsapp',label:'WhatsApp',campaigns:1,...whats2},{channel:'email',label:'Email',campaigns:2,...email5,cost:null,return:null}],outside_report:0,other_currencies:0,...extra});
+const withComparison=answer=>{
+  rows.push(campaign(5,'Hiver',{status:'done',status_label:'Terminée',recipients_count:200,launched_at:'2026-12-20T08:00:00Z',counts:{sent:200}}));
+  list.periods=[{days:90,label:'3 derniers mois'},{days:365,label:'12 derniers mois'}];
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>operation==='compare'?(typeof answer==='function'?answer(fields):answer):operation==='results'?{results:brought()}:base(operation,signal,fields));
+};
+const table=()=>[...host.querySelectorAll('.campaign-compare tbody tr')].map(row=>[...row.children].map(text));
+const names=()=>texts('.campaign-compare tbody:last-child [data-campaign-open]');
+const sortBy=key=>q('[data-compare-sort="'+key+'"]').click();
+
+test('the comparison shows each channel then each campaign, as rates, and says what is not known (#964)',async()=>{
+  withComparison(comparison({outside_report:1}));
+  history.replaceState(null,'','/CRM/campaigns?campaign=2');
+  await mount();
+  q('[data-campaign="compare"]').click();await wait(0);await wait(0);
+  expect(q('.campaigns').dataset.view).toBe('compare');
+  expect(location.search).toBe('?view=compare');
+  expect(document.activeElement.id).toBe('campaign-compare-title');
+  expect(calls('compare').map(call=>call[2])).toEqual([{days:'90'}]);
+  const none='—Non disponible';
+  expect(table()[0]).toEqual(['WhatsApp1 campagne','40','100 %40','75 %30',none,'15 %6','0 %0',none,'2','1','1','900','20,00 MAD','45']);
+  expect(table()[1]).toEqual(['Email2 campagnes','200','80 %160','50 %80','5 %8',none,'0,63 %1','0 %0','4','3','2','3 151',none,none]);
+  expect(table()[4].slice(1,5)).toEqual(['0',none,none,none]);
+  expect(names()).toEqual(['Hiver','Surf été','Vide']);
+  expect(texts('.campaign-compare .campaign-hint').at(-1)).toBe('Dont 1 demande hors voyages de groupe, absente de « Rentabilité des campagnes ».');
+  // A name opens its campaign; the comparison is over.
+  q('.campaign-compare [data-campaign-open="5"]').click();await wait(0);
+  expect(q('.campaigns').dataset.view).toBeUndefined();
+  expect(location.search).toBe('?campaign=5');
+  expect(text(q('.campaign-follow h3'))).toBe('Hiver');
+});
+
+test('the comparison is sorted by rate, what is not known last, and keeps the focus (#964)',async()=>{
+  withComparison(comparison());
+  history.replaceState(null,'','/CRM/campaigns?view=compare');
+  await mount();
+  expect(q('.campaign-compare')).not.toBeNull();
+  sortBy('opened');
+  expect(names()).toEqual(['Surf été','Hiver','Vide']);
+  expect(q('[data-compare-sort="opened"]').closest('th').getAttribute('aria-sort')).toBe('descending');
+  expect(document.activeElement).toBe(q('[data-compare-sort="opened"]'));
+  sortBy('opened');
+  expect(names()).toEqual(['Hiver','Surf été','Vide']);
+  sortBy('clicked');
+  expect(names()).toEqual(['Hiver','Surf été','Vide']);
+  sortBy('cost');sortBy('cost');
+  expect(names()[0]).toBe('Surf été');
+  sortBy('launched_at');
+  expect(names()).toEqual(['Hiver','Surf été','Vide']);
+  // « Campagnes » returns to the list.
+  q('[data-campaign="back"]').click();await wait(0);
+  expect(q('.campaigns').dataset.view).toBeUndefined();
+  expect(location.search).toBe('?campaign=3');
+});
+
+test('another period is read again, a late answer is ignored, a failure can be retried, and money needs its right (#964)',async()=>{
+  const waiting={};let fail=false;
+  const bare=row=>({...row,received:null,return:null});
+  withComparison(fields=>{
+    if(fail)throw Error('Campagnes indisponibles. Réessayez.');
+    if(fields.days==='365')return new Promise(resolve=>{waiting.year=()=>resolve(comparison());});
+    const data=comparison();return {...data,campaigns:data.campaigns.slice(0,1).map(bare),channels:data.channels.map(bare)};
+  });
+  history.replaceState(null,'','/CRM/campaigns?view=compare');
+  await mount();
+  expect(texts('.campaign-compare thead th')).toEqual(['Campagne','Envoyés','Remis','Ouverts ou lus','Clics','Réponses','Désinscriptions','Plaintes','Demandes','Réservations','Payés','Coût']);
+  const period=q('[data-compare-period]');period.focus();
+  change(period,'365');await wait(0);
+  expect(q('[data-compare-body]').getAttribute('aria-busy')).toBe('true');
+  change(period,'90');await wait(0);
+  waiting.year();await wait(0);
+  expect(names()).toEqual(['Hiver']);
+  expect(document.activeElement).toBe(period);
+  fail=true;change(period,'365');await wait(0);
+  expect(text(q('.campaign-compare [role="alert"]'))).toBe('Campagnes indisponibles. Réessayez.');
+  fail=false;q('[data-campaign="comparison"]').click();await wait(0);waiting.year();await wait(0);
+  expect(names()).toHaveLength(3);
+  // Nothing launched on the period.
+  withComparison({...comparison(),campaigns:[],channels:[]});
+  change(period,'90');await wait(0);
+  expect(text(q('.campaign-compare .campaign-empty'))).toBe('Aucune campagne lancée sur cette période.');
+});
+
+test('with fewer than two launched campaigns there is nothing to compare; the follow-up counts who left (#964)',async()=>{
+  history.replaceState(null,'','/CRM/campaigns?campaign=2');
+  stats.unsubscribed=3;
+  await mount();
+  delete stats.unsubscribed;
+  expect(q('[data-campaign="compare"]')).toBeNull();
+  expect(texts('.campaign-tile')).toContain('3Désinscriptionssous 30 jours');
 });

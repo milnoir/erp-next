@@ -137,7 +137,7 @@
     host.addEventListener('input',event=>{if(event.target.closest('[data-team-form]')){dirty=true;if(event.target.closest('[data-blacklist-details]'))blacklistValidity();}},{signal:events.signal});
     host.addEventListener('change',event=>{if(event.target.matches('[data-blacklist-toggle]')){dirty=true;openBlacklist(true);}else if(event.target.closest('[data-blacklist-details]'))blacklistValidity();},{signal:events.signal});
     host.addEventListener('click',event=>{
-      if(event.target.closest('[data-action="retry-team-evaluation"]'))void load();
+      if(event.target.closest('[data-action="retry-team-evaluation"]')){event.stopPropagation();void load();}
       else if(event.target.closest('[data-team-refresh]')&&!busy)void load({keep:true});
     },{signal:events.signal});
     const ready=load();

@@ -698,6 +698,33 @@ campaign, read before that name:
 - **Tests:** `CampaignProductsTest`, Jest `crm-next-dashboard-campaigns`, `crm-next-ad-costs`,
   Python `test_crm_next_ad_cost_fixtures`.
 
+`CampaignControls` (2026-12-22, #1602, v2) pauses a Meta campaign, turns it back on and changes its daily
+budget from the same table; `MetaCampaignApi` reads and changes the campaign:
+- **Who and how much (user decisions, 2026-12-22):** administrators only; at most 100 USD a day per
+  campaign (`MetaCampaignApi::MAX_DAILY_BUDGET`). A total budget, a budget on the ad sets or an account
+  in another currency is shown and left to Meta's Ads Manager.
+- **AJAX** `triplan_campaign_controls` (POST, `triplan_nonce`, page right `analytics.dashboard-marketing`):
+  `states` (`ids`; whoever sees the block) gives each campaign's status and budget; `read`, `pause`,
+  `resume`, `budget` (`campaign_id`, `expected`, `amount`; administrators) act on a campaign that has
+  Meta spend rows in the CRM and belongs to the primary ad account.
+- **Sequence:** lock per campaign, fresh reading (409 when its `version` is no longer `expected`), limits,
+  history row `pending`, change, new reading, history row closed. The answer's `state` is that new reading,
+  or null when it failed; `outcome` is `done`, `refused` or `unknown` (no answer from Meta). 503: nothing was sent.
+- **Only production reaches Meta:** elsewhere `MetaCampaignApi` simulates it, reads included, and
+  `MetaAdsClient` refuses any campaign change unless `MetaCampaignApi::live()`: the
+  configured address (`TeamRoutes::isProduction()`) and the address the request came to are both production's,
+  so a copy of its database served elsewhere is refused too.
+  In production the client accepts only a status or a daily budget within the limit.
+- **Simulation:** option `triplan_meta_fake_campaigns`, `[id => Meta's fields]`; `simulate` is `refused`,
+  `timeout` (nothing done), `late` (done without an answer), `slow` (accepted, not visible yet) or
+  `unreadable` (no answer afterwards).
+- **History:** table `{prefix}triplan_meta_campaign_actions` (installed at the first use, additive): campaign,
+  action, old, new and seen values in cents, currency, outcome, Meta's error, person, time, `simulated`.
+- **Requests to Meta:** the tables share one reading of the account's campaigns for two minutes
+  (transient `triplan_meta_campaign_states`); a campaign read by itself since then comes before it.
+- `AdSpendStore::getCpl` and the dashboard block do not call it: figures do not change and do not wait for Meta.
+- **Tests:** `CampaignControlsTest`, Jest `crm-next-campaign-actions`, Python `test_crm_next_ad_cost_fixtures`.
+
 ### Messaging configuration (2026-10-12)
 
 `WhatsAppTemplateCatalog` owns CRM registration, variable mapping and OTP selection;

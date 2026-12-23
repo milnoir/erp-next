@@ -32,7 +32,7 @@ const APPLICATION = `(() => {
 })();`;
 
 const originalLocation = Object.getOwnPropertyDescriptor(window, 'location');
-let listeners, evaluated, loaded, taskApi, usersApi;
+let listeners, evaluated, loaded, offline, taskApi, usersApi;
 const task = {id: 41, title: 'Rappeler', type: 'general', status: 'in_progress', priority: 'normal', due_at: 0, updated_at: 2, owner_id: 8, creator_id: 8, reviewer_id: 0,
   assignee_ids: [9], assignees: [{id: 9, name: 'Agent'}], watcher_ids: [], instructions: '', relations: [], items: [],
   permissions: {manage: true, work: true, review: false, validate: false}, progress: {resolved: 0, total: 0}, version: 3, overdue: false};
@@ -43,7 +43,7 @@ const evaluate = name => { evaluated.push(name); window.eval(read(name)); };
 
 beforeEach(() => {
   Object.defineProperty(window, 'location', {configurable: true, value: {href: 'http://localhost/CRM/notes', origin: 'http://localhost', assign: jest.fn()}});
-  listeners = []; evaluated = []; loaded = []; sessionStorage.clear();
+  listeners = []; evaluated = []; loaded = []; offline = false; sessionStorage.clear();
   document.body.innerHTML = shell.split('<body>')[1].split('</body>')[0];
   [document, window].forEach(target => { const add = target.addEventListener.bind(target); jest.spyOn(target, 'addEventListener').mockImplementation((type, callback, options) => { listeners.push([target, type, callback, options]); add(type, callback, options); }); });
   window.matchMedia = () => ({matches: false, addEventListener: () => {}, removeEventListener: () => {}});
@@ -62,6 +62,7 @@ beforeEach(() => {
     append(node); if (node.tagName !== 'SCRIPT') return;
     // assets.js (core) turns a file name into its versioned URL.
     const name = new URL(node.getAttribute('src'), 'http://localhost/').pathname.slice(1); loaded.push(name);
+    if (offline) { queueMicrotask(() => node.onerror()); return; }
     if (name === 'task-data.js') { evaluate(name); Object.assign(window.CrmNextTaskData, taskApi); }
     else if (name === 'tasks.js' || name === 'users.js') evaluate(name);
     else if (name === 'user-data.js') window.CrmNextUserData = usersApi;
@@ -379,4 +380,21 @@ test('the default kind opens bare ids; an unknown page lands on the pending page
   await window.CrmNextWorkspace.open(7); await flush();
   expect(window.CrmNextWorkspace.opened()).toEqual([7]);
   expect(document.querySelector('#record-name').textContent).toBe('Note 7');
+});
+
+test.each(['tasks', 'task-types', 'users', 'profile', 'dashboard', 'agenda', 'contacts', 'menu-builder'])('« Réessayer » loads « %s » again, once, without the message of an action nobody registered (#1625)', async page => {
+  offline = true;
+  await boot({allowedPages: [page], route: {page, query: {}, title: page}, dashboards: {pages: [{key: 'main', page: 'dashboard'}]}});
+  const button = document.querySelector('[data-action^="retry-"]'), toast = document.querySelector('#toast'), first = loaded.length;
+  expect(first).toBeGreaterThan(0);
+  button.click(); await flush();
+  expect(loaded.slice(first)).toEqual(loaded.slice(0, first));
+  expect(toast.textContent).toBe('');
+
+  // An action nobody registered still says so; a registered one runs once, with its button and the open record.
+  const own = document.createElement('button'); own.dataset.action = 'application-action'; document.querySelector('main').append(own);
+  own.click(); expect(toast.textContent).toContain('Action en cours de raccordement');
+  toast.textContent = '';
+  const handler = jest.fn(); window.CrmNextWorkspace.extend({actions: {'application-action': handler}});
+  own.click(); expect(handler.mock.calls).toEqual([[own, undefined]]); expect(toast.textContent).toBe('');
 });

@@ -30,7 +30,7 @@
     W.region('users','users-page');
     window.CrmNextLayout.prepare('users',{hasTabs:!!(query.user_id||!scoped&&query.role_id)});$('.skip-link').href='#users-page';$('.skip-link').textContent=scoped?.skip??t('Aller aux utilisateurs');
     const ready=async()=>{try{await ensureUsers();await window.CrmNextUsersPage.activate(!scoped&&(page==='roles'||query.tab==='roles')?'role':'user');const kind=!scoped&&query.role_id?'role':'user',id=kind==='role'?query.role_id:query.user_id;if(id)await W.open(id,kind);W.chrome();}catch(error){W.clearLoading();$('#users-page').innerHTML=W.empty({title:t('Utilisateurs indisponibles'),detail:error.message,action:'retry-users-page',label:t('Réessayer')});}};
-    document.addEventListener('click',event=>{if(event.target.closest('[data-action="retry-users-page"]'))void ready();});void ready();
+    W.extend({actions:{'retry-users-page':()=>{void ready();}}});void ready();
     window.CrmNextEditor.watchHeartbeat?.(()=>{for(const entry of W.modules.values())void entry.controllers.user?.heartbeat?.().catch(()=>{});return window.CrmNextUsersPage?.heartbeat?.();});
   }});
   W.extend({

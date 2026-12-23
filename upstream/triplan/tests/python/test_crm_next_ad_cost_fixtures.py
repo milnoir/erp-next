@@ -47,12 +47,12 @@ class AdCostFixturesTest(unittest.TestCase):
     def test_cpl_converts_dollar_spend_with_the_rate_of_its_day(self):
         data, status, success = self.call('dashboard_cpl', start='2026-12-01', end='2026-12-09')
         self.assertEqual((200, True), (status, success))
-        # 1 200 MAD + 80 USD × 10,2; the Google row of 29 November is outside the period.
-        self.assertEqual(2016.0, data['overall']['spend'])
+        # 1 200 MAD + 500 USD × 10,2 (80, and the 420 of the campaigns of #1602); the Google row of 29 November is outside the period.
+        self.assertEqual(6300.0, data['overall']['spend'])
         self.assertEqual(['meta'], [row['platform'] for row in data['platforms']])
         self.assertEqual(20, data['overall']['leads'])
         # #1534: bookings, Meta's (None when a day was never read) and when Meta was last read.
-        self.assertEqual([(4, 11, False), (6, None, False)], sorted((row['bookings'], row['meta_bookings'], row['cpl_low_sample']) for row in data['campaigns']))
+        self.assertEqual([(4, 11, False), (6, None, False)], sorted((row['bookings'], row['meta_bookings'], row['cpl_low_sample']) for row in data['campaigns'] if row['leads']))
         self.assertIn('mis à jour à 15:02', data['meta_updated'])
         rows = self.call('dashboard_ad_spend_list')[0]['rows']
         meta = next(row for row in rows if row['source'] == 'api')
@@ -106,6 +106,29 @@ class AdCostFixturesTest(unittest.TestCase):
         self.assertTrue(everything['provisional'])
         self.assertEqual(everything['overall']['leads'] // 2, one['overall']['leads'])
         self.assertEqual({'canEdit': True, 'destinations': [{'value': 101, 'label': 'Test — Toubkal'}, {'value': 102, 'label': 'Test — Merzouga'}]}, module.page_config())
+
+    def test_meta_campaigns_can_be_paused_and_given_another_budget(self):
+        """The dialog of #1602: each pretend campaign has its own case, and Meta is never reached."""
+        campaigns = self.call('dashboard_cpl', start='2026-12-01', end='2026-12-09')[0]['campaigns']
+        ids = {row['campaign']: row['campaign_id'] for row in campaigns}
+        self.assertEqual('', ids['test_sans_identifiant'])
+        states, status, success = self.call('triplan_campaign_controls', operation='states', ids=','.join(filter(None, ids.values())))
+        self.assertEqual((200, True, True, True), (status, success, states['can_manage'], states['simulated']))
+        self.assertEqual({'daily', 'adsets', 'lifetime'}, {state['budget'] for state in states['campaigns']})
+        self.assertNotIn(ids['test_absente'], [state['id'] for state in states['campaigns']])
+
+        def act(campaign, operation, **fields):
+            shown = self.call('triplan_campaign_controls', operation='read', campaign_id=ids[campaign])[0]['state']
+            return self.call('triplan_campaign_controls', operation=operation, campaign_id=ids[campaign], **{'expected': shown['version'], **fields})
+
+        data, status, _ = act('test_ramadan', 'budget', amount='60,50')
+        self.assertEqual((200, 6050, '4000', '6050', 'done'), (status, data['state']['amount'], data['history'][0]['old'], data['history'][0]['new'], data['history'][0]['outcome']))
+        self.assertEqual((400, 6050), (lambda answer: (answer[1], answer[0]['state']['amount']))(act('test_ramadan', 'budget', amount='100,01')))
+        self.assertEqual(409, act('test_ramadan', 'pause', expected='ACTIVE|daily|4000')[1])
+        self.assertEqual('PAUSED', act('test_ramadan', 'pause')[0]['state']['status'])
+        for campaign, expected in {'test_refus': 'ACTIVE', 'test_sans_reponse': 'ACTIVE', 'test_illisible': None}.items():
+            data, status, _ = act(campaign, 'pause')
+            self.assertEqual((422, expected), (status, data['state'] and data['state']['status']), campaign)
 
 
 if __name__ == '__main__':

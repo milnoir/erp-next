@@ -107,7 +107,7 @@
   });
   results.addEventListener('click',event=>{
     if(event.target.closest('[data-action="retry-global-search"]')){event.stopPropagation();showSearch();return;}
-    if(event.target.closest('[data-action="clear-global-search"]')){search.value='';closeSearch();search.focus();return;}
+    if(event.target.closest('[data-action="clear-global-search"]')){event.stopPropagation();search.value='';closeSearch();search.focus();return;}
     const button=event.target.closest('[data-result]');if(!button)return;
     closeSearch();search.value='';chooseResult?.(Number(button.dataset.result));
   });
