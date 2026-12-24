@@ -1,3 +1,24 @@
+# 2026-12-24 — Sync from Triplan ebd951c: the copy button beside the number (#1732, PR #1734)
+
+- Moved the pin from `7cea077` to `ebd951c`, on top of `b3c01a5` (pushed since). It closes the last
+  point found with the record heading. The range also has `.quick-label` in the shared toolbar
+  (#992); the rest of #992 is Triplan's lead score.
+- All 928 mirror files match `ebd951c8`. The kit's session note was reconciled with no edit. No kit
+  or demo stylesheet had a `.cell-copy-value` rule, so the kit did not change.
+- Checks at `ebd951c`:
+  - `check`, `sync:check --offline --ref ebd951c8` and `test:demo` pass;
+  - `test:starter` passes. Every module: 64 suites (692 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 28 suites (331 tests, 2 skipped), 3 Python files, 62 PHPUnit tests.
+- Measured in the demo (`npm start`) at 1440, 1024 and 768 px, in light mode:
+  - tasks: all 20 buttons are beside their number and the rows are 43 px tall. Before the sync none
+    was, and the rows were 59.5 px;
+  - users: the same as before, 20 of 20 and 43 px.
+  - At 375 px both pages show cards without the number. No new console error, no server error.
+- Not confirmed: the copied value. The button takes the click, but the preview browser refuses the
+  clipboard, so the page says « Copie impossible ». The sync did not change that code.
+- Not looked at: WordPress. The site online is still an earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-24 — Sync from Triplan 7cea077: the heading follows a save (#1727, PR #1731)
 
 - Moved the pin from `d77fc1b` to `7cea077`, on top of `d37e766`. It fixes four of the five points

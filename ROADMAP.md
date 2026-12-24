@@ -282,6 +282,13 @@ change.
     `task-summary` and `task-type-glyph`, nor the styles of `.user-identity`. In a kind's
     `mount()`, a module's `onChange` calls `W.sync()` then `W.idle()` (PR #1731, synced at
     `7cea077`), or the heading waits for a click after a save.
+- A number and its copy button in a table (#1732): Triplan PR #1734, synced at `ebd951c`.
+  - `styles.css` styles `.cell-copy-value` once, so the button stays beside the number in the tasks
+    list as in users, and the rows of both lists have the same height.
+  - The same sync brings `.quick-label` (#992): in a tight row above a table, a quick button that
+    marks its words with it becomes a square icon. No page of the starter uses it yet.
+  - **Kit:** no change. None of its stylesheets had a rule for these cells.
+  - **Existing projects:** a page that has its own `.cell-copy-value` rule can drop it.
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application
@@ -586,8 +593,8 @@ Triplan-specific (never in ERP Next):
       after `W.sync()`, so the redraw held during the save runs when it ends;
     - `crm-next-record-head.test.js` is in `tests/crm-next-portable.json`: projects run it;
     - English says « bin » everywhere, where the badge said « Bin » and the messages « trash »;
-  - still open, older than #1727: in the tasks list the copy button stands under the number. Users
-    has a `.cell-copy-value` rule that keeps them on one line; the tasks page has none.
+  - resolved by Triplan PR #1734, synced at `ebd951c`: in the tasks list the copy button stood under
+    the number. `styles.css` now has the rule for every page.
 - The public demo starts each page from the settings of its build, so groups of open tabs do not
   last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:
