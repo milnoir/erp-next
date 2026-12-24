@@ -22,6 +22,7 @@ const APPLICATION = `(() => {
   const host = window.CrmNextHost, W = window.CrmNextWorkspace;
   host.kind('note', {default: true, icon: 'note-sticky', label: 'note', shape: 'workspace',
     load: id => window.NotesApi.get(Number(id)),
+    companions: note => note.together,
     render: note => '<header class="identity-top"><h2 id="record-name">' + note.name + '</h2></header>'});
   host.page('notes', {match: () => true, list: 'notes', mount: () => {
     W.region('notes', 'notes-page').hidden = false;
@@ -77,7 +78,7 @@ afterEach(() => {
   listeners.forEach(([target, type, callback, options]) => target.removeEventListener(type, callback, options));
   jest.restoreAllMocks(); Object.defineProperty(window, 'location', originalLocation);
   document.head.querySelectorAll('script,link').forEach(node => node.remove()); document.body.replaceChildren();
-  delete window.NotesApi;
+  delete window.NotesApi; delete HTMLElement.prototype.showPopover; delete HTMLElement.prototype.hidePopover;
 });
 
 async function boot(config = {}) {
@@ -167,17 +168,67 @@ test('the account\'s tab groups come back folded and load a record only on its c
   expect(group().nextElementSibling.dataset.tabId).toBe('5');
   expect(await patch()).toEqual({tabs: {gteam: {name: 'Équipe', color: 'amber', order: 0, tabs: ['task:41', 'role:crm_photo', 'user:12']}}});
 
-  // Closing the current record goes on with its group; once only unloaded tabs are left, the list comes back.
+  // Closing the current record goes on with its group: the last one loaded, else the closest tab, which loads (#1687).
   tab('role:crm_photo').querySelector('[data-open-key]').click(); await flush();
   tab('role:crm_photo').querySelector('[data-close]').click(); await flush();
   expect(W.selected()).toBe('task:41');
   tab('5').querySelector('[data-close]').click(); tab('task:41').querySelector('[data-close]').click(); await flush();
-  expect([W.opened(), W.selected()]).toEqual([[], null]); expect(app.classList.contains('table-view')).toBe(true);
-  expect(texts()).toEqual(['Utilisateur 12']);
+  expect([W.opened(), W.selected()]).toEqual([['user:12'], 'user:12']); expect(app.classList.contains('table-view')).toBe(false);
+  expect(texts()).toEqual(['Sara Test']);
 
   // « Tout fermer » removes the group from the account; the one this page cannot show stays.
   document.querySelector('.close-all').click(); await flush();
   expect(group()).toBeNull(); expect(await patch()).toEqual({tabs: {gteam: null}});
+});
+
+test('a record opens with its companions in one named group; each loads on its own click (#1687)', async () => {
+  const together = (name, ...ids) => ({name, tabs: ids.map(id => ({id, name: 'Note ' + id}))});
+  const sara = together('Sara et 3 autres', 1, 2, 3, 4), omar = together('Omar et 1 autre', 6, 7);
+  window.NotesApi.get = jest.fn(async id => ({id, name: 'Note ' + id, together: id < 5 ? sara : [6, 7].includes(id) ? omar : null}));
+  await boot({ajaxUrl: '/ajax', nonce: 'n'});
+  const save = jest.spyOn(window.CrmNextTransport, 'read').mockResolvedValue({}), W = window.CrmNextWorkspace, app = document.querySelector('#app');
+  const row = () => [...document.querySelector('#record-tabs').children].map(node => node.matches('.tab-group')
+    ? {[node.querySelector('.tab-group-name').textContent]: [...node.querySelectorAll('.record-tab')].map(tab => tab.dataset.tabId)} : node.dataset.tabId);
+  const tab = id => document.querySelector('#record-tabs [data-tab-id="' + id + '"]'), click = (id, what = '[data-open-key]') => { tab(id).querySelector(what).click(); return flush(); };
+  const from = selector => document.querySelector(selector).dispatchEvent(new Event('pointerdown', {bubbles: true}));
+  const asked = () => window.NotesApi.get.mock.calls.map(([id]) => id);
+  const patch = async () => { save.mockClear(); await window.CrmNextWorkspacePreferences.flush(); return save.mock.calls.length ? JSON.parse(save.mock.calls[0][1].patch) : null; };
+
+  // A companion opened from the list: the whole group, in its order, the clicked record on screen, nothing else loaded or saved.
+  await W.open(5); await W.open(2); await flush();
+  expect(row()).toEqual(['5', {'Sara et 3 autres': ['1', '2', '3', '4']}]);
+  expect([W.selected(), W.opened(), asked()]).toEqual([2, [5, 2], [5, 2]]); expect(document.querySelector('#record-name').textContent).toBe('Note 2');
+  expect(tab(3).textContent).toContain('Note 3'); expect(await patch()).toBeNull();
+  await click(3); expect([W.selected(), asked()]).toEqual([3, [5, 2, 3]]); expect(row()).toHaveLength(2);
+
+  // Opened from there: a record on its own joins; one with companions gets its own group.
+  from('#record-content > *'); await W.open(8); await flush();
+  from('#record-content > *'); await W.open(7); await flush();
+  expect(row()).toEqual(['5', {'Sara et 3 autres': ['1', '2', '3', '8', '4']}, {'Omar et 1 autre': ['6', '7']}]); expect(await patch()).toBeNull();
+
+  // Closing goes through the group, then to the other open records. A companion opened again comes back to it, last, even folded.
+  await click(7, '[data-close]'); expect([W.selected(), asked().at(-1)]).toEqual([6, 6]);
+  await click(6, '[data-close]'); expect(W.selected()).toBe(8); await click(3, '[data-close]');
+  document.querySelector('[data-group-toggle]').click(); from('.list-pane'); await W.open(3); await flush();
+  expect(row()).toEqual(['5', {'Sara et 3 autres': ['1', '2', '8', '4', '3']}]); expect(tab(3).hidden).toBe(false); expect(await patch()).toBeNull();
+
+  // Renamed, it is the person's own: saved with its tabs.
+  const matches = HTMLElement.prototype.matches;
+  jest.spyOn(HTMLElement.prototype, 'matches').mockImplementation(function (selector) { return selector === ':popover-open' ? Boolean(this.__open) : matches.call(this, selector); });
+  HTMLElement.prototype.showPopover = function () { this.__open = true; }; HTMLElement.prototype.hidePopover = function () { this.__open = false; };
+  document.querySelector('[data-group-menu]').click();
+  const name = document.querySelector('#tab-group-menu input'); name.value = 'Famille Sara'; name.dispatchEvent(new Event('input', {bubbles: true}));
+  expect(Object.values((await patch()).tabs)).toEqual([{name: 'Famille Sara', color: 'violet', order: 0, tabs: ['1', '2', '8', '4', '3']}]);
+  document.querySelector('#tab-group-menu [data-group-choice="close"]').click(); await flush();
+  expect([row(), W.selected()]).toEqual([['5'], 5]); expect(app.classList.contains('table-view')).toBe(false);
+  expect(Object.values((await patch()).tabs)).toEqual([null]);
+});
+
+test('on a phone, without tabs, a record opens alone (#1687)', async () => {
+  window.matchMedia = query => ({matches: query.includes('max-width: 767px'), addEventListener: () => {}, removeEventListener: () => {}});
+  window.NotesApi.get = jest.fn(async id => ({id, name: 'Note ' + id, together: {name: 'Sara et 1 autre', tabs: [{id: 1, name: 'Note 1'}, {id: 2, name: 'Note 2'}]}}));
+  await boot(); await window.CrmNextWorkspace.open(1); await flush();
+  expect(window.CrmNextWorkspace.selected()).toBe(1); expect(document.querySelectorAll('#record-tabs .record-tab')).toHaveLength(1); expect(document.querySelector('.tab-group')).toBeNull();
 });
 
 test('the account keeps the menu as it was left: open submenus and the minimized state (#1535)', async () => {

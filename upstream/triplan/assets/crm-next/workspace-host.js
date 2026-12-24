@@ -33,6 +33,7 @@
   const dormant=new Map(),live=()=>dormant.size?opened.filter(key=>!dormant.has(key)):opened,groups=()=>window.CrmNextTabGroups;
   const kindLabel=key=>{const label=String(specOf(key)?.label||t('fiche'));return label.charAt(0).toLocaleUpperCase()+label.slice(1);};
   let fromRecord=false;
+  const phone=()=>!!window.matchMedia?.('(max-width: 767px)')?.matches; // No tabs there, so no groups.
   function notify(message){host.notify(message);}
   function modal(title,content){host.modal(title,content);}
   function safeHref(value){return host.safeHref(value,config.baseUrl);}
@@ -257,6 +258,15 @@
     window.CrmNextResponsiveWorkspace?.attach(content,{kind:record?.detailsLoaded?kind:null,recordKey:selected});
     syncSaveState();each('prepare',content,record,kind);window.CrmNextRecordActions.enhance(content);window.CrmNextControls.enhance(content);each('enhance',content,record,kind);if(controlSnapshots.has(selected)&&window.CrmNextControls.restore?.(content,controlSnapshots.get(selected)))controlSnapshots.delete(selected);$('#record-scroll').scrollTop=content.classList.contains('workspace-block-mode')?0:scrollStates.get(selected)||0;chrome();
   }
+  // A kind's companions(record) names the records that open with it, as {name, tabs: [{id, name}]} with its own, in order
+  // (#1687): one group of tabs, unloaded until their first click like those of a restored group.
+  function gather(key,together,linked){
+    if(!groups()||!(together?.tabs.length>1)||phone())return;
+    const names=new Map(together.tabs.map(tab=>[host.keyOf(tab.id,kindOf(key)),tab.name]));if(!names.has(key))return;
+    const run=groups().gather(key,[...names.keys()],together.name,linked);
+    for(const item of run)if(!opened.includes(item))dormant.set(item,names.get(item));
+    opened=opened.flatMap(item=>item===key&&run.length?run:run.includes(item)?[]:[item]);chrome({newKey:key});
+  }
   async function openRecord(id,kind=host.defaultKind(),{reload=false}={}){
     if(moduleBusy(selected)){notify(t('Attendez la fin de l’action en cours.'));return;}
     // An application part may hold the switch (beforeOpen() returns false, or a promise of false).
@@ -268,8 +278,8 @@
     const name=dormant.get(key);dormant.delete(key);groups()?.reveal(key);
     if(records.get(key)?.detailsLoaded&&!isNew&&!reload){const show=()=>{selected=key;fullList=false;renderRecord();};if(fullList)changeView(show);else show();reveal();return;}
     if(!records.has(key))records.set(key,{id:host.recordId(id,kind),name:name||t('Chargement…')});
-    let clear;const show=()=>{
-      selected=key;if(isNew){opened.splice(previousIndex<0?opened.length:previousIndex+1,0,key);if(fromRecord)groups()?.link(key,previous);}fullList=false;chrome({newKey:isNew?key:null});detachModules();window.CrmNextControls.release($('#record-content'));window.CrmNextResponsiveWorkspace?.detach();$('#record-content').replaceChildren();renderedKey=null;$('#record-scroll').scrollTop=0;
+    let clear,linked;const show=()=>{
+      selected=key;if(isNew){opened.splice(previousIndex<0?opened.length:previousIndex+1,0,key);if(fromRecord)linked=groups()?.link(key,previous);}fullList=false;chrome({newKey:isNew?key:null});detachModules();window.CrmNextControls.release($('#record-content'));window.CrmNextResponsiveWorkspace?.detach();$('#record-content').replaceChildren();renderedKey=null;$('#record-scroll').scrollTop=0;
     clearRecordLoading();clear=window.CrmNextSkeleton.show($('#record-content'),workspaceShape(kind));clearRecordLoading=clear;recordRequests.set(key,token);
     };if(previous==null||fullList)changeView(show);else show();
     try{
@@ -277,6 +287,7 @@
       if(spec?.ensure)await spec.ensure();
       if(spec?.setup)await spec.setup();
       const record=await spec.load(id);if(!opened.includes(key)||recordRequests.get(key)!==token)return;record.detailsLoaded=true;records.set(key,record);spec.loaded?.(record);if(spec.editor){const editor=attachEditor(key,record);editor.load().then(()=>{spec.editorLoaded?.(key);}).catch(error=>{if(selected===key)notify(error.message);});}
+      if(isNew)gather(key,spec.companions?.(record),linked);
       if(selected!==key)return;clear();renderRecord();
       reveal();
       if(document.documentElement.dataset.input==='keyboard')$('#record-name')?.focus({preventScroll:true});
@@ -285,9 +296,15 @@
   }
   function closeRecord(key,discard=false,animate=true){
     if(editors.get(key)?.busy||moduleBusy(key))return;if(!discard&&(editors.get(key)?.dirty()||moduleDirty(key)))return confirmDiscard(()=>closeRecord(key,true));const closingCurrent=selected===key;
+    const group=groups()?.of(key),mates=()=>group?opened.filter(item=>groups().of(item)===group):[],place=mates().indexOf(key);
     const close=()=>{if(closingCurrent){if(specOf(key)?.leave?.(key)===false)return;++requestSequence;rememberScroll();}for(const controller of Object.values(recordModules.get(key)?.controllers||{}))controller?.destroy?.();recordModules.delete(key);window.CrmNextResponsiveWorkspace?.forget?.(key);controlSnapshots.delete(key);each('forget',key);editors.get(key)?.release();editors.delete(key);records.delete(key);recordRequests.delete(key);scrollStates.delete(key);dormant.delete(key);opened=opened.filter(item=>item!==key);
-      // The next record is the last one open, in the same group when there is one; with none left, the list takes over.
-      if(closingCurrent){const group=groups()?.of(key),left=live();selected=(group&&left.filter(item=>groups().of(item)===group).at(-1))||left.at(-1)||null;if(!selected)fullList=opened.length>0;renderRecord();}else chrome();};
+      // The next record is one of the same group, the last one loaded, else the closest tab, which loads. Without a group,
+      // the last one open; with none left, the list takes over.
+      if(closingCurrent){
+        const left=live(),run=mates(),next=run.filter(item=>!dormant.has(item)).at(-1),waiting=next==null?run[Math.min(place,run.length-1)]:null;
+        selected=waiting!=null?null:next??left.at(-1)??null;if(selected==null&&waiting==null)fullList=opened.length>0;
+        renderRecord();if(waiting!=null)void openKey(waiting);
+      }else chrome();};
     if(animate&&closingCurrent&&live().length===1)changeView(close);else close();
   }
   // Several tabs at once, the current one last so that no other record shows in between.
@@ -428,7 +445,7 @@
     const kind=page?.opens?.(config.route.query||{});
     groups()?.connect({keys:()=>opened,set(keys){opened=keys;chrome();},close:closeRecords});
     // Phones show no tabs: their groups wait for a wider screen. The page starts on its list, or on the record it links to.
-    if(!window.matchMedia?.('(max-width: 767px)')?.matches)for(const {key,name} of groups()?.restore(key=>String(host.keyOf(idOf(key),kindOf(key)))===key)||[]){
+    if(!phone())for(const {key,name} of groups()?.restore(key=>String(host.keyOf(idOf(key),kindOf(key)))===key)||[]){
       const id=host.keyOf(idOf(key),kindOf(key));opened.push(id);dormant.set(id,name);fullList=!kind;
     }
     if(kind)clearRecordLoading=window.CrmNextSkeleton.show($('#record-content'),workspaceShape(kind));

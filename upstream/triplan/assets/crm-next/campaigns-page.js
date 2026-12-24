@@ -26,7 +26,7 @@
   const bubble = text => esc(text).replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>').replace(/(^|\s)_([^_\n]+)_(?=\s|$)/g, '$1<em>$2</em>').replace(/\n/g, '<br>');
   const MEDIA = {IMAGE:'Image', VIDEO:'Vidéo', DOCUMENT:'Document'};
   // Whether a source takes a typed value (a fixed text, or the text used when a contact has none): not « Mes préférences », not the catalogue.
-  const typed = source => !['preferences_url', 'preferences_key'].includes(source) && !String(source).startsWith('item_');
+  const typed = source => !['preferences_url', 'preferences_key', 'trip', 'destination', 'destination_link'].includes(source) && !String(source).startsWith('item_');
   const placeholder = (source, media) => media ? 'https://…' : source === 'literal' ? 'Texte' : 'Si absent : texte de remplacement';
   const RUNNING = ['scheduled', 'sending'];
   const BLOCK_ICONS = {title:'heading', text:'align-left', image:'image', button:'hand-pointer', departures:'calendar-days', cards:'table-cells-large', promo:'ticket'};
@@ -124,7 +124,9 @@
     const journey = () => current?.journey || '';
     const launched = item => !['draft', 'scheduled'].includes(item.status);
     const dirty = () => !!draft && editable() && snapshot() !== saved;
-    const template = () => choices.templates.find(item => item.id === draft?.template_id) || null;
+    // A journey's WhatsApp message has its own choice of templates (#990).
+    const offered = () => current?.choices || choices;
+    const template = () => offered().templates.find(item => item.id === draft?.template_id) || null;
     const copy = value => Object.fromEntries(Object.entries(value && typeof value === 'object' ? value : {}).map(([key, choice]) => [key, {...choice}]));
     // An unsaved change locks test, approval and launch at once: they act on the saved campaign.
     const lockSteps = () => { if (dirty()) panel.querySelectorAll('[data-campaign="test"], [data-campaign="approve"], [data-campaign="launch"]').forEach(button => button.setAttribute('aria-disabled', 'true')); };
@@ -281,8 +283,9 @@
       }
       if (!isDraft()) { renderFollowUp(); return; }
       const lock = editable() ? '' : ' disabled';
-      const others = choices.others.length ? '<details class="campaign-others"><summary>'+plural(choices.others.length, 'modèle approuvé non utilisable', 'modèles approuvés non utilisables')+'</summary><ul>'
-        +choices.others.map(item => '<li><strong>'+esc(item.name)+' · '+esc(item.language)+'</strong> '+esc(item.reason)+'</li>').join('')+'</ul></details>' : '';
+      const {templates, others:unusable} = offered();
+      const others = unusable.length ? '<details class="campaign-others"><summary>'+plural(unusable.length, 'modèle approuvé non utilisable', 'modèles approuvés non utilisables')+'</summary><ul>'
+        +unusable.map(item => '<li><strong>'+esc(item.name)+' · '+esc(item.language)+'</strong> '+esc(item.reason)+'</li>').join('')+'</ul></details>' : '';
       const email = isEmail();
       editor.innerHTML = '<form class="campaign-form" data-campaign-form data-channel="'+(email ? 'email' : 'whatsapp')+'" novalidate>'
         +(current ? '' : '<fieldset class="campaign-group" data-channel-choice><legend>Canal</legend><div class="campaign-when campaign-channel">'
@@ -297,15 +300,42 @@
         +'<label class="field">Thème du consentement<select name="topic"'+lock+'><option value="">Tous les thèmes</option>'+Object.entries(choices.topics).map(([key, label]) => '<option value="'+esc(key)+'"'
           +(key === draft.topic ? ' selected' : '')+'>'+esc(label)+'</option>').join('')+'</select></label></div>'
         +'<p class="campaign-hint">Seules les personnes qui acceptent le marketing '+(email ? 'par email' : 'WhatsApp')+' (et ce thème) et qui ne sont pas sur la liste de suppression reçoivent le message.</p></fieldset>')
-        +(email ? emailHtml(lock)+'<div class="campaign-actions" data-campaign-actions></div></form>' : '<fieldset class="campaign-group"><legend>Modèle</legend><label class="field">Modèle marketing approuvé<select name="template"'+lock+'><option value="">Choisir…</option>'
-        +choices.templates.map(item => '<option value="'+esc(item.id)+'"'+(item.id === draft.template_id ? ' selected' : '')+'>'+esc(item.name+' · '+item.language)+'</option>').join('')+'</select></label>'
+        +(email ? emailHtml(lock)+'<div class="campaign-actions" data-campaign-actions></div></form>' : '<fieldset class="campaign-group"><legend>Modèle</legend>'+proposalHtml()+'<label class="field">Modèle marketing approuvé<select name="template"'+lock+'><option value="">Choisir…</option>'
+        +templates.map(item => '<option value="'+esc(item.id)+'"'+(item.id === draft.template_id ? ' selected' : '')+'>'+esc(item.name+' · '+item.language)+'</option>').join('')+'</select></label>'
         +(draft.template_id && !template() ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>Le modèle enregistré n’est plus approuvé : choisissez-en un autre.</span></p>' : '')
-        +(choices.templates.length ? '' : '<p class="campaign-hint">Aucun modèle marketing approuvé : créez-en un dans « Modèles WhatsApp ».</p>')+others+'</fieldset>'
+        +(templates.length || current?.proposal ? '' : '<p class="campaign-hint">Aucun modèle marketing approuvé : créez-en un dans « Modèles WhatsApp ».</p>')+others+'</fieldset>'
         +'<div data-campaign-message>'+variablesHtml(lock)+'</div>'
         +'<div class="campaign-actions" data-campaign-actions></div></form>');
       window.PrototypeControls?.enhance?.(editor);
       renderActions();
       void loadCatalogue(); void loadPromos();
+    }
+
+    // The journey's own text until Meta approved it: what it says, then where it stands, or the button that submits it.
+    function proposalHtml() {
+      const own = current?.proposal;
+      if (!own || own.status === 'APPROVED') return '';
+      const state = {'':own.can_submit ? '' : 'Une personne qui gère les modèles WhatsApp peut l’envoyer à Meta.', PENDING:'Meta relit ce texte. Une fois approuvé, rouvrez ce message depuis « Parcours automatiques ».'}[own.status]
+        ?? 'Meta n’accepte pas ce texte pour l’instant : voyez « '+own.name+' » dans « Modèles WhatsApp ».';
+      return '<div class="campaign-proposal"><h4>Texte proposé pour ce parcours</h4><div class="campaign-bubble"><p>'+esc(own.text)+'</p><div class="campaign-bubble-buttons">'+own.buttons.map(text => '<span>'+esc(text)+'</span>').join('')+'</div></div>'
+        +(state ? '<p class="campaign-hint">'+esc(state)+'</p>' : '<button type="button" class="button" data-campaign="submit-template"'+(busy ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'template' ? 'Envoi…' : 'Envoyer à Meta pour validation')+'</span></button>')+'</div>';
+    }
+
+    // Meta receives the journey's text; nobody is written to.
+    async function submitTemplate() {
+      const {proposal} = current;
+      if (busy || !(await confirm({signal, title:'Envoyer ce texte à Meta ?', details:[{label:'Modèle', value:proposal.name}, {label:'Texte', value:proposal.text}, {label:'Boutons', value:proposal.buttons.join(', ')}],
+        message:'Meta le relit avant tout envoi. Personne ne le reçoit pour l’instant.', confirmLabel:'Envoyer à Meta'}))) return;
+      read(); busy = 'template'; error = ''; renderEditor();
+      try {
+        const data = await request('journey_template', signal, {id:String(current.id)});
+        apply(data); notice(data.notice);
+      } catch (failure) {
+        if (failure.name === 'AbortError') return;
+        error = failure.message;
+      }
+      busy = ''; renderEditor();
+      editor.querySelector('[data-campaign="submit-template"], .campaign-journey h3')?.focus();
     }
 
     // An email campaign's message: subject, preview text, layout, default first name, then its blocks.
@@ -769,11 +799,13 @@
       const testTo = item?.tested?.to ? '+'+item.tested.to : testNumbers[0] ? '+'+testNumbers[0] : '';
       const test = !rights.can_prepare ? '' : '<div class="campaign-step"><h4>'+icon(tested ? 'circle-check' : 'paper-plane')+'<span>Test</span></h4>'
         +(item?.tested?.at ? '<p class="campaign-meta">'+(tested ? 'Testé' : item.tested.sent ? 'Message changé depuis le test' : 'Test échoué')+' : le '+esc(when(item.tested.at))+(item.tested.to ? ' vers +'+esc(item.tested.to) : '')
-          +(item.tested.sent ? '' : ' · '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">Obligatoire avant le lancement.</p>')
+          +(item.tested.sent ? '' : ' · '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">'+(journey() ? 'Obligatoire avant la mise en marche.' : 'Obligatoire avant le lancement.')+'</p>')
         +'<div class="campaign-inline"><label class="field"><span class="sr-only">Numéro du test</span><input data-test-number type="tel" inputmode="tel" autocomplete="off" value="'+esc(testTo)+'" placeholder="+212…"></label>'
         +'<button type="button" class="button" data-campaign="test"'+(busy || !testable ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
-        +(testable && !ready && stored ? '<p class="campaign-hint">Un test vers un numéro de test reste possible ; le lancement attend la correction ci-dessus.</p>' : '')
+        +(!stored && journey() ? '<p class="campaign-hint">Enregistrez le message pour le tester.</p>' : '')
+        +(testable && !ready && stored ? '<p class="campaign-hint">Un test vers un numéro de test reste possible ; '+(journey() ? 'la mise en marche' : 'le lancement')+' attend la correction ci-dessus.</p>' : '')
         +(simulated ? '<p class="campaign-hint">Hors production, seuls les numéros de test (« Clés API ») reçoivent un message.</p>' : '')+'</div>';
+      if (journey()) return limitHtml(p.limit)+sample+problems+journeyEnd(test, ready && tested);
       const approval = approvalHtml(approvalNeeded, approved, ready);
       const launch = launchHtml(ready && tested && (!approvalNeeded || approved) && p.count > 0, stored, tested, ready, '');
       return '<div class="campaign-total"><strong>'+number(p.count)+'</strong><span>'+(p.count > 1 ? 'destinataires' : 'destinataire')+' sur WhatsApp</span></div>'
@@ -783,6 +815,10 @@
         +limitHtml(p.limit)+sample+problems
         +(stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')+test+approval+launch;
     }
+
+    // A journey's message ends with its test: the journey itself is turned on on its own page.
+    const journeyEnd = (test, done) => (stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')+test
+      +(done ? '<p class="campaign-note" data-ready>'+icon('circle-check')+'<span>Message prêt : mettez le parcours en marche dans « Parcours automatiques ».</span></p>' : '');
 
     // The launch: now or at a date, once the message is ready, tested and approved; $blocked: why it cannot leave.
     function launchHtml(allowed, stored, tested, ready, blocked) {
@@ -826,7 +862,7 @@
       const places = destinationsHtml(p);
       const test = !rights.can_prepare ? '' : '<div class="campaign-step"><h4>'+icon(tested ? 'circle-check' : 'paper-plane')+'<span>Test</span></h4>'
         +(item?.tested?.at ? '<p class="campaign-meta">'+(tested ? 'Testé' : item.tested.sent ? 'Email changé depuis le test' : 'Test échoué')+' : le '+esc(when(item.tested.at))+(item.tested.to ? ' vers '+esc(item.tested.to) : '')
-          +(item.tested.sent ? '' : ' · '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">Obligatoire avant le lancement.</p>')
+          +(item.tested.sent ? '' : ' · '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">'+(journey() ? 'Obligatoire avant la mise en marche.' : 'Obligatoire avant le lancement.')+'</p>')
         +'<div class="campaign-inline"><label class="field"><span class="sr-only">Adresse du test</span><input data-test-email type="email" inputmode="email" autocomplete="email" value="'
           +esc(item?.tested?.to || testEmail)+'" placeholder="nom@triplan.ma"></label>'
         +'<button type="button" class="button" data-campaign="test"'+(busy || !testable ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
@@ -838,8 +874,7 @@
       // Marketing email leaves only through Amazon SES.
       const launch = launchHtml(ready && tested && (!approvalNeeded || approved) && p.count > 0, stored, tested, ready,
         p.ses_ready === false ? 'Amazon SES ne porte pas encore les emails du site (« Réglages marketing › Service d’envoi des emails ») : la campagne ne peut pas partir.' : '');
-      if (journey()) return email+problems+(stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')+test
-        +(ready && tested ? '<p class="campaign-note" data-ready>'+icon('circle-check')+'<span>Message prêt : mettez le parcours en marche dans « Parcours automatiques ».</span></p>' : '');
+      if (journey()) return email+problems+journeyEnd(test, ready && tested);
       return '<div class="campaign-total"><strong>'+number(p.count)+'</strong><span>'+(p.count > 1 ? 'destinataires' : 'destinataire')+' par email</span></div>'
         +(p.contacts ? '<p class="campaign-meta">Sur '+plural(p.contacts, 'contact', 'contacts')+' de l’audience</p>' : '')+reasons
         +(simulated && p.count ? '<p class="campaign-note">'+icon('flask')+'<span>Hors production : '+plural(p.live, 'adresse @triplan.ma recevrait', 'adresses @triplan.ma recevraient')
@@ -979,7 +1014,7 @@
       try {
         const data = await request('preview', controller.signal, isEmail()
           ? {channel:'email', audience_id:String(draft.audience_id || ''), topic:draft.topic, email:JSON.stringify(draft.email), name:draft.name.trim(), ...(journey() ? {journey:journey()} : {}), ...(shownDestination ? {destination:shownDestination} : {})}
-          : {audience_id:String(draft.audience_id || ''), topic:draft.topic, template_id:draft.template_id, variables:JSON.stringify(variablesOf()), media:draft.media.trim(), name:draft.name.trim()});
+          : {audience_id:String(draft.audience_id || ''), topic:draft.topic, template_id:draft.template_id, variables:JSON.stringify(variablesOf()), media:draft.media.trim(), name:draft.name.trim(), ...(journey() ? {journey:journey()} : {})});
         if (pending !== controller) return;
         preview = data; previewError = '';
       } catch (failure) {
@@ -1218,6 +1253,7 @@
       }
       else if (name === 'comparison') { comparisonError = ''; drawComparison(); void loadComparison(); }
       else if (name === 'delete') void remove();
+      else if (name === 'submit-template') void submitTemplate();
       else if (name === 'results') { resultsError = ''; drawResults(); void loadResults(); }
       else if (name === 'preview') { preview = null; previewError = ''; renderPanel(); schedulePreview(true); }
       else if (['test', 'approve', 'launch'].includes(name)) void step(name);

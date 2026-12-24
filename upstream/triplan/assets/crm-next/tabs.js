@@ -25,7 +25,9 @@
     // The current tab of a folded group is hidden: its group is what the row shows.
     const current=chosen(),tab=current?.hidden?current.parentElement:current;if(!tab||!host.clientWidth||mobile.matches||drag)return;
     if(scrollFrame!=null)cancelAnimationFrame(scrollFrame);scrollFrame=null;
-    const target=Math.max(0,Math.min(host.scrollWidth-host.clientWidth,tab.offsetLeft+(tab.offsetWidth-host.clientWidth)/2));
+    // A group shows from its name when the current tab fits beside it.
+    const group=tab.closest('.tab-group')?.offsetLeft,named=tab.offsetLeft+tab.offsetWidth-group<=host.clientWidth?group:Infinity;
+    const target=Math.max(0,Math.min(host.scrollWidth-host.clientWidth,named,tab.offsetLeft+(tab.offsetWidth-host.clientWidth)/2));
     const start=host.scrollLeft,delta=target-start;
     if(!animate||!window.CrmNextMotion?.enabled()||Math.abs(delta)<1){host.scrollLeft=target;centerPending=false;return;}
     centerPending=true;let started;

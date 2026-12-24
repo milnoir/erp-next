@@ -87,6 +87,11 @@
     const trashButton=$('[data-action="trash"]');trashButton.title='Corbeille'+(pipelineCounts?' · '+pipelineCounts.trash:'');trashButton.setAttribute('aria-label',trashButton.title);
   }
   const family=lead=>lead.familyMembers||lead.familyNames||[{id:lead.id,name:lead.name}];
+  /** The travellers of one booking open together, the main lead first (#1687): « Sara et 3 autres ». */
+  function leadCompanions(lead){
+    const main=member=>member.id===lead.familyRootId,tabs=(lead.trashed?[]:family(lead)).filter(member=>!member.trashed).sort((a,b)=>main(b)-main(a)||a.id-b.id),others=tabs.length-1;
+    return others<1?null:{name:(tabs[0].firstName||tabs[0].name).slice(0,26)+' et '+others+(others>1?' autres':' autre'),tabs};
+  }
   function renderCards(next){
     rows=next.map(row=>({...row,payment:row.paymentLabel||'—'}));
     rows.forEach(row=>{if(!records.get(row.id)?.detailsLoaded)records.set(row.id,row);});
@@ -699,7 +704,7 @@
     closeRecord(key,true);notify(action==='restore'?'Fiche restaurée.':'Fiche mise à la corbeille.');
   }
   const recordKind={actions:recordActionItems,run:recordAction,mount:recordBlocks};
-  Object.assign(crmHost.spec('lead'),recordKind,{load:(id,...rest)=>data.lead(Number(id),...rest),render:lead=>renderLead(lead),rendered:()=>renderMessages(),editor:()=>data,acted:leadActed,saveScope:leadDetailsScope,confirmSave:confirmDeparture,
+  Object.assign(crmHost.spec('lead'),recordKind,{load:(id,...rest)=>data.lead(Number(id),...rest),companions:leadCompanions,render:lead=>renderLead(lead),rendered:()=>renderMessages(),editor:()=>data,acted:leadActed,saveScope:leadDetailsScope,confirmSave:confirmDeparture,
     create:{target:['leads','lead_id'],defaults:()=>({kind:pipelineKind()}),url:(url,result)=>{const receipt=safeHref(result.url),tab=receipt?new URL(receipt).searchParams.get('tab'):'';url.searchParams.set('tab',['group_trip','activity','product','youvip','team_building'].includes(tab)?tab:pipelineKind());},created:()=>editionPage?undefined:window.PrototypeWorkspace.reload({reset:false})}});
   Object.assign(crmHost.spec('contact'),recordKind,{load:(id,...rest)=>data.contact(Number(id),...rest),render:record=>renderContact(record),editor:()=>data,editorLoaded:key=>{loadHistory(key);},heartbeat:key=>loadHistory(key,{quiet:true}),acted:leadActed,
     validate:(key,_editor,fields)=>{if(!fields||fields.some(field=>['contactPhones','contactEmails'].includes(field))){try{recordModules.get(key)?.controllers.channels?.validate?.();}catch(error){notify(error.message);return false;}}},
@@ -805,7 +810,8 @@
       window.PrototypeWorkspace.selected(selected,opened);window.PrototypeEditionPage?.selected(selected,opened);window.PrototypeDestinationPage?.selected(selected,opened);window.PrototypeActivityPage?.selected(selected,opened);window.PrototypeEvaluationPage?.selected(selected,opened);window.PrototypeContactsPage?.selected(selected,opened);window.PrototypeWishlistPage?.selected(selected,opened);window.PrototypeBlacklistRequestsPage?.selected(selected,opened);window.PrototypeTeamEvaluationsPage?.selected(selected,opened);window.PrototypeMyEvaluationsPage?.selected(selected,opened);window.PrototypeLoyaltyPage?.selected(selected,opened);window.PrototypeTravelPromotionsPage?.selected(selected,opened);window.PrototypeCommercePage?.selected(selected,opened);
     },
     enhance(host,record,kind){if(kind==='edition'&&record?.detailsLoaded)window.PrototypeEditionEditor.enhance(host,record).catch(error=>notify(error.message));if(currentEditor()&&record?.pipeline==='group')syncReservationOptions(currentEditor());},
-    placeholder:()=>empty({title:editionPage?'Choisissez une édition':'Choisissez un lead',detail:'',glyph:editionPage?'calendar-days':'address-book'}),
+    // Elsewhere, the shared « Choisissez une fiche »: a saved tab group leaves the pane open without a record on any page (#1677).
+    placeholder:()=>editionPage?empty({title:'Choisissez une édition',detail:'',glyph:'calendar-days'}):page==='leads'||page==='lead'?empty({title:'Choisissez un lead',detail:'',glyph:'address-book'}):null,
     forget(key){editingAdditional.delete(key);editingStay.delete(key);historySearches.delete(key);editingIdentity.delete(key);},
     step(){channel='';messageSearch='';},
     filters:()=>editionPage?window.PrototypeEditionPage:destinationPage?window.PrototypeDestinationPage:activityPage?window.PrototypeActivityPage:page==='prestataires'?window.PrototypeProviderPage:evaluationPage?window.PrototypeEvaluationPage:contactsPage?window.PrototypeContactsPage:newsletterPage?window.PrototypeNewsletterPage:blacklistPage?window.PrototypeBlacklistRequestsPage:teamEvaluationsPage?window.PrototypeTeamEvaluationsPage:myEvaluationsPage?window.PrototypeMyEvaluationsPage:loyaltyPage?window.PrototypeLoyaltyPage:travelPromotionsPage?window.PrototypeTravelPromotionsPage:commercePage?window.PrototypeCommercePage:emailsPage?window.PrototypeEmailsPage:whatsappPage?window.PrototypeWhatsAppPage:waTemplatesPage?window.PrototypeWhatsAppTemplatesPage:window.PrototypeWorkspace,

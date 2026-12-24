@@ -85,7 +85,7 @@
     const related=array(row.related_records);
     const familyRoot=number(family.root_id??row.related_root_id??related[0]?.related_root_id) || leadId;
     const familySize=number(family.size??row.related_group_size) ?? (Object.hasOwn(row,'related_records')?related.length+1:1);
-    const familyNames=[{id:leadId,name:name(row)},...related.map(member=>({id:id(member.id),name:name(member)}))];
+    const familyNames=[{id:leadId,name:name(row),firstName:text(row.first_name)},...related.map(member=>({id:id(member.id),name:name(member),firstName:text(member.first_name),trashed:member.post_status==='trash'}))];
     if(family.primary_name&&!familyNames.some(member=>member.id===familyRoot))familyNames.unshift({id:familyRoot,name:text(family.primary_name)});
     const detail=Object.hasOwn(raw,'payment');
     const transactions=Object.hasOwn(payment,'transactions')?array(payment.transactions):array(row.transactions);

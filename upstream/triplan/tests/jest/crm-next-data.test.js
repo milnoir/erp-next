@@ -138,6 +138,12 @@ test('family counts remain authoritative across pagination without invented memb
     expect(rows[1].familySize).toBe(7);
 });
 
+test('a lead\'s linked travellers keep their first name and say when they are in the trash (#1687)', () => {
+    const lead = window.TriplanNextData.mapLead({id: 42, first_name: 'Omar', last_name: 'Alami', family: {root_id: 41, size: 3}, related_records: [
+        {id: 41, first_name: 'Sara', last_name: 'Alami', post_status: 'publish'}, {id: 43, first_name: 'Lina', last_name: 'Alami', post_status: 'trash'}]});
+    expect(lead.familyMembers).toEqual([{id: 42, name: 'Omar Alami', firstName: 'Omar'}, {id: 41, name: 'Sara Alami', firstName: 'Sara', trashed: false}, {id: 43, name: 'Lina Alami', firstName: 'Lina', trashed: true}]);
+});
+
 test('all production table projections preserve server values and unknown amounts stay unknown',()=>{
     window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/format.js'),'utf8'));
     const row={id:73,first_name:'Test',item_type:'group_trip',age:29,age_segment:'25-34',sex:'Mme.',

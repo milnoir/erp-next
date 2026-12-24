@@ -31,7 +31,7 @@ function left(node){let x=0;for(let item=node;item&&item!==host;item=item.parent
 beforeEach(()=>{
   document.body.innerHTML='<div class="workspace-bar"><div id="record-tabs"></div><div class="record-navigation"><button data-action="previous"></button></div></div>';
   host=document.querySelector('#record-tabs');host.setPointerCapture=()=>{};host.hasPointerCapture=()=>false;
-  Object.defineProperties(host,{clientWidth:{get:()=>2000},scrollWidth:{get:()=>1000}});
+  Object.defineProperties(host,{clientWidth:{configurable:true,get:()=>2000},scrollWidth:{configurable:true,get:()=>1000}});
   jest.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockImplementation(function(){const x=host.contains(this)?left(this):0,w=host.contains(this)?width(this):0;return {left:x,right:x+w,top:0,bottom:30,width:w,height:30};});
   const matches=HTMLElement.prototype.matches;
   jest.spyOn(HTMLElement.prototype,'matches').mockImplementation(function(selector){return selector===':popover-open'?Boolean(this.__open):matches.call(this,selector);});
@@ -144,4 +144,36 @@ test('saved groups come back folded, in order, without a write; records of an ab
   expect(shape()).toEqual([{Alami:['1']},{'Désert':['2']}]);expect([...host.querySelectorAll('.tab-group')].every(node=>node.hasAttribute('data-folded'))).toBe(true);expect(setGroup).not.toHaveBeenCalled();
   opened.push(3);groups.join(3,1);draw();expect(setGroup.mock.calls).toEqual([['gaaaa',{name:'Alami',color:'violet',order:0,tabs:[{key:'1',name:'Un'},{key:'3',name:'Trois'},{key:'other:5',name:''}]}]]);
   opened=[];draw();expect(Object.keys(stored)).toEqual(['gcccc']);
+});
+
+test('companions leave alone the group a person chose; an automatic group is saved once changed by hand (#1687)',async()=>{
+  const {setGroup}=window.CrmNextWorkspacePreferences;
+  // Put by hand with another record while it loaded: it stays there.
+  const mine=groups.join(1,2);draw();expect(groups.gather(1,[1,3],'Un et 1 autre')).toEqual([]);expect(shape()).toEqual([{'Nouveau groupe':['1','2']},'3','4']);
+  // Opened from a record of that group: it stays too. One of its companions is in it: it joins.
+  expect(groups.link(3,1)).toBe(mine);expect(groups.gather(3,[3,4],'Trois et 1 autre',mine)).toEqual([]);expect(groups.of(4)).toBeUndefined();
+  expect(groups.gather(4,[1,4],'Un et 1 autre')).toEqual([]);expect(groups.of(4)).toBe(mine);
+  // A new one takes a colour of its own and is not saved, until a tab is dropped in it.
+  opened=[1,2,5,6,7];draw();setGroup.mockClear();expect(groups.gather(5,[5,6],'Cinq et 1 autre')).toEqual([5,6]);draw();
+  expect(shape()).toEqual([{'Nouveau groupe':['1','2']},{'Cinq et 1 autre':['5','6']},'7']);expect(host.querySelectorAll('.tab-group')[1].className).toContain('tab-tone-amber');expect(setGroup).not.toHaveBeenCalled();
+  groups.link(7,5);draw();expect(setGroup).not.toHaveBeenCalled();
+  opened.push(8);draw();drag(8,left(tab(6))+10);await drop();
+  expect(setGroup).toHaveBeenLastCalledWith(groups.of(5),expect.objectContaining({name:'Cinq et 1 autre',order:1}));
+});
+
+test('beyond the twenty groups an account keeps, companions still open together, unsaved (#1687)',()=>{
+  const {setGroup}=window.CrmNextWorkspacePreferences;opened=[];
+  for(let id=1;id<=20;id++){opened.push(id);groups.join(id,id);}draw();expect(Object.keys(stored)).toHaveLength(20);
+  opened.push(21,22);expect(groups.join(21,22)).toBeNull();expect(groups.gather(21,[21,22],'Sara et 1 autre')).toEqual([21,22]);draw();
+  setGroup.mockClear();opened.push(23);groups.place(23,groups.of(21));draw();expect(shape().at(-1)).toEqual({'Sara et 1 autre':['21','22','23']});expect(setGroup).not.toHaveBeenCalled();
+});
+
+test('the row shows a group from its name when the current tab fits beside it (#1687)',()=>{
+  // 240 px of row: the group starts at 200, its tabs are at 260, 360 and 460.
+  Object.defineProperties(host,{clientWidth:{configurable:true,get:()=>240},scrollWidth:{configurable:true,get:()=>1000}});
+  jest.spyOn(HTMLElement.prototype,'offsetLeft','get').mockImplementation(function(){return left(this);});jest.spyOn(HTMLElement.prototype,'offsetWidth','get').mockImplementation(function(){return width(this);});
+  opened=[1,2,3,4,5];groups.gather(4,[3,4,5],'Trois et 2 autres');
+  selected=3;draw();expect(host.scrollLeft).toBe(190);selected=5;draw();expect(host.scrollLeft).toBe(390);
+  selected=4;draw();expect(host.scrollLeft).toBe(290);
+  Object.defineProperty(host,'clientWidth',{configurable:true,get:()=>270});selected=5;draw();selected=4;draw();expect(host.scrollLeft).toBe(200);
 });

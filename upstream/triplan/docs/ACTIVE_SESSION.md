@@ -1,3 +1,12 @@
+# CRM Next: the leads of one booking open together (v2) — #1687 — 2026-12-24
+
+- Follows #1677. Shared core (`companions` of a record kind), to sync to ERP Next, and Triplan's lead kind. Branch
+  `feature/1687-family-tab-group-20261224` from `develop`; PR to `develop` only.
+- Opening a lead with linked travellers opens them all in one group named after the main lead, « Sara et 3 autres ». The
+  travellers come from the lead's own answer (`related_records`), without those in the trash. See
+  [crm-next-core.md](crm-next-core.md#groups-of-open-tabs), « Opened together ».
+- Staging, 2026-12-24: 1,008 bookings with linked travellers, 815 of two people, the largest of nine.
+
 # CRM Next: groups of open tabs (v2) — #1677 — 2026-12-24
 
 - Shared core, to sync to ERP Next. Branch `feature/1677-tab-groups-20261224` from `develop`; PR to `develop` only.
@@ -16,7 +25,10 @@
 - On staging since 2026-12-24 (#1672, `b0217f718`). The test app « Triplan essai » is in the Firebase project of staging, and
   real messages reached the Android emulator the same day. Its code waits on `triplan_mobile`, same branch name as the contract.
 - Open: a real Android phone, a request sent from the site end to end, the iPhone (#1636), production.
-- To decide with the user: the trip news a guide receives; what a notice of the inbox opens (#982); reminders of untreated leads.
+- Alerts of the guides, decided with the user on 2026-12-24: branch `feature/1638-guide-alerts-20261224`, same name in `triplan_mobile` and
+  shared-context. See [field-module.md](field-module.md#alerts-of-the-guides-1638-user-decisions-of-2026-12-24).
+  On staging since 2026-12-24 (#1684, #1688), checked there on the Android emulator. Open: a cash step with real data (needs the user's OK).
+- To decide with the user: what a notice of the inbox opens (#982); reminders of untreated leads.
 
 # Field app: the ticket scanner always reads on Android (v2) — 2026-12-24
 
@@ -38,7 +50,7 @@
   message per person and occasion. All off by default. See [MARKETING.md](MARKETING.md#automatic-journeys-990).
 - User decisions (2026-12-23): no loyalty points; the return journey only for those who reach the delay once it is on; WhatsApp
   when accepted, else email.
-- By email for now. Next: one WhatsApp template per journey, to approve before it is sent to Meta. Not built: the visual editor.
+- First by email. Not built: the visual editor.
 - On staging since 2026-12-24 (#1668), all off. Checked there, changes rolled back: the two unique keys refuse a second message; the four
   ready-made messages have nothing left to write; reading the data takes about a second. Over 30 days: 490 birthdays (none
   accepts marketing emails), 312 anniversaries and 280 returns (one reachable each). It also showed the 48 subscribers of the old newsletter list,
@@ -49,7 +61,10 @@
   contacts « TEST parcours 990 » 208951, 208952, 208954, 208956, trips 208953 and 208955, newsletter sign-up 208957.
 - It showed two emails at the same minute one year after a trip: « Retour » now waits 18 months, and never leaves on the day of
   « Anniversaire du voyage » (user decision, 2026-12-24; branch `fix/990-return-18-months-20261224`).
-- Not checked: openings and clicks by a real reader.
+- WhatsApp (branch `feature/990-journeys-whatsapp-20261224`): the birthday, the trip's anniversary and the return are written on
+  WhatsApp to who accepts it, else by email. Their three texts are in the code; a button on each message's page submits it to
+  Meta, which nobody has clicked yet. Next: the user approves the texts, Meta approves the templates, then a real test.
+- Not checked: openings and clicks by a real reader; turning a journey on with a click on the page; a real WhatsApp message.
 
 # Campaigns: departures to fill (v2) — #988 — 2026-12-23
 

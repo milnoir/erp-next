@@ -72,6 +72,13 @@ test('a saved section updates the open tab and reloads the list; an open draft h
   const after=new Event('beforeunload',{cancelable:true});window.dispatchEvent(after);expect(after.defaultPrevented).toBe(false);
 });
 
+test('the pane opened without a record asks for one, not for a lead',async()=>{
+  await boot({});
+  // The handle of layout.js, which this file replaces.
+  document.querySelector('#app').insertAdjacentHTML('beforeend','<button data-action="restore-workspace"></button>');document.querySelector('[data-action="restore-workspace"]').click();
+  expect(document.querySelector('#record-content').textContent.trim()).toBe('Choisissez une fiche');
+});
+
 test('an unsafe or missing type_id shows only the list; a failed load offers a retry',async()=>{
   pageApi.activate.mockRejectedValueOnce(Error('Configuration réservée aux administrateurs.'));await boot({type_id:'../x'});
   expect(window.CrmNextLayout.prepare).toHaveBeenCalledWith('task-types',{hasTabs:false});expect(window.CrmNextTaskData.config).not.toHaveBeenCalled();

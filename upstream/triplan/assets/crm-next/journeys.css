@@ -16,8 +16,9 @@
 .auto-journey-subject { overflow-wrap:anywhere; font-size:13px; font-weight:600; }
 .auto-journey-subject i { margin-right:4px; color:var(--muted); }
 .auto-journey-message .campaign-meta .fa-circle-check { color:var(--success); }
+.auto-journey-message .campaign-meta .fa-triangle-exclamation { color:var(--warning); }
 .auto-journey-months { max-width:260px; margin:0; }
-.auto-journey-figures { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px 12px; margin:0; }
+.auto-journey-figures { display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:8px 12px; margin:0; }
 .auto-journey-figures > div { display:flex; flex-direction:column-reverse; }
 .auto-journey-figures dt { color:var(--muted); font-size:var(--type-meta); }
 .auto-journey-figures dd { margin:0; font-size:18px; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; }
@@ -26,6 +27,8 @@
 .campaign-journey { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
 .campaign-journey h3 { margin:0; font-size:15px; }
 .campaign-journey h3:focus { outline:0; }
+.campaign-proposal { display:grid; justify-items:start; gap:8px; max-width:520px; }
+.campaign-proposal h4 { margin:0; font-size:13px; }
 .campaign-note[data-ready] { background:var(--field); }
 .campaign-note[data-ready] i { color:var(--success); }
 @container (max-width:1099px) { .auto-journey-list { grid-template-columns:minmax(0,1fr); } }

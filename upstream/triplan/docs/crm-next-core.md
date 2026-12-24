@@ -112,6 +112,7 @@ The entry file loads after the core and the modules' entry files. It registers, 
    | `icon`, `label`, `shape`, `prefix`, `textId`, `scoped`, `access` | Tab icon, workspace label (`Fiche {label}`), loading skeleton (a shape, see [Record types](#record-types-1187)), key prefix, string ids, record-scoped rights, users/roles |
    | `ensure()`, `setup()` | Load the kind's scripts once; prepare shared state before each open |
    | `load(id, options?)` | The record (`options` only from the row context menu) |
+   | `companions(record)` | The records that open with it in one [group of tabs](#groups-of-open-tabs): `{name, tabs: [{id, name}]}` of the same kind, its own tab included, in order; `null` when it opens alone |
    | `loaded(record)`, `render(record)`, `rendered(record)` | After the load; the record's HTML; after the record modules are placed |
    | `mount(record, api)` | Place record modules: `api.attach(name, selector, create, update)` mounts once and moves the same node back on each render; `api.key`, `api.kind`, `api.modules` |
    | `editor()` | Data API for a record lease (`TriplanNextEditor.create`); without it the kind has no lease |
@@ -1064,8 +1065,19 @@ nothing, except the names of its own kinds (hook `tabs.names`).
   changes. A group disappears with its last tab. Alt + arrows move a tab among its own group, or over a whole group.
 - A record opened from the record on screen, or from a menu or dialog opened there, joins that record's group. From the
   list, the search or the menu it stays outside.
+- Closing the record on screen goes on with its group: the last one loaded, else the closest tab, which then loads.
 - `workspace-host.js` keeps the tabs and their order; `tab-groups.js` keeps who belongs to which group, draws the groups
   and saves them. `CrmNextWorkspace.opened()` lists loaded records only: pages use it for their open-row markers.
+
+**Opened together** (#1687): a kind's `companions(record)` names the records that belong with the one just opened, the
+travellers of one booking for instance. Its tab then opens in a group of that name with theirs, in the given order. They
+are unloaded tabs: no request and no lease before their first click.
+
+- It happens once, when the record's tab is new, wherever it was opened from. A tab put in a group by hand stays there, and
+  so does a record opened from a group a person made. When a companion is already in a group, the record
+  joins it, after its last tab.
+- An automatic group is not saved to the account and does not count in its limit, until a person renames it, colours it or
+  adds a tab to it by hand. A record opened from one of its records joins it, unless it has companions of its own.
 
 **Saved to the account**: `CrmNextWorkspacePreferences`, reserved kind `tabs`, stored by `CrmNextTabGroups` in the user
 meta `_crm_next_tab_groups_v1`; one group per change, so two browser tabs do not undo each other. Record names are
@@ -1073,7 +1085,7 @@ never stored: `CrmNextTabGroups::forPage()` reads them for each page (`TriplanNe
 tabs each, 40 characters. Folding is not saved.
 
 After a reload the page starts on its list with the groups folded behind « Revenir aux fiches ouvertes »; a record loads on
-its first click. Records of a module the page does not load stay in the saved group, unseen. Tabs outside a group are not
+its first click, or when its turn comes as the tabs beside it are closed. Records of a module the page does not load stay in the saved group, unseen. Tabs outside a group are not
 kept. Phones (767 px and below) show no tabs, so no groups, and change nothing in the saved ones.
 
 ### Application workspace sections
