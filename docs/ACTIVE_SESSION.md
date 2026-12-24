@@ -30,22 +30,32 @@
     PHPUnit tests. Core only: 26 suites (308 tests, 2 skipped), 3 Python files, 62 PHPUnit tests;
   - the preview module of `143952d` still runs on the new core, with the same titles, menu,
     « Créer » labels and dashboard blocks.
-- Looked at, in the demo (`npm start`): the tasks page while it loads (no « Aucune tâche »), task
-  9101 and its contact, the tasks of the three notifications, `/CRM/users?tab=roles`, the
-  dashboard, English, dark mode, and 375, 768, 1024 and 1440 px. No console error. No Triplan
-  word on the 14 addresses read in French.
+- Looked at, in the demo (`npm start`):
+  - at 1440 px in French, light: the tasks page while it loads (no « Aucune tâche »), task 9101
+    and its contact, the tasks of the three notifications, `/CRM/users?tab=roles`, the dashboard;
+  - at 1440 px in English, dark: a task opened from its address;
+  - in French, light: a task at 375 and 1024 px, the dashboard at 768 px. No sideways scroll;
+  - no console error, and no Triplan word on the 14 addresses read in French;
+  - the checked switch's colour was read in both themes with the switch set by a script.
+- Not looked at: a tab being dragged (only its variable was read), the public demo in a browser
+  (`test:demo` starts it and reads its pages), WordPress. Triplan's own preview tests and its
+  golden comparison do not run here.
 - Record leases, asked with Triplan PR #1706 (#1705, not in this pin): **the starter does not have
   the gap**, and no access rule changed.
   - `presence.roles` holds every CRM role, those created in the CRM included, since `init`.
   - The contacts' `presence.can_edit` asks for the permission of the page `contacts`, never for
     the request's action. In a scratch test, a role created in the CRM took a contact's lease, and
-    a poll renewed it from 5 to 45 seconds. A role without that page got no lease or renewal.
+    a poll renewed it from 5 to 45 seconds. A role without that page got no lease or renewal. Same
+    results with the rights in the access option and with the rights from a saved menu.
+  - The starter reads the roles on every request; #1706 reads them only on the presence request.
   - Related: a record type that a project adds to `records.types` without its own
     `presence.can_edit` rule falls back to `edit_post`. Roles made in the CRM have only `read`, so
     the lease is refused (403) from the start.
   - No portable test covers a role created in the CRM: `crm-next-bootstrap.php` has no
     `get_role()`.
 - Left for later:
+  - the preview's dashboard picks the blocks `activity` and `trend` of the core's sample by name:
+    if Triplan renames them, the demo's dashboard is empty with no error;
   - the dashboard charts keep Triplan's colours; the starter can now set `--crm-chart-1` to
     `--crm-chart-6`, a choice of palette for the owner;
   - in WordPress, the starter's page titles and menu labels stay French for an English user
