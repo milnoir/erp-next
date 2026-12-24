@@ -1,3 +1,58 @@
+# 2026-12-24 — Sync from Triplan 75dbd7c: the open points of the core (#1301 to #1304, #1454…)
+
+- Moved the pin from `8abec0d` to `75dbd7c`, on top of `143952d`. Six Triplan PRs for the shared
+  core: #1695 (#1694), #1699 (#1454, #1299), #1700 (#1304), #1703 (#1301), #1701 (#1388) and
+  #1702 (#1302, #1303). What each brings is in the ROADMAP, « Current state ». The rest of the
+  range is Triplan's own (journeys, WhatsApp, staff alerts).
+- `sync/triplan.json` now lists `scripts/crm-next-preview-pages.json`: no pattern took it, and the
+  preview does not start without it. All 921 mirror files match `75dbd7c6`. The kit's session note
+  was reconciled with no edit.
+- Kit, in a second commit:
+  - `Shell.php`: no route key left, since the starter has none of its own. The test that compared
+    the two lists is gone;
+  - `app.css`: `--crm-avatar-surface`, `--crm-avatar-ink`, `--crm-switch-on` and `--crm-tab-ring`
+    in place of three rules. They point to the accent and the control border, so one block covers
+    both themes. No label tone is set. Seen: the current tab's outline is now neutral, not teal;
+  - `crm_next_application.py`: the example dashboard is the core's own sample, limited to the two
+    blocks of `Modules.php`, and `server_t()` translates the « Créer » menu. The page titles stay:
+    they repeat `Shell.php` (« Tableaux de bord », where the core's sample says « Tableau de
+    bord »). The kit had no listen queue of its own;
+  - `crm-next.mjs`: `composeShell()` follows `core-manifest.json`. On the new mirror, the script
+    of `143952d` and this one give the same bytes for the 4,096 sets of modules. The shell with
+    every module is also the one from before the sync. It refuses a line that `shell.html` lacks,
+    a module missing from `shellOrder` and an ERP Next checkout older than #1700;
+  - no dictionary of the kit or the demo has « nom@exemple.ma » or « Couleur scout ».
+- Public demo: `build.py` packs the new preview file (the first `test:demo` failed on it) and
+  gives page titles in the page's language. `test.mjs` checks one title in each.
+- Checks at `75dbd7c`:
+  - `check` (32 tests, 188 links), `sync:check --offline --ref 75dbd7c6` and `test:demo` pass;
+  - `test:starter` passes. Every module: 62 suites (667 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 26 suites (308 tests, 2 skipped), 3 Python files, 62 PHPUnit tests;
+  - the preview module of `143952d` still runs on the new core, with the same titles, menu,
+    « Créer » labels and dashboard blocks.
+- Looked at, in the demo (`npm start`): the tasks page while it loads (no « Aucune tâche »), task
+  9101 and its contact, the tasks of the three notifications, `/CRM/users?tab=roles`, the
+  dashboard, English, dark mode, and 375, 768, 1024 and 1440 px. No console error. No Triplan
+  word on the 14 addresses read in French.
+- Record leases, asked with Triplan PR #1706 (#1705, not in this pin): **the starter does not have
+  the gap**, and no access rule changed.
+  - `presence.roles` holds every CRM role, those created in the CRM included, since `init`.
+  - The contacts' `presence.can_edit` asks for the permission of the page `contacts`, never for
+    the request's action. In a scratch test, a role created in the CRM took a contact's lease, and
+    a poll renewed it from 5 to 45 seconds. A role without that page got no lease or renewal.
+  - Related: a record type that a project adds to `records.types` without its own
+    `presence.can_edit` rule falls back to `edit_post`. Roles made in the CRM have only `read`, so
+    the lease is refused (403) from the start.
+  - No portable test covers a role created in the CRM: `crm-next-bootstrap.php` has no
+    `get_role()`.
+- Left for later:
+  - the dashboard charts keep Triplan's colours; the starter can now set `--crm-chart-1` to
+    `--crm-chart-6`, a choice of palette for the owner;
+  - in WordPress, the starter's page titles and menu labels stay French for an English user
+    (ROADMAP, open points);
+  - the rest of the light teal that `styles.css` writes by hand (ROADMAP, open points).
+- Not pushed; the owner session asks the user.
+
 # 2026-12-24 — Sync from Triplan 8abec0d: records that open together (#1687)
 
 - Moved the pin from `506b8f7` to `8abec0d` (the merge of PR #1689), on top of `383bcfa`.

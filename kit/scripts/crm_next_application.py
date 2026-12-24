@@ -6,7 +6,6 @@ stores (see the preview's docstring). Everything here is synthetic: no network, 
 KICKOFF: add the project's own pages, record kinds and fixtures here as the project grows.
 """
 import re
-from datetime import date, timedelta
 
 NAME = """{{PROJECT_NAME}}"""
 # The browser tab's icon, as includes/App/Shell.php gives it in WordPress (TAB_ICON, a bundle file; '' keeps the empty
@@ -27,41 +26,10 @@ application(
            'teamInitial': NAME[:1].upper(), 'icon': TAB_ICON},
     title=lambda page, query: TITLES.get(page, page.replace('-', ' ').title()),
     phone_countries=[{'code': '+33', 'country': 'France', 'label': 'France (+33)'}, {'code': '+212', 'country': 'Maroc', 'label': 'Maroc (+212)'}],
-    config=lambda query: {'creationTypes': creation_types(preview_i18n(query)['locale'])},
+    # Labels in the page's language, as CrmNextLocale::t() gives them in WordPress.
+    config=lambda query: {'creationTypes': {kind: {**value, 'label': server_t(value['label'])} for kind, value in CREATION_TYPES.items()}},
 )
 
-
-def creation_types(locale):
-    """The kinds of the « Créer » menu, their labels in the page's language (CrmNextLocale::t() in WordPress)."""
-    entries = {} if locale == 'fr' else locale_entries(locale)
-    return {kind: {**value, 'label': entries.get(value['label']) or value['label']} for kind, value in CREATION_TYPES.items()}
-
-
-def neutral_dashboard_block(page, identifier, filters, stores):
-    """The example dashboard's blocks: synthetic counts per day, the same on every run."""
-    definition = DASHBOARD_FIXTURE._definition(page, identifier, stores)
-    filters = DASHBOARD_FIXTURE._filters(page, identifier, filters, stores)
-    first, last = date.fromisoformat(filters['start']), date.fromisoformat(filters['end'])
-    days = [first + timedelta(days=offset) for offset in range((last - first).days + 1)][-92:]
-    created = [day.toordinal() * 7 % 11 + 2 for day in days]
-    closed = [max(0, value - day.toordinal() % 4) for day, value in zip(days, created)]
-    result = {'kind': definition['kind'], 'metrics': [], 'groups': [], 'notices': ['Données fictives — aperçu local.']}
-    metric = DASHBOARD_FIXTURE._metric
-    if identifier == 'activity':
-        result['metrics'] = [metric('created', 'Créés', sum(created)), metric('closed', 'Terminés', sum(closed)),
-                             metric('rate', 'Taux de clôture', round(sum(closed) / sum(created) * 100, 1) if created else None, 'percent')]
-    else:
-        result['chart'] = {'type': filters.get('type', 'line'), 'labels': [day.isoformat() for day in days], 'horizontal': False,
-                           'datasets': [{'label': 'Créés', 'data': created}, {'label': 'Terminés', 'data': closed}],
-                           'format': 'number', 'currency': None}
-    return result
-
-
-# The dashboards module's fixture holds Triplan's example indicators; this one dashboard replaces them. Same page,
-# key and blocks as the example in includes/App/Modules.php.
-if 'dashboards' in MODULE_FIXTURES:
-    configure('dashboards', PAGES=('overview',),
-              CONFIG={'pages': [{'key': 'overview', 'page': 'dashboard', 'label': 'Vue d’ensemble'}], 'context': []},
-              DEFINITIONS={'overview': [('activity', 'Activité', 'metrics', 4, 6, ['range']),
-                                        ('trend', 'Créés et terminés', 'chart', 8, 9, ['range', 'type'])]},
-              block=neutral_dashboard_block)
+# The example dashboard of includes/App/Modules.php: these two blocks of the preview's own sample, with its figures.
+if DASHBOARD_FIXTURE:
+    configure('dashboards', DEFINITIONS={'overview': [block for block in DASHBOARD_FIXTURE.DEFINITIONS['overview'] if block[0] in ('activity', 'trend')]})

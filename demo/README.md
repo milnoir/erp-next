@@ -67,10 +67,9 @@ independent browser sessions.
 
 ## Limits
 
-- Sample tasks, users, contacts and calendar entries come from Triplan's module fixtures. Some still mention
-  Triplan's records (leads, trip editions), covered by Triplan #1303.
-- The dashboard chart colours are fixed in CRM Next (`dashboard-charts.js`) and start with Triplan's
-  teal until Triplan reads them from tokens.
+- Sample tasks, users, contacts and calendar entries come from CRM Next's module fixtures.
+- The dashboard charts and status labels keep CRM Next's own colours, starting with Triplan's teal:
+  the starter's `app.css` does not set `--crm-chart-1` to `--crm-chart-6` or `--crm-tone-…`.
 - The media library has no sample photos.
 - After a reload with `npm start`, the records of a saved tab group show their kind and number until
   they are opened: Triplan's preview gives no names. In WordPress, the modules give the names of

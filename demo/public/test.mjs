@@ -18,6 +18,9 @@ for (const [lang, file] of [['fr', 'index.html'], ['en', 'en.html']]) {
     assert.ok(existsSync(join(site, bundle, path)), 'Missing ' + path);
   }
 }
+const titles = path => JSON.parse(read(path).match(/const titles = (\{.*?\});/)[1]);
+assert.equal(titles('index.html').tasks, 'Tâches');
+assert.equal(titles('en.html').tasks, 'Tasks');
 assert.ok(config.allowedPages.includes('contacts'));
 assert.equal(config.route.page, 'dashboard');
 const sample = readFileSync(join(site, bundle, 'sample.zip'));

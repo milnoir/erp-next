@@ -6,9 +6,9 @@
    node scripts/crm-next.mjs assemble --source <erp-next checkout> [--modules a,b] [--target .] [--dry-run] [--force]
        Copies the core, the chosen modules and the modules they use, with the portable tooling, fixtures and tests
        of Triplan's tests/crm-next-portable.json whose modules are all copied. Writes the project's shell
-       (assets/crm-next/index.html: Triplan's core shell.html with the chosen modules' lines, placed as in
-       Triplan's own shell, and the project's app.css and app.js), writes the PHP boundary check's class baseline
-       (module classes the project's code names but did not copy) and crm-next.lock.json. Without --modules: the
+       (assets/crm-next/index.html: Triplan's core shell.html with the chosen modules' lines, placed as
+       core-manifest.json says, and the project's app.css and app.js), writes the PHP boundary check's class
+       baseline (module classes the project's code names but did not copy) and crm-next.lock.json. Without --modules: the
        modules of the existing lock. Files the lock owned and the new selection drops are removed. « menus » is
        always included (the core draws navigation from it).
        The bundle carries no version: the renderer computes it from the deployed files (Triplan #1271, « Asset
@@ -33,10 +33,12 @@ const PORTABLE = 'tests/crm-next-portable.json';
 const ALWAYS_MODULES = ['menus'];
 /** ERP Next catalogue ids (modules.json) that differ from the manifests' names; « core » is always copied. */
 const ALIASES = { personal: 'personal-pages' };
-/** The project's shell, composed from the core shell; Triplan's own lines there map to the project's files. */
+/** The project's shell, composed from the core shell, and the project's own files it loads. */
 const SHELL = `${BUNDLE}index.html`;
 const CORE_SHELL = 'shell.html';
-const PROJECT_LINES = { 'triplan.css': 'app.css', 'app.js': 'app.js' };
+const PROJECT_FILES = ['app.css', 'app.js'];
+/** A shell line files can follow: a style, a deferred script, or a token on its own line (Triplan's build-crm-next.py). */
+const SHELL_LINE = /^\s*(?:<link (?:id="\w+" )?rel="stylesheet" href="([^"]+)">|<script defer src="([^"]+)"><\/script>|(<!--\w+-->))$/;
 /** Where Triplan's PHP boundary check (scripts/check-crm-next-php.js and its Jest test) reads its class baseline. */
 const CLASS_BASELINE = 'tests/jest/fixtures/crm-next-php-class-baseline.json';
 /** The ERP Next mirror keeps Git control files under a « .mirror » suffix (scripts/sync-from-triplan.mjs). */
@@ -68,12 +70,14 @@ function source() {
     fail(`${root} is not an ERP Next checkout with CRM Next in upstream/triplan/.`);
   }
   if (!existsSync(join(mirror, PORTABLE))) fail(`${root} has no ${PORTABLE} in its mirror: update ERP Next.`);
+  const front = readJson(join(mirror, FRONT_MANIFEST));
+  if (!front.shellOrder) fail(`${root} has no module shell lines in its ${FRONT_MANIFEST}: update ERP Next.`);
   const sync = readJson(join(root, 'sync', 'triplan.lock.json'));
   let commit = 'unknown';
   try { commit = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* not a Git checkout */ }
   return {
     root, mirror, sync, commit,
-    front: readJson(join(mirror, FRONT_MANIFEST)), php: readJson(join(mirror, PHP_MANIFEST)), portable: readJson(join(mirror, PORTABLE)),
+    front, php: readJson(join(mirror, PHP_MANIFEST)), portable: readJson(join(mirror, PORTABLE)),
   };
 }
 
@@ -162,44 +166,30 @@ function classBaseline(chosen, modules) {
   return unresolved.length;
 }
 
-/** The module (or 'core') owning a bundle file of the front-end manifest; null for Triplan's own files. */
-function owner(front, file) {
-  if (front.core.includes(file)) return 'core';
-  for (const [name, entry] of Object.entries(front.modules)) {
-    if (entry.files.some((owned) => owned === file || (owned.endsWith('/') && file.startsWith(owned)))) return name;
-  }
-  return null;
-}
-
 /**
- * Triplan composes its index.html as the core shell.html with lines added after core lines of its head
- * (docs/crm-next-core.md, « Application contract »). The project's shell adds the same lines for the chosen modules
- * only; Triplan's stylesheet becomes the project's app.css and app.js stays the application's entry. The rest of
- * the core shell (body, renderer tokens, core lines) is unchanged.
+ * The core shell.html with files loaded right after the lines they follow (docs/crm-next-core.md, « Module shell
+ * lines »): the chosen modules' own, as core-manifest.json places them, in its shellOrder; the project's app.css
+ * right after styles.css, and app.js, its entry, after every other script. The rest of the core shell is unchanged.
  */
 function composeShell(src, chosen) {
-  const shellLines = lf(readFileSync(join(src.mirror, BUNDLE, CORE_SHELL), 'utf8')).split('\n');
-  const triplan = lf(readFileSync(join(src.mirror, BUNDLE, 'index.html'), 'utf8'));
-  const after = new Map();
-  let anchor = null;
-  for (const line of triplan.slice(0, triplan.indexOf('</head>')).split('\n')) {
-    if (shellLines.includes(line)) { anchor = line; continue; }
-    const file = line.match(/^\s*<(?:script defer src|link rel="stylesheet" href)="([^"]+)"/)?.[1];
-    if (!file || !anchor) continue;
-    const module = owner(src.front, file);
-    let added = null;
-    if (PROJECT_LINES[file]) added = line.replace(`"${file}"`, `"${PROJECT_LINES[file]}"`);
-    else if (module && module !== 'core' && chosen.includes(module)) added = line;
-    if (added) after.set(anchor, [...(after.get(anchor) ?? []), added]);
+  const { modules, shellOrder } = src.front;
+  const after = new Map([['styles.css', ['app.css']]]);
+  for (const name of chosen) {
+    if (modules[name]?.shell && !shellOrder.includes(name)) fail(`${FRONT_MANIFEST}: module ${name} has shell lines and no place in shellOrder.`);
   }
-  for (const line of after.keys()) {
-    if (shellLines.filter((candidate) => candidate === line).length !== 1) fail(`The core shell line « ${line.trim()} » is not unique: update scripts/crm-next.mjs.`);
+  for (const name of shellOrder.filter((module) => chosen.includes(module))) {
+    for (const [line, names] of Object.entries(modules[name].shell ?? {})) after.set(line, [...(after.get(line) ?? []), ...names]);
   }
-  const added = [...after.values()].flat();
-  for (const name of Object.values(PROJECT_LINES)) {
-    if (!added.some((line) => line.includes(`"${name}"`))) fail(`Triplan's shell no longer has the line that ${name} takes: update scripts/crm-next.mjs.`);
+  const shell = lf(readFileSync(join(src.mirror, BUNDLE, CORE_SHELL), 'utf8')).split('\n')
+    .map((line) => ({ line, name: line.match(SHELL_LINE)?.slice(1).find(Boolean) }));
+  for (const [line, names] of after) {
+    const count = shell.filter(({ name }) => name === line).length;
+    if (count !== 1) fail(`${CORE_SHELL} has ${count} lines for ${line}, expected one: no place for ${names.join(', ')}.`);
   }
-  return shellLines.flatMap((line) => [line, ...(after.get(line) ?? [])]).join('\n');
+  const tag = (name) => name.endsWith('.css') ? `  <link rel="stylesheet" href="${name}">` : `  <script defer src="${name}"></script>`;
+  const page = shell.flatMap(({ line, name }) => [line, ...(after.get(name) ?? []).map(tag)]);
+  page.splice(page.findLastIndex((line) => line.startsWith('  <script defer ')) + 1, 0, tag('app.js'));
+  return page.join('\n');
 }
 
 /**
@@ -258,7 +248,7 @@ function assemble() {
   if (problems.length) fail(`Nothing written:\n  - ${problems.join('\n  - ')}`);
 
   if (unknown.length) console.warn(`! Not in CRM Next yet, skipped: ${unknown.join(', ')}.`);
-  for (const name of Object.values(PROJECT_LINES)) {
+  for (const name of PROJECT_FILES) {
     if (!existsSync(join(target, BUNDLE, name))) console.warn(`! ${BUNDLE}${name} is missing: the shell loads it (the ERP Next kit has one).`);
   }
   if (args.includes('--dry-run')) {

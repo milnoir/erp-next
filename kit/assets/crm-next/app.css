@@ -29,6 +29,14 @@ html:root {
   --on-accent: #fff;
   /* Outline of the focused button or field: at least 3:1 against --surface and --canvas, in each theme. */
   --focus: #2b2f34;
+  /* Account initials, checked switches, and the outline of the current and dragged tabs. They follow the colours
+     above in both themes. styles.css also has the dashboard charts (--crm-chart-1 to -6, #rrggbb only) and the
+     status labels (--crm-tone-…): set a label's colours in the dark block too, or the light ones apply there. See
+     « Theme colours » in docs/crm-next-core.md. */
+  --crm-avatar-surface: var(--accent);
+  --crm-avatar-ink: var(--on-accent);
+  --crm-switch-on: var(--accent);
+  --crm-tab-ring: var(--control-border);
 }
 
 html[data-theme="dark"]:root {
@@ -60,10 +68,3 @@ html .brand-symbol {
 }
 html .nav-collapsed .brand-symbol { width: 28px; height: 28px; }
 html[data-theme="dark"] .brand-symbol { background: linear-gradient(135deg, #9aa0a7, #6b7078); }
-
-/* Colours the core's styles.css still writes in Triplan's teal and navy instead of tokens: the account avatar in
-   the menu, checked toggles, a dragged tab. Until CRM Next reads them from tokens, they take the project's accent.
-   (The dashboard chart palette, in dashboard-charts.js, cannot be changed from here.) */
-html .profile .avatar { background: var(--accent); color: var(--on-accent); }
-html:root input.crm-toggle:checked { background: var(--accent); }
-html .tab-carry { border-color: var(--control-border); }

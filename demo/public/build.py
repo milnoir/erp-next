@@ -38,7 +38,7 @@ def fixtures(preview, dest):
             archive.writestr(ZipInfo(str(name).replace('\\', '/')), content, compress_type=ZIP_DEFLATED)
 
         for path in [PROJECT / 'scripts/preview-crm-next.py', PROJECT / 'scripts/crm_next_application.py',
-                     PROJECT / 'assets/data/menu-icons.json', *sorted(BUNDLE.glob('i18n/*/*.js')),
+                     PROJECT / 'scripts/crm-next-preview-pages.json', PROJECT / 'assets/data/menu-icons.json', *sorted(BUNDLE.glob('i18n/*/*.js')),
                      *(Path(module.__file__) for module in preview['MODULE_FIXTURES'].values())]:
             add(path.relative_to(PROJECT), path.read_bytes())
         modules = {name: {'files': ['installed']} for name in preview['MODULES']}
@@ -70,7 +70,8 @@ def render(preview, locale, base):
     html = page.wfile.getvalue().decode()
     label = 'Demo · Sample data' if locale == 'en' else 'Démo · Données fictives'
     html = html.replace('TEST LOCAL · Données fictives', label).replace('Aperçu local · Données fictives', label)
-    titles = {name: preview['APPLICATION']['title'](name, {}) for name in preview['APPLICATION']['pages']}
+    # document() set the served language: every page's title in it, as the preview gives the page it serves.
+    titles = {name: preview['server_t'](preview['APPLICATION']['title'](name, {})) for name in preview['APPLICATION']['pages']}
     bridge = (HERE / 'bridge.js').read_text(encoding='utf-8').replace('/*PAGE_TITLES*/{}', json.dumps(titles))
     marker = '<base href="/assets/crm-next/">'
     if html.count(marker) != 1 or html.count('</head>') != 1:

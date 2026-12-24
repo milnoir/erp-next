@@ -231,6 +231,28 @@ change.
     spec in `crm-next-core.md`.
   - **Existing projects:** nothing to do. A project's own test that expects the list after closing
     the last loaded record of a group follows the new rule.
+- Open points of this roadmap that Triplan settled together, synced at `75dbd7c`:
+  - **Route keys (#1454, #1299, PR #1699).** The core adds a project's `renderer.query_keys` to
+    its own, and `contact_id` is a core key. A portable test covers comment mentions.
+  - **Shell lines (#1304, PR #1700).** `core-manifest.json` lists the files each module's shell
+    loads and the line they follow. `crm-next.mjs` composes a project's shell from it, without
+    Triplan's `index.html`.
+  - **Theme colours (#1301, PR #1703).** Chart, account initials, switch, tab outline and status
+    label colours are `--crm-…` variables (« Theme colours » in `crm-next-core.md`).
+  - **Users and roles pages (#1388, PR #1701).** Title and address follow the tab shown; a closed
+    user or role leaves the address.
+  - **Preview (#1302, #1303, PR #1702).** Neutral samples, page titles and menu in English.
+  - **Tasks page (#1694, PR #1695).** No « Aucune tâche » before the tasks arrive or after a
+    failed load.
+  - **Kit:** `Shell.php` gives no route key of its own and `StarterTest` no longer compares the
+    two lists. `app.css` sets four variables in place of three rules; the current tab's outline,
+    teal until now, takes the neutral control border like the dragged one. The preview module
+    uses the core's sample dashboard and its translation of labels. The public demo packs
+    `crm-next-preview-pages.json` and has English page titles.
+  - **Existing projects:** their earlier files keep working. They can make the same changes in
+    `Shell.php`, `StarterTest.php`, `app.css` and `scripts/crm_next_application.py`, and take the
+    new `scripts/crm-next.mjs`. A project dictionary renames « nom@exemple.ma » to
+    « nom@exemple.com » and « Couleur scout » to « Couleur du repérage ».
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application
@@ -453,7 +475,8 @@ Triplan-specific (never in ERP Next):
 - The build's string-replacement patches are brittle.
 - The bundle weighs 7.3 MB, including a 1.8 MB export library.
 - TinyMCE 4 is LGPL and end of life.
-- Colour tones are named after lead statuses (`confirmed`, `past_trip`).
+- The label tones have neutral names since Triplan #1301, but the core modules still write some of
+  Triplan's status names, kept as aliases (`confirmed`, `past_trip`).
 - `develop` is busy, and other sessions are working on CRM Next (for example task editing).
   Coordinate before large refactors. Since #1271 the bundle version no longer conflicts;
   `bundle-manifest.json` still lists the runtime files.
@@ -462,46 +485,17 @@ Triplan-specific (never in ERP Next):
   the owner decides whether Triplan splits it (like `crm-next-core.md`) or ERP Next derives one.
 - Found while finishing phase 5 (2026-12-08), to raise in Triplan. Rechecked at phase 7
   (`87f2f8e`):
-  - still open: the core still writes Triplan's teal and navy in places instead of tokens. These
-    are the dashboard chart palette (`dashboard-charts.js`, which the starter cannot change), and
-    in `styles.css` the account avatar, checked toggles and a dragged tab (the starter's `app.css`
-    covers these);
+  - partly resolved by #1301 (synced at `75dbd7c`): `styles.css` still writes a few colours by
+    hand. Light teal: the current tab (`#cfecef`) and a selected table row (`#d3edf0`) under the
+    pointer, an open row (`#f4fafb`) and the text selection (`#bde7eb`). Also the unchecked switch
+    (`#7b8e9c`) and the labels of `.crm-provider-status`;
   - **resolved by phase 7** (#1187 part 4): `tests/crm-next-portable.json` now states the
     PHPUnit rule: a test needs the modules whose classes it names. `LocaleTest.php` uses core
     entries only, so `crm-next.mjs` dropped its exception and the core-only starter runs it;
-  - still open: the composed shell follows Triplan's own `index.html` for the module lines; a
-    list of each module's shell lines in the core manifest would remove that dependency;
-  - still open: page headings (`config.route.title`) and the preview's default menu groups are
-    not translated in English (« Tâches » in the English demo);
-  - still open: the module fixtures (tasks, users, calendar, dashboards) are Triplan's synthetic
-    data and mention leads and trip editions; the starter replaces only the dashboards'. Since
-    Triplan PR #1619 (synced at `baa1eb1`) the task fixtures have no capacity type or tasks.
-    The remaining travel words are sample data, covered by Triplan #1303.
-- Found while syncing phase 6 (2026-12-08), to raise in Triplan. None was resolved by phase 7
-  (rechecked at `87f2f8e`):
-  - the renderer's default route keys (`CrmNext::QUERY_KEYS`) lack `contact_id`, which the
-    contacts page reads to open a contact; the contacts module's duties in `crm-next-core.md` do
-    not say so. The starter adds it through `renderer.query_keys`;
-  - the duties do not say which roles to admit in `presence.roles` when a project creates its
-    roles in the CRM; the starter admits every CRM role (`CrmRoles::manageable()`);
-  - the channel card's e-mail placeholder is « nom@exemple.ma », a Moroccan domain;
-  - the preview (`ThreadingHTTPServer`, default listen backlog of 5) refused a few of the shell's
-    script requests on one page load in the demo, which then showed « Contacts indisponibles »
-    (`ui.js` missing); a reload fixed it. Probably a preview-only limit on Windows.
-  - At phase 7: `QUERY_KEYS`, the duties, the placeholder and the preview server are unchanged.
-- Found while syncing phase 7 (2026-12-15), to raise in Triplan:
-  - in the preview, the task center's sample notifications link to tasks 1 to 3, which the task
-    fixture does not have: opening one shows « Tâche introuvable » and logs a 404. The fixture did
-    not change in phase 7.
-- Found while syncing comment mentions (#1453, 2026-12-16), to raise in Triplan:
-  - `renderer.query_keys` replaces the renderer's own keys instead of adding to them. A project's
-    list therefore falls behind whenever the core adds a key, as `comment_id` just did. The
-    starter's PHPUnit test now compares the two lists;
-  - only Triplan's own `AssignmentsTest` tests mention delivery (`CommentMentions`,
-    `ObjectComments::created()` and `readableBy()`), and projects do not get that test. No
-    portable PHPUnit test covers it; the portable Jest suites cover only the bell and
-    `comments.js`. Since #1470 the same is true of the hook `tasks.notice_links`. At `1ff6d15`, a
-    scratch copy of Triplan's notice scenario passed in the assembled starter.
+  - resolved in the preview by #1302 (synced at `75dbd7c`), still open in WordPress: the renderer
+    sends the menu labels and `renderer.titles` as the application gives them. The starter offers
+    English but gives both in French only (`Shell.php`, `Navigation.php`), so an English user
+    reads French page titles, except « Contacts » and « Agenda », which their modules translate.
 - Found while syncing the plain sign-out link (#1510, 2026-12-21), to raise in Triplan:
   - the portable PHPUnit bootstrap (`crm-next-bootstrap.php`) uses `https://triplan.ma` in
     several stubs, and has since before this sync: `site_url()`, `admin_url()`,
@@ -549,13 +543,6 @@ Triplan-specific (never in ERP Next):
     Those more specific than the dark rule, or as specific and later, keep their colour in
     dark mode: the section expand and collapse buttons outline with `--accent-ink` in both
     themes. Triplan PR #1619, synced at `baa1eb1`, corrected `crm-next-core.md` to say so.
-- Found while syncing the tab groups (#1677, 2026-12-24), to raise in Triplan:
-  - the sample task #9101 links the contact 2001, which the contacts module's sample does not
-    have: « Contact introuvable. ». Preview only; covered by Triplan #1303 if it takes it in.
-- Found while syncing the records that open together (#1687, 2026-12-24), to raise in Triplan:
-  - the tasks page says « Aucune tâche » for a moment before its first answer. In `task-page.js`,
-    the first `resize()` draws the empty message before the table exists, and `loadRemote()` does
-    not remove it when it starts. On a slow computer it is easy to see. Not from this sync.
 - The public demo starts each page from the settings of its build, so groups of open tabs do not
   last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:

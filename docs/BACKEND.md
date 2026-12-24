@@ -31,7 +31,7 @@ Everything in `includes/App/` belongs to the project. The starter's version is a
 
 | File | What it sets | Typical change |
 |---|---|---|
-| `Shell.php` | Brand text (name, team initial, a « Staging » label on the staging host), the sign-in card's colours (`app.css`) and mark (`HAS_LOGO`: true once `app.css` draws the project's logo, set by a kickoff with a logo; false shows the name's letter), the browser tab's icon (`TAB_ICON`: a square PNG under `assets/crm-next/identity/`, set by a kickoff from the approved icon or a raster logo; empty keeps an empty icon), page titles, the route's query keys (`renderer.query_keys`, with the contacts' `contact_id`), interface languages and currency, public holidays (every dataset copied under `assets/crm-next/holidays/`) | Currency, languages offered, titles of the project's pages, query keys its pages read |
+| `Shell.php` | Brand text (name, team initial, a « Staging » label on the staging host), the sign-in card's colours (`app.css`) and mark (`HAS_LOGO`: true once `app.css` draws the project's logo, set by a kickoff with a logo; false shows the name's letter), the browser tab's icon (`TAB_ICON`: a square PNG under `assets/crm-next/identity/`, set by a kickoff from the approved icon or a raster logo; empty keeps an empty icon), page titles, interface languages and currency, public holidays (every dataset copied under `assets/crm-next/holidays/`) | Currency, languages offered, titles of the project's pages, the query keys only its pages read (`renderer.query_keys`, added to the core's) |
 | `Access.php` | Built-in roles, admin-only pages, the permission each record type and each AJAX action needs (`access.object_permission`, `access.ajax_permissions`), the records with history and presence (`records.types`: the contacts), the roles admitted to record leases (`presence.roles`: every CRM role) | The project's roles; one entry per record type and per AJAX action group |
 | `Navigation.php` | Menu sections and their permission keys (`tree()`: « Relations » with « Contacts », « Organisation » with the dashboard, « Agenda » and the tasks, « Configuration »), the pages the menu editor offers, the safe-link rule for menus (`normalize()`) | The project's sections and pages, and any query key its pages use |
 | `Modules.php` | The generic modules' hooks: which records the rich editor may attach images to, the task pages, the password and email-confirmation pages, avatars, an example dashboard (page `dashboard`, two blocks, no indicators yet), the contacts' phone country codes, and the « Créer » menu (`creationTypes`: contact and task) | One `rich.scopes` answer per record type that has comments or rich text; the project's dashboards, blocks and indicators; its phone country codes and contact statuses; its own kinds in the « Créer » menu |
@@ -60,11 +60,15 @@ The CRM page is CRM Next's application contract (Triplan #1094, « Application c
 `docs/crm-next-core.md`):
 
 - `assets/crm-next/index.html`, the project's shell, is written by `scripts/crm-next.mjs`: the
-  core's `shell.html` with the chosen modules' stylesheets and scripts, in the order Triplan's own
-  shell loads them, then the project's `app.css` and `app.js`. It is recorded in the lock and never
-  edited by hand.
+  core's `shell.html` with the chosen modules' stylesheets and scripts, placed as
+  `core-manifest.json` says (« Module shell lines » in `docs/crm-next-core.md`), the project's
+  `app.css` right after the core's `styles.css`, and `app.js` last. It is recorded in the lock and
+  never edited by hand.
 - `assets/crm-next/app.css` (the project's file) sets the brand colours and mark over the core's
-  tokens. The starter's version is ERP Next's neutral palette.
+  tokens. The starter's version is ERP Next's neutral palette. The account initials, checked
+  switches and tab outlines follow its accent and control border. A project can also set the
+  dashboard charts (`--crm-chart-1` to `--crm-chart-6`) and the status labels (`--crm-tone-…`, in
+  both theme blocks): see « Theme colours » in `docs/crm-next-core.md`.
 - `assets/crm-next/app.js` (the project's file) registers the project's record kinds
   (`CrmNextHost.kind`) and pages (`CrmNextHost.page`), extends the shared workspace
   (`CrmNextWorkspace.extend`), then calls `host.start()`. The generic modules register their own
