@@ -308,3 +308,17 @@ html[data-theme="dark"] .status-cell.client_fidele { background:#263653; color:#
 @media (max-width:767px),(pointer:coarse) {
   .next-payment-entry.lead-link-entry .payment-buttons .button { min-height:44px; }
 }
+/* Lead score (#992): the chip of the lead list and the record, its reasons, and « À rappeler ». */
+.lead-score { display:inline-flex; align-items:center; justify-content:center; min-width:30px; padding:3px 6px; border-radius:5px; background:var(--field); color:var(--muted); font-size:12px; font-weight:700; line-height:1.3; font-variant-numeric:tabular-nums; }
+.lead-score[data-level="high"] { background:var(--crm-tone-green-surface); color:var(--crm-tone-green-ink); }
+.lead-score[data-level="medium"] { background:var(--accent-soft); color:var(--accent-ink); }
+.lead-score-amount { margin-left:7px; color:var(--muted); font-size:var(--type-meta); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.lead-state-line .lead-score-amount { margin-left:-4px; }
+.score-value { flex:none; }
+.score-reasons { display:grid; gap:7px; margin:0; font-size:var(--type-ui); line-height:1.45; }
+.score-reasons > div { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+.score-reasons dt { min-width:0; color:var(--muted); overflow-wrap:anywhere; }
+.score-reasons dd { flex:none; margin:0; color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; }
+.lead-priority { border-color:var(--control-border); border-radius:7px; font-size:12px; white-space:nowrap; }
+.lead-priority .count { margin-left:6px; color:inherit; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
+.lead-priority[aria-pressed="true"] { border-color:var(--accent-ink); background:var(--accent-soft); color:var(--accent-ink); }

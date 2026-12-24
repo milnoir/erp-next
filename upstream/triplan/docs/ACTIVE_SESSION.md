@@ -1,3 +1,10 @@
+# CRM Next: the copy button beside the number in the tasks list (v2) — #1732 — 2026-12-24
+
+- Shared core: to sync to ERP Next. Branch `fix/tasks-copy-number-20261224` from `develop`; PR to `develop` only.
+- The button wrapped under the number, so a task row was 60 px tall instead of 43. A table cell with a number and its
+  copy button uses `.cell-copy-value`, now styled once in `styles.css`; users, employees, cash and equipment each had
+  their own copy.
+
 # Field app: a missing date shows nothing (v2) — 2026-12-24
 
 - Branch `fix/field-notice-own-expense-20261224` from `develop`, no issue; PR to `develop` only. « Ma caisse » and the
@@ -7,10 +14,22 @@
   (`scripts/demo-trips.mjs`) does, and must stop. The notice rule is unchanged, now covered by tests. See
   [field-module.md](field-module.md), « Office changes ».
 
+# Marketing: lead score, « À rappeler en priorité » (v2) — #992 — 2026-12-24
+
+- Epic #957. Branch `feature/992-lead-score-20261224` from `develop`; PR to `develop` only.
+- Each open group-trip or activity request has a score from 0 to 100 with its reasons, in the list, on the record and in the
+  audiences; points and delay in « Réglages marketing ». Nothing is stored on leads. See
+  [MARKETING.md](MARKETING.md#lead-score-992).
+- Shared core, to be synced to ERP Next: `.quick-label` in the toolbar block of `styles.css` (a quick button becomes a square
+  icon when the row is tight). The « score » line of `responsive-workspace.js` is Triplan's only.
+- On staging since 2026-12-24 (PR #1728). Read on production's data the same day: 93 % of the requests at 60 or more were paid
+  over 90 days, 77 % of the others, with « Se dit déjà client » moved from +8 to 0 (user decision).
+
 # CRM Next: one heading for every record (v2) — #1727 — 2026-12-24
 
 - On staging since 24 December (PR #1729). Follow-up on `fix/1727-role-heading-20261224`: a created role shows « Autres
-  actions » and a saved contact its new name as soon as the save ends. Shared core and modules: ERP Next follows.
+  actions » and a saved contact its new name as soon as the save ends. Shared core and modules: on
+  ERP Next since `b3c01a5`.
 - Asked by the user, who prefers the lead's heading: the 19 record types now draw the same card. See
   [DESIGN-CRM.md](DESIGN-CRM.md#record-heading--24-december-2026) and
   [crm-next-core.md](crm-next-core.md#record-heading-1727).

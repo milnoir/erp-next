@@ -5,8 +5,6 @@
 .eq-load-error { display:flex; align-items:center; gap:8px; padding:12px; border-bottom:1px solid var(--border); background:var(--surface); color:var(--danger); }
 .eq-load-error p { flex:1; margin:0; }
 .eq-table-name { display:inline-flex; align-items:center; gap:6px; max-width:100%; text-align:left; white-space:normal; }
-#equipment-page .cell-copy-value { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; vertical-align:middle; }
-#equipment-page .cell-copy-value .copy-id { flex:none; display:inline-grid; place-items:center; width:24px; height:24px; padding:0; }
 .eq-sub { margin-left:4px; color:var(--muted); font-size:11px; }
 .eq-open-marker { visibility:hidden; flex:none; color:var(--accent-ink); font-size:11px; }
 :is(tr, .eq-list-row).is-open .eq-open-marker { visibility:visible; }

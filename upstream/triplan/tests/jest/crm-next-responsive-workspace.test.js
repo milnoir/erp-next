@@ -40,6 +40,13 @@ test('evaluation blocks use the shared accordion/fullscreen grid without replaci
   window.CrmNextResponsiveWorkspace.detach();window.CrmNextResponsiveWorkspace.attach(host,{kind:'evaluation',recordKey:'evaluation:42'});expect(node('[data-evaluation-block="answers"] input')).toBe(input);expect(input.value).toBe('Draft answers');
 });
 
+test('the score keeps its place on the record, after the messages (#992)',()=>{
+  window.CrmNextResponsiveWorkspace.detach();host.innerHTML=leadMarkup();
+  node('.lead-details').insertAdjacentHTML('beforeend','<section class="card score-card"><div class="card-heading"><h3>Score</h3></div><dl></dl></section>');
+  window.CrmNextResponsiveWorkspace.attach(host,{kind:'lead',recordKey:'lead:43'});
+  expect([...node('.responsive-record-grid').children].map(element=>element.dataset.workspaceBlock)).toEqual(['reservation','payments','notes','messages','score','additional','comments','metadata']);
+});
+
 test('automatic layout retains field/editor nodes, drafts, listeners, focus, scroll and metadata',()=>{
   const note=node('textarea'),editor=node('iframe'),comment=node('[data-next-comments] input'),listener=jest.fn();note.addEventListener('input',listener);note.value='Local draft';note.focus();document.querySelector('#record-scroll').scrollTop=140;
   expect([...node('.responsive-record-grid').children].map(element=>element.dataset.workspaceBlock)).toEqual(['reservation','payments','notes','messages','additional','comments','metadata']);

@@ -99,3 +99,23 @@
 @media (max-width:560px) {
   .marketing-inbox-delays .marketing-delivery-fields { grid-template-columns:minmax(0,1fr); }
 }
+/* Lead score (#992): one line per rule, its points on the right, and the comparison with the paid requests. */
+.marketing-lead-score { flex-direction:column; align-items:stretch; }
+.marketing-score-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 24px; }
+.marketing-score-groups .marketing-delivery-group { align-content:start; gap:6px; }
+.marketing-score-rule { display:grid; grid-template-columns:minmax(0,1fr) 72px; align-items:center; gap:10px; color:var(--text); font-size:13px; line-height:1.4; }
+.marketing-score-rule small { display:block; margin-top:2px; color:var(--muted); font-size:var(--type-meta); font-variant-numeric:tabular-nums; }
+.marketing-score-rule input { width:100%; min-height:36px; padding:6px 8px; border:1px solid var(--control-border); border-radius:var(--control-radius); background:var(--field); color:var(--text); font-size:var(--type-field); text-align:right; font-variant-numeric:tabular-nums; }
+.marketing-score-result { display:grid; gap:8px; margin-top:4px; }
+.marketing-score-result p { margin:0; color:var(--muted); font-size:var(--type-meta); }
+.marketing-score-result table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+.marketing-score-result :is(th,td) { padding:8px 6px; border-bottom:1px solid var(--border); text-align:right; font-weight:400; }
+.marketing-score-result :is(th,td):first-child { text-align:left; }
+.marketing-score-result thead th { color:var(--muted); font-size:var(--type-meta); }
+.marketing-score-result tbody td:last-child, .marketing-score-result tfoot :is(th,td) { font-weight:700; }
+.marketing-score-result tfoot :is(th,td) { border-bottom:0; }
+@media (max-width:767px), (pointer:coarse) {
+  .marketing-score-rule input { min-height:44px; font-size:16px; }
+  .marketing-lead-score :is(.field input, .field select) { min-height:44px; font-size:16px; }
+}
+@media (max-width:640px) { .marketing-score-groups { grid-template-columns:minmax(0,1fr); } }

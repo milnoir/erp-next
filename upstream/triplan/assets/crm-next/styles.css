@@ -565,6 +565,9 @@ html[data-input="pointer"] .toast { transition: opacity 180ms var(--ease), trans
 .crm-table-range-control > input[readonly] { cursor:pointer; padding-left:34px!important; background:var(--field); min-height:36px; border:1px solid var(--control-border); border-radius:8px; }
 .copy-id { display:grid; place-items:center; width:26px; height:26px; border-radius:5px; color:var(--muted); }
 .copy-id .fa { font-size:11px; }
+/* A number and its copy button in a table cell, on one line (#1732). */
+.cell-copy-value { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; vertical-align:middle; }
+.cell-copy-value .copy-id { flex:none; width:24px; height:24px; }
 .is-copied { color:var(--success); }
 /* Production pipeline engine and semantic palette; counts are local sample data. */
 .crm-pipe-bar { flex-wrap:nowrap; width:100%; gap:6px; }
@@ -680,6 +683,10 @@ body .list-pane .crm-table-filter-group .crm-table-filter-clear > i { width:18px
 .collection-toolbar .collection-toolbar-quick > .crm-pipe-bar,.collection-toolbar .collection-toolbar-quick .crm-pipe-bar { flex-wrap:nowrap; gap:6px; padding:0; }
 /* Only long labels give way, never below a readable width. */
 .collection-toolbar .collection-toolbar-quick.is-tight :is(.crm-pipe-trigger,.choice-control) { max-width:96px; }
+.collection-toolbar .collection-toolbar-quick.is-tight .crm-pipe-trigger { gap:2px; padding-inline:4px; }
+/* A quick button that marks its words .quick-label becomes a square icon; screen readers keep the words. */
+.collection-toolbar .collection-toolbar-quick.is-tight .button:has(> .quick-label) { position:relative; justify-content:center; width:var(--workspace-control-height); min-width:var(--workspace-control-height); padding:0; }
+.collection-toolbar .collection-toolbar-quick.is-tight .quick-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .collection-toolbar-quick.has-after { mask-image:linear-gradient(to left,transparent,#000 28px); }
 .collection-toolbar-quick.has-before { mask-image:linear-gradient(to right,transparent,#000 28px); }
 .collection-toolbar-quick.has-before.has-after { mask-image:linear-gradient(to right,transparent,#000 28px calc(100% - 28px),transparent); }

@@ -4,7 +4,8 @@ const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next',
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 const answer=(status,body)=>({ok:status<400,status,json:async()=>body});
 
-const fileOf=(name,type,bytes=12)=>new File(['x'.repeat(bytes)],name,{type});
+// The size is declared, not built: a real 10 MB file takes seconds in jsdom on a busy server.
+const fileOf=(name,type,bytes=12)=>Object.defineProperty(new File(['x'],name,{type}),'size',{value:bytes});
 function employee(extra={}){
   return {kind:'employee',id:44,name:'Salma <Test>',roles:['accompagnateur'],role_labels:['Accompagnateur'],status:'freelance',status_label:'Freelance',former:false,
     personal:{cin:'AB123456',birth_date:'1996-05-14',address:'12 rue Exemple\nVille',emergency_name:'Contact Test',emergency_phone:'+212 600 000 000'},

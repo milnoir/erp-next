@@ -5,8 +5,6 @@
 .user-load-error{display:flex;align-items:center;gap:8px;padding:12px;background:var(--surface);color:var(--danger);border-bottom:1px solid var(--border)}
 .user-load-error p{flex:1;margin:0}
 .user-table-name{display:inline-flex;align-items:center;gap:6px;max-width:100%;white-space:normal;text-align:left}
-#users-page .cell-copy-value{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;vertical-align:middle}
-#users-page .cell-copy-value .copy-id{flex:none;width:24px;height:24px;padding:0;display:inline-grid;place-items:center}
 .user-open-marker{visibility:hidden;flex:none;font-size:11px;color:var(--accent-ink)}
 :is(tr,.user-list-row).is-open .user-open-marker{visibility:visible}
 .user-list{overflow:auto;scrollbar-width:none;min-height:0;flex:1}

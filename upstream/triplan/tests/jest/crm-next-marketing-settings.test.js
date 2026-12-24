@@ -460,6 +460,60 @@ describe('satisfaction question of a resolved conversation',()=>{
   });
 });
 
+describe('lead score',()=>{
+  let host,controller,request,notice;
+  const score=extra=>({base:50,threshold:60,wait_hours:1,revision:4,can_manage:true,updated_at:'',updated_by:'',kinds:{group_trip:'Voyages de groupe',activity:'Activités'},periods:{90:'90 jours',365:'12 mois'},
+    groups:[{label:'Origine',rules:[{id:'loyal',label:'A déjà fait <b>2 voyages</b>',points:20,default:20,compared:true},{id:'ad',label:'Venu d’une publicité',points:-10,default:-10,compared:true}]},
+      {label:'Engagement',rules:[{id:'replied',label:'Nous a écrit',points:10,default:10,compared:false}]}],...extra});
+  const report=extra=>({days:90,kind:'group_trip',from:'2026-09-18',to:'2026-12-17',count:40,paid:20,bands:[{from:75,to:100,count:10,paid:9},{from:0,to:44,count:0,paid:0}],rules:{loyal:{count:8,paid:7}},...extra});
+  const card=()=>host.querySelector('.marketing-lead-score'),field=name=>card().querySelector('[name="'+name+'"]'),text=node=>node.textContent.replace(/\s+/g,' ').trim();
+  const mount=async data=>{
+    request=jest.fn(async operation=>operation==='read'?{...state(),lead_score:data}:operation==='lead_score_report'?report():data);
+    controller=window.TriplanNextMarketingSettings.mount(host,{request,confirm:jest.fn(async()=>true),notice});await controller.ready;await flush();
+  };
+  const submit=async()=>{card().querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();};
+  beforeEach(()=>{
+    document.body.innerHTML='<main id="dashboards-page"></main>';host=document.querySelector('#dashboards-page');
+    window.eval(read('marketing-settings.js'));notice=jest.fn();
+  });
+  afterEach(()=>{controller?.destroy();delete window.TriplanNextMarketingSettings;});
+
+  test('changes the points; an empty box is never sent as 0 and a refusal keeps what was typed',async()=>{
+    await mount(score());
+    expect([field('points.loyal').value,field('points.ad').value,field('threshold').value,field('wait_hours').value]).toEqual(['20','-10','60','1']);
+    expect(card().querySelector('b')).toBeNull();
+    field('points.ad').value='';await submit();
+    expect(request).toHaveBeenCalledTimes(1);expect(text(card().querySelector('[role="alert"]'))).toBe('Saisissez un nombre entier dans chaque case.');
+    field('points.ad').value='-15';field('threshold').value='65';request.mockRejectedValueOnce(Error('Le score a changé entre-temps.'));await submit();
+    const [operation,,fields]=request.mock.calls.at(-1);
+    expect([operation,fields.revision,JSON.parse(fields.score)]).toEqual(['lead_score_save','4',{points:{loyal:'20',ad:'-15',replied:'10'},threshold:'65',wait_hours:'1'}]);
+    expect([document.activeElement,field('points.ad').value,field('threshold').value]).toEqual([card().querySelector('[role="alert"]'),'-15','65']);
+    await submit();
+    expect(notice).toHaveBeenCalledWith('Score des leads enregistré.');expect(card().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  test('compares the points on the page with the paid requests; a changed point removes the outdated table',async()=>{
+    await mount(score());field('points.loyal').value='30';
+    card().querySelector('[data-score-compare]').click();await flush();
+    const [operation,,fields]=request.mock.calls.at(-1);
+    expect([operation,JSON.parse(fields.points).loyal,fields.kind,fields.days]).toEqual(['lead_score_report','30','group_trip','90']);
+    expect([...card().querySelectorAll('tbody tr')].map(text)).toEqual(['75 à 1001090 %','0 à 440—']);
+    expect(text(card().querySelector('tfoot'))).toBe('Toutes4050 %');
+    expect([...card().querySelectorAll('.marketing-score-rule small')].map(text)).toEqual(['88 % payées sur 8']);
+    expect(field('points.loyal').value).toBe('30');
+    field('points.loyal').dispatchEvent(new Event('input',{bubbles:true}));
+    expect([card().querySelector('table'),card().querySelectorAll('.marketing-score-rule small').length]).toEqual([null,1]);
+    field('days').dispatchEvent(new Event('change',{bubbles:true}));
+    expect(card().querySelectorAll('.marketing-score-rule small')).toHaveLength(0);
+  });
+
+  test('others read the rules without changing them',async()=>{
+    await mount(score({can_manage:false}));
+    expect([field('points.loyal').disabled,card().querySelector('[type="submit"]'),card().querySelector('[data-score-compare]')]).toEqual([true,null,null]);
+    expect(card().textContent).toContain('Réservé aux administrateurs');
+  });
+});
+
 describe('first automatic answer on WhatsApp',()=>{
   let host,controller,request,notice;
   const welcome=extra=>({enabled:false,text:'Bonjour {{prenom}}, que cherchez-vous ?',revision:4,choices:['Voyage en groupe','Parler à un conseiller'],text_max:600,silence_days:30,test_minutes:0,

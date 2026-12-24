@@ -6,7 +6,7 @@
     lead: [
       ['reservation','.lead-details > .detail-column:first-child > .card:first-child'],
       ['payments','[data-next-payments]'], ['notes','.lead-notes'],
-      ['messages','.messages-card'], ['additional','.additional-card'], ['origin','.origin-card'],
+      ['messages','.messages-card'], ['score','.score-card'], ['additional','.additional-card'], ['origin','.origin-card'],
       ['loyalty','[data-next-coupon]'], ['whatsapp-group','[data-next-wa-group]'],
       ['contact','[data-next-linked-contact]'], ['comments','[data-next-comments]'], ['metadata','.contact-disclosure']
     ],

@@ -17,7 +17,7 @@
   const TRIP = [['', 'Indifférent'], ['within', 'Dans les derniers mois'], ['before', 'Il y a plus de'], ['never', 'Jamais parti']];
   const ENGAGEMENT = [['', 'Indifférent'], ['within', 'Dans les derniers jours'], ['not_within', 'Pas depuis']];
   const TYPES = [['dynamic', 'Dynamique', 'Recalculée à chaque utilisation, d’après des critères.'], ['fixed', 'Liste importée', 'Des adresses email ou des numéros, collés ou dans un fichier.']];
-  const blank = () => ({leads:{kinds:[], destinations:[], activities:[], editions:[], statuses:[], payments:[], origins:[]},
+  const blank = () => ({leads:{kinds:[], destinations:[], activities:[], editions:[], statuses:[], payments:[], origins:[], score:0},
     contacts:{cities:[], consent:[], last_trip:{mode:'', months:0}, last_click:{mode:'', days:0}, last_reply:{mode:'', days:0}, interest:{destinations:[], near:[]}}, exclude:{editions:[]}});
   const PREVIEW_DELAY = 450;
   const FILE_MAX = 2000000;
@@ -63,6 +63,7 @@
       const rules = item.rules, parts = [];
       if (item.kind === 'fixed') parts.push(item.origin?.type === 'snapshot' ? 'Figée depuis « '+(item.origin.audience_name || 'une audience')+' »' : 'Liste importée'+(item.origin?.file ? ' · '+item.origin.file : ''));
       for (const [name] of LEADS) for (const value of rules.leads[name]) parts.push(label(name, value));
+      if (rules.leads.score) parts.push('Score au moins '+rules.leads.score);
       for (const value of rules.contacts.cities) parts.push(value);
       for (const value of rules.contacts.consent) parts.push('Consentement '+label('channels', value));
       const interest = rules.contacts.interest;
@@ -129,7 +130,9 @@
         body = '<p class="audience-origin">'+icon('snowflake')+'<span>'+esc(origin(current))+' Ses membres ne changent plus ; les exclusions s’appliquent à chaque utilisation.</span></p>';
       } else {
         body = '<fieldset class="audience-group"><legend>Demandes</legend><p class="audience-hint">Une même demande doit remplir tous les critères choisis.</p><div class="audience-fields">'
-          +LEADS.map(([name, text]) => select(name, rules.leads[name], text, lock)).join('')+'</div></fieldset>'
+          +LEADS.map(([name, text]) => select(name, rules.leads[name], text, lock)).join('')
+          +'<label class="field">Score au moins<input type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="Indifférent" data-lead-score value="'+(rules.leads.score || '')+'"'+lock+'></label></div>'
+          +'<p class="audience-hint">Score de 0 à 100 : plus il est haut, plus une demande en attente a de chances d’être payée. Une demande payée, annulée ou passée n’en a pas.</p></fieldset>'
           +'<fieldset class="audience-group"><legend>Contacts</legend><div class="audience-fields">'
           +select('cities', rules.contacts.cities, 'Ville', lock)+select('channels', rules.contacts.consent, 'Consentement', ' data-rule-key="consent"'+lock)
           +'<div class="audience-trip"><label class="field">Dernier voyage<select data-trip-mode'+lock+'>'+TRIP.map(([value, text]) => '<option value="'+value+'"'+(trip.mode === value ? ' selected' : '')+'>'+text+'</option>').join('')+'</select></label>'
@@ -280,6 +283,8 @@
         else if (input.dataset.ruleKey === 'near') draft.rules.contacts.interest = {...draft.rules.contacts.interest, near:values};
         else draft.rules[field(input.dataset.rule)][input.dataset.rule] = values;
       });
+      const leadScore = form.querySelector('[data-lead-score]');
+      if (leadScore) draft.rules.leads.score = Math.min(100, Math.max(0, Math.round(Number(leadScore.value) || 0)));
       const tripMode = form.querySelector('[data-trip-mode]');
       if (tripMode) {
         const mode = tripMode.value, months = Math.min(120, Math.max(1, Math.round(Number(form.querySelector('[data-trip-months]').value) || 12)));
@@ -388,7 +393,7 @@
     host.addEventListener('input', event => {
       if (!event.target.closest('[data-audience-form]') || event.target.matches('[data-import-file], input[name="audience-type"]')) return;
       read(); renderActions();
-      if (event.target.matches('[data-trip-months], [data-engagement-days], [data-import-list]')) schedulePreview();
+      if (event.target.matches('[data-trip-months], [data-engagement-days], [data-lead-score], [data-import-list]')) schedulePreview();
     }, {signal});
     host.addEventListener('change', event => {
       if (event.target.matches('[data-preview-topic]')) { topic = event.target.value; schedulePreview(true); return; }

@@ -11,11 +11,17 @@
   const roomLabels = {not_requested:'Non demandée',requested:'Demandée',confirmed:'Confirmée',unavailable:'Indisponible',cancelled:'Annulée'};
   const filterNames = {name:'full_name',trip:'short_title',payment:'paid',gender:'sex',reserved:'reservation_date',reservationTime:'reservation_time',room:'single_status'};
   const filterKeys = new Set(['id','full_name','first_name','last_name','email','phone','age','sex','short_title','reservation_date','reservation_time','date','departure','single_status','status','paid','first_payment_method','paiment_method','real_payment_method','explicit_source','utm_source','first_time','first_hike','client_note','sales_note','cancelation_reason','city','for','people','end_date','count','ca','voyage','organisation','activity_type','duration','requested_date']);
-  const sortKeys = new Set(['id','full_name','first_name','last_name','email','phone','date','reservation_date','utm_source','city','for','people','organisation','activity_type','duration','requested_date']);
+  const sortKeys = new Set(['id','full_name','first_name','last_name','email','phone','date','reservation_date','utm_source','city','for','people','organisation','activity_type','duration','requested_date','score']);
   const text = value => value == null ? '' : String(value);
   const array = value => Array.isArray(value) ? value : [];
   const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const clone = value => JSON.parse(JSON.stringify(value));
+  // How likely an open request is to be paid (#992): from 0 to 100, with the reasons; null once nobody can pay it.
+  const leadScore = value => {
+    const score=object(value);
+    return number(score.value)===null?null:{value:number(score.value),level:['high','medium'].includes(score.level)?score.level:'low',priority:score.priority===true,amount:number(score.amount)||0,base:number(score.base)||0,
+      reasons:array(score.reasons).map(reason=>({label:text(reason.label),points:number(reason.points)||0}))};
+  };
   // Readable origin of a lead and the pages viewed before its request (#706).
   const leadOrigin = value => ({
     rows: array(object(value).rows).map(row => ({label: text(object(row).label), value: text(object(row).value)})).filter(row => row.label && row.value),
@@ -121,7 +127,7 @@
       note:text(table.sales_note??raw.inside_notes??row.sales_note),clientNote:text(values.client_note??table.client_note??raw.notes??row.client_note),pendingNote:'',cancelationReason:text(row.cancelation_reason),
       messages:messages(row),messagesLoaded:Boolean(journal(row))||Object.hasOwn(row,'related_email_logs')||Object.hasOwn(row,'whatsapp_history'),messageTotal:journal(row)?(number(journal(row).total)??array(journal(row).rows).length):(array(row.related_email_logs).length+(number(row.whatsapp_history?.total)??array(row.whatsapp_history?.rows).length)),
       additional:Object.fromEntries(['explicit_source','first_time','first_hike','client_note','city','people','for','date_start','date_end','duration','activity_type'].filter(key=>Object.hasOwn(values,key)).map(key=>[key,text(values[key])])),additionalLoaded:Object.hasOwn(rawData,'values'),isHikeDestination:rawData.is_hike_destination===true,activityTypeChoices:array(rawData.activity_type_choices),
-      metadata:Object.fromEntries(array(rawData.metadata).map(item=>[text(item.label||item.key),item.value])),metadataRows:array(rawData.metadata),origin:leadOrigin(rawData.origin),
+      metadata:Object.fromEntries(array(rawData.metadata).map(item=>[text(item.label||item.key),item.value])),metadataRows:array(rawData.metadata),origin:leadOrigin(rawData.origin),score:leadScore(Object.hasOwn(rawData,'score')?rawData.score:row.score),
       editionId:number(Object.hasOwn(table,'whatsapp_edition_id')?table.whatsapp_edition_id:row.edition??row.whatsapp_edition_id),evaluationStatus:text(row.evaluation_status_label||row.evaluation_status),detailsLoaded:detail,
       raw,editData:raw,revisions:{},internalComments:[],commentsLoaded:false,commentDraft:'',commentReply:null,readOnly:!detail
     };
@@ -134,10 +140,11 @@
       row.familyMembers=row.familyNames;
     });return rows;
   }
-  async function list({pipeline='group',draw=1,start=0,length=20,search='',status='',payment='',trash=false,filters={},sort={},orderCol='',orderDir,signal}={}) {
+  async function list({pipeline='group',draw=1,start=0,length=20,search='',status='',payment='',trash=false,priority=false,filters={},sort={},orderCol='',orderDir,signal}={}) {
     if(!pipelines[pipeline])throw new Error('Ce module n’est pas encore raccordé aux données.');
     if(!Number.isInteger(start)||start<0||!Number.isInteger(length)||length<1||length>200)throw new Error('Pagination invalide.');
     const values={lead_type:pipelines[pipeline],datatable_mode:1,draw:Number.isSafeInteger(draw)&&draw>=0?draw:1,start,length,search,status:trash?'trash':selection(status,statuses),paiment:selection(payment,payments),payment_status:selection(payment,payments)};
+    if(priority)values.score_priority=1;
     Object.entries(filters).forEach(([key,value])=>{const target=filterNames[key]||key;if(!filterKeys.has(target))throw new Error('Filtre indisponible : '+key);if(value!==null&&value!==undefined&&value!==''){const mapped=filterValue(target,value);values['col_filter_'+target]=typeof mapped==='object'?JSON.stringify(mapped):String(mapped);}});
     const sortColumn=orderCol||sort?.col;
     if(sortColumn){const target=filterNames[sortColumn]||sortColumn;if(!sortKeys.has(target))throw new Error('Tri indisponible pour cette colonne.');values.order_col=target;values.order_dir=String(orderDir||sort?.dir||'DESC').toUpperCase()==='ASC'?'ASC':'DESC';}
@@ -160,7 +167,7 @@
     if(!pipelines[pipeline])throw new Error('Ce module n’est pas encore raccordé aux données.');
     const data=await read('get_leads',{lead_type:pipelines[pipeline],pipeline_counts:1},signal);
     if(!data?.matrix||typeof data.matrix!=='object'||(Array.isArray(data.matrix)&&data.matrix.length)||number(data.trash)===null||Number(data.trash)<0)throw new Error('Compteurs indisponibles.');
-    return {matrix:Array.isArray(data.matrix)?{}:data.matrix,trash:Number(data.trash)};
+    return {matrix:Array.isArray(data.matrix)?{}:data.matrix,trash:Number(data.trash),toCall:number(data.to_call)??undefined};
   }
   async function lead(leadId,{signal}={}) {
     const data=await read('get_single_lead',{lead_id:id(leadId)},signal);

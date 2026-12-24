@@ -1,7 +1,7 @@
 const fs=require('fs');
 const path=require('path');
 const source=fs.readFileSync(path.join(__dirname,'../../assets/crm-next/audiences-page.js'),'utf8');
-const rules=(extra={})=>({leads:{kinds:[],destinations:[],activities:[],editions:[],statuses:[],payments:[],origins:[],...(extra.leads||{})},
+const rules=(extra={})=>({leads:{kinds:[],destinations:[],activities:[],editions:[],statuses:[],payments:[],origins:[],score:0,...(extra.leads||{})},
   contacts:{cities:[],consent:[],last_trip:{mode:'',months:0},last_click:{mode:'',days:0},last_reply:{mode:'',days:0},interest:{destinations:[],near:[]},...(extra.contacts||{})},exclude:{editions:[],...(extra.exclude||{})}});
 const audience=(id,name,extra={})=>({id,name,kind:'dynamic',rules:rules(extra.rules||{}),count:120,counted_at:'2026-12-08T10:00:00Z',updated_at:'2026-12-08T10:00:00Z',updated_by:'Admin Triplan',...extra,...(extra.rules?{rules:rules(extra.rules)}:{})});
 const options={kinds:[{value:'group_trip',label:'Voyages de groupe'},{value:'activity',label:'Activités'}],statuses:[{value:'past_trip',label:'Voyage terminé'},{value:'new',label:'Non traité'}],
@@ -83,6 +83,17 @@ test('changing a criterion previews again; saving sends the name, the criteria a
   q('[data-audience-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
   expect(q('.audience-error').textContent).toBe('Donnez un nom à l’audience.');
   expect(calls('save')).toHaveLength(1);
+});
+
+test('« Score au moins » previews, is saved with the audience and shows in its summary (#992)',async()=>{
+  list.audiences[1].rules.leads.score=60;await mount();
+  expect(texts('.audience-item-rules')).toEqual(['Voyages de groupe · Voyage terminé · Rabat','Score au moins 60']);
+  const field=q('[data-lead-score]');expect(field.value).toBe('');
+  field.value='140';field.dispatchEvent(new Event('input',{bubbles:true}));await wait();
+  expect(JSON.parse(calls('preview').at(-1)[2].rules).leads.score).toBe(100);
+  field.value='70';field.dispatchEvent(new Event('input',{bubbles:true}));
+  q('[data-audience-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await wait(0);
+  expect(JSON.parse(calls('save')[0][2].rules).leads.score).toBe(70);
 });
 
 test('unsaved criteria ask before another audience opens; a new audience starts from everyone (#963)',async()=>{

@@ -161,6 +161,15 @@ test('all production table projections preserve server values and unknown amount
     delete window.TriplanNextFormat;
 });
 
+test('« À rappeler » and the sort by score reach the server under the names it reads (#992)',async()=>{
+    transport.mockResolvedValue(response({data:[{id:9,item_type:'group_trip',score:{base:50,value:72,level:'high',priority:true,amount:2400,reasons:[{label:'Voyage à plusieurs',points:10}]}},{id:8,item_type:'group_trip',score:null}],recordsTotal:2,recordsFiltered:2}));
+    const {rows}=await window.TriplanNextData.list({priority:true,sort:{col:'score',dir:'asc'}}),sent=transport.mock.calls.at(-1)[1].body;
+    expect(['score_priority','order_col','order_dir','lead_type'].map(key=>sent.get(key))).toEqual(['1','score','ASC','group_trip']);
+    expect(rows.map(row=>row.score)).toEqual([{base:50,value:72,level:'high',priority:true,amount:2400,reasons:[{label:'Voyage à plusieurs',points:10}]},null]);
+    await window.TriplanNextData.list();expect(transport.mock.calls.at(-1)[1].body.has('score_priority')).toBe(false);
+    expect(window.TriplanNextData.mapLead({id:9,item_type:'group_trip',lead_data:{score:{base:50,value:40,level:'medium',reasons:[]}}}).score).toMatchObject({value:40,level:'medium',priority:false,amount:0});
+});
+
 test('export request preserves the exact server filters and catalogs cannot silently hide an error',async()=>{
     transport.mockResolvedValueOnce(response({data:[],recordsTotal:250,recordsFiltered:18}));
     const result=await window.TriplanNextData.list({pipeline:'business',start:20,search:'test',sort:{col:'requested_date',dir:'asc'},filters:{reservationTime:{type:'time-range',start:'09:00',end:'10:00'},first_payment_method:{type:'multi-select',values:['transfer']},organisation:{type:'text-multi',values:['Test']}}});
@@ -329,6 +338,8 @@ test('edition and pipeline count reads use existing endpoints and preserve sourc
     expect(transport.mock.calls[1][1].body.get('pipeline_counts')).toBe('1');
     transport.mockResolvedValueOnce(response({matrix: [], trash: 0}));
     expect(await window.TriplanNextData.counts()).toEqual({matrix: {}, trash: 0});
+    transport.mockResolvedValueOnce(response({matrix: [], trash: 0, to_call: 5}));
+    expect(await window.TriplanNextData.counts()).toEqual({matrix: {}, trash: 0, toCall: 5});
 });
 
 test('adapter uses the captured transport instead of later fixture fetch replacements', async () => {

@@ -9,6 +9,9 @@
   const tone=value=>statusTones[value]||'new';
   const badge=value=>`<span class="status-cell ${tone(value)}">${esc(value)}</span>`;
   const gender=value=>`<span class="gender-indicator gender-indicator--${value==='Femme'?'female':value==='Homme'?'male':'unknown'}" role="img" aria-label="${value==='Femme'?'Femme':value==='Homme'?'Homme':'Genre non renseigné'}" title="${esc(value||'Genre non renseigné')}">${icon(value==='Femme'?'venus':value==='Homme'?'mars':'genderless')}</span>`;
+  // How likely an open request is to be paid (#992), from 0 to 100; its reasons are written in full on the record.
+  const points=value=>(value<0?'−':'+')+Math.abs(value);
+  const score=(value,{amount=false}={})=>value?`<span class="lead-score" data-level="${esc(value.level)}" title="${esc('Score '+value.value+' sur 100'+(value.reasons.length?' : '+value.reasons.map(reason=>reason.label+' ('+points(reason.points)+')').join(', '):''))}"><span aria-hidden="true">${esc(value.value)}</span><span class="sr-only">Score ${esc(value.value)} sur 100</span></span>${amount&&value.amount?`<span class="lead-score-amount">${esc(value.amount.toLocaleString('fr-FR',{maximumFractionDigits:0}))} MAD</span>`:''}`:'';
   function migrate(lead){
     lead.transactions ||= lead.paid>0?[{id:'tx-'+lead.id,amount:lead.paid,method:lead.id%3===2?'transfer':'online',target:'triplan',status:'approved',provider:lead.id%3===2?'crm':'payzone',date:'2026-11-10T14:30:00',reference:'DEMO-'+lead.id,author:'Nora Saïdi',note:'Paiement d’exemple',sendMail:false}]:[];
     lead.additional ||= {explicit_source:'Site web',first_time:'',first_hike:'',people:'12',duration:'',date_start:'',activity_type:''};
@@ -57,7 +60,7 @@
   }
   // Fixed workshop dates. Zero-capacity, off-sale and unpublished editions remain unavailable.
   function departures(trip){const offset=[...trip].reduce((hash,c)=>(Math.imul(hash,31)+c.charCodeAt(0))>>>0,0)%1000000;return [['2026-11-14',8],['2026-11-18',3],['2026-11-22',1],['2026-11-26',12],['2026-11-28',0],['2026-12-05',7],['2026-12-12',16],['2026-12-19',4],['2026-12-26',6]].map(([date,left],i)=>({id:70000+offset*100+i,date,left,onSale:i!==7,published:i!==8}));}
-  window.PrototypeLeadDetails={migrate,net,paymentStatus,refundable,transaction,payments,paymentForm,syncForm,extra,comments,metadata,departures,badge,tone,gender};
+  window.PrototypeLeadDetails={migrate,net,paymentStatus,refundable,transaction,payments,paymentForm,syncForm,extra,comments,metadata,departures,badge,tone,gender,score,points};
   // Status and payment label tones for the shared list filters and choice controls.
   window.CrmNextHooks.provide('tone',tone);
 })();

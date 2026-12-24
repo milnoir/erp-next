@@ -52,7 +52,7 @@
   const openRecord=W.open,closeRecord=W.close,renderRecord=W.render,chrome=W.chrome,syncSaveState=W.sync,saveRecord=W.save,guardedAction=W.guarded,attachEditor=W.attach;
   const currentEditor=W.editor,currentRecord=W.record,interacting=W.interacting,moduleDirty=W.dirty,moduleBusy=W.busy;
   const notify=W.notify,modal=W.modal,confirmAction=W.confirm,safeHref=W.safeHref,unavailable=W.unavailable,copy=W.copy,editionScript=W.script;
-  let rows=[],channel='',messageSearch='',status='',payment='',trash=false,pipelineCounts=null;
+  let rows=[],channel='',messageSearch='',status='',payment='',trash=false,priority=false,pipelineCounts=null;
   const editingIdentity=new Set(),editingAdditional=new Set(),editingStay=new Set(),pendingRecordRemovals=new Set(),historySearches=new Map();
   const editionRows=new Map(),travelerStates=new Map();
   const editionHeaderPending=new Set();
@@ -71,7 +71,10 @@
     $('#pipeline-filters').innerHTML=[['status','Statut',statuses],['payment','Paiement',payments]].map(([key,label,items])=>
       '<div class="crm-pipe-field" data-pipe-field="'+key+'" data-caption="'+label+'"><button class="crm-pipe-trigger" popovertarget="pipe-'+key+'" aria-expanded="false" aria-haspopup="menu"><span data-pipe-caption>'+label+'</span>'+icon('chevron-down')+'</button><div class="crm-pipe-menu" id="pipe-'+key+'" popover="auto" role="menu" aria-label="'+label+'">'+
       [['',key==='status'?'Tous les statuts':'Tous les paiements',''],...items.map(([text,slug])=>[text,text,slug])].map(([value,text,slug])=>'<button role="menuitemradio" aria-checked="false" data-pipe-value="'+esc(value)+'"><span data-pipe-label class="'+(slug?'status-cell '+slug:'')+'">'+esc(text)+'</span><span data-pipe-count>—</span></button>').join('')+'</div></div>'
-    ).join('')+'<button class="crm-pipe-trash" data-action="trash" aria-pressed="false" title="Corbeille">'+icon('trash-can')+'<span class="sr-only">Corbeille</span></button>';
+    ).join('')
+      // The open requests with the best score (#992), for the products that have one.
+      +(['group','activity'].includes(pipeline)?'<button class="button compact lead-priority" data-action="priority" aria-pressed="false" title="À rappeler en priorité, le meilleur score d’abord">'+icon('ranking-star')+'<span class="quick-label">À rappeler<span class="count" data-priority-count hidden></span></span></button>':'')
+      +'<button class="crm-pipe-trash" data-action="trash" aria-pressed="false" title="Corbeille">'+icon('trash-can')+'<span class="sr-only">Corbeille</span></button>';
     $('#status-filter').innerHTML='<option value=""></option>'+statuses.map(([label])=>'<option>'+esc(label)+'</option>').join('');
     $('#payment-filter').innerHTML='<option value=""></option>'+payments.map(([label])=>'<option>'+esc(label)+'</option>').join('');
     window.PrototypeWorkspace.arrangeToolbar?.();
@@ -85,6 +88,7 @@
     window.TriplanPipelineDropdown.set($('[data-pipe-field="status"]'),status,statusCounts);
     window.TriplanPipelineDropdown.set($('[data-pipe-field="payment"]'),payment,paymentCounts);
     const trashButton=$('[data-action="trash"]');trashButton.title='Corbeille'+(pipelineCounts?' · '+pipelineCounts.trash:'');trashButton.setAttribute('aria-label',trashButton.title);
+    const toCall=$('[data-priority-count]');if(toCall){toCall.hidden=pipelineCounts?.toCall==null;toCall.textContent=pipelineCounts?.toCall??'';}
   }
   const family=lead=>lead.familyMembers||lead.familyNames||[{id:lead.id,name:lead.name}];
   /** The travellers of one booking open together, the main lead first (#1687): « Sara et 3 autres ». */
@@ -99,9 +103,9 @@
     host.innerHTML=rows.length?rows.map(lead=>
       '<article class="lead-row'+(W.opened().includes(lead.id)?' is-open':'')+'" data-lead="'+lead.id+'" aria-current="'+(W.selected()===lead.id)+'">'+
       '<div class="lead-card-main"><button class="lead-open" data-lead="'+lead.id+'" aria-label="Ouvrir le lead '+esc(lead.name)+'"><span class="lead-name">'+esc(lead.name)+window.PrototypeLeadDetails.gender(lead.gender)+'<span class="open-marker">'+icon('folder-open')+'<span class="sr-only">Fiche ouverte</span></span></span><span class="lead-person-meta">'+(lead.age==null?'':esc(lead.age)+' ans · ')+'N° '+lead.id+'</span><span class="lead-trip">'+icon('location-dot')+' '+esc(lead.trip)+'<span class="lead-date">'+esc(date(lead.date))+'</span></span></button><div class="lead-quick-actions"><button class="icon-button" data-row-action="phone" data-id="'+lead.id+'" aria-label="Copier le téléphone de '+esc(lead.name)+'">'+icon('phone')+'</button><button class="icon-button whatsapp-action" data-row-action="whatsapp" data-id="'+lead.id+'" aria-label="Écrire sur WhatsApp à '+esc(lead.name)+'"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></button><button class="icon-button" data-row-action="more" data-id="'+lead.id+'" aria-label="Autres actions pour '+esc(lead.name)+'">'+icon('ellipsis')+'</button></div></div>'+
-      '<div class="lead-state-line">'+badge(lead.status)+badge(lead.paymentLabel)+'</div><div class="lead-reservation">'+icon('clock')+' Réservé le '+esc(date(lead.reserved))+(lead.hold?' <span>'+icon('lock')+' Place bloquée</span>':'')+'</div>'+
+      '<div class="lead-state-line">'+badge(lead.status)+badge(lead.paymentLabel)+window.PrototypeLeadDetails.score(lead.score,{amount:true})+'</div><div class="lead-reservation">'+icon('clock')+' Réservé le '+esc(date(lead.reserved))+(lead.hold?' <span>'+icon('lock')+' Place bloquée</span>':'')+'</div>'+
       (lead.familySize>1?'<details class="lead-family"'+(expanded.has(String(lead.id))?' open':'')+'><summary>'+icon('users')+' '+lead.familySize+' voyageurs liés '+icon('chevron-down')+'</summary><div>'+family(lead).filter(row=>row.id!==lead.id).map(row=>'<button data-lead="'+row.id+'" class="related-person"><span>'+esc(row.name)+'<small>'+(row.id===lead.familyRootId?'Référent':'Voyageur lié')+' · N° '+row.id+'</small></span>'+icon('arrow-up-right-from-square')+'</button>').join('')+'</div></details>':'')+'</article>'
-    ).join(''):empty({title:trash?'La corbeille est vide':'Aucun résultat',detail:'Aucun lead ne correspond à cette recherche.',action:'clear-list-filters',label:'Effacer les filtres'});
+    ).join(''):empty({title:trash?'La corbeille est vide':priority?'Personne à rappeler':'Aucun résultat',detail:priority?'Aucune demande en attente n’atteint le score choisi.':'Aucun lead ne correspond à cette recherche.',action:'clear-list-filters',label:'Effacer les filtres'});
     window.PrototypeWorkspace.update(rows,W.selected(),id=>openRecord(id),W.opened());chrome();
   }
   function syncReservationOptions(editor){
@@ -140,7 +144,7 @@
   }
   // The heading a lead and a contact share: the record's own save and cancel, its menu, then how to reach the person.
   function identity(record,{kind,line,between='',actions=[]}){
-    return window.PrototypeRecords.head({avatar:{name:record.name},name:record.name,after:window.PrototypeLeadDetails.gender(record.gender),kind,states:[(record.trashed||record.raw?.post_status==='trash')&&{label:'Corbeille',tone:'red'}],
+    return window.PrototypeRecords.head({avatar:{name:record.name},name:record.name,after:window.PrototypeLeadDetails.gender(record.gender),kind,states:[(record.trashed||record.raw?.post_status==='trash')&&{label:'Corbeille',tone:'red'},record.score?.priority&&{label:'À rappeler',tone:'green'}],
       line:[record.age==null?'':record.age+' ans',...line],id:record.id,between,
       edit:'<span class="workspace-edit-actions" data-record-save-actions hidden><button type="button" class="icon-button" data-action="save" aria-label="Enregistrer les modifications de la fiche" title="Enregistrer la fiche">'+icon('check')+'</button><button type="button" class="icon-button" data-action="cancel" aria-label="Annuler les modifications de la fiche" title="Annuler les modifications">'+icon('xmark')+'</button></span>',
       menu:'<button type="button" class="icon-button" data-action="more" aria-label="Autres actions" aria-haspopup="menu">'+icon('ellipsis')+'</button>',
@@ -167,6 +171,13 @@
       return inputField(label,name,value,key.startsWith('date_')?'date':key==='people'?'number':'text',key==='people'?'min="1" max="10000" step="1"':'maxlength="255"');
     }).join('')+'</div>':keyValues(Object.fromEntries(fields.map(([key,label])=>[label,['first_time','first_hike'].includes(key)?({yes:'Oui',no:'Non'}[values[key]]||'Non renseigné'):key.startsWith('date_')?date(values[key]):values[key]||'Non renseigné'])));
     return '<section class="card additional-card"><div class="card-heading"><h3>Données complémentaires</h3>'+blockActions('edit-additional','les données complémentaires',editing)+'</div>'+body+'</section>';
+  }
+  // How likely an open request is to be paid (#992), and why: every reason with its points.
+  function scoreCard(lead){
+    if(!lead.score)return '';
+    const {score,points}=window.PrototypeLeadDetails;
+    return '<section class="card score-card"><div class="card-heading"><h3>Score'+(lead.score.priority?' <span class="badge">À rappeler</span>':'')+'</h3><span class="score-value">'+score(lead.score,{amount:true})+'</span></div>'
+      +'<dl class="score-reasons"><div><dt>Base</dt><dd>'+esc(lead.score.base)+'</dd></div>'+lead.score.reasons.map(reason=>'<div><dt>'+esc(reason.label)+'</dt><dd>'+points(reason.points)+'</dd></div>').join('')+'</dl></section>';
   }
   // Where the request came from (#706): readable origin, and the destinations and activities viewed with cookie consent.
   function originCard(lead){
@@ -264,7 +275,7 @@
       '<ol class="journey" aria-label="Événements de la réservation"><li><strong>Réservation</strong><span>'+esc(date(lead.reserved))+'</span></li><li'+(lead.paymentSlug==='paid'?'':' class="upcoming"')+'><strong>Paiement</strong><span>'+esc(lead.paymentLabel||'—')+'</span></li>'+(lead.pipeline==='business'?'<li class="upcoming"><strong>Date prévue</strong><span>'+esc(lead.additional?.date_start?date(lead.additional.date_start):'—')+'</span></li>':lead.pipeline==='product'?'<li class="'+(lead.statusSlug==='delivered'?'':'upcoming')+'"><strong>Livraison</strong><span>'+(lead.statusSlug==='delivered'?'Livrée':'À livrer')+'</span></li>':'<li class="upcoming"><strong>Départ prévu</strong><span>'+esc(date(lead.date))+'</span></li>')+'<li class="upcoming"><strong>Évaluation</strong><span>'+esc(lead.evaluationStatus||'—')+'</span></li></ol>'+
       '<div class="status-fields'+(lead.statusSlug==='past_trip'?'':' without-evaluation')+'">'+choices('Statut','statusSlug',lead.statusSlug,keepChoice(statusChoices(lead),lead.statusSlug,lead.status))+'<div class="field">Paiement<span class="value-field">'+badge(lead.paymentLabel)+'</span></div>'+seatControl(lead)+toggle('Liste noire','blacklisted',lead.blacklisted)+(lead.statusSlug==='past_trip'?'<div class="field"><span>Évaluation</span><span class="value-field evaluation-value">'+esc(lead.evaluationStatus||'En attente du client')+'</span></div>':'')+'</div>'+(lead.blacklisted?inputField('Motif de mise en liste noire','blacklistReason',lead.blacklistReason,'text','required'):'')+(lead.statusSlug==='canceled'?inputField('Motif d’annulation','cancelationReason',lead.cancelationReason,'text','required'):'')+'</section>'+
       '<div class="detail-grid lead-details"><div class="detail-column">'+card(lead.pipeline==='product'?'Commande':lead.pipeline==='vip'?'Détails du séjour':lead.pipeline==='business'?'Demande':'Réservation',reservationFields(lead),['vip','business'].includes(lead.pipeline)?blockActions('edit-stay',lead.pipeline==='vip'?'les détails du séjour':'la demande',editingStay.has(W.selected())):'<span class="workspace-edit-actions" data-reservation-actions hidden><button type="button" class="icon-button" data-action="save-reservation" aria-label="Enregistrer la réservation" title="Enregistrer la réservation">'+icon('check')+'</button><button type="button" class="icon-button" data-action="cancel-reservation" aria-label="Annuler les modifications de la réservation" title="Annuler la réservation modifiée">'+icon('xmark')+'</button></span>'+(lead.pipeline==='product'?'':lead.pipeline==='activity'?(lead.activityUrl&&safeHref(lead.activityUrl)?'<a class="icon-button" href="'+esc(safeHref(lead.activityUrl))+'" target="_blank" rel="noopener" aria-label="Voir la page de l’activité" title="Voir la page de l’activité">'+icon('arrow-up-right-from-square')+'</a>':''):'<button class="icon-button" data-action="trip" aria-label="Ouvrir l’édition">'+icon('arrow-up-right-from-square')+'</button>'))+
-      paymentCard(lead)+(lead.pipeline==='business'?(lead.note?'<section class="card lead-notes"><div class="card-heading"><h3>Notes</h3></div><details class="previous-notes"><summary>Notes internes précédentes</summary><div class="note-entry">'+esc(lead.note)+'</div></details></section>':''):'<section class="card lead-notes"><div class="card-heading"><h3>Notes</h3></div>'+(lead.clientNote?'<div class="note-entry">'+esc(lead.clientNote)+'<small>Note client</small></div>':'')+'<label class="field"><span class="sr-only">Note interne</span><textarea data-record-edit name="note" aria-label="Note interne" placeholder="Ajouter une note…" rows="2">'+esc(lead.note)+'</textarea></label></section>')+
+      paymentCard(lead)+scoreCard(lead)+(lead.pipeline==='business'?(lead.note?'<section class="card lead-notes"><div class="card-heading"><h3>Notes</h3></div><details class="previous-notes"><summary>Notes internes précédentes</summary><div class="note-entry">'+esc(lead.note)+'</div></details></section>':''):'<section class="card lead-notes"><div class="card-heading"><h3>Notes</h3></div>'+(lead.clientNote?'<div class="note-entry">'+esc(lead.clientNote)+'<small>Note client</small></div>':'')+'<label class="field"><span class="sr-only">Note interne</span><textarea data-record-edit name="note" aria-label="Note interne" placeholder="Ajouter une note…" rows="2">'+esc(lead.note)+'</textarea></label></section>')+
       '</div><section class="card messages-card"><div class="card-heading"><h3>Messages <span class="count">'+(lead.messagesLoaded?lead.messages.length:'—')+'</span></h3><button class="icon-button" data-action="new-message" aria-label="Nouveau message" aria-haspopup="menu" title="Nouveau message">'+icon('pen-to-square')+'</button></div><label class="search">'+icon('magnifying-glass')+'<input id="message-search" type="search" placeholder="Rechercher un message…" aria-label="Rechercher un message" value="'+esc(messageSearch)+'"></label><div class="message-filters">'+['','WhatsApp','Email'].map(type=>'<button class="chip" data-channel="'+type+'" aria-pressed="'+(channel===type)+'">'+(type||'Tout')+' · '+lead.messages.filter(item=>!type||item.channel===type).length+'</button>').join('')+'</div><div id="messages"></div></section></div>'+
       '<section data-next-linked-contact></section>'+additionalCard(lead)+originCard(lead)+leadExtras(lead)+'<section data-next-comments'+(lead.pipeline==='business'?' data-comments-title="Commentaires internes" data-comments-hint="Visible uniquement par l’équipe."':'')+'></section>'+
       (lead.metadataRows?.length?'<details class="card contact-disclosure"><summary>Métadonnées '+icon('chevron-down')+'</summary>'+keyValues(lead.metadata)+'</details>':'');
@@ -321,7 +332,8 @@
     const actions=recordModules.get(id)?.controllers.actions;
     if(actions)actions.open(trigger.isConnected?trigger:$('#record-content [data-action="more"]'));
   }
-  function clearFilters(){status='';payment='';trash=false;window.TriplanPipelineDropdown.set($('[data-pipe-field="status"]'),'');window.TriplanPipelineDropdown.set($('[data-pipe-field="payment"]'),'');$('[data-action="trash"]').setAttribute('aria-pressed','false');window.PrototypeWorkspace.clearFilters();window.PrototypeWorkspace.reload({reset:true});}
+  function setPriority(on){priority=on;$('[data-action="priority"]')?.setAttribute('aria-pressed',String(on));}
+  function clearFilters(){status='';payment='';trash=false;setPriority(false);window.TriplanPipelineDropdown.set($('[data-pipe-field="status"]'),'');window.TriplanPipelineDropdown.set($('[data-pipe-field="payment"]'),'');$('[data-action="trash"]').setAttribute('aria-pressed','false');window.PrototypeWorkspace.clearFilters();window.PrototypeWorkspace.reload({reset:true});}
   function mergeEditions(next){
     for(const row of next||[]){editionRows.set(Number(row.id),row);const key='edition:'+row.id;if(!editors.has(key))records.set(key,row);}
   }
@@ -849,7 +861,8 @@
       'cancel-edit-contact-identity':()=>{editingIdentity.delete(W.selected());currentEditor()?.cancelFields(identityFields);renderRecord();},
       'retry-history':()=>{loadHistory(W.selected());},
       'clear-list-filters':()=>{clearFilters();},
-      trash:button=>{trash=!trash;button.setAttribute('aria-pressed',String(trash));window.PrototypeWorkspace.reload({reset:true});},
+      priority(){setPriority(!priority);if(priority){trash=false;$('[data-action="trash"]').setAttribute('aria-pressed','false');}window.PrototypeWorkspace.reload({reset:true});},
+      trash:button=>{trash=!trash;button.setAttribute('aria-pressed',String(trash));if(trash)setPriority(false);window.PrototypeWorkspace.reload({reset:true});},
       contact:(_button,record)=>{if(record?.contactId)openRecord(record.contactId,'contact');},
       more:button=>{more(button);},
       phone:(button,record)=>{if(record?.phone)copy(record.phone,button);else notify('Téléphone non renseigné');},
@@ -877,7 +890,7 @@
     opens:route=>Number(route.contact_id||route.lead_id||route.id)>0?route.contact_id?'contact':'lead':null,
     closed:url=>{if(config.route.pipeline&&pipelineKeys[url.searchParams.get('tab')]!==pipeline)url.searchParams.set('tab',config.route.pipeline);},mount:()=>{
     window.PrototypeLayout.prepare('leads',{hasTabs:!!(config.route.query?.lead_id||config.route.query?.contact_id||config.route.query?.edition_id||config.route.query?.destination_id||config.route.query?.evaluation_id||config.route.query?.id)});
-    window.PrototypeWorkspace.setProvider({load:request=>data.list({...request,pipeline,status:statusValue(status),payment,trash}),onRows:next=>renderCards(next),onError:error=>notify(error.message)}).catch(error=>notify(error.message));
+    window.PrototypeWorkspace.setProvider({load:request=>data.list({...request,pipeline,status:statusValue(status),payment,trash,priority}),onRows:next=>renderCards(next),onError:error=>notify(error.message)}).catch(error=>notify(error.message));
     window.PrototypeWorkspace.update([],W.selected(),id=>openRecord(id),W.opened());
     // Actions on the selected leads (#630): the classic bar's tools, through their existing endpoints.
     window.TriplanNextBulkActions?.mount({bar:$('#selection-bar'),config,pipeline:()=>pipeline,trash:()=>trash,table:()=>window.PrototypeWorkspace.table(),statuses:bulkStatuses,payments:()=>Object.entries(data.payments).filter(([slug])=>slug!=='pending_validation').map(([slug,label])=>({slug,label})),rows:()=>(window.PrototypeWorkspace.table()?.rows().data().toArray()||[]).map(row=>row.raw?row:data.mapLead(row,pipeline)),request:(action,values,claims,settings)=>window.TriplanNextActions.request(action,values,claims,settings),claims:()=>window.TriplanNextEditor.claims(),confirm:spec=>window.CrmConfirm.open(spec),blocked:bulkBlocked,settled:bulkSettled});

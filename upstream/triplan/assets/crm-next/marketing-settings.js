@@ -9,6 +9,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon = name => '<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
   const when = value => { const date = new Date(value); return value && !Number.isNaN(date.getTime()) ? date.toLocaleString('fr-FR', {dateStyle:'medium', timeStyle:'short'}) : ''; };
+  const dayOf = value => { const date = new Date(value+'T00:00:00'); return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('fr-FR', {dateStyle:'medium'}); };
   const trace = (prefix, at, name) => { const time = when(at); return time ? prefix+' le '+time+(name ? ' par '+name : '') : ''; };
 
   async function call(operation, signal, fields = {}) {
@@ -59,6 +60,7 @@
     let delays = null, delaysBusy = false, delaysError = '';
     let welcome = null, welcomeBusy = false, welcomeError = '', formsBusy = false;
     let survey = null, surveyBusy = false, surveyError = '';
+    let score = null, scoreBusy = '', scoreError = '', scoreReport = null;
 
     // Two parts: the delivery form is never redrawn by the switch or the stop, so a draft survives them.
     host.innerHTML = '<div class="marketing-settings-page"><div class="marketing-settings" aria-busy="true"><div class="marketing-settings-part" data-part="module">'
@@ -70,6 +72,7 @@
       +'<div class="marketing-settings-part" data-part="delays"></div>'
       +'<div class="marketing-settings-part" data-part="welcome"></div>'
       +'<div class="marketing-settings-part" data-part="survey"></div>'
+      +'<div class="marketing-settings-part" data-part="score"></div>'
       +'<div class="marketing-settings-part" data-part="delivery"></div></div></div>';
     const page = host.querySelector('.marketing-settings'), root = page.querySelector('[data-part="module"]'), deliveryRoot = page.querySelector('[data-part="delivery"]');
     const numbersRoot = page.querySelector('[data-part="numbers"]');
@@ -77,6 +80,7 @@
     const delaysRoot = page.querySelector('[data-part="delays"]');
     const welcomeRoot = page.querySelector('[data-part="welcome"]');
     const surveyRoot = page.querySelector('[data-part="survey"]');
+    const scoreRoot = page.querySelector('[data-part="score"]');
 
     function status() {
       if (state.paused) return '<span class="badge is-danger">'+icon('circle-stop')+'Envois arrêtés</span>';
@@ -135,13 +139,16 @@
     host.addEventListener('change', event => {
       const input = event.target.closest('[data-marketing="switch"]');
       if (input) void run(input.checked ? 'enable' : 'disable');
+      if (event.target.matches('[data-score-form] select')) staleScore(true);
     }, {signal});
+    host.addEventListener('input', event => { if (event.target.matches('[data-score-form] [name^="points."]')) staleScore(false); }, {signal});
     host.addEventListener('click', event => {
       if (event.target.closest('[data-forms-sync]')) { void syncForms(); return; }
       const button = event.target.closest('button[data-marketing]');
       if (button && !button.disabled) void run(button.dataset.marketing);
       if (event.target.closest('[data-delivery-test]:not(:disabled)')) void testDelivery();
       if (event.target.closest('[data-delivery-retry]')) void loadDelivery();
+      if (event.target.closest('[data-score-compare]:not(:disabled)')) void runScore('report');
       const remove = event.target.closest('[data-number-remove]:not(:disabled)');
       if (remove) void removeNumber(remove.dataset.numberRemove);
     }, {signal});
@@ -153,6 +160,7 @@
       if (event.target.closest('[data-number-form]')) { event.preventDefault(); void addNumber(); return; }
       if (event.target.closest('[data-rules-form]')) { event.preventDefault(); void saveAssignment(); return; }
       if (event.target.closest('[data-delays-form]')) { event.preventDefault(); void saveDelays(); return; }
+      if (event.target.closest('[data-score-form]')) { event.preventDefault(); void runScore('save'); return; }
       if (event.target.closest('[data-survey-form]')) { event.preventDefault(); void saveSurvey(); return; }
       if (event.target.closest('[data-welcome-form]')) { event.preventDefault(); void saveWelcome(); return; }
       if (!event.target.closest('[data-delivery-form]')) return;
@@ -415,6 +423,69 @@
       surveyBusy = false; renderSurvey(saved ? undefined : enabled);
       surveyRoot.querySelector(saved ? '[type="submit"]' : '[role="alert"]')?.focus();
     }
+    /* The lead score (#992): the points of each readable rule, when a request is to call back, and how the score compares
+       with the requests that were really paid. The comparison reads the points on the page, so a change is judged before it is saved. */
+    const percent = part => part.count ? Math.round(100 * part.paid / part.count)+' %' : '—';
+    const scoreRules = () => score.groups.flatMap(group => group.rules);
+    function scoreForm() {
+      const form = scoreRoot.querySelector('[data-score-form]'), value = name => String(form.elements[name]?.value ?? '').trim();
+      return {points:Object.fromEntries(scoreRules().map(rule => [rule.id, value('points.'+rule.id)])), threshold:value('threshold'), wait_hours:value('wait_hours'),
+        kind:value('kind'), days:value('days')};
+    }
+    // A browser gives '' for a number it cannot read: never sent as « 0 ».
+    const scoreUnreadable = () => [...scoreRoot.querySelectorAll('input[type="number"]')].some(input => input.validity?.badInput || input.value.trim() === '');
+    function renderScore(draft = null) {
+      if (!score) { scoreRoot.innerHTML = ''; return; }
+      const edit = score.can_manage === true, lock = scoreBusy || !edit ? ' disabled' : '', changed = trace('Modifié', score.updated_at, score.updated_by);
+      const facts = scoreReport?.rules || {}, option = (value, label, current) => '<option value="'+esc(value)+'"'+(String(value) === String(current) ? ' selected' : '')+'>'+esc(label)+'</option>';
+      const rule = item => '<label class="marketing-score-rule"><span>'+esc(item.label)
+        +(scoreReport && facts[item.id] ? '<small>'+percent(facts[item.id])+' payées sur '+facts[item.id].count.toLocaleString('fr-FR')+'</small>' : '')+'</span>'
+        +'<input type="number" name="points.'+esc(item.id)+'" min="-50" max="50" step="1" value="'+esc(draft ? draft.points[item.id] : item.points)+'"'+lock+'></label>';
+      const bands = scoreReport && !scoreReport.stale ? '<div class="marketing-score-result" role="status"><p class="marketing-settings-meta">'+esc(score.kinds[scoreReport.kind])+', demandes reçues du '+esc(dayOf(scoreReport.from))+' au '+esc(dayOf(scoreReport.to))+'.</p>'
+        +(scoreReport.count ? '<table><thead><tr><th scope="col">Score</th><th scope="col">Demandes</th><th scope="col">Payées</th></tr></thead><tbody>'
+          +scoreReport.bands.map(band => '<tr><th scope="row">'+esc(band.from)+' à '+esc(band.to)+'</th><td>'+band.count.toLocaleString('fr-FR')+'</td><td>'+percent(band)+'</td></tr>').join('')
+          +'</tbody><tfoot><tr><th scope="row">Toutes</th><td>'+scoreReport.count.toLocaleString('fr-FR')+'</td><td>'+percent(scoreReport)+'</td></tr></tfoot></table>' : '<p>Aucune demande sur cette période.</p>')+'</div>' : '';
+      scoreRoot.innerHTML = '<section class="card marketing-settings-card marketing-lead-score" aria-labelledby="marketing-lead-score-title"><div class="marketing-settings-text">'
+        +'<h3 id="marketing-lead-score-title">Score des leads</h3>'
+        +'<p>De 0 à 100 : plus il est haut, plus une demande en attente a de chances d’être payée. Il part de '+esc(score.base)+' ; chaque fait vrai ajoute ou retire ses points. Le prix ne compte pas : il s’affiche à côté du score.</p>'
+        +(changed ? '<p class="marketing-settings-meta">'+esc(changed)+'</p>' : '')
+        +(edit ? '' : '<p class="marketing-settings-meta">Réservé aux administrateurs qui gèrent les réglages marketing.</p>')+'</div>'
+        +(scoreError ? '<p class="marketing-settings-error" role="alert" tabindex="-1">'+icon('circle-exclamation')+'<span>'+esc(scoreError)+'</span></p>' : '')
+        +'<form class="marketing-delivery-form" data-score-form novalidate><div class="marketing-score-groups">'
+        +score.groups.map(group => '<fieldset class="marketing-delivery-group"><legend>'+esc(group.label)+'</legend>'+group.rules.map(rule).join('')+'</fieldset>').join('')+'</div>'
+        +'<fieldset class="marketing-delivery-group"><legend>À rappeler en priorité</legend><div class="marketing-delivery-fields">'
+        +'<label class="field">Score minimum<input type="number" name="threshold" min="1" max="100" step="1" inputmode="numeric" value="'+esc(draft ? draft.threshold : score.threshold)+'"'+lock+'></label>'
+        +'<label class="field">Attendre avant (heures)<input type="number" name="wait_hours" min="0" max="72" step="1" inputmode="numeric" value="'+esc(draft ? draft.wait_hours : score.wait_hours)+'"'+lock+'></label></div></fieldset>'
+        +(edit ? '<div class="marketing-delivery-actions"><button type="submit" class="button primary"'+lock+'>'+(scoreBusy === 'save' ? 'Enregistrement…' : 'Enregistrer')+'</button></div>'
+          +'<fieldset class="marketing-delivery-group"><legend>Contrôle</legend><p class="marketing-settings-meta">Compare le score, avec les points affichés ci-dessus, aux demandes vraiment payées. Seul ce qui était connu le jour de la demande compte : ni l’engagement après, ni les places, ni l’ancienneté. Les 7 derniers jours sont laissés de côté.</p>'
+          +'<div class="marketing-delivery-fields"><label class="field">Produit<select name="kind"'+lock+'>'+Object.entries(score.kinds).map(([value, label]) => option(value, label, draft?.kind || 'group_trip')).join('')+'</select></label>'
+          +'<label class="field">Période<select name="days"'+lock+'>'+Object.entries(score.periods).map(([value, label]) => option(value, label, draft?.days || 90)).join('')+'</select></label></div>'
+          +'<div class="marketing-delivery-actions"><button type="button" class="button" data-score-compare'+lock+'>'+icon('scale-balanced')+'<span>'+(scoreBusy === 'report' ? 'Comparaison…' : 'Comparer')+'</span></button></div>'+bands+'</fieldset>' : '')
+        +'</form></section>';
+    }
+    // A comparison no longer true for what the page shows leaves it: changed points keep only the figures of each rule.
+    function staleScore(all) {
+      if (!scoreReport) return;
+      scoreReport = all ? null : {...scoreReport, stale:true};
+      scoreRoot.querySelectorAll('.marketing-score-result'+(all ? ',.marketing-score-rule small' : '')).forEach(node => node.remove());
+    }
+    async function runScore(what) {
+      if (scoreBusy || !score || score.can_manage !== true) return;
+      const draft = scoreForm();
+      let done = false;
+      if (scoreUnreadable()) scoreError = 'Saisissez un nombre entier dans chaque case.';
+      else {
+        scoreBusy = what; scoreError = ''; renderScore(draft);
+        try {
+          if (what === 'save') { score = await request('lead_score_save', signal, {score:JSON.stringify({points:draft.points, threshold:draft.threshold, wait_hours:draft.wait_hours}), revision:String(score.revision)}); notice('Score des leads enregistré.'); }
+          else scoreReport = await request('lead_score_report', signal, {points:JSON.stringify(draft.points), kind:draft.kind, days:draft.days});
+          done = true;
+        } catch (failure) { if (failure.name === 'AbortError') return; scoreError = failure.message; }
+        scoreBusy = '';
+      }
+      renderScore(draft);
+      scoreRoot.querySelector(!done ? '[role="alert"]' : what === 'save' ? '[type="submit"]' : '[data-score-compare]')?.focus();
+    }
     async function saveAssignment() {
       if (assignmentBusy || !assignment || assignment.can_manage !== true) return;
       const draft = assignmentForm();
@@ -535,9 +606,10 @@
         const data = await request('read', signal); state = model(data); numbers = data.whatsapp_numbers || null;
         assignment = data.inbox_rules && Array.isArray(data.inbox_rules.products) ? data.inbox_rules : null;
         delays = data.inbox_delays && Array.isArray(data.inbox_delays.targets) ? data.inbox_delays : null;
+        score = data.lead_score && Array.isArray(data.lead_score.groups) ? data.lead_score : null;
         survey = data.inbox_survey && typeof data.inbox_survey.enabled === 'boolean' ? data.inbox_survey : null;
         welcome = data.inbox_welcome && Array.isArray(data.inbox_welcome.choices) ? data.inbox_welcome : null;
-        render(); Object.keys(CAPS).forEach(key => renderCap(key)); renderNumbers(); renderAssignment(); renderDelays(); renderWelcome(); renderSurvey();
+        render(); Object.keys(CAPS).forEach(key => renderCap(key)); renderNumbers(); renderAssignment(); renderDelays(); renderWelcome(); renderSurvey(); renderScore();
       }
       catch (failure) { if (failure.name !== 'AbortError') throw failure; return; }
       if (state.canConfigureDelivery) await loadDelivery();

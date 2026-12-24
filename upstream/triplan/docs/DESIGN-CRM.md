@@ -116,7 +116,8 @@ width. Its controls, the tab bar's and those of a full-width page's own toolbar 
 menu editor, inbox, pay, leave, action log and others) all take `--workspace-control-height` (32px, 44px on phones and touch
 screens) from one block of `styles.css`, so the table starts level with the record. Page stylesheets never size,
 pad or wrap it; a Jest test refuses that. When the row is too narrow, `arrangeToolbar` moves the table tools behind
-« … » (« Autres outils »), then the page's own buttons, then caps long filter labels at 96px, and as a last resort
+« … » (« Autres outils »), then the page's own buttons, then caps long filter labels at 96px and turns a quick button
+that marks its words `.quick-label` into a square icon (« À rappeler », #992), and as a last resort
 lets the quick filters scroll sideways with a faded edge. « Filtres », the trash and the fullscreen button stay in
 the row. Blocks a page keeps between the strip and the table (figures of promo codes and stock, connection notices
 of the WhatsApp templates) start level with the record instead. Check it with
