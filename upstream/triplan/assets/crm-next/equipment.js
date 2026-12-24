@@ -29,7 +29,8 @@
   // ── what an object says ──────────────────────────────────────────────────
   const TONES = {remis:'confirmed', a_confirmer:'pending', en_retard:'canceled', panne:'canceled', perdu:'canceled'};
   /** Its state; a late return is also said beside another state. */
-  const badges = row => '<span class="status-cell '+(TONES[row.status] || '')+'">'+esc(row.status_label)+'</span>'+(row.late && row.status !== 'en_retard' ? ' <span class="status-cell canceled">En retard</span>' : '');
+  const states = row => [{label:row.status_label, tone:TONES[row.status] || ''}, ...(row.late && row.status !== 'en_retard' ? [{label:'En retard', tone:'canceled'}] : [])];
+  const badges = row => states(row).map(({label, tone}) => '<span class="status-cell '+tone+'">'+esc(label)+'</span>').join(' ');
   const about = row => [row.brand, row.serial ? 'N° de série '+row.serial : ''].filter(Boolean).join(' · ');
   const dueText = row => row.due ? 'À rendre le '+day(row.due) : 'Sans date de retour';
 
@@ -160,5 +161,5 @@
   const skeleton = (label, rows = 3) => '<div class="eq-loading" role="status"><span class="visually-hidden">'+esc(label)+'</span>'+Array.from({length:rows}, () => '<span class="skeleton-bar"></span>').join('')+'</div>';
   const failure = message => '<div class="eq-failed" role="alert"><p>'+esc(message)+'</p><button type="button" class="button" data-eq-retry>Réessayer</button></div>';
 
-  window.TriplanNextEquipment = {client, problem, dialogs:{details, give, pass, due, state}, card, view:{esc, icon, day, badges, about, dueText, skeleton, failure}};
+  window.TriplanNextEquipment = {client, problem, dialogs:{details, give, pass, due, state}, card, view:{esc, icon, day, states, badges, about, dueText, skeleton, failure}};
 })();

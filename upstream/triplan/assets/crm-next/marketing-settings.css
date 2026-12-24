@@ -78,18 +78,23 @@
   .marketing-number-form .button { width:100%; justify-content:center; }
 }
 /* Inbox assignment rules (#981 part 2). */
-.marketing-inbox-rules, .marketing-inbox-delays, .marketing-inbox-welcome { flex-direction:column; align-items:stretch; }
+.marketing-inbox-rules, .marketing-inbox-delays, .marketing-inbox-welcome, .marketing-inbox-survey { flex-direction:column; align-items:stretch; }
 .marketing-inbox-delays .marketing-delivery-fields { grid-template-columns:repeat(3,minmax(0,1fr)); }
-:is(.marketing-inbox-rules, .marketing-inbox-welcome) h3 { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+:is(.marketing-inbox-rules, .marketing-inbox-welcome, .marketing-inbox-survey) h3 { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .marketing-rules-turns { display:flex; flex-wrap:wrap; gap:8px 20px; }
+.marketing-request-forms { display:grid; gap:10px; margin-top:16px; padding-top:16px; border-top:1px solid var(--border); }
+.marketing-request-forms :is(h4, p, ul) { margin:0; }
+.marketing-request-forms h4 { font-size:var(--type-field); }
+.marketing-request-forms ul { display:grid; gap:8px; padding:0; font-size:var(--type-field); list-style:none; }
+.marketing-request-forms li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .marketing-welcome-text { display:grid; gap:6px; min-width:0; }
 .marketing-welcome-text textarea { min-height:84px; resize:vertical; }
-.marketing-welcome-text .marketing-settings-meta { margin:0; color:var(--muted); font-size:var(--type-meta); }
+:is(.marketing-welcome-text, .marketing-request-forms) .marketing-settings-meta { margin:0; color:var(--muted); font-size:var(--type-meta); }
 .marketing-inbox-rules .marketing-rules-cap { align-self:end; margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.45; }
 @media (pointer:coarse) {
   :is(.marketing-inbox-rules, .marketing-inbox-delays) :is(select, input[type="number"]) { min-height:44px; font-size:16px; }
   .marketing-welcome-text textarea { font-size:16px; }
-  :is(.marketing-inbox-rules, .marketing-inbox-welcome) .marketing-delivery-check { min-height:44px; align-items:center; }
+  :is(.marketing-inbox-rules, .marketing-inbox-welcome, .marketing-inbox-survey) .marketing-delivery-check { min-height:44px; align-items:center; }
 }
 @media (max-width:560px) {
   .marketing-inbox-delays .marketing-delivery-fields { grid-template-columns:minmax(0,1fr); }

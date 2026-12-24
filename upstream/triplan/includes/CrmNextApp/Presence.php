@@ -31,6 +31,7 @@ final class Presence
             'save_edition_rooming' => ['edition_id'], 'save_prestataire' => ['id'], 'delete_prestataire' => ['id'],
             'record_lead_payment_transaction' => ['lead_id'], 'delete_lead_payment_transaction' => ['lead_id'],
             'transfer_lead_payment' => ['lead_id', 'target_lead_id'],
+            'change_lead_link' => ['lead_id', 'target_lead_id'],
             'review_bank_transfer_payment' => ['lead_id'],
             'upload_lead_bank_transfer_proof' => ['lead_id'],
             'set_manual_seat_block' => ['lead_id'],
@@ -47,7 +48,7 @@ final class Presence
         Hooks::add('presence.related', [self::class, 'contactLeads']);
         Hooks::add('presence.target_resolvers', [self::class, 'historyTargets']);
         Hooks::add('presence.target_sources', [self::class, 'bulkEditionTargets']);
-        Hooks::add('presence.target_expanders', [self::class, 'groupTargets'], [self::class, 'leadContactTargets']);
+        Hooks::add('presence.target_expanders', [self::class, 'groupTargets'], [self::class, 'leadContactTargets'], [self::class, 'leadLinkTargets']);
         Hooks::add('presence.roles', 'commercial', 'organisateur', 'accompagnateur');
         // The other CRM roles come from options that are not autoloaded: read for a presence request only (#1705).
         add_action('wp_ajax_triplan_record_presence', [self::class, 'admitCrmRoles'], -100);
@@ -129,6 +130,12 @@ final class Presence
             if ($contactId > 0) $ids[] = $contactId;
         }
         return $ids;
+    }
+
+    /** Linking or unlinking two leads also writes the other travellers of their bookings (#1697). */
+    public static function leadLinkTargets(string $action, array $input, array $ids): array
+    {
+        return $action === 'change_lead_link' ? array_merge($ids, \TriplanCRM\Services\Leads\LeadLinks::targets($input)) : $ids;
     }
 
     public static function readEvaluation(int $id, int $revision): void

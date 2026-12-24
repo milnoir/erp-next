@@ -68,9 +68,9 @@ describe('a person’s cash',()=>{
 
   test('shows the balance, what waits, the open trip balances and the movements, escaped',()=>{
     expect(q('#record-name').textContent).toBe('Ali <Test>');expect(host.innerHTML).not.toContain('<Test>');
-    const facts=q('[data-cash-figures]').textContent;
-    expect(facts).toContain('3500.00 MAD');expect(facts).toContain('Au-dessus du plafond');expect(facts).toContain('600.00 MAD');expect(facts).toContain('1000.00 MAD');
-    expect(q('[data-cash-meta]').textContent).toBe('Accompagnateur · Plafond 3000.00 MAD');
+    const facts=q('.identity-figures').textContent;
+    expect(facts).toContain('3500.00 MAD');expect(q('.identity-name .status-cell').textContent).toBe('Au-dessus du plafond');expect(facts).toContain('600.00 MAD');expect(facts).toContain('1000.00 MAD');
+    expect([...host.querySelectorAll('.identity-fact')].map(node=>node.textContent)).toEqual(['Accompagnateur','Plafond 3000.00 MAD']);
     expect(q('[data-cash-pending]').textContent).toContain('de Admin Test · Test — Merzouga');expect(q('[data-cash-pending-count]').textContent).toBe('1');
     expect(q('[data-cash-trips]').textContent).toContain('−300.00 MAD');
     const rows=[...host.querySelectorAll('[data-cash-history] [data-cash-line]')];
@@ -85,17 +85,17 @@ describe('a person’s cash',()=>{
     expect(data.history).toHaveBeenCalledTimes(1);expect(data.history).toHaveBeenCalledWith(21,3);
     expect([...host.querySelectorAll('[data-cash-line]')].map(row=>row.dataset.cashLine)).toEqual(['m-3','m-2','m-1','m-0']);expect(q('[data-cash-more]').hidden).toBe(true);
     data.get.mockResolvedValueOnce(person({limite:20000,au_dessus:false}));await controller.heartbeat();
-    expect(host.querySelectorAll('[data-cash-line]')).toHaveLength(4);expect(q('[data-cash-meta]').textContent).toContain('20000.00 MAD');expect(options.onReconciled).not.toHaveBeenCalled();
+    expect(host.querySelectorAll('[data-cash-line]')).toHaveLength(4);expect(q('.identity-line').textContent).toContain('20000.00 MAD');expect(options.onReconciled).not.toHaveBeenCalled();
     mount(person());data.history.mockRejectedValueOnce(new Error('Mouvements indisponibles.'));q('[data-cash-more]').click();await settle();
     expect(q('.cash-error').hidden).toBe(false);expect(q('.cash-error').textContent).toBe('Mouvements indisponibles.');expect(q('[data-cash-more]').hidden).toBe(false);
   });
 
   test('« Avance » is offered for an accompagnateur only; a changed version is reported after a reread',async()=>{
     q('[data-cash-advance]').click();expect(options.advance).toHaveBeenCalledWith(expect.objectContaining({id:21}));
-    mount(person({accompagnateur:false}));expect(q('[data-cash-advance]').hidden).toBe(true);
+    mount(person({accompagnateur:false}));expect(q('[data-cash-advance]')).toBeNull();
     data.get.mockResolvedValueOnce(person({version:'v2',solde:0,au_dessus:false,a_confirmer:[]}));await controller.heartbeat();
     expect(options.onReconciled).toHaveBeenCalledWith(expect.objectContaining({version:'v2'}));
-    expect(q('[data-cash-figures]').textContent).not.toContain('Au-dessus');expect(q('[data-cash-pending]').textContent).toBe('Rien en attente.');
+    expect(q('.identity-name').textContent).not.toContain('Au-dessus');expect(q('[data-cash-pending]').textContent).toBe('Rien en attente.');
   });
 });
 

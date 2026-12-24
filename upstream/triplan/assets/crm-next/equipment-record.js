@@ -21,34 +21,37 @@
   /** « Autres actions »: [action, the right in `can`, label, icon]. */
   const ACTIONS = [['due', 'due', 'Date de retour', 'calendar-day'], ['service', 'service', '', 'rotate-left'], ['panne', 'panne', 'Noter une panne', 'screwdriver-wrench'], ['perdu', 'perdu', 'Noter une perte', 'circle-question'], ['retire', 'retire', 'Retirer de l’inventaire', 'box-archive']];
   const BACK = {panne:'Réparé', perdu:'Retrouvé', retire:'Remettre en service'};
-  const actions = record => ACTIONS.filter(([, right]) => record.can?.[right]).map(([action, , label, icon]) => ({action, label:label || BACK[record.state], icon}));
+  const actions = record => [{action:'edit', label:'Modifier les détails', icon:'pen'}, ...ACTIONS.filter(([, right]) => record.can?.[right]).map(([action, , label, icon]) => ({action, label:label || BACK[record.state], icon}))];
+
+  function head(record, busy = false) {
+    const {esc, day, states} = equipment().view, {can = {}, offer, holder} = record;
+    const figure = (label, value, more = '') => ({label, words:true, html:'<strong>'+value+'</strong>'+(more && '<small>'+more+'</small>')});
+    const button = (action, label, icon, primary = false) => ({label, icon, primary, disabled:busy, attrs:'data-eq-act="'+action+'"'});
+    return window.PrototypeRecords.head({avatar:{icon:'toolbox'}, name:record.label, kind:'Matériel', states:states(record), id:record.id, line:[record.brand, record.serial && 'N° de série '+record.serial],
+      actions:[can.cancel && button('cancel', 'Annuler la remise', 'xmark'), can.offer && button('offer', holder ? 'Remettre à quelqu’un d’autre' : 'Remettre', 'hand-holding-hand', true), can.return && button('return', 'Noter le retour', 'arrow-turn-down', !can.offer && !can.cancel),
+        !can.offer && !can.return && !can.cancel && can.service && button('service', BACK[record.state], 'rotate-left')],
+      figures:[figure('Avec', holder ? esc(holder.name)+(holder.closed ? CLOSED : '') : record.state !== 'perdu' ? 'Au bureau' : record.last ? esc(record.last.name)+' l’avait' : '—'),
+        holder && figure('Retour prévu', record.due ? esc(day(record.due)) : 'Sans date'),
+        offer && figure('En attente', 'Confirmation de '+esc(offer.to.name)+(offer.closed ? CLOSED : ''), offer.due && 'À rendre le '+esc(day(offer.due)))]});
+  }
 
   const render = record => {
-    const {esc, icon} = equipment().view;
-    return '<div class="eq-workspace"><section class="card eq-identity"><div class="identity-top"><div><h2 id="record-name" tabindex="-1">'+esc(record.label)+'</h2><p data-eq-about></p></div><div class="identity-actions"><button type="button" class="icon-button" data-eq-edit aria-label="Modifier les détails" title="Modifier les détails">'+icon('pen')+'</button></div></div>'
-      +'<div data-eq-facts></div><div class="eq-actions" data-eq-actions></div></section>'
+    return '<div class="eq-workspace"><section class="card eq-identity">'+head(record)+'</section>'
       +'<div class="eq-details"><section class="card"><div class="card-heading"><h3>Détails</h3></div><div data-eq-details></div></section>'
       +'<section class="card"><div class="card-heading"><h3>Photo</h3></div><div data-eq-photo></div></section>'
       +'<section class="card"><div class="card-heading"><h3>Historique</h3></div><ol class="eq-lines eq-history" data-eq-history></ol></section></div></div>';
   };
 
   function mount(host, initial, {data, notify, confirm, modal, context, onSaved} = {}) {
-    const {esc, icon, day, badges, about} = equipment().view, {dialogs, problem} = equipment(), call = data || equipment().client();
+    const {esc, icon, day} = equipment().view, {dialogs, problem} = equipment(), call = data || equipment().client();
     const events = new AbortController(), q = selector => host.querySelector(selector);
     let record = initial, busy = false, dead = false, photoError = '';
 
     function paint() {
-      const {can} = record, off = busy ? ' disabled' : '', offer = record.offer;
+      const off = busy ? ' disabled' : '';
       // The buttons are drawn again: the focus goes back to the same one, or to the name when it is gone.
       const focus = host.contains(document.activeElement) ? document.activeElement : null, act = focus?.dataset.eqAct || (focus?.hasAttribute('data-eq-upload') ? 'upload' : '');
-      q('#record-name').textContent = record.label;
-      q('[data-eq-about]').textContent = about(record);
-      q('[data-eq-edit]').disabled = busy;
-      const holder = record.holder ? esc(record.holder.name)+(record.holder.closed ? CLOSED : '') : record.state === 'perdu' ? (record.last ? esc(record.last.name)+' l’avait' : '—') : 'Au bureau';
-      q('[data-eq-facts]').innerHTML = facts([['État', badges(record)], ['Avec', holder], ...(record.holder ? [['Retour prévu', record.due ? esc(day(record.due)) : 'Sans date']] : []),
-        ...(offer ? [['En attente', 'Confirmation de '+esc(offer.to.name)+(offer.closed ? CLOSED : '')+(offer.due ? '<small>À rendre le '+esc(day(offer.due))+'</small>' : '')]] : [])]);
-      q('[data-eq-actions]').innerHTML = [can.cancel && ['cancel', 'Annuler la remise', 'xmark', ''], can.return && ['return', 'Noter le retour', 'arrow-turn-down', can.offer || can.cancel ? '' : ' primary'], can.offer && ['offer', record.holder ? 'Remettre à quelqu’un d’autre' : 'Remettre', 'hand-holding-hand', ' primary'], !can.offer && !can.return && !can.cancel && can.service && ['service', BACK[record.state], 'rotate-left', '']]
-        .filter(Boolean).map(([action, label, glyph, tone]) => '<button type="button" class="button'+tone+'" data-eq-act="'+action+'"'+off+'>'+icon(glyph)+'<span>'+esc(label)+'</span></button>').join('');
+      window.PrototypeRecords.paintHead(q('.eq-identity'), head(record, busy));
       const rows = [['Marque', esc(record.brand || '—')], ['N° de série', esc(record.serial || '—')], ...(record.purchase ? [['Acheté le', record.purchase.date ? esc(day(record.purchase.date)) : '—'], ['Prix d’achat', record.purchase.price == null ? '—' : esc(money(record.purchase.price))]] : [])];
       q('[data-eq-details]').innerHTML = facts(rows)+(record.note ? '<p class="eq-note">'+esc(record.note)+'</p>' : '');
       const image = q('[data-eq-photo] img'), link = record.photo;
@@ -89,8 +92,7 @@
     }
     host.addEventListener('click', event => {
       const button = event.target.closest('button');
-      if (button?.hasAttribute('data-eq-edit')) void act('edit');
-      else if (button?.dataset.eqAct) void act(button.dataset.eqAct);
+      if (button?.dataset.eqAct) void act(button.dataset.eqAct);
     }, {signal:events.signal});
     host.addEventListener('change', event => {
       const input = event.target.closest('[data-eq-upload]'), file = input?.files[0];

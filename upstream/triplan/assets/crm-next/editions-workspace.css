@@ -5,8 +5,6 @@
 .edition-workspace .edition-identity { margin-bottom:12px; }
 .edition-workspace .edition-date-range { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .edition-workspace .edition-date-range time { white-space:nowrap; }
-.edition-workspace .edition-stats .crm-edition-cell { max-width:none; min-width:0; }
-.edition-workspace .edition-stats .crm-edition-cell__value { font-size:20px; font-weight:800; color:var(--text); }
 .edition-workspace .card-heading { gap:8px; }
 .edition-workspace .card-heading h3 { flex:1; }
 .edition-workspace .identity-read { margin-bottom:0; }
@@ -50,6 +48,10 @@
 .edition-workspace .crm-edition-cell--team .crm-edition-cell__team-actions { margin-left:auto; }
 .edition-workspace .crm-edition-cell-tag { min-height:30px; padding-left:8px; font-size:12px; }
 .edition-workspace .crm-edition-cell__icon { width:28px; min-height:28px; border-radius:var(--control-radius); }
+/* The objective is edited in its place among the heading's figures. */
+.edition-workspace .identity-figures .crm-edition-cell { min-width:0; max-width:none; min-height:26px; margin-top:6px; }
+.edition-workspace .identity-figures .crm-edition-cell__value { flex:none; color:var(--text); font-size:20px; font-weight:700; line-height:26px; letter-spacing:-.3px; }
+.edition-workspace .identity-figures .crm-edition-cell__icon { width:26px; min-height:26px; border-radius:5px; }
 .edition-workspace .crm-edition-resource-tag { padding:3px; }
 .edition-workspace .edition-travelers { max-height:360px; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--border) transparent; }
 .edition-workspace .edition-section-state { color:var(--muted); font-size:13px; margin:0; }
@@ -174,10 +176,10 @@ dialog.crm-confirm button.is-danger { background:var(--danger); border-color:var
 @container record (max-width:360px) { .edition-workspace .edition-pricing { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:767px), (pointer:coarse) {
   .edition-setting-switch,.edition-setting-check { min-height:44px; }
-  .edition-workspace .edition-header-toggle { min-height:44px; }
   .edition-workspace .edition-inline-actions .button,.edition-workspace .edition-inherit-reset { min-width:44px; min-height:44px; }
   .edition-workspace .edition-inline-pricing :is(input:not([type=checkbox]),select,textarea) { font-size:16px; }
   .edition-workspace .crm-edition-cell__icon { width:44px; min-height:44px; }
+  .edition-workspace .identity-figures .crm-edition-cell__icon { flex-basis:44px; width:44px; min-height:44px; margin:-9px; }
   .crm-edition-cell-popup .crm-provider-share > label,.crm-edition-resource-driver { min-height:44px; }
   .crm-edition-cell-popup input.crm-toggle { width:36px; height:20px; min-height:20px; }
   .crm-provider-person-menu > [data-choices] .crm-provider-person-option { min-height:44px; }

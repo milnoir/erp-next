@@ -26,7 +26,7 @@ final class History
         Hooks::add('history.restored', [self::class, 'restored']);
         Hooks::provide('history.restore_policy', [self::class, 'restoreReason']);
         Hooks::add('history.visible_attribute', [self::class, 'visibleAttribute']);
-        Hooks::add('history.attributes', [self::class, 'paymentStatus'], [self::class, 'evaluationAnswers']);
+        Hooks::add('history.attributes', [self::class, 'paymentStatus'], [self::class, 'evaluationAnswers'], [self::class, 'leadLinks']);
         Hooks::add('history.labels', [
             'evaluation_ignored' => 'Ignorée dans les KPIs', 'lead_payment_status' => 'Statut de paiement',
             'contact_blacklist' => 'Blacklist', 'contact_blacklist_reason' => 'Raison blacklist',
@@ -121,7 +121,7 @@ final class History
         if ($type === 'evaluation' && ($key === 'evaluation_ignored' || str_starts_with($key, 'evaluation_custom_'))) return true;
         if ($type === 'edition' && preg_match('/^edition_(?:transport|hebergement|guide)_list(?:_|$)/', $key)) return false;
         $editable = [
-            'lead' => ['contact','items','destination','first_name','last_name','cin','birthday','gender','phone','country_code','email','first_time','first_hike','notes','inside_notes','explicit_source','promo_code','custom_options','called','cancelation_reason','city','adress','zip_code','date','start_date','end_date','option','option_video','products','subject','organisation','team_size','message','need','budget','people','days','month','todo'],
+            'lead' => ['contact','items','destination','first_name','last_name','cin','birthday','gender','phone','country_code','email','first_time','first_hike','notes','inside_notes','explicit_source','promo_code','custom_options','called','cancelation_reason','city','adress','zip_code','date','start_date','end_date','option','option_video','products','subject','organisation','team_size','message','need','budget','people','days','month','todo','parent_lead','related_leads'],
             'contact' => ['first_name','last_name','email','gender','country_code','phone','cin','birthday','notes','inside_notes','adress','address','zip_code','city','blacklist','blacklist_reason','company','position','type','marketing_consent','email_verified','email_not_owner','target','target_product'],
         ];
         if ($type === 'lead' && in_array($key, ['lead_payment_status','lead_paied'], true)) return true;
@@ -141,6 +141,17 @@ final class History
                 : (in_array($raw, ['refunded','refund','rembourse','remboursee','reimbursed'], true) ? 'refunded' : 'unpaid');
             $snapshot['fields']['meta:lead_payment_status'] = [$status];
             unset($snapshot['fields']['meta:lead_paied']);
+        }
+        return [$snapshot, $schema];
+    }
+
+    /** The two sides of a booking's link, in French: their ACF labels are in English (#1697). */
+    public static function leadLinks(array $snapshot, array $schema): array
+    {
+        if ($snapshot['type'] === 'lead') {
+            foreach (['lead_parent_lead' => 'Référent de la réservation', 'lead_related_leads' => 'Voyageurs liés'] as $key => $label) {
+                if (isset($schema[$key])) $schema[$key]['label'] = $label;
+            }
         }
         return [$snapshot, $schema];
     }
@@ -182,6 +193,10 @@ final class History
     public static function display(string $path, $value, string $type): ?array
     {
         $lines = [];
+        if ($type === 'lead' && in_array($path, ['meta:lead_parent_lead', 'meta:lead_related_leads'], true)) {
+            foreach ((array) maybe_unserialize($value[0] ?? '') as $id) if ((int) $id > 0) $lines[] = '#' . (int) $id . ' · ' . get_the_title((int) $id);
+            return $lines ?: ['Aucun'];
+        }
         if ($type === 'prestataire' && $path === 'meta:prestataire_applicability') {
             try {
                 $rules = \TriplanCRM\Services\PrestataireApplicability::normalize($value[0] ?? '');

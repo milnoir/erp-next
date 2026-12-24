@@ -25,13 +25,6 @@
 .eq-list-open:focus-visible { outline:2px solid var(--accent-ink); outline-offset:3px; border-radius:4px; }
 
 .eq-workspace, .eq-details { display:grid; grid-template-columns:minmax(0, 1fr); gap:var(--workspace-gap); min-width:0; }
-.eq-identity .identity-top { grid-template-columns:minmax(0, 1fr) auto; }
-.eq-identity .identity-actions { grid-column:auto; }
-.eq-identity h2 { margin:0; font-size:20px; overflow-wrap:anywhere; }
-.eq-identity h2:focus:not(:focus-visible) { outline:none; }
-.eq-identity .identity-top p { margin:5px 0 0; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
-.eq-identity .workspace-facts { margin-top:12px; }
-.eq-identity dd small { display:block; color:var(--muted); font-size:11px; font-weight:400; }
 .eq-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 .eq-actions:empty { display:none; }
 .eq-workspace .eq-actions { margin-top:12px; }

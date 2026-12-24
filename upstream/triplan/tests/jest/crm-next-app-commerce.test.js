@@ -146,7 +146,7 @@ test('a promotion opens in its own record tab: saved with its version, archived,
   expect(document.querySelector('[data-tab-id="discount:501"]').textContent).toContain('Test — Promo renommée');
   // A change made elsewhere reaches the open promotion with the page's next read.
   promos[0]={...promos[0],value:20,version:'p2'};await commercePage.reload();await flush();
-  expect(document.querySelector('#record-content .commerce-discount-value').textContent).toBe('20 %');
+  expect(document.querySelector('#record-content .identity-fact').textContent).toBe('20 % de remise');
   await spec.run({key:'discount:501',action:'archive'});await flush();
   expect(requests.filter(row=>row.action==='triplan_commerce_discount_archive')).toEqual([{action:'triplan_commerce_discount_archive',discount_id:'501'}]);
   expect(commercePage.update).toHaveBeenLastCalledWith(expect.objectContaining({id:501,archived:true}));

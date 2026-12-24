@@ -45,3 +45,5 @@ if (require('fs').existsSync(bundlePath('legacy-names.js'))) bundle('legacy-name
 bundle('vendor/confirmations.js');
 bundle('hooks.js');
 bundle('host.js');
+// Every record heading comes from the shared builder (#1727).
+bundle('records.js');

@@ -203,7 +203,7 @@ describe('employee record',()=>{
     expect([...host.querySelectorAll('[data-employee-edit]')].every(button=>button.hidden)).toBe(true);
     expect(q('[data-employee-upload]').hidden).toBe(true);expect(q('[data-employee-remove]')).toBeNull();
     expect(q('[data-employee-documents] a')).not.toBeNull();
-    expect(q('[data-employee-readonly]').hidden).toBe(false);expect(q('[data-employee-readonly]').textContent).toContain('Lecture seule : départ effectif le 01/12/2026.');
+    expect(q('[data-employee-readonly]').textContent).toContain('Lecture seule : départ effectif le 01/12/2026.');
     expect(q('[data-employee-block="exit"]').textContent).toContain('Compte fermé depuis le 01/12/2026. Fiche en lecture seule.');
     controller.edit('personal');controller.edit('exit');expect(controller.hasDraft()).toBe(false);
   });

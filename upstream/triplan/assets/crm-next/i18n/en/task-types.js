@@ -18,7 +18,6 @@ CrmNextI18n.add('en', {
   "{count} champ": "{count} field",
   "{count} champs": "{count} fields",
   "Type de tâche": "Task type",
-  "Copier l’identifiant du type": "Copy the type ID",
   "Actualiser la fiche": "Refresh the record",
   "Modifier {label}": "Edit {label}",
   "Modifier": "Edit",

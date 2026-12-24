@@ -562,6 +562,8 @@ CrmNextI18n.add('en', {
   "Charger la fiche": "Load the record",
   "Choisissez une fiche": "Choose a record",
   "Autres actions": "More actions",
+  "N° {id}": "No. {id}",
+  "Copier le numéro": "Copy the number",
   "Attendez la fin de l’action en cours.": "Wait for the current action to finish.",
   "Impossible d’ouvrir la fiche": "The record cannot be opened",
   "Valeur non renseignée": "No value",

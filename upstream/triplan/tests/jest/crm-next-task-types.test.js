@@ -46,7 +46,7 @@ test('the catalogue is read fresh, for administrators only, with list summaries'
 test('a type reads as the classic builder describes it: identity, form, objects and automatic title',async()=>{
   const {block,host}=await open(quality);
   expect(host.querySelector('#record-name').textContent).toBe('Contrôle qualité');
-  expect(host.querySelector('[data-type-summary]').textContent).toBe('ActifVersion 23 champs');
+  expect([...host.querySelectorAll('.identity-name .status-cell,.identity-fact')].map(node=>node.textContent)).toEqual(['Actif','Version 2','3 champs']);
   expect(block('identity').textContent).toContain('Contrôle');expect(block('identity').textContent).toContain('#0f766e');
   const fields=[...block('fields').querySelectorAll(':scope > ol > li')].map(node=>node.textContent);
   expect(fields[0]).toBe('PérimètreChoix uniqueObligatoireChoix : Voyage, Prestataire');
@@ -69,9 +69,9 @@ test('capacity automation names its fields, and number limits read in French',as
 
 test('an archived type with unsafe presentation values falls back to safe ones',async()=>{
   const {block,host}=await open(archived);
-  const glyph=host.querySelector('[data-type-glyph] i');expect(glyph.className).toBe('fa-solid fa-list-check task-type-icon');expect(glyph.getAttribute('onclick')).toBeNull();
-  expect(glyph.style.getPropertyValue('--task-type-color')).toBe('#64748b');
-  expect(host.querySelector('[data-type-summary] .status-cell').textContent).toBe('Archivé');
+  const glyph=host.querySelector('.avatar i');expect(glyph.className).toBe('fa-solid fa-list-check');expect(glyph.getAttribute('onclick')).toBeNull();
+  expect(block('identity').querySelector('.task-type-icon').style.getPropertyValue('--task-type-color')).toBe('#64748b');
+  expect(host.querySelector('.identity-name .status-cell').textContent).toBe('Archivé');
   expect(block('objects').textContent).toBe('Aucun objet lié : les sélecteurs d’objets sont masqués à la création.');
   expect(block('fields').textContent).toBe('Aucun champ spécifique. La création ne demande que les informations communes.');
 });
@@ -89,7 +89,7 @@ test('the form preview mounts the type form read-only, and hides again',async()=
 test('refresh reads the type again; a newer version from the list repaints it',async()=>{
   const onReconciled=jest.fn(),notify=jest.fn();const {controller,host,record}=await open(quality,{onReconciled,notify});
   config.type_definitions[quality.id]={...quality,version:3,title:'Contrôle qualité renforcé'};
-  host.querySelector('[data-type-refresh]').click();await flush();
+  await controller.refresh();
   expect(host.querySelector('#record-name').textContent).toBe('Contrôle qualité renforcé');expect(onReconciled).toHaveBeenCalledWith(expect.objectContaining({version:3}));expect(notify).toHaveBeenCalledWith('Fiche actualisée.');
   controller.sync({...record,version:3,name:'Ignoré'});expect(host.querySelector('#record-name').textContent).toBe('Contrôle qualité renforcé');
   controller.sync({...record,version:4,name:'Contrôle qualité v4'});expect(host.querySelector('#record-name').textContent).toBe('Contrôle qualité v4');

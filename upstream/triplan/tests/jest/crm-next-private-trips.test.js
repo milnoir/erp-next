@@ -43,7 +43,7 @@ describe('private trip edition data',()=>{
 });
 
 describe('private trip edition record',()=>{
-  beforeEach(()=>{window.TriplanNextFormat={date:day=>day,isoDate:day=>day};window.PrototypeRecords={empty:({title})=>'<p>'+title+'</p>'};window.eval(read('edition-data.js'));window.eval(read('editions.js'));});
+  beforeEach(()=>{window.TriplanNextFormat={date:day=>day,isoDate:day=>day};window.PrototypeRecords={...window.CrmNextRecords,empty:({title})=>'<p>'+title+'</p>'};window.eval(read('edition-data.js'));window.eval(read('editions.js'));});
   afterEach(()=>{delete window.TriplanNextEditions;delete window.PrototypeEditionData;});
 
   test.each([['group trip',{kind:'group_trip',start:'2027-01-07',end:'2027-01-10'},'2027-01-09'],['YouVIP trip',{start:'2027-01-07',end:'2027-01-12'},'2027-01-11']])('the %s header shows its last day, not the calendar end',(_label,extra,last)=>{

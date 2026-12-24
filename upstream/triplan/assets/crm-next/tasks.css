@@ -32,12 +32,6 @@
 @media(max-width:767px) { .task-list-row { grid-template-columns:minmax(0,1fr); } .task-list-row > .status-cell { justify-self:start; } .task-list-open { min-height:44px; } }
 /* Record. */
 .task-workspace { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
-.task-identity .identity-top { grid-template-columns:44px minmax(0,1fr) auto; }
-.task-glyph { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:var(--accent-soft); color:var(--accent-ink); font-size:17px; }
-.task-identity h2 { margin:0; font-size:20px; line-height:1.3; overflow-wrap:anywhere; }
-.task-kicker { display:flex; align-items:center; flex-wrap:wrap; gap:2px; margin:0 0 4px; color:var(--muted); font-size:12px; }
-.task-summary { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:6px 0 0; font-size:12px; }
-.task-identity .record-id { display:flex; align-items:center; gap:4px; }
 .task-details { display:grid; gap:var(--workspace-gap); }
 .task-details .workspace-facts,.responsive-record-grid[data-kind="task"] .workspace-facts { margin:0; }
 .task-facts + .task-facts,.task-facts + .task-spec-group,.task-spec-group + .task-facts,.task-spec-group + .task-spec-group { margin-top:12px; }
@@ -142,7 +136,6 @@ a.task-link .fa-solid { font-size:10px; color:var(--muted); }
 /* The status form stacks whenever its own block is narrow (one record column or a two-column grid). */
 [data-task-block="status"] [data-task-body] { container:task-status / inline-size; }
 @container task-status (max-width:520px) { .task-transition { grid-template-columns:minmax(0,1fr); } }
-@container record (max-width:600px) { .task-identity .identity-top { grid-template-columns:44px minmax(0,1fr); } }
 @media(max-width:767px) { .task-transition-actions .button { width:100%; justify-content:center; } .task-transition :is(select,textarea) { min-height:40px; } .task-link { min-height:36px; } }
 /* « Créer une tâche » (#655): the composer in the shared creation dialog, and the capacity roles setting. */
 .next-create-dialog:has(.task-create-grid) { width:min(680px,calc(100vw - 32px)); }
@@ -157,8 +150,6 @@ a.task-link .fa-solid { font-size:10px; color:var(--muted); }
 @media (pointer:coarse) { .task-create-title-helper .text-button,.task-settings-roles .next-create-choice { min-height:44px; } }
 /* « Types de tâches » (#656, task-types-page.js and task-types.js): the catalogue and each type's record. */
 #task-types-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.task-type-glyph { background:color-mix(in srgb,var(--task-type-color,var(--accent-ink)) 14%,var(--surface)); }
-.task-type-glyph .task-type-icon { margin:0; }
 .task-type-details { display:grid; gap:var(--workspace-gap); }
 .task-type-details .workspace-facts,.responsive-record-grid[data-kind="task-type"] .workspace-facts { margin:0; }
 .task-type-swatch { display:inline-block; width:12px; height:12px; margin-right:6px; border-radius:3px; background:var(--task-type-color); box-shadow:inset 0 0 0 1px rgb(0 0 0 / 12%); vertical-align:-1px; }

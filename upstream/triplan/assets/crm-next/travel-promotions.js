@@ -80,9 +80,8 @@
   const facts=rows=>'<dl class="identity-read workspace-facts promotion-facts">'+rows.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
   const yes=value=>value?'Oui':'Non';
   function identity(record){
-    return '<section class="card promotion-identity"><div class="identity-top"><div class="identity-title"><p class="promotion-kicker">'+icon('ticket')+' Code promo voyages</p><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2></div><div class="identity-actions"><span class="record-id">#'+record.id+'</span></div></div>'
-      +'<div class="contact-actions promotion-identity-line"><span class="promotion-code"><code>'+esc(record.code)+'</code><button type="button" class="icon-button" data-promotion-copy aria-label="Copier le code '+esc(record.code)+'" title="Copier le code">'+icon('copy')+'</button></span>'+state(record)
-      +(record.legacy?'<span class="promotion-note">Code historique compatible</span>':'')+'</div></section>';
+    return '<section class="card">'+window.PrototypeRecords.head({avatar:{icon:'ticket'},name:record.name,kind:'Code promo',states:[{label:STATES[record.state]||'Inconnu',tone:TONES[record.state]||'pending'}],id:record.id,
+      line:[discount(record)+' de remise',record.legacy&&'Code historique compatible'],actions:[record.code&&{label:record.code,icon:'copy',code:true,attrs:'data-promotion-copy aria-label="Copier le code '+esc(record.code)+'" title="Copier le code"'}]})+'</section>';
   }
   function section(key,record,draft,scopes){
     const id='promotion-'+record.id+'-'+key,editing=draft?.section===key;

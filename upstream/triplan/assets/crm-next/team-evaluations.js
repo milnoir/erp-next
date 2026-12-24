@@ -8,7 +8,7 @@
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>',whatsapp='<i class="fa-brands fa-whatsapp" aria-hidden="true"></i>';
   const score=value=>value==null||value===''?'—':Number(value).toLocaleString('fr-FR',{maximumFractionDigits:2})+' / 10';
   const tone=value=>value==null||value===''?'neutral':Number(value)<=4?'bad':Number(value)<=7?'mid':'good';
-  const day=seconds=>seconds?new Date(seconds*1000).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'—';
+  const day=seconds=>seconds?new Date(seconds*1000).toLocaleDateString('fr-FR'):'—';
   const editable=record=>record.canModerate===true&&record.state==='submitted';
   const button=(attribute,label,glyph)=>'<button type="button" class="icon-button" '+attribute+' aria-label="'+esc(label)+'" title="'+esc(label)+'">'+glyph+'</button>';
   const included=ignored=>'<span class="status-cell '+(ignored?'unpaid':'confirmed')+'">'+(ignored?'Ignorée':'Incluse')+'</span>';
@@ -20,10 +20,9 @@
     return questions.length?'<div class="team-evaluation-answers">'+questions.map(question=>{const value=values?.[question.name];return '<div class="team-evaluation-answer"><span>'+esc(question.label)+'</span>'+(question.type==='rating'?badge(value===''?null:value):'<p>'+esc(value==null||value===''?'—':Array.isArray(value)?value.join(', '):value)+'</p>')+'</div>';}).join('')+'</div>':'<p class="team-evaluation-hint">Aucune question.</p>';
   }
   function identity(record){
-    return '<section class="card team-evaluation-identity"><div class="identity-top"><div><h2 id="record-name" tabindex="-1">'+esc(record.member)+'</h2><p>'+esc(record.edition||'Édition #'+record.edition_id)+'</p></div><div class="identity-actions"><span class="record-id">#'+record.id+button('data-team-evaluation-copy','Copier le numéro de l’évaluation',icon('copy'))+'</span></div></div>'
-      +'<div class="contact-actions"><span class="status-cell '+(record.state==='submitted'?'confirmed':'new')+'">'+(record.state==='submitted'?'Remplie':'En attente')+'</span>'+(record.state==='submitted'?included(record.ignored):'')
-      +'<span class="team-evaluation-when">'+esc(record.state==='submitted'?'Réponse du '+day(record.submitted_at):'En attente de réponse')+'</span>'
-      +(record.edition_id?button('data-edition="'+record.edition_id+'"','Ouvrir l’édition',icon('calendar-days')):'')+'</div></section>';
+    const submitted=record.state==='submitted';
+    return '<section class="card">'+window.PrototypeRecords.head({name:record.member,kind:'Évaluation équipe',states:[submitted?{label:'Remplie',tone:'confirmed'}:{label:'En attente',tone:'new'},submitted&&{label:record.ignored?'Ignorée':'Incluse',tone:record.ignored?'unpaid':'confirmed'}],
+      line:[record.edition||'Édition n° '+record.edition_id,submitted&&'Réponse du '+day(record.submitted_at)],id:record.id,actions:[record.edition_id&&{label:'Édition',out:true,attrs:'data-edition="'+record.edition_id+'" title="Ouvrir l’édition"'}]})+'</section>';
   }
   // What counts in the scores: read, or edited as one section (pen, then check or cross).
   function scores(record,draft){
@@ -101,7 +100,6 @@
       const target=event.target.closest('button');if(!target||target.disabled)return;
       if(target.hasAttribute('data-team-evaluation-edit'))edit();
       if(target.hasAttribute('data-team-evaluation-cancel')){draft=null;draw();emit();}
-      if(target.hasAttribute('data-team-evaluation-copy'))window.PrototypeCopy?.write(target,String(record.id)).catch(()=>notify('Copie impossible.'));
       if(target.hasAttribute('data-team-evaluation-copy-link'))copyLink(target);
       if(target.hasAttribute('data-team-evaluation-remind'))void remind();
     },{signal:events.signal});

@@ -53,11 +53,14 @@
     const label=titles[key].toLowerCase(),edit=editable(record,key)?'<button type="button" class="icon-button" '+(key==='providers'?'data-activity-providers':'data-activity-edit="'+key+'"')+' aria-label="Modifier '+esc(label)+'" title="Modifier '+esc(label)+'">'+icon('pen')+'</button>':'';
     return '<section class="card destination-live-section activity-live-section" data-activity-block="'+key+'" data-activity-section="'+key+'"><div class="card-heading"><h3>'+titles[key]+'</h3>'+edit+'</div><div data-activity-body>'+section(record,key)+'</div></section>';
   }
+  function head(record){
+    const url=record.status==='trash'?'':safeUrl(record.publicUrl),price=known(record.price)&&Number.isFinite(Number(record.price));
+    return window.PrototypeRecords.head({avatar:{icon:'person-hiking'},name:record.name,kind:'Activité',id:Number(record.id),open:url&&{label:'Page publique de l’activité (nouvel onglet)',href:url},
+      states:[{label:statuses[record.status]||record.status||'Statut non renseigné',tone:{publish:'green',draft:'amber',trash:'red'}[record.status]||''}],line:[record.location,record.duration],
+      figures:[['Prix par défaut',price?new Intl.NumberFormat('fr-MA',{maximumFractionDigits:2}).format(Number(record.price))+' MAD':'—'],['Options',record.options?.length||0],['Prestataires',record.providers?.length||0]].map(([label,value])=>({label,html:'<strong>'+value+'</strong>'}))});
+  }
   function render(record){
-    const status=statuses[record.status]||record.status||'Statut non renseigné',url=safeUrl(record.publicUrl);
-    const publicLink=url&&record.status!=='trash'?'<a class="icon-button" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer" aria-label="Page publique de l’activité (nouvel onglet)" title="Page publique">'+icon('arrow-up-right-from-square')+'</a>':'';
-    const overview='<div class="destination-stats workspace-overview" data-resize-group>'+[['Prix par défaut (MAD)',known(record.price)&&Number.isFinite(Number(record.price))?new Intl.NumberFormat('fr-MA',{maximumFractionDigits:2}).format(Number(record.price)):'—'],['Options',String(record.options?.length||0)],['Prestataires',String(record.providers?.length||0)]].map(([label,value])=>'<div><span>'+label+'</span><strong>'+value+'</strong></div>').join('')+'</div>';
-    return '<div class="activity-workspace" data-activity-workspace="'+Number(record.id)+'" data-rich-record-id="'+Number(record.id)+'"><section class="card destination-identity"><div class="identity-top"><span class="avatar">'+icon('person-hiking')+'</span><div class="identity-title"><div class="identity-name"><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2><span class="badge">'+esc(status)+'</span></div></div><div class="identity-actions">'+publicLink+'<span class="record-id">N° '+Number(record.id)+'<button type="button" class="copy-id" data-record-copy-id="'+Number(record.id)+'" aria-label="Copier le numéro de l’activité">'+icon('copy')+'</button></span></div></div>'+overview+'</section><div class="destination-live-sections activity-details">'+Object.keys(titles).map(key=>card(record,key)).join('')+'</div></div>';
+    return '<div class="activity-workspace" data-activity-workspace="'+Number(record.id)+'" data-rich-record-id="'+Number(record.id)+'"><section class="card destination-identity" data-record-head>'+head(record)+'</section><div class="destination-live-sections activity-details">'+Object.keys(titles).map(key=>card(record,key)).join('')+'</div></div>';
   }
   function mount(host,initial,callbacks={}){
     let record=initial,writing=false,uncertain=false,disposed=false,providers=null;
@@ -105,8 +108,9 @@
         if(source(record,state.section)===state.source&&!state.conflict&&!uncertain)state.version=record.version;
         else{state.conflict=true;error(state,changedMessage,true);}
       }
+      window.PrototypeRecords.paintHead(host.querySelector('[data-record-head]'),head(record));
       const template=document.createElement('template');template.innerHTML=render({...record,readOnly:!canEdit()});
-      for(const selector of ['.destination-identity',...Object.keys(titles).map(key=>'[data-activity-block="'+key+'"]')]){
+      for(const selector of [...Object.keys(titles).map(key=>'[data-activity-block="'+key+'"]')]){
         const current=host.querySelector(selector),fresh=template.content.querySelector(selector),key=current?.dataset.activityBlock;
         if(!current||!fresh||drafts.has(key)||key==='providers'&&providers)continue;
         const open=[...current.querySelectorAll('details')];fresh.querySelectorAll('details').forEach((node,index)=>{if(open[index])node.open=open[index].open;});

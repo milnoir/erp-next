@@ -80,3 +80,12 @@ test('« Créer une tâche » opens the composer, then the created task in a tab
   expect(pageApi.reload).toHaveBeenCalledWith({quiet:true});expect(taskApi.get).toHaveBeenCalledWith(41);
   expect(document.querySelector('#record-name').textContent).toBe('Test — Rappeler');
 });
+
+test('« Autres actions » reads a task again',async()=>{
+  let menu;window.CrmNextRowContextMenu={configure:value=>{menu=value;},open:jest.fn(),close:()=>{}};
+  await boot();
+  document.querySelector('.identity-actions [data-context-header]').click();const [ref]=window.CrmNextRowContextMenu.open.mock.calls[0];delete window.CrmNextRowContextMenu;
+  expect(ref).toMatchObject({kind:'task',id:41});expect((await menu.items(ref)).map(item=>item.label)).toEqual(['Ouvrir la fiche','Copier l’identifiant','Actualiser la fiche']);
+  expect(document.body.textContent).not.toContain('Fiche actualisée');await menu.run(ref,'refresh');await flush();
+  expect(document.body.textContent).toContain('Fiche actualisée');
+});

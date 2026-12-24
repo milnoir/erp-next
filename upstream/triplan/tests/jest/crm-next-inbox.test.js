@@ -177,6 +177,18 @@ test('the status changes from the conversation and a refused change goes back',a
   expect(notice).toHaveBeenLastCalledWith('Statut inconnu.');
 });
 
+test('« Résolue » says the client will be asked for a score, only when they are (#995)',async()=>{
+  const base=request.getMockImplementation();let minutes=2;
+  request.mockImplementation(async(operation,signal,fields)=>({...await base(operation,signal,fields),...(operation==='status'?{survey_minutes:minutes}:{})}));
+  await mount();
+  await click('[data-inbox-open="1"]');
+  const pick=async value=>{const select=q('[data-inbox-status]');select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));await wait(0);await wait(0);};
+  await pick('resolved');
+  expect(notice).toHaveBeenLastCalledWith('Conversation résolue. Le client pourra noter l’échange dans 2 minutes, sauf si vous la rouvrez.');
+  minutes=0;await pick('open');
+  expect(notice).toHaveBeenLastCalledWith('Conversation ouverte.');
+});
+
 test('« Associer » ties an unknown number to a contact and one of its leads; a refused choice says why (#977)',async()=>{
   const base=request.getMockImplementation();
   request.mockImplementation(async(operation,signal,fields)=>{
@@ -1235,6 +1247,16 @@ describe('response times (#982 part 2)',()=>{
     expect([dialog(),document.activeElement]).toEqual([null,button]);
   });
 
+  test('the satisfaction column shows once clients are asked (#995)',async()=>{
+    await start();
+    answer.mockResolvedValueOnce(report({survey:true,asked:3,total:line('',{scores:2,score:3.5}),agents:[line('Karim',{scores:2,score:4}),line('Salma',{scores:0,score:null})]}));
+    host.querySelector('[data-inbox-delays]').click();await settle();
+    expect([...dialog().querySelectorAll('tbody tr')].slice(0,2).map(row=>[row.lastElementChild.textContent,row.lastElementChild.dataset.label])).toEqual([['4,0 / 5 (2)','Satisfaction'],['—','Satisfaction']]);
+    expect(dialog().textContent).toContain('3,5 / 5 (2)');
+    expect(dialog().querySelector('.inbox-delays-notes').textContent).toContain('3 questions envoyées par l’équipe cette semaine-là.');
+    expect(dialog().querySelector('tbody tr').querySelectorAll('.is-late').length).toBe(0);
+  });
+
   test('a commercial reads their own figures; a failure offers to try again',async()=>{
     await start();
     answer.mockRejectedValueOnce(Error('Boîte de réception indisponible. Réessayez.'));
@@ -1274,6 +1296,17 @@ describe('emails (#978)',()=>{
       email(32,'',{title:'',source:'contact_form',source_label:'Formulaire de contact'})];
   });
   afterEach(()=>{mounted?.destroy();dialog()?.remove();});
+
+  test('the score given by email shows under its question, as plain text (#995)',async()=>{
+    const asked=(id,survey)=>message(id,'out','Comment notez-vous nos réponses ?',{channel:'email',title:'Re: Voyage',source:'survey',source_label:'Question de satisfaction',quoted:'',files:[],...(survey?{survey}:{})});
+    threads[3].push(asked(41,{score:2,label:'2 · Décevant',comment:'Trop <b>lent</b>\nMerci',at:'2026-12-11 10:00:00'}),asked(42,{score:5,label:'5 · Excellent',comment:'',at:'2026-12-11 10:00:00'}),asked(43));
+    await start();
+    host.querySelector('[data-inbox-open="3"]').click();await settle();
+    const [low,good]=host.querySelectorAll('.inbox-score');
+    expect(host.querySelectorAll('.inbox-score').length).toBe(2);
+    expect([low.classList.contains('is-low'),low.querySelector('strong').textContent,low.querySelector('b'),low.querySelector('[dir]').innerHTML]).toEqual([true,'Note : 2 · Décevant',null,'Trop &lt;b&gt;lent&lt;/b&gt;<br>Merci']);
+    expect([good.classList.contains('is-low'),good.textContent.trim(),low.closest('[data-message]').dataset.message]).toEqual([false,'Note : 5 · Excellent','41']);
+  });
 
   test('an email shows its subject, its text as written, every file and the quoted message folded',async()=>{
     await start();

@@ -52,7 +52,7 @@ test('retained contact modules preserve independent drafts through lead saves, s
   window.TriplanNextData = api;
   window.PrototypeLeadDetails = {tone: () => '', gender: () => ''};
   window.PrototypeControls = {release: () => {}, enhance: () => {}};
-  window.PrototypeRecords = {empty: ({title}) => '<p>' + title + '</p>', closeMenu: () => {}};
+  window.PrototypeRecords = {...window.CrmNextRecords, empty: ({title}) => '<p>' + title + '</p>', closeMenu: () => {}};
   window.PrototypeTabs = {cancel: () => {}};
   window.PrototypeLayout = {prepare:jest.fn(),workspaceState: () => {}, setPage: () => {}, refresh: () => {}};
   window.PrototypeShell = {syncActive: () => {}, setSearchProvider: () => {}};

@@ -112,7 +112,8 @@ test('read-only evaluation never acquires ownership or offers correction control
   expect(document.querySelector('.evaluation-workspace')).not.toBeNull();
   expect(evaluationApi.presence.mock.calls.filter(([operation])=>operation==='acquire')).toHaveLength(0);
   expect(document.querySelector('[data-evaluation-edit="scores"]').hidden).toBe(true);
-  expect(document.querySelector('[data-evaluation-ignore]').hidden).toBe(true);
+  // « Autres actions » stays: copy and revisions.
+  expect(document.querySelector('#record-content [data-context-header]')).not.toBeNull();
 });
 
 test.each([['dashboard','overview'],['dashboard-lead','lead'],['dashboard-sales','sales'],['dashboard-marketing','marketing']])('%s isolates the lazy dashboard runtime from record collections',async(page,key)=>{

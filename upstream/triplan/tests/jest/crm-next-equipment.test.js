@@ -63,20 +63,20 @@ describe('Equipment',()=>{
   describe('an object’s record',()=>{
     let options;
     const open=record=>{controller?.destroy();host.innerHTML=window.PrototypeEquipment.render(record);controller=window.PrototypeEquipment.mount(host,record,options);};
-    const buttons=()=>[...host.querySelectorAll('[data-eq-actions] button')].map(clean);
+    const buttons=()=>[...host.querySelectorAll('.eq-identity .contact-actions button')].map(clean);
     beforeEach(()=>{options={notify:notice,confirm,modal,onSaved:jest.fn(),context:()=>({people:[{id:21,name:'Salma Test'},{id:22,name:'Karim Test'},{id:9,name:'Admin Test'}],types:['Talkie'],today:'2026-12-15',administrator:false,me:9})};open(object());});
 
     test('says who has it, until when and what happened, and shows a purchase only when the server sends one',()=>{
-      expect(clean(q('[data-eq-facts]'))).toBe('ÉtatRemisAvecSalma <Test>Retour prévu20 déc. 2026');expect(host.innerHTML).not.toContain('<Test>');
+      expect(clean(q('.eq-identity .identity-figures'))).toBe('AvecSalma <Test>Retour prévu20 déc. 2026');expect([...host.querySelectorAll('.identity-name .badge')].map(clean)).toEqual(['Matériel','Remis']);expect(host.innerHTML).not.toContain('<Test>');
       expect([...host.querySelectorAll('[data-eq-history] strong')].map(clean)).toEqual(['Reçu par Salma Test','Remis à Salma Test, à confirmer']);
       expect(clean(q('[data-eq-details]'))).not.toContain('Prix');
       open(object({purchase:{date:'',price:450.5}}));expect(clean(q('[data-eq-details]'))).toContain('Prix d’achat450,50 MAD');
     });
     test('offers only what the server allows',()=>{
-      expect(buttons()).toEqual(['Noter le retour','Remettre à quelqu’un d’autre']);
-      expect(window.PrototypeEquipment.actions(object()).map(item=>item.label)).toEqual(['Date de retour','Noter une panne','Noter une perte']);
+      expect(buttons()).toEqual(['Remettre à quelqu’un d’autre','Noter le retour']);
+      expect(window.PrototypeEquipment.actions(object()).map(item=>item.label)).toEqual(['Modifier les détails','Date de retour','Noter une panne','Noter une perte']);
       const lost=object({state:'perdu',status:'perdu',status_label:'Perdu',holder:null,last:{id:21,name:'Salma Test'},due:'',can:{offer:false,return:false,due:false,panne:false,perdu:false,retire:true,service:true}});open(lost);
-      expect(buttons()).toEqual(['Retrouvé']);expect(clean(q('[data-eq-facts]'))).toBe('ÉtatPerduAvecSalma Test l’avait');expect(window.PrototypeEquipment.actions(lost).map(item=>item.label)).toEqual(['Retrouvé','Retirer de l’inventaire']);
+      expect(buttons()).toEqual(['Retrouvé']);expect(clean(q('.eq-identity .identity-figures'))).toBe('AvecSalma Test l’avait');expect(clean(q('.identity-name .status-cell'))).toBe('Perdu');expect(window.PrototypeEquipment.actions(lost).map(item=>item.label)).toEqual(['Modifier les détails','Retrouvé','Retirer de l’inventaire']);
     });
     test('a hand-over names the person, the return date and the version it read',async()=>{
       void press([...host.querySelectorAll('[data-eq-act="offer"]')][0]);await flush();
@@ -87,18 +87,18 @@ describe('Equipment',()=>{
       answers.offer=object({version:'5',status:'a_confirmer',status_label:'À confirmer',offer:{to:{id:22,name:'Karim Test'},by:{id:9,name:'Admin Test'},due:'2026-12-30'},can:{offer:false,cancel:true}});await submit();
       expect(calls('offer')[0][1]).toEqual({operation:'offer',equipment_id:33,version:'4',to:'22',due:'2026-12-30'});
       expect(notice).toHaveBeenCalledWith('Remis : Karim Test doit confirmer.');expect(options.onSaved).toHaveBeenCalledWith(expect.objectContaining({version:'5'}));
-      expect(clean(q('[data-eq-facts]'))).toContain('Confirmation de Karim TestÀ rendre le 30 déc. 2026');expect(buttons()).toEqual(['Annuler la remise','Noter le retour']);
+      expect(clean(q('.eq-identity .identity-figures'))).toContain('Confirmation de Karim TestÀ rendre le 30 déc. 2026');expect(buttons()).toEqual(['Annuler la remise','Noter le retour']);
     });
     test('a return date can be taken away: the person keeps the object',async()=>{
       void controller.act('due');await flush();const clear=form().querySelector('[data-eq-clear]');expect(form().elements.due.value).toBe('2026-12-20');expect(clear.hidden).toBe(false);
       await press(clear);expect(form().elements.due.value).toBe('');expect(clear.hidden).toBe(true);answers.due=object({version:'5',due:''});await submit();
-      expect(calls('due')[0][1]).toEqual({operation:'due',equipment_id:33,version:'4',due:''});expect(clean(q('[data-eq-facts]'))).toContain('Sans date');
+      expect(calls('due')[0][1]).toEqual({operation:'due',equipment_id:33,version:'4',due:''});expect(clean(q('.eq-identity .identity-figures'))).toContain('Sans date');
     });
     test('lost needs its reason; a refusal keeps the form open and rereads the object behind it',async()=>{
       void controller.act('perdu');await flush();await submit();expect(form().querySelector('[role="alert"]').textContent).toBe('Indiquez le motif.');
       set('reason','Oublié au bivouac');answers.state=()=>{throw Object.assign(Error('Cet objet a changé entre-temps (Nadia Test).'),{status:409});};answers.read=object({version:'6',holder:null,status:'bureau',status_label:'Au bureau',can:{return:false,due:false}});
       await submit();expect(form().querySelector('[role="alert"]').textContent).toContain('Nadia Test');expect(form().elements.reason.value).toBe('Oublié au bivouac');
-      expect(calls('state')[0][1]).toEqual({operation:'state',equipment_id:33,version:'4',state:'perdu',reason:'Oublié au bivouac'});expect(clean(q('[data-eq-facts]'))).toContain('AvecAu bureau');
+      expect(calls('state')[0][1]).toEqual({operation:'state',equipment_id:33,version:'4',state:'perdu',reason:'Oublié au bivouac'});expect(clean(q('.eq-identity .identity-figures'))).toContain('AvecAu bureau');
     });
     test('after a refusal, the next try starts from the object just read; the details must be opened again',async()=>{
       const refuse=()=>{throw Object.assign(Error('Talkie 03 a changé entre-temps (Nadia Test).'),{status:409});};
@@ -115,7 +115,7 @@ describe('Equipment',()=>{
       expect(q('[data-eq-act="return"]')).toBeNull();expect(document.activeElement).toBe(q('#record-name'));
     });
     test('says when the person asked to confirm can no longer sign in',()=>{
-      open(object({status:'a_confirmer',status_label:'À confirmer',offer:{to:{id:22,name:'Karim Test'},by:{id:9,name:'Admin Test'},due:'',closed:true}}));expect(clean(q('[data-eq-facts]'))).toContain('Confirmation de Karim Test Compte fermé');
+      open(object({status:'a_confirmer',status_label:'À confirmer',offer:{to:{id:22,name:'Karim Test'},by:{id:9,name:'Admin Test'},due:'',closed:true}}));expect(clean(q('.eq-identity .identity-figures'))).toContain('Confirmation de Karim Test Compte fermé');
     });
     test('the return is confirmed first; nothing is sent when the object changed meanwhile',async()=>{
       let accept;confirm.mockReturnValueOnce(new Promise(resolve=>{accept=resolve;}));void controller.act('return');await flush();

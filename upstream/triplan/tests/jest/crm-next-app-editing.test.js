@@ -45,7 +45,7 @@ test('workspace edits save real drafts, survive tabs, validate contacts and reta
     if(input.tagName==='SELECT')input.replaceChildren(...items.map(item=>{const option=document.createElement('option');option.value=item.value;option.textContent=item.label;return option;}));
     input.value=value??'';
   }};
-  window.PrototypeRecords={empty:({title})=>'<p>'+title+'</p>',closeMenu:()=>{}};
+  window.PrototypeRecords={...window.CrmNextRecords,empty:({title})=>'<p>'+title+'</p>',closeMenu:()=>{}};
   window.PrototypeTabs={cancel:()=>{}};
   window.PrototypeLayout={prepare:jest.fn(),workspaceState:()=>{},setPage:()=>{},refresh:()=>{}};
   window.PrototypeShell={syncActive:()=>{},setSearchProvider:()=>{}};

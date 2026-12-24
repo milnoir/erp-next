@@ -24,14 +24,8 @@
 .employee-list-open:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px;border-radius:4px}
 #employee-table-pagination.is-list .table-zoom{display:none}
 .employee-workspace{display:flex;flex-direction:column;gap:var(--workspace-gap);min-width:0}
-.employee-identity .identity-top{grid-template-columns:minmax(0,1fr) auto}
-.employee-identity h2{font-size:20px;margin:0;overflow-wrap:anywhere}
-.employee-identity p{margin:5px 0 0;color:var(--muted);font-size:12px}
-.employee-identity .record-id{display:flex;align-items:center;gap:4px;min-width:0}
-.employee-identity .contact-actions{margin-top:10px;flex-wrap:wrap}
 .employee-details{display:grid;gap:var(--workspace-gap)}
 .employee-details .workspace-facts{margin:0}
-.employee-role{display:inline-flex;align-items:center;max-width:100%;font-size:11px;line-height:1.6;padding:2px 6px;border-radius:5px;background:var(--field);color:var(--text);overflow-wrap:anywhere}
 .employee-mono{font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .employee-text{white-space:pre-line;overflow-wrap:anywhere}
 .employee-count{margin-left:auto;font-size:11px;color:var(--muted)}
@@ -71,11 +65,9 @@
 .employee-salaries [data-employee-salary-remove]{color:var(--danger)}
 /* « Départ » (#1369): the pending exit can be cancelled; an effective one leaves the file read only. */
 .employee-exit-clear{display:inline-flex;align-items:center;gap:6px;min-height:34px;color:var(--danger)}
-.employee-readonly{color:var(--text)}
 .employee-upload{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;padding-top:12px}
 .employee-upload[hidden]{display:none}
 .employee-upload>.employee-field{flex:1 1 170px}
 .employee-upload>.employee-hint,.employee-upload>.employee-error{flex-basis:100%;margin:0}
 .employee-upload [data-employee-send]{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;flex:0 0 auto}
 @media(max-width:767px){.employee-list-row{grid-template-columns:minmax(0,1fr)}.employee-list-row>.status-cell{justify-self:start}.employee-field>:is(input,select,textarea){min-height:40px;font-size:16px}.employee-upload [data-employee-send]{flex:1 1 100%;min-height:40px}.employee-exit-clear{min-height:40px}}
-@media(max-width:400px){.employee-identity h2{font-size:18px}}

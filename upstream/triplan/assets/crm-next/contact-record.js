@@ -8,7 +8,6 @@
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
   const date=value=>value?window.CrmNextFormat?.numericDate?.(value)||value:'';
-  const initials=name=>String(name||'').split(/\s+/).filter(Boolean).map(part=>part[0]).slice(0,2).join('').toUpperCase()||'?';
   const genders=()=>[['',t('Non renseigné')],['M',t('Homme')],['F',t('Femme')]];
   const BLOCKS={
     identity:{fields:['firstName','lastName','statusSlug','genderCode','birthday','city','address'],title:()=>t('Identité'),label:()=>t('l’identité')},
@@ -29,8 +28,7 @@
       input(t('Date de naissance'),'birthday',draft.birthday,'date')+input(t('Ville'),'city',draft.city,'text','maxlength="80"')+input(t('Adresse'),'address',draft.address,'text','maxlength="200"')+'</div>';
   }
   function render(record){
-    const subtitle=record.trashed?t('Dans la corbeille'):record.status;
-    return '<div class="identity-top"><span class="avatar">'+esc(initials(record.name))+'</span><div class="identity-title"><div class="identity-name"><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2><span class="badge">'+t('Contact')+'</span></div><div class="subtitle">'+esc(subtitle||'')+'</div></div><div class="identity-actions"><span class="record-id">'+esc(t('N° {id}',{id:record.id}))+'<button class="copy-id" data-action="copy-id" aria-label="'+t('Copier le numéro')+'">'+icon('copy')+'</button></span></div></div>'+
+    return '<section class="card identity-card">'+window.CrmNextRecords.head({avatar:{name:record.name||'?'},name:record.name,kind:t('Contact'),states:[record.trashed&&{label:t('Corbeille'),tone:'red'}],line:[record.status,record.city],id:record.id})+'</section>'+
       (record.trashed?'<div class="record-edit-state" data-state="locked" role="status"><span>'+t('Ce contact est dans la corbeille. Restaurez-le pour le modifier.')+'</span></div>':'')+
       '<div class="contact-grid"><div class="detail-column"><section class="card" data-contact-block="identity" data-contact-identity></section><section data-contact-channels data-contact-block="channels"></section></div><div class="detail-column"><section class="card" data-contact-block="notes" data-contact-notes></section></div></div>';
   }

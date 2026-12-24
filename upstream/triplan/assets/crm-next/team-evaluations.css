@@ -31,12 +31,6 @@ td.team-evaluation-wrap-cell .table-contact-link { white-space:normal; text-alig
 }
 
 .team-evaluation-workspace { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
-/* No avatar: the heading takes the first column; « Autres actions » joins the number. */
-.team-evaluation-identity .identity-top { grid-template-columns:minmax(0,1fr) auto; }
-.team-evaluation-identity h2 { overflow-wrap:anywhere; }
-.team-evaluation-identity .identity-top p { margin:2px 0 0; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
-.team-evaluation-identity .contact-actions { align-items:center; flex-wrap:wrap; }
-.team-evaluation-when { color:var(--muted); font-size:12px; }
 .team-evaluation-card .card-heading { gap:8px; }
 .team-evaluation-card .card-heading h3 { min-width:0; overflow-wrap:anywhere; }
 .team-evaluation-heading-score { display:inline-flex; align-items:center; gap:6px; margin-left:auto; flex:none; }

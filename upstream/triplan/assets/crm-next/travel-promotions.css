@@ -43,13 +43,6 @@ td.promotion-number-cell { font-variant-numeric:tabular-nums; }
 }
 
 .promotion-workspace { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
-/* No avatar: the heading takes the first column; « Autres actions » joins the number. */
-.promotion-identity .identity-top { grid-template-columns:minmax(0,1fr) auto; }
-.promotion-identity h2 { overflow-wrap:anywhere; }
-.promotion-kicker { margin:0 0 2px; font-size:12px; color:var(--muted); }
-.promotion-kicker i { margin-right:4px; }
-.promotion-identity-line { align-items:center; flex-wrap:wrap; }
-.promotion-identity .promotion-note { display:inline; margin:0; font-size:12px; }
 .promotion-card .card-heading { gap:8px; }
 .promotion-facts code { padding:1px 6px; border-radius:6px; background:var(--field); font-weight:700; }
 /* The classic form: two columns, wide fields and toggles across. */

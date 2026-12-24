@@ -108,9 +108,9 @@
   /* ---------- Record ---------- */
   const names=(ids,items,fallback)=>ids.length?ids.map(id=>items.find(item=>String(item.id)===String(id))?.name||fallback+id).join(', '):'—';
   function identity(discount){
-    return '<div class="identity-top"><div class="identity-title"><p class="commerce-kicker">'+icon('tag')+' Promotion boutique</p><h2 id="record-name" tabindex="-1">'+esc(discount.name)+'</h2></div><div class="identity-actions"><span class="record-id">#'+discount.id+'</span></div></div>'
-      +'<div class="contact-actions commerce-identity-line">'+badge(discount)+'<strong class="commerce-discount-value">'+esc(amount(discount))+'</strong>'+(discount.code?'<code class="commerce-code">'+esc(discount.code)+'</code>':'<span class="commerce-note">Remise automatique</span>')+'</div>'
-      +(discount.archived?'<p class="commerce-archived" role="note">'+icon('box-archive')+' Promotion archivée : l’activer et l’enregistrer la remet en service.</p>':'');
+    return window.PrototypeRecords.head({avatar:{icon:'tag'},name:discount.name,kind:'Promotion boutique',states:[{label:label(discount),tone:STATES[state(discount)][1]}],line:[amount(discount)+' de remise',!discount.code&&'Remise automatique'],id:discount.id,
+        actions:[discount.code&&{label:discount.code,icon:'copy',code:true,attrs:'data-record-copy-id="'+esc(discount.code)+'" aria-label="Copier le code '+esc(discount.code)+'" title="Copier le code"'}]})
+      +(discount.archived?'<p class="identity-note" role="note">'+icon('box-archive')+' Promotion archivée : l’activer et l’enregistrer la remet en service.</p>':'');
   }
   function view(key,discount,{products=[],categories=[]}={}){
     const {facts,money}=U();
@@ -151,8 +151,7 @@
       const node=card(key);if(!node)return;window.PrototypeControls?.release(node);node.innerHTML=inner(key,record,drafts.get(key),choices());
       const form=node.querySelector('[data-discount-form]');if(form)bind(form,events.signal);
     }
-    function paintIdentity(){const node=host.querySelector('.commerce-identity'),menu=node?.querySelector('[data-context-header]');if(!node)return;node.innerHTML=identity(record);if(menu)node.querySelector('.identity-actions')?.append(menu);}
-    function repaint(){paintIdentity();for(const key of Object.keys(SECTIONS))if(!drafts.has(key))paint(key);lock();}
+    function repaint(){window.PrototypeRecords.paintHead(host.querySelector('.commerce-identity'),identity(record));for(const key of Object.keys(SECTIONS))if(!drafts.has(key))paint(key);lock();}
     // The workspace's « Autres actions » button sits in the heading: it is kept across redraws.
     function draw(){
       const menu=host.querySelector('[data-context-header]');window.PrototypeControls?.release(host);host.innerHTML=body(record,drafts,choices());

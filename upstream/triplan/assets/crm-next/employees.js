@@ -37,9 +37,13 @@
   const money=value=>window.CrmNextI18n?.money?window.CrmNextI18n.money(Number(value)):value+' MAD';
   const size=bytes=>bytes<1024*1024?Math.max(1,Math.round(bytes/1024))+' Ko':(Math.round(bytes/104857.6)/10).toLocaleString('fr-FR')+' Mo';
   const facts=entries=>'<dl class="identity-read workspace-facts">'+entries.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
+  function head(record){
+    return window.PrototypeRecords.head({name:record.name,kind:'Employé',states:[{label:record.status_label||record.status,tone:TONES[record.status]||''}],id:record.id,
+        line:[(record.role_labels||record.roles||[]).join(', '),{text:'Confidentiel RH',icon:'lock'},record.updated_label&&'Modifiée le '+record.updated_label]})
+      +(record.canEdit===true?'':'<p class="identity-note" data-employee-readonly>'+icon('box-archive')+' Lecture seule : départ effectif le '+esc(date(record.exit?.date||''))+'.</p>');
+  }
   function render(record){
-    return '<div class="employee-workspace"><section class="card employee-identity"><div class="identity-top"><div><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2><p data-employee-updated></p></div><span class="record-id"><span>#'+esc(record.id)+'</span>'+button('data-employee-copy','Copier l’identifiant','copy')+'</span></div>'
-      +'<div class="contact-actions" data-employee-badges></div><p class="employee-hint">'+icon('lock')+' Confidentiel : visible avec le droit RH uniquement.</p><p class="employee-hint employee-readonly" data-employee-readonly hidden></p></section><div class="employee-details">'
+    return '<div class="employee-workspace"><section class="card employee-identity">'+head(record)+'</section><div class="employee-details">'
       +Object.entries(SECTIONS).filter(([,section])=>!section.role||(record.roles||[]).includes(section.role)).map(([key,section])=>'<section class="card" data-employee-block="'+key+'"><div class="card-heading"><h3>'+esc(section.label)+'</h3>'+button('data-employee-edit="'+key+'"','Modifier '+section.label.toLocaleLowerCase('fr'),'pen')+'</div><div data-employee-body></div></section>').join('')
       +'<section class="card" data-employee-block="salary"><div class="card-heading"><h3>Salaire mensuel brut</h3>'+button('data-employee-edit="salary"','Ajouter un salaire','plus')+'</div><div data-employee-body></div></section>'
       +'<section class="card" data-employee-block="exit"><div class="card-heading"><h3>Départ</h3>'+button('data-employee-edit="exit"','Enregistrer un départ','pen')+'</div><div data-employee-body></div></section>'
@@ -116,12 +120,6 @@
       const rows=record.documents||[];q('[data-employee-count]').textContent=rows.length?String(rows.length):'';
       q('[data-employee-documents]').innerHTML=rows.length?rows.map(row=>'<li data-employee-document="'+esc(row.id)+'"><span class="employee-document-glyph">'+icon(/\.pdf$/i.test(row.name)?'file-pdf':'file-image')+'</span><div><a href="'+esc(row.url)+'" download>'+esc(row.name)+'</a><span>'+esc([row.kind_label,row.uploaded_label,size(Number(row.size)||0),row.uploaded_by].filter(Boolean).join(' · '))+'</span></div>'+(record.canEdit===true?button('data-employee-remove="'+esc(row.id)+'"','Supprimer '+row.name,'trash-can'):'')+'</li>').join(''):'<li class="employee-documents-empty">Aucun document.</li>';
     }
-    function header(){
-      q('#record-name').textContent=record.name;
-      q('[data-employee-updated]').textContent=record.updated_label?'Modifiée le '+record.updated_label:'';q('[data-employee-updated]').hidden=!record.updated_label;
-      q('[data-employee-badges]').innerHTML='<span class="status-cell '+(TONES[record.status]||'')+'">'+esc(record.status_label||record.status)+'</span>'+(record.role_labels||record.roles||[]).map(label=>'<span class="employee-role">'+esc(label)+'</span>').join('');
-      const readOnly=q('[data-employee-readonly]');readOnly.hidden=record.canEdit===true;readOnly.innerHTML=icon('box-archive')+' Lecture seule : départ effectif le '+esc(date(record.exit?.date||''))+'.';
-    }
     function lock(){
       host.querySelectorAll('[data-employee-edit],[data-employee-remove],[data-employee-salary-remove],[data-employee-form] :is(input,select,textarea),[data-section-save] button[type=submit],[data-employee-upload] :is(input,select,button)').forEach(control=>{control.disabled=!canEdit();});
       host.querySelectorAll('[data-employee-edit="exit"],[data-employee-exit-clear]').forEach(control=>{control.disabled=!canExit();});
@@ -130,7 +128,7 @@
       q('[data-employee-upload]').hidden=record.canEdit!==true;
       window.PrototypeControls?.enhance(host);
     }
-    function sync(next){record=next;header();[...Object.keys(SECTIONS),'salary','exit'].forEach(key=>{if(block(key)&&!drafts.has(key))draw(key);});documents();lock();}
+    function sync(next){record=next;window.PrototypeRecords.paintHead(q('.employee-identity'),head(record));[...Object.keys(SECTIONS),'salary','exit'].forEach(key=>{if(block(key)&&!drafts.has(key))draw(key);});documents();lock();}
     // A write moves the open drafts started on the same version to the new one; an older draft stays refused.
     function moved(previous,next){for(const draft of drafts.values())if(draft.version===previous)draft.version=next.version;record=next;sync(next);}
     async function written(next,previous,message){if(disposed)return;moved(previous,next);await options.onSaved?.(next);notify(message);}
@@ -208,7 +206,6 @@
       if(target.hasAttribute('data-employee-remove'))void remove(target.dataset.employeeRemove);
       if(target.hasAttribute('data-employee-salary-remove'))void removeSalary(target.dataset.employeeSalaryRemove);
       if(target.hasAttribute('data-employee-exit-clear'))void leave(true);
-      if(target.hasAttribute('data-employee-copy'))window.PrototypeCopy?.write(target,String(record.id)).catch(()=>notify('Copie impossible.'));
     },signal);
     host.addEventListener('submit',event=>{const form=event.target;event.preventDefault();if(form.matches('[data-employee-form="exit"]'))void leave(false);else if(form.matches('[data-employee-form="salary"]'))void addSalary();else if(form.matches('[data-employee-form]'))void persist(form.dataset.employeeForm);else if(form.matches('[data-employee-upload]'))void upload(form);},signal);
     sync(record);

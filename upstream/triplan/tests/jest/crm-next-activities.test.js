@@ -54,8 +54,8 @@ describe('activity record',()=>{
   test('shows every section of the classic editor in order with the public page and overview',()=>{
     const host=render();
     expect([...host.querySelectorAll('[data-activity-block]')].map(node=>node.querySelector('h3').textContent)).toEqual(['Identité','Tarification','Options','Contenu','Programme','Questions fréquentes','Référencement','Prestataires applicables']);
-    expect(host.querySelector('.identity-name .badge').textContent).toBe('Publiée');expect(host.querySelector('a[href="https://staging.example.test/activite/test/"]')).not.toBeNull();
-    expect([...host.querySelectorAll('.workspace-overview strong')].map(node=>node.textContent)).toEqual(['900','2','1']);
+    expect(host.querySelector('.identity-name .status-cell.green').textContent).toBe('Publiée');expect(host.querySelector('a[href="https://staging.example.test/activite/test/"]')).not.toBeNull();
+    expect([...host.querySelectorAll('.workspace-overview strong')].map(node=>node.textContent)).toEqual(['900 MAD','2','1']);
     const options=host.querySelector('.activity-options-read');expect(options.querySelectorAll('tbody tr')).toHaveLength(2);expect(options.textContent).toContain('0 MAD');
   });
   test('rich text stays readable but never executable and names are escaped',()=>{
@@ -66,7 +66,7 @@ describe('activity record',()=>{
   test('custom unit pricing shows its unit; a trashed activity has no public link and empty lists say so',()=>{
     const host=render({pricingMode:'custom_unit',unitLabel:'quad',status:'trash',options:[],providers:[],days:[],qna:[]});
     const offer=host.querySelector('[data-activity-block="offer"]').textContent;expect(offer).toContain('Unité personnalisée');expect(offer).toContain('quad');
-    expect(host.querySelector('.identity-actions a')).toBeNull();expect(host.querySelector('[data-activity-block="options"]').textContent).toContain('le prix par défaut s’applique');
+    expect(host.querySelector('.identity-name a')).toBeNull();expect(host.querySelector('[data-activity-block="options"]').textContent).toContain('le prix par défaut s’applique');
     expect(host.querySelector('[data-activity-block="providers"]').textContent).toContain('Aucun prestataire applicable');
   });
 });

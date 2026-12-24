@@ -79,8 +79,8 @@ describe('team evaluation record',()=>{
   test('an answered evaluation shows its answers and scores; ignored answers stay readable',()=>{
     const root=mount(model(answered({ignored_drivers:['8101_5101']})));
     expect(root.querySelector('#record-name').textContent).toBe('Test Membre');
-    expect(root.querySelector('.team-evaluation-identity .contact-actions').textContent).toMatch(/^RemplieIncluseRéponse du \d{2}\/1[01]\/2026 \d{2}:\d{2}$/);
-    expect(root.querySelector('[data-edition="3006"]').getAttribute('aria-label')).toBe('Ouvrir l’édition');
+    expect([...root.querySelectorAll('.identity-name .status-cell')].map(node=>node.textContent)).toEqual(['Remplie','Incluse']);expect([...root.querySelectorAll('.identity-fact')].at(-1).textContent).toMatch(/^Réponse du \d{2}\/1[01]\/2026$/);
+    expect(root.querySelector('.contact-actions [data-edition="3006"]').textContent).toBe('Édition');
     expect([...root.querySelectorAll('[data-team-evaluation-block="scores"] li')].map(node=>node.textContent)).toEqual(['Évaluation entièreIncluse','Test — Transport8 / 10Incluse','Test Chauffeur · Test — Transport3 / 10Ignorée']);
     expect([...root.querySelectorAll('[data-team-evaluation-block="general"] .team-evaluation-answer')].map(node=>node.textContent)).toEqual(['Note globale9 / 10','CommentaireTest — groupe agréable.']);
     expect(root.querySelector('[data-team-evaluation-block="driver-8101_5101"]').textContent).toBe('Test Chauffeur · Test — TransportIgnorée3 / 10Note du chauffeur3 / 10');
@@ -124,7 +124,7 @@ describe('team evaluation record',()=>{
 
   test('a pending evaluation shows its link, WhatsApp state and reminder, and has nothing to moderate',async()=>{
     const record=model(raw(7711,'pending',{messages:{first:{phase:'accepted'}}}));const root=mount(record);
-    expect(root.querySelector('.team-evaluation-identity .contact-actions').textContent).toBe('En attenteEn attente de réponse');
+    expect([...root.querySelectorAll('.identity-name .status-cell')].map(node=>node.textContent)).toEqual(['En attente']);expect(root.querySelectorAll('.identity-fact')).toHaveLength(1);
     expect(root.querySelector('[data-team-evaluation-block="form"] dd').textContent).toBe('Accepté par WhatsApp');
     expect([...root.querySelectorAll('[data-team-evaluation-block="pending"] li')].map(node=>node.textContent)).toEqual(['Test — TransportNote en attente','Test Chauffeur · Test — TransportNote en attente']);
     expect(root.querySelector('[data-team-evaluation-block="scores"]')).toBeNull();

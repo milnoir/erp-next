@@ -73,8 +73,13 @@
   }
   // TaskPolicy::transition(): blocking, cancelling, reopening, rejecting a review and completing need a reason.
   const reasonRequired=(record,status)=>['blocked','canceled','completed'].includes(status)||terminal(record)||(record.status==='needs_review'&&status==='in_progress');
+  function head(record,config={}){
+    const type=config.type_definitions?.[record.type]||record.type_definition,glyph=/^fa-[a-z0-9-]+$/.test(type?.icon||'')?type.icon:'fa-list-check';
+    return window.CrmNextRecords.head({avatar:{iconClass:'fa-solid '+glyph},name:record.name,kind:config.types?.[record.type]||type?.title||record.type,states:[{label:config.statuses?.[record.status]||record.status,tone:tones[record.status]||''}],id:record.id,
+      line:[{text:local(record.due_at)+(record.overdue?' · '+t('En retard'):''),tone:record.overdue?'late':''}]});
+  }
   function render(record){
-    return '<div class="task-workspace"><section class="card task-identity"><div class="identity-top"><span class="task-glyph" aria-hidden="true">'+icon('list-check')+'</span><div class="identity-title"><p class="task-kicker" data-task-kicker></p><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2><p class="task-summary" data-task-summary></p></div><div class="identity-actions"><span class="record-id"><span data-task-id>#'+esc(record.id)+'</span><button type="button" class="copy-id" data-task-copy aria-label="'+t('Copier le numéro de la tâche')+'">'+icon('copy')+'</button></span><button type="button" class="icon-button" data-task-refresh aria-label="'+t('Actualiser la fiche')+'" title="'+t('Actualiser la fiche')+'">'+icon('rotate-right')+'</button></div></div></section>'+
+    return '<div class="task-workspace"><section class="card task-identity">'+head(record)+'</section>'+
       '<div class="task-details">'+Object.entries(titles).map(([key,label])=>key==='comments'?'<section class="task-comments" data-task-block="comments" data-next-comments data-comments-title="'+esc(label)+'"></section>':'<section class="card" data-task-block="'+key+'"><div class="card-heading"><h3>'+esc(label)+'</h3>'+(editableKeys.includes(key)?'<button type="button" class="icon-button" data-task-edit="'+key+'" aria-label="'+t('Modifier {label}',{label:esc(label.toLowerCase())})+'" title="'+t('Modifier')+'" hidden>'+icon('pen')+'</button>':'')+'</div><div data-task-body></div></section>').join('')+'</div></div>';
   }
   function mount(host,initial,options={}){
@@ -178,8 +183,6 @@
       return (rows?'<ol class="task-history">'+rows+'</ol>':history.loaded?'<p class="task-muted">'+t('Aucun événement.')+'</p>':'')+(history.error?'<p class="task-error" role="alert">'+esc(history.error)+'</p>':'')+button;
     }
     function paint(key,html){const surface=block(key);if(!surface)return;const body=surface.querySelector('[data-task-body]');window.CrmNextControls?.release(body);body.innerHTML=html;window.CrmNextControls?.enhance(body);}
-    function header(){q('#record-name').textContent=record.name;q('[data-task-kicker]').innerHTML=kicker();
-      q('[data-task-summary]').innerHTML=badge(record.status,config.statuses?.[record.status]||record.status)+'<span class="task-due'+(record.overdue?' is-overdue':'')+'">'+esc(local(record.due_at))+(record.overdue?' · '+t('En retard'):'')+'</span>';}
     // A section being edited keeps its draft; a fresh record that changed what it saves puts it in conflict.
     function view(key){
       if(edits.has(key))return;
@@ -189,7 +192,7 @@
       else paint('relations',relations());
     }
     function sync(next,nextConfig){
-      if(next)record=next;if(nextConfig)config=nextConfig;header();
+      if(next)record=next;if(nextConfig)config=nextConfig;window.CrmNextRecords.paintHead(q('.task-identity'),head(record,config));
       for(const [key,state] of edits){
         if(!canEdit(key))error(key,t('Cette tâche n’est plus modifiable. Annulez pour voir sa dernière version.'));
         else if(!state.conflict&&signature(key)!==state.source){state.conflict=true;error(key,t('Cette section a changé. Votre brouillon est conservé ; annulez pour consulter la nouvelle version.'));}
@@ -522,7 +525,6 @@
       if(target.hasAttribute('data-task-call-add')){callRow();lock();block('capacity').querySelector('[data-task-call]:last-of-type .dropdown-toggle')?.focus();}
       if(target.hasAttribute('data-task-call-remove')){const row=target.closest('[data-task-call]'),list=row.parentElement;row.remove();renumber();lock();list.querySelector('[data-task-call]:last-of-type .dropdown-toggle')?.focus();emit();}
       if(target.hasAttribute('data-task-history'))void loadHistory();
-      if(target.hasAttribute('data-task-copy'))window.CrmNextCopy?.write(target,String(record.id)).catch(()=>notify(t('Copie impossible.')));
       if(target.hasAttribute('data-task-record')){event.preventDefault();Promise.resolve(options.openRecord?.(target.dataset.taskRecord,Number(target.dataset.taskRecordId))).catch(error=>notify(error.message));}
     },{signal:events.signal});
     sync(record);attachComments();

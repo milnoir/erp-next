@@ -119,11 +119,11 @@ test('identity saves touched title and photo crop together and never exposes an 
   let photoValues={imageId:41,weekendImageId:0,imageCrop:null,weekendImageCrop:null};
   window.CrmDestinationPhotos.mount=jest.fn(()=>({values:()=>photoValues,busy:()=>false,destroy:jest.fn()}));
   workspace.sync(record({image:{id:41,url:'https://example.test/41.jpg'},previewUrl:'https://example.test/destination/atlas/?preview=true'}));
-  expect(host.querySelector('.identity-actions a').href).toBe('https://example.test/destination/atlas/?preview=true');expect(host.querySelector('.identity-actions a').rel).toContain('noopener');
+  expect(host.querySelector('.identity-name a').href).toBe('https://example.test/destination/atlas/?preview=true');expect(host.querySelector('.identity-name a').rel).toContain('noopener');
   expect(host.querySelector('[data-destination-block=photos]')).toBeNull();click('[data-destination-edit=identity]');input('name','Renamed');
   photoValues={...photoValues,imageCrop:{attachmentId:41,x:45,y:55,zoom:1,mobile:{x:10,y:80,zoom:2}}};submit();await settle();
   expect(callbacks.data.saveSection).toHaveBeenCalledWith(7,'identity',{name:'Renamed',imageCrop:photoValues.imageCrop},{version:'v1',claims:{7:{token:'claim',revision:3}}});expect(workspace.hasDraft()).toBe(false);
-  workspace.sync(record({previewUrl:'javascript:alert(1)'}));expect(host.querySelector('.identity-actions a')).toBeNull();
+  workspace.sync(record({previewUrl:'javascript:alert(1)'}));expect(host.querySelector('.identity-name a')).toBeNull();
 });
 
 test('gallery completion restores section actions without waiting for a heartbeat',async()=>{

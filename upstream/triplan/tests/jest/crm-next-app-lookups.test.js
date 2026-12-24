@@ -14,7 +14,7 @@ async function boot(mobile=false){
   const requests=[],owned=id=>({id,owned:true,owner_id:9,owner_name:'Agent',expires_in:60,revision:1});
   const api={statuses:{new:'Non traité'},payments:{paid:'Payé'},lead:async()=>({...lead}),contact:async()=>({id:7,blacklisted:false,revisions:{7:1}}),counts:async()=>({matrix:{},trash:0}),presence:async(operation,payload)=>operation==='poll'?{records:Object.fromEntries(payload.ids.map(id=>[id,owned(id)]))}:{record:owned(payload.object_id)},reservationOptions:jest.fn((_record,query)=>new Promise((resolve,reject)=>requests.push({query,resolve,reject})))};
   window.TriplanNextConfig={user:{id:9,name:'Agent',initials:'A'},baseUrl:location.origin+'/CRM/',route:{page:'leads',pipeline:'group',query:{lead_id:41},title:'Leads'},navigation:{desktop:[]}};window.TriplanNextData=api;
-  window.PrototypeLeadDetails={tone:()=>'',gender:()=>''};window.PrototypeRecords={empty:({title})=>'<p>'+title+'</p>',closeMenu:()=>{}};
+  window.PrototypeLeadDetails={tone:()=>'',gender:()=>''};window.PrototypeRecords={...window.CrmNextRecords,empty:({title})=>'<p>'+title+'</p>',closeMenu:()=>{}};
   window.PrototypeTabs={cancel:()=>{}};window.PrototypeLayout={prepare:jest.fn(),workspaceState:()=>{},setPage:()=>{},refresh:()=>{}};window.PrototypeShell={syncActive:()=>{},setSearchProvider:()=>{}};window.TriplanPipelineDropdown={set:()=>{}};
   window.PrototypeWorkspace={setProvider:async()=>{},update:()=>{},selected:()=>{},reload:async()=>{}};window.PrototypeRecordActions={enhance:()=>{}};window.PrototypeSkeleton={show:()=>()=>{}};window.PrototypeMotion={animate:()=>{},layout:(_nodes,change)=>change()};
   window.TriplanContactPhone={render:()=>{},validate:()=>true};window.TriplanWorkspaceLayout=undefined;

@@ -612,6 +612,11 @@ its query; « Même expérience que » on the YouVIP and Business request cards 
 endpoint `triplan_next_trip_link` (`Support/Admin/CrmNextTripLink`, operations `context` and `save`); tests
 `ExperienceTest`, `CrmNextTripLinkTest` and `tests/jest/crm-next-lead-trip-link.test.js`
 ([HR.md](HR.md#private-trip-linked-to-a-destination-1442)).
+Link and unlink leads (#1697): `Services/Leads/LeadLinks` (AJAX `search_lead_links`, `preview_lead_link`,
+`change_lead_link`), `LeadPaymentTransfer::settle()` for the money, `lead-links.js` in the lead record; guarded targets in
+`CrmNextApp/Presence`, access in `CrmNextApp/Access`, labels in `CrmNextApp/History`; tests `LeadLinksTest` and
+`tests/jest/crm-next-lead-links.test.js`
+([DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md#linking-and-unlinking-leads-from-the-crm-2026-12-24-1697-staging-only)).
 Accompagnateur availability (#1432): `Hr/Availability` (rules, the append-only table `triplan_availability`, reads
 for any people and dates) and `Hr/AvailabilityRest` (`triplan/v1/hr/disponibilites`, its `historique` and
 `accompagnateurs`, booted from `triplan-crm.php` whatever the field flag). CRM Next pages « Mes disponibilités »

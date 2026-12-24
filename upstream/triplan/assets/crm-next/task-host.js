@@ -19,7 +19,9 @@
     for(const key of W.opened()){if(host.kindOf(key)!=='task-type')continue;const fresh=types.find(type=>type.id===host.idOf(key)),current=W.records.get(key);if(!fresh||!current?.detailsLoaded||fresh.version===current.version)continue;W.records.set(key,{...fresh,detailsLoaded:true});W.modules.get(key)?.controllers.taskType?.sync?.(fresh);}
     W.chrome();
   }
-  host.kind('task',{icon:'list-check',label:t('tâche'),shape:'contactWorkspace',
+  // Their one action, in « Autres actions ».
+  const refreshing=controller=>({headerMenu:true,actions:()=>[{action:'refresh',label:t('Actualiser la fiche'),icon:'rotate-right'}],run:({key})=>W.modules.get(key)?.controllers[controller]?.refresh()});
+  host.kind('task',{icon:'list-check',label:t('tâche'),shape:'contactWorkspace',...refreshing('task'),
     ensure:ensureTasks,setup:async()=>{taskConfig=await window.CrmNextTaskData.config();},
     load:(id,...rest)=>window.CrmNextTaskData.get(Number(id),...rest),render:record=>window.CrmNextTasks.render(record),keep:true,
     // A task's composer loads with the task scripts (#655).
@@ -30,7 +32,7 @@
       api.attach('task','.task-workspace',placeholder=>window.CrmNextTasks.mount(placeholder,record,{config:taskConfig,data:window.CrmNextTaskData,notify:W.notify,confirm:W.confirm,openRecord:(type,id)=>W.open(id,type),onSaved:fresh=>{W.records.set(key,{...fresh,detailsLoaded:true});W.chrome();void window.CrmNextTaskPage?.reload({quiet:true});},onReconciled:fresh=>{W.records.set(key,{...fresh,detailsLoaded:true});W.chrome();},onChange:()=>W.sync()}),
         controller=>{controller?.sync?.(record,taskConfig);controller?.resume?.();});
     }});
-  host.kind('task-type',{textId:true,icon:'sliders',label:t('type de tâche'),shape:'contactWorkspace',
+  host.kind('task-type',{textId:true,icon:'sliders',label:t('type de tâche'),shape:'contactWorkspace',...refreshing('taskType'),
     ensure:ensureTaskTypes,load:(id,...rest)=>window.CrmNextTaskTypeData.get(String(id),...rest),render:record=>window.CrmNextTaskTypes.render(record),keep:true,
     // Task types (#656): read in part 1; the list's newer versions repaint the record.
     mount(record,api){

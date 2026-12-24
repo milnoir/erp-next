@@ -25,7 +25,8 @@
   function plain(html){const template=document.createElement('template');template.innerHTML=String(html||'');return template.content.textContent.replace(/\s+/g,' ').trim();}
 
   /* ---------- Labels shared with the list ---------- */
-  const status=product=>'<span class="status-cell '+(TONES[product.status]||'pending')+'">'+(STATUS[product.status]||'Brouillon')+'</span>';
+  const state=product=>({label:STATUS[product.status]||'Brouillon',tone:TONES[product.status]||'pending'});
+  const status=product=>'<span class="status-cell '+state(product).tone+'">'+state(product).label+'</span>';
   const visibility=product=>VISIBILITY[product.visibility]||VISIBILITY.visible;
   // The classic stock presentation; a product without tracking shows its manual availability.
   function stock(product){
@@ -129,10 +130,12 @@
   const facts=rows=>'<dl class="identity-read workspace-facts commerce-facts">'+rows.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
   const text=value=>value?esc(value):'—';
   function identity(product){
-    const level=stock(product);
-    return '<div class="identity-top"><div class="identity-title"><p class="commerce-kicker">'+icon('box-open')+' Produit boutique</p><h2 id="record-name" tabindex="-1">'+esc(product.title)+'</h2></div><div class="identity-actions"><span class="record-id">#'+product.id+'</span></div></div>'
-      +'<div class="contact-actions commerce-identity-line">'+thumb(product.image_url)+status(product)+'<span class="commerce-badge '+level.tone+'">'+esc(level.label)+'</span>'+price(product)+'</div>'
-      +(product.status==='archived'?'<p class="commerce-archived" role="note">'+icon('box-archive')+' Produit archivé : enregistrer une section le remet en brouillon.</p>':'');
+    const level=stock(product),image=safe(product.image_url);
+    return window.PrototypeRecords.head({avatar:image?{image}:{icon:'box-open',square:true},name:product.title,kind:'Produit boutique',id:product.id,line:[product.category_name],
+        states:[state(product),['is-warning','is-danger'].includes(level.tone)&&{label:level.state,tone:level.tone==='is-danger'?'red':'amber'}],
+        figures:[{label:'Prix',html:'<strong>'+esc(money(product.current_price))+(onSale(product)?' <del>'+esc(money(product.regular_price))+'</del>':'')+'</strong>'},
+          {label:'Stock',html:'<strong>'+(product.manage_stock?esc(number(product.available_stock)):'Non suivi')+'</strong>'}]})
+      +(product.status==='archived'?'<p class="identity-note" role="note">'+icon('box-archive')+' Produit archivé : enregistrer une section le remet en brouillon.</p>':'');
   }
   function view(key,product,categories){
     if(key==='content')return facts([['Nom',esc(product.title)],['Slug',text(product.slug)],['Catégorie',esc(categories.find(item=>item.id===product.category_id)?.name||product.category_name)],
@@ -172,8 +175,7 @@
       const node=card(key);if(!node)return;window.PrototypeControls?.release(node);node.innerHTML=inner(key,record,drafts.get(key),categories());
       const form=node.querySelector('[data-product-form]');if(form)bind(form,events.signal);
     }
-    function paintIdentity(){const node=host.querySelector('.commerce-identity'),menu=node?.querySelector('[data-context-header]');if(!node)return;node.innerHTML=identity(record);if(menu)node.querySelector('.identity-actions')?.append(menu);}
-    function repaint(){paintIdentity();for(const key of Object.keys(SECTIONS))if(!drafts.has(key))paint(key);lock();}
+    function repaint(){window.PrototypeRecords.paintHead(host.querySelector('.commerce-identity'),identity(record));for(const key of Object.keys(SECTIONS))if(!drafts.has(key))paint(key);lock();}
     // The workspace's « Autres actions » button sits in the heading: it is kept across redraws.
     function draw(){
       const menu=host.querySelector('[data-context-header]');window.PrototypeControls?.release(host);host.innerHTML=body(record,drafts,categories());

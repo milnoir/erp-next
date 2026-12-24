@@ -93,10 +93,13 @@
     const label=titles[key].toLowerCase(),edit=editable(record,key)?'<button type="button" class="icon-button" data-provider-edit="'+key+'" aria-label="Modifier '+esc(label)+'" title="Modifier '+esc(label)+'">'+icon('pen')+'</button>':'';
     return '<section class="card destination-live-section provider-live-section" data-provider-block="'+key+'" data-provider-section="'+key+'"><div class="card-heading"><h3>'+titles[key]+'</h3>'+edit+'</div><div data-provider-body>'+section(record,key)+'</div></section>';
   }
+  function head(record){
+    return window.PrototypeRecords.head({avatar:{icon:icons[record.type]||'handshake'},name:record.name,kind:record.typeLabel,states:[!record.active&&{label:'Inactif',tone:''}],line:[record.city],id:Number(record.id),
+      actions:[record.phone&&{label:record.phone,icon:'phone',href:'tel:'+record.phone.replace(/[^+\d]/g,''),attrs:'title="Appeler"'},record.email&&{label:record.email,icon:'envelope',href:'mailto:'+record.email,attrs:'title="Envoyer un email"'}],
+      figures:[{label:'Note de l’équipe',html:'<strong>'+(record.score.value==null?'—':esc(number(record.score.value))+' / 10')+'</strong>'},{label:'Contacts',html:'<strong>'+record.contacts.length+'</strong>'},{label:'Commentaires',html:'<strong data-provider-comment-total>'+Number(record.commentsCount)+'</strong>'}]});
+  }
   function render(record){
-    const overview='<div class="destination-stats workspace-overview" data-resize-group>'+[['Note de l’équipe',record.score.value==null?'—':number(record.score.value)+' / 10'],['Contacts',String(record.contacts.length)],['Commentaires',String(record.commentsCount)]].map(([label,value])=>'<div><span>'+label+'</span><strong'+(label==='Commentaires'?' data-provider-comment-total':'')+'>'+esc(value)+'</strong></div>').join('')+'</div>';
-    const badges='<span class="badge">'+esc(record.typeLabel)+'</span>'+(record.active?'':'<span class="badge neutral">Inactif</span>');
-    return '<div class="provider-workspace" data-provider-workspace="'+Number(record.id)+'"><section class="card destination-identity"><div class="identity-top"><span class="avatar">'+icon(icons[record.type]||'handshake')+'</span><div class="identity-title"><div class="identity-name"><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2>'+badges+'</div></div><div class="identity-actions"><span class="record-id">N° '+Number(record.id)+'<button type="button" class="copy-id" data-record-copy-id="'+Number(record.id)+'" aria-label="Copier le numéro du prestataire">'+icon('copy')+'</button></span></div></div>'+overview+'</section><div class="destination-live-sections provider-details">'+blocks(record).map(key=>card(record,key)).join('')+notes(record)+'</div></div>';
+    return '<div class="provider-workspace" data-provider-workspace="'+Number(record.id)+'"><section class="card destination-identity" data-record-head>'+head(record)+'</section><div class="destination-live-sections provider-details">'+blocks(record).map(key=>card(record,key)).join('')+notes(record)+'</div></div>';
   }
   function mount(host,initial,callbacks={}){
     let record=initial,writing=false,uncertain=false,disposed=false,comments=null,rooms=null;
@@ -156,8 +159,9 @@
         else{state.conflict=true;error(state,changedMessage,true);}
       }
       const template=document.createElement('template');template.innerHTML=render({...record,readOnly:!canEdit()});
+      window.PrototypeRecords.paintHead(host.querySelector('[data-record-head]'),head(record));
       // The comments and room map blocks keep their live threads; notes and the room map appear or go with the record.
-      for(const selector of ['.destination-identity',...Object.keys(titles).filter(key=>key!=='comments'&&key!=='rooms').map(key=>'[data-provider-block="'+key+'"]')]){
+      for(const selector of [...Object.keys(titles).filter(key=>key!=='comments'&&key!=='rooms').map(key=>'[data-provider-block="'+key+'"]')]){
         const current=host.querySelector(selector),fresh=template.content.querySelector(selector),key=current?.dataset.providerBlock;
         if(!current||!fresh||drafts.has(key))continue;
         if(current.innerHTML===fresh.innerHTML)continue;

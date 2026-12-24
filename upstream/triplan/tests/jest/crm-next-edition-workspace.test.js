@@ -25,8 +25,8 @@ test('workspace displays server totals and unknown values without synthetic coun
   host.innerHTML=window.PrototypeEditions.render({...row,available:null,destinationPrice:null},{travelers:[{id:91,name:'Voyageur réel',statusSlug:'confirmed',status:'Confirmé'}]});
   expect([...host.querySelectorAll('[data-edition-block]')].map(block=>block.dataset.editionBlock)).toEqual(['pricing','team','transport','hebergement','guide','communication','form','notes','travelers','comments']);
   expect(host.querySelector('[data-edition-block="form"] [data-action="edition-form"]').disabled).toBe(false);
-  expect(host.querySelector('.edition-stats').textContent).toContain('Réservations9');
-  expect(host.querySelector('.edition-stats').textContent).toContain('Restantes—');
+  expect(host.querySelector('.identity-figures').textContent).toContain('Réservations9');
+  expect(host.querySelector('.identity-figures').textContent).toContain('Restantes—');
   expect(host.textContent).not.toMatch(/850|Aït|Mouna|Atlas Mobilité|Gîte des Cimes/);
   expect(host.querySelectorAll('[data-lead]')).toHaveLength(1);
   expect(host.querySelector('[data-lead]').dataset.lead).toBe('91');
@@ -284,8 +284,8 @@ test('header switch visibility follows server lifecycle rather than a browser in
   }
   host.innerHTML=window.PrototypeEditions.render({...row,date:'2020-01-01',end:'2020-01-03',isPast:false,statusCategory:'current'});
   expect(host.querySelector('[data-edition-sale]').disabled).toBe(true);expect(host.querySelector('[data-edition-featured]')).not.toBeNull();
-  const switches=host.querySelector('.edition-stats[data-resize-group] > .workspace-header-toggles');
-  expect(switches.querySelectorAll('.edition-header-toggle')).toHaveLength(2);
+  const switches=host.querySelector('.workspace-overview[data-resize-group] > .workspace-header-toggles');
+  expect(switches.querySelectorAll('.workspace-header-toggle')).toHaveLength(2);
   expect(switches.querySelector('[data-edition-sale]')).toBe(host.querySelector('[data-edition-sale]'));
   expect(switches.querySelector('[data-edition-featured]')).toBe(host.querySelector('[data-edition-featured]'));
 });

@@ -85,3 +85,12 @@ test('an unsafe or missing type_id shows only the list; a failed load offers a r
   expect(document.querySelector('#task-types-page').textContent).toContain('Configuration réservée aux administrateurs.');
   document.querySelector('[data-action="retry-task-types-page"]').click();await flush();expect(pageApi.activate).toHaveBeenCalledTimes(2);
 });
+
+test('« Autres actions » reads a task type again',async()=>{
+  let menu;window.CrmNextRowContextMenu={configure:value=>{menu=value;},open:jest.fn(),close:()=>{}};
+  await boot();
+  document.querySelector('.identity-actions [data-context-header]').click();const [ref]=window.CrmNextRowContextMenu.open.mock.calls[0];delete window.CrmNextRowContextMenu;
+  expect(ref).toMatchObject({kind:'task-type',id:'custom_0a1b2c3d4e5f'});expect((await menu.items(ref)).map(item=>item.label)).toEqual(['Ouvrir la fiche','Copier l’identifiant','Actualiser la fiche']);
+  expect(document.body.textContent).not.toContain('Fiche actualisée.');await menu.run(ref,'refresh');await flush();
+  expect(document.body.textContent).toContain('Fiche actualisée.');
+});

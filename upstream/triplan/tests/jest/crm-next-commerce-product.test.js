@@ -30,22 +30,23 @@ afterEach(()=>{controller?.destroy();document.body.replaceChildren();for(const n
 
 test('the record reads as the classic editor: identity, then one card per section with its pen',()=>{
   mount();
-  expect(text(host.querySelector('.commerce-kicker'))).toBe('Produit boutique');expect(text(host.querySelector('#record-name'))).toBe('Test — Gourde');
-  expect(text(host.querySelector('.commerce-identity-line'))).toBe('Publié 9 disponible(s) 100 MAD');
+  expect(text(host.querySelector('.identity-name .badge'))).toBe('Produit boutique');expect(text(host.querySelector('#record-name'))).toBe('Test — Gourde');
+  expect([...host.querySelectorAll('.identity-name .status-cell')].map(text)).toEqual(['Publié']);expect([...host.querySelectorAll('.identity-figures > div')].map(text)).toEqual(['Prix 100 MAD','Stock 9']);
   expect([...host.querySelectorAll('.commerce-product-card h3')].map(text)).toEqual(['Contenu','Images','Publication','Prix et promotion','Stock']);
   expect([...host.querySelectorAll('[data-product-edit]')].map(node=>node.getAttribute('aria-label'))).toEqual(['Modifier contenu','Modifier images','Modifier publication','Modifier prix et promotion','Modifier stock']);
   expect(facts('content')).toEqual({Nom:'Test — Gourde',Slug:'test-gourde','Catégorie':'Accessoires',Type:'Produit simple','Description courte':'Courte','Description complète':'Longue description'});
   expect(facts('publication')).toEqual({SKU:'TEST-GOURDE','État':'Publié','Visibilité':'Catalogue et recherche','Mis en avant':'Non'});
   expect(facts('pricing')).toEqual({'Prix régulier':'100 MAD','Prix promotionnel':'—','Période de promotion':'—','Prix actuel':'100 MAD'});
   expect(facts('stock')).toEqual({'Suivi du stock':'Oui','Quantité en stock':'10','Seuil de stock faible':'3',Niveau:'9 disponible(s)'});
-  expect(text(card('media'))).toContain('Aucune image');expect(host.querySelector('.commerce-archived')).toBeNull();
+  expect(text(card('media'))).toContain('Aucune image');expect(host.querySelector('.identity-note')).toBeNull();
   expect(P.actions(item(),{canAdjust:true}).map(entry=>entry.action)).toEqual(['edit','adjust','refresh','archive']);
 });
 
 test('a stored description is shown as inert text; an archived, untracked, out-of-stock product says so',()=>{
   mount(item({description:'<img src="x" onerror="window.hacked=1">Texte <b>gras</b>',status:'archived',manage_stock:false,stock_status:'outofstock',sale_price:80,current_price:80,sale_start:'2026-12-01 00:00:00',sale_end:'2026-12-31 23:59:00'}));
   expect(facts('content')['Description complète']).toBe('Texte gras');expect(card('content').querySelector('img')).toBeNull();expect(window.hacked).toBeUndefined();
-  expect(text(host.querySelector('.commerce-archived'))).toBe('Produit archivé : enregistrer une section le remet en brouillon.');
+  expect(text(host.querySelector('.identity-note'))).toBe('Produit archivé : enregistrer une section le remet en brouillon.');
+  expect([...host.querySelectorAll('.identity-name .status-cell')].map(text)).toEqual(['Archivé','Rupture']);expect([...host.querySelectorAll('.identity-figures > div')].map(text)).toEqual(['Prix 80 MAD 100 MAD','Stock Non suivi']);
   expect(facts('stock')).toEqual({'Suivi du stock':'Non','Disponibilité':'Rupture'});
   expect(facts('pricing')).toMatchObject({'Période de promotion':'Du 01/12/2026 00:00 au 31/12/2026 23:59','Prix actuel':'80 MAD 100 MAD'});
   expect(P.actions(item({status:'archived'})).map(entry=>entry.action)).toEqual(['edit','refresh']);

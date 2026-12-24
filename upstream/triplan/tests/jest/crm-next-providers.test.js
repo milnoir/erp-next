@@ -47,7 +47,7 @@ describe('provider record',()=>{
     expect([...host.querySelectorAll('[data-provider-block]')].map(node=>node.querySelector('h3')?.textContent??node.dataset.commentsTitle)).toEqual(['Informations générales','Applicabilité','Tarifs et facturation','Convention','Contacts liés','Commentaires de l’équipe']);
     expect(host.querySelector('[data-provider-block="comments"]').hasAttribute('data-provider-comments')).toBe(true);expect(host.querySelector('[data-next-comments]')).toBeNull();
     expect(host.querySelector('#record-name').textContent).toBe('Test &amp; Transport');
-    expect(host.querySelector('.identity-name .badge').textContent).toBe('Transport');expect(host.querySelector('.identity-name .badge.neutral')).toBeNull();
+    expect(host.querySelector('.identity-name .badge').textContent).toBe('Transport');expect(host.querySelector('.identity-name .status-cell')).toBeNull();
     expect([...host.querySelectorAll('.workspace-overview strong')].map(node=>node.textContent)).toEqual(['8,4 / 10','1','2']);
     expect(host.querySelector('[data-provider-contact="3201"]').textContent).toBe('Hassan');
     expect(host.querySelector('[data-provider-block="contacts"]').textContent).toContain('9,1 / 10');
@@ -83,7 +83,7 @@ describe('provider record',()=>{
     expect(host.querySelector('[data-provider-block="convention"] .destination-rich-read').textContent).toContain('Paiement à 30 jours');
     const links=[...host.querySelectorAll('.provider-files li')];expect(links[0].querySelector('a').getAttribute('href')).toContain('triplan_prestataire_file');expect(links[0].textContent).toContain('242 Ko');
     expect(links[1].querySelector('a')).toBeNull();
-    expect(host.querySelector('.identity-name .badge.neutral').textContent).toBe('Inactif');expect(host.querySelector('[data-provider-block="identity"]').textContent).toContain('Pas encore évalué');
+    expect(host.querySelector('.identity-name .status-cell').textContent).toBe('Inactif');expect(host.querySelector('[data-provider-block="identity"]').textContent).toContain('Pas encore évalué');
     expect(host.querySelector('.provider-comment-count').textContent).toBe('Aucun commentaire.');expect(host.querySelector('[data-provider-block="notes"]').textContent).toContain('Ancienne note');
     expect(host.querySelector('[data-provider-block="contacts"]').textContent).toBe('Contacts liésAucun contact lié');
     expect(render().querySelector('[data-provider-block="notes"]')).toBeNull();

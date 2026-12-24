@@ -157,7 +157,7 @@ The entry file loads after the core and the modules' entry files. It registers, 
    | `acted(key, result, editor)` | After a guarded action: refresh what it touched |
    | `saveScope`, `validate(key, editor, fields)`, `confirmSave(key, editor, fields)` | Fields a `[data-record-save-actions]` block saves alone; `false` (or a promise of `false`) stops a save |
    | `create` | `{target: [page, query key], defaults(), ready(), load(), url(url, result), created(result)}` for « Créer » |
-   | `headerMenu`, `actions(record, ref)`, `free`, `run({key, action, ref, record, items})` | « Autres actions » on the record heading; row context menu items after « Ouvrir » and « Copier »; actions never hidden by `config.recordActions`; running one on the open record |
+   | `headerMenu`, `actions(record, ref)`, `free`, `run({key, action, ref, record, items})` | « Autres actions » on the record heading (`true`, or a function of the record); row context menu items after « Ouvrir » and « Copier »; actions never hidden by `config.recordActions`; running one on the open record |
 
 2. **Pages**: `CrmNextHost.page(name, spec)` in priority order. `match()` and `mount()` as before, plus the pane
    description `layout.js` reads: `list` (« Liste des {list} », default « fiches »), `width` (default pane width,
@@ -220,7 +220,8 @@ only, and opens a task, a user and a role in tabs:
   const host = window.CrmNextHost, W = window.CrmNextWorkspace;
   host.kind('note', {default: true, icon: 'note-sticky', label: 'note', shape: 'workspace',
     load: id => window.NotesApi.get(Number(id)),
-    render: note => '<header class="identity-top"><h2 id="record-name">' + note.name + '</h2></header>'});
+    render: note => '<section class="card">' + window.CrmNextRecords.head({avatar: {icon: 'note-sticky'},
+      name: note.name, kind: 'Note', id: note.id}) + '</section>'});
   host.page('notes', {match: () => true, list: 'notes', mount: () => {
     W.region('notes', 'notes-page').hidden = false;
     window.CrmNextLayout.prepare('notes', {hasTabs: false});
@@ -229,6 +230,25 @@ only, and opens a task, a user and a role in tabs:
   host.start();
 })();
 ```
+
+### Record heading (#1727)
+
+`CrmNextRecords.head(spec)` draws the heading of every record; a kind only describes it, and adds no style of its own:
+
+| Part | Holds |
+|---|---|
+| `avatar` | `{name}` (initials), `{icon}`, `{iconClass}` or `{image}`, with `square` for a photo |
+| `name`, `after`, `open` | The record's name (`#record-name`), HTML right after it, and the button that opens the linked record |
+| `kind`, `states` | The type badge, then `{label, tone}` badges; `tone` is a `.status-cell` class |
+| `line` | The grey line: texts or `{text \| html, icon, tone}`; the tone `late` reads red |
+| `id` or `code`, `edit`, `menu` | The number (« N° ») or text identifier with its copy button; a pen; « Autres actions » |
+| `between`, `actions` | HTML before the buttons; buttons `{label, icon, href, attrs, primary, disabled}` or ready HTML |
+| `figures`, `columns` | Labelled values; `words` marks a value that is text and not a number |
+| `switches` | Labelled switches, on the right of the figures |
+
+Empty parts are left out. `CrmNextRecords.paintHead(node, html)` repaints a mounted heading: it leaves an unchanged one
+alone, keeps « Autres actions » and gives the focus back. A heading holds what identifies the record and its main
+buttons; refreshing, archiving and history belong in « Autres actions ».
 
 ### Record types (#1187)
 

@@ -132,6 +132,10 @@
 .inbox-meta { display:flex; align-items:center; justify-content:flex-end; gap:5px; color:var(--muted); font-size:11px; }
 .inbox-tick.is-read, .inbox-tick.is-replied { color:var(--accent-ink); }
 .inbox-tick.is-failed, .inbox-tick.is-rejected, .inbox-tick.is-bounced, .inbox-tick.is-complaint { color:var(--danger); }
+.inbox-score { display:flex; gap:6px; margin:4px 2px 0; color:var(--text); font-size:var(--type-meta); line-height:1.4; }
+.inbox-score > i { margin-top:2px; color:var(--muted); }
+.inbox-score.is-low strong, .inbox-score.is-low > i { color:var(--danger); }
+.inbox-score span span { display:block; }
 .inbox-error { display:flex; gap:6px; margin:3px 2px 0; color:var(--danger); font-size:var(--type-meta); line-height:1.4; }
 
 .inbox-media { display:block; max-width:100%; border-radius:8px; }
@@ -345,6 +349,7 @@ dialog.inbox-delays-dialog { width:min(880px,calc(100vw - 24px)); }
 .inbox-delays-part { display:grid; gap:8px; min-width:0; }
 .inbox-delays-part > h3 { margin:0; font-size:13px; }
 .inbox-delays-facts { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.inbox-delays-facts:has(> :nth-child(6)) { grid-template-columns:repeat(6,minmax(0,1fr)); }
 .inbox-delays-scroll { min-width:0; overflow-x:auto; border:1px solid var(--border); border-radius:var(--radius-sm,8px); scrollbar-width:thin; }
 .inbox-delays-scroll:focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
 .inbox-delays-scroll table { width:100%; border-collapse:collapse; font-size:var(--type-ui); font-variant-numeric:tabular-nums; }
@@ -367,7 +372,7 @@ dialog.inbox-delays-dialog { width:min(880px,calc(100vw - 24px)); }
   .inbox-delays-scroll tbody :is(th,td) { display:block; padding:0; border:0; text-align:left; white-space:normal; }
   .inbox-delays-scroll tbody th { grid-column:1/-1; }
   .inbox-delays-scroll td::before { content:attr(data-label); display:block; color:var(--muted); font-size:11px; font-weight:400; }
-  .inbox-delays-facts { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 10px; }
+  .inbox-delays-facts, .inbox-delays-facts:has(> :nth-child(6)) { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 10px; }
   .inbox-delays-weeks .field { flex:1; }
 }
 /* In the narrowest list, the number alone; the word stays for screen readers. */

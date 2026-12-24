@@ -57,7 +57,8 @@
     let numbers = null, numbersBusy = '', numbersError = '';
     let assignment = null, assignmentBusy = false, assignmentError = '';
     let delays = null, delaysBusy = false, delaysError = '';
-    let welcome = null, welcomeBusy = false, welcomeError = '';
+    let welcome = null, welcomeBusy = false, welcomeError = '', formsBusy = false;
+    let survey = null, surveyBusy = false, surveyError = '';
 
     // Two parts: the delivery form is never redrawn by the switch or the stop, so a draft survives them.
     host.innerHTML = '<div class="marketing-settings-page"><div class="marketing-settings" aria-busy="true"><div class="marketing-settings-part" data-part="module">'
@@ -68,12 +69,14 @@
       +'<div class="marketing-settings-part" data-part="assignment"></div>'
       +'<div class="marketing-settings-part" data-part="delays"></div>'
       +'<div class="marketing-settings-part" data-part="welcome"></div>'
+      +'<div class="marketing-settings-part" data-part="survey"></div>'
       +'<div class="marketing-settings-part" data-part="delivery"></div></div></div>';
     const page = host.querySelector('.marketing-settings'), root = page.querySelector('[data-part="module"]'), deliveryRoot = page.querySelector('[data-part="delivery"]');
     const numbersRoot = page.querySelector('[data-part="numbers"]');
     const assignmentRoot = page.querySelector('[data-part="assignment"]');
     const delaysRoot = page.querySelector('[data-part="delays"]');
     const welcomeRoot = page.querySelector('[data-part="welcome"]');
+    const surveyRoot = page.querySelector('[data-part="survey"]');
 
     function status() {
       if (state.paused) return '<span class="badge is-danger">'+icon('circle-stop')+'Envois arrêtés</span>';
@@ -134,6 +137,7 @@
       if (input) void run(input.checked ? 'enable' : 'disable');
     }, {signal});
     host.addEventListener('click', event => {
+      if (event.target.closest('[data-forms-sync]')) { void syncForms(); return; }
       const button = event.target.closest('button[data-marketing]');
       if (button && !button.disabled) void run(button.dataset.marketing);
       if (event.target.closest('[data-delivery-test]:not(:disabled)')) void testDelivery();
@@ -149,6 +153,7 @@
       if (event.target.closest('[data-number-form]')) { event.preventDefault(); void addNumber(); return; }
       if (event.target.closest('[data-rules-form]')) { event.preventDefault(); void saveAssignment(); return; }
       if (event.target.closest('[data-delays-form]')) { event.preventDefault(); void saveDelays(); return; }
+      if (event.target.closest('[data-survey-form]')) { event.preventDefault(); void saveSurvey(); return; }
       if (event.target.closest('[data-welcome-form]')) { event.preventDefault(); void saveWelcome(); return; }
       if (!event.target.closest('[data-delivery-form]')) return;
       event.preventDefault();
@@ -330,7 +335,7 @@
     /* The first automatic answer on WhatsApp (#994): on or off, and its welcome message. */
     function renderWelcome(draft = null) {
       if (!welcome) { welcomeRoot.innerHTML = ''; return; }
-      const edit = welcome.can_manage === true, lock = welcomeBusy || !edit ? ' disabled' : '', changed = trace('Modifiée', welcome.updated_at, welcome.updated_by);
+      const edit = welcome.can_manage === true, lock = welcomeBusy || formsBusy || !edit ? ' disabled' : '', changed = trace('Modifiée', welcome.updated_at, welcome.updated_by);
       const shown = draft || {enabled:welcome.enabled === true, text:welcome.text};
       welcomeRoot.innerHTML = '<section class="card marketing-settings-card marketing-inbox-welcome" aria-labelledby="marketing-inbox-welcome-title"><div class="marketing-settings-text">'
         +'<h3 id="marketing-inbox-welcome-title">Réponse automatique WhatsApp <span class="badge'+(welcome.enabled ? '' : ' neutral')+'">'+(welcome.enabled ? 'Activée' : 'Désactivée')+'</span></h3>'
@@ -345,17 +350,70 @@
         +'<div class="marketing-welcome-text"><label class="field">Message d’accueil<textarea name="text" rows="3" maxlength="'+esc(welcome.text_max)+'" aria-describedby="marketing-welcome-hint"'+lock+'>'+esc(shown.text)+'</textarea></label>'
         +'<p class="marketing-settings-meta" id="marketing-welcome-hint">{{prenom}} : le prénom du contact, retiré quand il est inconnu.</p></div>'
         +(edit ? '<div class="marketing-delivery-actions"><button type="submit" class="button primary"'+lock+'>'+(welcomeBusy ? 'Enregistrement…' : 'Enregistrer')+'</button></div>' : '')
-        +'</form></section>';
+        +'</form>'+requestForms(edit, lock)+'</section>';
+    }
+    /* The request forms « Groupe privé » and « Entreprise » open inside WhatsApp (#994 part 2), and their state at Meta. */
+    function requestForms(edit, lock) {
+      const {forms = [], problem = ''} = welcome.request_forms || {};
+      if (!forms.length) return '';
+      return '<div class="marketing-request-forms"><h4>Formulaires de demande</h4>'
+        +'<p class="marketing-settings-meta">« Groupe privé » et « Entreprise » ouvrent un formulaire dans WhatsApp ; envoyé, il devient un lead. Sans formulaire prêt, la personne est invitée à écrire.</p>'
+        +'<ul>'+forms.map(form => '<li><span>'+esc(form.title)+(form.account ? ' <small>'+esc(form.account)+'</small>' : '')+'</span><span class="badge'+(form.ready ? '' : ' neutral')+'">'+esc(form.state)+'</span></li>').join('')+'</ul>'
+        +(problem ? '<p class="marketing-settings-error" role="alert" tabindex="-1">'+icon('circle-exclamation')+'<span>'+esc(problem)+'</span></p>' : '')
+        +(edit ? '<div class="marketing-delivery-actions"><button type="button" class="button secondary" data-forms-sync'+lock+'>'+(formsBusy ? 'Lecture chez Meta…' : forms.every(form => form.ready) ? 'Vérifier chez Meta' : 'Créer chez Meta')+'</button></div>' : '')+'</div>';
+    }
+    function welcomeDraft() {
+      const form = welcomeRoot.querySelector('[data-welcome-form]');
+      return {enabled:form.elements.enabled.checked, text:form.elements.text.value};
+    }
+    async function syncForms() {
+      if (welcomeBusy || formsBusy || !welcome || welcome.can_manage !== true) return;
+      const draft = welcomeDraft();
+      formsBusy = true; renderWelcome(draft);
+      try {
+        welcome.request_forms = await request('inbox_forms_sync', signal);
+        if (!welcome.request_forms.problem) notice('Formulaires à jour.');
+      }
+      catch (failure) { if (failure.name === 'AbortError') return; welcome.request_forms = {...welcome.request_forms, problem:failure.message}; }
+      formsBusy = false; renderWelcome(draft);
+      welcomeRoot.querySelector(welcome.request_forms.problem ? '.marketing-request-forms [role="alert"]' : '[data-forms-sync]')?.focus();
     }
     async function saveWelcome() {
-      if (welcomeBusy || !welcome || welcome.can_manage !== true) return;
-      const form = welcomeRoot.querySelector('[data-welcome-form]'), draft = {enabled:form.elements.enabled.checked, text:form.elements.text.value};
+      if (welcomeBusy || formsBusy || !welcome || welcome.can_manage !== true) return;
+      const draft = welcomeDraft();
       let saved = false;
       welcomeBusy = true; welcomeError = ''; renderWelcome(draft);
       try { welcome = await request('inbox_welcome_save', signal, {welcome:JSON.stringify(draft), revision:String(welcome.revision)}); saved = true; notice(welcome.enabled ? 'Réponse automatique activée.' : 'Réponse automatique désactivée.'); }
       catch (failure) { if (failure.name === 'AbortError') return; welcomeError = failure.message; }
       welcomeBusy = false; renderWelcome(saved ? null : draft);
       welcomeRoot.querySelector(saved ? '[type="submit"]' : '[role="alert"]')?.focus();
+    }
+    /* The satisfaction question of a resolved conversation (#995): on or off. */
+    function renderSurvey(checked = survey?.enabled === true) {
+      if (!survey) { surveyRoot.innerHTML = ''; return; }
+      const edit = survey.can_manage === true, lock = surveyBusy || !edit ? ' disabled' : '', changed = trace('Modifiée', survey.updated_at, survey.updated_by);
+      surveyRoot.innerHTML = '<section class="card marketing-settings-card marketing-inbox-survey" aria-labelledby="marketing-inbox-survey-title"><div class="marketing-settings-text">'
+        +'<h3 id="marketing-inbox-survey-title">Satisfaction des clients <span class="badge'+(survey.enabled ? '' : ' neutral')+'">'+(survey.enabled ? 'Activée' : 'Désactivée')+'</span></h3>'
+        +'<p>'+esc(survey.delay_minutes)+' minutes après « Résolue », le client est invité à noter l’échange de 1 à 5, sur WhatsApp ou par email, si un collègue lui a répondu. Une seule question par client en '+esc(survey.period_days)+' jours.</p>'
+        +'<p class="marketing-settings-meta">Une note de 1 ou 2 rouvre la conversation et prévient la personne responsable et les administrateurs. Les notes sont dans « Délais de réponse » de la boîte de réception. Rien ne part pour les conversations résolues en lot, les prestataires et la liste noire.</p>'
+        +(survey.test_minutes ? '<p class="marketing-settings-meta">Hors production : seuls les numéros de test et les adresses @triplan.ma la reçoivent, de nouveau après '+esc(survey.test_minutes)+' minutes.</p>' : '')
+        +(changed ? '<p class="marketing-settings-meta">'+esc(changed)+'</p>' : '')
+        +(edit ? '' : '<p class="marketing-settings-meta">Réservé aux administrateurs qui gèrent les réglages marketing.</p>')+'</div>'
+        +(surveyError ? '<p class="marketing-settings-error" role="alert" tabindex="-1">'+icon('circle-exclamation')+'<span>'+esc(surveyError)+'</span></p>' : '')
+        +'<form class="marketing-delivery-form" data-survey-form novalidate>'
+        +'<label class="marketing-delivery-check"><input type="checkbox" class="crm-checkbox" name="enabled"'+(checked ? ' checked' : '')+lock+'><span>Demander une note</span></label>'
+        +(edit ? '<div class="marketing-delivery-actions"><button type="submit" class="button primary"'+lock+'>'+(surveyBusy ? 'Enregistrement…' : 'Enregistrer')+'</button></div>' : '')
+        +'</form></section>';
+    }
+    async function saveSurvey() {
+      if (surveyBusy || !survey || survey.can_manage !== true) return;
+      const enabled = surveyRoot.querySelector('[name="enabled"]').checked;
+      let saved = false;
+      surveyBusy = true; surveyError = ''; renderSurvey(enabled);
+      try { survey = await request('inbox_survey_save', signal, {survey:JSON.stringify({enabled}), revision:String(survey.revision)}); saved = true; notice(survey.enabled ? 'Question de satisfaction activée.' : 'Question de satisfaction désactivée.'); }
+      catch (failure) { if (failure.name === 'AbortError') return; surveyError = failure.message; }
+      surveyBusy = false; renderSurvey(saved ? undefined : enabled);
+      surveyRoot.querySelector(saved ? '[type="submit"]' : '[role="alert"]')?.focus();
     }
     async function saveAssignment() {
       if (assignmentBusy || !assignment || assignment.can_manage !== true) return;
@@ -477,8 +535,9 @@
         const data = await request('read', signal); state = model(data); numbers = data.whatsapp_numbers || null;
         assignment = data.inbox_rules && Array.isArray(data.inbox_rules.products) ? data.inbox_rules : null;
         delays = data.inbox_delays && Array.isArray(data.inbox_delays.targets) ? data.inbox_delays : null;
+        survey = data.inbox_survey && typeof data.inbox_survey.enabled === 'boolean' ? data.inbox_survey : null;
         welcome = data.inbox_welcome && Array.isArray(data.inbox_welcome.choices) ? data.inbox_welcome : null;
-        render(); Object.keys(CAPS).forEach(key => renderCap(key)); renderNumbers(); renderAssignment(); renderDelays(); renderWelcome();
+        render(); Object.keys(CAPS).forEach(key => renderCap(key)); renderNumbers(); renderAssignment(); renderDelays(); renderWelcome(); renderSurvey();
       }
       catch (failure) { if (failure.name !== 'AbortError') throw failure; return; }
       if (state.canConfigureDelivery) await loadDelivery();

@@ -216,8 +216,8 @@ uses the existing four-layer model; see [booking form authoring](CRM-BOOKING-FOR
 
 ### Destination visual authoring — 19 November 2026
 
-Destination and Edition headers reuse `workspace-overview` and
-`workspace-header-toggle`, including the separating left border on toggle cells.
+Destination and Edition headers use the [record heading](#record-heading--24-december-2026), whose
+`workspace-header-toggle` cells keep their separating left border.
 Block fullscreen temporarily hides the record header and fills the workspace
 content area; exiting restores the preserved header, scroll and editor nodes.
 
@@ -272,6 +272,19 @@ never a timer; see [CRM-NEXT-EDITION-WHATSAPP.md](CRM-NEXT-EDITION-WHATSAPP.md).
 In a transport link, the + next to « Chauffeur » opens the shared creation wizard as « Créer un
 chauffeur » and selects the new driver without losing the link's draft; see
 [PRESTATAIRES.md](PRESTATAIRES.md) (driver creation).
+
+### Record heading — 24 December 2026
+
+Every record opens on the same card, modelled on the lead (#1727). From top to bottom: a round avatar (initials for a
+person, an icon or a square photo otherwise), the name with its type badge and state badges, one grey line of facts,
+and on the right the number with its copy button and « Autres actions »; then the contact and main buttons; then the
+figures, with switches on the right. A part with nothing to show takes no space.
+
+- `CrmNextRecords.head()` in `records.js` draws it; [its parts](crm-next-core.md#record-heading-1727) are the same for
+  every type. Add no heading styles to a module: a new need is a new part of the builder.
+- Badges say the type and the state. Facts go in the grey line, a value people compare goes in the figures.
+- One filled button at most. Refresh, archive, history and rare edits go in « Autres actions ».
+- The card follows its own width: up to 600 px the number joins the grey line and the figures take two columns.
 
 ### Shared owners and extension points
 
@@ -860,7 +873,7 @@ attention banner retained. Internal capacity outcomes still guard late payments.
 - CRM Next (#1368, `employees-page.js`, `employees.js`, `employees.css`): the shared collection table and workspace,
   like « Utilisateurs ». « Actifs » / « Anciens » segments, role and contract quick filters, no selection and no
   export; below 620 px of pane width the rows become the compact list.
-- The file is a contact-shaped workspace: an identity card (status and role labels, « Confidentiel » note), then
+- The file is a contact-shaped workspace: an identity card (status and role labels, « Confidentiel RH »), then
   « Informations personnelles », « Contrat » and « Paie » as `workspace-facts` with a pen each (check / xmark while
   editing), and « Documents » with a download link per file, a red trash button behind a danger confirmation, and
   the upload row (type, file, « Ajouter ») that wraps with the pane, not the window.

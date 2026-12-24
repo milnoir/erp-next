@@ -54,7 +54,7 @@ test('each section saves the whole type with its draft, its version and a reques
   form.elements.color.value='#abcdef';fire(form.elements.color,'input');expect(form.querySelector('[data-type-color-value]').textContent).toBe('#abcdef');
   await save('identity');
   expect(window.CrmNextTaskData.call).toHaveBeenCalledWith('type_save',{...clone(quality),title:'Contrôle qualité renforcé',color:'#abcdef',active:false},{request_key:'00000001-aaaa-4bbb-8ccc-dddddddddddd'},{write:true});
-  expect(host.querySelector('#record-name').textContent).toBe('Contrôle qualité renforcé');expect(host.querySelector('[data-type-summary]').textContent).toBe('ArchivéVersion 33 champs');
+  expect(host.querySelector('#record-name').textContent).toBe('Contrôle qualité renforcé');expect([...host.querySelectorAll('.identity-name .status-cell,.identity-fact')].map(node=>node.textContent)).toEqual(['Archivé','Version 3','3 champs']);
   expect(block('identity').querySelector('[data-type-form]')).toBeNull();expect(document.activeElement).toBe(block('identity').querySelector('[data-type-edit]'));
   expect(notify).toHaveBeenCalledWith('Type enregistré.');expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({id:quality.id,version:3,active:false}));
   expect(controller.hasDraft()).toBe(false);

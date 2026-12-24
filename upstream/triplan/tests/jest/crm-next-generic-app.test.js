@@ -24,7 +24,8 @@ const APPLICATION = `(() => {
   host.kind('note', {default: true, icon: 'note-sticky', label: 'note', shape: 'workspace',
     load: id => window.NotesApi.get(Number(id)),
     companions: note => note.together,
-    render: note => '<header class="identity-top"><h2 id="record-name">' + note.name + '</h2></header>'});
+    render: note => '<section class="card">' + window.CrmNextRecords.head({avatar: {icon: 'note-sticky'},
+      name: note.name, kind: 'Note', id: note.id}) + '</section>'});
   host.page('notes', {match: () => true, list: 'notes', mount: () => {
     W.region('notes', 'notes-page').hidden = false;
     window.CrmNextLayout.prepare('notes', {hasTabs: false});

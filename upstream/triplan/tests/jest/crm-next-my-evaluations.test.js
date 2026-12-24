@@ -45,7 +45,7 @@ describe('my evaluations record',()=>{
   test('shows the trip, date, KPI status, context, scores and comments; no number, copy, link or action',()=>{
     const root=show(raw());
     expect(root.querySelector('#record-name').textContent).toBe('Test — Atlas Imlil – Toubkal');
-    expect(root.querySelector('.evaluation-identity p').textContent).toBe('06/12/2026');
+    expect(root.querySelector('.evaluation-identity .identity-fact').textContent).toBe('06/12/2026');
     expect(root.querySelector('.status-cell').textContent).toBe('Incluse dans les KPIs');
     expect([...root.querySelectorAll('[data-my-evaluation-block]')].map(node=>node.dataset.myEvaluationBlock)).toEqual(['context','scores','answers']);
     expect([...root.querySelectorAll('dt')].map(node=>node.textContent+' '+node.nextElementSibling.textContent)).toEqual(['Origine CRM','Type Voyage en groupe','Accompagnateurs Test Accompagnateur']);

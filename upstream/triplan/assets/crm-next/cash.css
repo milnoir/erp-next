@@ -31,14 +31,6 @@
 .cash-pending-row .button{display:inline-flex;align-items:center;gap:6px;min-height:34px}
 .cash-pending-empty{padding:12px}
 .cash-workspace{display:flex;flex-direction:column;gap:var(--workspace-gap);min-width:0}
-.cash-identity .identity-top{grid-template-columns:minmax(0,1fr) auto}
-.cash-identity h2{font-size:20px;margin:0;overflow-wrap:anywhere}
-.cash-identity p{margin:5px 0 0;color:var(--muted);font-size:12px}
-.cash-identity .record-id{display:flex;align-items:center;gap:4px;min-width:0}
-.cash-identity .workspace-facts{margin:12px 0 0}
-.cash-balance{font-size:16px;font-variant-numeric:tabular-nums}
-.cash-actions{display:flex;justify-content:flex-end;margin-top:12px}
-.cash-actions .button{display:inline-flex;align-items:center;gap:6px;min-height:34px}
 .cash-details{display:grid;gap:var(--workspace-gap)}
 .cash-count{margin-left:auto;font-size:11px;color:var(--muted)}
 .cash-lines{list-style:none;margin:0;padding:0;display:grid}
@@ -55,5 +47,5 @@
 .cash-more{margin-top:10px;width:100%;justify-content:center;min-height:34px}
 .cash-form-row{margin-top:12px}
 @media(max-width:480px){.cash-form .field-grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:767px){.cash-list-row{grid-template-columns:minmax(0,1fr) auto}.cash-list-open{min-height:44px;justify-content:center}.cash-pending-row .button{flex:1 1 100%;justify-content:center;min-height:44px}.cash-more,.cash-actions .button{min-height:44px}.cash-actions .button{flex:1;justify-content:center}}
-@media(max-width:400px){.cash-identity h2{font-size:18px}.cash-line{grid-template-columns:minmax(0,1fr)}.cash-line-side{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;text-align:left}}
+@media(max-width:767px){.cash-list-row{grid-template-columns:minmax(0,1fr) auto}.cash-list-open{min-height:44px;justify-content:center}.cash-pending-row .button{flex:1 1 100%;justify-content:center;min-height:44px}.cash-more{min-height:44px}}
+@media(max-width:400px){.cash-line{grid-template-columns:minmax(0,1fr)}.cash-line-side{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;text-align:left}}

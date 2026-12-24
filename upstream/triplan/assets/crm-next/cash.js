@@ -6,14 +6,12 @@
   'use strict';
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
-  const button=(attribute,label,glyph)=>'<button type="button" class="icon-button" '+attribute+' aria-label="'+esc(label)+'" title="'+esc(label)+'">'+icon(glyph)+'</button>';
   const TYPES={avance:'Avance',encaissement:'Encaissement en espèces',depense:'Dépense',remise:'Remise',transfert:'Transfert'};
   const STATUSES={attente:['pending','En attente'],confirme:['confirmed','Confirmé'],annule:['canceled','Annulé']};
   const money=value=>window.CrmNextI18n?.money?window.CrmNextI18n.money(Number(value)||0,{minimumFractionDigits:2,maximumFractionDigits:2}):(Number(value)||0).toFixed(2)+' MAD';
   const signed=value=>(value>0?'+':value<0?'−':'')+money(Math.abs(value));
   const day=value=>/^\d{4}-\d{2}-\d{2}/.test(value||'')?value.slice(0,10).split('-').reverse().join('/'):'';
   const when=value=>value&&/T\d{2}:\d{2}/.test(value)?day(value)+' '+value.slice(11,16):day(value);
-  const facts=entries=>'<dl class="identity-read workspace-facts">'+entries.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
   const badge=(tone,label)=>'<span class="status-cell '+tone+'">'+esc(label)+'</span>';
 
   function movement(line){
@@ -24,10 +22,14 @@
       +'</div><div class="cash-line-side"><span class="cash-amount'+(line.statut==='annule'?' is-void':line.montant<0?' is-out':' is-in')+'">'+esc(signed(line.montant))+'</span>'
       +'<span class="cash-when">'+esc(when(line.recorded_at))+'</span>'+(line.statut!=='confirme'?badge(tone,label):'')+'</div></li>';
   }
+  function head(record){
+    const trips=record.voyages||[],wait=record.en_attente||{};
+    return window.PrototypeRecords.head({name:record.name,kind:'Caisse',states:[record.au_dessus&&{label:'Au-dessus du plafond',tone:'unpaid'}],id:record.id,line:[record.accompagnateur&&'Accompagnateur',record.limite>0?'Plafond '+money(record.limite):'Aucun plafond'],
+      actions:[record.accompagnateur===true&&{label:'Avance',icon:'plus',primary:true,attrs:'data-cash-advance'}],columns:2,
+      figures:[['Solde',money(record.solde)],['À recevoir, en attente',wait.entrant?money(wait.entrant):'—'],['À remettre, en attente',wait.sortant?money(wait.sortant):'—'],['Soldes de voyage',trips.length?money(trips.reduce((sum,trip)=>sum+trip.solde,0)):'—']].map(([label,value])=>({label,html:'<strong>'+esc(value)+'</strong>'}))});
+  }
   function render(record){
-    return '<div class="cash-workspace"><section class="card cash-identity"><div class="identity-top"><div><h2 id="record-name" tabindex="-1">'+esc(record.name)+'</h2><p data-cash-meta></p></div>'
-      +'<span class="record-id"><span>#'+esc(record.id)+'</span>'+button('data-cash-copy','Copier l’identifiant','copy')+'</span></div><div data-cash-figures></div>'
-      +'<div class="cash-actions"><button type="button" class="button primary" data-cash-advance>'+icon('plus')+'<span>Avance</span></button></div></section>'
+    return '<div class="cash-workspace"><section class="card cash-identity">'+head(record)+'</section>'
       +'<div class="cash-details"><section class="card" data-cash-block="pending"><div class="card-heading"><h3>En attente de sa confirmation</h3><span class="cash-count" data-cash-pending-count></span></div><ul class="cash-lines" data-cash-pending></ul></section>'
       +'<section class="card" data-cash-block="trips"><div class="card-heading"><h3>Soldes de voyage</h3></div><ul class="cash-lines" data-cash-trips></ul></section>'
       +'<section class="card cash-history-card" data-cash-block="history"><div class="card-heading"><h3>Mouvements</h3></div><ul class="cash-lines" data-cash-history></ul>'
@@ -36,17 +38,6 @@
   function mount(host,initial,options={}){
     let record=initial,lines=[...(initial.historique?.mouvements||[])],next=initial.historique?.suivant??null,loading=false,disposed=false;
     const data=options.data||window.TriplanNextCash,events=new AbortController(),q=selector=>host.querySelector(selector),notify=message=>options.notify?.(message);
-    function header(){
-      q('#record-name').textContent=record.name;
-      q('[data-cash-meta]').textContent=[record.accompagnateur?'Accompagnateur':'',record.limite>0?'Plafond '+money(record.limite):'Aucun plafond'].filter(Boolean).join(' · ');
-      const open=(record.voyages||[]).reduce((sum,trip)=>sum+trip.solde,0);
-      q('[data-cash-figures]').innerHTML=facts([
-        ['Solde',' <strong class="cash-balance">'+esc(money(record.solde))+'</strong>'+(record.au_dessus?' '+badge('unpaid','Au-dessus du plafond'):'')],
-        ['À recevoir, en attente',esc(record.en_attente?.entrant?money(record.en_attente.entrant):'—')],
-        ['À remettre, en attente',esc(record.en_attente?.sortant?money(record.en_attente.sortant):'—')],
-        ['Soldes de voyage',esc((record.voyages||[]).length?money(open):'—')]]);
-      q('[data-cash-advance]').hidden=record.accompagnateur!==true;
-    }
     function blocks(){
       const pending=record.a_confirmer||[];q('[data-cash-pending-count]').textContent=pending.length?String(pending.length):'';
       q('[data-cash-pending]').innerHTML=pending.length?pending.map(item=>'<li class="cash-line"><div class="cash-line-main"><strong>'+esc(TYPES[item.type]||(item.type==='tresorier'?'Trésorerie du voyage':item.type))+'</strong><span>'+esc(['de '+(item.de?.nom||'—'),item.voyage_nom].filter(Boolean).join(' · '))+'</span>'+(item.note?'<span class="cash-note">'+esc(item.note)+'</span>':'')+'</div><div class="cash-line-side">'+(item.montant?'<span class="cash-amount is-in">'+esc(money(item.montant))+'</span>':'')+'<span class="cash-when">'+esc(when(item.recorded_at))+'</span></div></li>').join(''):'<li class="cash-empty">Rien en attente.</li>';
@@ -56,7 +47,7 @@
       q('[data-cash-history]').innerHTML=lines.length?lines.map(movement).join(''):'<li class="cash-empty">Aucun mouvement.</li>';
       const more=q('[data-cash-more]');more.hidden=next===null;more.disabled=loading;more.setAttribute('aria-busy',String(loading));more.textContent=loading?'Chargement…':'Voir plus';
     }
-    function sync(fresh){record=fresh;lines=[...(fresh.historique?.mouvements||[])];next=fresh.historique?.suivant??null;header();blocks();history();}
+    function sync(fresh){record=fresh;lines=[...(fresh.historique?.mouvements||[])];next=fresh.historique?.suivant??null;window.PrototypeRecords.paintHead(q('.cash-identity'),head(record));blocks();history();}
     async function more(){
       if(loading||next===null)return;loading=true;history();const alert=q('.cash-error');alert.hidden=true;
       try{const page=await data.history(record.id,next);if(disposed)return;const known=new Set(lines.map(line=>line.id+':'+line.caisse+':'+line.montant));lines.push(...page.mouvements.filter(line=>!known.has(line.id+':'+line.caisse+':'+line.montant)));next=page.suivant??null;}
@@ -65,13 +56,12 @@
     }
     // Rereads the person when no page is loading. A new movement restarts the history from its first page; otherwise
     // the pages already read stay open and only the figures (the limit is not in the version) are redrawn.
-    async function heartbeat(){if(loading||disposed)return;const fresh=await data.get(record.id);if(disposed||loading)return;const changed=fresh.version!==record.version;if(changed)sync(fresh);else{record=fresh;header();blocks();}if(changed)await options.onReconciled?.(fresh);}
+    async function heartbeat(){if(loading||disposed)return;const fresh=await data.get(record.id);if(disposed||loading)return;const changed=fresh.version!==record.version;if(changed)sync(fresh);else{record=fresh;window.PrototypeRecords.paintHead(q('.cash-identity'),head(record));blocks();}if(changed)await options.onReconciled?.(fresh);}
     const signal={signal:events.signal};
     host.addEventListener('click',event=>{
       const target=event.target.closest('button');if(!target)return;
       if(target.hasAttribute('data-cash-more'))void more();
       if(target.hasAttribute('data-cash-advance'))options.advance?.(record);
-      if(target.hasAttribute('data-cash-copy'))window.PrototypeCopy?.write(target,String(record.id)).catch(()=>notify('Copie impossible.'));
     },signal);
     sync(record);
     return {sync,heartbeat,refresh:heartbeat,hasDraft:()=>false,busy:()=>loading,resume(){},

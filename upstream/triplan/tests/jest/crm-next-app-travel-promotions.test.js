@@ -82,7 +82,7 @@ test('?promotion_id= opens the record from the list read, without a lease; the l
   expect(document.querySelector('#record-content #record-name').textContent).toBe('Test — Renommé ailleurs');
   // A code changed on the list (an archive) reaches its open record.
   pageAdapter.changed({...window.TriplanNextTravelPromotions.model(listing.records[0]),state:'archived',archived:true,active:false,version:'v3'});await flush();
-  expect(document.querySelector('#record-content .promotion-identity .status-cell').textContent).toBe('Archivé');
+  expect(document.querySelector('#record-content .identity-name .status-cell').textContent).toBe('Archivé');
 });
 
 test('a code saved or archived in its record updates its row and its menu',async()=>{

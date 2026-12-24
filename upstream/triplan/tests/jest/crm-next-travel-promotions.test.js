@@ -34,7 +34,7 @@ beforeEach(()=>{
     if(values.operation==='archive')return {record:{...server.list.records.find(row=>row.id===Number(values.id)),active:false,archived:true,state:'archived',version:'v-archived'}};
     return {record:code(Number(values.id)||7200,{name:values.promotion_name,code:values.promotion_code,type:values.promotion_type,value:Number(values.promotion_value),version:'v-saved'})};})};
   window.CrmConfirm={open:jest.fn(async()=>confirmed)};window.PrototypeCopy={write:jest.fn(async()=>{})};
-  window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.PrototypeLayout={onResize:()=>jest.fn()};window.PrototypeRecords={empty:({title,detail})=>'<p class="empty">'+title+' — '+detail+'</p>'};
+  window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.PrototypeLayout={onResize:()=>jest.fn()};window.PrototypeRecords={...window.CrmNextRecords,empty:({title,detail})=>'<p class="empty">'+title+' — '+detail+'</p>'};
   window.PrototypeSkeleton={shapes:{},table:jest.fn(),show:jest.fn(()=>jest.fn())};window.PrototypeTableReorder={mount:jest.fn()};
   window.PrototypeCollectionTable={arrangeToolbar:jest.fn(),dependencies:jest.fn(async()=>{}),toolbar:jest.fn(),capabilities:jest.fn(),scrollbar:jest.fn(),filters:jest.fn(),zoom:jest.fn()};
   // A local table that paints its source rows, as the shared framework does after _triplanLocalReload().
@@ -167,7 +167,7 @@ describe('the record',()=>{
   test('it reads as the classic editor: identity, « Code et remise », « Validité et limites »',async()=>{
     await mountRecord();
     expect(host.querySelector('#record-name').textContent).toBe('Test — Été');
-    expect(host.querySelector('.promotion-identity .promotion-code').textContent).toBe('TEST-7101');
+    expect(host.querySelector('.contact-actions [data-promotion-copy]').textContent).toBe('TEST-7101');
     expect(facts('code')).toEqual(['Test — Été','TEST-7101','10 % · Pourcentage','Voyages de groupe et activités']);
     expect(facts('limits')).toEqual(['Jusqu’au 07/02/2027','12 / 50','Non','Non','Oui · Actif']);
     expect(P.actions(window.TriplanNextTravelPromotions.model(code(1))).map(item=>item.label)).toEqual(['Modifier','Copier le code','Actualiser','Archiver']);
@@ -211,7 +211,7 @@ describe('the record',()=>{
     confirmed=false;await controller.run('archive');expect(calls.filter(values=>values.operation==='archive')).toEqual([]);
     confirmed=true;await controller.run('archive');await settle();
     expect(calls.at(-1)).toEqual({action:'triplan_travel_promotions',operation:'archive',id:'7101',version:'v7101'});
-    expect(host.querySelector('.promotion-identity .status-cell').textContent).toBe('Archivé');expect(saved.at(-1)).toMatchObject({archived:true});
+    expect(host.querySelector('.identity-name .status-cell').textContent).toBe('Archivé');expect(saved.at(-1)).toMatchObject({archived:true});
     await controller.run('copy');await settle();expect(window.PrototypeCopy.write).toHaveBeenCalledWith(null,'TEST-7101');
     host.querySelector('[data-promotion-edit="code"]').click();await controller.run('refresh');
     expect(adapter.notice).toHaveBeenLastCalledWith('Enregistrez ou annulez les modifications avant d’actualiser.');

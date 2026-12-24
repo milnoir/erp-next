@@ -1,20 +1,72 @@
+# CRM Next: one heading for every record (v2) — #1727 — 2026-12-24
+
+- Shared core and modules: to sync to ERP Next. Branch `feature/shared-record-header-20261224` from `develop`; PR to `develop` only.
+- Asked by the user, who prefers the lead's heading: the 19 record types now draw the same card. See
+  [DESIGN-CRM.md](DESIGN-CRM.md#record-heading--24-december-2026) and
+  [crm-next-core.md](crm-next-core.md#record-heading-1727).
+- Agreed changes: the lead's payment step turns teal only once paid (display only); « Lier un lead » joins the contact
+  buttons; a provider shows its phone and email; an object shows its number. Moved to « Autres actions »: an evaluation's
+  KPI exclusion and revisions, an object's details, a user's archive, the refresh of a task and of a task type.
+- The agenda's « Nouvel événement » has the height of the other controls.
+
+# Marketing: satisfaction question of a resolved conversation (v2) — #995 — 2026-12-24
+
+- Epic #957. Branch `feature/995-satisfaction-20261224` from `develop`; PR to `develop` only.
+- Two minutes after « Résolue », the client rates the exchange from 1 to 5, on WhatsApp or by email; scores show in « Délais » by
+  agent, channel and week. Off until an administrator turns it on. See [MARKETING.md](MARKETING.md#satisfaction-question-995).
+- Left: the trial on the test phone and a test address (the user's OK first).
+
+# CRM Next: link and unlink leads from the record (v2) — #1697 — 2026-12-24
+
+- Branch `feature/1697-lead-linking`, PR #1710 to `develop` only. Triplan's own files (`Services/Leads/LeadLinks`,
+  `lead-links.js`): nothing to sync to ERP Next. No new field, no migration.
+- Rules: [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md), « Linking and unlinking leads from the CRM ».
+- The website refuses payment for a booking that is partly paid (`partially_paid`) and for an activity whose number of
+  participants changed. The user approved this for staging on 2026-12-24.
+- On staging since 2026-12-24, and checked there with real ACF data on eight invented leads, since deleted: links, money
+  choices, forced failures, history, second editor, partly paid booking. See the
+  [release note](releases/2026-12-24-lead-linking.md).
+- Fixed after these checks (#1723, on staging): the keyboard focus after the last traveller is unlinked.
+- Tracking: a traveller unlinked less than 48 h after creation can show as « lead manquant ».
+
 # CRM Next: one row and one height above every table (v2) — #1714 — 2026-12-24
 
-- Shared core, to sync to ERP Next. Branch `fix/collection-bar-heights-20261224` from `develop`; PR to `develop` only.
+- Shared core, synced to ERP Next and pushed on 2026-12-24 (`c7b94af`). Branch `fix/collection-bar-heights-20261224` from `develop`; PR to `develop` only.
 - Asked by the user: the controls above the table and the tab bar always have the same height, and the table always starts
   level with the record. Before, 22 of the 32 table pages started 2 or 4 px lower than the record, and a long status
   wrapped in a narrow list pushed the table 39 px down.
 - One row at every width; what does not fit goes behind « … ». See
   [DESIGN-CRM.md](DESIGN-CRM.md#collection-controls-and-loading-order--23-november-2026). Rule U80 is in
-  `docs/crm-ui-evolution/RULES.md`, a shared file: its own PRs to `develop` and `main`.
+  `docs/crm-ui-evolution/RULES.md`, a shared file: merged into `develop` (#1717) and `main`
+  (#1718) on 2026-12-24, with the user's permission.
+- On staging since 2026-12-24 (#1716), measured there on 31 pages: one height, table level with the record, except where a
+  page keeps figures or notices above its table (promo codes, stock, WhatsApp templates).
+
+# CRM Next: a closed record leaves the address, for every kind (v2) — #1713 — 2026-12-24
+
+- Shared core, synced to ERP Next and pushed on 2026-12-24 (`c7b94af`). Branch `fix/1713-closed-record-address-20261224` from `develop`; PR to `develop` only.
+- Closing the record the address names removes it from the address, so a reload does not open it again. #1388 did this for
+  users and roles only; `workspace-host.js` now does it for all, from each page's `opens(query)`. See
+  [crm-next-core.md](crm-next-core.md#application-contract-1094), step 2.
+- Triplan's leads and contacts pages keep the list the server took from the record (`tab`, `segment`).
+- On staging since 2026-12-24 (#1715), checked there with a lead link without `tab`, a provider contact without `segment`, an
+  edition and a task. Staging has no company contact to try.
+
+# Marketing: request form inside WhatsApp (v2) — #994, part 2 — 2026-12-24
+
+- Epic #957. Branch `feature/994-request-form-20261224` from `develop`; PR to `develop` only.
+- « Groupe privé » and « Entreprise » open a short form in WhatsApp; sent, it completes the person's « Nouveau » request or makes a
+  new lead, tied to the conversation. See [MARKETING.md](MARKETING.md#request-form-inside-whatsapp-994-part-2).
+- Both forms exist as drafts on Meta's test account, valid. Left: the trial on the test phone, with part 1 (the user's OK
+  first); at the launch (#622), « Créer chez Meta » on production.
 
 # Marketing: first automatic answer on WhatsApp (v2) — #994, part 1 — 2026-12-24
 
-- Epic #957. Branch `feature/994-inbox-welcome-20261224` from `develop`; PR to `develop` only.
+- Epic #957. On staging since 2026-12-24 (PR #1709), switched off.
 - Whoever starts a WhatsApp conversation is welcomed within seconds with five choices; the next departures and the activities
   come from the catalogue. Off until an administrator turns it on in « Réglages marketing ». See
   [MARKETING.md](MARKETING.md#first-automatic-answer-on-whatsapp-994).
-- Left: a trial on the test phone (the user's OK first), then part 2, the request form inside WhatsApp.
+- Left: a trial on the test phone (the user's OK first).
 
 # CRM Next: a role created in the CRM can save again (v2) — #1705 — 2026-12-24
 
@@ -26,7 +78,7 @@
 
 # CRM Next: no « Aucune tâche » before the tasks arrive (v2) — #1694 — 2026-12-24
 
-- Shared core, to sync to ERP Next. Branch `fix/tasks-empty-flash-20261224` from `develop`; PR to `develop` only.
+- Shared core, synced to ERP Next (`062f9bc`). Branch `fix/tasks-empty-flash-20261224` from `develop`; PR to `develop` only.
 - The Tasks page drew its own empty message as soon as it was laid out, before asking for the tasks, and also after a
   failed load. It now uses the shared table's message, which waits for an answer and stays away after a failed one. See
   [DESIGN-CRM.md](DESIGN-CRM.md#collection-controls-and-loading-order--23-november-2026).
@@ -34,7 +86,7 @@
 
 # CRM Next: shared core, five parallel changes (v2) — 2026-12-24
 
-One ERP Next sync for all of them and for #1694: to do. Each PR says what ERP Next can then drop or must switch.
+Synced to ERP Next with #1694 and pushed on 2026-12-24 (`062f9bc`, `6bb9aa0`).
 
 - **Route keys and contacts (#1454, #1299).** The core merges its route keys with the project's (`renderer.query_keys`), so
   `CrmNextApp\Shell::QUERY_KEYS` lists only Triplan's own; `contact_id` is a core key. [crm-next-core.md](crm-next-core.md)

@@ -7,6 +7,7 @@ use TriplanCRM\Marketing\Inbox\InboxAssignments;
 use TriplanCRM\Marketing\Inbox\InboxArrivals;
 use TriplanCRM\Marketing\Inbox\InboxDelayAlerts;
 use TriplanCRM\Marketing\Inbox\InboxNotes;
+use TriplanCRM\Marketing\Inbox\InboxSurvey;
 use TriplanCRM\Support\Admin\CrmMenu;
 
 /**
@@ -33,6 +34,8 @@ final class Marketing
         Hooks::add('tasks.notice_links', InboxNotes::links());
         Hooks::add('tasks.notice_links', InboxDelayAlerts::links());
         Hooks::add('tasks.notice_links', InboxArrivals::links());
+        // A low score given to an exchange (#995).
+        Hooks::add('tasks.notice_links', InboxSurvey::links());
     }
 
     /** The section's pages, in menu order. */

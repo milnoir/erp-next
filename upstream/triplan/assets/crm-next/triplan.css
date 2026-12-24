@@ -162,7 +162,6 @@ html.reduce-motion .crm-edition-switch__track::after { transition:none; }
 @container record (max-width:400px) {
   .coupon-activate { margin-left:auto; }
 }
-.destination-identity .identity-top { align-items:start; }
 .destination-editions { display:flex; flex-wrap:wrap; gap:6px; }
 .destination-editions { margin-top:12px; }
 .destination-rich .prototype-rich { min-width:0; }
@@ -295,5 +294,17 @@ dialog.crm-edition-cell-popup.is-dialog { width:min(560px,calc(100vw - 32px)); m
 .contact-company .table-secondary { color:var(--muted); }
 .status-cell.client_fidele { background:#e8efff; color:#254fab; }
 html[data-theme="dark"] .status-cell.client_fidele { background:#263653; color:#b9cdff; }
-/* « Fiche employé » (#1368): the HR right gives the user record the « Autres actions » menu, beside its number. */
-.user-identity .identity-top:has(>[data-context-header]){grid-template-columns:minmax(0,1fr) auto auto}
+/* Link or unlink a lead (#1697): the record's two actions, and what their dialog says before confirming. */
+.lead-links:not([hidden]) { display:contents; }
+.lead-link-entry [data-link-preview] { margin-top:14px; }
+.lead-link-entry :is([data-link-status],[data-link-total]):empty { display:none; }
+.lead-link-note { display:flex; align-items:flex-start; gap:8px; margin:0 0 8px; color:var(--muted); font-size:var(--type-ui); line-height:1.5; }
+.lead-link-note > i { flex:none; margin-top:3px; }
+.lead-link-note > span { min-width:0; overflow-wrap:anywhere; }
+.lead-link-note[data-tone="warning"] { padding:8px 10px; border-radius:var(--control-radius); background:var(--field); color:var(--text); }
+.lead-link-note[data-tone="warning"] > i { color:var(--warning); }
+.lead-link-entry .field + .lead-link-note { margin-top:10px; }
+.lead-link-amounts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:10px; }
+@media (max-width:767px),(pointer:coarse) {
+  .next-payment-entry.lead-link-entry .payment-buttons .button { min-height:44px; }
+}

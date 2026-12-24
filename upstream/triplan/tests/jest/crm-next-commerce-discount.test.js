@@ -49,8 +49,9 @@ test('a promotion is read as the classic editor shows it; its state follows the 
 
 test('the record shows its identity and the two classic sections, each with its pen',()=>{
   mount();
-  expect(text(host.querySelector('.commerce-kicker'))).toBe('Promotion boutique');expect(text(host.querySelector('#record-name'))).toBe('Test — Été');
-  expect(text(host.querySelector('.commerce-identity-line'))).toBe('Active 10 % ETE2026');
+  expect(text(host.querySelector('.identity-name .badge'))).toBe('Promotion boutique');expect(text(host.querySelector('#record-name'))).toBe('Test — Été');
+  expect(text(host.querySelector('.identity-name .status-cell'))).toBe('Active');expect(text(host.querySelector('.identity-fact'))).toBe('10 % de remise');
+  expect(text(host.querySelector('.contact-actions [data-record-copy-id="ETE2026"]'))).toBe('ETE2026');
   expect([...host.querySelectorAll('[data-discount-edit]')].map(node=>node.getAttribute('aria-label'))).toEqual(['Modifier règle','Modifier validité et limites']);
   // A target the list does not have any more keeps its number.
   expect(facts('rule')).toEqual({'Nom interne':'Test — Été','Code client':'ETE2026',Remise:'10 %',Application:'Produits ciblés','Produits ciblés':'Test — Gourde — TEST-GOURDE, Produit #9999'});
@@ -58,8 +59,8 @@ test('the record shows its identity and the two classic sections, each with its 
   expect(D.actions(item()).map(entry=>entry.action)).toEqual(['edit','refresh','archive']);
   controller.destroy();document.body.replaceChildren();
   mount(item({code:'',scope:'categories',category_ids:['42'],status:'archived',active:false,minimum_amount:null}));
-  expect(text(host.querySelector('.commerce-identity-line'))).toBe('Archivée 10 % Remise automatique');
-  expect(text(host.querySelector('.commerce-archived'))).toBe('Promotion archivée : l’activer et l’enregistrer la remet en service.');
+  expect(text(host.querySelector('.identity-name .status-cell'))).toBe('Archivée');expect([...host.querySelectorAll('.identity-fact')].map(text)).toEqual(['10 % de remise','Remise automatique']);expect(host.querySelector('.contact-actions')).toBeNull();
+  expect(text(host.querySelector('.identity-note'))).toBe('Promotion archivée : l’activer et l’enregistrer la remet en service.');
   expect(facts('rule')).toMatchObject({'Code client':'Remise automatique, sans code','Catégories ciblées':'Équipement'});expect(facts('limits')['Panier minimum']).toBe('Aucun');
   expect(D.actions(item({status:'archived'})).map(entry=>entry.action)).toEqual(['edit','refresh']);
 });
@@ -114,7 +115,7 @@ test('« Archiver » asks first, then reads the promotion again; it waits for th
   expect(window.CrmConfirm.open).toHaveBeenLastCalledWith(expect.objectContaining({title:'Archiver cette promotion ?',details:[{label:'Promotion',value:'Test — Été'},{label:'Code',value:'ETE2026'}],danger:true}));
   data.getDiscount.mockResolvedValueOnce(item({status:'archived',active:false,version:'v2'}));await controller.run('archive');await settle();
   expect(data.archiveDiscount).toHaveBeenCalledWith(40);expect(options.notify).toHaveBeenCalledWith('La promotion a été archivée.');
-  expect(text(host.querySelector('.commerce-identity-line'))).toBe('Archivée 10 % ETE2026');expect(options.onSaved).toHaveBeenLastCalledWith(expect.objectContaining({archived:true}));
+  expect(text(host.querySelector('.identity-name .status-cell'))).toBe('Archivée');expect(options.onSaved).toHaveBeenLastCalledWith(expect.objectContaining({archived:true}));
 });
 
 test('the data module sends the classic actions: a version for a change, a key for a new promotion, French refusals',async()=>{

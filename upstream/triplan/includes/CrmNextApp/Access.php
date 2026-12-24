@@ -226,7 +226,7 @@ final class Access
         if ($action === 'triplan_private_trip_source') return self::recordPermissions(absint($request['lead_id'] ?? 0));
         if (in_array($action,['triplan_wa_group_read','triplan_wa_group_action','triplan_wa_group_organiser'],true)) return self::recordPermissions(absint($request['record_id'] ?? 0));
         if ($action === 'triplan_wa_group_message') return ['configuration.triplan-options'];
-        if (in_array($action, ['upload_lead_bank_transfer_proof', 'get_lead_payment_link', 'get_lead_payzone_refunds', 'record_lead_payzone_refund', 'refresh_lead_payzone_refunds', 'search_payment_transfer_leads', 'transfer_lead_payment'], true)) {
+        if (in_array($action, ['upload_lead_bank_transfer_proof', 'get_lead_payment_link', 'get_lead_payzone_refunds', 'record_lead_payzone_refund', 'refresh_lead_payzone_refunds', 'search_payment_transfer_leads', 'transfer_lead_payment', 'search_lead_links', 'preview_lead_link', 'change_lead_link'], true)) {
             return self::ajaxPermissions('record_lead_payment_transaction', $request);
         }
         if ($action === 'triplan_team_evaluations') return ($request['operation'] ?? 'list') === 'submit' ? [] : ['analytics.team-evaluations'];

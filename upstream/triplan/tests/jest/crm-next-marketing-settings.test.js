@@ -420,6 +420,46 @@ describe('inbox response times',()=>{
   });
 });
 
+describe('satisfaction question of a resolved conversation',()=>{
+  let host,controller,request,notice;
+  const survey=extra=>({enabled:false,revision:2,delay_minutes:2,period_days:30,test_minutes:0,can_manage:true,updated_at:'',updated_by:'',...extra});
+  const card=()=>host.querySelector('.marketing-inbox-survey');
+  const mount=async data=>{
+    request=jest.fn(async operation=>operation==='read'?{...state(),inbox_survey:data}:data);
+    controller=window.TriplanNextMarketingSettings.mount(host,{request,confirm:jest.fn(async()=>true),notice});await controller.ready;await flush();
+  };
+  beforeEach(()=>{
+    document.body.innerHTML='<main id="dashboards-page"></main>';host=document.querySelector('#dashboards-page');
+    window.eval(read('marketing-settings.js'));notice=jest.fn();
+  });
+  afterEach(()=>{controller?.destroy();delete window.TriplanNextMarketingSettings;});
+
+  test('turns it on; a refusal keeps the choice',async()=>{
+    await mount(survey());
+    const send=async()=>{card().querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();};
+    expect([card().querySelector('.badge').textContent,card().querySelector('[name="enabled"]').checked]).toEqual(['Désactivée',false]);
+    expect(card().textContent).toContain('2 minutes après « Résolue »');
+    expect(card().textContent).not.toContain('Hors production');
+    card().querySelector('[name="enabled"]').checked=true;
+    request.mockRejectedValueOnce(Error('Ces réglages ont changé.'));
+    await send();
+    const [operation,,fields]=request.mock.calls.at(-1);
+    expect([operation,fields.revision,JSON.parse(fields.survey)]).toEqual(['inbox_survey_save','2',{enabled:true}]);
+    expect([document.activeElement,card().querySelector('[name="enabled"]').checked]).toEqual([card().querySelector('[role="alert"]'),true]);
+    request.mockResolvedValueOnce(survey({enabled:true,revision:3,test_minutes:10,updated_at:'2026-12-24T10:00:00+01:00',updated_by:'Nadia <b>Admin</b>'}));
+    await send();
+    expect(notice).toHaveBeenCalledWith('Question de satisfaction activée.');
+    expect([card().querySelector('.badge').textContent,card().querySelector('[role="alert"]'),card().querySelector('b')]).toEqual(['Activée',null,null]);
+    expect(card().textContent).toContain('de nouveau après 10 minutes');
+  });
+
+  test('others read it without changing it',async()=>{
+    await mount(survey({can_manage:false,enabled:true}));
+    expect([card().querySelector('[name="enabled"]').disabled,card().querySelector('[type="submit"]')]).toEqual([true,null]);
+    expect(card().textContent).toContain('Réservé aux administrateurs');
+  });
+});
+
 describe('first automatic answer on WhatsApp',()=>{
   let host,controller,request,notice;
   const welcome=extra=>({enabled:false,text:'Bonjour {{prenom}}, que cherchez-vous ?',revision:4,choices:['Voyage en groupe','Parler à un conseiller'],text_max:600,silence_days:30,test_minutes:0,
@@ -464,5 +504,32 @@ describe('first automatic answer on WhatsApp',()=>{
     expect([...card().querySelectorAll('input,textarea')].every(input=>input.disabled)).toBe(true);
     expect(card().querySelector('[type="submit"]')).toBeNull();
     expect(card().textContent).toContain('Réservé aux administrateurs');
+  });
+
+  const forms=(state,ready,problem='')=>({forms:[{title:'Votre voyage privé',account:'',ready,state},{title:'Votre projet <b>entreprise</b>',account:'',ready,state}],problem});
+  const lines=()=>[...card().querySelectorAll('.marketing-request-forms li')].map(line=>line.textContent.replace(/\s+/g,' ').trim());
+
+  test('creates the request forms at Meta, keeps the message being typed, and shows a refusal',async()=>{
+    await mount(welcome({request_forms:forms('À créer',false)}));
+    expect(lines()).toEqual(['Votre voyage privéÀ créer','Votre projet <b>entreprise</b>À créer']);
+    card().querySelector('[name="text"]').value='Bonjour, un essai';
+    request.mockResolvedValueOnce(forms('À créer',false,'Meta refuse le formulaire : <i>erreur</i>'));
+    card().querySelector('[data-forms-sync]').click();
+    expect(card().querySelector('[data-forms-sync]').disabled).toBe(true);
+    await flush();
+    expect(request.mock.calls.at(-1)[0]).toBe('inbox_forms_sync');
+    expect(document.activeElement.textContent).toBe('Meta refuse le formulaire : <i>erreur</i>');
+    expect(notice).not.toHaveBeenCalled();
+    request.mockResolvedValueOnce(forms('Prêt',true));
+    card().querySelector('[data-forms-sync]').click();await flush();
+    expect(notice).toHaveBeenCalledWith('Formulaires à jour.');
+    expect([card().querySelector('[role="alert"]'),card().querySelector('[data-forms-sync]').textContent,card().querySelector('[name="text"]').value]).toEqual([null,'Vérifier chez Meta','Bonjour, un essai']);
+    expect(document.activeElement).toBe(card().querySelector('[data-forms-sync]'));
+  });
+
+  test('others see the forms without the button',async()=>{
+    await mount(welcome({can_manage:false,request_forms:forms('Prêt',true)}));
+    expect(lines()).toHaveLength(2);
+    expect(card().querySelector('[data-forms-sync]')).toBeNull();
   });
 });

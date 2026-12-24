@@ -23,15 +23,6 @@
 .user-list-open:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px;border-radius:4px}
 #user-table-pagination.is-list .table-zoom{display:none}
 .user-workspace{display:flex;flex-direction:column;gap:var(--workspace-gap);min-width:0}
-.user-identity .identity-top{grid-template-columns:minmax(0,1fr) auto}
-.user-identity h2{font-size:20px;margin:0;overflow-wrap:anywhere}
-.user-identity p{margin:5px 0 0;color:var(--muted);font-size:12px}
-.user-identity .record-id{display:flex;align-items:center;gap:4px;min-width:0;max-width:230px}
-.user-identity [data-user-id]{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
-.user-identity .record-id>button{flex:none}
-.user-identity[data-user-kind=role] .record-id{align-self:start}
-.user-identity[data-user-kind=role] .contact-actions[hidden]{display:none}
-.user-identity .contact-actions{margin-top:10px;flex-wrap:wrap}
 .user-details{display:grid;gap:var(--workspace-gap)}
 .user-details .workspace-facts{margin:0}
 .user-workspace .workspace-facts>div:has(.user-devices){grid-column:1/-1}
@@ -68,8 +59,6 @@
 .user-menu-conflict button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-soft);border-color:var(--accent)}
 .user-dialog-form{display:flex;flex-direction:column;gap:12px;min-width:0}
 .user-password-visibility{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text);cursor:pointer}
-.user-identity .contact-actions>a{text-decoration:none}
 .user-dialog-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:8px}
-.user-identity [data-user-operation=archive],.user-identity [data-user-operation=delete]{color:var(--danger);margin-left:auto}
 @media(max-width:767px){.user-list-row{grid-template-columns:20px minmax(0,1fr)}.user-list-row>.status-cell{grid-column:2;justify-self:start}.user-field>input{min-height:40px}}
-@media(max-width:400px){.crm-user-phone-fields{grid-template-columns:minmax(0,1fr);gap:0}.user-action-editor>.user-field{grid-template-columns:minmax(0,1fr)}.user-identity .identity-top{gap:8px}.user-identity h2{font-size:18px}.user-identity .record-id{max-width:145px}}
+@media(max-width:400px){.crm-user-phone-fields{grid-template-columns:minmax(0,1fr);gap:0}.user-action-editor>.user-field{grid-template-columns:minmax(0,1fr)}}

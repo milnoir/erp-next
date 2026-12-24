@@ -339,6 +339,11 @@
         +files.map(file => mediaHtml(file, message.direction === 'out')).join('')
         +(message.quoted ? '<details class="inbox-quoted"><summary>Message cité</summary><p class="inbox-text" dir="auto">'+linked(esc(message.quoted))+'</p></details>' : '');
     }
+    // The score given by email to a satisfaction question, on its page (#995), with its comment. On WhatsApp both are messages.
+    function surveyHtml(survey) {
+      return survey ? '<p class="inbox-score'+(survey.score <= 2 ? ' is-low' : '')+'">'+icon('star')+'<span><strong>Note : '+esc(survey.label)+'</strong>'
+        +(survey.comment ? '<span dir="auto">'+esc(survey.comment).replace(/\n/g, '<br>')+'</span>' : '')+'</span></p>' : '';
+    }
     function messageHtml(message) {
       const out = message.direction === 'out', text = String(message.text || '');
       // A WhatsApp message sent without its text is a template; Instagram and Messenger have none.
@@ -350,6 +355,7 @@
         +(message.channel === 'email' ? emailHtml(message) : heading+mediaHtml(message.media, out)
           +(text ? '<p class="inbox-text" dir="auto">'+formatted(text)+'</p>' : label ? '<p class="inbox-text is-label" dir="auto">'+esc(label)+'</p>' : ''))
         +'<span class="inbox-meta" data-message-meta>'+metaHtml(message)+'</span></div>'
+        +surveyHtml(message.survey)
         +(out && message.error && ['failed', 'rejected'].includes(message.status) ? '<p class="inbox-error">'+icon('triangle-exclamation')+esc(message.error)+'</p>'
           : out && message.status === 'bounced' ? '<p class="inbox-error" title="'+esc(message.error || '')+'">'+icon('triangle-exclamation')+'Email non remis : la messagerie du client l’a refusé.</p>' : '')+'</div>';
     }
@@ -1068,15 +1074,16 @@
       const body = dialog.querySelector('[data-delays-body]');
       const time = seconds => seconds === null || seconds === undefined ? '—' : lasting(seconds), rate = value => value === null || value === undefined ? '—' : value+' %';
       // On a phone each line becomes a block: every figure then carries its column's name.
-      const HEADS = ['Réponses', '1re réponse', 'Dans l’objectif', 'Sans réponse', 'Résolues', 'Résolution'];
-      const figures = row => [row.replies, time(row.first), rate(row.on_target), row.waiting, row.resolved, time(row.resolution)];
+      const score = row => row.scores ? Number(row.score).toLocaleString('fr-FR', {minimumFractionDigits:1})+' / 5 ('+row.scores+')' : '—';
+      const heads = () => ['Réponses', '1re réponse', 'Dans l’objectif', 'Sans réponse', 'Résolues', 'Résolution', ...(data.survey ? ['Satisfaction'] : [])];
+      const figures = row => [row.replies, time(row.first), rate(row.on_target), row.waiting, row.resolved, time(row.resolution), ...(data.survey ? [score(row)] : [])];
       const table = (title, head, rows) => '<section class="inbox-delays-part"><h3>'+esc(title)+'</h3><div class="inbox-delays-scroll" tabindex="0" role="region" aria-label="'+esc(title)+'"><table><thead><tr><th scope="col">'+esc(head)+'</th>'
-        +HEADS.map(label => '<th scope="col">'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'
-        +rows.map(row => '<tr><th scope="row" dir="auto">'+esc(row.name)+'</th>'+figures(row).map((value, index) => '<td data-label="'+esc(HEADS[index])+'"'+(index === 3 && row.waiting ? ' class="is-late"' : '')+'>'+esc(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>';
+        +heads().map(label => '<th scope="col">'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'
+        +rows.map(row => '<tr><th scope="row" dir="auto">'+esc(row.name)+'</th>'+figures(row).map((value, index) => '<td data-label="'+esc(heads()[index])+'"'+(index === 3 && row.waiting ? ' class="is-late"' : '')+'>'+esc(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>';
       function render(focus = '') {
         const at = data.weeks.findIndex(week => week.value === data.week), total = data.total, since = parse(data.since);
         const step = (to, label, name) => '<button type="button" class="icon-button" data-delays-week="'+esc(data.weeks[to]?.value || '')+'" aria-label="'+label+'" title="'+label+'"'+(data.weeks[to] ? '' : ' disabled')+'>'+icon(name)+'</button>';
-        const facts = [['1re réponse', time(total.first)], ['Dans l’objectif', rate(total.on_target)], ['Réponses', total.replies], ['Résolues', total.resolved], ['Résolution', time(total.resolution)]];
+        const facts = [['1re réponse', time(total.first)], ['Dans l’objectif', rate(total.on_target)], ['Réponses', total.replies], ['Résolues', total.resolved], ['Résolution', time(total.resolution)], ...(data.survey ? [['Satisfaction', score(total)]] : [])];
         const targets = data.targets.map(target => target.name+' '+(target.seconds ? lasting(target.seconds) : 'aucun')).join(', ');
         const late = data.late ? ' dont '+data.late+' en retard' : '';
         window.PrototypeControls?.release?.(body);
@@ -1089,6 +1096,7 @@
             : '<div class="inbox-empty">'+icon('stopwatch')+'<p>'+(data.everyone ? 'Aucune réponse à mesurer cette semaine-là.' : 'Rien à votre nom cette semaine-là.')+'</p></div>')
           +'<div class="inbox-delays-notes">'+(data.waiting ? '<p class="is-strong">En ce moment, '+(data.waiting > 1 ? data.waiting+' clients attendent' : '1 client attend')+(data.everyone ? ' une réponse' : ' votre réponse')+(late ? ','+late : '')+'.</p>' : '')
           +(data.closed ? '<p>'+(data.closed > 1 ? data.closed+' attentes closes' : '1 attente close')+' sans réponse dans l’équipe (conversation résolue, un « merci » par exemple).</p>' : '')
+          +(data.survey ? '<p>Satisfaction : note moyenne sur 5 et nombre de notes de la semaine, au nom du dernier collègue qui a répondu. '+(data.asked > 1 ? data.asked+' questions envoyées' : data.asked ? '1 question envoyée' : 'Aucune question envoyée')+' par l’équipe cette semaine-là.</p>' : '')
           +'<p>Temps réel, jour et nuit. Valeur du milieu : la moitié des clients a attendu moins. Objectifs : '+esc(targets)+'.'+(since ? ' Mesuré depuis le '+esc(since.toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'}))+'.' : '')+'</p></div>';
         window.PrototypeControls?.enhance?.(body);
         // The arrow just pressed can now be at its end: the week's choice takes the focus.
@@ -1610,7 +1618,7 @@
         const data = await request('status', signal, {id:String(id), status:select.value});
         if (destroyed || id !== current) return;
         thread.conversation = data.conversation;
-        notice('Conversation '+data.conversation.status_label.toLowerCase()+'.');
+        notice('Conversation '+data.conversation.status_label.toLowerCase()+'.'+(data.survey_minutes ? ' Le client pourra noter l’échange dans '+data.survey_minutes+' minutes, sauf si vous la rouvrez.' : ''));
         void loadList({quiet:true});
       } catch (error) {
         if (error.name === 'AbortError') return;
