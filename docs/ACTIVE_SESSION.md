@@ -1,3 +1,23 @@
+# 2026-12-24 — Sync from Triplan 506b8f7: two fixes to the tab groups (#1677)
+
+- Moved the pin from `5f78ff5` to `506b8f7` (the merge of PR #1682), on top of `2b72728`.
+- Both fixes answer points found in the previous sync, now out of the ROADMAP's open list:
+  - `TaskModule.php`: `tabs.names` also covers `task-type`, for people admitted to tasks;
+  - `workspace-host.js`: « Agrandir la fiche » is disabled while no record is on screen.
+- Still open there: the sample task #9101 links the contact 2001, which does not exist.
+- All 916 mirror files match `506b8f75`. No kit copy changed; the kit's session note was
+  reconciled with no edit.
+- Checks at `506b8f7`, run side by side:
+  - `check` (32 tests, 188 links), `sync:check --offline --ref 506b8f75` and `test:demo` pass;
+  - `test:starter` passes. Every module: 61 suites (644 tests, 2 skipped), 9 Python files, 91
+    PHPUnit tests (one more). Core only: 26 suites (302 tests, 2 skipped), 3 Python files, 62
+    PHPUnit tests.
+- Looked at, in the demo (`npm start`, 1440 px, `/CRM/task-types`): after a reload, with a saved
+  group and no record chosen, the button is greyed out and a click changes nothing. Opening a
+  record turns it back on, and it widens the record. The names of task types come from
+  WordPress, so the demo cannot show them; `TaskTypesTest.php` covers them.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-24 — Sync from Triplan 5f78ff5: groups of open tabs (#1677)
 
 - Moved the pin from `92a180d` to `5f78ff5` (the merge of PR #1681), on top of `25bff16`.

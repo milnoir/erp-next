@@ -74,6 +74,6 @@ independent browser sessions.
 - The media library has no sample photos.
 - After a reload with `npm start`, the records of a saved tab group show their kind and number until
   they are opened: Triplan's preview gives no names. In WordPress, the modules give the names of
-  tasks, contacts, users and roles.
+  tasks, task types, contacts, users and roles.
 - In the public demo, groups of open tabs last until another page opens: each page starts from the
   settings of its build.
