@@ -59,7 +59,7 @@
     ensure:ensureContacts,load:(id,...rest)=>window.CrmNextContactData.contact(Number(id),...rest),render:record=>window.CrmNextContactRecord.render(record),
     editor:()=>window.CrmNextContactData,
     mount(record,api){
-      const key=api.key,options={getSession:()=>W.editors.get(key),readOnly:()=>!!(W.records.get(key)||record).trashed,statuses:statuses(),notify:W.notify,onSaved:fresh=>saved(key,fresh),onContactSaved:fresh=>saved(key,fresh),onChange:()=>W.sync()};
+      const key=api.key,options={getSession:()=>W.editors.get(key),readOnly:()=>!!(W.records.get(key)||record).trashed,statuses:statuses(),notify:W.notify,onSaved:fresh=>saved(key,fresh),onContactSaved:fresh=>saved(key,fresh),onChange:()=>{W.sync();W.idle();}};
       for(const name of ['identity','notes'])api.attach(name,'[data-contact-'+name+']',placeholder=>window.CrmNextContactRecord.mount(placeholder,name,record,options),controller=>controller?.sync?.(record));
       api.attach('channels','[data-contact-channels]',placeholder=>window.CrmNextContactChannels.mount(placeholder,record,options),controller=>controller?.sync?.(record));
     },

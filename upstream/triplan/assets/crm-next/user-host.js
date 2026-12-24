@@ -45,7 +45,7 @@
     mount(record,api){
       // A created role is saved as role:new, then keeps its tab under its new id.
       let key=api.key;
-      api.attach('user','.user-workspace',placeholder=>window.CrmNextUsers.mount(placeholder,record,{data:source,context:usersContext,notify:W.notify,modal:W.modal,confirm:W.confirm,onSaved:async fresh=>{const old=key;W.records.set(old,{...fresh,detailsLoaded:true});if(kind==='role'&&host.idOf(old)==='new'){const next='role:'+fresh.id;W.rekey(old,next);key=next;W.defer();}W.chrome();await window.CrmNextUsersPage.reload?.({quiet:true});},onReconciled:fresh=>{W.records.set(key,{...fresh,detailsLoaded:true});W.chrome();},onRemoved:()=>{W.close(key,true);void window.CrmNextUsersPage.reload?.({quiet:true});},onChange:()=>W.sync(),reauthenticate:()=>{location.href=W.safeHref('login');}}),
+      api.attach('user','.user-workspace',placeholder=>window.CrmNextUsers.mount(placeholder,record,{data:source,context:usersContext,notify:W.notify,modal:W.modal,confirm:W.confirm,onSaved:async fresh=>{const old=key;W.records.set(old,{...fresh,detailsLoaded:true});if(kind==='role'&&host.idOf(old)==='new'){const next='role:'+fresh.id;W.rekey(old,next);key=next;W.defer();}W.chrome();await window.CrmNextUsersPage.reload?.({quiet:true});},onReconciled:fresh=>{W.records.set(key,{...fresh,detailsLoaded:true});W.chrome();},onRemoved:()=>{W.close(key,true);void window.CrmNextUsersPage.reload?.({quiet:true});},onChange:()=>{W.sync();W.idle();},reauthenticate:()=>{location.href=W.safeHref('login');}}),
         controller=>controller?.sync?.(record,usersContext));
     }});
   access('user',{icon:'user',label:t('utilisateur'),headerMenu:true});

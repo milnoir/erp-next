@@ -331,13 +331,17 @@ test('the contacts module lists its own contacts and opens one with its blocks, 
   const page = {mount: jest.fn(), activate: jest.fn(async () => {}), selected: jest.fn(), reload: jest.fn(async () => {}), search: jest.fn(async () => [])};
   const config = jest.fn(async () => ({statuses: [{value: 'new', label: 'Nouveau', color: '#586a78'}], canCreate: true}));
   const contact = jest.fn(async id => window.CrmNextContactData.model({...row, id}, {[id]: 1}));
-  const presence = jest.fn(async () => ({records: {}}));
+  const presence = jest.fn(async (operation, {object_id: id}) => {
+    const lease = {id, owned: true, revision: 1, expires_in: 60};
+    return operation === 'poll' ? {records: {60001: lease}} : {record: lease};
+  });
+  const updateContact = jest.fn(async (current, patch) => ({...current, ...patch, name: patch.firstName + ' Test'}));
   const append = document.head.append;
   document.head.append = node => {
     append.call(document.head, node);
     if (node.tagName !== 'SCRIPT') return;
     const name = new URL(node.src).pathname.slice(1);
-    if (name === 'contact-data.js') { evaluate(name); Object.assign(window.CrmNextContactData, {config, contact, presence}); }
+    if (name === 'contact-data.js') { evaluate(name); Object.assign(window.CrmNextContactData, {config, contact, presence, updateContact}); }
     else if (name === 'contacts-page.js') window.CrmNextContactsPage = page;
     else if (name === 'contact-record.js' || name === 'contact-channels.js') evaluate(name);
   };
@@ -368,6 +372,13 @@ test('the contacts module lists its own contacts and opens one with its blocks, 
   expect(document.querySelector('#record-content [data-contact-identity] h3').textContent).toBe('Identité');
   expect(document.querySelector('#record-content [data-contact-channels] h3').textContent).toBe('Contact');
   expect(document.querySelector('#record-content [data-contact-notes] .crm-contact-notes').textContent).toBe('Rappeler');
+  // A saved block repaints the heading at once, with no other click (#1727).
+  const identity = selector => document.querySelector('#record-content [data-contact-identity] ' + selector);
+  identity('[data-block-edit]').click();
+  const first = identity('[name=firstName]'); first.value = 'Nadia'; first.dispatchEvent(new Event('input', {bubbles: true}));
+  identity('[data-block-edit]').click(); await flush();
+  expect(updateContact).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('#record-name').textContent).toBe('Nadia Test');
   expect([...evaluated, ...loaded].map(ownerOf).filter(owner => owner === 'triplan')).toEqual([]);
   ['CrmNextContactData', 'CrmNextContactRecord', 'CrmNextContactChannels', 'CrmNextContactsPage'].forEach(name => delete window[name]);
   window.CrmNextHooks.provide('contactsPage', undefined);

@@ -65,6 +65,7 @@
       "tests/jest/crm-next-profile-avatar.test.js": ["personal-pages", "users"],
       "tests/jest/crm-next-record-address.test.js": [],
       "tests/jest/crm-next-record-editor.test.js": [],
+      "tests/jest/crm-next-record-head.test.js": [],
       "tests/jest/crm-next-responsive-workspace.test.js": [],
       "tests/jest/crm-next-rich-editor-start.test.js": ["rich-editor"],
       "tests/jest/crm-next-rich-image-policy.test.js": ["rich-editor"],

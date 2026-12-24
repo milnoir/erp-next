@@ -79,7 +79,8 @@
   const range=(start,end)=>!end||end===start?shortDate(start):shortDate(start)+' → '+shortDate(end);
   /** « 12/12 → 15/12 » in the trip's header; the year only for a trip in another year. */
   const briefRange=(start,end)=>{const year=String(new Date().getFullYear()),cut=value=>String(value||'').startsWith(year)?shortDate(value).slice(0,5):shortDate(value);return !end||end===start?cut(start):cut(start)+' → '+cut(end);};
-  const stamp=value=>{const date=new Date(value);return Number.isNaN(date.getTime())?'':String(date.getDate()).padStart(2,'0')+'/'+String(date.getMonth()+1).padStart(2,'0')+' à '+String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');};
+  /** « 12/12 à 18:30 », or nothing without a date: `new Date(null)` is 1 January 1970. */
+  const stamp=value=>{const date=new Date(value||NaN);return Number.isNaN(date.getTime())?'':String(date.getDate()).padStart(2,'0')+'/'+String(date.getMonth()+1).padStart(2,'0')+' à '+String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');};
   const phoneHref=(value,min=6)=>{const digits=String(value||'').replace(/[^\d+]/g,'');return digits.length>=min?'tel:'+digits:'';};
   const webHref=value=>{try{const url=new URL(String(value||''));return ['http:','https:'].includes(url.protocol)?url.href:'';}catch{return '';}};
   const empty=(glyph,title,detail,action='')=>'<div class="empty-state field-empty"><span class="empty-symbol">'+icon(glyph)+'</span><strong>'+esc(title)+'</strong>'+(detail?'<p>'+esc(detail)+'</p>':'')+action+'</div>';

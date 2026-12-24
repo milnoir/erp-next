@@ -1,6 +1,16 @@
+# Field app: a missing date shows nothing (v2) — 2026-12-24
+
+- Branch `fix/field-notice-own-expense-20261224` from `develop`, no issue; PR to `develop` only. « Ma caisse » and the
+  closure showed « 01/01 à 01:00 » for an entry without a date.
+- Also reported: « Le bureau a modifié ce voyage · Reste à payer… » after the guide's own expense. Not a CRM fault: the
+  server never takes field expenses off that amount (checked on staging). The demo server of `triplan_mobile`
+  (`scripts/demo-trips.mjs`) does, and must stop. The notice rule is unchanged, now covered by tests. See
+  [field-module.md](field-module.md), « Office changes ».
+
 # CRM Next: one heading for every record (v2) — #1727 — 2026-12-24
 
-- Shared core and modules: to sync to ERP Next. Branch `feature/shared-record-header-20261224` from `develop`; PR to `develop` only.
+- On staging since 24 December (PR #1729). Follow-up on `fix/1727-role-heading-20261224`: a created role shows « Autres
+  actions » and a saved contact its new name as soon as the save ends. Shared core and modules: ERP Next follows.
 - Asked by the user, who prefers the lead's heading: the 19 record types now draw the same card. See
   [DESIGN-CRM.md](DESIGN-CRM.md#record-heading--24-december-2026) and
   [crm-next-core.md](crm-next-core.md#record-heading-1727).

@@ -530,7 +530,7 @@ CrmNextI18n.add('en', {
   "Complétez « {field} » avant d’enregistrer.": "Fill in “{field}” before saving.",
   "ce champ": "this field",
   "Modifications enregistrées": "Changes saved",
-  "{name} · Corbeille · Glisser pour déplacer ou grouper": "{name} · Trash · Drag to move or group",
+  "{name} · Corbeille · Glisser pour déplacer ou grouper": "{name} · Bin · Drag to move or group",
   "{name} · Glisser pour déplacer ou grouper": "{name} · Drag to move or group",
   "Violet": "Purple",
   "Ambre": "Amber",

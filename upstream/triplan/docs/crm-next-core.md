@@ -148,7 +148,7 @@ The entry file loads after the core and the modules' entry files. It registers, 
    | `load(id, options?)` | The record (`options` only from the row context menu) |
    | `companions(record)` | The records that open with it in one [group of tabs](#groups-of-open-tabs): `{name, tabs: [{id, name}]}` of the same kind, its own tab included, in order; `null` when it opens alone |
    | `loaded(record)`, `render(record)`, `rendered(record)` | After the load; the record's HTML; after the record modules are placed |
-   | `mount(record, api)` | Place record modules: `api.attach(name, selector, create, update)` mounts once and moves the same node back on each render; `api.key`, `api.kind`, `api.modules` |
+   | `mount(record, api)` | Place record modules: `api.attach(name, selector, create, update)` mounts once and moves the same node back on each render; `api.key`, `api.kind`, `api.modules`. A module's `onChange` calls `W.sync()` then `W.idle()`: a render held back while it was saving runs when it is free |
    | `editor()` | Data API for a record lease (`TriplanNextEditor.create`); without it the kind has no lease |
    | `editorLoaded(key)`, `heartbeat(key)` | After the lease loads; on the lease heartbeat of the selected record |
    | `keep` | `true` (hold re-renders while a record module has a draft) or `keep(key)` |

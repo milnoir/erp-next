@@ -314,6 +314,28 @@ describe('field sync',()=>{
     data.record(318,'check_appel',{prestataire_id:900,role:'transport',value:true});data.record(318,'check_appel',{prestataire_id:901,role:'guide',value:false});await data.flush();
     expect(data.cached(318).packet.prestataires.map(row=>row.check_appel)).toEqual([true,true,false]);expect(data.cached(318).changes).toEqual([]);data.destroy();
   });
+  test('an expense paid to a provider is not an office change; an office payment of the same amount still is',async()=>{
+    // The server never takes the field's expenses off « reste à payer » (FieldCallsTest): only the office moves it.
+    const charges=[];let paid=1500;
+    server=async(url,init)=>{
+      if(url.endsWith('/packet')){const reply=prepPacket();reply.charges=charges.map(row=>({...row}));reply.prestataires[0]={...reply.prestataires[0],deja_paye:paid,reste_a_payer:4600-paid};return json(200,reply);}
+      const events=JSON.parse(init.body).events;
+      for(const row of events){
+        if(row.type==='charge')charges.push({id:row.uuid,note:null,recu:null,recorded_at:row.recorded_at,annule:false,raison_annulation:null,...row.payload});
+        else for(const item of charges)if(item.id===row.payload.target_uuid)item.annule=true;
+      }
+      return json(200,{accepted:events.map(row=>row.uuid),duplicates:[],rejected:[]});
+    };
+    const data=sync();await data.packet(318);
+    const pay=()=>data.record(318,'charge',{categorie:'transport',libelle:'Atlas Bus',montant:3100,engage_id:'318:edition_transport_list:0'});
+    const first=pay();await data.flush();
+    expect(data.cached(318).changes).toEqual([]);expect((await data.packet(318)).changes).toEqual([]);
+    data.record(318,'annulation',{target_uuid:first.uuid,raison:'Doublon'});await data.flush();
+    expect((await data.packet(318)).changes).toEqual([]);
+    // The office enters « Déjà payé » for exactly what the guide noted: its own change, announced.
+    pay();await data.flush();paid=4600;
+    expect((await data.packet(318)).changes).toEqual([expect.stringMatching(/^Reste à payer à Atlas Bus : 3\s100 MAD → 0 MAD$/)]);data.destroy();
+  });
   test('an accepted call of an activity provider updates the saved trip (2026-12-08)',async()=>{
     const withProvider=()=>({...prepPacket(),prestataires_activites:[{engage_id:'318:activite:950',prestataire_id:950,role:'activite',nom:'Atlas Quad',contact:'',telephone:'',lien_maps:null,activites:['Quad'],check_appel:false}]});
     server=async(url,init)=>url.endsWith('/packet')?json(200,withProvider()):json(200,{accepted:JSON.parse(init.body).events.map(row=>row.uuid),duplicates:[],rejected:[]});
@@ -1580,6 +1602,22 @@ describe('field app screens',()=>{
     expect(pushState.mock.calls.at(-1)[2]).not.toContain('vue=');expect(host.querySelector('[data-field-cash-open]')).not.toBeNull();
     window.history.replaceState(null,'','/?vue=caisse');window.dispatchEvent(new PopStateEvent('popstate'));await settle();await settle();
     expect(host.querySelector('[data-field-title]').textContent).toBe('Ma caisse');
+    window.history.replaceState(null,'','/');
+  });
+  test('a missing date shows nothing, never 1 January 1970: « Ma caisse » and a closure',async()=>{
+    jest.setSystemTime(new Date('2026-08-08T10:00:00'));
+    const DATE=/\d\d\/\d\d à \d\d:\d\d/,undated=caisse();
+    for(const row of [...undated.a_confirmer,...undated.historique.mouvements])row.recorded_at=null;
+    server=async url=>json(200,url.includes('field/caisse')?undated:[]);
+    await mount();host.querySelector('[data-field-cash-open]').click();await settle();await settle();
+    const confirm=host.querySelector('.field-cash-item'),history=host.querySelector('[data-field-cash-history]');
+    expect(text(confirm)).toContain('Pour le dîner');expect(text(confirm)).not.toMatch(DATE);
+    expect(text(history)).toContain('Avance de Nadia Admin');expect(text(history)).not.toMatch(DATE);
+    controller.destroy();
+    server=async()=>json(200,bilanPacket({edition:{...packet().edition,statut:'valide'},bilan:{statut:'valide',soumis_at:'2026-08-08T08:00:00+01:00',decide_at:null}}));
+    window.history.replaceState(null,'','/?edition_id=318&vue=cloture');
+    await mount({edition_id:'318'});
+    expect(text(host.querySelector('[data-field-bilan-send] .field-presence-left')).trim()).toBe('Validé par le bureau');
     window.history.replaceState(null,'','/');
   });
   test('Ma caisse: with the CRM’s shared dropdown, the person’s dropdown takes the focus and keeps it across a repaint (#1374)',async()=>{

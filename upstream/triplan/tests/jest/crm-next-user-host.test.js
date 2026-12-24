@@ -108,6 +108,22 @@ test.each([['/CRM/users?user_id=12&locale=en', 'user:12', '/CRM/users?locale=en'
   expect(window.CrmNextWorkspace.opened()).toEqual([]); expect(address()).toBe(left);
 });
 
+test('a created role gets « Autres actions » as soon as its save ends, with no other click (#1727)', async () => {
+  await boot('/CRM/roles', 'Rôles');
+  let options, busy = false;
+  Object.assign(window.CrmNextUsers, {render: record => '<div class="user-workspace"></div><div class="identity-top"><h2 id="record-name">' + record.name + '</h2><div class="identity-actions"></div></div>',
+    mount: (node, record, given) => { options = given; return {busy: () => busy, hasDraft: () => false, destroy: () => !busy}; }});
+  const menu = () => document.querySelector('#record-content [data-context-header]');
+  await window.CrmNextWorkspace.open('new', 'role'); await flush();
+  expect(menu()).toBeNull();
+  // users.js reports the saved role while it is still busy, then that it is free.
+  busy = true; await options.onSaved({id: 'crm_photo', kind: 'role', name: 'Photo', version: 'v2'}); await flush();
+  expect(window.CrmNextWorkspace.opened()).toEqual(['role:crm_photo']);
+  busy = false; options.onChange(); await flush();
+  expect(document.querySelector('#record-name').textContent).toBe('Photo');
+  expect(menu()).not.toBeNull();
+});
+
 test('a directory keeps its own title and labels; its closed record leaves the address too', async () => {
   const source = {context: async () => ({}), get: async (kind, id) => ({id, kind, name: 'Guide', version: 'v1'})};
   await boot('/CRM/guides?user_id=12&role_id=crm_photo', 'Guides', () => window.CrmNextHooks.provide('usersDirectory', {page: 'guides', list: 'guides', skip: 'Aller aux guides', data: async () => source}));
