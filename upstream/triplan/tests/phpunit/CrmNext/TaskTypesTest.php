@@ -1,8 +1,11 @@
 <?php
 namespace CrmNext\Tests;
 
+use CrmNext\Core\Access\CrmAccess;
 use CrmNext\Core\Hooks;
 use CrmNext\Core\I18n\CrmNextLocale;
+use CrmNext\Core\Preferences\CrmNextTabGroups;
+use CrmNext\Modules\Tasks\TaskModule;
 use CrmNext\Modules\Tasks\TaskTypes;
 
 /** The task type catalogue with the core's defaults: one general type, no workflows, no linked objects. */
@@ -62,5 +65,20 @@ final class TaskTypesTest extends CrmNextTestCase
         self::assertSame('General task', TaskTypes::shown(TaskTypes::all())['general']['title']);
         self::assertSame('Tâche simple', TaskTypes::shown(['general' => ['title' => 'Tâche simple']])['general']['title']);
         self::assertSame(['custom' => ['title' => 'Tâche générale']], TaskTypes::shown(['custom' => ['title' => 'Tâche générale']]));
+    }
+
+    public function testASavedTabGroupShowsATypeAsItsPageDoes(): void
+    {
+        $this->offerEnglish();
+        $this->signIn();
+        TaskModule::boot();
+        CrmNextLocale::save('en');
+        $tabs = static fn(): array => array_column(CrmNextTabGroups::forPage()['gtypes']['tabs'], 'name', 'key');
+        update_user_meta(7, CrmNextTabGroups::META, json_encode(['gtypes' => ['name' => 'Types', 'color' => 'blue', 'order' => 0, 'tabs' => ['task-type:general', 'task-type:gone']]]));
+        self::assertSame(['task-type:general' => 'General task', 'task-type:gone' => ''], $tabs());
+        // Without the tasks permission, no name.
+        update_option(CrmAccess::OPTION, ['editor' => ['allowed' => true, 'permissions' => []]]);
+        $this->signIn(7, ['editor']);
+        self::assertSame(['task-type:general' => '', 'task-type:gone' => ''], $tabs());
     }
 }

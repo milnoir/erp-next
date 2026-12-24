@@ -575,7 +575,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `presence.reads` | list of `post type => callable(id, revision)` | `handle()`: operation named after the type, answers itself | none |
 | `presence.poll` | list of callable(user): ?callable(payload): payload | `handle()` poll: runs before the poll's validation | none |
 | `preferences.sections` | list of `kind => [sections]` | `CrmNextWorkspacePreferences`; the kinds `navigation` ([menu state](#navigation-menu-state)) and `tabs` ([tab groups](#groups-of-open-tabs)) are the core's own and ignored here | none |
-| `tabs.names` | list of `kind ('' = the default one) => callable(ids): [id => name]` | `CrmNextTabGroups::forPage()`: names of the records in saved [tab groups](#groups-of-open-tabs), for the current user; the first source of a kind answers | tasks, users, roles, contacts (their modules); « Kind id » for the others |
+| `tabs.names` | list of `kind ('' = the default one) => callable(ids): [id => name]` | `CrmNextTabGroups::forPage()`: names of the records in saved [tab groups](#groups-of-open-tabs), for the current user; the first source of a kind answers | tasks, task types, users, roles, contacts (their modules); « Kind id » for the others |
 | `preferences.table_keys` | list of regex alternatives | `CrmNextTablePreferences`: table keys besides `next…Cols` | none |
 | `preferences.page_size_keys` | list of regex alternatives | `CrmNextTablePreferences`: page sizes besides `next…PageSize` | none |
 | `preferences.table_values` | list of `key => callable(value)` | `CrmNextTablePreferences::value()`: layouts with their own contract | none |

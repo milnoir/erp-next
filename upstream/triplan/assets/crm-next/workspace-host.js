@@ -239,7 +239,7 @@
     else if(reordered){const scroll=tabsHost.scrollLeft;tabsHost.replaceChildren(...tabs);tabsHost.scrollLeft=scroll;}
     const index=opened.indexOf(selected);$('#position').textContent=index<0?'':(index+1)+' / '+opened.length;$('[data-action="previous"]').disabled=index<=0;$('[data-action="next"]').disabled=index<0||index>=opened.length-1;
     window.CrmNextTabs.sync?.({selected,newKey,onSelect:openKey,caption:kindLabel});
-    document.querySelectorAll('[data-action="view"]').forEach(button=>{button.setAttribute('aria-pressed',String(fullList));button.disabled=!opened.length;});$('[data-action="record-view"]').setAttribute('aria-pressed',String(fullRecord));
+    document.querySelectorAll('[data-action="view"]').forEach(button=>{button.setAttribute('aria-pressed',String(fullList));button.disabled=!opened.length;});const enlarge=$('[data-action="record-view"]');enlarge.setAttribute('aria-pressed',String(fullRecord));enlarge.disabled=!selected;
     syncSaveState();$('#workspace').setAttribute('aria-label',t('Fiche {label}',{label:specOf(selected)?.label||''}));
     $('.mobile-workspace-head').innerHTML='<button class="icon-button" data-action="mobile-back" aria-label="'+esc(t('Retour à la liste'))+'">'+icon('chevron-left')+'</button><strong>'+esc(records.get(selected)?.name||t('Fiche'))+'</strong><button class="icon-button" data-close="'+selected+'" aria-label="'+esc(t('Fermer la fiche'))+'">'+icon('xmark')+'</button>';
     each('selected',selected,live());activeNav();

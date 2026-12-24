@@ -4,6 +4,9 @@
 - Open records can be grouped, named, coloured and folded; the groups are saved to the account. Mockup approved by the user
   on 2026-12-24. See [crm-next-core.md](crm-next-core.md#groups-of-open-tabs).
 - After a reload the page starts on its list; the groups are behind « Revenir aux fiches ouvertes ».
+- On staging since 2026-12-24 (#1679, #1681). Names after a reload: leads, contacts, editions, destinations, activities,
+  providers, products, tasks, task types, users and roles. Cash, employees, equipment, evaluations (three kinds), promo codes
+  and shop discounts show their kind and number until opened: each needs its own permission check in `tabs.names`.
 
 # Staff app: notifications on the phones (v2) — #1638 — 2026-12-24
 

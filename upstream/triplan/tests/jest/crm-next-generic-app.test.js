@@ -148,9 +148,13 @@ test('the account\'s tab groups come back folded and load a record only on its c
   expect(app.classList.contains('table-view')).toBe(true);
   expect(taskApi.get).not.toHaveBeenCalled(); expect(await patch()).toBeNull();
 
+  // Beside the list without a record chosen, there is nothing to enlarge.
+  const enlarge = document.querySelector('[data-action="record-view"]');
+  document.querySelector('[data-action="restore-workspace"]').click();
+  expect(app.classList.contains('table-view')).toBe(false); expect(enlarge.disabled).toBe(true);
   group().querySelector('[data-group-toggle]').click();
   tab('task:41').querySelector('[data-open-key]').click(); await flush();
-  expect([W.opened(), W.selected()]).toEqual([['task:41'], 'task:41']);
+  expect([W.opened(), W.selected()]).toEqual([['task:41'], 'task:41']); expect(enlarge.disabled).toBe(false);
   expect(taskApi.get).toHaveBeenCalledTimes(1); expect(usersApi.get).not.toHaveBeenCalled();
   expect(await patch()).toBeNull();
 
