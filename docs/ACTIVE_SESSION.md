@@ -1,3 +1,47 @@
+# 2026-12-24 — Sync from Triplan d77fc1b: one heading for every record (#1727)
+
+- Moved the pin from `c61c78f` to `d77fc1b`, on top of `4a27dce` (pushed since). For ERP Next the
+  range has #1729 (#1727), described in the ROADMAP, « Current state », and rule U80 in `RULES.md`.
+  The rest is Triplan's own: lead links (#1697), the inbox request form (#994) and satisfaction
+  (#995).
+- All 927 mirror files match `d77fc1bc`. `docs/TECHNICAL.md` and the kit's session note were
+  reconciled with no edit: only Triplan's own entries changed there.
+- Kit, in a second commit: the record kind example of `app.js` shows `CrmNextRecords.head()`,
+  `paintHead()` and `headerMenu`. No kit page wrote its own heading. The kit's preview has no
+  `contact_projection`: its contacts come from the module's fixtures, which already say which ones
+  are in the trash.
+- Checks at `d77fc1b`:
+  - `check`, `sync:check --offline --ref d77fc1bc` and `test:demo` pass;
+  - `test:starter` passes. Every module: 63 suites (686 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 27 suites (326 tests, 2 skipped), 3 Python files, 62 PHPUnit tests;
+  - Triplan's `crm-next-record-head.test.js`, run by hand in the every-module starter: 4 pass;
+  - `strip.py`, every module: 7 of the 10 menu pages, the agenda included, 48 measurements, 0
+    problems. Core only: 1 page, 4 measurements, 0 problems.
+- Looked at, in the demo (`npm start`):
+  - a script read the headings of nine records (a contact, one in the trash, a task, an active and
+    an archived task type, another user and one's own account, a custom and a system role) at 1440
+    and 375 px in light and dark, and at 1024 and 768 px in light: nothing overflows, and every
+    heading text has a contrast of at least 4.5;
+  - seen on screen at 1440 px: contacts, a task, a task type, a user, a role and the agenda, in
+    light; all but the task in dark too. At 375 px: a task, a user, a contact in the trash (in
+    English), a role (in English) and the agenda in light; the task and the agenda in dark;
+  - « Autres actions » opened by a real click on a contact, a task, a user and a role;
+    « Actualiser la fiche » of a task run; a user renamed and a role created. Archiving and
+    deleting were read in the menu, not run;
+  - my profile keeps its own heading (rule U79). No console or server error.
+- Visible in the starter: contacts now have their heading in a card like the other records; type
+  and state are badges beside the name; the number stands in the grey line of a narrow record; a
+  user's phone and address are written on their buttons; tasks, task types, users and
+  custom roles have « … ».
+- Found, not fixed (ROADMAP, open points):
+  - new with #1727: a role just created gets « Autres actions » only after a click;
+  - not new, seen the same on the version before this sync: a contact's heading keeps the old name
+    after a save, until a click;
+  - the heading's test, not portable; « Bin » beside « trash » in English; the copy button under a
+    task's number in the list.
+- Not looked at: WordPress. The site online is still an earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-24 — Sync from Triplan c61c78f: one row above every table, closed records (#1714, #1713)
 
 - Moved the pin from `75dbd7c` to `c61c78f`, on top of `9f3eded`. Two changes of the shared core:

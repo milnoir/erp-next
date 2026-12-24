@@ -15,6 +15,12 @@
   //   host.kind('order', {default: true, icon: 'file-invoice', label: 'commande', shape: 'orderWorkspace',
   //     ensure: () => W.script('orders.js'), load: id => window.ProjectOrders.get(Number(id)),
   //     render: order => window.ProjectOrders.render(order)});
+  // Every record opens on the core's heading: name, badges, facts, number to copy, buttons, figures. render() starts with
+  // it, in a card, and the project's stylesheets give it no style (« Record heading » in docs/crm-next-core.md):
+  //   '<section class="card">' + window.CrmNextRecords.head({avatar: {icon: 'file-invoice'}, name: order.client,
+  //     kind: 'Commande', states: [{label: order.status, tone: 'confirmed'}], id: order.id}) + '</section>'
+  // After a save, window.CrmNextRecords.paintHead(card, html) redraws it and keeps its menu. « headerMenu: true », or a
+  // function of the record, adds « Autres actions » with the kind's « actions »: refreshing and archiving go there.
   // What the core draws or runs for each kind comes from three registries (« Record types » in
   // docs/crm-next-core.md; Triplan's own are in its record-types.js). Example for the same kind:
   //   const {t} = window.CrmNextI18n, skeleton = window.CrmNextSkeleton;

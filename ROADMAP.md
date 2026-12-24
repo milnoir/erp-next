@@ -267,6 +267,19 @@ change.
     drop any height, padding, gap or wrapping set on `.collection-toolbar`, `.page-toolbar`,
     `…-list-header` or `…-collection-tools`: the Jest suite refuses it, by these names only. A
     full-width page adds `page-toolbar` to its toolbar; `strip.py` skips a toolbar without it.
+- One heading for every record (#1727): Triplan PR #1729, synced at `d77fc1b`.
+  - **Heading.** `CrmNextRecords.head()` draws the avatar, the name with its type and state badges,
+    one line of facts, the number to copy, « Autres actions », the buttons and the figures.
+    `paintHead()` redraws it after a change. Contacts, tasks, task types, users and roles use it.
+  - **Moved to « Autres actions »:** archiving a user, deleting a role, refreshing a task or a task
+    type. `headerMenu` can be a function of the record: a system role has no menu.
+  - **Contacts** in the trash show a « Corbeille » badge. The agenda's toolbar is now
+    `.page-toolbar`, so « Nouvel événement » has the height of its neighbours.
+  - **Kit:** the record kind example of `app.js` shows the heading. The starter had no heading of
+    its own, and its preview has no `contact_projection` to change.
+  - **Existing projects:** a record that writes its own `identity-top` moves to
+    `CrmNextRecords.head()`. The core no longer has the classes `task-glyph`, `task-kicker`,
+    `task-summary` and `task-type-glyph`, nor the styles of `.user-identity`.
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application
@@ -558,14 +571,27 @@ Triplan-specific (never in ERP Next):
     dark mode: the section expand and collapse buttons outline with `--accent-ink` in both
     themes. Triplan PR #1619, synced at `baa1eb1`, corrected `crm-next-core.md` to say so.
 - Found while syncing the row above the tables (#1714, 2026-12-24), to raise in Triplan:
-  - the agenda's own toolbar (`crm-agenda-toolbar`, `calendar-page.js`) is not marked
-    `page-toolbar`, so `strip.py` skips it. At 1440 px « Nouvel événement » is 36 px high beside
-    views of 32 px;
+  - resolved by Triplan PR #1729, synced at `d77fc1b`: the agenda's own toolbar is marked
+    `page-toolbar`, `strip.py` measures it, and « Nouvel événement » is 32 px like the views;
   - not new: a click on a contact's × does nothing and says nothing while its editor loads. The
     editor is `busy` from the lease request until the fresh record is read (`load()` in
     `record-editor.js`), and `closeRecord()` in `workspace-host.js` returns. The next click works;
-  - Triplan's `DESIGN-CRM.md` cites rule U80, which is not in `RULES.md` at `c61c78f`, so the kit's
-    copy lacks it too. Triplan adds it in a separate PR: it comes with a later sync.
+  - resolved at `d77fc1b`: rule U80 is in Triplan's `RULES.md` and in the kit's copy.
+- Found while syncing the record heading (#1727, 2026-12-24), to raise in Triplan:
+  - not new, the same on the core of `c61c78f`: after a save, a contact's heading keeps the old
+    name, status and city. The redraw is queued while the block saves (`renderRecord()` in
+    `workspace-host.js`), and `contact-host.js` does not run it once the save ends: it waits for a
+    click, a focus change or a closed dialog (`idle()`). When that first click is on « … », the
+    menu does not open; the second one opens it. Users and tasks redraw at once (`paintHead()`);
+  - new with #1727: a role just created has no « Autres actions », so no « Supprimer », until the
+    same kind of click. `user-host.js` queues the redraw (`W.defer()`) and nothing runs it. Before,
+    its « Supprimer ce rôle » button came with the save (read in the earlier code, not tried);
+  - `crm-next-record-head.test.js` tests the shared heading but is not in
+    `tests/crm-next-portable.json`, so projects do not run it;
+  - in English a contact in the trash has the badge « Bin » (`core.js`) above a message that says
+    « trash » (`contacts.js`);
+  - not new: in the tasks list the copy button stands under the number. Users has a
+    `.cell-copy-value` rule that keeps them on one line; the tasks page has none.
 - The public demo starts each page from the settings of its build, so groups of open tabs do not
   last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:
