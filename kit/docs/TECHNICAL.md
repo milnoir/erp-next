@@ -69,6 +69,13 @@ python -m unittest tests/python/test_crm_next_*.py
 git diff --check
 ```
 
+After a change to a page's toolbar or to the row above a table, also measure them in a browser. It needs Chrome or Edge,
+opens every page of the preview's menu at several widths, takes about a minute, and the server tests do not run it:
+
+```sh
+python tests/browser/crm-next-golden/strip.py --server scripts/preview-crm-next.py --ready /CRM/home
+```
+
 PHPUnit suites (`phpunit.xml`): `field`, the project's tests and CRM Next's (`tests/phpunit/CrmNext/`),
 blocking; `crm-next`, CRM Next's alone, on the generic stubs `tests/phpunit/crm-next-bootstrap.php` that the
 project's `bootstrap.php` loads first; `legacy`, allow-listed older tests, non-blocking (a new project has none

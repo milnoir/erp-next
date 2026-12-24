@@ -1,3 +1,41 @@
+# 2026-12-24 — Sync from Triplan c61c78f: one row above every table, closed records (#1714, #1713)
+
+- Moved the pin from `75dbd7c` to `c61c78f`, on top of `9f3eded`. Two changes of the shared core:
+  #1716 (#1714) and #1715 (#1713), described in the ROADMAP, « Current state ». The range also has
+  #1706 (#1705): only its note on `presence.can_edit` concerns ERP Next. The rest is Triplan's own.
+- All 924 mirror files match `c61c78f2`. The kit's session note was reconciled with no edit.
+- Kit, in a second commit: comments in `app.js` under the page example (`opens`, `closed`,
+  `.page-toolbar`) and the `strip.py` command in `docs/TECHNICAL.md`. `app.css` needed nothing.
+- `strip.py` on the starter's own preview:
+  - every module: 6 of the 10 menu pages, 44 measurements, 0 problems. Core only: 1 page, 4
+    measurements, 0 problems;
+  - the 4 others have no row the script knows. Read in the demo at 1440 px: my calendar, the
+    profile and home have no toolbar. The agenda has one, not marked, with a 36 px button;
+  - before, on the core of `75dbd7c` (scratch copy, script adapted): in a 300 px list the contacts'
+    controls took two rows (74 px), and the table started 42 px below the record.
+- Visible in the starter: one row above the tables of tasks, contacts, users and task types, level
+  with the record; a « … » button when the list is narrow (« More tools » in English); « Créer »
+  is 32 px high like its neighbours; the filters scroll sideways on a phone.
+- Checks at `c61c78f`:
+  - `check`, `sync:check --offline --ref c61c78f2` and `test:demo` pass;
+  - `test:starter` passes. Every module: 63 suites (686 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 27 suites (326 tests, 2 skipped), 3 Python files, 62 PHPUnit tests;
+  - a height on `.page-toolbar` added to a starter's `app.css` makes the Jest suite fail, as meant.
+- Looked at, in the demo (`npm start`):
+  - a task, a contact, a task type, a user and a role opened from their address, then closed: the
+    address and the skip link lose the record, and it stays closed after a reload. The task, a
+    contact and the task type were closed by a real click, the others by a script. Closing a
+    contact opened from a task leaves the task's address alone;
+  - tasks at 1024 px with « … » open, at 1024 px in English and dark, and at 375 px; the menu editor
+    and the dashboard at 1440 px. No console or server error.
+- The built public demo, served locally with its `.htaccess` addresses, in headless Chrome: a
+  contact, a task in English and a role close the same way. `locale=en` and `tab=roles` stay. The
+  site online is still the earlier build.
+- Found, not fixed (ROADMAP, open points): the agenda's toolbar; a contact's × ignored while its
+  editor loads; rule U80, not yet in Triplan's `RULES.md`.
+- Not looked at: WordPress.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-24 — Sync from Triplan 75dbd7c: the open points of the core (#1301 to #1304, #1454…)
 
 - Moved the pin from `8abec0d` to `75dbd7c`, on top of `143952d`. Six Triplan PRs for the shared

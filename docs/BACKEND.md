@@ -97,6 +97,10 @@ generic modules bring their own fixtures.
   (`TAB_ICON`), or the empty icon.
 - `tests/jest/crm-next-*.test.js` and `tests/python/test_crm_next_*.py`: Triplan's suites for the
   copied files, copied with them when every module they need is copied.
+- `tests/browser/crm-next-golden/strip.py`: the controls above every table keep one height and one
+  row (Triplan #1714), measured in Chrome or Edge. The command is in the kit's `docs/TECHNICAL.md`,
+  « Validation ». Run it by hand in an assembled project (here, `.starter/all-modules` after
+  `npm run test:starter`): no other check does.
 - `python scripts/build-crm-next.py --check-core`: the core bundle's own checks.
 - `node scripts/check-crm-next-php.js --scan includes,<main file> --prefixes '<Namespace>\,CrmNext\'`:
   the PHP core boundary and every class the plugin names. Classes of generic modules the project

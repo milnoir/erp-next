@@ -253,6 +253,20 @@ change.
     `Shell.php`, `StarterTest.php`, `app.css` and `scripts/crm_next_application.py`, and take the
     new `scripts/crm-next.mjs`. A project dictionary renames « nom@exemple.ma » to
     « nom@exemple.com » and « Couleur scout » to « Couleur du repérage ».
+- One row above every table (#1714) and closed records (#1713): Triplan PRs #1716 and #1715,
+  synced at `c61c78f`.
+  - **One row.** The controls above a table, the tabs and a full-width page's own toolbar have one
+    height, so the table starts level with the record. What does not fit goes behind « … »
+    (« Autres outils »); then the quick filters scroll sideways. `strip.py` measures this in a
+    browser.
+  - **Closed records.** The record the address names leaves it when it closes, so a reload no
+    longer opens it again. It works for every kind whose page declares `opens(query)`.
+  - **Kit:** comments under the page example of `app.js` (`opens`, `closed`, `.page-toolbar`) and
+    the `strip.py` command in `docs/TECHNICAL.md`. The kit's `app.css` never touched these rows.
+  - **Existing projects:** a page that opens a linked record declares `opens`. Their stylesheets
+    drop any height, padding, gap or wrapping set on `.collection-toolbar`, `.page-toolbar`,
+    `…-list-header` or `…-collection-tools`: the Jest suite refuses it, by these names only. A
+    full-width page adds `page-toolbar` to its toolbar; `strip.py` skips a toolbar without it.
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application
@@ -543,6 +557,15 @@ Triplan-specific (never in ERP Next):
     Those more specific than the dark rule, or as specific and later, keep their colour in
     dark mode: the section expand and collapse buttons outline with `--accent-ink` in both
     themes. Triplan PR #1619, synced at `baa1eb1`, corrected `crm-next-core.md` to say so.
+- Found while syncing the row above the tables (#1714, 2026-12-24), to raise in Triplan:
+  - the agenda's own toolbar (`crm-agenda-toolbar`, `calendar-page.js`) is not marked
+    `page-toolbar`, so `strip.py` skips it. At 1440 px « Nouvel événement » is 36 px high beside
+    views of 32 px;
+  - not new: a click on a contact's × does nothing and says nothing while its editor loads. The
+    editor is `busy` from the lease request until the fresh record is read (`load()` in
+    `record-editor.js`), and `closeRecord()` in `workspace-host.js` returns. The next click works;
+  - Triplan's `DESIGN-CRM.md` cites rule U80, which is not in `RULES.md` at `c61c78f`, so the kit's
+    copy lacks it too. Triplan adds it in a separate PR: it comes with a later sync.
 - The public demo starts each page from the settings of its build, so groups of open tabs do not
   last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:

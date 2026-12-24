@@ -36,6 +36,14 @@
   //   host.page('orders', {match: () => window.CrmNextConfig.route?.page === 'orders', list: 'commandes',
   //     opens: query => query.order_id ? 'order' : null,
   //     mount: () => { W.region('orders', 'orders-page').hidden = false; window.CrmNextLayout.prepare('orders', {hasTabs: true}); }});
+  // A page that opens a linked record needs « opens »: without it, a record closed by the person opens again when the page
+  // is reloaded. It answers from the query it is given and nothing else (the core also calls it with one parameter at a
+  // time). « closed: url => … » is optional: it completes the address when the server took something else from the
+  // record, such as the list shown.
+  // The row above a table is the core's: draw it with window.CrmNextCollectionTable.arrangeToolbar(header, {quick, trash,
+  // tools, extras, expand}). A page without a table gives its own toolbar the class page-toolbar. Their height, spacing
+  // and single row come from styles.css: the project's stylesheets set no height, padding, gap or flex-wrap on them
+  // (tests/jest/crm-next-collection-table.test.js refuses it).
   // A button the page draws with data-action, « Réessayer » included, is registered when the page mounts, never with a
   // click listener on document: W.extend({actions: {'retry-orders-page': () => { void ready(); }}}), where ready is the
   // page's own loader. An action nobody registered says « Action en cours de raccordement » (« Workspace part » in
