@@ -1,3 +1,25 @@
+# 2026-12-24 — Sync from Triplan 7cea077: the heading follows a save (#1727, PR #1731)
+
+- Moved the pin from `d77fc1b` to `7cea077`, on top of `d37e766`. It fixes four of the five points
+  found in the last sync (ROADMAP, open points). The range also has PR #1730, Triplan's field app.
+- All 927 mirror files match `7cea077a`. The kit's session note was reconciled with no edit. The kit
+  itself did not change: its record example has no `mount()`, so no `onChange`.
+- Checks at `7cea077`:
+  - `check`, `sync:check --offline --ref 7cea077a` and `test:demo` pass;
+  - `test:starter` passes, now with `crm-next-record-head.test.js`. Every module: 64 suites (691
+    tests, 2 skipped), 9 Python files, 97 PHPUnit tests. Core only: 28 suites (330 tests, 2
+    skipped), 3 Python files, 62 PHPUnit tests.
+- Looked at, in the demo (`npm start`) at 1440 px, saved by a real click and nothing after it:
+  - a contact renamed: the heading has the new name, and « … » opens at the first click;
+  - a role created: it has its name, its identifier and « … », with « Supprimer » in it;
+  - a task type renamed by a script: the heading follows at once. `task-host.js` still calls only
+    `W.sync()`, and no redraw was left waiting;
+  - a contact in the trash, in English: « bin » everywhere on the page, no « trash ».
+  - No console or server error.
+- Still open: the copy button under a task's number in the list. Triplan's session raises it.
+- Not looked at: WordPress. The site online is still an earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-24 — Sync from Triplan d77fc1b: one heading for every record (#1727)
 
 - Moved the pin from `c61c78f` to `d77fc1b`, on top of `4a27dce` (pushed since). For ERP Next the
