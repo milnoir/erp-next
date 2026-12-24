@@ -66,7 +66,7 @@
       ".agents/skills/triplan-ui-ux-pro-max/SKILL.md": "ae745ae947e55bd5af96671924398bab26dd150cbefc6a89d9ae4a3b6bfe7b75"
     },
     "kit/.agents/skills/{{PROJECT_SLUG}}-crm-ui/SKILL.md": {
-      ".agents/skills/triplan-crm-ui/SKILL.md": "8da95f1ee6115893c94d7fe7a5830926b2dba8e7ee95defc867260e67af3beef"
+      ".agents/skills/triplan-crm-ui/SKILL.md": "7d92b8b8eb42edc738ab0e228296df73afca374cfec1b3a7707a95a2a198c69c"
     },
     "kit/.agents/skills/{{PROJECT_SLUG}}-task-followup/SKILL.md": {
       ".agents/skills/triplan-task-followup/SKILL.md": "03a7404c7c4544c53c7919a7116728c091104d018b5df26c5b6426716ef2aaab"

@@ -4,7 +4,7 @@
     {
       "id": "core",
       "name": { "fr": "Socle CRM", "en": "CRM core" },
-      "summary": "Shell and navigation, tabs, collection tables, record editor with drafts and conflict recovery, record actions, controls, confirmations, creation wizards, preferences, account menu, interface language, history and revisions, record presence (locking), sign-in, access and roles.",
+      "summary": "Shell and navigation, tabs and groups of open tabs, collection tables, record editor with drafts and conflict recovery, record actions, controls, confirmations, creation wizards, preferences, account menu, interface language, history and revisions, record presence (locking), sign-in, access and roles.",
       "required": true,
       "status": "available",
       "dependsOn": ["menus"],

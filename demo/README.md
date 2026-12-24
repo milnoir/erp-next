@@ -14,9 +14,9 @@ Then open <http://127.0.0.1:5190/>. It needs Node 18+ and Python 3 (standard lib
 
 - The home page, a dashboard, contacts, the agenda, tasks and task types, users and roles, the menu
   editor, my profile and my calendar: the generic modules from [modules.json](../modules.json).
-- The same components and behaviors as Triplan CRM v2: tables, filters, record tabs, the record
-  editor, the task center, the account menu, light and dark mode, French and English
-  (`?locale=en`), the mobile dock.
+- The same components and behaviors as Triplan CRM v2: tables, filters, record tabs and their
+  groups, the record editor, the task center, the account menu, light and dark mode, French and
+  English (`?locale=en`), the mobile dock.
 - The starter's neutral palette and mark (`kit/assets/crm-next/app.css`): no Triplan colours, logo or
   name.
 
@@ -72,3 +72,8 @@ independent browser sessions.
 - The dashboard chart colours are fixed in CRM Next (`dashboard-charts.js`) and start with Triplan's
   teal until Triplan reads them from tokens.
 - The media library has no sample photos.
+- After a reload with `npm start`, the records of a saved tab group show their kind and number until
+  they are opened: Triplan's preview gives no names. In WordPress, the modules give the names of
+  tasks, contacts, users and roles.
+- In the public demo, groups of open tabs last until another page opens: each page starts from the
+  settings of its build.

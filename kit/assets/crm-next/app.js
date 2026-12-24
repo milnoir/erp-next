@@ -29,6 +29,9 @@
   //   // nothing. This starter names none: the tasks and contacts forms bring their own « load » and « create ».
   //   window.CrmCreate.register('order', {title: t('Créer une commande'), defaults: () => ({title: ''}),
   //     load: async () => ({}), create: (payload, requestKey) => window.ProjectOrders.create(payload, requestKey)});
+  // A saved group of open tabs shows a record's name after a reload when the project's PHP gives it (hook tabs.names in
+  // includes/App/, kind '' for the default one, only names the user may read); without it the tab says « Commande 12 »:
+  //   Hooks::add('tabs.names', ['' => static fn(array $ids): array => Orders::names($ids)]); // [id => name]
   // The project's pages, in priority order (the core registers « home »). Example:
   //   host.page('orders', {match: () => window.CrmNextConfig.route?.page === 'orders', list: 'commandes',
   //     opens: query => query.order_id ? 'order' : null,

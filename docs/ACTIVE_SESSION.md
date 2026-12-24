@@ -1,3 +1,48 @@
+# 2026-12-24 — Sync from Triplan 5f78ff5: groups of open tabs (#1677)
+
+- Moved the pin from `92a180d` to `5f78ff5` (the merge of PR #1681), on top of `25bff16`.
+- Core changes:
+  - PR #1679 (#1677): `tab-groups.js` after `tabs.js`, `CrmNextTabGroups.php`, the reserved
+    preference kind `tabs`, the config key `tabGroups` and the PHP hook `tabs.names`;
+  - PR #1644 (#1634): `CrmLoginFlow::checkPassword()` and `checkCode()`, and the optional hook
+    `users.devices` of the users module. PR #1647 adjusts its layout in `users.css`.
+- The rest of the range is Triplan's own (inbox, waiting lists, departures, journeys, phones,
+  leads). It touches three kinds of files that projects get:
+  - `scripts/build-crm-next.py` (PR #1655, #1665, #1668, #1670): Triplan's own pages only. No
+    assembled shell links them and no starter holds them;
+  - `tests/phpunit/crm-next-bootstrap.php` (PR #1651, #1672): two WordPress stubs;
+  - `AGENTS.md`, `NEW-MACHINE.md` and the crm-ui skill (PR #1640): wording on the mobile app.
+- All 916 mirror files match `5f78ff59` byte for byte. One kit copy changed, the crm-ui entry
+  point in `.claude/skills`; its derived twin in `.agents/skills` takes the same description.
+  The five other derived files were reconciled with no edit.
+- ERP Next's own files: no list of core scripts to update, since `crm-next.mjs` writes the
+  shell from the core's; no record kind of its own, so no `tabs.names` to add. Added: a comment
+  in the kit's `app.js`, the feature in the README, `modules.json`, the ROADMAP and the demo
+  README, and two demo limits.
+- Checks at `5f78ff5`, run side by side:
+  - `check` (32 tests, 188 links), `sync:check --offline --ref 5f78ff59` and `test:demo` pass;
+  - `test:starter` passes. Every module: 61 suites (644 tests, 2 skipped), 9 Python files, 90
+    PHPUnit tests. Core only: 26 suites (302 tests, 2 skipped), 3 Python files, 62 PHPUnit
+    tests. `tab-groups.js` follows `tabs.js` in the four assembled shells.
+- Looked at, in the demo (`npm start`, 1440 px, `/CRM/tasks`):
+  - one tab dropped on another makes a group and opens its menu; named « Départ Atlas », green;
+  - the contact linked in task #9101 joins the group, beside its task. The sample's contact
+    2001 does not exist, so the link's id was set in the page to an existing contact, then
+    clicked. A task opened from the list stays outside the group;
+  - folded, the group shows « 3 ». After a reload the page starts on its list, the group is
+    folded behind « Revenir aux fiches ouvertes », the tabs read « Tâche 9101 » and « Contact
+    970001 », the tabs outside a group are gone, and a record loads on its first click;
+  - on `/CRM/task-types` in English and dark mode: the group follows, the tab's menu makes a
+    second one, and the six colours give 6.1:1 or more for the name on its group in both
+    themes (computed from the stylesheet);
+  - at 375 px: no group, no overflow, and the saved groups are unchanged;
+  - the only 404s are `/favicon.ico` and the contact 2001. No server error;
+  - on the first visit, while the tests were running, « Mes tâches » briefly said « Aucune tâche »
+    before its 29 tasks came. Seen once, not explained.
+- Found for Triplan (ROADMAP, open points): no `tabs.names` for `task-type`; « Agrandir la
+  fiche » without effect until a record is chosen; the sample contact 2001.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-23 — Sync from Triplan 92a180d: « Réessayer » is a registered action (#1625)
 
 - Moved the pin from `baa1eb1` to `92a180d` (the merge of PR #1627), on top of `d253310`.

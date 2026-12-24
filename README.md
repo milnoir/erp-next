@@ -119,7 +119,7 @@ Set `PHP_BINARY` and `COMPOSER_PHAR` when PHP or Composer are not on the `PATH`.
 
 | Module | What it does | Status |
 |---|---|---|
-| CRM core (always) | Shell, tabs, tables, record editor with drafts and conflict recovery, history, record locking, preferences, sign-in, access, French and English | Available |
+| CRM core (always) | Shell, tabs and groups of open tabs, tables, record editor with drafts and conflict recovery, history, record locking, preferences, sign-in, access, French and English | Available |
 | Menus (always) | Navigation and menu editor per role | Available |
 | Tasks | Tasks, assignments, task center | Available |
 | Comments | Threads on any record | Available |

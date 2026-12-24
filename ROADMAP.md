@@ -211,6 +211,20 @@ change.
   - **Existing projects:** the new suite reads their own scripts too. It fails a listener that
     reads an action by hand on `document`, or elsewhere without stopping the click, and a
     « Réessayer » with no handler. Such a page registers the action instead.
+- Groups of open tabs (#1677): Triplan PR #1679, synced at `5f78ff5`. Open records can be
+  grouped under a name and one of six colours, folded, and are saved to the account
+  (`tab-groups.js`, `CrmNextTabGroups`; « Groups of open tabs » in `crm-next-core.md`). A
+  record opened from a grouped one joins its group.
+  - **Kit:** a comment in `app.js`, under the record kinds example, says how the project's PHP
+    gives the names of its own kinds (hook `tabs.names`). The starter registers no kind of its
+    own; the tasks, users and contacts modules give theirs.
+  - **Existing projects:** they add `tabs.names` for their own kinds, or a saved tab shows its
+    kind and number after a reload. `CrmNextWorkspace.opened()` now lists loaded records only,
+    and the preference kind `tabs` is reserved.
+- Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
+  `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
+  a page or a cookie. The users module shows a person's connected phones when the application
+  provides the hook `users.devices`; the starter does not, so the line stays hidden.
 - `npm start` now assembles the starter like a kickoff (`.starter/demo/`) and serves it with its
   own preview: the demo shows exactly what a new project gets. The earlier demo server
   (`demo/serve.py`, which restyled Triplan's preview on the way out) was removed; it is in Git
@@ -525,6 +539,16 @@ Triplan-specific (never in ERP Next):
     Those more specific than the dark rule, or as specific and later, keep their colour in
     dark mode: the section expand and collapse buttons outline with `--accent-ink` in both
     themes. Triplan PR #1619, synced at `baa1eb1`, corrected `crm-next-core.md` to say so.
+- Found while syncing the tab groups (#1677, 2026-12-24), to raise in Triplan:
+  - the tasks module registers two record kinds, `task` and `task-type`, but gives
+    `tabs.names` for `task` only. A task type in a saved group therefore reads « Type de tâche
+    general » after a reload, in WordPress too, until it is opened;
+  - after a reload, with a restored group and no record chosen, « Agrandir la fiche » turns on
+    (`aria-pressed="true"`) but the view stays split until a record is opened;
+  - the sample task #9101 links the contact 2001, which the contacts module's sample does not
+    have: « Contact introuvable. ». Preview only; covered by Triplan #1303 if it takes it in.
+- The public demo starts each page from the settings of its build, so groups of open tabs do not
+  last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:
   - FullCalendar 6.1.8, Chart.js 4.4.5, DataTables 2.3.2, jQuery, moment and daterangepicker:
     MIT;
