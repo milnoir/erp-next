@@ -7,7 +7,7 @@
     const events = new AbortController(), q = selector => host.querySelector(selector);
     let year = wantedYear(options.year), data = null, reading = null, dead = false, form = null, target = Number(options.leaveId) || 0;
 
-    host.innerHTML = '<div class="al-page tpp-page lv-page"><header class="al-head tpp-head"><div><p class="al-eyebrow">'+icon('umbrella-beach')+'Personnel</p><h1>Mes congés</h1></div><div class="tpp-tools" data-lv-years></div></header>'
+    host.innerHTML = '<div class="al-page tpp-page lv-page"><header class="al-head tpp-head"><div><p class="al-eyebrow">'+icon('umbrella-beach')+'Personnel</p><h1>Mes congés</h1></div><div class="tpp-tools page-toolbar" data-lv-years></div></header>'
       +'<section class="card al-card" aria-labelledby="lv-balance"><div class="al-card-head"><h2 id="lv-balance" tabindex="-1">Mon solde</h2></div><div data-lv-balance></div></section>'
       +'<section class="card al-card" aria-labelledby="lv-ask"><div class="al-card-head"><h2 id="lv-ask" tabindex="-1">Demander un congé</h2></div><div data-lv-ask></div></section>'
       +'<section class="card al-card" aria-labelledby="lv-mine"><div class="al-card-head"><h2 id="lv-mine" tabindex="-1">Mes demandes</h2></div><div data-lv-mine></div></section></div>';

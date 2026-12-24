@@ -10,7 +10,7 @@
     let settings = null, saving = false, settingsError = '';
 
     const card = (id, title, body, extra = '') => '<section class="card al-card" aria-labelledby="lv-'+id+'"><div class="al-card-head lv-head"><h2 id="lv-'+id+'" tabindex="-1">'+title+'</h2>'+extra+'</div>'+body+'</section>';
-    host.innerHTML = '<div class="al-page tpp-page lv-page"><header class="al-head tpp-head"><div><p class="al-eyebrow">'+icon('id-card')+'RH</p><h1>Congés</h1></div><div class="tpp-tools"><span data-lv-years></span>'
+    host.innerHTML = '<div class="al-page tpp-page lv-page"><header class="al-head tpp-head"><div><p class="al-eyebrow">'+icon('id-card')+'RH</p><h1>Congés</h1></div><div class="tpp-tools page-toolbar"><span data-lv-years></span>'
       +'<button type="button" class="button primary" data-lv-new aria-expanded="false" aria-controls="lv-entry-card">'+icon('plus')+'Enregistrer un congé</button></div></header>'
       +'<div id="lv-entry-card" hidden>'+card('entry', 'Enregistrer un congé', '<p class="al-note">Pour une autre personne. Le congé est approuvé tout de suite.</p><div data-lv-ask></div>')+'</div>'
       +card('waiting', 'À traiter<span data-lv-count></span>', '<div data-lv-waiting></div>')

@@ -20,7 +20,7 @@
   const kindOf=key=>host.kindOf(key),idOf=key=>host.idOf(key),specOf=key=>host.spec(host.kindOf(key));
   const workspaceShape=kind=>host.spec(kind)?.shape||'workspace';
   const ACCESS_DENIED='Vous n’avez pas accès à ce module.',accessDenied=Object.hasOwn(config.route?.query||{},'access_denied');
-  let selected=null,opened=[],fullList=false,fullRecord=false,requestSequence=0,renderedKey=null,clearRecordLoading=()=>{},pendingModuleRender=false,currentNavKey='',pressing=false,pressRelease=0;
+  let selected=null,opened=[],fullList=false,fullRecord=false,requestSequence=0,renderedKey=null,clearRecordLoading=()=>{},pendingModuleRender=false,currentNavKey='',pressing=false,pressRelease=0,routePage=null;
   const records=new Map(),scrollStates=new Map(),editors=new Map(),recordModules=new Map(),controlSnapshots=new Map(),recordRequests=new Map(),heartbeatAt=new Map();
   // One script cache for every module and the application: a script shared by two modules loads once.
   const script=host.scriptLoader({error:()=>setting('scriptError')||t('Module indisponible. Réessayez.')});
@@ -294,10 +294,22 @@
     }catch(error){if(selected!==key||recordRequests.get(key)!==token)return;clearRecordLoading();$('#record-content').innerHTML=empty({title:t('Impossible d’ouvrir la fiche'),detail:error.message,action:'retry-record',label:t('Réessayer'),glyph:'circle-exclamation'});notify(error.message);}
     finally{if(recordRequests.get(key)===token)recordRequests.delete(key);clear();}
   }
+  // The record the address names leaves it when it closes, so that a reload does not open it again (#1713). The page's
+  // opens() tells which parameters name a record: those that open one on their own. The others stay, and the page's
+  // closed(url) adds what only the record gave the server, such as the list shown. The page has a <base>, so the skip
+  // link holds the whole address.
+  function leaveAddress(key){
+    const url=new URL(location.href),query=Object.fromEntries(url.searchParams),opens=values=>routePage?.opens?.(values);
+    const alone=name=>opens({[name]:query[name]}),kind=opens(query),names=Object.keys(query).filter(alone);
+    if(kind!==kindOf(key)||!names.some(name=>alone(name)===kind&&String(host.keyOf(query[name],kind))===String(key)))return;
+    for(const name of names)url.searchParams.delete(name);
+    routePage.closed?.(url);history.replaceState(history.state,'',url.href);
+    const skip=$('.skip-link');skip.href=url.href.split('#')[0]+new URL(skip.href).hash;
+  }
   function closeRecord(key,discard=false,animate=true){
     if(editors.get(key)?.busy||moduleBusy(key))return;if(!discard&&(editors.get(key)?.dirty()||moduleDirty(key)))return confirmDiscard(()=>closeRecord(key,true));const closingCurrent=selected===key;
     const group=groups()?.of(key),mates=()=>group?opened.filter(item=>groups().of(item)===group):[],place=mates().indexOf(key);
-    const close=()=>{if(closingCurrent){if(specOf(key)?.leave?.(key)===false)return;++requestSequence;rememberScroll();}for(const controller of Object.values(recordModules.get(key)?.controllers||{}))controller?.destroy?.();recordModules.delete(key);window.CrmNextResponsiveWorkspace?.forget?.(key);controlSnapshots.delete(key);each('forget',key);editors.get(key)?.release();editors.delete(key);records.delete(key);recordRequests.delete(key);scrollStates.delete(key);dormant.delete(key);opened=opened.filter(item=>item!==key);
+    const close=()=>{if(closingCurrent){if(specOf(key)?.leave?.(key)===false)return;++requestSequence;rememberScroll();}for(const controller of Object.values(recordModules.get(key)?.controllers||{}))controller?.destroy?.();recordModules.delete(key);window.CrmNextResponsiveWorkspace?.forget?.(key);controlSnapshots.delete(key);leaveAddress(key);each('forget',key);editors.get(key)?.release();editors.delete(key);records.delete(key);recordRequests.delete(key);scrollStates.delete(key);dormant.delete(key);opened=opened.filter(item=>item!==key);
       // The next record is one of the same group, the last one loaded, else the closest tab, which loads. Without a group,
       // the last one open; with none left, the list takes over.
       if(closingCurrent){
@@ -395,7 +407,7 @@
   function pendingPage(){
     $('#split-layout').hidden=true;const page=$('#dashboards-page');page.hidden=false;page.setAttribute('aria-label',config.route.title);
     const pending=setting('pending')?.()||{};
-    page.innerHTML='<header class="dashboard-toolbar">'+(pending.toolbar||'')+'</header><div class="dashboard-scroll"><section class="card">'+empty({title:config.route.title,detail:t('Ce module sera raccordé à ses données et actions dans cette nouvelle interface.'),glyph:pending.glyph||'layer-group'})+'</section></div>';
+    page.innerHTML='<header class="dashboard-toolbar page-toolbar">'+(pending.toolbar||'')+'</header><div class="dashboard-scroll"><section class="card">'+empty({title:config.route.title,detail:t('Ce module sera raccordé à ses données et actions dans cette nouvelle interface.'),glyph:pending.glyph||'layer-group'})+'</section></div>';
     window.CrmNextSegments.mount(page);$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent=t('Aller au contenu');$('#global-search').disabled=true;activeNav();
   }
   // « Accueil » (#625), also where a refused page lands with `access_denied`; part.home() adds its links.
@@ -435,6 +447,7 @@
     }catch(error){notify(error.message);}
   }
   function before(page){
+    routePage=page;
     window.CrmCreate?.configure({confirm:spec=>window.CrmConfirm.open(spec),notify});
     host.bindModal();
     listen();

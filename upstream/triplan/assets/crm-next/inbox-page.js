@@ -139,11 +139,11 @@
     host.innerHTML = '<div class="inbox-page"><div class="inbox" data-pane="list">'
       +'<aside class="card inbox-list" aria-label="Conversations"><div class="inbox-toolbar"><div class="inbox-filters" role="group" aria-label="Statut des conversations">'
       +FILTERS.map(([key, label]) => '<button type="button" class="chip" data-inbox-filter="'+key+'" aria-pressed="'+(key === filter)+'">'+label+' <span class="count" data-inbox-count="'+key+'">·</span></button>').join('')
-      +'</div><div class="inbox-toolbar-row"><label class="search">'+icon('magnifying-glass')+'<input type="search" data-inbox-search placeholder="Chercher…" aria-label="Rechercher une conversation" maxlength="80" autocomplete="off"></label>'
+      +'</div><div class="inbox-toolbar-row page-toolbar"><label class="search">'+icon('magnifying-glass')+'<input type="search" data-inbox-search placeholder="Chercher…" aria-label="Rechercher une conversation" maxlength="80" autocomplete="off"></label>'
       +'<button type="button" class="icon-button inbox-select-mode" data-inbox-select-mode aria-pressed="false" aria-label="Sélectionner plusieurs conversations" title="Sélectionner plusieurs conversations">'+icon('list-check')+'</button>'
       +'<button type="button" class="icon-button inbox-select-mode" data-inbox-delays aria-haspopup="dialog" aria-label="Délais de réponse" title="Délais de réponse">'+icon('stopwatch')+'</button>'
       +'<button type="button" class="icon-button inbox-select-mode" data-inbox-filtered aria-haspopup="dialog" aria-label="Emails filtrés" title="Emails filtrés" hidden>'+icon('shield-halved')+'</button></div>'
-      +'<div class="inbox-toolbar-row"><label class="field inbox-scope"><span class="sr-only">Conversations de</span><select data-inbox-scope>'
+      +'<div class="inbox-toolbar-row page-toolbar"><label class="field inbox-scope"><span class="sr-only">Conversations de</span><select data-inbox-scope>'
       +SCOPES.map(([key, label]) => '<option value="'+key+'"'+(key === scope ? ' selected' : '')+'>'+label+'</option>').join('')+'</select></label>'
       +'<label class="field inbox-by-channel" hidden><span class="sr-only">Canal</span><select data-inbox-channel></select></label>'
       +'</div></div>'

@@ -109,7 +109,7 @@
       const gridLink = team ? '<a class="button" href="'+esc(location.pathname+'?month='+encodeURIComponent(data?.mois || month))+'">'+icon('table-cells')+'Grille du mois</a>' : '';
       return '<header class="al-head tpp-head avp-head"><div><p class="al-eyebrow">'+icon(team ? 'people-group' : 'user')+(team ? 'Organisation' : 'Personnel')+'</p><h1>'+title+'</h1>'
         +(team && data ? '<p>'+esc(data.accompagnateur.nom)+(data.accompagnateur.statut === 'freelance' ? ' · Freelance' : ' · Team')+'</p>' : '')+'</div>'
-        +'<div class="tpp-tools">'+gridLink+choose+switcher+'</div></header>'+(team && options.slot ? '<div data-avp-slot></div>' : '');
+        +'<div class="tpp-tools page-toolbar">'+gridLink+choose+switcher+'</div></header>'+(team && options.slot ? '<div data-avp-slot></div>' : '');
     }
 
     function calendar() {

@@ -69,7 +69,7 @@
     }
 
     host.innerHTML = '<div class="dry-page">'
-      + '<div class="dry-toolbar">'+segments('Vue', [['pairs','Analyse'],['history','Historique']], 'pairs', {attribute:'data-dry-view', className:'dry-views'})+'</div>'
+      + '<div class="dry-toolbar page-toolbar">'+segments('Vue', [['pairs','Analyse'],['history','Historique']], 'pairs', {attribute:'data-dry-view', className:'dry-views'})+'</div>'
       + '<section class="dry-pane" data-dry-pane="pairs" aria-label="Analyse des doublons clients">'
       + '<div class="card dry-settings"><div class="dry-settings-row">'
       + '<label class="field dry-distance"><span>Distance maximale</span><select data-dry-distance aria-describedby="dry-help-distance">'

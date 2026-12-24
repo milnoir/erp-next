@@ -1,10 +1,6 @@
 /* « Newsletter » (#633, newsletter-page.js): the shared collection table, pipeline dropdowns and list rhythm. */
 #newsletter-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.newsletter-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.newsletter-pipeline { display:flex; align-items:center; min-width:0; }
-.newsletter-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
-@media(min-width:768px) { .newsletter-pipeline .crm-pipe-field { flex:0 0 auto; } }
-a.newsletter-export { display:inline-flex; align-items:center; gap:6px; min-height:36px; color:var(--text); text-decoration:none; white-space:nowrap; }
+a.newsletter-export { display:inline-flex; align-items:center; color:var(--text); text-decoration:none; }
 a.newsletter-export[aria-disabled="true"] { opacity:.55; cursor:not-allowed; }
 /* « Exporter les abonnés » replaces the table export (it would include unsubscribed addresses and duplicates). */
 #newsletter-page .crm-table-export-control { display:none; }
@@ -27,5 +23,4 @@ td.newsletter-action-cell { white-space:nowrap; }
 .newsletter-list-main { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; font-size:12px; }
 .newsletter-list-main > strong { font-size:13px; }
 .newsletter-list-meta { color:var(--muted); overflow-wrap:anywhere; }
-@media(max-width:767px) { .newsletter-list-header .pane-expand { display:none; } .newsletter-list-row { grid-template-columns:minmax(0,1fr); } .newsletter-list-action .button { width:100%; min-height:44px; } a.newsletter-export { min-height:44px; min-width:44px; justify-content:center; } }
-@container list-pane (max-width:619px) { .newsletter-list-header .pane-expand span, a.newsletter-export span { display:none; } .newsletter-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:130px; } }
+@media(max-width:767px) { .newsletter-list-row { grid-template-columns:minmax(0,1fr); } .newsletter-list-action .button { width:100%; min-height:44px; } }

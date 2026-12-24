@@ -61,12 +61,6 @@
   }});
   W.extend({
     selected(selected,opened){window.CrmNextUsersPage?.selected(selected,opened);},
-    // A closed record leaves the address, so that reloading the page does not open it again (#1388).
-    forget(key){
-      if(!shown())return;
-      const record=named(Object.fromEntries(new URL(location.href).searchParams));
-      if(record&&host.keyOf(record.id,record.kind)===key)address(url=>{url.searchParams.delete('user_id');url.searchParams.delete('role_id');});
-    },
     unsaved:()=>!!window.CrmNextUsersPage?.hasPending?.(),
   });
 })();

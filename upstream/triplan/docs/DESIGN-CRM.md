@@ -111,6 +111,18 @@ reserving blank space. Mobile omits pane fullscreen. The table/list footer and
 thin horizontal scrollbar remain shared; the scrollbar must stay reachable
 beneath the unfixed middle columns, including in Evaluations.
 
+**One row, one height, one level (rule U80, #1714, 24 December 2026).** The strip is a single row at every
+width. Its controls, the tab bar's and those of a full-width page's own toolbar (`.page-toolbar`: dashboards,
+menu editor, inbox, pay, leave, action log and others) all take `--workspace-control-height` (32px, 44px on phones and touch
+screens) from one block of `styles.css`, so the table starts level with the record. Page stylesheets never size,
+pad or wrap it; a Jest test refuses that. When the row is too narrow, `arrangeToolbar` moves the table tools behind
+« … » (« Autres outils »), then the page's own buttons, then caps long filter labels at 96px, and as a last resort
+lets the quick filters scroll sideways with a faded edge. « Filtres », the trash and the fullscreen button stay in
+the row. Blocks a page keeps between the strip and the table (figures of promo codes and stock, connection notices
+of the WhatsApp templates) start level with the record instead. Check it with
+`python3 tests/browser/crm-next-golden/strip.py`, which measures every menu page on the local demo at several list
+widths, on tablet and on phone; the server tests do not run it.
+
 `PrototypeLayout.prepare(page, options)` applies saved pane width, position and
 visibility before adapter activation and skeleton creation. Direct-record links
 reserve the split immediately; ordinary collection routes begin in their correct

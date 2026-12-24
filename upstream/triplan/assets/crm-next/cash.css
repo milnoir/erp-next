@@ -1,7 +1,5 @@
 /* « RH › Caisses » (#1373): accompagnateur cash balances and one person's cash, on the shared collection, record and control tokens. */
 #cash-page{display:flex;flex:1;flex-direction:column;gap:var(--workspace-gap);min-width:0;min-height:0}
-.cash-list-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.cash-collection-tools{flex:1;min-width:min(100%,330px)}
 .cash-data-block{position:relative;min-height:0}
 .cash-load-error{display:flex;align-items:center;gap:8px;padding:12px;background:var(--surface);color:var(--danger);border-bottom:1px solid var(--border)}
 .cash-load-error p{flex:1;margin:0}
@@ -57,5 +55,5 @@
 .cash-more{margin-top:10px;width:100%;justify-content:center;min-height:34px}
 .cash-form-row{margin-top:12px}
 @media(max-width:480px){.cash-form .field-grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:767px){.cash-list-row{grid-template-columns:minmax(0,1fr) auto}.cash-list-open{min-height:44px;justify-content:center}.cash-collection-tools{min-width:100%}.cash-list-header>[data-cash-segments]{flex:1}.cash-pending-row .button{flex:1 1 100%;justify-content:center;min-height:44px}.cash-more,.cash-actions .button{min-height:44px}.cash-actions .button{flex:1;justify-content:center}}
+@media(max-width:767px){.cash-list-row{grid-template-columns:minmax(0,1fr) auto}.cash-list-open{min-height:44px;justify-content:center}.cash-pending-row .button{flex:1 1 100%;justify-content:center;min-height:44px}.cash-more,.cash-actions .button{min-height:44px}.cash-actions .button{flex:1;justify-content:center}}
 @media(max-width:400px){.cash-identity h2{font-size:18px}.cash-line{grid-template-columns:minmax(0,1fr)}.cash-line-side{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;text-align:left}}

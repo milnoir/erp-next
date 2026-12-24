@@ -195,7 +195,7 @@
         return;
       }
       // The shell header already shows the page title (h1): this head only says what the page is for.
-      host.innerHTML = '<div class="eform-page"><header class="eform-head"><div><p>Adaptez les questions à chaque expérience et retrouvez son parcours d’envoi.</p>'
+      host.innerHTML = '<div class="eform-page"><header class="eform-head page-toolbar"><div><p>Adaptez les questions à chaque expérience et retrouvez son parcours d’envoi.</p>'
         +(data.canEdit ? '' : '<p class="eform-readonly" role="note">'+icon('lock')+'Lecture seule : seuls les administrateurs enregistrent les formulaires.</p>')+'</div>'
         +'<a class="button" href="'+esc(safe(data.links?.responses))+'">'+icon('list-check')+'<span>Voir les réponses</span></a></header>'
         +'<div class="eform-tabs" role="tablist" aria-label="Type de formulaire">'+(data.types || []).map(item => '<button type="button" role="tab" id="eform-tab-'+esc(item.key)+'" aria-controls="eform-panel" aria-selected="'+(item.key === type)+'" tabindex="'+(item.key === type ? '0' : '-1')+'" data-eform-type="'+esc(item.key)+'">'+esc(item.label)+tabMark(item.key)+'</button>').join('')+'</div>'

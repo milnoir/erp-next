@@ -3,11 +3,12 @@
    numeric id. A kind spec may carry: default, prefix, textId (string ids), icon, label, shape
    (loading skeleton), scoped (record-scoped editing rights), access (users and roles).
    A kind spec also carries its record lifecycle, read by workspace-host.js (#1094).
-   Pages: page(name, {match, mount, list, width, storageKey, opens}) in priority order; start(fallback)
+   Pages: page(name, {match, mount, list, width, storageKey, opens, closed}) in priority order; start(fallback)
    mounts the first page whose match() holds, or calls fallback. Registering a name again replaces it
    and keeps its place. list, width and storageKey describe a collection page's pane (layout.js);
-   opens(query) names the kind the route opens in a tab. lifecycle({before, after, fallback}) wraps
-   start(): before(page) runs first, then the page mounts (or the fallback), then after(name).
+   opens(query) names the kind the route opens in a tab; closed(url) completes the address that record has left
+   (workspace-host.js). lifecycle({before, after, fallback}) wraps start(): before(page) runs first, then the
+   page mounts (or the fallback), then after(name).
    Services: the shell's toast (notify), modal and confirmations, same-origin links, and
    stylesheet/script loading through assets.js. */
 (() => {

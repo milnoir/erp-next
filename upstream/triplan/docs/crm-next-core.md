@@ -38,7 +38,7 @@ load before every other script:
 - `host.js` → `window.CrmNextHost`:
   - record kinds: `kind(name, spec)` with `default`, `prefix`, `textId`, `icon`, `label`, `shape`,
     `scoped`, `access`; `kindOf(key)`, `idOf(key)`, `keyOf(id, kind)`, `recordId(id, kind)`, `spec(kind)`;
-  - pages: `page(name, {match, mount, list, width, storageKey, opens})` in priority order, `pageSpec(name)`,
+  - pages: `page(name, {match, mount, list, width, storageKey, opens, closed})` in priority order, `pageSpec(name)`,
     `defaultKind()`, `lifecycle({before, after, fallback})`, then `start(fallback)`;
   - services: `notify`, `modal` + `bindModal`, `confirm`, `confirmDiscard`, `safeHref(value, base)`,
     `scriptLoader({error})`, `loadStyle`.
@@ -163,6 +163,14 @@ The entry file loads after the core and the modules' entry files. It registers, 
    description `layout.js` reads: `list` (« Liste des {list} », default « fiches »), `width` (default pane width,
    default 720) and `storageKey` (an older session key holding the saved width), and `opens(query)`, the kind the
    route opens in a tab (its loading skeleton shows before the page mounts). The core registers `home`.
+   Every page that opens a linked record needs `opens`: the record the address names leaves it when it closes, so
+   that a reload does not open it again (#1713). The workspace does it for every kind, with `replaceState` (no new
+   history entry), and the skip link follows. It asks `opens` which parameters name a record: those that open one on
+   their own (`opens({contact_id: '7'})`), so `opens` depends on the query it is given and on nothing that changes
+   while the page is open. They all leave together; the other parameters stay, and closing a record the address does
+   not name changes nothing. `closed(url)`, optional, completes that address before it is written, when the server
+   took something else from the record: Triplan's leads page adds the lead's list (`tab`) and its contacts page the
+   contact's type (`segment`), so the reload shows the same list and asks for the same right.
 3. **Workspace part**: `CrmNextWorkspace.extend(part)`. A value (`scriptError`, `skip`, `navigation`,
    `navAttributes`, `conflicts`, `options`, `placeholder`, `filters`, `pending`) comes from the first part that
    defines it; a callback runs for every part: `header()`, `boot()`, `sync(editor, dirty)`, `background(key,
@@ -192,8 +200,7 @@ The entry file loads after the core and the modules' entry files. It registers, 
    `identity_readonly` edits only « Rôles et accès »; Triplan's « Accompagnateurs », #646). Without a directory, the
    users page names the tab shown (heading, browser tab, list and skip link) and its address follows with
    `replaceState`: `users?tab=roles`, which needs only the `users` page. It uses `roles` only when it was opened there,
-   so an application may leave that page out. A closed record leaves the address (`user_id`, `role_id`), on a directory
-   too (#1388). The dashboards module reads its route pages from its own
+   so an application may leave that page out. The dashboards module reads its route pages from its own
    configuration (`TriplanNextConfig.dashboards.pages`, #1095).
 5. `CrmNextHost.start()`: `before(page)` draws the navigation and the loading skeleton, the page mounts (else the
    pending page), then `after(name)` configures the row context menu and shows the layout.
@@ -653,7 +660,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `presence.actions` | list of `action => [request fields]` | `RecordPresence::actions()`: guarded writes | none |
 | `presence.revision_reads` | list of `action => id field` | `RecordPresence::boot()`: reads that send the revision header | none |
 | `presence.ignored_meta` | list of meta keys | `RecordPresence` (meta changes that are not content), added to `_edit_lock`, `_edit_last` | none |
-| `presence.can_edit` | list of callable(type, id): ?bool | `RecordPresence::canEdit()`, first answer wins | `edit_post` capability |
+| `presence.can_edit` | list of callable(type, id): ?bool | `RecordPresence::canEdit()`, first answer wins. It also decides each lease renewal, during a poll, whose action names no module: a rule that rests only on the request's action (`Permissions::currentUserHasAnyRole()` for a role known by its saved access) lets the lease expire (#1705) | `edit_post` capability |
 | `presence.related` | list of callable(ids): ids | `RecordPresence::flush()` (records changed with them) | none |
 | `presence.target_resolvers` | list of callable(action, request): ?ids | `RecordPresence::targetIds()`, an array replaces the rule | none |
 | `presence.target_sources` | list of callable(action, request): ids | `targetIds()`, before the request fields | none |
@@ -896,7 +903,7 @@ name, phone, e-mail, city and creation date, the trash) and the creation form `c
   `Hooks::add('presence.roles', ...array_keys(CrmRoles::manageable()))`. The presence endpoint refuses a missing role
   (403) unless `access.ajax_permissions` maps `triplan_record_presence` to a permission saved for it, so its people
   open a contact but cannot edit it. The list gives no right by itself: a contact's lease still needs the permission
-  of the page `contacts`;
+  of the page `contacts`, at each renewal too (see `presence.can_edit` above);
 - calls `ContactChannels::boot()` and `CrmNextContacts::boot()` before `RecordPresence::boot()`;
 - provides `contacts.phone_countries` and, if it wants, `contacts.statuses` and `creationTypes.contact` (the create
   menu);

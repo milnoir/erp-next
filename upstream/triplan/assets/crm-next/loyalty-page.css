@@ -1,9 +1,5 @@
 /* « Fidélité » (#652): the register list (loyalty-page.js, on the shared collection table). */
 #loyalty-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.loyalty-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.loyalty-pipeline { display:flex; align-items:center; min-width:0; }
-.loyalty-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
-@media(min-width:768px) { .loyalty-pipeline .crm-pipe-field { flex:0 0 auto; } }
 .loyalty-data-block { position:relative; min-height:0; }
 .loyalty-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
 .loyalty-load-error > span { flex:1; }
@@ -36,8 +32,6 @@ td.loyalty-number-cell { font-variant-numeric:tabular-nums; }
 .loyalty-list-side { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
 .loyalty-list-side > strong { color:var(--text); font-size:14px; font-variant-numeric:tabular-nums; }
 @media(max-width:767px) {
-  .loyalty-list-header .pane-expand { display:none; }
   .loyalty-list-row .table-contact-link { min-height:44px; display:inline-flex; align-items:center; }
   .loyalty-list-side .icon-button { min-width:44px; min-height:44px; }
 }
-@container list-pane (max-width:619px) { .loyalty-list-header .pane-expand span { display:none; } .loyalty-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:140px; } }

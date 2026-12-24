@@ -1,8 +1,5 @@
 /* Evaluation content follows the shared collection, card and field tokens. */
 #evaluations-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.evaluation-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.evaluation-list-header > .crm-segments { flex:none; }
-.evaluation-collection-tools { display:flex; align-items:center; gap:8px; margin-left:auto; }
 .evaluation-data-block { position:relative; min-height:0; }
 .evaluation-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
 .evaluation-load-error > span { flex:1; }
@@ -89,7 +86,6 @@ html[data-theme="dark"] .evaluation-nps [data-tone="passives"] dd { color:#f3d57
 html[data-theme="dark"] .evaluation-nps [data-tone="nps"] dd { color:#8bbdf3; }
 .evaluation-chart { height:240px; min-width:0; }
 .evaluation-annual summary { cursor:pointer; font-size:12px; color:var(--muted); padding-top:10px; }
-@container list-pane (max-width:619px) { .evaluation-list-header > .crm-segments { flex:none; } .evaluation-list-header .crm-segments button { padding-inline:8px; font-size:11px; } .evaluation-collection-tools { margin-left:0; } .evaluation-collection-tools .pane-expand span,.evaluation-collection-tools .collection-filter-button > span:not(.crm-table-filter-count) { display:none; } }
-@media(max-width:767px) { .evaluation-collection-tools .pane-expand { display:none; } .evaluation-identity h2 { font-size:18px; } }
+@media(max-width:767px) { .evaluation-identity h2 { font-size:18px; } }
 
 @container record (max-width:480px) { .evaluation-identity .contact-actions { display:grid; grid-template-columns:repeat(5,max-content); justify-content:start; } .evaluation-identity .contact-actions > .status-cell { grid-column:1/-1; justify-self:start; } }

@@ -1,9 +1,5 @@
 /* « Tâches » (#655, task-page.js and tasks.js): the shared collection table, pipeline dropdowns and record cards. */
 #tasks-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.task-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.task-pipeline { display:flex; align-items:center; flex-wrap:wrap; gap:6px; min-width:0; }
-.task-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
-@media(min-width:768px) { .task-pipeline .crm-pipe-field { flex:0 0 auto; } }
 /* View, type, priority, deadline, status and search come from the service: no column filters on this table. */
 #tasks-page .crm-table-filter-group { display:none; }
 .task-data-block { position:relative; min-height:0; }
@@ -33,8 +29,7 @@
 .task-list-open strong { display:flex; align-items:center; gap:6px; font-size:13px; overflow-wrap:anywhere; }
 .task-list-open > span { font-size:11px; color:var(--muted); overflow-wrap:anywhere; }
 .task-list-open:focus-visible { outline:2px solid var(--accent-ink); outline-offset:3px; border-radius:4px; }
-@media(max-width:767px) { .task-list-header .pane-expand { display:none; } .task-list-row { grid-template-columns:minmax(0,1fr); } .task-list-row > .status-cell { justify-self:start; } .task-list-open { min-height:44px; } }
-@container list-pane (max-width:619px) { .task-list-header .pane-expand span { display:none; } .task-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:130px; } }
+@media(max-width:767px) { .task-list-row { grid-template-columns:minmax(0,1fr); } .task-list-row > .status-cell { justify-self:start; } .task-list-open { min-height:44px; } }
 /* Record. */
 .task-workspace { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
 .task-identity .identity-top { grid-template-columns:44px minmax(0,1fr) auto; }
@@ -162,7 +157,6 @@ a.task-link .fa-solid { font-size:10px; color:var(--muted); }
 @media (pointer:coarse) { .task-create-title-helper .text-button,.task-settings-roles .next-create-choice { min-height:44px; } }
 /* « Types de tâches » (#656, task-types-page.js and task-types.js): the catalogue and each type's record. */
 #task-types-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.task-type-collection-tools { flex:1; min-width:min(100%,330px); }
 .task-type-glyph { background:color-mix(in srgb,var(--task-type-color,var(--accent-ink)) 14%,var(--surface)); }
 .task-type-glyph .task-type-icon { margin:0; }
 .task-type-details { display:grid; gap:var(--workspace-gap); }
@@ -185,7 +179,7 @@ a.task-link .fa-solid { font-size:10px; color:var(--muted); }
 [data-task-type-block="preview"] .task-hint { margin:0 0 10px; }
 .task-type-preview { container:task-edit / inline-size; margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
 @media (pointer:coarse) { [data-type-preview] { min-height:44px; } }
-@media(max-width:767px) { .task-type-collection-tools { min-width:100%; } .task-type-fields.is-nested { margin-left:12px; } }
+@media(max-width:767px) { .task-type-fields.is-nested { margin-left:12px; } }
 /* Type editor (#656 part 2, task-type-editor.js): the classic builder's sections as section forms. */
 .task-type-form .field .choice-control,.task-type-create .field .choice-control { width:100%; }
 .task-type-color { display:flex; align-items:center; gap:8px; }

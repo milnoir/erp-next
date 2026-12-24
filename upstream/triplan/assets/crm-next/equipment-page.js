@@ -37,7 +37,7 @@
     q('[data-eq-segments]').innerHTML = window.PrototypeSegments.html('Matériel', [['all', 'Tout'], ['waiting', count('À confirmer', waiting)], ['late', count('En retard', late)]], segment, {name:'equipment-collection'});
     releaseSegments = window.PrototypeSegments.mount(q('[data-eq-segments]'));
   }
-  function toolbar() { window.PrototypeCollectionTable.arrangeToolbar(q('.eq-collection-tools'), {expand:'.pane-expand', tools:'#equipment-table-tools', extras:'[data-eq-create]'}); }
+  function toolbar() { window.PrototypeCollectionTable.arrangeToolbar(q('.eq-list-header'), {expand:'.pane-expand', tools:'#equipment-table-tools', quick:'[data-eq-segments]', extras:'[data-eq-create]'}); }
   function highlight() {
     const ids = new Set(opened), mark = (node, id) => { const value = 'equipment:'+id; node.classList.toggle('is-open', ids.has(value)); node.classList.toggle('is-selected', value === selected); node.setAttribute('aria-current', String(value === selected)); };
     root.querySelectorAll('tbody tr').forEach(node => { const row = table?.getDatatable().row(node).data(); if (!row) return; mark(node, row.id); node.tabIndex = 0; });

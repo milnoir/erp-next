@@ -40,7 +40,7 @@
     }
 
     host.innerHTML = '<div class="dry-page src-page">'
-      + '<div class="dry-toolbar">'+segments('Vue', [['merge','Fusion'],['history','Historique']], 'merge', {attribute:'data-src-view', className:'dry-views'})+'</div>'
+      + '<div class="dry-toolbar page-toolbar">'+segments('Vue', [['merge','Fusion'],['history','Historique']], 'merge', {attribute:'data-src-view', className:'dry-views'})+'</div>'
       + '<section class="dry-pane" data-src-pane="merge" aria-label="Fusion des sources explicites">'
       + '<div class="card dry-settings"><div class="dry-settings-row"><p class="src-scope">Tous les leads existants, tous produits et toutes dates, hors corbeille. Les sources non renseignées sont comptées à part.</p>'
       + '<button type="button" class="button primary" data-src-load>'+icon('magnifying-glass')+'<span>Analyser les sources</span></button></div></div>'

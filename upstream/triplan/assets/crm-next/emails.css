@@ -2,13 +2,9 @@
    « Modèles » (emails-templates.js): the classic navigation, the level picker and one editor card per variant;
    « Mise en page » (emails-layouts.js) reuses that layout: the layouts, then the open one's card. */
 #emails-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.emails-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.emails-pipeline { display:flex; align-items:center; min-width:0; }
-.emails-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
 .emails-pipeline .crm-pipe-field[hidden], .emails-system[hidden] { display:none; }
-@media(min-width:768px) { .emails-pipeline .crm-pipe-field { flex:0 0 auto; } }
 /* The classic « Envois actifs / suspendus » switch: the state in words, then the switch. */
-.emails-system { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 10px; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--surface); color:var(--success); font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.emails-system { display:inline-flex; align-items:center; gap:8px; height:var(--workspace-control-height); padding:0 10px; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--surface); color:var(--success); font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; }
 .emails-system.is-off { border-color:var(--warning-border); background:var(--warning-surface); color:var(--text); }
 .emails-system-state { display:inline-flex; align-items:center; gap:6px; }
 .emails-system.is-off .emails-system-state i { color:var(--warning); }
@@ -172,8 +168,6 @@ td.emails-actions-cell { white-space:nowrap; }
 .emails-layout-delete .button { display:inline-flex; align-items:center; gap:6px; }
 @media(prefers-reduced-motion:reduce) { .emails-nav-list button, .emails-level, .emails-fold summary > i, .emails-preview-stage .emails-preview { transition:none; } }
 @media(max-width:767px) {
-  .emails-list-header .pane-expand { display:none; }
-  .emails-system { min-height:44px; }
   .emails-actions .icon-button { min-width:44px; min-height:44px; }
   .emails-detail-actions .button { flex:1 1 100%; justify-content:center; min-height:44px; }
   .emails-nav-list button, .emails-level, .emails-fold summary, .emails-template-actions .button, .emails-test .button, .emails-variables .button, .emails-banner .button, .emails-crumb,
@@ -183,4 +177,3 @@ td.emails-actions-cell { white-space:nowrap; }
   .emails-template-actions .button, .emails-test .button { flex:1 1 100%; justify-content:center; }
   .emails-levels-row { grid-template-columns:minmax(0,1fr); gap:4px; }
 }
-@container list-pane (max-width:619px) { .emails-list-header .pane-expand span { display:none; } .emails-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:130px; } }

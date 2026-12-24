@@ -2,17 +2,13 @@
    message's diagnostic, the resend of selected messages, « Mes relances », « Modèles » (the CRM template library) and
    « Test d’envoi ». */
 #whatsapp-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.whatsapp-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.whatsapp-pipeline { display:flex; align-items:center; min-width:0; }
-.whatsapp-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
 /* « Filtre Excel »: a button that opens the file picker; the file input stays reachable by keyboard. */
-.whatsapp-excel-button { display:inline-flex; align-items:center; gap:6px; min-height:36px; white-space:nowrap; cursor:pointer; }
+.whatsapp-excel-button { cursor:pointer; }
 .whatsapp-excel-button[hidden] { display:none; }
 .whatsapp-excel-button:focus-within { outline:2px solid var(--accent-ink); outline-offset:2px; }
 .whatsapp-excel-button.is-busy { cursor:progress; opacity:.7; }
 .whatsapp-excel-button > i { color:var(--success); }
 /* « Mes relances »: its badge counts the resends still running. */
-.whatsapp-jobs-button { display:inline-flex; align-items:center; gap:6px; min-height:36px; white-space:nowrap; }
 .whatsapp-jobs-button[hidden] { display:none; }
 .whatsapp-jobs-count { min-width:18px; padding:0 5px; border-radius:999px; background:var(--accent); color:var(--surface); font-size:11px; font-weight:700; line-height:18px; text-align:center; font-variant-numeric:tabular-nums; }
 .whatsapp-jobs-count[hidden] { display:none; }
@@ -169,10 +165,7 @@ a.whatsapp-use:hover { background:var(--accent-soft); }
 .whatsapp-test-feedback .button[hidden] { display:none; }
 .whatsapp-test-links { display:flex; flex-wrap:wrap; gap:6px 16px; margin:0; padding-top:12px; border-top:1px solid var(--border); font-size:13px; }
 .whatsapp-test-links a { display:inline-flex; align-items:center; gap:6px; color:var(--accent-ink); }
-@media(min-width:768px) { .whatsapp-pipeline .crm-pipe-field { flex:0 0 auto; } }
 @media(max-width:767px) {
-  .whatsapp-list-header .pane-expand { display:none; }
-  .whatsapp-excel-button, .whatsapp-jobs-button { min-height:44px; }
   .whatsapp-list-select { min-width:44px; min-height:44px; margin-left:-10px; }
   .whatsapp-job summary, .whatsapp-resend-excluded summary { min-height:44px; }
   .whatsapp-job li a { display:inline-flex; align-items:center; min-height:44px; }
@@ -209,4 +202,3 @@ a.whatsapp-use:hover { background:var(--accent-soft); }
   .whatsapp-test-actions .button, .whatsapp-test-feedback .button { flex:1 1 100%; justify-content:center; min-height:44px; }
   .whatsapp-test-links a { min-height:44px; }
 }
-@container list-pane (max-width:619px) { .whatsapp-list-header .pane-expand span { display:none; } .whatsapp-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:130px; } }

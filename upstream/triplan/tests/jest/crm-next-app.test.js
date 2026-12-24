@@ -65,7 +65,9 @@ test('Triplan pages keep their list names, widths and the record each route open
   expect(spec('editions').opens({edition_id:'3001'})).toBe('edition');expect(spec('editions').opens({})).toBeNull();expect(spec('destinations').opens({id:'9001'})).toBe('destination');
   expect(spec('activities').opens({activity_id:'4001'})).toBe('activity');expect(spec('evaluations').opens({evaluation_id:'120001'})).toBe('evaluation');
   expect(spec('prestataires').opens({provider_id:'8101'})).toBe('provider');expect(spec('prestataires').opens({tab:'tarifs-transport',provider_id:'8101'})).toBeNull();
-  expect(spec('leads').opens).toBeUndefined();expect(spec('contacts').opens).toBeUndefined();
+  // A contact before a lead, as both pages open them; a number that is none opens nothing (#1713).
+  expect(['leads','contacts'].map(name=>[{lead_id:'41'},{contact_id:'7'},{contact_id:'7',lead_id:'41'},{lead_id:'x'},{edition_id:'99'},{}].map(route=>spec(name).opens(route)))).toEqual([['lead','contact','contact',null,null,null],['lead','contact','contact',null,null,null]]);
+  expect([spec('leads').opens({id:'41'}),spec('contacts').opens({id:'7'})]).toEqual(['lead','contact']);
 });
 
 test('saved menus drive the header, the dock and sidebar actions instead of a placeholder',async()=>{

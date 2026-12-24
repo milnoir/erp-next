@@ -1,6 +1,7 @@
 <?php
 namespace TriplanCRM\CrmNextApp;
 
+use CrmNext\Core\Access\{CrmAccess, CrmRoles};
 use CrmNext\Core\Hooks;
 use CrmNext\Core\Presence\RecordPresence;
 use TriplanCRM\Support\Permissions;
@@ -48,18 +49,38 @@ final class Presence
         Hooks::add('presence.target_sources', [self::class, 'bulkEditionTargets']);
         Hooks::add('presence.target_expanders', [self::class, 'groupTargets'], [self::class, 'leadContactTargets']);
         Hooks::add('presence.roles', 'commercial', 'organisateur', 'accompagnateur');
+        // The other CRM roles come from options that are not autoloaded: read for a presence request only (#1705).
+        add_action('wp_ajax_triplan_record_presence', [self::class, 'admitCrmRoles'], -100);
         Hooks::add('presence.reads', ['evaluation' => [self::class, 'readEvaluation'], 'edition' => [self::class, 'readEdition']]);
         Hooks::add('presence.poll', [self::class, 'bookingPayments']);
+    }
+
+    /** Every CRM role may ask for presence, those created in the CRM included; canEdit() still decides for each record. */
+    public static function admitCrmRoles(): void
+    {
+        Hooks::add('presence.roles', ...array_keys(CrmRoles::manageable()));
     }
 
     /** Triplan's record roles; null leaves other types to the edit_post capability. */
     public static function canEdit(string $type, int $id): ?bool
     {
-        if (in_array($type, ['lead', 'contact'], true)) return Permissions::currentUserHasAnyRole(['administrator', 'commercial']);
-        if (in_array($type, ['edition', 'destination', 'prestataire'], true)) return Permissions::currentUserHasAnyRole(['administrator', 'commercial', 'organisateur']);
+        if (in_array($type, ['lead', 'contact'], true)) return Permissions::currentUserHasAnyRole(['administrator', 'commercial']) || self::menuOpens($id);
+        if (in_array($type, ['edition', 'destination', 'prestataire'], true)) return Permissions::currentUserHasAnyRole(['administrator', 'commercial', 'organisateur']) || self::menuOpens($id);
         if ($type === 'evaluation') return current_user_can('manage_options');
         if ($type === 'code_promo') return \TriplanCRM\Promotions\TravelPromotionAccess::canManage();
         return null;
+    }
+
+    /**
+     * Whether a role's menu opens this record, for presence requests only. Permissions reads the access a menu gives
+     * from the request's action, and a poll has no module of its own: the lease « acquire » gave was never renewed
+     * (#1705). Other requests keep the permission of their own action.
+     */
+    private static function menuOpens(int $id): bool
+    {
+        if (($_REQUEST['action'] ?? '') !== 'triplan_record_presence') return false;
+        foreach (Access::recordPermissions($id) as $permission) if (CrmAccess::explicitlyAllows($permission)) return true;
+        return false;
     }
 
     /** A contact change also changes the leads that show it. */

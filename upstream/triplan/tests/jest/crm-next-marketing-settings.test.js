@@ -419,3 +419,50 @@ describe('inbox response times',()=>{
     expect(card().textContent).toContain('Réservé aux administrateurs');
   });
 });
+
+describe('first automatic answer on WhatsApp',()=>{
+  let host,controller,request,notice;
+  const welcome=extra=>({enabled:false,text:'Bonjour {{prenom}}, que cherchez-vous ?',revision:4,choices:['Voyage en groupe','Parler à un conseiller'],text_max:600,silence_days:30,test_minutes:0,
+    can_manage:true,updated_at:'',updated_by:'',...extra});
+  const card=()=>host.querySelector('.marketing-inbox-welcome');
+  const mount=async data=>{
+    request=jest.fn(async operation=>operation==='read'?{...state(),inbox_welcome:data}:data);
+    controller=window.TriplanNextMarketingSettings.mount(host,{request,confirm:jest.fn(async()=>true),notice});await controller.ready;await flush();
+  };
+  beforeEach(()=>{
+    document.body.innerHTML='<main id="dashboards-page"></main>';host=document.querySelector('#dashboards-page');
+    window.eval(read('marketing-settings.js'));notice=jest.fn();
+  });
+  afterEach(()=>{controller?.destroy();delete window.TriplanNextMarketingSettings;});
+
+  test('turns it on with its message; a refusal keeps what was typed',async()=>{
+    await mount(welcome());
+    let form=card().querySelector('[data-welcome-form]');
+    expect([card().querySelector('.badge').textContent,form.elements.enabled.checked,form.elements.text.value]).toEqual(['Désactivée',false,'Bonjour {{prenom}}, que cherchez-vous ?']);
+    expect(card().textContent).toContain('après 30 jours de silence');
+    expect(card().textContent).toContain('avec 2 choix : Voyage en groupe, Parler à un conseiller.');
+    expect(card().textContent).not.toContain('Hors production');
+    form.elements.enabled.checked=true;form.elements.text.value='<b>Salam</b> {{nom}}';
+    request.mockRejectedValueOnce(Error('Variable inconnue : {{nom}}. Seule {{prenom}} est possible.'));
+    form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+    const [operation,,fields]=request.mock.calls.at(-1);
+    expect([operation,fields.revision,JSON.parse(fields.welcome)]).toEqual(['inbox_welcome_save','4',{enabled:true,text:'<b>Salam</b> {{nom}}'}]);
+    expect(document.activeElement).toBe(card().querySelector('[role="alert"]'));
+    form=card().querySelector('[data-welcome-form]');
+    expect([form.elements.enabled.checked,form.elements.text.value,card().querySelector('b')]).toEqual([true,'<b>Salam</b> {{nom}}',null]);
+    form.elements.text.value='Salam {{prenom}}';
+    request.mockResolvedValueOnce(welcome({enabled:true,text:'Salam {{prenom}}',revision:5,test_minutes:10,updated_at:'2026-12-24T10:00:00+01:00',updated_by:'Nadia Admin'}));
+    form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+    expect(notice).toHaveBeenCalledWith('Réponse automatique activée.');
+    expect([card().querySelector('.badge').textContent,card().querySelector('[role="alert"]')]).toEqual(['Activée',null]);
+    expect(card().textContent).toContain('par Nadia Admin');
+    expect(card().textContent).toContain('de nouveau après 10 minutes de silence');
+  });
+
+  test('others read it without changing it',async()=>{
+    await mount(welcome({can_manage:false,enabled:true}));
+    expect([...card().querySelectorAll('input,textarea')].every(input=>input.disabled)).toBe(true);
+    expect(card().querySelector('[type="submit"]')).toBeNull();
+    expect(card().textContent).toContain('Réservé aux administrateurs');
+  });
+});

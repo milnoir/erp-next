@@ -134,6 +134,7 @@ CrmNextI18n.add('en', {
   "Effacer le filtre {title}": "Clear the {title} filter",
   "Aucun champ correspondant": "No matching field",
   "Configurer le tableau": "Configure the table",
+  "Autres outils": "More tools",
   "{count} filtre sélectionné": "{count} filter selected",
   "{count} filtres sélectionnés": "{count} filters selected",
   "Fiche invalide.": "Invalid record.",

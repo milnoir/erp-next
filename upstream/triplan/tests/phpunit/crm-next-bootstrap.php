@@ -733,6 +733,18 @@ function as_has_scheduled_action($hook, $args = null, $group = '') {
     return false;
 }
 
+/** Same filters as Action Scheduler; a job is « pending » unless the test gives it another status. */
+function as_get_scheduled_actions($args = [], $return_format = 'OBJECT') {
+    $found = array_values(array_filter($GLOBALS['_wp_stubs']['scheduled_actions'] ?? [], static function (array $action) use ($args): bool {
+        foreach (['hook', 'args', 'group', 'status'] as $key) {
+            if (isset($args[$key]) && ($action[$key] ?? ($key === 'status' ? 'pending' : null)) !== $args[$key]) return false;
+        }
+        return true;
+    }));
+    $found = array_slice($found, 0, (int) ($args['per_page'] ?? 5));
+    return $return_format === 'ids' ? array_column($found, 'id') : $found;
+}
+
 function as_next_scheduled_action($hook, $args = null, $group = '') {
     $next = false;
     foreach ($GLOBALS['_wp_stubs']['scheduled_actions'] ?? [] as $action) {

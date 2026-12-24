@@ -66,6 +66,19 @@ more than 8 levels per colour channel (`PIXEL_TOLERANCE`). Software rasterisatio
 anti-aliased edge pixels between runs; a real style change already shows exactly in the
 computed-style digest, and a changed image, icon or font moves far more pixels.
 
+## The strip above the tables
+
+`strip.py` measures, instead of comparing captures: on every page of the preview's menu, the controls above the table
+have one height, stay on one row and leave the table level with the record (rule U80). It opens the lists at several
+widths, on tablet and on phone, and takes about a minute. Run it after any change to `arrangeToolbar`, the
+`.collection-toolbar` block of `styles.css`, or a page's own controls. It takes the same `--server`, `--server-arg`
+and `--ready` options.
+
+```powershell
+python tests/browser/crm-next-golden/strip.py
+python tests/browser/crm-next-golden/strip.py --only tasks,users --verbose
+```
+
 ## Determinism
 
 - Each scenario starts its own preview server (`frozen_preview.py`), so leases, drafts and

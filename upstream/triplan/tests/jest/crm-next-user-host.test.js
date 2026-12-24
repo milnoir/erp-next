@@ -1,7 +1,7 @@
 /**
  * The users page's host (user-host.js) on the core shell and its core scripts (#1388): the titles, the labels and the
- * address follow the tab shown (« Utilisateurs » or « Rôles »), and a closed record leaves the address. The page
- * itself (users-page.js) is a stub that reports its tab; crm-next-users-page.test.js covers the switch.
+ * address follow the tab shown (« Utilisateurs » or « Rôles »), and a closed record leaves the address (the shared
+ * workspace's rule, crm-next-record-address.test.js). The page itself (users-page.js) is a stub that reports its tab; crm-next-users-page.test.js covers the switch.
  */
 const fs = require('fs');
 const path = require('path');
@@ -96,7 +96,9 @@ test('the skip link stays on the current address, whatever the page\'s <base>', 
   document.head.querySelector('base').remove();
 });
 
-test.each([['/CRM/users?user_id=12&locale=en', 'user:12', '/CRM/users?locale=en'], ['/CRM/roles?role_id=crm_photo', 'role:crm_photo', '/CRM/roles']])('%s: closing the record takes it out of the address', async (start, key, left) => {
+test.each([['/CRM/users?user_id=12&locale=en', 'user:12', '/CRM/users?locale=en'], ['/CRM/roles?role_id=crm_photo', 'role:crm_photo', '/CRM/roles'],
+  // The form an application without a roles page uses.
+  ['/CRM/users?tab=roles&role_id=crm_photo', 'role:crm_photo', '/CRM/users?tab=roles']])('%s: closing the record takes it out of the address', async (start, key, left) => {
   await boot(start, 'Titre');
   expect(window.CrmNextWorkspace.opened()).toEqual([key]);
   // Another record closed first leaves the address alone.
@@ -111,7 +113,8 @@ test('a directory keeps its own title and labels; its closed record leaves the a
   await boot('/CRM/guides?user_id=12&role_id=crm_photo', 'Guides', () => window.CrmNextHooks.provide('usersDirectory', {page: 'guides', list: 'guides', skip: 'Aller aux guides', data: async () => source}));
   expect(shown()).toEqual({title: 'Guides', browser: BRAND, list: 'Liste des guides', handle: 'Largeur de la liste des guides', skip: 'Aller aux guides'});
   await close('user:12');
-  expect(address()).toBe('/CRM/guides');
+  // A directory has no roles: role_id opens nothing there, so it stays like any other parameter (#1713).
+  expect(address()).toBe('/CRM/guides?role_id=crm_photo');
 });
 
 test('another page keeps a user_id of its own when a user closes there', async () => {

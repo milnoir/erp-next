@@ -2,12 +2,6 @@
    Meta's connection line, the message preview and (part 2) the editor beside its live preview; (#967) carousels;
    (#969) the month's costs above the table and the « Coûts » dialog. */
 #whatsapp-templates-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.wa-templates-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.wa-templates-pipeline { display:flex; align-items:center; min-width:0; }
-.wa-templates-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
-@media(min-width:768px) { .wa-templates-pipeline .crm-pipe-field { flex:0 0 auto; } }
-.wa-templates-sync { white-space:nowrap; }
-.wa-templates-sync i { margin-right:6px; }
 .wa-templates-sync[aria-busy] i { animation:wa-templates-spin 900ms linear infinite; }
 @keyframes wa-templates-spin { to { transform:rotate(360deg); } }
 @media(prefers-reduced-motion:reduce) { .wa-templates-sync[aria-busy] i { animation:none; } }
@@ -20,8 +14,6 @@
 .wa-templates-data-block { position:relative; min-height:0; }
 .wa-templates-simulated { display:flex; align-items:flex-start; gap:8px; margin:0; padding:8px 12px; border:1px dashed var(--border); border-radius:var(--control-radius); color:var(--muted); font-size:12px; line-height:1.45; }
 .wa-templates-simulated i { margin-top:2px; color:var(--accent-ink); }
-.wa-templates-new { white-space:nowrap; }
-.wa-templates-new i { margin-right:6px; }
 .wa-templates-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
 .wa-templates-load-error > span { flex:1; }
 /* Columns open at the table's 170 px: names, statuses and messages wrap rather than clip. */
@@ -128,12 +120,10 @@ td.wa-template-action-cell { width:56px; }
 }
 @media(min-width:1100px) { .wa-editor-grid { grid-template-columns:minmax(0,1fr) 300px; } }
 @media(max-width:767px) {
-  .wa-templates-header .pane-expand { display:none; }
-  .wa-templates-sync,.wa-templates-new,.wa-templates-list-row .icon-button { min-height:44px; min-width:44px; }
+  .wa-templates-list-row .icon-button { min-height:44px; min-width:44px; }
   .wa-template-manage .button,.wa-template-editor > .dialog-actions .button { flex:1 1 0; min-height:44px; }
   .wa-editor-button > .icon-button { width:44px; height:44px; }
 }
-@container list-pane (max-width:619px) { .wa-templates-header .pane-expand span,.wa-templates-sync span,.wa-templates-new span { display:none; } .wa-templates-sync i,.wa-templates-new i { margin-right:0; } .wa-templates-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:140px; } }
 /* #969: the month's estimated cost and free service messages, then « Coûts ». */
 .wa-templates-health { display:flex; align-items:center; gap:6px 16px; flex-wrap:wrap; font-size:12px; line-height:1.45; }
 .wa-templates-health-facts { display:flex; flex-wrap:wrap; gap:4px 16px; margin:0; }

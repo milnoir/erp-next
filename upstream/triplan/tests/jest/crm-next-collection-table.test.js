@@ -125,7 +125,7 @@ test('collection tools use canonical keyboard order and preserve live controls a
   const host=document.querySelector('header'),quick=host.querySelector('.quick'),expand=host.querySelector('#expand'),config=host.querySelector('#config'),click=jest.fn();config.addEventListener('click',click);
   const options={expand,tools:'.tools',quick,trash:'.trash'};
   window.CrmNextCollectionTable.arrangeToolbar(host,options);
-  expect([...host.querySelectorAll('button,select')].map(node=>node.id||node.tagName)).toEqual(['SELECT','config','expand']);
+  expect([...host.querySelectorAll('button:not([hidden]),select')].map(node=>node.id||node.tagName)).toEqual(['SELECT','config','expand']);
   expect(host.querySelector('.collection-toolbar-start > .collection-toolbar-quick')).not.toBeNull();expect(host.querySelector('.collection-toolbar-end > .collection-toolbar-expand #expand')).not.toBeNull();
   expect(host.querySelector('.old-pane-actions')).toBeNull();
   quick.insertAdjacentHTML('beforeend','<button class="trash">Corbeille</button>');
@@ -134,6 +134,49 @@ test('collection tools use canonical keyboard order and preserve live controls a
   expect(host.querySelectorAll('.collection-toolbar-start')).toHaveLength(1);
   config.click();expect(click).toHaveBeenCalledTimes(1);expect(host.querySelector('select').value).toBe('open');
   config.focus();window.CrmNextCollectionTable.arrangeToolbar(host,options);expect(document.activeElement).toBe(config);
+});
+
+// U80: layout itself is measured in a browser (tests/browser/crm-next-golden/strip.py); jsdom gives every box a size of 0.
+describe('one row above the table',()=>{
+  const page=()=>{
+    document.body.innerHTML='<header><div class="quick"><select></select></div><div class="tools"><div class="crm-table-toolbar"><div class="crm-table-filter-group"><button class="crm-table-filter-toggle">Filtres</button></div><button id="config">Configurer</button></div></div><button id="create">Créer</button><button id="expand">Agrandir</button></header>';
+    const host=document.querySelector('header');host.querySelectorAll('button').forEach(node=>{node.getClientRects=()=>[{}];});
+    window.CrmNextCollectionTable.arrangeToolbar(host,{expand:'#expand',tools:'.tools',quick:'.quick',extras:'#create'});
+    const quick=host.querySelector('.collection-toolbar-quick'),panel=host.querySelector('.collection-toolbar-more'),more=host.querySelector('.collection-toolbar-more-button');
+    panel.matches=selector=>selector.includes(':popover-open')?panel.open===true:Element.prototype.matches.call(panel,selector);
+    metric(host,'clientWidth',326);metric(host,'scrollWidth',326);metric(quick,'clientWidth',100);
+    // What each part takes from the filters while it stands in the row.
+    const taken=()=>(panel.hasAttribute('popover')?0:60)+(panel.contains(host.querySelector('#create'))?0:30);
+    return {host,quick,panel,more,fit:needed=>{metric(quick,'scrollWidth',()=>needed+taken()-(quick.classList.contains('is-tight')?20:0));resizes[0].callback([]);flush();},where:id=>panel.contains(host.querySelector(id))?'more':'row'};
+  };
+  test('hides the table tools first, then the page buttons, and brings them back',()=>{
+    const {panel,more,fit,where}=page();
+    fit(10);expect([more.hidden,where('#config'),where('#create'),panel.hasAttribute('popover')]).toEqual([true,'more','row',false]);
+    fit(60);expect([more.hidden,where('#create'),panel.hasAttribute('popover')]).toEqual([false,'row',true]);
+    fit(90);expect([more.hidden,where('#create')]).toEqual([false,'more']);
+    fit(10);expect([more.hidden,where('#create'),panel.hasAttribute('popover')]).toEqual([true,'row',false]);
+  });
+  test('shortens the filters when that is enough, else keeps them whole and shows there is more',()=>{
+    const {quick,fit}=page();
+    fit(110);expect(quick.classList.contains('is-tight')).toBe(true);expect(quick.classList.contains('has-after')).toBe(false);
+    fit(300);expect(quick.classList.contains('is-tight')).toBe(false);expect(quick.classList.contains('has-after')).toBe(true);
+    quick.scrollLeft=200;quick.dispatchEvent(new Event('scroll'));expect([quick.classList.contains('has-before'),quick.classList.contains('has-after')]).toEqual([true,false]);
+  });
+  test('keeps « Filtres » in the row and never moves anything while « … » is open',()=>{
+    const {host,panel,fit,where}=page();
+    fit(90);expect(host.querySelector('.collection-toolbar-filter .crm-table-filter-toggle')).not.toBeNull();
+    panel.open=true;fit(10);expect(where('#create')).toBe('more');
+    panel.open=false;fit(10);expect(where('#create')).toBe('row');
+  });
+  test('page stylesheets never size or lay out the row themselves',()=>{
+    const root=path.resolve(__dirname,'../../assets/crm-next'),found=[];
+    for(const name of fs.readdirSync(root).filter(file=>file.endsWith('.css')&&file!=='styles.css')){
+      const css=fs.readFileSync(path.join(root,name),'utf8').replace(/\/\*[\s\S]*?\*\//g,'');
+      for(const [,selector,body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+        if(/-list-header\b|-collection-tools\b|\.collection-toolbar|\.page-toolbar/.test(selector)&&/(^|[;\s])(flex-wrap|height|min-height|padding|gap)\s*:/.test(body))found.push(name+': '+selector.trim());
+    }
+    expect(found).toEqual([]);
+  });
 });
 
 test('copy uses the reusable feedback helper and cannot activate the lead row',async()=>{

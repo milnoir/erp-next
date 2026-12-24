@@ -1,10 +1,6 @@
 /* « Codes promo » (#653): the list (travel-promotions-page.js, on the shared collection table) and the record
    (travel-promotions.js). */
 #travel-promotions-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.promotion-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.promotion-pipeline { display:flex; align-items:center; min-width:0; }
-.promotion-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
-@media(min-width:768px) { .promotion-pipeline .crm-pipe-field { flex:0 0 auto; } }
 /* The classic page's four indicators, compact. */
 .promotion-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--workspace-gap); }
 .promotion-kpi { display:flex; align-items:center; gap:10px; min-width:0; padding:10px 12px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); }
@@ -42,11 +38,9 @@ td.promotion-number-cell { font-variant-numeric:tabular-nums; }
 .promotion-list-main .table-contact-link { text-align:left; }
 .promotion-list-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--muted); overflow-wrap:anywhere; }
 @media(max-width:767px) {
-  .promotion-list-header .pane-expand { display:none; }
   .promotion-list-row .table-contact-link { min-height:44px; display:inline-flex; align-items:center; }
   .promotion-list-side .icon-button,.promotion-code .icon-button { min-width:44px; min-height:44px; }
 }
-@container list-pane (max-width:619px) { .promotion-list-header .pane-expand span { display:none; } .promotion-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:140px; } }
 
 .promotion-workspace { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
 /* No avatar: the heading takes the first column; « Autres actions » joins the number. */

@@ -111,7 +111,7 @@
 
     host.innerHTML = '<div class="site-content-page"><div class="site-content" aria-busy="true">'
       +'<aside class="card site-content-nav" aria-label="Pages du site">'
-      +'<label class="search">'+icon('magnifying-glass')+'<span class="sr-only">Rechercher une page ou un texte</span><input type="search" placeholder="Rechercher…" autocomplete="off" data-site-content-search></label>'
+      +'<div class="page-toolbar"><label class="search">'+icon('magnifying-glass')+'<span class="sr-only">Rechercher une page ou un texte</span><input type="search" placeholder="Rechercher…" autocomplete="off" data-site-content-search></label></div>'
       +'<p class="site-content-search-status" role="status" data-site-content-search-status hidden></p>'
       +'<label class="field site-content-picker"><span>Page à modifier</span><select data-site-content-picker data-skip-choice></select></label>'
       +'<nav class="site-content-pages" aria-label="Pages"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></nav></aside>'
@@ -374,7 +374,7 @@
       });
       const anyShown = !term || page.sections.some(section => section.fields.some(field => fieldShown(page, section, field))) || logosShown(page);
       editor.innerHTML = '<header class="card site-content-head"><div><p class="site-content-eyebrow">'+esc(page.group)+'</p><h2 id="site-content-title" tabindex="-1">'+esc(page.label)+'</h2>'
-        +(page.description ? '<p>'+esc(page.description)+'</p>' : '')+'</div><div class="site-content-actions">'
+        +(page.description ? '<p>'+esc(page.description)+'</p>' : '')+'</div><div class="site-content-actions page-toolbar">'
         +(safe(page.preview) ? '<a class="button compact" href="'+esc(safe(page.preview))+'" target="_blank" rel="noopener">'+icon('eye', 'regular')+'Prévisualiser</a>' : '')
         +(edit ? '<button type="button" class="button compact site-content-danger" data-site-content-reset'+(busy() ? ' disabled' : '')+'>'+icon('rotate-left')+'Réinitialiser</button>' : '')+'</div></header>'
         +(edit ? '' : '<p class="site-content-readonly" role="note">'+icon('lock')+'Lecture seule : seuls les administrateurs enregistrent le contenu du site.</p>')

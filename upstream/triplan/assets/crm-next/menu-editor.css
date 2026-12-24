@@ -3,7 +3,7 @@
 .menu-editor { display:flex; flex-direction:column; gap:var(--workspace-gap,12px); flex:1 1 auto; min-width:0; min-height:0; height:100%; }
 .menu-editor-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; flex:none; }
 .menu-picker { min-width:220px; max-width:320px; margin:0; }
-.menu-picker select { width:100%; min-height:34px; }
+.menu-picker select { width:100%; }
 .menu-editor-actions,.menu-editor-save { display:flex; align-items:center; gap:4px; }
 .menu-editor-save { margin-left:auto; gap:8px; }
 .menu-editor-status { font-size:12px; color:var(--muted); min-height:1em; }

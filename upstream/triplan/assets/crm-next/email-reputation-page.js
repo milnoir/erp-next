@@ -40,7 +40,7 @@
     let data = null, days = 30, busy = '', error = '', controller = null, releaseSegments = null, destroyed = false;
 
     host.innerHTML = '<div class="email-reputation-page"><div class="email-reputation" aria-busy="true">'
-      +'<div class="email-reputation-tools"><span class="skeleton-bar email-reputation-skeleton-tools"></span></div>'
+      +'<div class="email-reputation-tools page-toolbar"><span class="skeleton-bar email-reputation-skeleton-tools"></span></div>'
       +[0, 1].map(() => '<div class="card email-reputation-domain is-loading"><span class="skeleton-bar"></span><div class="email-reputation-metrics">'
         +'<span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div><span class="skeleton-bar"></span></div>').join('')
       +'</div></div>';
@@ -129,7 +129,7 @@
       releaseSegments?.();
       const periods = (data.periods || [7, 30, 90]).map(value => [String(value), value+' jours']);
       const domains = data.domains || [];
-      const tools = '<div class="email-reputation-tools">'+(segments()?.html('Période', periods, String(days), {className:'email-reputation-period'}) || '')
+      const tools = '<div class="email-reputation-tools page-toolbar">'+(segments()?.html('Période', periods, String(days), {className:'email-reputation-period'}) || '')
         +(domains.some(entry => entry.auth) ? '<button type="button" class="button" data-reputation-recheck'+(busy ? ' disabled' : '')+'>'+icon('rotate-right')+'<span>'+(busy === 'recheck' ? 'Vérification…' : 'Revérifier le DNS')+'</span></button>' : '')+'</div>';
       const failure = error ? '<p class="email-reputation-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(error)+'</span>'
         +'<button type="button" class="text-button" data-reputation-retry>Réessayer</button></p>' : '';

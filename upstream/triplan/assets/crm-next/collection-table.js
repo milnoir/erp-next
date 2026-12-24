@@ -237,9 +237,11 @@
       }
   function zoom(dt,value){dt._triplanZoom=value;dt._triplanTableElement.style.setProperty('--crm-table-scale',value/100);dt.columns.adjust();window.scheduleAdminDatatableInteractionRefresh(dt);}
   function toolbar(chrome){
-    const filter=chrome.toolbar.querySelector('.crm-table-filter-toggle');
+    const filter=chrome.filterButton||chrome.toolbar.querySelector('.crm-table-filter-toggle');
     filter.classList.add('collection-filter-button');filter.setAttribute('aria-label',t('Filtres personnalisés'));filter.title=t('Filtres personnalisés');
     chrome.toolbar.querySelector('.crm-table-settings-toggle')?.setAttribute('title',t('Configurer le tableau'));
+    // One frame later: the page first adds its own listener to the button, found in the table's toolbar.
+    requestAnimationFrame(()=>{const host=chrome.toolbar.closest('.collection-toolbar');if(host)fitToolbar(host);});
   }
   // Values are Elements, host-relative selectors, or arrays of either. Move the
   // original controls so listeners, focus, popovers and form state are retained.
@@ -251,15 +253,86 @@
     const group=name=>{const node=document.createElement('div');node.className='collection-toolbar-'+name;return node;};
     if(!left){left=group('start');right=group('end');host.append(left,right);}
     host.classList.add('collection-toolbar');
-    const slot=(group,name,items)=>{let target=group.querySelector(':scope > .collection-toolbar-'+name);if(!target){target=document.createElement('div');target.className='collection-toolbar-'+name;group.append(target);}for(const item of items)if(item.parentElement!==target)target.append(item);return target;};
-    // Left: pipeline/quick filters | trash. Right: table configuration, view/create buttons | fullscreen.
+    const slot=(group,name,items)=>{let target=host.querySelector('.collection-toolbar-'+name);if(!target){target=document.createElement('div');target.className='collection-toolbar-'+name;group.append(target);}for(const item of items)if(item.parentElement!==target)target.append(item);return target;};
+    // Left: pipeline/quick filters | trash. Right: filters, table configuration, view/create buttons | fullscreen.
     slot(left,'quick',slots.quick);slot(left,'trash',slots.trash);
-    slot(right,'tools',slots.tools);slot(right,'extras',slots.extras);slot(right,'expand',slots.expand);
+    const filters=slots.tools.filter(item=>item.classList.contains('list-filter-button'));
+    slot(right,'filter',filters);
+    slot(moreTools(host,right),'tools',slots.tools.filter(item=>!filters.includes(item)));slot(right,'extras',slots.extras);slot(right,'expand',slots.expand);
     // A second call can fill a quick-filter host after its pipeline is loaded.
     // Keep the groups in their canonical keyboard order, without cloning nodes.
     for(const child of [...host.children])if(child!==left&&child!==right&&child.tagName==='DIV'&&!child.children.length&&!child.textContent.trim())child.remove();
     if(host.lastElementChild!==right||right.previousElementSibling!==left)host.append(left,right);
+    keepOneRow(host);
     return {start:left,end:right};
+  }
+  // One row at any width (U80), so the table and the record always start level. What does not fit waits behind « … »:
+  // the table tools first, then the page's own buttons. Then the quick filters shorten their labels if that is enough,
+  // or keep them and scroll sideways.
+  let toolbarSequence=0;
+  function moreTools(host,right){
+    let panel=host.querySelector('.collection-toolbar-more');if(panel)return panel;
+    const button=document.createElement('button');
+    panel=document.createElement('div');panel.className='collection-toolbar-more';panel.id='collection-toolbar-more-'+(++toolbarSequence);
+    button.type='button';button.className='icon-button collection-toolbar-more-button';button.hidden=true;button.title=t('Autres outils');
+    button.innerHTML='<i class="fa-solid fa-ellipsis" aria-hidden="true"></i>';
+    for(const [name,value] of Object.entries({'aria-label':t('Autres outils'),'aria-expanded':'false','aria-controls':panel.id,popovertarget:panel.id}))button.setAttribute(name,value);
+    panel.addEventListener('beforetoggle',event=>{
+      if(event.target!==panel)return;
+      button.setAttribute('aria-expanded',String(event.newState==='open'));if(event.newState!=='open')return;
+      const rect=button.getBoundingClientRect();panel.style.top=rect.bottom+4+'px';panel.style.right=Math.max(8,document.documentElement.clientWidth-rect.right)+'px';
+    });
+    panel.addEventListener('toggle',event=>{if(event.target===panel&&event.newState==='closed')fitToolbar(host);});
+    right.append(button,panel);
+    return panel;
+  }
+  function fitToolbar(host){
+    const part=name=>host.querySelector('.collection-toolbar-'+name),quick=part('quick'),panel=part('more'),button=part('more-button'),extras=part('extras');
+    if(!panel||!host.isConnected||!host.clientWidth||panel.matches('[popover]:popover-open'))return;
+    // « Filtres » stays visible when the other table tools wait behind « … », unless the page has its own filter button.
+    const filter=panel.querySelector('.crm-table-filter-group');if(filter&&!part('filter').querySelector('.list-filter-button'))part('filter').append(filter);
+    const focused=document.activeElement,shown=node=>[...node.querySelectorAll('button,a,input,select')].some(item=>item.getClientRects().length);
+    const collapse=(tools,own)=>{
+      button.hidden=!tools&&!own;
+      if(button.hidden)panel.removeAttribute('popover');else if(!panel.hasAttribute('popover'))panel.setAttribute('popover','auto');
+      if(own)panel.append(extras);else if(extras.parentElement===panel)panel.after(extras);
+    };
+    const fits=()=>quick.scrollWidth<=quick.clientWidth+1&&host.scrollWidth<=host.clientWidth+1;
+    collapse(false,false);quick.classList.remove('is-tight');
+    if(!fits()){
+      const tools=shown(panel),own=shown(extras);
+      if(tools)collapse(true,false);
+      if(own&&!fits())collapse(tools,true);
+      if(!fits()){quick.classList.add('is-tight');if(!fits())quick.classList.remove('is-tight');}
+    }
+    fadeQuick(quick);
+    if(focused!==document.activeElement&&host.contains(focused))focused.focus({preventScroll:true});
+  }
+  // A faded edge says that more filters are on that side.
+  function fadeQuick(quick){
+    quick.classList.toggle('has-before',quick.scrollLeft>1);
+    quick.classList.toggle('has-after',quick.scrollLeft<quick.scrollWidth-quick.clientWidth-1);
+  }
+  const fittedToolbars=new WeakMap();
+  function keepOneRow(host){
+    if(typeof ResizeObserver==='undefined')return;
+    let observer=fittedToolbars.get(host);
+    if(!observer){
+      let frame=0;const observed=new Set();
+      const resize=new ResizeObserver(()=>{frame||=requestAnimationFrame(()=>{frame=0;fitToolbar(host);});});
+      observer={watch:()=>{const nodes=new Set([host,...host.querySelectorAll('.collection-toolbar-end,.collection-toolbar-quick,.collection-toolbar-quick > *')]);
+        for(const node of observed)if(!nodes.has(node)){resize.unobserve(node);observed.delete(node);}
+        for(const node of nodes)if(!observed.has(node)){resize.observe(node);observed.add(node);}
+      }};
+      fittedToolbars.set(host,observer);
+      const quick=host.querySelector('.collection-toolbar-quick');
+      quick.addEventListener('scroll',()=>fadeQuick(quick),{passive:true});
+      quick.addEventListener('wheel',event=>{
+        const before=quick.scrollLeft;if(event.ctrlKey||Math.abs(event.deltaX)>Math.abs(event.deltaY))return;
+        quick.scrollLeft+=event.deltaY;if(quick.scrollLeft!==before)event.preventDefault();
+      },{passive:false});
+    }
+    observer.watch();
   }
   // Phone lists scroll as one page under the dock (#1053) with the pager at its end: a new page starts at the top.
   function pageTop(event){const page=event.target.closest('.collection-page');if(page&&window.matchMedia?.('(max-width:767px)').matches)page.scrollTop=0;}

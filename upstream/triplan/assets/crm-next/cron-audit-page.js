@@ -66,7 +66,7 @@
       return '<header class="al-head ca-head"><div><p class="al-eyebrow">'+icon('gears')+'Paramètres développeur</p><h1>Tâches planifiées</h1>'
         +'<p>Crons serveur, jobs Action Scheduler et événements WP-Cron : planification, files d’attente et historique des exécutions.</p>'
         +(data && !data.canRun ? '<p class="ca-readonly" role="note">'+icon('lock')+'Lecture seule : seuls les administrateurs exécutent ou testent un job.</p>' : '')+'</div>'
-        +'<div class="al-actions ca-links">'+(data ? '<button type="button" class="button" data-ca-jump data-ca-focus="jump">'+icon('list-check')+'<span>Historique</span></button>' : '')
+        +'<div class="al-actions ca-links page-toolbar">'+(data ? '<button type="button" class="button" data-ca-jump data-ca-focus="jump">'+icon('list-check')+'<span>Historique</span></button>' : '')
         +(options.whatsappUrl ? '<a class="button" href="'+esc(options.whatsappUrl)+'"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><span>Gestion WhatsApp</span></a>' : '')
         +'</div></header>';
     }

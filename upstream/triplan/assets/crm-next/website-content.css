@@ -5,7 +5,7 @@
 /* On phones the page runs under the floating dock (--dock-space, styles.css): « Enregistrer » stays above it. */
 .site-content { padding-bottom:var(--dock-space,0px); }
 .site-content { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; }
-.site-content-nav { display:flex; flex-direction:column; gap:10px; padding:12px; }
+.site-content-nav { display:flex; flex-direction:column; gap:10px; padding:16px 12px 12px; }
 .site-content-nav .skeleton-bar { margin:8px 0; }
 .site-content-search-status { margin:0; color:var(--muted); font-size:var(--type-meta); }
 .site-content-search-status[hidden], .site-content-pages li[hidden], .site-content-group[hidden] { display:none; }

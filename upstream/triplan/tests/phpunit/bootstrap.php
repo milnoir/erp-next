@@ -35,6 +35,10 @@ spl_autoload_register(static function (string $class) use ($projectRoot): void {
 if (!function_exists('get_post_mime_type')) {
     function get_post_mime_type($post = null) { return $GLOBALS['_wp_stubs']['mime_types'][(int) $post] ?? false; }
 }
+// The WordPress role registry, from $GLOBALS['_crm_roles_registry'] (roles created in the CRM, #1705).
+if (!function_exists('get_role')) {
+    function get_role($slug) { return isset($GLOBALS['_crm_roles_registry']->roles[$slug]) ? (object) $GLOBALS['_crm_roles_registry']->roles[$slug] : null; }
+}
 function triplan_is_excluded_tracking_user() {
     return !empty($GLOBALS['_wp_stubs']['excluded_tracking_user']);
 }

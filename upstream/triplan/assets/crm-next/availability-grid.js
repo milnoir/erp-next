@@ -57,7 +57,7 @@
         +'<h2 aria-live="polite">'+esc(monthLabel(data.mois))+'</h2>'
         +'<button type="button" class="button icon-only" data-avg-month="1" aria-label="Mois suivant"'+(data.mois >= data.periode.max ? ' disabled' : '')+'>'+icon('chevron-right')+'</button></div>' : '';
       return '<header class="al-head tpp-head avp-head"><div><p class="al-eyebrow">'+icon('people-group')+'Organisation</p><h1>Disponibilités</h1><p>Grille du mois · une ligne par accompagnateur</p></div>'
-        +'<div class="tpp-tools">'+switcher+'</div></header>'+(options.slot ? '<div data-avp-slot></div>' : '');
+        +'<div class="tpp-tools page-toolbar">'+switcher+'</div></header>'+(options.slot ? '<div data-avp-slot></div>' : '');
     }
 
     function legend() {

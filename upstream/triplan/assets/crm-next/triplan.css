@@ -172,12 +172,8 @@ html.reduce-motion .crm-edition-switch__track::after { transition:none; }
 @container record (max-width:500px) {
   .destination-editions .button { flex-shrink:0; }
 }
-.edition-list-header { padding:0; }
-.edition-collection-tools,.edition-pipelines,.edition-calendar-tools { display:flex; align-items:center; gap:6px; min-width:0; }
-.edition-collection-tools { flex-wrap:wrap; }
-.edition-pipelines { flex:1 1 auto; }
-.edition-quick-filter { min-width:0; max-width:180px; }
-.edition-quick-filter > select { height:var(--workspace-control-height); min-height:var(--workspace-control-height); background:var(--surface); border-color:var(--border); padding:0 9px; font-size:12px; }
+.edition-pipelines,.edition-calendar-tools { display:flex; align-items:center; gap:6px; min-width:0; }
+.edition-quick-filter > select { background:var(--surface); border-color:var(--border); padding:0 9px; font-size:12px; }
 .edition-view-switch > button { width:32px; padding:0; }
 .edition-calendar-tools { margin:0; }
 .edition-calendar-tools > .icon-button { margin-left:auto; }
@@ -197,47 +193,13 @@ html.reduce-motion .crm-edition-switch__track::after { transition:none; }
 .crm-edition-cell-popup { color:var(--text); border-color:var(--border); background:var(--surface); }
 .crm-edition-cell-popup input[type=checkbox]:not([role=switch]) { width:var(--checkbox-size); height:var(--checkbox-size); padding:0; }
 @container list-pane (max-width:619px) {
-  .edition-pipelines { flex-basis:100%; }
-}
-@container list-pane (max-width:619px) {
-  .edition-quick-filter { flex:1; }
-}
-@container list-pane (max-width:619px) {
-  #edition-table-tools { flex:1; }
-}
-@container list-pane (max-width:619px) {
   .edition-calendar-tools { gap:2px; }
-}
-@media (max-width:767px) {
-  .edition-view-switch > button { min-height:38px; }
 }
 #editions-page.edition-narrow .table-zoom { display:none; }
 #edition-table-region .crm-edition-cell-tag { border-radius:6px; }
-.edition-collection-tools .crm-table-toolbar { flex-wrap:nowrap; }
 .edition-quick-filter > select { width:100%; min-width:0; text-overflow:ellipsis; }
 @container list-pane (max-width:619px) {
-  .edition-pipelines { width:100%; gap:6px; }
-}
-@container list-pane (max-width:619px) {
-  .edition-quick-filter { flex:1 1 0; max-width:none; }
-}
-@container list-pane (max-width:619px) {
   .edition-collection-tools [aria-label="Configurer le tableau"] { display:none!important; }
-}
-@container list-pane (max-width:619px) {
-  .edition-collection-tools { gap:6px; }
-}
-@container list-pane (max-width:619px) {
-  .edition-collection-tools .crm-table-toolbar { justify-content:flex-start; gap:6px; }
-}
-@container list-pane (max-width:619px) {
-  #edition-table-tools { margin-left:0; }
-}
-@media(max-width:767px) {
-  .edition-quick-filter > select { height:44px; min-height:44px; }
-}
-@media(max-width:767px) {
-  .edition-collection-tools { gap:6px; }
 }
 .edition-empty { position:absolute; inset:48px 0 0; display:grid; place-items:center; background:var(--surface); }
 .edition-calendar-footer .edition-calendar-tools { flex:1; }

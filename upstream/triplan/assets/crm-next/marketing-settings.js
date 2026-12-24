@@ -57,6 +57,7 @@
     let numbers = null, numbersBusy = '', numbersError = '';
     let assignment = null, assignmentBusy = false, assignmentError = '';
     let delays = null, delaysBusy = false, delaysError = '';
+    let welcome = null, welcomeBusy = false, welcomeError = '';
 
     // Two parts: the delivery form is never redrawn by the switch or the stop, so a draft survives them.
     host.innerHTML = '<div class="marketing-settings-page"><div class="marketing-settings" aria-busy="true"><div class="marketing-settings-part" data-part="module">'
@@ -66,11 +67,13 @@
       +'<div class="marketing-settings-part" data-part="numbers"></div>'
       +'<div class="marketing-settings-part" data-part="assignment"></div>'
       +'<div class="marketing-settings-part" data-part="delays"></div>'
+      +'<div class="marketing-settings-part" data-part="welcome"></div>'
       +'<div class="marketing-settings-part" data-part="delivery"></div></div></div>';
     const page = host.querySelector('.marketing-settings'), root = page.querySelector('[data-part="module"]'), deliveryRoot = page.querySelector('[data-part="delivery"]');
     const numbersRoot = page.querySelector('[data-part="numbers"]');
     const assignmentRoot = page.querySelector('[data-part="assignment"]');
     const delaysRoot = page.querySelector('[data-part="delays"]');
+    const welcomeRoot = page.querySelector('[data-part="welcome"]');
 
     function status() {
       if (state.paused) return '<span class="badge is-danger">'+icon('circle-stop')+'Envois arrêtés</span>';
@@ -146,6 +149,7 @@
       if (event.target.closest('[data-number-form]')) { event.preventDefault(); void addNumber(); return; }
       if (event.target.closest('[data-rules-form]')) { event.preventDefault(); void saveAssignment(); return; }
       if (event.target.closest('[data-delays-form]')) { event.preventDefault(); void saveDelays(); return; }
+      if (event.target.closest('[data-welcome-form]')) { event.preventDefault(); void saveWelcome(); return; }
       if (!event.target.closest('[data-delivery-form]')) return;
       event.preventDefault();
       void saveDelivery();
@@ -323,6 +327,36 @@
       renderDelays(saved ? null : draft);
       delaysRoot.querySelector(saved ? '[type="submit"]' : '[role="alert"]')?.focus();
     }
+    /* The first automatic answer on WhatsApp (#994): on or off, and its welcome message. */
+    function renderWelcome(draft = null) {
+      if (!welcome) { welcomeRoot.innerHTML = ''; return; }
+      const edit = welcome.can_manage === true, lock = welcomeBusy || !edit ? ' disabled' : '', changed = trace('Modifiée', welcome.updated_at, welcome.updated_by);
+      const shown = draft || {enabled:welcome.enabled === true, text:welcome.text};
+      welcomeRoot.innerHTML = '<section class="card marketing-settings-card marketing-inbox-welcome" aria-labelledby="marketing-inbox-welcome-title"><div class="marketing-settings-text">'
+        +'<h3 id="marketing-inbox-welcome-title">Réponse automatique WhatsApp <span class="badge'+(welcome.enabled ? '' : ' neutral')+'">'+(welcome.enabled ? 'Activée' : 'Désactivée')+'</span></h3>'
+        +'<p>Une personne qui écrit pour la première fois, ou après '+esc(welcome.silence_days)+' jours de silence, reçoit ce message en quelques secondes, jour et nuit, avec '+esc(welcome.choices.length)+' choix : '+esc(welcome.choices.join(', '))+'. L’équipe voit son choix dans la conversation.</p>'
+        +'<p class="marketing-settings-meta">Les clients qui ont une demande en cours ou un voyage à venir, les prestataires et la liste noire vont directement à l’équipe. Dès qu’un collègue répond, plus rien ne part seul. L’arrêt d’urgence n’y touche pas.</p>'
+        +(welcome.test_minutes ? '<p class="marketing-settings-meta">Hors production : seuls les numéros de test la reçoivent, sans ces exceptions, et de nouveau après '+esc(welcome.test_minutes)+' minutes de silence.</p>' : '')
+        +(changed ? '<p class="marketing-settings-meta">'+esc(changed)+'</p>' : '')
+        +(edit ? '' : '<p class="marketing-settings-meta">Réservé aux administrateurs qui gèrent les réglages marketing.</p>')+'</div>'
+        +(welcomeError ? '<p class="marketing-settings-error" role="alert" tabindex="-1">'+icon('circle-exclamation')+'<span>'+esc(welcomeError)+'</span></p>' : '')
+        +'<form class="marketing-delivery-form" data-welcome-form novalidate>'
+        +'<label class="marketing-delivery-check"><input type="checkbox" class="crm-checkbox" name="enabled"'+(shown.enabled ? ' checked' : '')+lock+'><span>Répondre automatiquement</span></label>'
+        +'<div class="marketing-welcome-text"><label class="field">Message d’accueil<textarea name="text" rows="3" maxlength="'+esc(welcome.text_max)+'" aria-describedby="marketing-welcome-hint"'+lock+'>'+esc(shown.text)+'</textarea></label>'
+        +'<p class="marketing-settings-meta" id="marketing-welcome-hint">{{prenom}} : le prénom du contact, retiré quand il est inconnu.</p></div>'
+        +(edit ? '<div class="marketing-delivery-actions"><button type="submit" class="button primary"'+lock+'>'+(welcomeBusy ? 'Enregistrement…' : 'Enregistrer')+'</button></div>' : '')
+        +'</form></section>';
+    }
+    async function saveWelcome() {
+      if (welcomeBusy || !welcome || welcome.can_manage !== true) return;
+      const form = welcomeRoot.querySelector('[data-welcome-form]'), draft = {enabled:form.elements.enabled.checked, text:form.elements.text.value};
+      let saved = false;
+      welcomeBusy = true; welcomeError = ''; renderWelcome(draft);
+      try { welcome = await request('inbox_welcome_save', signal, {welcome:JSON.stringify(draft), revision:String(welcome.revision)}); saved = true; notice(welcome.enabled ? 'Réponse automatique activée.' : 'Réponse automatique désactivée.'); }
+      catch (failure) { if (failure.name === 'AbortError') return; welcomeError = failure.message; }
+      welcomeBusy = false; renderWelcome(saved ? null : draft);
+      welcomeRoot.querySelector(saved ? '[type="submit"]' : '[role="alert"]')?.focus();
+    }
     async function saveAssignment() {
       if (assignmentBusy || !assignment || assignment.can_manage !== true) return;
       const draft = assignmentForm();
@@ -443,7 +477,8 @@
         const data = await request('read', signal); state = model(data); numbers = data.whatsapp_numbers || null;
         assignment = data.inbox_rules && Array.isArray(data.inbox_rules.products) ? data.inbox_rules : null;
         delays = data.inbox_delays && Array.isArray(data.inbox_delays.targets) ? data.inbox_delays : null;
-        render(); Object.keys(CAPS).forEach(key => renderCap(key)); renderNumbers(); renderAssignment(); renderDelays();
+        welcome = data.inbox_welcome && Array.isArray(data.inbox_welcome.choices) ? data.inbox_welcome : null;
+        render(); Object.keys(CAPS).forEach(key => renderCap(key)); renderNumbers(); renderAssignment(); renderDelays(); renderWelcome();
       }
       catch (failure) { if (failure.name !== 'AbortError') throw failure; return; }
       if (state.canConfigureDelivery) await loadDelivery();

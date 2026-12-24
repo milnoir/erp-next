@@ -58,7 +58,6 @@
 .dashboard-config > button { background:var(--surface); }
 .dashboard-config > .primary { background:var(--accent); }
 .dashboard-toolbar .dashboard-config button:disabled { cursor:default; }
-.dashboard-toolbar .dashboard-config .icon-button { width:32px; height:32px; }
 .dashboard-device-switch { flex:none; }
 .dashboard-device-switch button { width:32px; padding:0; }
 #dashboards-page[data-dashboard-device="mobile"] .dashboard-grid { width:min(100%,375px); margin-inline:auto; }
@@ -97,7 +96,7 @@
   #dashboards-page[data-dashboard-editing="false"] .dashboard-grid { width:100%; }
 }
 @media (max-width:767px),(pointer:coarse) {
-  .dashboard-block-tools :is(.icon-button,.list-filter-button),.dashboard-drag,.dashboard-toolbar .dashboard-config .icon-button { width:44px; min-width:44px; height:44px; min-height:44px; }
+  .dashboard-block-tools :is(.icon-button,.list-filter-button),.dashboard-drag { width:44px; min-width:44px; height:44px; min-height:44px; }
   .dashboard-block-link { min-height:44px; }
   .dashboard-nav { width:100%; }
   .dashboard-nav button { flex:1; padding-inline:8px; font-size:12px; }

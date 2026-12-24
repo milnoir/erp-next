@@ -1,10 +1,6 @@
 /* « RH › Employés » (#1368): the staff list and the private employee file, on the shared collection, record and control tokens. */
 #employees-page{display:flex;flex:1;flex-direction:column;gap:var(--workspace-gap);min-width:0;min-height:0}
-.employee-list-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.employee-collection-tools{flex:1;min-width:min(100%,330px)}
 .employee-quick-filters{display:flex;align-items:center;gap:6px;min-width:0}
-.employee-quick-filters>label{min-width:90px;max-width:170px}
-.employee-quick-filters .choice-control{width:100%}
 .employee-data-block{position:relative;min-height:0}
 .employee-load-error{display:flex;align-items:center;gap:8px;padding:12px;background:var(--surface);color:var(--danger);border-bottom:1px solid var(--border)}
 .employee-load-error p{flex:1;margin:0}
@@ -81,5 +77,5 @@
 .employee-upload>.employee-field{flex:1 1 170px}
 .employee-upload>.employee-hint,.employee-upload>.employee-error{flex-basis:100%;margin:0}
 .employee-upload [data-employee-send]{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;flex:0 0 auto}
-@media(max-width:767px){.employee-list-row{grid-template-columns:minmax(0,1fr)}.employee-list-row>.status-cell{justify-self:start}.employee-collection-tools{min-width:100%}.employee-list-header>[data-employees-segments]{flex:1}.employee-field>:is(input,select,textarea){min-height:40px;font-size:16px}.employee-quick-filters>label{max-width:145px}.employee-upload [data-employee-send]{flex:1 1 100%;min-height:40px}.employee-exit-clear{min-height:40px}}
+@media(max-width:767px){.employee-list-row{grid-template-columns:minmax(0,1fr)}.employee-list-row>.status-cell{justify-self:start}.employee-field>:is(input,select,textarea){min-height:40px;font-size:16px}.employee-upload [data-employee-send]{flex:1 1 100%;min-height:40px}.employee-exit-clear{min-height:40px}}
 @media(max-width:400px){.employee-identity h2{font-size:18px}}

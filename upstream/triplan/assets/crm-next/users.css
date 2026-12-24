@@ -1,10 +1,6 @@
 /* Staff administration uses the existing collection, record and control tokens. */
 #users-page{display:flex;flex:1;flex-direction:column;gap:var(--workspace-gap);min-width:0;min-height:0}
-.user-list-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.user-collection-tools{flex:1;min-width:min(100%,330px)}
 .user-quick-filters{display:flex;align-items:center;gap:6px;min-width:0}
-.user-quick-filters>label{min-width:90px;max-width:170px}
-.user-quick-filters .choice-control{width:100%}
 .user-data-block{position:relative;min-height:0}
 .user-load-error{display:flex;align-items:center;gap:8px;padding:12px;background:var(--surface);color:var(--danger);border-bottom:1px solid var(--border)}
 .user-load-error p{flex:1;margin:0}
@@ -75,5 +71,5 @@
 .user-identity .contact-actions>a{text-decoration:none}
 .user-dialog-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:8px}
 .user-identity [data-user-operation=archive],.user-identity [data-user-operation=delete]{color:var(--danger);margin-left:auto}
-@media(max-width:767px){.user-list-row{grid-template-columns:20px minmax(0,1fr)}.user-list-row>.status-cell{grid-column:2;justify-self:start}.user-collection-tools{min-width:100%}.user-list-header>[data-users-segments]{flex:1}.user-field>input{min-height:40px}.user-quick-filters>label{max-width:145px}}
+@media(max-width:767px){.user-list-row{grid-template-columns:20px minmax(0,1fr)}.user-list-row>.status-cell{grid-column:2;justify-self:start}.user-field>input{min-height:40px}}
 @media(max-width:400px){.crm-user-phone-fields{grid-template-columns:minmax(0,1fr);gap:0}.user-action-editor>.user-field{grid-template-columns:minmax(0,1fr)}.user-identity .identity-top{gap:8px}.user-identity h2{font-size:18px}.user-identity .record-id{max-width:145px}}

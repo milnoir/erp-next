@@ -2,10 +2,6 @@
    on the shared table, and the settings form; a product opens its record (commerce-product.js), a promotion its own
    (commerce-discount.js). */
 #commerce-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.commerce-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.commerce-pipeline { display:flex; align-items:center; min-width:0; }
-.commerce-pipeline .crm-pipe-trigger [data-pipe-caption] { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; }
-@media(min-width:768px) { .commerce-pipeline .crm-pipe-field { flex:0 0 auto; } }
 .commerce-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
 .commerce-load-error > span { flex:1; }
 .commerce-view { display:flex; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
@@ -63,11 +59,8 @@ td.commerce-number-cell { font-variant-numeric:tabular-nums; }
 .commerce-list-main > strong { font-size:13px; overflow-wrap:anywhere; }
 .commerce-list-meta { color:var(--muted); overflow-wrap:anywhere; }
 @media(max-width:767px) {
-  .commerce-list-header .pane-expand { display:none; }
-  .commerce-list-header .icon-button,.commerce-card-head .button,button.commerce-badge { min-height:44px; }
-  .commerce-list-header .icon-button { min-width:44px; }
+  .commerce-card-head .button,button.commerce-badge { min-height:44px; }
 }
-@container list-pane (max-width:619px) { .commerce-list-header .pane-expand span { display:none; } .commerce-pipeline .crm-pipe-trigger [data-pipe-caption] { max-width:140px; } }
 /* « Ajuster le stock »: the classic dialog, two columns, wide fields across. */
 .commerce-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 10px; }
 .commerce-wide { grid-column:1/-1; }

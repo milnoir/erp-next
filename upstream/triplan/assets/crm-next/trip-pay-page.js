@@ -39,7 +39,7 @@
     function header() {
       return '<header class="al-head tpp-head"><div><p class="al-eyebrow">'+icon('id-card')+'RH</p><h1>Paie des voyages</h1>'
         +'<p>Par mois de départ. Définitive quand l’organisateur a validé le bilan du voyage.</p></div>'
-        +'<div class="tpp-tools"><div class="tpp-month" role="group" aria-label="Mois de départ">'
+        +'<div class="tpp-tools page-toolbar"><div class="tpp-month" role="group" aria-label="Mois de départ">'
         +'<button type="button" class="button icon-only" data-tpp-month="-1" aria-label="Mois précédent">'+icon('chevron-left')+'</button>'
         +'<h2 aria-live="polite">'+esc(monthLabel(month))+'</h2>'
         +'<button type="button" class="button icon-only" data-tpp-month="1" aria-label="Mois suivant">'+icon('chevron-right')+'</button></div>'

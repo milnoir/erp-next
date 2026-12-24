@@ -7,7 +7,6 @@
 .email-reputation :is(button, a, summary):focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
 .email-reputation a { color:var(--accent-ink); }
 .email-reputation-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
-.email-reputation-tools .button { min-height:36px; }
 .email-reputation-skeleton-tools { width:220px; height:30px; border-radius:9px; }
 .email-reputation-note, .email-reputation-error { display:flex; align-items:flex-start; gap:8px; margin:0; padding:10px 12px; border-radius:var(--control-radius); font-size:var(--type-ui); line-height:1.45; }
 .email-reputation-note { background:var(--warning-surface); color:var(--text); box-shadow:inset 0 0 0 1px var(--warning-border); }
@@ -75,6 +74,6 @@
 @media (max-width:560px) {
   .email-reputation-tools { flex-direction:column; align-items:stretch; }
   .email-reputation-tools .crm-segments { align-self:flex-start; }
-  .email-reputation-tools .button { min-height:44px; justify-content:center; }
+  .email-reputation-tools .button { justify-content:center; }
   .email-reputation-domain { padding:14px; }
 }

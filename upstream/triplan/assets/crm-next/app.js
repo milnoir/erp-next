@@ -866,7 +866,11 @@
     },
   });
   // Triplan pages on the shared host (host.js): the first page whose match() holds mounts; otherwise the pending page.
-  crmHost.page('leads',{match:()=>(page==='leads'||page==='lead')&&!newsletterPage,list:'leads',width:326,storageKey:'triplan-next-layout',mount:()=>{
+  // Without its record, a lead or contact address needs the list it showed: the server took it, and the right to open it,
+  // from the record (#1713).
+  crmHost.page('leads',{match:()=>(page==='leads'||page==='lead')&&!newsletterPage,list:'leads',width:326,storageKey:'triplan-next-layout',
+    opens:route=>Number(route.contact_id||route.lead_id||route.id)>0?route.contact_id?'contact':'lead':null,
+    closed:url=>{if(config.route.pipeline&&pipelineKeys[url.searchParams.get('tab')]!==pipeline)url.searchParams.set('tab',config.route.pipeline);},mount:()=>{
     window.PrototypeLayout.prepare('leads',{hasTabs:!!(config.route.query?.lead_id||config.route.query?.contact_id||config.route.query?.edition_id||config.route.query?.destination_id||config.route.query?.evaluation_id||config.route.query?.id)});
     window.PrototypeWorkspace.setProvider({load:request=>data.list({...request,pipeline,status:statusValue(status),payment,trash}),onRows:next=>renderCards(next),onError:error=>notify(error.message)}).catch(error=>notify(error.message));
     window.PrototypeWorkspace.update([],W.selected(),id=>openRecord(id),W.opened());
@@ -904,7 +908,9 @@
     W.extend({actions:{'retry-evaluations-page':()=>{void ready();}}});void ready();
     window.PrototypeShell.setSearchProvider?.(async query=>{await ensureEvaluations();return window.PrototypeEvaluationPage.search(query);},id=>openRecord(id,'evaluation'));
     window.TriplanNextEditor.watchHeartbeat?.(()=>{if(document.hidden||interacting()||Date.now()-editionCollectionHeartbeat<30000)return;editionCollectionHeartbeat=Date.now();return window.PrototypeEvaluationPage?.reload({quiet:true});});
-  }}).page('contacts',{match:()=>contactsPage,list:'contacts',mount:()=>{
+  }}).page('contacts',{match:()=>contactsPage,list:'contacts',
+    opens:route=>Number(route.contact_id||route.id)>0?'contact':Number(route.lead_id)>0?'lead':null,
+    closed:url=>{if(!url.searchParams.get('segment'))url.searchParams.set('segment',contactSegment);},mount:()=>{
     window.PrototypeLayout.prepare('contacts',{hasTabs:!!(config.route.query?.contact_id||config.route.query?.lead_id||config.route.query?.id)});$('.skip-link').href=location.href.split('#')[0]+'#contacts-page';$('.skip-link').textContent='Aller aux contacts';
     $('#global-search').placeholder='Rechercher un contact…';$('#global-search').setAttribute('aria-label','Rechercher dans les contacts');
     const ready=async()=>{try{await ensureContacts();await window.PrototypeContactsPage.activate();const lead=Number(config.route.query?.lead_id),initial=Number(config.route.query?.contact_id||config.route.query?.id);if(!W.opened().length){if(Number.isSafeInteger(initial)&&initial>0)await openRecord(initial,'contact');else if(Number.isSafeInteger(lead)&&lead>0)await openRecord(lead);}chrome();}catch(error){W.clearLoading();$('#contacts-page').innerHTML=empty({title:'Contacts indisponibles',detail:error.message,action:'retry-contacts-page',label:'Réessayer'});}};

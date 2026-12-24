@@ -1,3 +1,29 @@
+# CRM Next: one row and one height above every table (v2) — #1714 — 2026-12-24
+
+- Shared core, to sync to ERP Next. Branch `fix/collection-bar-heights-20261224` from `develop`; PR to `develop` only.
+- Asked by the user: the controls above the table and the tab bar always have the same height, and the table always starts
+  level with the record. Before, 22 of the 32 table pages started 2 or 4 px lower than the record, and a long status
+  wrapped in a narrow list pushed the table 39 px down.
+- One row at every width; what does not fit goes behind « … ». See
+  [DESIGN-CRM.md](DESIGN-CRM.md#collection-controls-and-loading-order--23-november-2026). Rule U80 is in
+  `docs/crm-ui-evolution/RULES.md`, a shared file: its own PRs to `develop` and `main`.
+
+# Marketing: first automatic answer on WhatsApp (v2) — #994, part 1 — 2026-12-24
+
+- Epic #957. Branch `feature/994-inbox-welcome-20261224` from `develop`; PR to `develop` only.
+- Whoever starts a WhatsApp conversation is welcomed within seconds with five choices; the next departures and the activities
+  come from the catalogue. Off until an administrator turns it on in « Réglages marketing ». See
+  [MARKETING.md](MARKETING.md#first-automatic-answer-on-whatsapp-994).
+- Left: a trial on the test phone (the user's OK first), then part 2, the request form inside WhatsApp.
+
+# CRM Next: a role created in the CRM can save again (v2) — #1705 — 2026-12-24
+
+- Branch `fix/custom-role-edit-lease-20261224` from `develop`; PR to `develop` only. Triplan's registration only
+  (`includes/CrmNextApp/Presence.php`): nothing to sync to ERP Next except the note on `presence.can_edit`.
+- Seen on staging with a test role that opens « Contacts »: the lease is granted, then every poll answers 403, so the editor
+  refuses the save after 3 seconds as after 55. Adding the roles to `presence.roles` is not enough: the poll then answers,
+  but renews nothing, and the save is refused after 45 seconds. See [RECORD-PRESENCE.md](RECORD-PRESENCE.md).
+
 # CRM Next: no « Aucune tâche » before the tasks arrive (v2) — #1694 — 2026-12-24
 
 - Shared core, to sync to ERP Next. Branch `fix/tasks-empty-flash-20261224` from `develop`; PR to `develop` only.
@@ -57,8 +83,8 @@ One ERP Next sync for all of them and for #1694: to do. Each PR says what ERP Ne
 - On staging since 2026-12-24 (#1672, `b0217f718`). The test app « Triplan essai » is in the Firebase project of staging, and
   real messages reached the Android emulator the same day. Its code is on `develop` of `triplan_mobile`.
 - A request sent from the public site reached the Android emulator in 8 seconds on 2026-12-24, and the tap opened its lead.
-  Found there: with 12 office accounts, only the first 3 are told at once, the others up to 5 minutes later (`NotificationService::emit()`).
-- Open: that delay, a real Android phone, the iPhone (#1636), production.
+  Found there and fixed: with 12 office accounts, only the first 3 were told at once, the others up to 5 minutes later (`NotificationService::emit()`).
+- Open: a real Android phone, the iPhone (#1636), production.
 - Alerts of the guides, decided with the user on 2026-12-24: branch `feature/1638-guide-alerts-20261224`, same name in `triplan_mobile` (#8) and
   shared-context (#47), all merged. See [field-module.md](field-module.md#alerts-of-the-guides-1638-user-decisions-of-2026-12-24).
   On staging since 2026-12-24 (#1684, #1688), checked there on the Android emulator, a real 1 MAD advance included.

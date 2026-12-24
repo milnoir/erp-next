@@ -12,7 +12,8 @@
     "tests/browser/crm-next-golden/frozen_preview.py",
     "tests/browser/crm-next-golden/harness.py",
     "tests/browser/crm-next-golden/page-init.js",
-    "tests/browser/crm-next-golden/snapshot.js"
+    "tests/browser/crm-next-golden/snapshot.js",
+    "tests/browser/crm-next-golden/strip.py"
   ],
   "fixtures": {
     "tasks": ["scripts/crm_next_task_fixtures.py"],
@@ -62,6 +63,7 @@
       "tests/jest/crm-next-personal-requests.test.js": ["personal-pages", "users"],
       "tests/jest/crm-next-php-core.test.js": [],
       "tests/jest/crm-next-profile-avatar.test.js": ["personal-pages", "users"],
+      "tests/jest/crm-next-record-address.test.js": [],
       "tests/jest/crm-next-record-editor.test.js": [],
       "tests/jest/crm-next-responsive-workspace.test.js": [],
       "tests/jest/crm-next-rich-editor-start.test.js": ["rich-editor"],

@@ -33,7 +33,7 @@
     q('[data-cash-segments]').innerHTML=window.PrototypeSegments.html('Caisses',[['balances','Soldes'],['pending',count?'À confirmer ('+count+')':'À confirmer']],segment,{name:'cash-collection'});
     releaseSegments=window.PrototypeSegments.mount(q('[data-cash-segments]'));
   }
-  function toolbar(){window.PrototypeCollectionTable.arrangeToolbar(q('.cash-collection-tools'),{expand:'.pane-expand',tools:'#cash-table-tools',extras:'[data-cash-limit],[data-cash-create]'});}
+  function toolbar(){window.PrototypeCollectionTable.arrangeToolbar(q('.cash-list-header'),{expand:'.pane-expand',tools:'#cash-table-tools',quick:'[data-cash-segments]',extras:'[data-cash-limit],[data-cash-create]'});}
   function chromeState(){
     const limit=q('[data-cash-limit]'),create=q('[data-cash-create]');
     // Administrators change the limit (RH-23); the others see it on each person's cash.

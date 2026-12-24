@@ -1,7 +1,6 @@
 /* « Mes évaluations » (#649): the list (my-evaluations-page.js, on the shared collection table) and the read-only record
    (my-evaluations.js). Scores, answers and the identity card come from evaluations.css. */
 #my-evaluations-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
-.my-evaluations-list-header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .my-evaluations-data-block { position:relative; min-height:0; }
 .my-evaluations-load-error { display:flex; align-items:center; gap:10px; padding:12px; border-radius:var(--radius); background:var(--surface); color:var(--danger); }
 .my-evaluations-load-error > span { flex:1; }
@@ -24,10 +23,8 @@ td.my-evaluations-wrap-cell .table-contact-link { white-space:normal; text-align
 .my-evaluations-list-main .table-contact-link { font-weight:600; text-align:left; }
 .my-evaluations-list-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--muted); }
 @media(max-width:767px) {
-  .my-evaluations-list-header .pane-expand { display:none; }
   .my-evaluations-list-row .table-contact-link { min-height:44px; display:inline-flex; align-items:center; }
 }
-@container list-pane (max-width:619px) { .my-evaluations-list-header .pane-expand span { display:none; } }
 
 /* Record: a score line reads « label … 8/10 »; an allowed skip shows its reason under « Non applicable ». */
 .my-evaluation-score-row { display:flex; align-items:center; gap:12px; justify-content:space-between; min-height:30px; }
