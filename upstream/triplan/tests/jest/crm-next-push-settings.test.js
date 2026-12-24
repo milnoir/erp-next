@@ -43,11 +43,11 @@ describe('Push settings page', () => {
     await controller.ready; await flush();
     expect(bodies()).toEqual([{action:'triplan_next_push_settings', nonce:'page', operation:'read'}]);
     expect(all('tbody th').map(cell => [...cell.children].map(text))).toEqual([['Amina Berrada', 'amina@example.test'], ['Nadia Ouazzani', 'nadia@example.test']]);
-    // The boxes show the union of the devices' subscriptions; a user without a device has nothing to save.
+    // The boxes show the union of the devices' subscriptions; the choice can be made before the person has a phone (#1638).
     expect(TYPES.map(type => box(11, type.key).checked)).toEqual([true, true, false, false, false]);
     expect(box(11, 'product').getAttribute('aria-label')).toBe('Produit · Amina Berrada');
-    expect(TYPES.every(type => box(12, type.key).disabled)).toBe(true);
-    expect(q('[data-push-save="12"]').disabled).toBe(true);
+    expect(TYPES.some(type => box(12, type.key).disabled)).toBe(false);
+    expect(q('[data-push-save="12"]').disabled).toBe(false);
     expect(text(q('[data-push-user="12"] .push-devices-cell'))).toBe('Aucun appareil enregistré');
     expect(all('[data-push-user="11"] [data-push-device]').map(item => [text(item.querySelector('.push-platform')), ...[...item.querySelector('.push-device-name').children].map(text)]))
       .toEqual([['Android', 'Pixel 8', '13/12/2026 18:42'], ['iOS · inactif', 'Appareil sans nom', '02/10/2026 09:15']]);
@@ -107,10 +107,21 @@ describe('Push settings page', () => {
     expect(TYPES.map(type => box(11, type.key).checked)).toEqual([false, true, false, false, false]);
     expect(document.activeElement).toBe(q('[data-push-test="502"]'));
     expect(notice).toHaveBeenCalledWith('Appareil supprimé.');
-    // The last device gone, the user has nothing left to save.
+    // The last device gone, the choice stays.
     q('[data-push-remove="502"]').click(); await flush();
-    expect(q('[data-push-save="11"]').disabled).toBe(true);
-    expect(box(11, 'activity').disabled).toBe(true);
+    expect(text(q('[data-push-user="11"] .push-devices-cell'))).toBe('Aucun appareil enregistré');
+    expect(TYPES.map(type => box(11, type.key).checked)).toEqual([false, true, false, false, false]);
+  });
+
+  test('a phone with the staff app gets a test push by its owner and id, and is not removed here', async () => {
+    server.read = () => answer(200, {success:true, data:payload({users:[{id:11, name:'Amina Berrada', email:'', roles:['Administrateur'], subscribed:['group_trip'],
+      devices:[{id:'0123456789abcdef', app:true, name:'Téléphone Android', platform:'android', active:true, types:['group_trip'], updatedAt:'24/12/2026 10:00'}]}]})});
+    server.triplan_send_test_push = () => answer(200, {success:true, data:{sent:true}});
+    await mount();
+    expect(all('[data-push-remove]')).toHaveLength(0);
+    q('[data-push-test="0123456789abcdef"]').click(); await flush();
+    expect(bodies()[1]).toEqual({action:'triplan_send_test_push', nonce:'page', user_id:'11', phone:'0123456789abcdef'});
+    expect(notice).toHaveBeenCalledWith('Notification test envoyée.');
   });
 
   test('an unconfirmed removal reads the list again', async () => {

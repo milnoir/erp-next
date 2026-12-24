@@ -123,7 +123,7 @@ Shared core and generic modules. Operations are sent in `operation`; « default 
 | Record presence | `triplan_record_presence` | `presenceNonce` | `poll` (default), `acquire`, `takeover`, `release` |
 | Object history | `triplan_object_history` | `historyNonce` | `record_list`, `record_version`, `list`, `detail`, `preview`, `restore` |
 | Table preferences | `triplan_next_table_preferences` | `nonce` | `save` (layouts arrive in `TriplanNextConfig.prefs`) |
-| Workspace preferences | `triplan_next_workspace_preferences` | `nonce` | `read`, `save` |
+| Workspace preferences | `triplan_next_workspace_preferences` | `nonce` | `read`, `save` (a `patch` of folded sections by kind; `navigation`: the menu; `tabs`: [tab groups](crm-next-core.md#groups-of-open-tabs), `id => {name, color, order, tabs: [keys]}` or `null`) |
 | Comments | `triplan_<object>_comments` | `nonce` | list (default), `create`, `delete`, `restore` |
 | Rich editor | `triplan_rich_members`, `triplan_rich_profile`, `triplan_rich_image` | `richNonce` | one operation each |
 | Comment files (`admin-post.php`, GET `comment_id`, `file`) | `triplan_<object>_comment_file` | `<object>-file-<comment id>` (in the listed file URL) | download |

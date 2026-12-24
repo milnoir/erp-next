@@ -1,14 +1,17 @@
-/* Reorder the same open tabs with pointer drag or Alt + arrows; navigation keeps their order. */
+/* Reorder the same open tabs with pointer drag or Alt + arrows; navigation keeps their order. With tab-groups.js
+   (#1677), a tab dropped on the middle of another one, or on a group, joins it; dropped elsewhere it leaves its group. */
 (() => {
   const {t}=window.CrmNextI18n;
   const host=document.querySelector('#record-tabs');
   if(!host)return;
-  let drag,suppressClick=false,selected,onSelect,overflow,menu,frame,scrollFrame,pop,centerPending=false,destroyed=false,known=new Set(),signature='';
+  let drag,suppressClick=false,selected,onSelect,caption=()=>'',overflow,menu,frame,scrollFrame,pop,centerPending=false,destroyed=false,known=new Set(),signature='';
   const removeListeners=[],mobile=matchMedia('(max-width:767px)');
   const listen=(target,type,callback,options)=>{target.addEventListener(type,callback,options);removeListeners.push(()=>target.removeEventListener(type,callback,options));};
   const tabs=()=>[...host.querySelectorAll('.record-tab')];
   const key=tab=>tab.dataset.tabId.includes(':')?tab.dataset.tabId:Number(tab.dataset.tabId);
   const chosen=()=>tabs().find(tab=>String(key(tab))===String(selected));
+  const grouping=()=>window.CrmNextTabGroups;
+  const groupOf=tab=>tab.closest('.tab-group')?.dataset.tabGroup||null;
   const publish=()=>document.dispatchEvent(new CustomEvent('prototype:tabs-reorder',{detail:tabs().map(tab=>tab.dataset.tabId.includes(':')?tab.dataset.tabId:Number(tab.dataset.tabId))}));
   function stopMotion(clearCenter=false){
     if(scrollFrame!=null)cancelAnimationFrame(scrollFrame);scrollFrame=null;
@@ -19,7 +22,8 @@
     overflow?.setAttribute('aria-expanded','false');if(focus&&!overflow?.hidden)overflow?.focus({preventScroll:true});
   }
   function center(animate=false){
-    const tab=chosen();if(!tab||!host.clientWidth||mobile.matches||drag)return;
+    // The current tab of a folded group is hidden: its group is what the row shows.
+    const current=chosen(),tab=current?.hidden?current.parentElement:current;if(!tab||!host.clientWidth||mobile.matches||drag)return;
     if(scrollFrame!=null)cancelAnimationFrame(scrollFrame);scrollFrame=null;
     const target=Math.max(0,Math.min(host.scrollWidth-host.clientWidth,tab.offsetLeft+(tab.offsetWidth-host.clientWidth)/2));
     const start=host.scrollLeft,delta=target-start;
@@ -35,7 +39,7 @@
   }
   function measure(recenter=false){
     if(!overflow)return;
-    overflow.hidden=mobile.matches||host.clientWidth===0||host.scrollWidth<=host.clientWidth+1;
+    overflow.hidden=mobile.matches||host.clientWidth===0||(host.scrollWidth<=host.clientWidth+1&&!host.querySelector('.tab-group[data-folded]'));
     overflow.setAttribute('aria-label',t('Afficher les {count} fiches ouvertes',{count:tabs().length}));
     if(overflow.hidden)closeMenu();
     if(recenter)center();
@@ -64,17 +68,25 @@
         buttons[event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length]?.focus();
       });
     }
-    menu.replaceChildren(...tabs().map(tab=>{
-      const button=document.createElement('button'),label=document.createElement('span'),caption=document.createElement('small'),check=document.createElement('i');
+    const choice=tab=>{
+      const button=document.createElement('button'),label=document.createElement('span'),note=document.createElement('small'),check=document.createElement('i');
       const opener=tab.querySelector('[data-open-key],[data-lead]'),current=String(key(tab))===String(selected);
       button.type='button';button.tabIndex=-1;button.dataset.tabChoice=String(key(tab));button.setAttribute('role','menuitemradio');button.setAttribute('aria-checked',String(current));
       button.classList.toggle('is-current',current);button.classList.toggle('is-trash',tab.classList.contains('is-trash'));
       const icon=opener?.querySelector('i')?.cloneNode(true);if(icon)button.append(icon);
       label.className='next-tabs-menu-label';label.append(document.createTextNode(opener?.textContent.trim()||String(key(tab))));
-      const parts=String(key(tab)).split(':');caption.textContent=(parts.length>1?t('Contact'):t('Lead'))+' · '+parts.at(-1)+(tab.classList.contains('is-trash')?' · '+t('Corbeille'):'');label.append(caption);
+      const parts=String(key(tab)).split(':');note.textContent=[caption(key(tab)),parts.at(-1)].filter(Boolean).join(' · ')+(tab.classList.contains('is-trash')?' · '+t('Corbeille'):'');label.append(note);
       check.className='fa-solid fa-check';check.setAttribute('aria-hidden','true');check.classList.add('next-tabs-menu-check');check.hidden=!current;
       button.append(label,check);return button;
-    }));
+    };
+    // One block per group, in the order of the row.
+    const entries=[];let block=null;
+    for(const tab of tabs()){
+      const id=groupOf(tab);if(!id){entries.push(choice(tab));block=null;continue;}
+      if(block?.id!==id){block={id,node:grouping().heading(id)};entries.push(block.node);}
+      block.node.append(choice(tab));
+    }
+    menu.replaceChildren(...entries);
     overflow.setAttribute('aria-expanded','true');menu.showPopover();
     const rect=overflow.getBoundingClientRect(),bounds=menu.getBoundingClientRect();
     menu.style.left=Math.max(8,Math.min(rect.right-bounds.width,innerWidth-bounds.width-8))+'px';
@@ -85,7 +97,7 @@
   function sync(options={}){
     if(destroyed)return;
     if(frame!=null)cancelAnimationFrame(frame);frame=null;
-    const changed=String(selected)!==String(options.selected),isNew=options.newKey!=null&&!known.has(String(options.newKey));selected=options.selected;onSelect=options.onSelect||onSelect;
+    const changed=String(selected)!==String(options.selected),isNew=options.newKey!=null&&!known.has(String(options.newKey));selected=options.selected;onSelect=options.onSelect||onSelect;caption=options.caption||caption;
     known=new Set(tabs().map(tab=>String(key(tab))));
     const nextSignature=JSON.stringify(tabs().map(tab=>[key(tab),tab.textContent,tab.classList.contains('is-trash')]));
     if(changed||signature!==nextSignature)closeMenu();signature=nextSignature;
@@ -103,16 +115,38 @@
   function cancel(commit=false){
     if(!drag)return;
     const state=drag;drag=null;
-    state.ghost?.remove();state.tab.classList.remove('tab-lifted');document.body.classList.remove('dragging-tabs');
-    if(!commit)state.order.forEach(tab=>host.append(tab));
+    state.ghost?.remove();state.tab.classList.remove('tab-lifted');state.target?.classList.remove('tab-drop-target');document.body.classList.remove('dragging-tabs');
+    if(!commit&&state.moved)state.parent.insertBefore(state.tab,state.next?.parentElement===state.parent?state.next:null);
     if(host.hasPointerCapture?.(state.pointerId))host.releasePointerCapture(state.pointerId);
-    if(state.moved&&commit){suppressClick=true;publish();setTimeout(()=>suppressClick=false,0);}
+    if(state.moved&&commit){suppressClick=true;settle(state);setTimeout(()=>suppressClick=false,0);}
+  }
+  function settle({tab,target}){
+    const id=key(tab),lone=target?.classList.contains('record-tab');let created=null;
+    if(lone){created=grouping().join(id,key(target));if(created)target.after(tab);}
+    else if(target){target.insertBefore(tab,target.lastElementChild);grouping().place(id,target.dataset.tabGroup);}
+    else grouping()?.place(id,groupOf(tab));
+    publish();if(created)grouping().open(created);
+  }
+  // Where the dragged tab lands: over the middle of a lone tab or on a folded group it joins them (marked, not moved);
+  // elsewhere it takes its place in the row, or in the open group under the pointer.
+  function landing(x){
+    const box=node=>node.getBoundingClientRect(),row=[...host.children].filter(node=>node!==drag.tab);
+    const next=list=>list.find(node=>{const rect=box(node);return x<rect.left+rect.width/2;})||null;
+    const over=grouping()&&row.find(node=>{const rect=box(node);return x>=rect.left&&x<rect.right;});
+    if(!over)return {parent:host,next:next(row)};
+    if(over.classList.contains('tab-group')){
+      if(over.hasAttribute('data-folded'))return {target:over};
+      return {parent:over,next:next([...over.querySelectorAll('.record-tab')].filter(node=>node!==drag.tab))||over.lastElementChild};
+    }
+    const rect=box(over),part=(x-rect.left)/rect.width;
+    if(part>.25&&part<.75)return {target:over};
+    return {parent:host,next:part<.5?over:row[row.indexOf(over)+1]||null};
   }
   listen(host,'pointerdown',event=>{
     stopMotion(true);
     const button=event.target.closest('[data-open-key],[data-lead]');if(!button||event.button!==0||drag)return;
     cancel();const tab=button.closest('.record-tab');
-    drag={tab,button,pointerId:event.pointerId,start:event.clientX,y:event.clientY,order:tabs(),rect:tab.getBoundingClientRect(),moved:false};
+    drag={tab,button,pointerId:event.pointerId,start:event.clientX,y:event.clientY,parent:tab.parentElement,next:tab.nextElementSibling,target:null,rect:tab.getBoundingClientRect(),moved:false};
   });
   listen(document,'pointermove',event=>{
     if(!drag||event.pointerId!==drag.pointerId)return;
@@ -125,9 +159,10 @@
     }
     event.preventDefault();drag.ghost.style.transform=`translate(${event.clientX-drag.start}px, ${event.clientY-drag.y}px) rotate(-1deg)`;
     const bounds=host.getBoundingClientRect();if(event.clientX<bounds.left+24)host.scrollLeft-=12;else if(event.clientX>bounds.right-24)host.scrollLeft+=12;
-    const others=tabs().filter(tab=>tab!==drag.tab),next=others.find(tab=>{const rect=tab.getBoundingClientRect();return event.clientX<rect.left+rect.width/2;});
-    if((next||null)===drag.tab.nextElementSibling)return;
-    const before=new Map(others.map(tab=>[tab,tab.getBoundingClientRect().left]));host.insertBefore(drag.tab,next||null);
+    const {parent,next,target=null}=landing(event.clientX);
+    if(target!==drag.target){drag.target?.classList.remove('tab-drop-target');target?.classList.add('tab-drop-target');drag.target=target;}
+    if(target||parent===drag.tab.parentElement&&next===drag.tab.nextElementSibling)return;
+    const others=tabs().filter(tab=>tab!==drag.tab&&!tab.hidden),before=new Map(others.map(tab=>[tab,tab.getBoundingClientRect().left]));parent.insertBefore(drag.tab,next);
     others.forEach(tab=>{const delta=before.get(tab)-tab.getBoundingClientRect().left;if(delta)window.CrmNextMotion?.animate(tab,[{transform:`translateX(${delta}px)`},{transform:'none'}],{duration:160});});
   });
   listen(document,'pointerup',event=>{if(drag&&event.pointerId===drag.pointerId)cancel(true);});
@@ -137,8 +172,9 @@
   listen(host,'keydown',event=>{
     if(event.key==='Escape'){cancel();return;}
     const tab=event.target.closest('.record-tab');if(!tab||!event.altKey||!['ArrowLeft','ArrowRight'].includes(event.key))return;
-    event.preventDefault();const list=tabs(),index=list.indexOf(tab),target=list[index+(event.key==='ArrowRight'?1:-1)];if(!target)return;
-    const id=tab.dataset.tabId;host.insertBefore(tab,event.key==='ArrowRight'?target.nextSibling:target);publish();host.querySelector(`[data-tab-id="${id}"]`)?.querySelector("[data-open-key],[data-lead]")?.focus();
+    // Inside a group the tab moves among its own; outside, it steps over a whole group. The tab's menu changes groups.
+    event.preventDefault();const parent=tab.parentElement,list=[...parent.children].filter(node=>node.matches('.record-tab,.tab-group')),index=list.indexOf(tab),target=list[index+(event.key==='ArrowRight'?1:-1)];if(!target)return;
+    const id=tab.dataset.tabId;parent.insertBefore(tab,event.key==='ArrowRight'?target.nextSibling:target);publish();host.querySelector(`[data-tab-id="${id}"]`)?.querySelector("[data-open-key],[data-lead]")?.focus();
   });
   listen(window,'blur',()=>{cancel();stopMotion(true);closeMenu();});
   listen(window,'resize',()=>{cancel();stopMotion(true);closeMenu();scheduleMeasure();});

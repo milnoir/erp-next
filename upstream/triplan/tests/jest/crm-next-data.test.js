@@ -232,6 +232,10 @@ test('the Messages card reads the unified journal once its takeover is done (#96
         {id: 'message-8', messageId: 8, channel: 'WhatsApp', incoming: false, title: 'rappel_paiement', date: '2026-11-16 09:00:00', source: 'Automatisation', status: 'Répondu'},
         {id: 'message-7', messageId: 7, channel: 'Email', incoming: false, title: 'Confirmation', date: '2026-11-15 09:00:00', source: 'Automatisation', status: 'Ouvert'},
     ]);
+    // A received email is its subject here: its whole text comes with its steps (#978).
+    const email = {id: 10, channel: 'email', direction: 'in', title: 'Voyage à Zanzibar', text: 'Bonjour,\n> cité', created_at: '2026-12-23 10:00:00', source_label: 'Message reçu', status_label: 'Reçu'};
+    const received = window.TriplanNextData.mapLead({id: 3, message_journal: {total: 2, ready: true, rows: [email, {...email, id: 11, title: ''}]}}).messages;
+    expect(received.map(message => [message.channel, message.incoming, message.title])).toEqual([['Email', true, 'Voyage à Zanzibar'], ['Email', true, 'Email']]);
     // Until the old logs are taken over, the card keeps reading them.
     const before = window.TriplanNextData.mapLead({id: 3, ...logs, message_journal: {...journal, ready: false}});
     expect(before.messages.map(message => message.id)).toEqual(['whatsapp-4', 'email-2']);

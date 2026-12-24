@@ -3,7 +3,7 @@
 Shapes follow CrmNextPushSettings (triplan_next_push_settings: read) and the classic actions the page saves through:
 triplan_set_user_subscriptions (user_id and subscribed_types[]: the allowed types, written to every device of the
 user), triplan_remove_device (device_id) and triplan_send_test_push (device_id; an unknown device answers 404 like the
-classic action). A device whose name contains « #echec » makes the test push fail, to show the error.
+classic action). Nadia's phone has the staff app (#1638): its test push names user_id and phone. A device whose name contains « #echec » makes the test push fail, to show the error.
 """
 import copy
 
@@ -25,6 +25,7 @@ DEVICES = [
     (505, 13, '', 'android', True, ['product'], '2026-11-28 12:00:00'),
     (506, 14, 'Téléphone de test #echec', 'android', True, [], '2026-12-01 10:20:00'),
 ]
+APP_PHONE = {'id': '0123456789abcdef', 'app': True, 'name': 'Téléphone Android', 'platform': 'android', 'active': True, 'updatedAt': '24/12/2026 10:00'}
 
 
 def _stamp(value):
@@ -36,7 +37,7 @@ def _stamp(value):
 def seed(state):
     if 'push_settings' in state:
         return
-    state['push_settings'] = {'devices': [{'id': device_id, 'user_id': user_id, 'name': name, 'platform': platform, 'active': active, 'types': list(types), 'updated_at': updated}
+    state['push_settings'] = {'choices': {user[0]: list(ALL) for user in USERS}, 'devices': [{'id': device_id, 'user_id': user_id, 'name': name, 'platform': platform, 'active': active, 'types': list(types), 'updated_at': updated}
                                           for device_id, user_id, name, platform, active, types, updated in DEVICES]}
 
 
@@ -46,8 +47,10 @@ def payload(state):
     for user_id, name, email, roles in USERS:
         own = sorted((device for device in devices if device['user_id'] == user_id), key=lambda device: device['updated_at'], reverse=True)
         union = {key for device in own for key in device['types']}
-        users.append({'id': user_id, 'name': name, 'email': email, 'roles': list(roles), 'subscribed': [key for key in ALL if key in union],
-                      'devices': [{'id': device['id'], 'name': device['name'], 'platform': device['platform'], 'active': device['active'],
+        chosen = state['push_settings']['choices'][user_id]
+        app = [dict(APP_PHONE, types=list(chosen))] if user_id == 15 else []
+        users.append({'id': user_id, 'name': name, 'email': email, 'roles': list(roles), 'subscribed': [key for key in ALL if key in (union if own else chosen)],
+                      'devices': app + [{'id': device['id'], 'name': device['name'], 'platform': device['platform'], 'active': device['active'],
                                    'types': list(device['types']), 'updatedAt': _stamp(device['updated_at'])} for device in own]})
     return {'canEdit': True, 'types': [{'key': key, 'label': label} for key, label in TYPES], 'users': copy.deepcopy(users)}
 
@@ -88,7 +91,11 @@ def handle(handler, params, state):
         rows = [device for device in state['push_settings']['devices'] if device['user_id'] == user_id]
         for device in rows:
             device['types'] = list(types)
+        state['push_settings']['choices'][user_id] = list(types)
         handler.send_json({'subscribed_types': types, 'updated_rows': len(rows)})
+        return True
+    if action == 'triplan_send_test_push' and params.get('phone') == APP_PHONE['id']:
+        handler.send_json({'sent': True})
         return True
     device, device_id = _device(state, params, error)
     if action == 'triplan_remove_device':

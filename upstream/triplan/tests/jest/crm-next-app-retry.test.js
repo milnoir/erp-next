@@ -61,6 +61,8 @@ test.each([...pages.filter(name => !WITHOUT.includes(name)).map(name => [name, {
   await boot(name, query);
   const button = document.querySelector('[data-action^="retry-"]');
   expect(button).not.toBeNull();
+  // The reason suits every page: it names no module of its own.
+  expect(button.parentElement.textContent).toContain('Module indisponible. Réessayez.');
   const first = attempts.length; expect(first).toBeGreaterThan(0);
   button.click(); await flush();
   expect(attempts.slice(first)).toEqual(attempts.slice(0, first));

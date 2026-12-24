@@ -42,6 +42,7 @@ final class CrmNextContacts
         Hooks::add('renderer.pages', [self::class, 'pages']);
         Hooks::add('renderer.route', [self::class, 'route']);
         Hooks::add('renderer.config', [self::class, 'shellConfig']);
+        Hooks::add('tabs.names', ['contact' => [self::class, 'tabNames']]);
         // A save, trash or restore names the contact in `id`; a read announces its revision. Read by RecordPresence::boot().
         Hooks::add('presence.actions', [self::ACTION => ['id']]);
         Hooks::add('presence.revision_reads', [self::ACTION => 'id']);
@@ -98,6 +99,15 @@ final class CrmNextContacts
             $rows[] = ['code' => $code, 'country' => $country, 'label' => (string) ($row['label'] ?? ($country !== '' ? $country . ' (' . $code . ')' : $code))];
         }
         return ['phoneCountries' => $rows];
+    }
+
+    /** tabs.names: the contacts of saved tab groups (#1677). */
+    public static function tabNames(array $ids): array
+    {
+        self::authorize();
+        $names = [];
+        foreach ($ids as $id) if (get_post_type((int) $id) === ContactChannels::postType()) $names[$id] = self::meta((int) $id, self::NAME);
+        return $names;
     }
 
     private static function authorize(): int

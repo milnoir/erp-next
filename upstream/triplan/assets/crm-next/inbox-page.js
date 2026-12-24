@@ -13,29 +13,37 @@
    #979: Instagram and Messenger conversations sit beside WhatsApp's, each marked by its channel. They take a text or a
    file inside the 24-hour window, then up to 7 days with Meta's « agent humain » tag; they have no templates.
    #981: « Attribuer » gives a conversation to a commercial, with a note; the list shows everyone's conversations,
-   « À moi » or « Non attribuées » (the choice stays in this browser), each with its assignee's initials. */
+   « À moi » or « Non attribuées » (the choice stays in this browser), each with its assignee's initials.
+   #982 part 1: one channel at a time (the choice lasts the visit, so no channel is forgotten the next day); « Sélectionner »
+   resolves, reopens or assigns several conversations at once; « Réponses rapides » puts one of the team's texts into the
+   reply, its variables filled by the server, and lets everyone add, change or delete them.
+   #978: the emails sent to the shared address, one conversation per person: subject, text, files, the quoted messages
+   folded. « Emails filtrés » shows what was set aside and puts it back. A reply is an email: the box shows its subject,
+   its sender and its signature, Entrée goes to the line and Ctrl (or ⌘) + Entrée sends. */
 (() => {
   'use strict';
   const ACTION = 'triplan_marketing_inbox';
   // « … est en train de répondre » (#981 part 3): read and renewed every REPLYING ms while a conversation is open; a
   // keystroke older than TYPING ms no longer counts as writing.
-  const POLL = 20000, SEARCH_DELAY = 300, REPLYING = 5000, TYPING = 10000, NOTE_MAX = 2000;
+  const POLL = 20000, SEARCH_DELAY = 300, REPLYING = 5000, TYPING = 10000, NOTE_MAX = 2000, PAGE = 40, BULK_MAX = 200;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon = (name, family = 'solid') => '<i class="fa-'+family+' fa-'+name+'" aria-hidden="true"></i>';
   let mounts = 0;
   const FILTERS = [['open', 'Ouvertes'], ['pending', 'En attente'], ['resolved', 'Résolues'], ['all', 'Toutes']];
-  const SCOPES = [['all', 'Toute l’équipe'], ['mine', 'À moi'], ['unassigned', 'Non attribuées']], SCOPE_KEY = 'triplan.inbox.scope';
+  const SCOPES = [['all', 'Toute l’équipe'], ['mine', 'À moi'], ['unassigned', 'Non attribuées'], ['late', 'En retard']], SCOPE_KEY = 'triplan.inbox.scope';
   const stored = () => { try { const value = localStorage.getItem(SCOPE_KEY); return SCOPES.some(([key]) => key === value) ? value : 'all'; } catch (error) { return 'all'; } };
   const STATUSES = {open:'Ouverte', pending:'En attente', resolved:'Résolue'};
   // What Triplan sent, as WhatsApp marks it.
   const TICKS = {accepted:['check', 'Envoyé'], sent:['check', 'Envoyé'], delivered:['check-double', 'Remis'], read:['check-double', 'Lu'], replied:['check-double', 'Lu'],
-    failed:['circle-exclamation', 'Échec'], rejected:['circle-exclamation', 'Refusé'], queued:['clock', 'Programmé'], skipped:['ban', 'Non envoyé']};
+    failed:['circle-exclamation', 'Échec'], rejected:['circle-exclamation', 'Refusé'], queued:['clock', 'Programmé'], skipped:['ban', 'Non envoyé'],
+    delayed:['clock', 'Remise retardée'], soft_bounce:['clock', 'Rebond temporaire'], bounced:['circle-exclamation', 'Rebond'], complaint:['circle-exclamation', 'Plainte (spam)']};
   const MEDIA_ICONS = {image:'image', video:'video', audio:'microphone', document:'file-lines', sticker:'face-smile'};
   const CHANNEL_ICONS = {whatsapp:'whatsapp', instagram:'instagram', messenger:'facebook-messenger'};
-  const CHANNEL_NAMES = {whatsapp:'WhatsApp', instagram:'Instagram', messenger:'Messenger'};
+  const CHANNEL_NAMES = {whatsapp:'WhatsApp', instagram:'Instagram', messenger:'Messenger', email:'Email'};
+  const channelIcon = channel => channel === 'email' ? icon('envelope') : icon(CHANNEL_ICONS[channel] || 'whatsapp', 'brands');
   // The person's initials when a contact is known, else the channel; a badge always names the channel.
-  const avatar = row => '<span class="inbox-avatar" aria-hidden="true">'+(row.contact && initials(row.name) ? esc(initials(row.name)) : icon(CHANNEL_ICONS[row.channel] || 'whatsapp', 'brands'))
-    +(row.contact && initials(row.name) ? '<span class="inbox-channel is-'+esc(row.channel)+'">'+icon(CHANNEL_ICONS[row.channel] || 'whatsapp', 'brands')+'</span>' : '')+'</span>';
+  const avatar = row => '<span class="inbox-avatar" aria-hidden="true">'+(row.contact && initials(row.name) ? esc(initials(row.name)) : channelIcon(row.channel))
+    +(row.contact && initials(row.name) ? '<span class="inbox-channel is-'+esc(row.channel)+'">'+channelIcon(row.channel)+'</span>' : '')+'</span>';
 
   async function call(operation, signal, fields = {}) {
     const config = window.TriplanNextConfig || {}, url = new URL(config.ajaxUrl || '', location.href);
@@ -80,6 +88,13 @@
     if (sameDay(date, yesterday)) return 'Hier';
     return date.toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long', year:date.getFullYear() === today.getFullYear() ? undefined : 'numeric'});
   }
+  // A waiting time (#982): « 17 min », « 1 h 05 », « 2 jours ».
+  const lasting = seconds => {
+    const minutes = Math.max(1, Math.floor(seconds / 60));
+    if (minutes < 60) return minutes+' min';
+    if (minutes < 2880) return Math.floor(minutes / 60)+' h'+(minutes % 60 ? ' '+String(minutes % 60).padStart(2, '0') : '');
+    return Math.floor(minutes / 1440)+' jours';
+  };
   // UTF-8 length of a text: Instagram's limit is in bytes.
   const utf8 = value => [...String(value)].reduce((total, char) => { const code = char.codePointAt(0); return total + (code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4); }, 0);
   const size = bytes => bytes >= 1048576 ? (Math.round(bytes / 104857.6) / 10).toLocaleString('fr-FR')+' Mo' : Math.max(1, Math.round(bytes / 1024))+' Ko';
@@ -90,16 +105,22 @@
     let html = esc(text);
     html = html.replace(/```([\s\S]+?)```/g, '<code>$1</code>').replace(/(^|[\s>])\*(?!\s)([^*\n]+?)\*(?=$|[\s<.,!?;:])/g, '$1<strong>$2</strong>')
       .replace(/(^|[\s>])_(?!\s)([^_\n]+?)_(?=$|[\s<.,!?;:])/g, '$1<em>$2</em>').replace(/(^|[\s>])~(?!\s)([^~\n]+?)~(?=$|[\s<.,!?;:])/g, '$1<s>$2</s>');
-    html = html.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,!?;:)]/g, url => '<a href="'+url+'" target="_blank" rel="noopener noreferrer nofollow">'+url+'</a>');
-    return html.replace(/\n/g, '<br>');
+    return linked(html);
   }
+  // Web addresses and line breaks, on escaped text: all an email's text needs, its * and _ are the person's own.
+  const linked = html => html.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,!?;:)]/g, url => '<a href="'+url+'" target="_blank" rel="noopener noreferrer nofollow">'+url+'</a>').replace(/\n/g, '<br>');
 
   function mount(host, options = {}) {
     const notice = options.notice || (() => {});
     const request = options.request || call;
     const events = new AbortController(), signal = events.signal;
     let filter = 'open', search = '', conversations = [], counts = {}, next = '', now = '', listError = '', loadingMore = false, numbers = 1;
-    let scope = stored(), queues = {}, me = 0;
+    // A notice of several conversations opens « À moi » (?scope=mine) or « En retard » (?scope=late), without changing the kept choice.
+    const asked = new URLSearchParams(location.search).get('scope'), sent = SCOPES.some(([key]) => key === asked);
+    let scope = sent ? asked : stored(), queues = {}, me = 0, channel = '', channels = [];
+    // The conversations selected for one action (#982), while « Sélectionner » is on.
+    const chosen = new Set();
+    let selecting = false, bulking = false;
     let current = 0, thread = null, threadError = '', threadLoading = false, olderLoading = false, timer = 0, poll = 0, polling = false, destroyed = false;
     let held = null, replying = {id:0, names:[]}, replyingTimer = 0, replyingBusy = false, typedAt = 0, marked = 0, soon = 0;
     let listRequest = null, threadRequest = null, attachment = null, sending = false;
@@ -118,10 +139,17 @@
     host.innerHTML = '<div class="inbox-page"><div class="inbox" data-pane="list">'
       +'<aside class="card inbox-list" aria-label="Conversations"><div class="inbox-toolbar"><div class="inbox-filters" role="group" aria-label="Statut des conversations">'
       +FILTERS.map(([key, label]) => '<button type="button" class="chip" data-inbox-filter="'+key+'" aria-pressed="'+(key === filter)+'">'+label+' <span class="count" data-inbox-count="'+key+'">·</span></button>').join('')
-      +'</div><div class="inbox-toolbar-row"><label class="search">'+icon('magnifying-glass')+'<input type="search" data-inbox-search placeholder="Nom, numéro ou @compte…" aria-label="Rechercher une conversation" maxlength="80" autocomplete="off"></label>'
-      +'<label class="field inbox-scope"><span class="sr-only">Conversations de</span><select data-inbox-scope>'
-      +SCOPES.map(([key, label]) => '<option value="'+key+'"'+(key === scope ? ' selected' : '')+'>'+label+'</option>').join('')+'</select></label></div></div>'
-      +'<div class="inbox-items" data-inbox-items aria-busy="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></aside>'
+      +'</div><div class="inbox-toolbar-row"><label class="search">'+icon('magnifying-glass')+'<input type="search" data-inbox-search placeholder="Chercher…" aria-label="Rechercher une conversation" maxlength="80" autocomplete="off"></label>'
+      +'<button type="button" class="icon-button inbox-select-mode" data-inbox-select-mode aria-pressed="false" aria-label="Sélectionner plusieurs conversations" title="Sélectionner plusieurs conversations">'+icon('list-check')+'</button>'
+      +'<button type="button" class="icon-button inbox-select-mode" data-inbox-delays aria-haspopup="dialog" aria-label="Délais de réponse" title="Délais de réponse">'+icon('stopwatch')+'</button>'
+      +'<button type="button" class="icon-button inbox-select-mode" data-inbox-filtered aria-haspopup="dialog" aria-label="Emails filtrés" title="Emails filtrés" hidden>'+icon('shield-halved')+'</button></div>'
+      +'<div class="inbox-toolbar-row"><label class="field inbox-scope"><span class="sr-only">Conversations de</span><select data-inbox-scope>'
+      +SCOPES.map(([key, label]) => '<option value="'+key+'"'+(key === scope ? ' selected' : '')+'>'+label+'</option>').join('')+'</select></label>'
+      +'<label class="field inbox-by-channel" hidden><span class="sr-only">Canal</span><select data-inbox-channel></select></label>'
+      +'</div></div>'
+      +'<div class="inbox-items" data-inbox-items aria-busy="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>'
+      +'<div class="selection-bar inbox-selection" data-inbox-selection role="group" aria-label="Actions sur la sélection" hidden><label class="inbox-select-all"><input type="checkbox" data-inbox-select-all><span data-inbox-selected aria-live="polite"></span></label>'
+      +'<button type="button" class="selection-action" data-inbox-bulk="status"></button><button type="button" class="selection-action" data-inbox-bulk="assign" aria-haspopup="dialog">Attribuer</button></div></aside>'
       +'<section class="card inbox-thread" data-inbox-thread aria-label="Conversation"></section></div></div>';
     const page = host.querySelector('.inbox'), items = page.querySelector('[data-inbox-items]'), pane = page.querySelector('[data-inbox-thread]');
     window.PrototypeControls?.enhance?.(page.querySelector('.inbox-scope'));
@@ -129,6 +157,7 @@
     const remember = id => {
       const url = new URL(location.href);
       if (id) url.searchParams.set('conversation', String(id)); else url.searchParams.delete('conversation');
+      url.searchParams.delete('scope');
       history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     };
 
@@ -136,49 +165,120 @@
     function renderCounts() {
       FILTERS.forEach(([key]) => { const node = page.querySelector('[data-inbox-count="'+key+'"]'); if (node) node.textContent = counts[key] ?? '·'; });
       page.querySelectorAll('[data-inbox-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.inboxFilter === filter)));
-      // « À moi » and « Non attribuées » count what is still to answer; not redrawn while the person is choosing.
+      // « À moi », « Non attribuées » and « En retard » count what is still to answer; not redrawn while the person is choosing.
       const field = page.querySelector('.inbox-scope'), select = field.querySelector('[data-inbox-scope]');
       if (field.contains(document.activeElement)) return;
       select.value = scope;
       [...select.options].forEach(option => { if (option.value !== 'all') option.dataset.count = queues[option.value] ?? 0; });
       window.PrototypeControls?.enhance?.(field);
     }
+    // The channels this person reads, offered when there are several.
+    function renderChannels(list) {
+      if (!Array.isArray(list) || list.map(item => item.id).join() === channels.map(item => item.id).join()) return;
+      channels = list;
+      const field = page.querySelector('.inbox-by-channel');
+      field.hidden = channels.length < 2;
+      field.querySelector('select').innerHTML = [{id:'', label:'Canal : tous'}, ...channels].map(item => '<option value="'+esc(item.id)+'"'+(item.id === channel ? ' selected' : '')+'>'+esc(item.label)+'</option>').join('');
+      if (!field.hidden) window.PrototypeControls?.enhance?.(field);
+    }
+    // Several conversations at once (#982): the shown ones only, those that left the list are no longer selected.
+    function renderSelection() {
+      const bar = page.querySelector('[data-inbox-selection]'), all = bar.querySelector('[data-inbox-select-all]'), count = chosen.size;
+      bar.hidden = !selecting;
+      page.querySelector('[data-inbox-select-mode]').setAttribute('aria-pressed', String(selecting));
+      bar.toggleAttribute('aria-busy', bulking);
+      all.checked = count > 0 && count >= Math.min(conversations.length, BULK_MAX);
+      all.indeterminate = count > 0 && !all.checked;
+      all.disabled = bulking || !conversations.length;
+      bar.querySelector('[data-inbox-selected]').innerHTML = count ? count+'<span class="inbox-selected-word"> sélectionnée'+(count > 1 ? 's' : '')+'</span>' : 'Tout sélectionner';
+      bar.querySelector('[data-inbox-bulk="status"]').textContent = filter === 'resolved' ? 'Rouvrir' : 'Résoudre';
+      bar.querySelectorAll('[data-inbox-bulk]').forEach(button => { button.disabled = bulking || !count; });
+      items.querySelectorAll('[data-inbox-select]').forEach(input => { input.checked = chosen.has(Number(input.dataset.inboxSelect)); input.disabled = bulking; });
+    }
+    function select(on) {
+      selecting = on;
+      chosen.clear();
+      renderList();
+      if (!on) page.querySelector('[data-inbox-select-mode]').focus();
+    }
+    // « id:what the page showed » of each: its latest message for a status, its assignee for an assignment.
+    const pairs = (rows, value) => rows.map(row => row.id+':'+value(row)).join(',');
+    const selected = () => conversations.filter(row => chosen.has(row.id));
+    // The server left alone what changed meanwhile: those stay selected, the others leave the selection.
+    function bulkDone(data) {
+      const keep = new Set((data.keep || []).map(Number));
+      [...chosen].forEach(id => { if (!keep.has(id)) chosen.delete(id); });
+      if (!chosen.size) selecting = false;
+      notice(data.notice);
+      renderList();
+      void loadList({quiet:true});
+      if (current && (data.done || []).map(Number).includes(current)) void loadThread(current, {quiet:true});
+    }
+    async function bulkStatus() {
+      const rows = selected();
+      if (bulking || !rows.length) return;
+      bulking = true;
+      renderSelection();
+      try {
+        const data = await request('bulk', signal, {change:'status', status:filter === 'resolved' ? 'open' : 'resolved', items:pairs(rows, row => row.last_message_id)});
+        bulking = false;
+        if (destroyed) return;
+        bulkDone(data);
+        page.querySelector(selecting ? '[data-inbox-bulk="status"]' : '[data-inbox-select-mode]').focus();
+      } catch (error) {
+        bulking = false;
+        if (error.name === 'AbortError') return;
+        notice(error.message);
+        renderSelection();
+      }
+    }
     // The person a conversation is assigned to: their initials, their name for screen readers and on hover.
     const assigneeHtml = person => person ? '<span class="inbox-assignee" title="Attribuée à '+esc(person.name)+'"><span aria-hidden="true">'+esc(initials(person.name) || '?')+'</span>'
       +'<span class="sr-only">Attribuée à '+esc(person.id === me ? 'vous' : person.name)+'</span></span>' : '';
+    // Only a wait past the target shows (#982): the others are in time.
+    const lateHtml = waiting => {
+      const since = waiting?.late && parse(waiting.since), read = parse(now);
+      return since && read ? '<span class="inbox-tag inbox-late" title="Attend une réponse depuis plus longtemps que l’objectif"><span class="sr-only">En retard, attend depuis </span>'+icon('clock')+esc(lasting((read - since) / 1000))+'</span>' : '';
+    };
     // With one number the page does not repeat it; a number that left the CRM always shows.
     const showLine = line => !!line && (numbers > 1 || line.known === false);
     function itemHtml(row) {
       const preview = row.preview, media = preview && !preview.text ? preview.title : '';
       const text = preview ? (preview.text || media || '—') : 'Aucun message';
       const unread = row.unread > 0 && row.status !== 'resolved';
-      return '<li><button type="button" class="inbox-item'+(unread ? ' is-unread' : '')+'" data-inbox-open="'+row.id+'" aria-current="'+(row.id === current)+'">'
+      return '<li'+(selecting ? ' class="is-selecting"' : '')+'>'+(selecting ? '<label class="inbox-select"><input type="checkbox" data-inbox-select="'+row.id+'"'+(chosen.has(row.id) ? ' checked' : '')
+        +' aria-label="Sélectionner '+esc(row.name)+'"></label>' : '')+'<button type="button" class="inbox-item'+(unread ? ' is-unread' : '')+'" data-inbox-open="'+row.id+'" aria-current="'+(row.id === current)+'">'
         +avatar(row)
         +'<span class="inbox-item-main"><span class="inbox-item-top"><span class="inbox-name" dir="auto">'+esc(row.name)+'</span><span class="sr-only">'+esc(CHANNEL_NAMES[row.channel] || row.channel)+'</span><time datetime="'+esc(row.last_at)+'">'+esc(shortTime(row.last_at, now))+'</time></span>'
         +'<span class="inbox-item-bottom"><span class="inbox-preview" dir="auto">'+(preview?.direction === 'out' ? icon('reply')+'<span class="sr-only">Vous : </span>' : '')+esc(text)+'</span>'
-        +(scope !== 'mine' ? assigneeHtml(row.assignee) : '')
+        +lateHtml(row.waiting)+(scope !== 'mine' ? assigneeHtml(row.assignee) : '')
         +(unread ? '<span class="inbox-unread">'+row.unread+'<span class="sr-only"> non lu'+(row.unread > 1 ? 's' : '')+'</span></span>' : '')
         +(row.status !== 'open' && filter === 'all' ? '<span class="inbox-tag">'+esc(row.status_label)+'</span>' : '')
         +(showLine(row.line) ? '<span class="inbox-tag inbox-line" title="Écrit à '+esc(row.line.label)+'"><span class="sr-only">Numéro : </span>'+esc(row.line.name)+'</span>' : '')+'</span></span></button></li>';
     }
     function renderList() {
       items.removeAttribute('aria-busy');
+      chosen.forEach(id => { if (!conversations.some(row => row.id === id)) chosen.delete(id); });
+      renderSelection();
       if (listError && !conversations.length) {
         items.innerHTML = '<div class="inbox-empty"><p>'+esc(listError)+'</p><button type="button" class="button" data-inbox-reload>'+icon('rotate-right')+'<span>Réessayer</span></button></div>';
         return;
       }
       if (!conversations.length) {
-        const which = filter === 'open' ? ' ouverte' : '';
+        const which = filter === 'open' ? ' ouverte' : '', on = channel ? ' sur '+esc(channels.find(item => item.id === channel)?.label || channel) : '';
         // A search stays within « À moi » or « Non attribuées »: the message says so.
-        items.innerHTML = '<div class="inbox-empty">'+icon('inbox')+'<p>'+(search ? 'Aucune conversation'+(scope === 'mine' ? ' à vous' : scope === 'unassigned' ? ' non attribuée' : '')+' ne correspond à « '+esc(search)+' ».'
-          : scope === 'mine' ? 'Aucune conversation'+which+' ne vous est attribuée.' : scope === 'unassigned' ? 'Aucune conversation'+which+' non attribuée.'
-          : 'Aucune conversation'+which+'.')+'</p></div>';
+        items.innerHTML = '<div class="inbox-empty">'+icon('inbox')+'<p>'+(search ? 'Aucune conversation'+(scope === 'mine' ? ' à vous' : scope === 'unassigned' ? ' non attribuée' : scope === 'late' ? ' en retard' : '')+on+' ne correspond à « '+esc(search)+' ».'
+          : scope === 'mine' ? 'Aucune conversation'+which+on+' ne vous est attribuée.' : scope === 'unassigned' ? 'Aucune conversation'+which+' non attribuée'+on+'.' : scope === 'late' ? 'Aucune conversation'+which+' en retard'+on+'.'
+          : 'Aucune conversation'+which+on+'.')+'</p></div>';
         return;
       }
-      const scroll = items.scrollTop;
+      // Read again every 20 seconds: the row or the box that has the focus keeps it.
+      const scroll = items.scrollTop, focused = items.contains(document.activeElement) ? document.activeElement : null;
+      const refocus = focused?.dataset.inboxSelect ? '[data-inbox-select="'+focused.dataset.inboxSelect+'"]' : focused?.dataset.inboxOpen ? '[data-inbox-open="'+focused.dataset.inboxOpen+'"]' : '';
       items.innerHTML = '<ul class="inbox-entries">'+conversations.map(itemHtml).join('')+'</ul>'
         +(next ? '<button type="button" class="button inbox-more" data-inbox-more'+(loadingMore ? ' disabled aria-busy="true"' : '')+'>'+(loadingMore ? 'Chargement…' : 'Conversations plus anciennes')+'</button>' : '');
       items.scrollTop = scroll;
+      if (refocus) items.querySelector(refocus)?.focus({preventScroll:true});
     }
     async function loadList({more = false, quiet = false} = {}) {
       listRequest?.abort();
@@ -188,12 +288,15 @@
       if (more) { loadingMore = true; renderList(); }
       else if (!quiet) items.setAttribute('aria-busy', 'true');
       try {
-        const data = await request('list', controller.signal, {filter, search, scope, after:more ? next : ''});
+        const data = await request('list', controller.signal, {filter, search, scope, after:more ? next : '', ...(channel ? {channel} : {}),
+          // Reading again keeps the older conversations the person loaded.
+          ...(quiet && conversations.length > PAGE ? {size:String(conversations.length)} : {})});
         if (destroyed || controller !== listRequest) return;
         conversations = more ? [...conversations, ...data.conversations.filter(row => !conversations.some(known => known.id === row.id))] : data.conversations;
         counts = data.counts || {}; next = data.next || ''; now = data.now || now; listError = ''; numbers = Number(data.numbers) || 1;
         queues = data.queues || {}; me = Number(data.me) || me;
-        renderCounts(); renderList();
+        renderChannels(data.channels); renderCounts(); renderList();
+        page.querySelector('[data-inbox-filtered]').hidden = !data.filtered;
       } catch (error) {
         if (error.name === 'AbortError') return;
         listError = error.message;
@@ -218,7 +321,7 @@
       }
       if (media.state === 'stored') return '<a class="inbox-file" href="'+esc(media.url)+'" download="'+esc(media.name)+'">'+icon(kind)+'<span><span class="inbox-file-name" dir="auto">'+esc(media.name)+'</span><small>'+esc(size(media.size))+'</small></span></a>';
       const retry = media.state === 'failed' || media.state === 'pending';
-      return '<div class="inbox-file is-missing" data-inbox-media="'+media.id+'">'+icon(kind)+'<span><span class="inbox-file-name">'+esc(media.kind_label)+'</span><small>'+esc(media.error || media.state_label)+'</small></span>'
+      return '<div class="inbox-file is-missing" data-inbox-media="'+media.id+'">'+icon(kind)+'<span><span class="inbox-file-name" dir="auto">'+esc(media.state === 'blocked' ? media.name : media.kind_label)+'</span><small>'+esc(media.error || media.state_label)+'</small></span>'
         +(retry ? '<button type="button" class="button" data-inbox-retry="'+media.id+'">'+(media.state === 'pending' ? 'Afficher' : 'Réessayer')+'</button>' : '')+'</div>';
     }
     function metaHtml(message) {
@@ -228,6 +331,14 @@
       return (message.direction === 'out' && message.by ? '<span class="inbox-by">'+esc(message.by)+'</span>' : '')+(date ? '<time datetime="'+esc(message.created_at)+'">'+esc(clock(date))+'</time>' : '')
         +(tick ? '<span class="inbox-tick is-'+esc(message.status)+'" title="'+esc(message.status_label || tick[1])+'">'+icon(tick[0])+'<span class="sr-only">'+esc(message.status_label || tick[1])+'</span></span>' : '');
     }
+    // An email (#978): its subject, its text, its files, then the messages it quotes, folded.
+    function emailHtml(message) {
+      const text = String(message.text || ''), files = [message.media, ...(message.files || [])].filter(Boolean);
+      return '<p class="inbox-subject" dir="auto">'+esc(message.title || 'Sans objet')+'</p>'
+        +(text ? '<p class="inbox-text" dir="auto">'+linked(esc(text))+'</p>' : files.length ? '' : '<p class="inbox-text is-label">Message sans texte</p>')
+        +files.map(file => mediaHtml(file, message.direction === 'out')).join('')
+        +(message.quoted ? '<details class="inbox-quoted"><summary>Message cité</summary><p class="inbox-text" dir="auto">'+linked(esc(message.quoted))+'</p></details>' : '');
+    }
     function messageHtml(message) {
       const out = message.direction === 'out', text = String(message.text || '');
       // A WhatsApp message sent without its text is a template; Instagram and Messenger have none.
@@ -235,10 +346,12 @@
       const label = !text && !message.media ? (out ? (message.title ? (whatsapp ? 'Modèle « '+message.title+' »' : message.title) : 'Message') : message.title || 'Message') : '';
       const heading = out && whatsapp && message.template && text ? '<span class="inbox-template">'+icon('file-lines', 'regular')+'Modèle « '+esc(message.template)+' »</span>' : '';
       return '<div class="inbox-message '+(out ? 'is-out' : 'is-in')+'" data-message="'+message.id+'"><div class="inbox-bubble">'
-        +(out && message.source_label ? '<span class="inbox-source">'+esc(message.source_label)+'</span>' : '')+heading+mediaHtml(message.media, out)
-        +(text ? '<p class="inbox-text" dir="auto">'+formatted(text)+'</p>' : label ? '<p class="inbox-text is-label" dir="auto">'+esc(label)+'</p>' : '')
+        +((out || message.source === 'contact_form') && message.source_label ? '<span class="inbox-source">'+esc(message.source_label)+'</span>' : '')
+        +(message.channel === 'email' ? emailHtml(message) : heading+mediaHtml(message.media, out)
+          +(text ? '<p class="inbox-text" dir="auto">'+formatted(text)+'</p>' : label ? '<p class="inbox-text is-label" dir="auto">'+esc(label)+'</p>' : ''))
         +'<span class="inbox-meta" data-message-meta>'+metaHtml(message)+'</span></div>'
-        +(out && message.error && ['failed', 'rejected'].includes(message.status) ? '<p class="inbox-error">'+icon('triangle-exclamation')+esc(message.error)+'</p>' : '')+'</div>';
+        +(out && message.error && ['failed', 'rejected'].includes(message.status) ? '<p class="inbox-error">'+icon('triangle-exclamation')+esc(message.error)+'</p>'
+          : out && message.status === 'bounced' ? '<p class="inbox-error" title="'+esc(message.error || '')+'">'+icon('triangle-exclamation')+'Email non remis : la messagerie du client l’a refusé.</p>' : '')+'</div>';
     }
     // A note sits between the messages by its time (a message first at the same second); it is plain text, its
     // mentions stressed.
@@ -276,23 +389,32 @@
       return '<span class="inbox-window" data-inbox-window>'+icon('lock')+(conversation.channel === 'whatsapp' || !conversation.channel
         ? 'Fenêtre fermée : seul un modèle approuvé peut être envoyé' : 'Fenêtre fermée : '+esc(channel)+' n’accepte plus de réponse 7 jours après le dernier message de la personne')+'</span>';
     }
+    // Beside the window, what the next message costs, as the server worked it out (WhatsApp only).
+    const costHtml = text => text ? '<span class="inbox-cost">'+icon('coins')+'<span>'+esc(text)+'</span></span>' : '';
+    // An email has neither: it can be answered at any time.
+    const stateHtml = data => '<div class="inbox-state" data-inbox-state'+(data.conversation.channel === 'email' ? ' hidden></div>' : '>'+windowHtml(data.conversation)+costHtml(data.composer?.cost)+'</div>');
     const writable = conversation => Boolean(conversation.window?.open || conversation.window?.human_agent);
     /* Under an Instagram or Messenger title: the @username when the title is the name Meta gave (a long title is cut, the
      username stays whole), else what the server gives (the name Meta gave, below a contact's name). */
   const handle = conversation => conversation.phone !== conversation.name ? conversation.phone : (/\((@[^()]+)\)$/.exec(conversation.name || '')?.[1] || '');
   const templated = conversation => !conversation.channel || conversation.channel === 'whatsapp';
+  const mailed = conversation => conversation?.channel === 'email';
 
     // The composer: a text or a file inside the window, a template at any time.
     const coarse = () => window.matchMedia?.('(pointer:coarse)').matches;
     // « Répondre » writes to the person, « Note » to the team only: each mode has its own draft.
     function composerHtml() {
       const note = modes.get(current) === 'note';
-      return '<div class="crm-segments inbox-modes" role="group" aria-label="Type de message" data-segment-controlled><span class="crm-segment-indicator" aria-hidden="true"></span>'
+      const modesHtml = '<div class="crm-segments inbox-modes" role="group" aria-label="Type de message" data-segment-controlled><span class="crm-segment-indicator" aria-hidden="true"></span>'
         +[['reply', 'Répondre', 'reply'], ['note', 'Note interne', 'note-sticky']].map(([key, label, glyph]) => {
           const on = (key === 'note') === note;
           return '<button type="button" data-segment-value="'+key+'" data-inbox-mode="'+key+'" aria-pressed="'+on+'" tabindex="'+(on ? 0 : -1)+'">'+icon(glyph)+'<span>'+label+'</span></button>';
-        }).join('')+'</div>'+(note ? noteFormHtml() : replyHtml());
+        }).join('')+'</div>';
+      return '<div class="inbox-composer-top">'+modesHtml+(note || thread.composer?.blocked || !writable(thread.conversation) ? '' : toolsHtml())+'</div>'+(note ? noteFormHtml() : replyHtml());
     }
+    // What fills the reply: one of the team's quick replies (#982), or a WhatsApp template.
+    const toolsHtml = () => '<div class="inbox-tools"><button type="button" class="button inbox-tool" data-inbox-quick aria-haspopup="dialog" aria-label="Réponses rapides" title="Réponses rapides">'+icon('bolt')+'<span>Réponses rapides</span></button>'
+      +(templated(thread.conversation) ? '<button type="button" class="button inbox-tool" data-inbox-templates aria-haspopup="dialog" aria-label="Envoyer un modèle" title="Envoyer un modèle">'+icon('file-lines', 'regular')+'<span>Modèles</span></button>' : '')+'</div>';
     function noteFormHtml() {
       return '<form class="inbox-compose is-note" data-inbox-note-form novalidate><ul class="inbox-mentions" id="'+listId+'" data-inbox-mentions role="listbox" aria-label="Collègues à mentionner" hidden></ul>'
         +'<p class="inbox-note-info">'+icon('lock')+'<span>Visible par l’équipe seulement : le client ne la reçoit pas.</span></p>'
@@ -302,19 +424,22 @@
         +'<button type="submit" class="button primary inbox-send" aria-label="Ajouter la note" title="Ajouter la note">'+icon('check')+'</button></div>'
         +'<p class="inbox-compose-hint" data-inbox-hint aria-live="polite"></p></form>';
     }
+    // How the email will read: the subject it answers, its sender and the agent's signature, as the server writes them.
+    const mailHtml = email => email ? icon('envelope', 'regular')+'<span class="inbox-mail-subject" dir="auto" title="'+esc(email.subject)+'">'+esc(email.subject)+'</span>'
+      +'<span>De '+esc(email.from)+' · Signé : '+esc(email.signature)+'</span>' : '';
     function replyHtml() {
       const conversation = thread.conversation, composer = thread.composer || {}, files = Object.values(composer.files || {});
       const note = composer.live === false ? '<p class="inbox-simulated">'+icon('flask')+'<span>'+esc(composer.simulated_note || 'Mode simulé : les réponses restent « Non envoyé ».')+'</span></p>' : '';
-      if (composer.blocked) return '<p class="inbox-simulated">'+icon('link-slash')+'<span>'+esc(composer.blocked)+'</span></p>';
+      if (composer.blocked) return '<p class="inbox-simulated">'+icon(conversation.channel === 'email' ? 'envelope' : 'link-slash')+'<span>'+esc(composer.blocked)+'</span></p>';
       if (!writable(conversation)) {
         return note+(templated(conversation) ? '<div class="inbox-compose is-closed"><button type="button" class="button primary" data-inbox-templates>'+icon('file-lines', 'regular')+'<span>Envoyer un modèle</span></button></div>' : '');
       }
-      return note+'<form class="inbox-compose" data-inbox-compose novalidate><div class="inbox-held" data-inbox-held role="alert" hidden></div><div class="inbox-attachment" data-inbox-attachment hidden></div>'
+      const email = mailed(conversation);
+      return note+'<form class="inbox-compose'+(email ? ' is-email' : '')+'" data-inbox-compose novalidate><div class="inbox-held" data-inbox-held role="alert" hidden></div>'+(email ? '<p class="inbox-mail" data-inbox-mail>'+mailHtml(composer.email)+'</p>' : '')+'<div class="inbox-attachment" data-inbox-attachment hidden></div>'
         +'<div class="inbox-compose-row"><button type="button" class="icon-button" data-inbox-attach aria-label="Joindre un fichier" title="Joindre un fichier">'+icon('paperclip')+'</button>'
         +'<input type="file" data-inbox-file hidden accept="'+esc(files.flatMap(file => file.types).join(','))+'">'
-        +'<label class="inbox-compose-text"><span class="sr-only">Message</span><textarea data-inbox-text rows="1" maxlength="'+(composer.text_max || 4096)+'" placeholder="Message…" dir="auto" enterkeyhint="'+(coarse() ? 'enter' : 'send')+'"></textarea></label>'
-        +(templated(conversation) ? '<button type="button" class="icon-button" data-inbox-templates aria-label="Envoyer un modèle" title="Envoyer un modèle">'+icon('file-lines', 'regular')+'</button>' : '')
-        +'<button type="submit" class="button primary inbox-send" aria-label="Envoyer" title="Envoyer">'+icon('paper-plane')+'</button></div>'
+        +'<label class="inbox-compose-text"><span class="sr-only">Message</span><textarea data-inbox-text rows="'+(email ? 4 : 1)+'" maxlength="'+(composer.text_max || 4096)+'" placeholder="Message…" dir="auto" enterkeyhint="'+(email || coarse() ? 'enter' : 'send')+'"></textarea></label>'
+        +'<button type="submit" class="button primary inbox-send" aria-label="Envoyer"'+(email ? ' aria-keyshortcuts="Control+Enter Meta+Enter" title="Envoyer (Ctrl ou ⌘ + Entrée)"' : ' title="Envoyer"')+'>'+icon('paper-plane')+'</button></div>'
         +'<p class="inbox-compose-hint" data-inbox-hint aria-live="polite"></p></form>';
     }
     function renderComposer() {
@@ -363,7 +488,8 @@
       } catch (failure) { /* The signal only informs: the reply guard protects the send. */ }
       finally { replyingBusy = false; }
     }
-    function grow(text) { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight + 2, 160)+'px'; }
+    // An email has more room; the stylesheet keeps it within the screen.
+    function grow(text) { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight + 2, text.matches('[data-inbox-text]') && mailed(thread?.conversation) ? 280 : 160)+'px'; }
     function hint(message = '', error = false) {
       const node = pane.querySelector('[data-inbox-hint]');
       if (node) { node.textContent = message; node.classList.toggle('is-error', error); }
@@ -373,7 +499,7 @@
     function count(text) {
       const bytes = thread.composer?.text_unit === 'bytes', max = attachment ? thread.composer?.caption_max || 1024 : thread.composer?.text_max || 4096;
       const used = bytes ? utf8(text.value) : text.value.length;
-      if (used > max) hint((attachment ? 'Légende trop longue : ' : 'Message trop long : ')+used.toLocaleString('fr-FR')+' / '+max.toLocaleString('fr-FR')+(bytes ? ' octets.' : ' caractères.'), true);
+      if (used > max) hint((attachment && !mailed(thread.conversation) ? 'Légende trop longue : ' : 'Message trop long : ')+used.toLocaleString('fr-FR')+' / '+max.toLocaleString('fr-FR')+(bytes ? ' octets.' : ' caractères.'), true);
       else hint(used > max - 200 ? used.toLocaleString('fr-FR')+' / '+max.toLocaleString('fr-FR') : '');
       return used <= max;
     }
@@ -384,7 +510,7 @@
       node.innerHTML = attachment ? icon(MEDIA_ICONS[kindOf(attachment)] || 'paperclip')+'<span class="inbox-file-name" dir="auto">'+esc(attachment.name)+'</span><small>'+esc(size(attachment.size))+'</small>'
         +'<button type="button" class="icon-button" data-inbox-detach aria-label="Retirer le fichier" title="Retirer le fichier">'+icon('xmark')+'</button>' : '';
       const text = pane.querySelector('[data-inbox-text]');
-      if (text) { text.placeholder = attachment ? (thread.composer?.templates === false ? 'Message, envoyé après le fichier…' : 'Légende…') : 'Message…'; count(text); }
+      if (text) { text.placeholder = attachment && !mailed(thread.conversation) ? (thread.composer?.templates === false ? 'Message, envoyé après le fichier…' : 'Légende…') : 'Message…'; count(text); }
     }
     function kindOf(file) {
       const entry = Object.entries(thread?.composer?.files || {}).find(([, value]) => value.types.includes(file.type));
@@ -394,7 +520,7 @@
     function attach(file) {
       if (!file) return;
       const composer = thread?.composer || {}, kind = kindOf(file), limit = kind ? composer.files[kind].megabytes * 1048576 : 0;
-      const channel = CHANNEL_NAMES[thread?.conversation?.channel] || 'WhatsApp';
+      const channel = mailed(thread?.conversation) ? 'un email' : CHANNEL_NAMES[thread?.conversation?.channel] || 'WhatsApp';
       if (file.type && !kind) { notice(composer.file_refused || 'WhatsApp n’accepte pas ce fichier : photo JPEG ou PNG, vidéo MP4, audio, PDF, Word, Excel, PowerPoint ou texte.'); return; }
       if (limit && file.size > limit) { notice('Fichier trop lourd : '+composer.files[kind].megabytes+' Mo au plus pour '+channel+'.'); return; }
       if (composer.upload_max && file.size > composer.upload_max) { notice('Fichier trop lourd pour le serveur : '+size(composer.upload_max)+' au plus.'); return; }
@@ -560,7 +686,8 @@
         +template.variables.map(variable => '<label class="field"><span>'+esc(variable.label)+'</span><input type="text" data-template-variable="'+esc(variable.key)+'" value="'+esc(variable.value)+'"'
           +' maxlength="'+variable.max+'"'+(variable.example ? ' placeholder="'+esc('Ex. '+variable.example)+'"' : '')+' autocomplete="off" required dir="auto"></label>').join('')
         +'<div class="inbox-template-preview"><span>Aperçu</span><div class="inbox-bubble"><p class="inbox-text" dir="auto" data-template-preview></p>'
-        +(template.buttons.length ? '<span class="inbox-template-buttons">'+template.buttons.map(button => '<span>'+esc(button.text)+'</span>').join('')+'</span>' : '')+'</div></div>';
+        +(template.buttons.length ? '<span class="inbox-template-buttons">'+template.buttons.map(button => '<span>'+esc(button.text)+'</span>').join('')+'</span>' : '')+'</div></div>'
+        +(template.blocked ? '' : costHtml(template.cost));
     }
     function openTemplates(trigger) {
       const id = current, controller = new AbortController(), abort = () => controller.abort();
@@ -693,15 +820,16 @@
       } catch (failure) { /* The history only informs: the dialog works without it. */ }
     }
     // « Attribuer » (#981): a commercial, or no one, with a note for them. The server checks the assignee the dialog
-    // showed: if someone changed it meanwhile, the dialog says so and shows the new one.
-    function openAssign(trigger) {
-      const id = current, controller = new AbortController(), abort = () => controller.abort();
-      if (!thread?.conversation) return;
+    // showed: if someone changed it meanwhile, the dialog says so and shows the new one. $rows (#982): the selected
+    // conversations, assigned together; those someone else changed stay selected.
+    function openAssign(trigger, rows = null) {
+      const id = rows ? 0 : current, controller = new AbortController(), abort = () => controller.abort();
+      if (rows ? !rows.length : !thread?.conversation) return;
       let options = null, busy = false;
       const dialog = document.createElement('dialog');
       dialog.className = 'inbox-template-dialog inbox-assign-dialog';
       dialog.setAttribute('aria-labelledby', 'inbox-assign-title');
-      dialog.innerHTML = '<header class="dialog-header"><h2 id="inbox-assign-title">Attribuer la conversation</h2><button type="button" class="icon-button" data-assign-close aria-label="Fermer">'+icon('xmark')+'</button></header>'
+      dialog.innerHTML = '<header class="dialog-header"><h2 id="inbox-assign-title">'+(rows && rows.length > 1 ? 'Attribuer '+rows.length+' conversations' : 'Attribuer la conversation')+'</h2><button type="button" class="icon-button" data-assign-close aria-label="Fermer">'+icon('xmark')+'</button></header>'
         +'<form class="inbox-link-form" data-assign-form novalidate>'
         +'<label class="field"><span>Attribuer à</span><select data-assign-person disabled><option value="">Chargement…</option></select></label>'
         +'<label class="field"><span>Note (facultatif)</span><textarea data-assign-note rows="3" maxlength="500" dir="auto"></textarea></label>'
@@ -714,20 +842,21 @@
       signal.addEventListener('abort', abort, {once:true});
       const select = dialog.querySelector('[data-assign-person]'), note = dialog.querySelector('[data-assign-note]');
       const error = message => { const node = dialog.querySelector('[data-assign-error]'); node.textContent = message; node.hidden = !message; };
-      const assigned = () => options?.assignee?.id || 0;
+      // The one all of them have now; -1 when several conversations have not the same.
+      const assigned = () => rows ? (rows.every(row => (row.assignee?.id || 0) === (rows[0].assignee?.id || 0)) ? rows[0].assignee?.id || 0 : -1) : options?.assignee?.id || 0;
       const save = () => {
-        const button = dialog.querySelector('[data-assign-save]'), chosen = Number(select.value || -1);
-        button.disabled = busy || !options || chosen < 0 || chosen === assigned();
-        button.querySelector('span').textContent = chosen === 0 && assigned() ? 'Retirer l’attribution' : 'Attribuer';
+        const button = dialog.querySelector('[data-assign-save]'), person = Number(select.value || -1);
+        button.disabled = busy || !options || person < 0 || person === assigned();
+        button.querySelector('span').textContent = person === 0 && assigned() ? 'Retirer l’attribution' : 'Attribuer';
       };
       // The people, the current assignee first chosen; when no one has it, this person if they can take it.
       function render(keep = '') {
         const people = options.people || [], mine = people.some(person => person.id === options.me);
         const known = options.assignee && !people.some(person => person.id === options.assignee.id) ? [options.assignee] : [];
-        const chosen = keep !== '' ? keep : String(assigned() || (mine ? options.me : ''));
-        select.innerHTML = (chosen === '' ? '<option value="" selected disabled>Choisir…</option>' : '')
-          +'<option value="0"'+(chosen === '0' ? ' selected' : '')+'>Personne</option>'
-          +[...people, ...known].map(person => '<option value="'+person.id+'"'+(String(person.id) === chosen ? ' selected' : '')+(known.includes(person) ? ' disabled' : '')+'>'
+        const pickedId = keep !== '' ? keep : rows ? '' : String(assigned() || (mine ? options.me : ''));
+        select.innerHTML = (pickedId === '' ? '<option value="" selected disabled>Choisir…</option>' : '')
+          +'<option value="0"'+(pickedId === '0' ? ' selected' : '')+'>Personne</option>'
+          +[...people, ...known].map(person => '<option value="'+person.id+'"'+(String(person.id) === pickedId ? ' selected' : '')+(known.includes(person) ? ' disabled' : '')+'>'
             +esc(person.name)+(person.id === options.me ? ' (moi)' : '')+(known.includes(person) ? ' (inactif)' : person.away ? ' ('+esc(person.away)+')' : '')+'</option>').join('');
         select.disabled = busy;
         window.PrototypeControls?.enhance?.(dialog.querySelector('[data-assign-form]'));
@@ -735,7 +864,7 @@
       }
       async function load(keep = '') {
         try {
-          options = await request('assignees', controller.signal, {id:String(id)});
+          options = await request('assignees', controller.signal, rows ? {} : {id:String(id)});
           if (!dialog.open) return;
           render(keep);
           if (!options.people?.length) error('Aucun commercial actif n’a accès à la boîte de réception.');
@@ -745,19 +874,21 @@
       }
       async function submit() {
         if (busy || !options) return;
-        const chosen = Number(select.value || -1);
-        if (chosen < 0 || chosen === assigned()) return;
+        const person = Number(select.value || -1);
+        if (person < 0 || person === assigned()) return;
         busy = true;
         dialog.setAttribute('aria-busy', 'true');
         dialog.querySelectorAll('button,select,textarea').forEach(node => { node.disabled = true; });
         error('');
         try {
-          const data = await request('assign', controller.signal, {id:String(id), user_id:String(chosen), expected:String(assigned()), note:note.value.trim()});
+          const data = await (rows ? request('bulk', controller.signal, {change:'assign', user_id:String(person), note:note.value.trim(), items:pairs(rows, row => row.assignee?.id || 0)})
+            : request('assign', controller.signal, {id:String(id), user_id:String(person), expected:String(assigned()), note:note.value.trim()}));
           busy = false;
+          if (rows) { bulkDone(data); dialog.close(); return; }
           dialog.close();
           if (id === current && thread) { thread.conversation = data.conversation; renderHead(); }
-          const person = data.conversation.assignee;
-          notice(!person ? 'Attribution retirée.' : person.id === options.me ? 'La conversation vous est attribuée.' : 'Conversation attribuée à '+person.name+'.');
+          const owner = data.conversation.assignee;
+          notice(!owner ? 'Attribution retirée.' : owner.id === options.me ? 'La conversation vous est attribuée.' : 'Conversation attribuée à '+owner.name+'.');
           void loadList({quiet:true});
         } catch (failure) {
           if (failure.name === 'AbortError') return;
@@ -767,8 +898,8 @@
           save();
           error(failure.message);
           // Someone else changed it: the dialog shows who has it now, the choice and the note stay.
-          await load(String(chosen));
-          if (id === current) void loadThread(id, {quiet:true});
+          await load(String(person));
+          if (id && id === current) void loadThread(id, {quiet:true});
         }
       }
       dialog.addEventListener('change', event => { if (event.target === select) { error(''); save(); } });
@@ -782,11 +913,312 @@
         signal.removeEventListener('abort', abort);
         window.PrototypeControls?.release?.(dialog);
         dialog.remove();
-        (trigger?.isConnected ? trigger : id === current ? pane.querySelector('[data-inbox-assign]') : null)?.focus();
+        (trigger?.isConnected && !trigger.closest('[hidden]') ? trigger : rows ? page.querySelector('[data-inbox-select-mode]') : id === current ? pane.querySelector('[data-inbox-assign]') : null)?.focus();
       }, {once:true});
       void load();
-      void steps(dialog, id, controller.signal);
+      if (!rows) void steps(dialog, id, controller.signal);
       select.focus();
+    }
+    // « Réponses rapides » (#982): the team's texts, one filled for this conversation and put into the reply for the person
+    // to read and send; the same dialog adds, changes and deletes them.
+    function openQuick(trigger) {
+      const id = current, controller = new AbortController(), abort = () => controller.abort();
+      if (!thread?.conversation || sending) return;
+      let data = null, edited = null, query = '', busy = false, confirming = false, inserted = false;
+      const dialog = document.createElement('dialog');
+      dialog.className = 'inbox-template-dialog inbox-quick-dialog';
+      dialog.setAttribute('aria-labelledby', 'inbox-quick-title');
+      dialog.innerHTML = '<header class="dialog-header"><h2 id="inbox-quick-title">Réponses rapides</h2><button type="button" class="icon-button" data-quick-close aria-label="Fermer">'+icon('xmark')+'</button></header>'
+        +'<div class="inbox-quick" data-quick-body aria-busy="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>';
+      document.body.append(dialog);
+      dialog.showModal();
+      signal.addEventListener('abort', abort, {once:true});
+      const body = dialog.querySelector('[data-quick-body]');
+      const error = message => { const node = dialog.querySelector('[data-quick-error]'); if (node) { node.textContent = message; node.hidden = !message; } };
+      const errorHtml = '<p class="inbox-template-error" role="alert" data-quick-error hidden></p>';
+      const lock = on => { busy = on; dialog.toggleAttribute('aria-busy', on); dialog.querySelectorAll('button,input,textarea').forEach(node => { node.disabled = on; }); };
+      const typed = () => ({title:body.querySelector('[data-quick-title]').value, text:body.querySelector('[data-quick-text]').value});
+      // A text being written leaves only by « Annuler » or « Enregistrer ».
+      const writing = () => { const now = edited && typed(), dirty = Boolean(now) && (now.title !== edited.title || now.text !== edited.text); if (dirty) error('Enregistrez la réponse ou choisissez « Annuler ».'); return dirty; };
+      const signed = reply => { const date = parse(reply.at); return 'Modifiée par '+(reply.by || 'un collègue')+(date ? ' le '+date.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric'}) : ''); };
+      function rowsHtml() {
+        const rows = data.replies.filter(reply => fold(reply.title+' '+reply.text).includes(fold(query)));
+        if (!rows.length) return '<div class="inbox-empty">'+icon('bolt')+'<p>'+(query ? 'Aucune réponse ne correspond à « '+esc(query)+' ».' : 'Aucune réponse rapide. Ajoutez la première : toute l’équipe pourra l’utiliser.')+'</p></div>';
+        return '<ul class="inbox-quick-list">'+rows.map(reply => '<li><button type="button" class="inbox-quick-pick" data-quick-pick="'+reply.id+'"><span class="inbox-quick-name" dir="auto">'+esc(reply.title)+'</span>'
+          +'<span class="inbox-quick-text" dir="auto">'+esc(reply.text)+'</span></button>'
+          +'<button type="button" class="icon-button" data-quick-edit="'+reply.id+'" aria-label="Modifier « '+esc(reply.title)+' »" title="Modifier. '+esc(signed(reply))+'">'+icon('pen')+'</button></li>').join('')+'</ul>';
+      }
+      function renderReplies(focus = '') {
+        edited = null;
+        dialog.querySelector('#inbox-quick-title').textContent = 'Réponses rapides';
+        body.removeAttribute('aria-busy');
+        body.innerHTML = '<div class="inbox-quick-tools">'+(data.replies.length > 5 ? '<label class="search">'+icon('magnifying-glass')+'<input type="search" data-quick-search value="'+esc(query)+'" placeholder="Rechercher…" aria-label="Rechercher une réponse" maxlength="60" autocomplete="off"></label>' : '')
+          +'<button type="button" class="button" data-quick-new>'+icon('plus')+'<span>Nouvelle réponse</span></button></div>'+errorHtml+'<div data-quick-rows>'+rowsHtml()+'</div>';
+        (body.querySelector(focus || (window.matchMedia?.('(pointer: coarse)').matches ? '[data-quick-pick]' : '[data-quick-search]')) || body.querySelector('[data-quick-pick]') || body.querySelector('[data-quick-new]')).focus();
+      }
+      function renderForm(reply) {
+        edited = reply || {id:0, title:'', text:'', revision:0};
+        confirming = false;
+        dialog.querySelector('#inbox-quick-title').textContent = edited.id ? 'Modifier la réponse' : 'Nouvelle réponse';
+        body.innerHTML = '<form class="inbox-template-form" data-quick-form novalidate><label class="field"><span>Titre</span><input type="text" data-quick-title maxlength="'+data.title_max+'" autocomplete="off" dir="auto"></label>'
+          +'<label class="field"><span>Texte</span><textarea data-quick-text rows="6" maxlength="'+data.text_max+'" dir="auto"></textarea></label>'
+          +'<div class="inbox-quick-variables" role="group" aria-label="Ajouter une variable">'+data.variables.map(variable => '<button type="button" class="chip" data-quick-variable="'+esc(variable.token)+'">'+icon('plus')+esc(variable.label)+'</button>').join('')+'</div>'
+          +'<p class="field-hint">Chaque variable est remplacée pour le client de la conversation. Toute l’équipe voit cette réponse.'+(edited.id ? ' '+esc(signed(edited))+'.' : '')+'</p>'+errorHtml
+          +'<div class="modal-actions">'+(edited.id ? '<button type="button" class="button inbox-quick-delete" data-quick-delete>'+icon('trash-can')+'<span>Supprimer</span></button>' : '')
+          +'<button type="button" class="button" data-quick-back>Annuler</button><button type="submit" class="button primary" data-quick-save>'+icon('check')+'<span>Enregistrer</span></button></div></form>';
+        body.querySelector('[data-quick-title]').value = edited.title;
+        body.querySelector('[data-quick-text]').value = edited.text;
+        body.querySelector('[data-quick-title]').focus();
+      }
+      const back = () => renderReplies(edited.id ? '[data-quick-edit="'+edited.id+'"]' : '[data-quick-new]');
+      async function load() {
+        body.setAttribute('aria-busy', 'true');
+        try {
+          data = await request('quick_replies', controller.signal, {});
+          if (dialog.open) renderReplies();
+        } catch (failure) {
+          if (failure.name === 'AbortError') return;
+          body.removeAttribute('aria-busy');
+          body.innerHTML = '<div class="inbox-empty"><p>'+esc(failure.message)+'</p><button type="button" class="button" data-quick-reload>'+icon('rotate-right')+'<span>Réessayer</span></button></div>';
+        }
+      }
+      // A refusal keeps what was typed. When a colleague changed the reply meanwhile, the message shows their text: saving
+      // again replaces it.
+      async function change(operation, fields, done) {
+        if (busy) return;
+        lock(true);
+        error('');
+        try {
+          data = {...data, ...await request(operation, controller.signal, fields)};
+          lock(false);
+          if (!dialog.open) return;
+          notice(done);
+          renderReplies(data.saved ? '[data-quick-pick="'+data.saved+'"]' : '');
+        } catch (failure) {
+          if (failure.name === 'AbortError') return;
+          const fresh = await request('quick_replies', controller.signal, {}).catch(() => null);
+          lock(false);
+          if (!dialog.open) return;
+          if (fresh) { data = {...data, ...fresh}; const now = data.replies.find(reply => reply.id === edited?.id); if (edited?.id && now) edited = {...edited, revision:now.revision}; }
+          error(failure.message);
+        }
+      }
+      async function pickReply(reply) {
+        if (busy) return;
+        lock(true);
+        error('');
+        try {
+          const filled = await request('quick_reply', controller.signal, {id:String(id), reply_id:String(reply)});
+          lock(false);
+          const text = id === current ? pane.querySelector('[data-inbox-text]') : null;
+          if (!text) { error('Cette conversation n’accepte plus de réponse.'); return; }
+          inserted = true;
+          dialog.close();
+          insertReply(text, filled);
+        } catch (failure) {
+          if (failure.name === 'AbortError') return;
+          lock(false);
+          error(failure.message);
+        }
+      }
+      dialog.addEventListener('click', event => {
+        if (event.target === dialog) { if (!busy && !writing()) dialog.close(); return; }
+        const target = event.target.closest('button');
+        if (!target || busy) return;
+        if (target.matches('[data-quick-close]')) { if (!writing()) dialog.close(); }
+        else if (target.matches('[data-quick-reload]')) void load();
+        else if (target.matches('[data-quick-new]')) renderForm(null);
+        else if (target.matches('[data-quick-edit]')) renderForm(data.replies.find(reply => reply.id === Number(target.dataset.quickEdit)));
+        else if (target.matches('[data-quick-back]')) back();
+        else if (target.matches('[data-quick-pick]')) void pickReply(Number(target.dataset.quickPick));
+        else if (target.matches('[data-quick-variable]')) { const text = body.querySelector('[data-quick-text]'); text.setRangeText(target.dataset.quickVariable, text.selectionStart, text.selectionEnd, 'end'); text.focus(); }
+        else if (target.matches('[data-quick-delete]')) {
+          // The whole team loses it: a second press confirms.
+          if (!confirming) { confirming = true; target.querySelector('span').textContent = 'Supprimer pour toute l’équipe ?'; return; }
+          void change('quick_reply_delete', {reply_id:String(edited.id), revision:String(edited.revision)}, 'Réponse supprimée.');
+        }
+      });
+      dialog.addEventListener('input', event => { if (event.target.matches('[data-quick-search]')) { query = event.target.value.trim(); body.querySelector('[data-quick-rows]').innerHTML = rowsHtml(); } });
+      dialog.addEventListener('submit', event => {
+        event.preventDefault();
+        void change('quick_reply_save', {reply_id:String(edited.id), revision:String(edited.revision), ...typed()}, 'Réponse enregistrée.');
+      });
+      // Échap goes back from the form to the list, then closes.
+      dialog.addEventListener('cancel', event => { if (busy || edited) event.preventDefault(); if (!busy && edited && !writing()) back(); });
+      dialog.addEventListener('close', () => {
+        controller.abort();
+        signal.removeEventListener('abort', abort);
+        dialog.remove();
+        if (!inserted) (trigger?.isConnected ? trigger : id === current ? pane.querySelector('[data-inbox-quick]') : null)?.focus();
+      }, {once:true});
+      void load();
+    }
+    // « Délais » (#982 part 2): how long people waited for a reply in a week, by agent and by channel. Read when opened.
+    function openDelays(trigger) {
+      const controller = new AbortController(), abort = () => controller.abort();
+      let data = null, ticket = 0;
+      const dialog = document.createElement('dialog');
+      dialog.className = 'inbox-template-dialog inbox-delays-dialog';
+      dialog.setAttribute('aria-labelledby', 'inbox-delays-title');
+      dialog.innerHTML = '<header class="dialog-header"><h2 id="inbox-delays-title">Délais de réponse</h2><button type="button" class="icon-button" data-delays-close aria-label="Fermer">'+icon('xmark')+'</button></header>'
+        +'<div class="inbox-delays" data-delays-body aria-busy="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>';
+      document.body.append(dialog);
+      dialog.showModal();
+      signal.addEventListener('abort', abort, {once:true});
+      const body = dialog.querySelector('[data-delays-body]');
+      const time = seconds => seconds === null || seconds === undefined ? '—' : lasting(seconds), rate = value => value === null || value === undefined ? '—' : value+' %';
+      // On a phone each line becomes a block: every figure then carries its column's name.
+      const HEADS = ['Réponses', '1re réponse', 'Dans l’objectif', 'Sans réponse', 'Résolues', 'Résolution'];
+      const figures = row => [row.replies, time(row.first), rate(row.on_target), row.waiting, row.resolved, time(row.resolution)];
+      const table = (title, head, rows) => '<section class="inbox-delays-part"><h3>'+esc(title)+'</h3><div class="inbox-delays-scroll" tabindex="0" role="region" aria-label="'+esc(title)+'"><table><thead><tr><th scope="col">'+esc(head)+'</th>'
+        +HEADS.map(label => '<th scope="col">'+esc(label)+'</th>').join('')+'</tr></thead><tbody>'
+        +rows.map(row => '<tr><th scope="row" dir="auto">'+esc(row.name)+'</th>'+figures(row).map((value, index) => '<td data-label="'+esc(HEADS[index])+'"'+(index === 3 && row.waiting ? ' class="is-late"' : '')+'>'+esc(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>';
+      function render(focus = '') {
+        const at = data.weeks.findIndex(week => week.value === data.week), total = data.total, since = parse(data.since);
+        const step = (to, label, name) => '<button type="button" class="icon-button" data-delays-week="'+esc(data.weeks[to]?.value || '')+'" aria-label="'+label+'" title="'+label+'"'+(data.weeks[to] ? '' : ' disabled')+'>'+icon(name)+'</button>';
+        const facts = [['1re réponse', time(total.first)], ['Dans l’objectif', rate(total.on_target)], ['Réponses', total.replies], ['Résolues', total.resolved], ['Résolution', time(total.resolution)]];
+        const targets = data.targets.map(target => target.name+' '+(target.seconds ? lasting(target.seconds) : 'aucun')).join(', ');
+        const late = data.late ? ' dont '+data.late+' en retard' : '';
+        window.PrototypeControls?.release?.(body);
+        body.removeAttribute('aria-busy');
+        body.innerHTML = '<div class="inbox-delays-weeks">'+step(at + 1, 'Semaine précédente', 'chevron-left')
+          +'<label class="field"><span class="sr-only">Semaine</span><select data-delays-select>'+data.weeks.map(week => '<option value="'+esc(week.value)+'"'+(week.value === data.week ? ' selected' : '')+'>'+esc(week.label)+'</option>').join('')+'</select></label>'
+          +step(at - 1, 'Semaine suivante', 'chevron-right')+'</div>'
+          +'<section class="inbox-delays-part"><h3>Toute l’équipe</h3><dl class="workspace-facts inbox-delays-facts">'+facts.map(([label, value]) => '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl></section>'
+          +(data.agents.length ? table(data.everyone ? 'Par agent' : 'Vous', data.everyone ? 'Agent' : 'Nom', data.agents)+table(data.everyone ? 'Par canal' : 'Vos réponses par canal', 'Canal', data.channels)
+            : '<div class="inbox-empty">'+icon('stopwatch')+'<p>'+(data.everyone ? 'Aucune réponse à mesurer cette semaine-là.' : 'Rien à votre nom cette semaine-là.')+'</p></div>')
+          +'<div class="inbox-delays-notes">'+(data.waiting ? '<p class="is-strong">En ce moment, '+(data.waiting > 1 ? data.waiting+' clients attendent' : '1 client attend')+(data.everyone ? ' une réponse' : ' votre réponse')+(late ? ','+late : '')+'.</p>' : '')
+          +(data.closed ? '<p>'+(data.closed > 1 ? data.closed+' attentes closes' : '1 attente close')+' sans réponse dans l’équipe (conversation résolue, un « merci » par exemple).</p>' : '')
+          +'<p>Temps réel, jour et nuit. Valeur du milieu : la moitié des clients a attendu moins. Objectifs : '+esc(targets)+'.'+(since ? ' Mesuré depuis le '+esc(since.toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'}))+'.' : '')+'</p></div>';
+        window.PrototypeControls?.enhance?.(body);
+        // The arrow just pressed can now be at its end: the week's choice takes the focus.
+        if (focus) { const node = body.querySelector(focus); (node && !node.disabled ? node : body.querySelector('.inbox-delays-weeks .dropdown-toggle') || body.querySelector('[data-delays-select]')).focus(); }
+      }
+      async function load(week = '', focus = '') {
+        const mine = ++ticket;
+        body.setAttribute('aria-busy', 'true');
+        try {
+          const fresh = await request('delays', controller.signal, week ? {week} : {});
+          if (mine !== ticket || !dialog.open) return;
+          data = fresh;
+          render(focus);
+        } catch (failure) {
+          if (failure.name === 'AbortError' || mine !== ticket) return;
+          body.removeAttribute('aria-busy');
+          if (data) { render(focus); notice(failure.message); return; }
+          body.innerHTML = '<div class="inbox-empty"><p>'+esc(failure.message)+'</p><button type="button" class="button" data-delays-reload>'+icon('rotate-right')+'<span>Réessayer</span></button></div>';
+        }
+      }
+      dialog.addEventListener('click', event => {
+        const target = event.target === dialog ? dialog : event.target.closest('button');
+        if (target === dialog || target?.matches('[data-delays-close]')) dialog.close();
+        else if (target?.matches('[data-delays-reload]')) void load();
+        else if (target?.matches('[data-delays-week]') && target.dataset.delaysWeek) void load(target.dataset.delaysWeek, '[aria-label="'+target.getAttribute('aria-label')+'"]');
+      });
+      dialog.addEventListener('change', event => { if (event.target.matches('[data-delays-select]')) void load(event.target.value, '.inbox-delays-weeks .dropdown-toggle'); });
+      dialog.addEventListener('close', () => {
+        controller.abort();
+        signal.removeEventListener('abort', abort);
+        window.PrototypeControls?.release?.(dialog);
+        dialog.remove();
+        if (trigger?.isConnected) trigger.focus();
+      }, {once:true});
+      void load();
+    }
+    // « Emails filtrés » (#978): junk and automatic emails set aside. Anyone in the inbox puts a real client's email back.
+    function openFiltered(trigger) {
+      const controller = new AbortController(), abort = () => controller.abort();
+      let rows = [], more = '', health = null, days = 30, releasing = 0;
+      const dialog = document.createElement('dialog');
+      dialog.className = 'inbox-template-dialog inbox-filtered-dialog';
+      dialog.setAttribute('aria-labelledby', 'inbox-filtered-title');
+      dialog.innerHTML = '<header class="dialog-header"><h2 id="inbox-filtered-title">Emails filtrés</h2><button type="button" class="icon-button" data-filtered-close aria-label="Fermer">'+icon('xmark')+'</button></header>'
+        +'<div class="inbox-filtered" data-filtered-body aria-busy="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>';
+      document.body.append(dialog);
+      dialog.showModal();
+      signal.addEventListener('abort', abort, {once:true});
+      const body = dialog.querySelector('[data-filtered-body]');
+      // Whether receiving works, for an administrator.
+      const healthHtml = () => !health ? '' : !health.configured ? '<p class="inbox-filtered-alert">'+icon('triangle-exclamation')+'<span>Réception des emails non configurée : « Clés API », Amazon SES.</span></p>'
+        : health.error ? '<p class="inbox-filtered-alert">'+icon('triangle-exclamation')+'<span>'+esc(health.error)+(parse(health.error_at) ? ' Depuis le '+esc(when(health.error_at))+'.' : '')+'</span></p>' : '';
+      const when = value => { const date = parse(value); return date ? date.toLocaleDateString('fr-FR', {day:'numeric', month:'short'})+' à '+clock(date) : ''; };
+      const row = item => '<li class="inbox-filtered-item" data-filtered-item="'+item.id+'"><div class="inbox-filtered-head"><strong dir="auto">'+esc(item.name || item.address || 'Expéditeur inconnu')+'</strong><time datetime="'+esc(item.at)+'">'+esc(when(item.at))+'</time></div>'
+        +(item.name && item.address ? '<span class="inbox-filtered-address" dir="auto">'+esc(item.address)+'</span>' : '')
+        +(item.subject ? '<p class="inbox-subject" dir="auto">'+esc(item.subject)+'</p>' : '')+(item.text ? '<p class="inbox-filtered-text" dir="auto">'+esc(item.text)+'</p>' : '')
+        +'<div class="inbox-filtered-foot"><span class="inbox-filtered-reason'+(item.reason === 'virus' ? ' is-danger' : '')+'">'+esc(item.reason_label)+'</span>'
+        +(item.conversation ? '<button type="button" class="button" data-filtered-open="'+item.conversation+'">'+icon('check')+'<span>Dans la boîte : ouvrir</span></button>'
+          : item.releasable ? '<button type="button" class="button" data-filtered-release="'+item.id+'"'+(releasing ? ' disabled' : '')+'>'+(releasing === item.id ? icon('spinner fa-spin') : '')+'<span>Remettre dans la boîte</span></button>' : '')+'</div></li>';
+      function render(focus = '') {
+        body.removeAttribute('aria-busy');
+        body.innerHTML = healthHtml()+(rows.length ? '<ul class="inbox-filtered-list">'+rows.map(row).join('')+'</ul>'+(more ? '<button type="button" class="button inbox-filtered-more" data-filtered-more>Afficher plus</button>' : '')
+            : '<div class="inbox-empty">'+icon('shield-halved')+'<p>Aucun email filtré.</p></div>')
+          +'<p class="inbox-filtered-note">Indésirables et envois automatiques, supprimés après '+esc(days)+' jours.</p>';
+        if (focus) body.querySelector(focus)?.focus();
+      }
+      async function load(before = '') {
+        body.setAttribute('aria-busy', 'true');
+        try {
+          const data = await request('filtered', controller.signal, before ? {before} : {});
+          if (!dialog.open) return;
+          const first = (data.items || [])[0];
+          rows = before ? [...rows, ...(data.items || []).filter(item => !rows.some(known => known.id === item.id))] : data.items || [];
+          more = data.next || '';
+          days = data.keep_days || days;
+          if (!before) health = data.health || null;
+          render(before && first ? '[data-filtered-item="'+first.id+'"] button' : '');
+        } catch (failure) {
+          if (failure.name === 'AbortError') return;
+          body.removeAttribute('aria-busy');
+          if (rows.length) { notice(failure.message); return; }
+          body.innerHTML = '<div class="inbox-empty"><p>'+esc(failure.message)+'</p><button type="button" class="button" data-filtered-reload>'+icon('rotate-right')+'<span>Réessayer</span></button></div>';
+        }
+      }
+      async function release(item) {
+        releasing = item.id;
+        render();
+        let done = false;
+        try {
+          const data = await request('release', controller.signal, {id:String(item.id)});
+          item.conversation = Number(data.conversation_id) || 0;
+          item.releasable = false;
+          done = true;
+          notice(data.notice);
+          void loadList({quiet:true});
+        } catch (failure) {
+          if (failure.name === 'AbortError') return;
+          notice(failure.message);
+        } finally {
+          releasing = 0;
+          if (dialog.open) render(done ? '[data-filtered-open="'+item.conversation+'"]' : '[data-filtered-release="'+item.id+'"]');
+        }
+      }
+      dialog.addEventListener('click', event => {
+        const target = event.target === dialog ? dialog : event.target.closest('button');
+        if (target === dialog || target?.matches('[data-filtered-close]')) dialog.close();
+        else if (target?.matches('[data-filtered-reload]')) void load();
+        else if (target?.matches('[data-filtered-more]')) { target.disabled = true; void load(more); }
+        else if (target?.matches('[data-filtered-release]') && !releasing) { const item = rows.find(entry => entry.id === Number(target.dataset.filteredRelease)); if (item) void release(item); }
+        else if (target?.matches('[data-filtered-open]')) { const id = Number(target.dataset.filteredOpen); dialog.close(); void open(id, {focus:true}); }
+      });
+      dialog.addEventListener('close', () => {
+        controller.abort();
+        signal.removeEventListener('abort', abort);
+        dialog.remove();
+        if (trigger?.isConnected) trigger.focus();
+      }, {once:true});
+      void load();
+    }
+    // The text goes in at the caret, as if typed: the draft, the count, the reply guard and « … est en train de répondre » follow.
+    function insertReply(text, filled) {
+      const before = text.value.slice(0, text.selectionStart);
+      text.focus();
+      text.setRangeText((before && !/\s$/.test(before) ? '\n' : '')+filled.text, text.selectionStart, text.selectionEnd, 'end');
+      text.dispatchEvent(new Event('input', {bubbles:true}));
+      const missing = filled.missing || [], left = missing.filter(item => !item.removed);
+      if (missing.length && count(text)) {
+        hint(missing.map(item => item.removed ? 'Prénom inconnu : le texte est sans prénom.' : item.label+' : '+item.reason).join(' ')
+          +(left.length ? ' Remplacez ou retirez '+left.map(item => item.token).join(' et ')+' avant d’envoyer.' : ''), left.length > 0);
+      }
     }
     // « Associer »: a contact found by name, e-mail or phone, then one of its leads or none. « Détacher » takes them off
     // until the team ties the conversation again (#980); the history says who did what, and when.
@@ -861,12 +1293,14 @@
         if (!creating || !options) return;
         const first = newBox.querySelector('[data-new-first]'), last = newBox.querySelector('[data-new-last]');
         if (!first.value && !last.value) { first.value = options.first_name || ''; last.value = options.last_name || ''; }
+        const address = newBox.querySelector('[data-new-email]');
+        if (!address.value) address.value = options.email || '';
         const url = /^https?:\/\//i.test(String(options.origin?.url || '')) ? options.origin.url : '';
         newBox.querySelector('[data-new-meta]').innerHTML = [options.phone, options.origin?.label ? 'Origine : '+options.origin.label : ''].filter(Boolean).map(esc).join(' · ')
           +(url ? ' · <a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Voir</a>' : '');
         const known = Number(options.known) || 0;
         newBox.querySelector('[data-new-known]').hidden = !known;
-        newBox.querySelector('[data-new-known-text]').textContent = (conversation.channel === 'whatsapp' ? 'Ce numéro' : 'Cette personne')+' est déjà sur '+known+' fiche'+(known > 1 ? 's' : '')+'. Créer quand même une nouvelle fiche';
+        newBox.querySelector('[data-new-known-text]').textContent = ({whatsapp:'Ce numéro', email:'Cette adresse'}[conversation.channel] || 'Cette personne')+' est déjà sur '+known+' fiche'+(known > 1 ? 's' : '')+'. Créer quand même une nouvelle fiche';
       }
       function pickNew() {
         creating = true;
@@ -1065,7 +1499,7 @@
         +'<div class="inbox-messages" data-inbox-messages role="log" aria-live="polite" aria-relevant="additions" aria-label="Messages">'
         +(thread.before ? '<button type="button" class="button inbox-older" data-inbox-older>'+icon('arrow-up')+'<span>Messages précédents</span></button>' : '')
         +'<div data-inbox-list>'+messagesHtml(timeline(thread.messages, thread.notes))+'</div></div>'
-        +'<footer class="inbox-foot">'+windowHtml(conversation)+'<p class="inbox-replying" data-inbox-replying role="status" hidden></p><div class="inbox-composer" data-inbox-composer></div></footer>';
+        +'<footer class="inbox-foot">'+stateHtml(thread)+'<p class="inbox-replying" data-inbox-replying role="status" hidden></p><div class="inbox-composer" data-inbox-composer></div></footer>';
       window.PrototypeControls?.enhance?.(pane.querySelector('.inbox-head'));
       renderComposer();
       renderReplying();
@@ -1109,7 +1543,10 @@
         || data.composer?.live !== thread.composer?.live || (data.composer?.blocked || '') !== (thread.composer?.blocked || '');
       thread.conversation = conversation;
       thread.composer = data.composer || thread.composer;
-      pane.querySelector('[data-inbox-window]').outerHTML = windowHtml(conversation);
+      // A new email from the person changes the subject the reply will have; what is being written stays.
+      const mail = pane.querySelector('[data-inbox-mail]');
+      if (mail) mail.innerHTML = mailHtml(thread.composer.email);
+      pane.querySelector('[data-inbox-state]').outerHTML = stateHtml(thread);
       // The window opened or closed: text or template. A draft and a file being sent stay.
       // A note being written does not depend on the window: its form stays, focus and caret with it.
       if (composerChanged && !sending && modes.get(current) !== 'note') renderComposer();
@@ -1227,7 +1664,13 @@
         return;
       }
       if (target.matches('[data-inbox-mention]')) { mention(); return; }
-      if (target.matches('[data-inbox-filter]')) { if (target.dataset.inboxFilter === filter) return; filter = target.dataset.inboxFilter; next = ''; renderCounts(); void loadList(); return; }
+      if (target.matches('[data-inbox-filter]')) { if (target.dataset.inboxFilter === filter) return; filter = target.dataset.inboxFilter; next = ''; chosen.clear(); renderCounts(); renderSelection(); void loadList(); return; }
+      if (target.matches('[data-inbox-select-mode]')) { select(!selecting); return; }
+      if (target.matches('[data-inbox-bulk="status"]')) { void bulkStatus(); return; }
+      if (target.matches('[data-inbox-bulk="assign"]')) { openAssign(target, selected()); return; }
+      if (target.matches('[data-inbox-quick]')) { openQuick(target); return; }
+      if (target.matches('[data-inbox-delays]')) { openDelays(target); return; }
+      if (target.matches('[data-inbox-filtered]')) { openFiltered(target); return; }
       if (target.matches('[data-inbox-open]')) { const id = Number(target.dataset.inboxOpen); if (id !== current || !thread) void open(id, {focus:true}); return; }
       if (target.matches('[data-inbox-more]')) { void loadList({more:true}); return; }
       if (target.matches('[data-inbox-reload]')) { void loadList(); return; }
@@ -1237,7 +1680,7 @@
       if (target.matches('[data-inbox-attach]')) { pane.querySelector('[data-inbox-file]')?.click(); return; }
       if (target.matches('[data-inbox-detach]')) { attachment = null; renderAttachment(); pane.querySelector('[data-inbox-text]')?.focus(); return; }
       if (target.matches('[data-inbox-force]')) { const form = target.closest('[data-inbox-compose]'); if (form) void send(form, true); return; }
-      if (target.matches('[data-inbox-templates]')) { openTemplates(target); return; }
+      if (target.matches('[data-inbox-templates]')) { if (!sending) openTemplates(target); return; }
       if (target.matches('[data-inbox-associate]')) { openAssociate(target); return; }
       if (target.matches('[data-inbox-assign]')) { openAssign(target); return; }
       if (target.matches('[data-inbox-retry]')) void retry(target);
@@ -1262,7 +1705,7 @@
       }
       if (!event.target.matches('[data-inbox-search]')) return;
       clearTimeout(timer);
-      timer = setTimeout(() => { search = event.target.value.trim(); next = ''; void loadList(); }, SEARCH_DELAY);
+      timer = setTimeout(() => { search = event.target.value.trim(); next = ''; chosen.clear(); void loadList(); }, SEARCH_DELAY);
     }, {signal});
     host.addEventListener('change', event => {
       if (event.target.matches('[data-inbox-status]')) void setStatus(event.target);
@@ -1270,7 +1713,21 @@
         scope = event.target.value;
         try { localStorage.setItem(SCOPE_KEY, scope); } catch (error) { /* The choice lasts the visit. */ }
         next = '';
+        chosen.clear();
         void loadList();
+      }
+      if (event.target.matches('[data-inbox-channel]')) { channel = event.target.value; next = ''; chosen.clear(); void loadList(); }
+      if (event.target.matches('[data-inbox-select]')) {
+        const id = Number(event.target.dataset.inboxSelect);
+        if (event.target.checked && chosen.size >= BULK_MAX) notice(BULK_MAX+' conversations au plus à la fois.');
+        else if (event.target.checked) chosen.add(id); else chosen.delete(id);
+        renderSelection();
+      }
+      if (event.target.matches('[data-inbox-select-all]')) {
+        const all = event.target.checked;
+        chosen.clear();
+        if (all) conversations.slice(0, BULK_MAX).forEach(row => chosen.add(row.id));
+        renderSelection();
       }
       if (event.target.matches('[data-inbox-file]')) { attach(event.target.files?.[0]); event.target.value = ''; }
     }, {signal});
@@ -1290,12 +1747,15 @@
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !coarse()) { event.preventDefault(); event.target.form?.requestSubmit(); }
         return;
       }
-      // On a computer Entrée sends and Maj+Entrée goes to the line; a phone's key goes to the line.
-      if (event.key === 'Enter' && event.target.matches('[data-inbox-text]') && !event.shiftKey && !event.isComposing && !coarse()) {
+      // On a computer Entrée sends and Maj+Entrée goes to the line; a phone's key goes to the line. In an email Entrée always
+      // goes to the line: Ctrl or ⌘ + Entrée sends.
+      if (event.key === 'Enter' && event.target.matches('[data-inbox-text]') && !event.shiftKey && !event.isComposing
+        && (mailed(thread?.conversation) ? event.ctrlKey || event.metaKey : !coarse())) {
         event.preventDefault();
         event.target.form?.requestSubmit();
         return;
       }
+      if (event.key === 'Escape' && selecting && !bulking && page.querySelector('.inbox-list').contains(event.target) && !event.target.matches('select,input[type="search"]')) { select(false); return; }
       if (event.key === 'Escape' && page.dataset.pane === 'thread' && pane.contains(event.target) && !event.target.matches('select,textarea')) back();
     }, {signal});
     // A file dropped on the conversation joins the reply.
@@ -1309,6 +1769,7 @@
     poll = setInterval(() => void refresh(), POLL);
     replyingTimer = setInterval(() => void pingReplying(), REPLYING);
 
+    if (sent) remember(initial);
     renderThread();
     const ready = (async () => {
       await loadList();

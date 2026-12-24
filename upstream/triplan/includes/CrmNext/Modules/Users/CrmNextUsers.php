@@ -2,6 +2,7 @@
 namespace CrmNext\Modules\Users;
 
 use CrmNext\Core\App;
+use CrmNext\Core\Hooks;
 use CrmNext\Core\I18n\CrmNextLocale;
 use CrmNext\Core\Access\{CrmAccess,CrmNextActionAccess,CrmRoles};
 use CrmNext\Modules\Menus\CrmMenus;
@@ -11,7 +12,17 @@ final class CrmNextUsers
 {
     public static function boot(): void
     {
-        if (App::available()) add_action('wp_ajax_triplan_next_users',[self::class,'request']);
+        if (!App::available()) return;
+        add_action('wp_ajax_triplan_next_users',[self::class,'request']);
+        // Names of the users and roles in saved tab groups (#1677), for those who open them.
+        Hooks::add('tabs.names',['user'=>static fn(array $ids): array=>self::tabNames('user',$ids),'role'=>static fn(array $ids): array=>self::tabNames('role',$ids)]);
+    }
+
+    private static function tabNames(string $kind,array $ids): array
+    {
+        self::authorize($kind==='role');$names=[];
+        foreach($ids as $id)$names[$id]=$kind==='role'?CrmRoles::label((string)$id):(string)(get_userdata((int)$id)->display_name??'');
+        return $names;
     }
 
     private static function authorize(bool $roles=false): void
@@ -32,6 +43,9 @@ final class CrmNextUsers
         $row['can_archive']=$row['can_archive']&&CrmNextActionAccess::allowed('user.archive');
         $row['can_reset_password']=$row['can_reset_password']&&CrmNextActionAccess::allowed('user.password');
         $row['can_change_password']=$row['can_change_password']&&CrmNextActionAccess::allowed('user.password');
+        // The phones the application signed in for this person (hook users.devices), for administrators only.
+        $devices=Hooks::get('users.devices');
+        if ($devices && CrmUsers::canManageRoles() && CrmNextActionAccess::allowed('user.password')) $row['devices']=$devices['list']((int)$row['id']);
         // Login telemetry is excluded: an ordinary login must not invalidate an identity draft.
         $row['version']=self::fingerprint(array_intersect_key($row,array_flip(['id','first_name','last_name','username','email','phone','roles','status']))+['password'=>$user->user_pass??'']);
         return $row;
@@ -148,7 +162,7 @@ final class CrmNextUsers
         self::authorize($kind==='role');
         return CrmUsers::locked(static function() use($kind,$id,$operation,$input) {
             $before=self::read($kind,$id);self::assertVersion($before,$input);
-            $policy=$kind.'.'.(in_array($operation,['reset','password'],true)?'password':$operation);
+            $policy=$kind.'.'.(in_array($operation,['reset','password','device'],true)?'password':$operation);
             if(!CrmNextActionAccess::allowed($policy))throw new \DomainException('Cette action est désactivée pour votre rôle.',403);
             if($kind==='role'&&$operation==='delete') {
                 CrmRoles::deleteEmpty($id);
@@ -159,6 +173,12 @@ final class CrmNextUsers
             if($kind==='user'&&in_array($operation,['reset','password'],true)) {
                 if(!is_string($input['password']??''))throw new \InvalidArgumentException('Mot de passe invalide.');
                 return CrmUsers::password((int)$id,$operation==='password'?'change':'reset',$input['password']??'')+['record'=>self::read($kind,$id)];
+            }
+            if($kind==='user'&&$operation==='device') {
+                $device=$input['device']??'';
+                if(!is_string($device)||!in_array($device,array_column($before['devices']??[],'id'),true))throw new \DomainException('Ce téléphone n’est plus connecté.',404);
+                Hooks::get('users.devices')['revoke']((int)$id,$device);
+                return ['record'=>self::read($kind,$id)];
             }
             throw new \InvalidArgumentException('Action inconnue.');
         });

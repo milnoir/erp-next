@@ -10,7 +10,10 @@
    limit, the test, the approval above the threshold, the launch now or later). All over triplan_marketing_campaigns;
    the server evaluates every number and decides every right. The form is drawn once per opened campaign, so the preview
    and a save never redraw a draft. A running campaign is read again every 15 seconds while the page is visible.
-   « Comparer les campagnes » (#964) takes the whole page: each channel's total, then a line per launched campaign. */
+   « Comparer les campagnes » (#964) takes the whole page: each channel's total, then a line per launched campaign. So does
+   « Départs à remplir » (#988, fill-departures.js), which prepares a draft and opens it here, and « Parcours automatiques »
+   (#990, journeys.js), whose messages open here too: written, previewed and tested as a campaign, without its audience, its
+   A/B test, its launch nor its deletion; they are never in the list. */
 (() => {
   'use strict';
   const ACTION = 'triplan_marketing_campaigns';
@@ -46,6 +49,8 @@
   const filledBlock = block => Object.entries(block).some(([key, value]) => key !== 'type' && key !== 'count' && (Array.isArray(value) ? value.some(item => String(item).trim()) : String(value).trim()));
   // A « Départs » block that shows each person their own destination, and whether an email needs one per person (#975 part 5).
   const PERSONAL = 'interest', PERSONAL_LABEL = 'Destination d’intérêt de chaque personne';
+  // The default destination that follows the calendar (#990): the one of the soonest departure on sale.
+  const NEXT = {value:'next', label:'Celle du prochain départ en vente'};
   const usesDestination = email => email.blocks.some(block => block.type === 'departures' && block.destination === PERSONAL)
     || [email.subject, email.preheader, email.ab?.subject, ...email.blocks.flatMap(block => [block.text, block.label])].some(text => /\{\{\s*destination\s*\}\}/i.test(text || ''));
   // On a computer CRM Next hides a select behind its own button: the one shown takes and holds the focus.
@@ -97,6 +102,8 @@
     let results = null, resultsError = '';
     // The comparison: whether it is shown, its period (launch date), its answer, its order, and the campaign it was opened from.
     let comparing = false, periods = [], period = 90, comparison = null, comparisonError = '', comparisonTurn = 0, order = {key:'launched_at', down:true}, before = 0;
+    // « Départs à remplir » or « Parcours automatiques », while it is shown, and how many departures the first lists (null until known).
+    let shownView = null, toFill = null;
     // The catalogue's choices for a carousel's cards, read once when a carousel is chosen.
     let catalogue = null, catalogueLoading = false, catalogueError = '';
     // The travel codes a « Code promo » block may show, read once when one first needs them.
@@ -113,6 +120,8 @@
     const snapshot = () => JSON.stringify(draft ? {channel:draft.channel, name:draft.name.trim(), audience:draft.audience_id, topic:draft.topic, template:draft.template_id, variables:draft.variables,
       media:draft.media.trim(), email:draft.channel === 'email' ? draft.email : null} : null);
     const isEmail = () => draft?.channel === 'email';
+    // The automatic journey whose message is open (#990); '' for a campaign.
+    const journey = () => current?.journey || '';
     const launched = item => !['draft', 'scheduled'].includes(item.status);
     const dirty = () => !!draft && editable() && snapshot() !== saved;
     const template = () => choices.templates.find(item => item.id === draft?.template_id) || null;
@@ -133,6 +142,7 @@
       if (data.campaign) {
         current = data.campaign;
         const index = campaigns.findIndex(item => item.id === current.id);
+        if (current.journey) return;
         if (index >= 0) campaigns[index] = {...campaigns[index], ...current}; else campaigns.unshift(current);
       }
     }
@@ -141,6 +151,9 @@
       const open = current?.id || 0;
       list.innerHTML = '<div class="campaign-list-head"><h3 id="campaign-list-title">Campagnes <span class="count">'+campaigns.length+'</span></h3>'
         +(rights.can_prepare ? '<button type="button" class="button compact" data-campaign="new"'+(busy ? ' disabled' : '')+'>'+icon('plus')+'<span>Nouvelle</span></button>' : '')+'</div>'
+        +(window.TriplanNextFillDepartures ? '<button type="button" class="button compact campaign-compare-open" data-campaign="fill"'+(busy ? ' disabled' : '')+'>'+icon('plane-departure')+'<span>Départs à remplir</span>'
+          +(toFill === null ? '' : '<span class="count">'+number(toFill)+'</span>')+'</button>' : '')
+        +(window.TriplanNextJourneys ? '<button type="button" class="button compact campaign-compare-open" data-campaign="journeys"'+(busy ? ' disabled' : '')+'>'+icon('route')+'<span>Parcours automatiques</span></button>' : '')
         +(campaigns.filter(launched).length > 1 ? '<button type="button" class="button compact campaign-compare-open" data-campaign="compare"'+(busy ? ' disabled' : '')+'>'+icon('table-columns')+'<span>Comparer les campagnes</span></button>' : '')
         +(campaigns.length ? '<ul class="campaign-items">'+campaigns.map(item => '<li><button type="button" class="campaign-item" data-campaign-open="'+item.id+'"'
           +(item.id === open ? ' aria-current="true"' : '')+'><span class="campaign-item-name">'+esc(item.name)+'</span>'
@@ -261,6 +274,7 @@
     function renderEditor() {
       window.PrototypeControls?.release?.(editor);
       if (comparing) { renderComparison(); return; }
+      if (shownView) return;
       if (!draft && !current) {
         editor.innerHTML = '<p class="campaign-empty">'+(rights.can_prepare ? 'Choisissez une campagne ou créez-en une.' : 'Aucune campagne à afficher.')+'</p>';
         return;
@@ -274,14 +288,15 @@
         +(current ? '' : '<fieldset class="campaign-group" data-channel-choice><legend>Canal</legend><div class="campaign-when campaign-channel">'
           +['whatsapp', 'email'].map(channel => '<label><input type="radio" name="channel" value="'+channel+'"'+(draft.channel === channel ? ' checked' : '')+lock+'> '
             +channelIcon(channel)+' '+(channel === 'email' ? 'Email' : 'WhatsApp')+'</label>').join('')+'</div></fieldset>')
-        +'<label class="field campaign-name">Nom de la campagne<input name="name" maxlength="120" required value="'+esc(draft.name)+'" autocomplete="off"'+lock+'></label>'
+        +(journey() ? '<div class="campaign-journey"><button type="button" class="button compact" data-campaign="journeys">'+icon('arrow-left')+'<span>Parcours automatiques</span></button><h3 tabindex="-1">'+esc(draft.name)+'</h3></div>'
+          : '<label class="field campaign-name">Nom de la campagne<input name="name" maxlength="120" required value="'+esc(draft.name)+'" autocomplete="off"'+lock+'></label>')
         +(rights.can_prepare ? '' : '<p class="campaign-note">'+icon('lock')+'<span>Lecture seule : préparer une campagne demande le droit « Préparer une campagne ».</span></p>')
-        +'<fieldset class="campaign-group"><legend>Destinataires</legend><div class="campaign-fields">'
+        +(journey() ? '' : '<fieldset class="campaign-group"><legend>Destinataires</legend><div class="campaign-fields">'
         +'<label class="field">Audience<select name="audience"'+lock+'><option value="">Choisir…</option>'+choices.audiences.map(item => '<option value="'+item.id+'"'+(item.id === draft.audience_id ? ' selected' : '')+'>'
           +esc(item.name)+(item.count === null ? '' : ' · '+number(item.count))+'</option>').join('')+'</select></label>'
         +'<label class="field">Thème du consentement<select name="topic"'+lock+'><option value="">Tous les thèmes</option>'+Object.entries(choices.topics).map(([key, label]) => '<option value="'+esc(key)+'"'
           +(key === draft.topic ? ' selected' : '')+'>'+esc(label)+'</option>').join('')+'</select></label></div>'
-        +'<p class="campaign-hint">Seules les personnes qui acceptent le marketing '+(email ? 'par email' : 'WhatsApp')+' (et ce thème) et qui ne sont pas sur la liste de suppression reçoivent le message.</p></fieldset>'
+        +'<p class="campaign-hint">Seules les personnes qui acceptent le marketing '+(email ? 'par email' : 'WhatsApp')+' (et ce thème) et qui ne sont pas sur la liste de suppression reçoivent le message.</p></fieldset>')
         +(email ? emailHtml(lock)+'<div class="campaign-actions" data-campaign-actions></div></form>' : '<fieldset class="campaign-group"><legend>Modèle</legend><label class="field">Modèle marketing approuvé<select name="template"'+lock+'><option value="">Choisir…</option>'
         +choices.templates.map(item => '<option value="'+esc(item.id)+'"'+(item.id === draft.template_id ? ' selected' : '')+'>'+esc(item.name+' · '+item.language)+'</option>').join('')+'</select></label>'
         +(draft.template_id && !template() ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>Le modèle enregistré n’est plus approuvé : choisissez-en un autre.</span></p>' : '')
@@ -302,20 +317,21 @@
         +'<label class="field">Mise en page<select name="layout"'+lock+'><option value="">Choisir…</option>'+layouts.map(item => '<option value="'+esc(item.key)+'"'+(item.key === e.layout ? ' selected' : '')+'>'
           +esc(item.name)+'</option>').join('')+'</select></label>'
         +'<label class="field">Prénom par défaut<input name="first_name_default" maxlength="40" autocomplete="off" placeholder="Ex. voyageur" value="'+esc(e.first_name_default)+'"'+lock+'></label></div>'
-        +'<p class="campaign-hint">'+icon('user')+' Dans l’objet, un titre, un texte ou un bouton : <code>{{prenom}}</code> donne le prénom de chaque personne (sinon le prénom par défaut), <code>{{destination}}</code> sa destination d’intérêt.</p>'
+        +'<p class="campaign-hint">'+icon('user')+' Dans l’objet, un titre, un texte ou un bouton : <code>{{prenom}}</code> donne le prénom de chaque personne (sinon le prénom par défaut), <code>{{destination}}</code> sa destination d’intérêt'
+          +(journey() === 'trip_anniversary' ? ', <code>{{voyage}}</code> le voyage fait il y a un an' : '')+'.</p>'
         +'<div class="campaign-group" data-destination-default'+(usesDestination(e) ? '' : ' hidden')+'>'+destinationHtml(e, lock)+'</div></fieldset>'
-        +splitFieldsHtml(e, lock)
+        +(journey() ? '' : splitFieldsHtml(e, lock))
         +'<fieldset class="campaign-group"><legend>Blocs <span class="count">'+e.blocks.length+'</span></legend><ol class="email-blocks" data-email-blocks>'+e.blocks.map((block, index) => blockHtml(block, index, lock)).join('')+'</ol>'
         +(lock ? '' : '<div class="email-add" role="group" aria-label="Ajouter un bloc">'+Object.entries(choices.blocks).map(([type, label]) => '<button type="button" class="button compact" data-block-add="'+esc(type)+'"'
           +(e.blocks.length >= 40 ? ' aria-disabled="true"' : '')+'>'+icon(BLOCK_ICONS[type] || 'plus')+'<span>'+esc(label)+'</span></button>').join('')+'</div>')
-        +'<p class="campaign-hint">Texte : une ligne vide sépare les paragraphes ; <code>**gras**</code> ; <code>[texte](https://…)</code> pour un lien. Chaque lien reçoit les UTM de la campagne (newsletter, email).</p>'
-        +'<p class="campaign-hint">'+icon('rotate')+' Départs et cartes sont lus à chaque envoi : dates, prix et places du moment. Un départ complet ou un code promo qui n’est plus actif met la campagne en pause.</p></fieldset>';
+        +'<p class="campaign-hint">Texte : une ligne vide sépare les paragraphes ; <code>**gras**</code> ; <code>[texte](https://…)</code> pour un lien. Chaque lien reçoit les UTM '+(journey() ? 'du parcours' : 'de la campagne')+' (newsletter, email).</p>'
+        +'<p class="campaign-hint">'+icon('rotate')+' Départs et cartes sont lus à chaque envoi : dates, prix et places du moment. Un départ complet ou un code promo qui n’est plus actif met '+(journey() ? 'le parcours en attente' : 'la campagne en pause')+'.</p></fieldset>';
     }
 
     // The destination of the people who have none of their own on sale.
     function destinationHtml(e, lock) {
-      return '<div class="campaign-fields"><label class="field">Destination par défaut<select name="destination_default"'+(catalogue ? lock : ' disabled')+'>'+onSaleOptions(e.destination_default || '')+'</select></label></div>'
-        +'<p class="campaign-hint">'+icon('location-dot')+' Chaque personne voit son favori du site, sinon sa dernière demande, jamais un voyage déjà réservé ou fait. Sans départ en vente : la destination par défaut.</p>';
+      return '<div class="campaign-fields"><label class="field">Destination par défaut<select name="destination_default"'+(catalogue ? lock : ' disabled')+'>'+onSaleOptions(e.destination_default || '', NEXT)+'</select></label></div>'
+        +'<p class="campaign-hint">'+icon('location-dot')+' Chaque personne voit '+(journey() === 'trip_anniversary' ? 'une destination proche de son voyage, sinon ' : '')+'son favori du site, sinon sa dernière demande, jamais un voyage déjà réservé ou fait. Sans départ en vente : la destination par défaut.</p>';
     }
 
     // The A/B test of the subject: off, its fields stay hidden and nothing of it is saved.
@@ -343,7 +359,8 @@
             +'<button type="button" class="button compact" data-text-tool="bold">'+icon('bold')+'<span>Gras</span></button>'
             +'<button type="button" class="button compact" data-text-tool="link">'+icon('link')+'<span>Lien</span></button>'
             +'<button type="button" class="button compact" data-text-tool="name">'+icon('user')+'<span>Prénom</span></button>'
-            +'<button type="button" class="button compact" data-text-tool="destination">'+icon('location-dot')+'<span>Destination</span></button></div>')
+            +'<button type="button" class="button compact" data-text-tool="destination">'+icon('location-dot')+'<span>Destination</span></button>'
+            +(journey() === 'trip_anniversary' ? '<button type="button" class="button compact" data-text-tool="trip">'+icon('suitcase-rolling')+'<span>Voyage</span></button>' : '')+'</div>')
           +'<label class="field" for="'+id+'-text"><span class="sr-only">Texte du bloc '+n+'</span><textarea id="'+id+'-text" data-block-field="text" rows="5" maxlength="5000"'+lock+'>'+esc(block.text)+'</textarea></label>'
         : block.type === 'image' ? '<div class="campaign-fields">'+field('url', 'Lien de l’image', ' type="url" inputmode="url" maxlength="1000" placeholder="https://…"')
             +(lock ? '' : '<button type="button" class="button compact email-block-pick" data-block-pick>'+icon('images')+'<span>Médiathèque</span></button>')
@@ -479,7 +496,7 @@
       if (!area || area.disabled) return;
       const start = area.selectionStart, end = area.selectionEnd, chosen = area.value.slice(start, end);
       const tool = control.dataset.textTool;
-      const text = tool === 'bold' ? '**'+(chosen || 'texte')+'**' : tool === 'link' ? '['+(chosen || 'texte du lien')+'](https://)' : tool === 'destination' ? '{{destination}}' : '{{prenom}}';
+      const text = tool === 'bold' ? '**'+(chosen || 'texte')+'**' : tool === 'link' ? '['+(chosen || 'texte du lien')+'](https://)' : tool === 'destination' ? '{{destination}}' : tool === 'trip' ? '{{voyage}}' : '{{prenom}}';
       area.focus();
       area.setRangeText(text, start, end, 'end');
       // A new link selects its address, to type it at once.
@@ -491,7 +508,7 @@
       const actions = editor.querySelector('[data-campaign-actions]');
       if (!actions) return;
       actions.innerHTML = (error ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(error)+'</span></p>' : '')
-        +(editable() ? '<div class="campaign-buttons">'+(current ? '<button type="button" class="button is-danger" data-campaign="delete"'+(busy ? ' disabled' : '')+'>'+icon('trash')+'<span>'+(busy === 'delete' ? 'Suppression…' : 'Supprimer')+'</span></button>' : '')
+        +(editable() ? '<div class="campaign-buttons">'+(current && !journey() ? '<button type="button" class="button is-danger" data-campaign="delete"'+(busy ? ' disabled' : '')+'>'+icon('trash')+'<span>'+(busy === 'delete' ? 'Suppression…' : 'Supprimer')+'</span></button>' : '')
           +'<button type="submit" class="button primary"'+(busy || !dirty() ? ' aria-disabled="true"' : '')+'>'+icon('floppy-disk')+'<span>'+(busy === 'save' ? 'Enregistrement…' : 'Enregistrer')+'</span></button></div>' : '')
         +(current?.updated_at ? '<p class="campaign-meta">Modifiée le '+esc(when(current.updated_at))+(current.updated_by ? ' par '+esc(current.updated_by) : '')+'</p>' : '');
     }
@@ -546,6 +563,7 @@
         results.other_currencies ? plural(results.other_currencies, 'encaissement', 'encaissements')+' dans une autre devise, non compté'+(results.other_currencies > 1 ? 's' : '')+'.' : ''].filter(Boolean);
       return open+'<div class="campaign-results-table"><table><thead><tr><th scope="col"><span class="sr-only">Résultat</span></th>'+columns.map(([label]) => '<th scope="col">'+esc(label)+'</th>').join('')+'</tr></thead>'
         +'<tbody>'+line('Demandes', 'leads')+line('Réservations', 'bookings')+line('Payés', 'paid')+(money ? line('Encaissé (MAD)', 'received') : '')+'</tbody></table></div>'
+        +(results.departure ? '<p class="campaign-reach"><strong>'+plural(results.departure.seats, 'place remplie', 'places remplies')+'</strong> sur le départ '+esc(results.departure.label)+'.</p>' : '')
         +notes.map(text => '<p class="campaign-meta">'+esc(text)+'</p>').join('')
         +'<p class="campaign-hint">Demandes faites dans les '+results.days+' jours après '+(email ? 'un clic dans l’email' : 'un clic sur une carte ou une réponse au message')+'.</p></section>';
     }
@@ -638,16 +656,44 @@
       }
     }
 
-    function compare() {
-      before = current?.id || before;
-      comparing = true; current = null; draft = null; comparison = null; comparisonError = ''; error = '';
+    // A view that takes the whole page: the open campaign is left, and « Campagnes » goes back to it.
+    function wholePage(view) {
+      before = (!journey() && current?.id) || before;
+      shownView?.destroy(); shownView = null;
+      comparing = view === 'compare'; current = null; draft = null; error = '';
       clearTimeout(timer); clearTimeout(poll); clearTimeout(testCheck); pending?.abort(); pending = null; previewing = false;
-      page.dataset.view = 'compare';
+      page.dataset.view = view;
       const url = new URL(location.href);
-      url.searchParams.set('view', 'compare'); url.searchParams.delete('campaign');
+      url.searchParams.set('view', view); url.searchParams.delete('campaign');
       history.replaceState(history.state, '', url);
+    }
+
+    function compare() {
+      wholePage('compare');
+      comparison = null; comparisonError = '';
       renderEditor();
       void loadComparison();
+    }
+
+    function fill() {
+      wholePage('fill');
+      window.PrototypeControls?.release?.(editor);
+      shownView = window.TriplanNextFillDepartures.mount(editor, {request, notice, counted:count => { toFill = count; },
+        open:id => { const item = campaigns.find(row => row.id === id); if (item) { open(item); list.querySelector('[data-campaign-open="'+id+'"]')?.focus(); } },
+        prepared:data => { apply(data); choices.audiences = data.audiences; open(current); editor.querySelector('input[name="name"]')?.focus(); }});
+    }
+
+    function journeys() {
+      wholePage('journeys');
+      window.PrototypeControls?.release?.(editor);
+      shownView = window.TriplanNextJourneys.mount(editor, {request, notice, confirm, open:id => openJourney(id, true)});
+    }
+
+    // A journey's message, read apart: it is not in the list. $focus: whether it was just asked for.
+    async function openJourney(id, focus = false) {
+      const {campaign} = await request('get', signal, {id:String(id)});
+      open(campaign);
+      if (focus) editor.querySelector('.campaign-journey h3')?.focus();
     }
 
     // A launched campaign's A/B test: what each subject got, the one kept, or the choice before the end of the wait.
@@ -675,7 +721,7 @@
       // The title and the live region are drawn once; only the body changes.
       if (!panel.querySelector('[data-panel-body]')) panel.innerHTML = '<h3 id="campaign-panel-title"></h3><div class="campaign-panel-body" data-panel-body></div><p class="sr-only" role="status" data-panel-status></p>';
       const body = panel.querySelector('[data-panel-body]'), status = panel.querySelector('[data-panel-status]');
-      panel.querySelector('h3').textContent = isDraft() ? 'Envoi' : 'Suivi';
+      panel.querySelector('h3').textContent = journey() ? 'Aperçu et test' : isDraft() ? 'Envoi' : 'Suivi';
       body.classList.toggle('is-stale', previewing && !!preview && isDraft());
       if (!draft && !current) { body.innerHTML = '<p class="campaign-empty">Aucune campagne ouverte.</p>'; return; }
       if (!isDraft()) { body.innerHTML = timelineHtml(); return; }
@@ -684,7 +730,7 @@
         : '<span class="skeleton-bar"></span><span class="skeleton-bar"></span><span class="skeleton-bar"></span>';
       if (choosing) { window.PrototypeControls?.enhance?.(body); shownField(body.querySelector('[data-shown-destination]'))?.focus(); }
       // Screen readers hear the count once it is fresh.
-      if (preview && !previewing) status.textContent = plural(preview.count, 'destinataire', 'destinataires')+(isEmail() ? ' par email.' : ' sur WhatsApp.');
+      if (preview && !previewing && !journey()) status.textContent = plural(preview.count, 'destinataire', 'destinataires')+(isEmail() ? ' par email.' : ' sur WhatsApp.');
     }
 
     function limitHtml(limit) {
@@ -784,7 +830,7 @@
         +'<div class="campaign-inline"><label class="field"><span class="sr-only">Adresse du test</span><input data-test-email type="email" inputmode="email" autocomplete="email" value="'
           +esc(item?.tested?.to || testEmail)+'" placeholder="nom@triplan.ma"></label>'
         +'<button type="button" class="button" data-campaign="test"'+(busy || !testable ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
-        +(!stored ? '<p class="campaign-hint">Enregistrez la campagne pour la tester.</p>' : '')
+        +(!stored ? '<p class="campaign-hint">Enregistrez '+(journey() ? 'le message' : 'la campagne')+' pour '+(journey() ? 'le' : 'la')+' tester.</p>' : '')
         +(simulated ? '<p class="campaign-hint">Hors production, le test part seulement vers une adresse @triplan.ma.</p>' : '')+'</div>';
       const split = p.ab && draft.email.ab ? '<p class="campaign-meta">'+icon('code-compare')+' Test A/B : '+plural(p.ab.each, 'personne reçoit', 'personnes reçoivent')+' l’objet A, '+number(p.ab.each)+' l’objet B ; '
         +(p.ab.rest > 1 ? 'les '+number(p.ab.rest)+' autres reçoivent' : 'la dernière reçoit')+' le plus ouvert '+plural(draft.email.ab.hours, 'heure', 'heures')+' après.'
@@ -792,6 +838,8 @@
       // Marketing email leaves only through Amazon SES.
       const launch = launchHtml(ready && tested && (!approvalNeeded || approved) && p.count > 0, stored, tested, ready,
         p.ses_ready === false ? 'Amazon SES ne porte pas encore les emails du site (« Réglages marketing › Service d’envoi des emails ») : la campagne ne peut pas partir.' : '');
+      if (journey()) return email+problems+(stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')+test
+        +(ready && tested ? '<p class="campaign-note" data-ready>'+icon('circle-check')+'<span>Message prêt : mettez le parcours en marche dans « Parcours automatiques ».</span></p>' : '');
       return '<div class="campaign-total"><strong>'+number(p.count)+'</strong><span>'+(p.count > 1 ? 'destinataires' : 'destinataire')+' par email</span></div>'
         +(p.contacts ? '<p class="campaign-meta">Sur '+plural(p.contacts, 'contact', 'contacts')+' de l’audience</p>' : '')+reasons
         +(simulated && p.count ? '<p class="campaign-note">'+icon('flask')+'<span>Hors production : '+plural(p.live, 'adresse @triplan.ma recevrait', 'adresses @triplan.ma recevraient')
@@ -863,19 +911,23 @@
     function read() {
       const form = editor.querySelector('[data-campaign-form]');
       if (!form || !draft) return;
-      draft.name = form.elements.name.value;
-      draft.audience_id = Number(form.elements.audience.value) || 0;
-      draft.topic = form.elements.topic.value;
+      if (!journey()) {
+        draft.name = form.elements.name.value;
+        draft.audience_id = Number(form.elements.audience.value) || 0;
+        draft.topic = form.elements.topic.value;
+      }
       if (form.dataset.channel !== draft.channel) return '';
       if (draft.channel === 'email') {
         const e = draft.email;
         for (const key of ['subject', 'preheader', 'layout', 'first_name_default']) e[key] = form.elements[key].value;
-        const split = form.elements.ab.checked;
-        form.querySelector('[data-split-fields]').hidden = !split;
-        form.querySelector('[data-split-state]').textContent = split ? 'Oui' : 'Non';
-        form.querySelector('[data-subject-label]').textContent = split ? 'Objet A' : 'Objet';
-        // Turned off, the typed subject stays in its hidden field until the campaign is left.
-        if (split) e.ab = {subject:form.elements.subject_b.value, share:Number(form.elements.ab_share.value), hours:Number(form.elements.ab_hours.value)}; else delete e.ab;
+        if (!journey()) {
+          const split = form.elements.ab.checked;
+          form.querySelector('[data-split-fields]').hidden = !split;
+          form.querySelector('[data-split-state]').textContent = split ? 'Oui' : 'Non';
+          form.querySelector('[data-subject-label]').textContent = split ? 'Objet A' : 'Objet';
+          // Turned off, the typed subject stays in its hidden field until the campaign is left.
+          if (split) e.ab = {subject:form.elements.subject_b.value, share:Number(form.elements.ab_share.value), hours:Number(form.elements.ab_hours.value)}; else delete e.ab;
+        }
         form.querySelectorAll('[data-block]').forEach(row => {
           const block = e.blocks[Number(row.dataset.block)];
           if (!block) return;
@@ -926,7 +978,7 @@
       signal.addEventListener('abort', () => controller.abort(), {once:true});
       try {
         const data = await request('preview', controller.signal, isEmail()
-          ? {channel:'email', audience_id:String(draft.audience_id || ''), topic:draft.topic, email:JSON.stringify(draft.email), name:draft.name.trim(), ...(shownDestination ? {destination:shownDestination} : {})}
+          ? {channel:'email', audience_id:String(draft.audience_id || ''), topic:draft.topic, email:JSON.stringify(draft.email), name:draft.name.trim(), ...(journey() ? {journey:journey()} : {}), ...(shownDestination ? {destination:shownDestination} : {})}
           : {audience_id:String(draft.audience_id || ''), topic:draft.topic, template_id:draft.template_id, variables:JSON.stringify(variablesOf()), media:draft.media.trim(), name:draft.name.trim()});
         if (pending !== controller) return;
         preview = data; previewError = '';
@@ -939,6 +991,7 @@
     }
 
     function open(item) {
+      shownView?.destroy(); shownView = null;
       comparing = false; delete page.dataset.view;
       current = item || null;
       draft = item ? {channel:item.channel || 'whatsapp', name:item.name, audience_id:item.audience_id, topic:item.topic, template_id:item.template_id, variables:copy(item.variables),
@@ -959,7 +1012,7 @@
 
     async function leave() {
       if (!dirty()) return true;
-      return confirm({signal, title:'Abandonner les modifications ?', message:'Les modifications de cette campagne ne sont pas enregistrées.', confirmLabel:'Abandonner'});
+      return confirm({signal, title:'Abandonner les modifications ?', message:'Les modifications de '+(journey() ? 'ce message' : 'cette campagne')+' ne sont pas enregistrées.', confirmLabel:'Abandonner'});
     }
 
     async function save() {
@@ -980,7 +1033,7 @@
         if (template()) draft.variables = variablesOf();
         saved = snapshot();
         const url = new URL(location.href); url.searchParams.set('campaign', String(current.id)); history.replaceState(history.state, '', url);
-        notice('Campagne enregistrée.');
+        notice(journey() ? 'Message enregistré.' : 'Campagne enregistrée.');
       } catch (failure) {
         if (failure.name === 'AbortError') return;
         error = failure.message;
@@ -1157,7 +1210,12 @@
       const name = action.dataset.campaign;
       if (name === 'new') { if (busy || !(await leave())) return; open(null); editor.querySelector('input[name="name"]')?.focus(); }
       else if (name === 'compare') { if (busy || !(await leave())) return; compare(); editor.querySelector('#campaign-compare-title').focus(); }
-      else if (name === 'back') { open(campaigns.find(item => item.id === before) || campaigns[0] || null); list.querySelector('[data-campaign="compare"]')?.focus(); }
+      else if (name === 'fill') { if (busy || !(await leave())) return; fill(); editor.querySelector('#fill-title').focus(); }
+      else if (name === 'journeys') { if (busy || !(await leave())) return; journeys(); editor.querySelector('#journeys-title').focus(); }
+      else if (name === 'back') {
+        const from = page.dataset.view;
+        open(campaigns.find(item => item.id === before) || campaigns[0] || null); list.querySelector('[data-campaign="'+from+'"]')?.focus();
+      }
       else if (name === 'comparison') { comparisonError = ''; drawComparison(); void loadComparison(); }
       else if (name === 'delete') void remove();
       else if (name === 'results') { resultsError = ''; drawResults(); void loadResults(); }
@@ -1209,11 +1267,21 @@
         split:criteria.subject_split || {shares:[], hours:[]}};
       page.removeAttribute('aria-busy');
       const wanted = Number(new URL(location.href).searchParams.get('campaign'));
-      if (new URL(location.href).searchParams.get('view') === 'compare') { renderList(); compare(); return; }
-      open(campaigns.find(item => item.id === wanted) || campaigns[0] || null);
+      const view = new URL(location.href).searchParams.get('view');
+      if (view === 'compare') { renderList(); compare(); return; }
+      if (view === 'journeys' && window.TriplanNextJourneys) { renderList(); journeys(); return; }
+      if (window.TriplanNextFillDepartures) {
+        if (view === 'fill') { renderList(); fill(); return; }
+        // How many departures are to fill, on the button: read apart, it does not hold the page back.
+        request('fill', signal).then(data => { toFill = Number(data.count) || 0; if (!busy) renderList(); }).catch(() => {});
+      }
+      const found = campaigns.find(item => item.id === wanted);
+      // Not in the list: a journey's message, or a campaign deleted since.
+      if (wanted && !found) { try { await openJourney(wanted); return; } catch (failure) { if (failure.name === 'AbortError') return; } }
+      open(found || campaigns[0] || null);
     })();
     ready.catch(() => {});
-    return {ready, destroy() { clearTimeout(timer); clearTimeout(poll); clearTimeout(testCheck); dialog?.remove(); picking?.remove?.(); events.abort(); window.PrototypeControls?.release?.(host); }};
+    return {ready, destroy() { shownView?.destroy(); clearTimeout(timer); clearTimeout(poll); clearTimeout(testCheck); dialog?.remove(); picking?.remove?.(); events.abort(); window.PrototypeControls?.release?.(host); }};
   }
   window.TriplanNextCampaigns = {mount};
 })();

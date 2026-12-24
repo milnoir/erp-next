@@ -2,6 +2,9 @@
 namespace TriplanCRM\CrmNextApp;
 
 use CrmNext\Core\Hooks;
+use CrmNext\Modules\Tasks\TaskAccess;
+use TriplanCRM\Hr\Experience;
+use TriplanCRM\Services\PrivateTrips;
 
 /** Triplan's record sections and table keys for the core account preferences (CrmNext\Core\Preferences), moved unchanged (#1048). */
 final class Preferences
@@ -27,6 +30,35 @@ final class Preferences
         Hooks::add('preferences.page_size_keys', 'prototypeLeads');
         // Prestataires « Tarifs transport » layout (#871): same contract as the classic transportPriceGrid preference.
         Hooks::add('preferences.table_values', ['nextTransportPriceGrid' => [self::class, 'transportPriceGrid']]);
+        // Names of the records in saved tab groups (#1677); the other kinds show their type and number until opened.
+        $titles = [self::class, 'tabTitles'];
+        Hooks::add('tabs.names', ['' => $titles, 'contact' => $titles, 'edition' => $titles, 'destination' => $titles, 'activity' => $titles, 'provider' => $titles, 'product' => $titles]);
+    }
+
+    /** id => the name its tab shows, for the live records the user may open. */
+    public static function tabTitles(array $ids): array
+    {
+        $ids = array_filter(array_map('intval', $ids));
+        if (function_exists('_prime_post_caches')) _prime_post_caches($ids, true, true);
+        $names = [];
+        foreach ($ids as $id) {
+            if (!TaskAccess::record($id)) continue;
+            $type = get_post_type($id);
+            $names[$id] = match ($type) {
+                'lead' => Comments::leadName($id),
+                'edition' => self::editionTitle($id),
+                default => '',
+            } ?: html_entity_decode((string) get_the_title($id), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+        return $names;
+    }
+
+    /** As the editions table: the trip's short title, or the place of a private trip. */
+    private static function editionTitle(int $id): string
+    {
+        if (PrivateTrips::is($id)) return (string) (PrivateTrips::details($id)['place'] ?? '');
+        $trip = (new \Models\Edition($id))->get_trip_id();
+        return $trip ? Experience::shortTitle($trip) : '';
     }
 
     public static function transportPriceGrid($value)

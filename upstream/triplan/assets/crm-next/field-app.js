@@ -114,6 +114,8 @@
 
   function mount(host,{notice=()=>{},sync:provided=null,config=window.TriplanNextConfig||{},history:browser=window.history}={}){
     const settings=config.fieldApp||{},events=new AbortController();
+    /** The staff phone app (#1635) shows these same screens without the CRM or a browser around them: only these words change. */
+    const words=settings.app?{trips:'Retour à mes voyages',outside:' (autre application)',settings:'du téléphone'}:{trips:'Retour au CRM',outside:' (nouvel onglet)',settings:'du navigateur'};
     let destroyed=false,sync=provided,view='list',editionId=0,read=null,lastHeartbeat=0,lastPrefetch=0,signature='',unsubscribe=()=>{};
     let shownFailed=false,shownStep='';
     let placeFilter='',checkQuery='',shownEntry=null,swipeOpen=0,noteOpen=0,lastTab='trip',autoTab=false,roomingHotel=0,checkinView='list';
@@ -173,7 +175,7 @@
       if(view==='client')return clientFrom==='bilan'?'Retour à la clôture':'Retour aux paiements';
       if(view==='activities'&&activityFrom)return 'Retour au voyageur';
       if(view==='expenses'||view==='bilan')return 'Retour au voyage';
-      return view==='list'?'Retour à mes voyages':'Retour au CRM';
+      return view==='list'?'Retour à mes voyages':words.trips;
     }
     /** Field mode header (#1056): the destination's short name, then the dates and whether the trip is ahead, under way or over. */
     function tripHeader(edition){
@@ -204,7 +206,7 @@
       const today=localDay(new Date()),limit=localDay(new Date(Date.now()+PREFETCH_DAYS*86400000));
       for(const trip of rows.filter(row=>{const kind=phase(row,today);return kind==='current'||kind==='upcoming'&&String(row.date_depart)<=limit;})){
         if(destroyed||view!=='list')return;
-        try{await sync.packet(trip.id,events.signal);}catch{return;}
+        try{await sync.packet(trip.id,events.signal);keepJsqr();}catch{return;}
       }
       if(!destroyed&&view==='list')renderList(sync.cachedTrips(),false);
     }
@@ -225,8 +227,8 @@
     // ── Trip ───────────────────────────────────────────────────────────────
     const card=(key,title,count,content)=>'<section class="card field-card" data-field-block="'+key+'" aria-labelledby="field-block-'+key+'"><h3 id="field-block-'+key+'">'+esc(title)+(count!=null?' <span>'+count+'</span>':'')+'</h3>'+content+'</section>';
     const call=(phone,label,min)=>{const href=phoneHref(phone,min);return href?'<a class="icon-button field-call" href="'+esc(href)+'" aria-label="Appeler '+esc(label)+'" title="Appeler">'+icon('phone')+'</a>':'';};
-    const maps=(url,label)=>{const href=webHref(url);return href?'<a class="icon-button" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="Itinéraire : '+esc(label)+' (nouvel onglet)" title="Itinéraire">'+icon('map-location-dot')+'</a>':'';};
-    const whatsapp=(phone,label)=>{const href=whatsappHref(phone);return href?'<a class="icon-button whatsapp-action" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('WhatsApp '+label)+' (nouvel onglet)" title="WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></a>':'';};
+    const maps=(url,label)=>{const href=webHref(url);return href?'<a class="icon-button" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="Itinéraire : '+esc(label)+words.outside+'" title="Itinéraire">'+icon('map-location-dot')+'</a>':'';};
+    const whatsapp=(phone,label)=>{const href=whatsappHref(phone);return href?'<a class="icon-button whatsapp-action" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('WhatsApp '+label)+words.outside+'" title="WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></a>':'';};
     /** Entries waiting to be sent show on the header's sync icon (2026-12-08); a refused one stays here until removed. */
     function outboxBlock(id){
       const refused=sync.pending(id).filter(row=>row.state==='rejected');
@@ -259,7 +261,7 @@
       return card('maintenant',now.state==='next'?'Prochaine étape':'Étape en cours',null,
         '<p class="field-now-when">'+esc([row.heure,dayTitle(row.jour,row.date)].filter(Boolean).join(' · '))+'</p><p class="field-now-step">'+esc(row.etape)+'</p>'+(row.remarque?'<p class="field-now-note">'+esc(row.remarque)+'</p>':'')
         +consignes(row,consigneState(packet),closed(packet.edition),'now')
-        +(href?'<a class="button full field-now-maps" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="Itinéraire : '+esc(row.etape)+' (nouvel onglet)">'+icon('map-location-dot')+' Itinéraire</a>':'')
+        +(href?'<a class="button full field-now-maps" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="Itinéraire : '+esc(row.etape)+words.outside+'">'+icon('map-location-dot')+' Itinéraire</a>':'')
         +(next?'<p class="field-now-next">Ensuite'+(next.heure?' à '+esc(next.heure):'')+' : '+esc(next.etape)+'</p>':''));
     }
     function programme(packet,now){
@@ -569,17 +571,25 @@
         node.onload=()=>window.jsQR?resolve(window.jsQR):reject(Error('jsqr'));node.onerror=()=>{jsqrLoading=null;node.remove();reject(Error('jsqr'));};document.head.append(node);});
       return jsqrLoading;
     }
-    /** The browser's own QR reader where it has one, else jsQR, loaded on first use, on a frame cut down to 640 px. */
+    /** jsQR comes with a downloaded trip, so the first scan needs no network; a failed download is asked for again later. */
+    function keepJsqr(){if(canScan())loadJsqr().catch(()=>{});}
+    /**
+     * jsQR on a frame cut down to 640 px. The browser's own reader only reads until jsQR is there: on an Android
+     * phone without Google's barcode module it says it knows QR codes, then never finds one.
+     */
     async function qrReader(){
-      if('BarcodeDetector' in window){
-        try{const formats=await window.BarcodeDetector.getSupportedFormats?.();if(!formats||formats.includes('qr_code')){const detector=new window.BarcodeDetector({formats:['qr_code']});return async video=>(await detector.detect(video))[0]?.rawValue||'';}}catch{}
+      let detector=null;
+      if(!window.jsQR&&'BarcodeDetector' in window){
+        try{const formats=await window.BarcodeDetector.getSupportedFormats?.();if(!formats||formats.includes('qr_code'))detector=new window.BarcodeDetector({formats:['qr_code']});}catch{}
       }
-      const read=await loadJsqr(),canvas=document.createElement('canvas'),context=canvas.getContext('2d',{willReadFrequently:true});
+      if(detector)keepJsqr();else await loadJsqr();
+      const canvas=document.createElement('canvas'),context=canvas.getContext('2d',{willReadFrequently:true});
       return async video=>{
+        if(!window.jsQR)return (await detector.detect(video))[0]?.rawValue||'';
         const width=video.videoWidth,height=video.videoHeight;if(!width||!height||!context)return '';
         const scale=Math.min(1,640/Math.max(width,height));canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
         context.drawImage(video,0,0,canvas.width,canvas.height);const image=context.getImageData(0,0,canvas.width,canvas.height);
-        return read(image.data,image.width,image.height,{inversionAttempts:'dontInvert'})?.data||'';
+        return window.jsQR(image.data,image.width,image.height,{inversionAttempts:'dontInvert'})?.data||'';
       };
     }
     function scanStatus(text){const node=q('[data-field-scanner-status]');if(node&&node.textContent!==text)node.textContent=text;}
@@ -600,7 +610,7 @@
       }catch(error){
         stopStream(session);if(scanner!==session)return;
         const name=error?.name||'';
-        scanStatus(name==='NotAllowedError'||name==='SecurityError'?'Accès à la caméra refusé : autorisez-le dans les réglages du navigateur.'
+        scanStatus(name==='NotAllowedError'||name==='SecurityError'?'Accès à la caméra refusé : autorisez-le dans les réglages '+words.settings+'.'
           :name==='NotFoundError'||name==='OverconstrainedError'?'Aucune caméra disponible sur cet appareil.'
           :error?.message==='jsqr'?'Le lecteur de QR code n’a pas pu se charger. Réessayez avec du réseau.':'La caméra n’a pas pu démarrer.');
       }
@@ -766,7 +776,7 @@
     function welcomeBlock(packet){
       const text=welcomeText(packet);
       if(!text)return '<p class="field-none">'+(packet.preparation?'Pas de message de bienvenue pour cette destination.':'Actualisez ce voyage avec du réseau pour voir le message.')+'</p>';
-      return '<p class="field-welcome-text">'+esc(text)+'</p><div class="field-welcome-actions"><button type="button" class="button primary" data-field-welcome-copy>'+icon('copy')+' Copier le message</button><a class="button" href="https://wa.me/?text='+esc(encodeURIComponent(text))+'" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Ouvrir WhatsApp<span class="visually-hidden"> (nouvel onglet)</span></a></div>';
+      return '<p class="field-welcome-text">'+esc(text)+'</p><div class="field-welcome-actions"><button type="button" class="button primary" data-field-welcome-copy>'+icon('copy')+' Copier le message</button><a class="button" href="https://wa.me/?text='+esc(encodeURIComponent(text))+'" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Ouvrir WhatsApp<span class="visually-hidden">'+words.outside+'</span></a></div>';
     }
     async function copyWelcome(){
       const text=welcomeText(packetNow());if(!text)return;
@@ -790,7 +800,7 @@
       document.documentElement.classList.toggle('field-mode',inTrip);
       // A private trip (#1500) has no expenses and no closure.
       const mods=inTrip?tripModules():GROUP_MODULES;
-      q('[data-field-tabs]').hidden=!inTrip;q('[data-field-fab]').hidden=!inTrip||view==='expenses'||view==='bilan'||!mods.includes('depenses');q('[data-field-close-open]').hidden=!inTrip||!mods.includes('cloture');
+      q('[data-field-tabs]').hidden=!inTrip||!mods.length;q('[data-field-fab]').hidden=!inTrip||view==='expenses'||view==='bilan'||!mods.includes('depenses');q('[data-field-close-open]').hidden=!inTrip||!mods.includes('cloture');
       const organiser=inTrip?packetNow().edition?.organisateur:null,organiserHref=phoneHref(organiser?.telephone),organiserButton=q('[data-field-organiser]');
       organiserButton.hidden=!organiserHref||q('[data-field-fab]').hidden;q('.field-app').classList.toggle('has-organiser',!organiserButton.hidden);
       const scan=q('[data-field-scan-open]');scan.hidden=!inTrip||view!=='checkin'||!canScan()||closed(packetNow().edition);
@@ -1037,7 +1047,7 @@
       read?.abort();read=new AbortController();const signal=read.signal,id=editionId,cached=sync.cached(id);
       if(!quiet){signature='';if(cached){signature=JSON.stringify(cached.packet);paint(cached,false);}else{loadingHeader(id);body.innerHTML='<div class="field-loading" role="status" aria-label="Chargement du voyage">'+'<span class="skeleton-bar"></span>'.repeat(5)+'</div>';}}
       try{
-        const entry=await sync.packet(id,signal);if(destroyed||signal.aborted||!tripView()||id!==editionId)return;
+        const entry=await sync.packet(id,signal);keepJsqr();if(destroyed||signal.aborted||!tripView()||id!==editionId)return;
         // The treasury card shows the transfers waiting for this person's confirmation (#1374).
         if(view==='preparation'&&tripModules().includes('caisse'))void refreshCash();
         if(autoTab){
@@ -1056,15 +1066,15 @@
 
     // ── Cash collected from clients (#833) ────────────────────────────────
     const packetNow=()=>(sync.cached(editionId)||shownEntry)?.packet||{};
-    /** The open trip's modules (#1500): from its packet, else from its row in the trip list. */
-    const tripModules=()=>modulesOf(packetNow().edition||(sync.cachedTrips()?.rows||[]).find(row=>Number(row.id)===editionId));
+    /** The open trip's modules (#1500): from its packet, else from its row in the trip list. None while this device knows neither (#1635): a private trip must not show a group trip's tabs. */
+    const tripModules=()=>{const trip=packetNow().edition||(sync.cachedTrips()?.rows||[]).find(row=>Number(row.id)===editionId);return trip?modulesOf(trip):[];};
     const tabsShown=()=>{const mods=tripModules();return TABS.filter(([key])=>mods.includes(VIEW_MODULE[key]));};
     const clientsOf=packet=>(packet.participants||[]).filter(row=>!isStaff(row));
     const personOf=packet=>(packet.participants||[]).find(row=>Number(row.lead_id)===clientId);
-    /** A client's payments: the trip as downloaded, then this device's entries still waiting (cancellations applied), newest first. */
+    /** A client's payments: the trip as downloaded, then this device's entries still waiting (cancellations applied), newest first. An entry already in the download, its answer lost on the way, counts once (#1635). */
     function cashRows(person){
       const rows=(person.encaissements||[]).map(row=>({...row})),waiting=sync.pending(editionId).filter(row=>row.state==='pending');
-      for(const row of waiting)if(row.type==='encaissement'&&Number(row.payload?.lead_id)===Number(person.lead_id))rows.push({id:row.uuid,source:'terrain',type:row.payload.type||'reliquat',montant:Number(row.payload.montant),mode:row.payload.mode||'espece',compte:row.payload.compte||null,note:row.payload.note||null,recorded_at:row.recorded_at,annule:false,raison_annulation:null,waiting:true});
+      for(const row of waiting)if(row.type==='encaissement'&&Number(row.payload?.lead_id)===Number(person.lead_id)&&!rows.some(item=>item.id===row.uuid))rows.push({id:row.uuid,source:'terrain',type:row.payload.type||'reliquat',montant:Number(row.payload.montant),mode:row.payload.mode||'espece',compte:row.payload.compte||null,note:row.payload.note||null,recorded_at:row.recorded_at,annule:false,raison_annulation:null,waiting:true});
       for(const row of waiting)if(row.type==='annulation'){const target=rows.find(item=>item.id===String(row.payload?.target_uuid||''));if(target&&!target.annule)Object.assign(target,{annule:true,raison_annulation:row.payload.raison||null,cancelWaiting:true});}
       const time=row=>Date.parse(row.recorded_at||'')||0;
       return rows.sort((a,b)=>time(b)-time(a));
@@ -1118,7 +1128,7 @@
       const href=whatsappHref(person.telephone);if(!href)return '';
       const first=String(person.nom_complet||'').trim().split(/\s+/)[0]||'',edition=packet.edition||{},trip=edition.destination_court||edition.destination||'';
       const text='Bonjour'+(first?' '+first:'')+', il reste '+money(amount)+' à régler pour votre voyage'+(trip?' '+trip:'')+'. Vous pouvez le régler auprès de votre accompagnateur. Merci !';
-      return '<a class="icon-button whatsapp-action" href="'+esc(href+'?text='+encodeURIComponent(text))+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('Rappel WhatsApp : '+(person.nom_complet||'Voyageur'))+' (nouvel onglet)" title="Rappel WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></a>';
+      return '<a class="icon-button whatsapp-action" href="'+esc(href+'?text='+encodeURIComponent(text))+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('Rappel WhatsApp : '+(person.nom_complet||'Voyageur'))+words.outside+'" title="Rappel WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></a>';
     }
     const choice=(name,legend,values,labels,checked)=>'<fieldset class="field-choice"><legend>'+legend+'</legend><div>'+values.map(value=>'<label class="field-option"><input type="radio" name="'+name+'" value="'+value+'"'+(value===checked?' checked':'')+'><span>'+esc(labels[value])+'</span></label>').join('')+'</div></fieldset>';
     /** The office's payment destinations a transfer can go to (2026-12-08), as for a lead's payments. */
@@ -1529,7 +1539,7 @@
     }
     function receiptPart(row,locked,local){
       const href=webHref(row.recu?.url),thumb=webHref(row.recu?.miniature)||href;
-      if(href)return '<a class="field-receipt-link" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('Reçu : '+row.libelle+' (nouvel onglet)')+'"><img src="'+esc(thumb)+'" alt="" width="40" height="40" loading="lazy"><span>Voir le reçu</span></a>';
+      if(href)return '<a class="field-receipt-link" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc('Reçu : '+row.libelle+words.outside)+'"><img src="'+esc(thumb)+'" alt="" width="40" height="40" loading="lazy"><span>Voir le reçu</span></a>';
       if(row.annule)return '';
       // The photo lives in this page until it is sent: it says so, as leaving the page would lose it.
       if(preparing.has(row.id)||local?.state==='waiting')return '<span class="field-receipt-wait">'+icon('camera')+' Reçu en cours d’envoi</span>';
@@ -1802,7 +1812,7 @@
       const confirmCard=q('[data-field-cash-part="confirm"]');confirmCard.hidden=!items.length;q('[data-field-cash-count]').textContent=items.length||'';
       keep(q('[data-field-cash-confirm]'),'<ul class="field-rows">'+items.join('')+'</ul>');
       keep(q('[data-field-cash-give]'),giveBlock(data));
-      const rows=[...cashWaiting().filter(row=>row.type==='remise'||row.type==='transfert').reverse().map(row=>waitingRow(row,data)),...(data.historique?.mouvements||[]),...cashPages.rows],next=cashPages.next===undefined?data.historique?.suivant:cashPages.next;
+      const known=[...(data.historique?.mouvements||[]),...cashPages.rows],rows=[...cashWaiting().filter(row=>(row.type==='remise'||row.type==='transfert')&&!known.some(item=>item.id===row.uuid)).reverse().map(row=>waitingRow(row,data)),...known],next=cashPages.next===undefined?data.historique?.suivant:cashPages.next;
       keep(q('[data-field-cash-history]'),(rows.length?'<ul class="field-rows field-cash-history">'+rows.map(historyRow).join('')+'</ul>':'<p class="field-none">Aucun mouvement pour l’instant.</p>')
         +(next!=null?'<button type="button" class="button full" data-field-cash-more'+(cashPages.busy?' disabled':'')+'>'+(cashPages.busy?'Chargement…':'Voir plus')+'</button>':''));
     }

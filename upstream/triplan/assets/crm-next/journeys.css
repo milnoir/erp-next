@@ -1,0 +1,36 @@
+/* « Parcours automatiques » (#990), shown by « Campagnes » over its whole page: a card per journey, two per line when the page is
+   wide. The head and the body's spacing are those of « Départs à remplir » (fill-departures.css), loaded with it. */
+.auto-journey-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; padding:0; list-style:none; }
+.auto-journey { display:grid; align-content:start; gap:12px; min-width:0; padding:14px; border:1px solid var(--border); border-radius:var(--control-radius); }
+.auto-journey-head { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:4px 12px; }
+.auto-journey-head h4 { margin:0; font-size:15px; }
+.journeys .fill-head > :last-child { margin-left:0; }
+.auto-journey-icon { display:grid; place-items:center; width:36px; height:36px; border-radius:var(--control-radius); background:var(--field); color:var(--muted); }
+.auto-journey[data-on] .auto-journey-icon { background:var(--accent-soft); color:var(--accent-ink); }
+.auto-journey-head .switch-field { min-width:122px; font-size:13px; }
+.auto-journey .campaign-note { flex-wrap:wrap; align-items:center; }
+.auto-journey .campaign-note i { margin-top:0; }
+.auto-journey .campaign-note > span { flex:1 1 200px; }
+.auto-journey-message { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:10px 12px; border-radius:var(--control-radius); background:var(--field); }
+.auto-journey-message > div { display:grid; flex:1 1 200px; gap:2px; min-width:0; }
+.auto-journey-subject { overflow-wrap:anywhere; font-size:13px; font-weight:600; }
+.auto-journey-subject i { margin-right:4px; color:var(--muted); }
+.auto-journey-message .campaign-meta .fa-circle-check { color:var(--success); }
+.auto-journey-months { max-width:260px; margin:0; }
+.auto-journey-figures { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px 12px; margin:0; }
+.auto-journey-figures > div { display:flex; flex-direction:column-reverse; }
+.auto-journey-figures dt { color:var(--muted); font-size:var(--type-meta); }
+.auto-journey-figures dd { margin:0; font-size:18px; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; }
+.auto-journey-foot { display:grid; gap:8px; }
+.auto-journey-foot .campaign-reach:focus { outline:0; }
+.campaign-journey { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+.campaign-journey h3 { margin:0; font-size:15px; }
+.campaign-journey h3:focus { outline:0; }
+.campaign-note[data-ready] { background:var(--field); }
+.campaign-note[data-ready] i { color:var(--success); }
+@container (max-width:1099px) { .auto-journey-list { grid-template-columns:minmax(0,1fr); } }
+@container (max-width:479px) {
+  .auto-journey-head { grid-template-columns:auto minmax(0,1fr); }
+  .auto-journey-head .switch-field { grid-column:1 / -1; }
+}
+@media (pointer:coarse) { .journeys .button, .auto-journey-head .switch-field, .campaign-journey .button { min-height:44px; } }

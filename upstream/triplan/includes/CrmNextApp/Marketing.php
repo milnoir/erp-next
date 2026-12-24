@@ -4,6 +4,8 @@ namespace TriplanCRM\CrmNextApp;
 use CrmNext\Core\Hooks;
 use CrmNext\Modules\Menus\CrmMenus;
 use TriplanCRM\Marketing\Inbox\InboxAssignments;
+use TriplanCRM\Marketing\Inbox\InboxArrivals;
+use TriplanCRM\Marketing\Inbox\InboxDelayAlerts;
 use TriplanCRM\Marketing\Inbox\InboxNotes;
 use TriplanCRM\Support\Admin\CrmMenu;
 
@@ -25,10 +27,12 @@ final class Marketing
         ]]]);
         Hooks::add('renderer.titles', self::TITLES);
         Hooks::add('menus.extend', [self::class, 'extend']);
-        // The bell notice of a conversation assigned to someone, or of a note mentioning them (#981), opens it, checked
-        // again as the reader.
+        // The bell notice of a conversation assigned to someone, of a note mentioning them (#981), or of a client who waits
+        // too long (#982), opens it, checked again as the reader.
         Hooks::add('tasks.notice_links', InboxAssignments::links());
         Hooks::add('tasks.notice_links', InboxNotes::links());
+        Hooks::add('tasks.notice_links', InboxDelayAlerts::links());
+        Hooks::add('tasks.notice_links', InboxArrivals::links());
     }
 
     /** The section's pages, in menu order. */

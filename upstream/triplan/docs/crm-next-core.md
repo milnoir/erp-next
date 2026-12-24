@@ -574,7 +574,8 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `presence.roles` | list of roles | `RecordPresence::handle()`, added to `administrator` | none |
 | `presence.reads` | list of `post type => callable(id, revision)` | `handle()`: operation named after the type, answers itself | none |
 | `presence.poll` | list of callable(user): ?callable(payload): payload | `handle()` poll: runs before the poll's validation | none |
-| `preferences.sections` | list of `kind => [sections]` | `CrmNextWorkspacePreferences`; the kind `navigation` is the core's own ([menu state](#navigation-menu-state)) and ignored here | none |
+| `preferences.sections` | list of `kind => [sections]` | `CrmNextWorkspacePreferences`; the kinds `navigation` ([menu state](#navigation-menu-state)) and `tabs` ([tab groups](#groups-of-open-tabs)) are the core's own and ignored here | none |
+| `tabs.names` | list of `kind ('' = the default one) => callable(ids): [id => name]` | `CrmNextTabGroups::forPage()`: names of the records in saved [tab groups](#groups-of-open-tabs), for the current user; the first source of a kind answers | tasks, users, roles, contacts (their modules); « Kind id » for the others |
 | `preferences.table_keys` | list of regex alternatives | `CrmNextTablePreferences`: table keys besides `next…Cols` | none |
 | `preferences.page_size_keys` | list of regex alternatives | `CrmNextTablePreferences`: page sizes besides `next…PageSize` | none |
 | `preferences.table_values` | list of `key => callable(value)` | `CrmNextTablePreferences::value()`: layouts with their own contract | none |
@@ -634,6 +635,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `dashboards.filters` | list of `control => callable(value, definition): value` (throws `\InvalidArgumentException`) | `CrmNextDashboards::filters()`: the application's own controls; the module checks `start`/`end` (ISO dates, swapped when reversed; both empty allowed only when the defaults are empty) and the choices of `options` | none: a control without a check must be a choice |
 | `dashboards.context` | list of `key => callable(key): list` | `CrmNextDashboards::context()`: lists the page draws its own controls from (Triplan: `destinations`, `years`); their keys are `TriplanNextConfig.dashboards.context`, required by the transport | none |
 | `dashboards.block` | callable(key, block id, filters, definition): payload keys | `CrmNextDashboards::block()`: the indicators (`metrics`, `groups`, `notices`, `chart`, `rows`, …; `metric()` and `label()` help), over `{kind, metrics: [], groups: [], notices: []}` | the empty payload |
+| `users.devices` | `{list(userId): list of {id, name, seen}, revoke(userId, deviceId)}` | `CrmNextUsers`: « Téléphones connectés » in a user's security section, for those who manage roles (right `user.password`); operation `device` cuts one off (#1634) | none: the line is not shown |
 | `users.role_settings` | list of `key => {section, fields, option, default, read(role), validate(values), save(role, values)}` | `CrmUsers::payload()` role rows, `CrmNextUsers`: the application's own role section (value, version, new role default, save with the option snapshot) | none |
 | `navigation.normalize` | callable(url, scope): string | `CrmMenus::path()`: a menu target's local CRM path ('' refuses it) | every page refused |
 | `navigation.logout_url` | callable(): string: the sign-out link | `CrmNext::logoutUrl()`, which turns `&amp;` back into `&` because the page reads the link from JSON (#1397, #1510): `CrmNext::config()` `logoutUrl` and the menus' logout action (`CrmMenus`) | `wp_logout_url()`, made plain the same way |
@@ -715,7 +717,9 @@ settings stay in `TriplanCRM\Support\Admin\CrmRichEditor`, whose `boot()` starts
 The page itself is the core's `Renderer\CrmNext` (document, bootstrap configuration, sign-in card; views in
 `Core/Renderer/Views/`), with the interface language `I18n\CrmNextLocale` (Triplan: dirhams and Moroccan
 holidays); the sign-in is `Auth\CrmLoginFlow` (password, Google sign-in for administrators,
-the Two-Factor, WP 2FA and Wordfence Login Security two-step verification) with `Auth\GoogleIdentityVerifier`. The
+the Two-Factor, WP 2FA and Wordfence Login Security two-step verification) with `Auth\GoogleIdentityVerifier`. An
+application with its own sign-in form calls `CrmLoginFlow::checkPassword()` and `checkCode()`: the page's decisions,
+without a page, a redirect or a cookie (#1634). The
 users module adds the password page (`CrmPassword::page()`, `Modules/Users/Views/password-form.php`) and
 `personal-pages` the email change confirmation (`CrmProfile::verifyPage()`); Triplan registers both on the sign-in
 card. Triplan's staging gate, plugin folder, brand, titles, route query keys, lead pipelines, finance, contact
@@ -893,6 +897,7 @@ before any script loads.
 | `CrmNextUiSegments` | `TriplanSegments` | `vendor/segments.js` |
 | `CrmNextShell` | `PrototypeShell` | `shell.js` |
 | `CrmNextTabs` | `PrototypeTabs` | `tabs.js` |
+| `CrmNextTabGroups` | none | `tab-groups.js` |
 | `CrmNextConfirm` | `TriplanConfirm` | `vendor/confirmations.js` (or the classic copy, loaded first) |
 | `CrmNextAlerts` | `TriplanAlerts` | `collection-table.js` (or the classic copy) |
 | `CrmNextReservationDropdown` | `TriplanReservationDropdown` | `vendor/reservation-dropdown.js` |
@@ -1045,6 +1050,31 @@ the folded record sections, under the reserved kind `navigation`. An application
 A click on a menu link often opens the next page before the save ends. On `pagehide`, `workspace-preferences.js` leaves
 the unsaved choices (record sections too) in `sessionStorage`; the next page of that tab and account shows them and saves
 them again. Choices the server refused, or left more than a minute ago, are not taken over.
+
+### Groups of open tabs
+
+Open records can be grouped (#1677): a name, one of six colours and a run of tabs side by side. An application registers
+nothing, except the names of its own kinds (hook `tabs.names`).
+
+- Make one: drop a tab on the middle of another one, or use the tab's menu (right-click, the context menu key or
+  Shift + F10; Shift + right-click keeps the browser's menu). A tab dropped near another one's edge only moves; dropped
+  in an open group it takes its place there, on a folded one it joins at the end, on the empty row it leaves its group.
+- A click on the name folds the group; the record on screen stays, and the group that holds it gets a thicker outline.
+  The three dots (or a right-click on the name) rename, colour, ungroup or close it, with the usual question about unsaved
+  changes. A group disappears with its last tab. Alt + arrows move a tab among its own group, or over a whole group.
+- A record opened from the record on screen, or from a menu or dialog opened there, joins that record's group. From the
+  list, the search or the menu it stays outside.
+- `workspace-host.js` keeps the tabs and their order; `tab-groups.js` keeps who belongs to which group, draws the groups
+  and saves them. `CrmNextWorkspace.opened()` lists loaded records only: pages use it for their open-row markers.
+
+**Saved to the account**: `CrmNextWorkspacePreferences`, reserved kind `tabs`, stored by `CrmNextTabGroups` in the user
+meta `_crm_next_tab_groups_v1`; one group per change, so two browser tabs do not undo each other. Record names are
+never stored: `CrmNextTabGroups::forPage()` reads them for each page (`TriplanNextConfig.tabGroups`). Limits: 20 groups, 50
+tabs each, 40 characters. Folding is not saved.
+
+After a reload the page starts on its list with the groups folded behind « Revenir aux fiches ouvertes »; a record loads on
+its first click. Records of a module the page does not load stay in the saved group, unseen. Tabs outside a group are not
+kept. Phones (767 px and below) show no tabs, so no groups, and change nothing in the saved ones.
 
 ### Application workspace sections
 

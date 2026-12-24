@@ -46,6 +46,17 @@ test('a journal row is a button that opens its steps: text, address, error and e
   expect(read$).toHaveBeenCalledTimes(1);
 });
 
+test('a received email shows its subject, then its text with its steps (#978)',async()=>{
+  read$.mockResolvedValueOnce({message:{id:10,channel:'email',direction:'in',lead_id:42,address:'nadia@example.com',text:'Bonjour,\nil reste <b>des places</b> ?',error:''},
+    events:[{event:'received',label:'Reçu',detail:'',at:'2026-12-23 10:00:00'}],conversation_url:'/CRM/inbox?conversation=5'});
+  document.body.innerHTML=window.TriplanNextMessageTimeline.row({id:'message-10',messageId:10,channel:'Email',incoming:true,title:'Voyage à Zanzibar',date:'2026-12-23 10:00:00',source:'Message reçu',status:'Reçu'},{recordId:42});
+  await window.TriplanNextMessageTimeline.toggle(button(10));
+  expect(button(10).querySelector('.message-title').textContent).toBe('Voyage à Zanzibar');
+  expect(panel(10).querySelector('.message-detail-text').textContent).toBe('Bonjour,\nil reste <b>des places</b> ?');
+  expect(panel(10).querySelector('.message-detail-meta').textContent).toBe('De : nadia@example.com');
+  expect(panel(10).querySelector('a.message-detail-lead').getAttribute('href')).toBe('/CRM/inbox?conversation=5');
+});
+
 test('a received message shows who sent it; a failed read is retried on the next opening; old log rows stay plain (#962)',async()=>{
   read$.mockRejectedValueOnce(new Error('Réseau')).mockResolvedValueOnce({message:{id:9,channel:'whatsapp',direction:'in',lead_id:42,address:'212612345678',text:'Bonjour,\nje confirme',error:''},
     events:[{event:'received',label:'Reçu',detail:'',at:'2026-11-17 10:00:00'}]});

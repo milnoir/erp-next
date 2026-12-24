@@ -91,6 +91,25 @@ beforeEach(()=>{
 afterEach(()=>{jest.useRealTimers();document.body.replaceChildren();});
 
 describe('field sync',()=>{
+  // The mobile shell (#1633) runs this file on its own origin; the CRM page never reaches another server.
+  test('another server is refused, unless the shell names it with its own fetch',()=>{
+    const restUrl='https://staging.example/wp-json/triplan/v1/',origin='https://staging.example';
+    expect(()=>sync({restUrl})).toThrow('Session indisponible');
+    expect(()=>sync({restUrl,origin,fetch:undefined})).toThrow('Session indisponible');
+    expect(()=>sync({restUrl:'https://other.example/wp-json/triplan/v1/',origin})).toThrow('Session indisponible');
+    expect(()=>sync({origin})).toThrow('Session indisponible');
+    const data=sync({restUrl,origin});expect(data.state().pending).toBe(0);data.destroy();
+  });
+
+  test('a receipt kept by the shell is sent after a restart, then leaves its store',async()=>{
+    const photos=new Map();online=false;let data=sync({photos});
+    const entry=data.record(318,'charge',{categorie:'repas',libelle:'Dîner',montant:900});data.attachReceipt(318,entry.uuid,photo(),'IMG_1.jpg');await settle();
+    data.destroy();expect([...photos.keys()]).toEqual([entry.uuid]);
+    online=true;server=async url=>url.endsWith('/events')?json(200,{accepted:[entry.uuid],duplicates:[],rejected:[]}):json(200,{recu:{url:'https://x/recu.jpg'}});
+    data=sync({photos});expect(data.state().pending).toBe(2);await data.flush();await settle();
+    expect(calls.map(call=>call.url.split('/').pop())).toEqual(['events','charge-photo']);expect(photos.size).toBe(0);expect(data.state().pending).toBe(0);data.destroy();
+  });
+
   test('an entry stays on the device while offline, then is sent once with its uuid and device time',async()=>{
     const data=sync();online=false;
     const event=data.record(318,'check_depart',{lead_id:9911,value:true});await settle();
@@ -1452,12 +1471,45 @@ describe('field app screens',()=>{
     expect(pushState.mock.calls.at(-1)[2]).toContain('vue=paiements');
     window.history.replaceState(null,'','/');
   });
+  test('paiements: a payment the server holds but whose answer was lost shows and counts once (#1635)',async()=>{
+    jest.setSystemTime(new Date('2026-08-08T10:00:00'));
+    const posted=[];
+    server=async(url,init={})=>{
+      if(!url.endsWith('/packet')){for(const row of JSON.parse(init.body).events)if(!posted.some(item=>item.uuid===row.uuid))posted.push(row);throw new TypeError('answer lost');}
+      const base=cashPacket();for(const row of posted){base.participants[0].reliquat_du-=row.payload.montant;base.participants[0].encaissements.push({id:row.uuid,source:'terrain',...row.payload,recorded_at:row.recorded_at,annule:false,raison_annulation:null});}
+      return json(200,base);
+    };
+    window.history.replaceState(null,'','/?edition_id=318&vue=paiements');
+    const data=await mount({edition_id:'318',vue:'paiements'});
+    data.record(318,'encaissement',{lead_id:9911,montant:300,type:'reliquat',mode:'espece'});await data.flush();await data.packet(318);await settle();
+    expect(outbox().map(row=>row.state)).toEqual(['pending']);
+    host.querySelector('[data-field-client="9911"]').click();await settle();
+    expect(host.querySelectorAll('[data-field-cash-history] li').length).toBe(3);
+    expect(text(host.querySelector('[data-field-cash-history]')).match(/300 MAD/g).length).toBe(1);
+    expect(text(host.querySelector('[data-field-fills]'))).toContain('Reste dû : 390 MAD');
+    window.history.replaceState(null,'','/');
+  });
   /** « Ma caisse » (#1374): Youssef (17) holds 4 000 MAD; Sara passed him 1 000 MAD; Nadia is the office. */
   const caisse=(overrides={})=>({utilisateur:{id:17,nom:'Youssef Amrani'},solde:4000,en_attente:{entrant:1000,sortant:0},voyages:[{edition_id:318,nom:'Imsouane',solde:250}],
     a_confirmer:[{id:'t-sara',type:'transfert',montant:1000,de:{id:22,nom:'Sara <b>Test</b>'},voyage:0,voyage_nom:'',note:'Pour le dîner',recorded_at:'2026-08-07T18:00:00+01:00'}],
     historique:{mouvements:[{id:'a1',source:'avance',type:'avance',montant:5000,statut:'confirme',caisse:'personnelle',voyage:0,voyage_nom:'',avec:{id:1,nom:'Nadia Admin'},libelle:'',note:'',recorded_at:'2026-08-01T09:00:00+01:00',confirme_at:'2026-08-01T09:05:00+01:00',raison_annulation:''},
       {id:'r0',source:'remise',type:'remise',montant:-1000,statut:'confirme',caisse:'personnelle',voyage:0,voyage_nom:'',avec:{id:1,nom:'Nadia Admin'},libelle:'',note:'',recorded_at:'2026-08-02T09:00:00+01:00',confirme_at:'2026-08-02T09:05:00+01:00',raison_annulation:''}],suivant:30},
     administrateurs:[{id:1,nom:'Nadia Admin'}],collegues:[{id:22,nom:'Sara <b>Test</b>'},{id:23,nom:'Omar Test'}],...overrides});
+  test('Ma caisse: a hand-in the server holds but whose answer was lost shows once (#1635)',async()=>{
+    jest.setSystemTime(new Date('2026-08-08T10:00:00'));
+    const posted=[];
+    server=async(url,init={})=>{
+      if(url.includes('field/caisse/events')){for(const row of JSON.parse(init.body).events)if(!posted.some(item=>item.uuid===row.uuid))posted.push(row);throw new TypeError('answer lost');}
+      if(!url.includes('field/caisse'))return json(200,[]);
+      const base=caisse();base.historique.mouvements.unshift(...posted.map(row=>({id:row.uuid,source:'caisse',type:'remise',montant:-row.payload.montant,statut:'attente',caisse:'personnelle',voyage:0,voyage_nom:'',avec:{id:1,nom:'Nadia Admin'},libelle:'',note:'',recorded_at:row.recorded_at,confirme_at:'',raison_annulation:''})));
+      return json(200,base);
+    };
+    const data=await mount();
+    data.record(0,'remise',{administrateur_id:1,montant:400});await data.flush();
+    host.querySelector('[data-field-cash-open]').click();await settle();await settle();
+    expect(outbox().map(row=>row.state)).toEqual(['pending']);
+    expect(text(host.querySelector('[data-field-cash-history]')).match(/400 MAD/g).length).toBe(1);
+  });
   test('Ma caisse: the balance, a transfer to confirm, a hand-in to the office that waits for its confirmation, then more history (#1374)',async()=>{
     jest.setSystemTime(new Date('2026-08-08T10:00:00'));
     const posted=[],pages=[];
@@ -1654,6 +1706,29 @@ describe('field app screens',()=>{
     expect(providers.querySelector('input')).toBeNull();expect(text(providers)).toContain('Atlas <b>Bus</b>');expect(text(providers)).toContain('Payé au chauffeur');expect(text(providers)).toContain('900 MAD');
     expect(host.querySelector('[data-field-closure-note-wrap]').hidden).toBe(true);expect(host.querySelector('[data-field-bilan-note-read]').textContent).toBe('RAS');
     window.history.replaceState(null,'','/');
+  });
+  test('a trip this device knows nothing about shows no tab until it loads: a private trip never flashes a group trip’s (#1635)',async()=>{
+    jest.setSystemTime(new Date('2026-08-07T10:00:00'));
+    let arrive;const slow=new Promise(resolve=>{arrive=resolve;});
+    server=async url=>url.endsWith('/packet')?slow.then(()=>json(200,privatePacket())):json(500,{});
+    const parts=()=>['[data-field-tabs]','[data-field-fab]','[data-field-close-open]'].map(selector=>host.querySelector(selector).hidden);
+    const data=sync();document.body.innerHTML='<main id="host"></main>';host=document.querySelector('main');mounted.push(data);
+    controller=window.TriplanNextFieldApp.mount(host,{sync:data,config:config({edition_id:'880'}),history:{pushState:jest.fn(),replaceState:jest.fn()}});await settle();
+    // Loading: the header and its back arrow, nothing a private trip may not have.
+    expect([fieldMode(),host.querySelector('[data-field-back]').hidden,...parts()]).toEqual([true,false,true,true,true]);
+    arrive();await controller.ready;await settle();
+    expect(parts()).toEqual([false,true,true]);
+    expect([...host.querySelectorAll('[data-field-tab]')].filter(node=>!node.hidden).map(node=>node.dataset.fieldTab)).toEqual(['preparation','trip']);
+  });
+  test.each([[false,'Retour au CRM',' (nouvel onglet)'],[true,'Retour à mes voyages',' (autre application)']])('the staff app’s own words (#1635): app %s',async(app,back,outside)=>{
+    server=async url=>url.endsWith('/packet')?json(200,packet({preparation:{materiel:[],message_bienvenue:'Bonjour'}})):url.includes('/field/editions')?json(200,[{...packet().edition}]):json(500,{});
+    const data=sync(),settings=config();if(app)settings.fieldApp.app=true;
+    document.body.innerHTML='<main id="host"></main>';host=document.querySelector('main');mounted.push(data);
+    controller=window.TriplanNextFieldApp.mount(host,{sync:data,config:settings,history:{pushState:jest.fn(),replaceState:jest.fn()}});await controller.ready;await settle();
+    host.querySelector('[data-field-open="318"]').click();await settle();
+    const seen=new Set(),leaving=()=>[...host.querySelectorAll('a[target="_blank"]')].forEach(link=>seen.add((link.getAttribute('aria-label')||link.textContent).match(/ \([^)]*\)$/)?.[0]));
+    for(const tab of ['preparation','checkin','trip','payments']){host.querySelector('[data-field-tab="'+tab+'"]').click();await settle();leaving();expect(host.querySelector('[data-field-back]').getAttribute('aria-label')).toBe(back);}
+    expect([...seen]).toEqual([outside]);
   });
   test('a private trip linked to a destination: its people, Préparation and Programme only, its team and a kit that ticks (#1500)',async()=>{
     jest.setSystemTime(new Date('2026-08-07T10:00:00'));

@@ -2,7 +2,8 @@ const fs=require('fs'),path=require('path');
 const source=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/tabs.js'),'utf8');
 let host,width,observer,disconnect,mobile,motion,selected,onSelect;
 const tab=(id,label='Lead '+id,trash=false)=>`<div class="record-tab${trash?' is-trash':''}" data-tab-id="${id}"><button data-open-key="${id}"><i class="fa-solid fa-${String(id).includes(':')?'address-card':'plane'}" aria-hidden="true"></i>${label}</button><button data-close="${id}" aria-label="Fermer">×</button></div>`;
-const sync=(options={})=>window.CrmNextTabs.sync({selected,onSelect,...options});
+const caption=key=>String(key).includes(':')?'Contact':'Lead';
+const sync=(options={})=>window.CrmNextTabs.sync({selected,onSelect,caption,...options});
 const advance=()=>jest.advanceTimersByTime(220);
 function pointer(target,type,x,y=10){const event=new Event(type,{bubbles:true,cancelable:true});Object.assign(event,{pointerId:1,clientX:x,clientY:y,button:0});target.dispatchEvent(event);}
 beforeEach(()=>{

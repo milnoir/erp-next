@@ -267,7 +267,8 @@ function add_user_meta($user_id, $key, $value, $unique = false) {
     return true;
 }
 
-function delete_user_meta($user_id, $key) {
+function delete_user_meta($user_id, $key, $value = '') {
+    if ($value !== '' && ($GLOBALS['_wp_user_meta'][$user_id][$key] ?? null) !== $value) return false;
     unset($GLOBALS['_wp_user_meta'][$user_id][$key]);
     return true;
 }
@@ -457,6 +458,11 @@ function add_action($hook, $callback, $priority = 10, $accepted_args = 1) {
         'accepted_args' => max(0, (int) $accepted_args),
     ];
     return true;
+}
+function remove_action($hook, $callback, $priority = 10) {
+    $known = $GLOBALS['_wp_stubs']['registered_actions'][$hook] ?? [];
+    $GLOBALS['_wp_stubs']['registered_actions'][$hook] = array_values(array_filter($known, static fn(array $row): bool => $row['callback'] !== $callback || $row['priority'] !== (int) $priority));
+    return count($known) !== count($GLOBALS['_wp_stubs']['registered_actions'][$hook]);
 }
 function do_action($hook, ...$args) {
     $GLOBALS['_wp_stubs']['fired_actions'][] = [

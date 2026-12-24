@@ -62,6 +62,7 @@ LEASES = {}
 COMMENTS = {}
 COMMENT_REQUESTS = {}
 WORKSPACE_SECTIONS = {}
+TAB_GROUPS = {}  # Groups of open tabs (#1677): id => {name, color, order, tabs: [keys]}
 TABLE_PREFS = {}  # CRM Next table layouts saved to the fictitious account until the preview restarts.
 # Interface language (#1047). Without ?locale= the preview is Triplan: French only. ?locale=en simulates an
 # application offering French and English; a choice saved in « Mon profil » wins until the preview restarts.
@@ -219,10 +220,17 @@ def workspace_preferences(params):
     patch = json.loads(params.get('patch', 'null'))
     if not isinstance(patch, dict) or not patch or len(params['patch']) > 8192:
         raise PreviewError('Test local : préférences invalides.', 422)
+    groups = patch.pop('tabs', {})
+    if not isinstance(groups, dict) or any(not re.fullmatch(r'g[a-z0-9]{4,20}', key) or not (group is None or isinstance(group, dict)) for key, group in groups.items()):
+        raise PreviewError('Test local : groupe d’onglets invalide.', 422)
     for kind, sections in patch.items():
         known = NAVIGATION_STATE.fullmatch if kind == 'navigation' else WORKSPACE_SECTION_NAMES.get(kind, set()).__contains__
         if not isinstance(sections, dict) or not sections or any(not known(name) or type(value) is not bool for name, value in sections.items()):
             raise PreviewError('Test local : section ou état de préférence invalide.', 422)
+    for key, group in groups.items():
+        TAB_GROUPS.pop(key, None)
+        if group and group.get('tabs'):
+            TAB_GROUPS[key] = group
     for kind, sections in patch.items():
         WORKSPACE_SECTIONS.setdefault(kind, {}).update(sections)
     WORKSPACE_SECTIONS['navigation'] = {name: True for name, value in WORKSPACE_SECTIONS.get('navigation', {}).items() if value}
@@ -593,6 +601,7 @@ class Handler(SimpleHTTPRequestHandler):
                   'user': {'id': 999999, 'name': 'Test Agent', 'initials': 'TA', 'roleLabel': 'Agent de test'}, 'account': {'profileUrl': '/CRM/profile', 'calendarUrl': '/CRM/calendar'}, 'prefs': deepcopy(TABLE_PREFS),
                   'taskCenter': TASK_FIXTURE is not None,
                   'allowedPages': list(APPLICATION['pages']), 'environment': 'TEST LOCAL · Données fictives', 'navigation': APPLICATION['navigation'](), 'workspaceSections': deepcopy(WORKSPACE_SECTIONS),
+                  'tabGroups': {key: {**group, 'tabs': [{'key': tab, 'name': ''} for tab in group['tabs']]} for key, group in TAB_GROUPS.items()},
                   'phoneCountries': deepcopy(APPLICATION['phone_countries']),
                   'i18n': preview_i18n(query)}
         if DASHBOARD_FIXTURE is not None:  # TriplanNextConfig.dashboards, added by the dashboards module (#1095).

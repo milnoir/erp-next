@@ -377,3 +377,45 @@ describe('inbox assignment rules',()=>{
     expect(card().textContent).toContain('Aucun commercial ne peut être choisi : donnez la page « Boîte de réception » au rôle Commercial.');
   });
 });
+
+describe('inbox response times',()=>{
+  let host,controller,request,notice;
+  const targets=extra=>({escalation:4,revision:2,can_manage:true,updated_at:'',updated_by:'',
+    targets:[{key:'whatsapp',label:'WhatsApp',minutes:15},{key:'instagram',label:'Instagram',minutes:60},{key:'messenger',label:'Messenger',minutes:0}],...extra});
+  const card=()=>host.querySelector('.marketing-inbox-delays');
+  const mount=async data=>{
+    request=jest.fn(async operation=>operation==='read'?{...state(),inbox_delays:data}:data);
+    controller=window.TriplanNextMarketingSettings.mount(host,{request,confirm:jest.fn(async()=>true),notice});await controller.ready;await flush();
+  };
+  beforeEach(()=>{
+    document.body.innerHTML='<main id="dashboards-page"></main>';host=document.querySelector('#dashboards-page');
+    window.eval(read('marketing-settings.js'));notice=jest.fn();
+  });
+  afterEach(()=>{controller?.destroy();delete window.TriplanNextMarketingSettings;});
+
+  test('shows a target per channel and saves them with the revision; a refusal keeps what was typed',async()=>{
+    await mount(targets());
+    let form=card().querySelector('[data-delays-form]');
+    expect([...form.querySelectorAll('input')].map(input=>[input.name,input.value])).toEqual([['whatsapp','15'],['instagram','60'],['messenger','']]);
+    expect(card().textContent).toContain('sans réponse après 4 fois ce délai, les administrateurs aussi');
+    form.elements.whatsapp.value='0';
+    request.mockRejectedValueOnce(Error('Objectif WhatsApp : de 1 à 10 080 minutes (7 jours), ou vide pour aucun.'));
+    form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+    const [operation,,fields]=request.mock.calls.at(-1);
+    expect([operation,fields.revision,JSON.parse(fields.targets)]).toEqual(['inbox_delays_save','2',{whatsapp:'0',instagram:'60',messenger:''}]);
+    expect(document.activeElement).toBe(card().querySelector('[role="alert"]'));
+    form=card().querySelector('[data-delays-form]');expect(form.elements.whatsapp.value).toBe('0');
+    request.mockResolvedValueOnce(targets({revision:3,targets:[{key:'whatsapp',label:'WhatsApp',minutes:30}],updated_at:'2026-12-23T10:00:00+01:00',updated_by:'Nadia Admin'}));
+    form.elements.whatsapp.value='30';form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+    expect(notice).toHaveBeenCalledWith('Délais de réponse enregistrés.');
+    expect([card().querySelector('input').value,card().querySelector('[role="alert"]')]).toEqual(['30',null]);
+    expect(card().textContent).toContain('par Nadia Admin');
+  });
+
+  test('others read the targets without changing them',async()=>{
+    await mount(targets({can_manage:false}));
+    expect([...card().querySelectorAll('input')].every(input=>input.disabled)).toBe(true);
+    expect(card().querySelector('[type="submit"]')).toBeNull();
+    expect(card().textContent).toContain('Réservé aux administrateurs');
+  });
+});

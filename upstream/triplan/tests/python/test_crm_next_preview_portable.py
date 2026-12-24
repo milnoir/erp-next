@@ -186,6 +186,14 @@ class PortablePreviewTest(unittest.TestCase):
             self.assertEqual(server.page('/CRM/')[2]['workspaceSections']['navigation'], {'minimized': True, 'open.docs': True})
             self.assertNotIn('navigation', menu({'minimized': False, 'open.docs': False})[1]['data']['sections'])
             self.assertEqual(menu({'other': True})[0], 422)
+            # The groups of open tabs are the core's own too (#1677): keys in, keys and names out, null removes one.
+            tabs = lambda patch: server.api(post=True, action='triplan_next_workspace_preferences', operation='save', user_id='999999', patch=json.dumps({'tabs': patch}))[0]
+            group = {'name': 'Équipe', 'color': 'amber', 'order': 0, 'tabs': ['501', 'task:4']}
+            self.assertEqual(tabs({'gteam': group}), 200)
+            self.assertEqual(server.page('/CRM/')[2]['tabGroups'], {'gteam': {**group, 'tabs': [{'key': '501', 'name': ''}, {'key': 'task:4', 'name': ''}]}})
+            self.assertEqual(tabs({'bad id': group}), 422)
+            self.assertEqual(tabs({'gteam': None}), 200)
+            self.assertEqual(server.page('/CRM/')[2]['tabGroups'], {})
             self.assertEqual(server.request('/acme/health'), (200, 'ok'))
             self.assertIn('acme_read', preview.RECORD_READS)
             self.assertEqual(preview.TASK_FIXTURE.ROLES, {'manager': 'Manager'})

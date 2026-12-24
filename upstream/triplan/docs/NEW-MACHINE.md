@@ -15,7 +15,7 @@ Triplan_workspace/
   triplan-shared-context/   git clone https://github.com/milnoir/triplan-shared-context.git
   Triplan-CRM/              plain folder, not a Git checkout
     Triplan-CRM/            git clone https://github.com/milnoir/triplan-crm.git
-  triplan_mobile/           only for Flutter work; check its own instructions
+  triplan_mobile/           only for mobile app work; check its own instructions
 ```
 
 ## 2. Install tools

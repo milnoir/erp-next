@@ -69,6 +69,7 @@
       "tests/jest/crm-next-row-context-menu.test.js": [],
       "tests/jest/crm-next-skeleton.test.js": [],
       "tests/jest/crm-next-table-requests.test.js": [],
+      "tests/jest/crm-next-tab-groups.test.js": [],
       "tests/jest/crm-next-tabs.test.js": [],
       "tests/jest/crm-next-task-capacity.test.js": ["tasks"],
       "tests/jest/crm-next-task-center.test.js": ["tasks"],

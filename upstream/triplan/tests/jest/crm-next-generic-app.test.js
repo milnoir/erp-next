@@ -133,6 +133,49 @@ test('a minimal application opens a task, a user and a role in tabs with core an
   expect(window.TriplanNextApp).toBeUndefined();
 });
 
+test('the account\'s tab groups come back folded and load a record only on its click (#1677)', async () => {
+  const saved = {gteam: {name: 'Équipe', color: 'amber', order: 0, tabs: [{key: 'task:41', name: 'Rappeler Sara'}, {key: 'user:12', name: ''}]}, gother: {name: 'Ailleurs', color: 'blue', order: 1, tabs: [{key: 'absent:3', name: ''}]}};
+  await boot({ajaxUrl: '/ajax', nonce: 'n', tabGroups: saved});
+  const save = jest.spyOn(window.CrmNextTransport, 'read').mockResolvedValue({}), W = window.CrmNextWorkspace, app = document.querySelector('#app');
+  const tab = key => document.querySelector('#record-tabs [data-tab-id="' + key + '"]'), group = () => document.querySelector('#record-tabs .tab-group'), texts = () => [...document.querySelectorAll('#record-tabs .record-tab [data-open-key]')].map(button => button.textContent.trim());
+  const patch = async () => { save.mockClear(); await window.CrmNextWorkspacePreferences.flush(); return save.mock.calls.length ? JSON.parse(save.mock.calls[0][1].patch) : null; };
+
+  // The page starts on its list: nothing is loaded, selected or counted as open; a name the page did not get is its kind and number.
+  expect(document.querySelectorAll('#record-tabs .tab-group')).toHaveLength(1);
+  expect(texts()).toEqual(['Rappeler Sara', 'Utilisateur 12']);
+  expect(group().hasAttribute('data-folded')).toBe(true);
+  expect([W.opened(), W.selected()]).toEqual([[], null]);
+  expect(app.classList.contains('table-view')).toBe(true);
+  expect(taskApi.get).not.toHaveBeenCalled(); expect(await patch()).toBeNull();
+
+  group().querySelector('[data-group-toggle]').click();
+  tab('task:41').querySelector('[data-open-key]').click(); await flush();
+  expect([W.opened(), W.selected()]).toEqual([['task:41'], 'task:41']);
+  expect(taskApi.get).toHaveBeenCalledTimes(1); expect(usersApi.get).not.toHaveBeenCalled();
+  expect(await patch()).toBeNull();
+
+  // Opened from the record on screen: same group. Opened from anywhere else: after the group.
+  document.querySelector('#record-content').firstElementChild.dispatchEvent(new Event('pointerdown', {bubbles: true}));
+  await W.open('crm_photo', 'role'); await flush();
+  document.querySelector('.list-pane').dispatchEvent(new Event('pointerdown', {bubbles: true}));
+  await W.open(5, 'note'); await flush();
+  expect([...group().querySelectorAll('.record-tab')].map(node => node.dataset.tabId)).toEqual(['task:41', 'role:crm_photo', 'user:12']);
+  expect(group().nextElementSibling.dataset.tabId).toBe('5');
+  expect(await patch()).toEqual({tabs: {gteam: {name: 'Équipe', color: 'amber', order: 0, tabs: ['task:41', 'role:crm_photo', 'user:12']}}});
+
+  // Closing the current record goes on with its group; once only unloaded tabs are left, the list comes back.
+  tab('role:crm_photo').querySelector('[data-open-key]').click(); await flush();
+  tab('role:crm_photo').querySelector('[data-close]').click(); await flush();
+  expect(W.selected()).toBe('task:41');
+  tab('5').querySelector('[data-close]').click(); tab('task:41').querySelector('[data-close]').click(); await flush();
+  expect([W.opened(), W.selected()]).toEqual([[], null]); expect(app.classList.contains('table-view')).toBe(true);
+  expect(texts()).toEqual(['Utilisateur 12']);
+
+  // « Tout fermer » removes the group from the account; the one this page cannot show stays.
+  document.querySelector('.close-all').click(); await flush();
+  expect(group()).toBeNull(); expect(await patch()).toEqual({tabs: {gteam: null}});
+});
+
 test('the account keeps the menu as it was left: open submenus and the minimized state (#1535)', async () => {
   const link = page => ({type: 'url', title: page, page, href: 'http://localhost/CRM/' + page, icon: ''});
   const group = (id, title, children) => ({type: 'submenu', id, title, icon: '', children});

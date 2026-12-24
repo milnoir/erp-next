@@ -38,8 +38,14 @@
 .user-identity .contact-actions{margin-top:10px;flex-wrap:wrap}
 .user-details{display:grid;gap:var(--workspace-gap)}
 .user-details .workspace-facts{margin:0}
+.user-workspace .workspace-facts>div:has(.user-devices){grid-column:1/-1}
+.user-workspace .workspace-facts+.button{margin-top:10px}
+.user-workspace .workspace-facts .button{max-width:100%;height:auto;white-space:normal;text-align:left}
 .user-role-label{display:inline-flex;align-items:center;max-width:100%;font-size:11px;line-height:1.6;padding:2px 6px;border-radius:5px;background:var(--field);color:var(--text);overflow-wrap:anywhere}
 .user-color{display:inline-block;vertical-align:middle;margin-right:6px;width:11px;height:11px;border-radius:50%;background:var(--role-color);border:1px solid var(--border)}
+.user-devices{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.user-devices li{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.user-devices .button{flex:none}
 .user-hint{display:block;font-size:11px;line-height:1.5;color:var(--muted);margin:6px 0 0}
 .user-edit-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));align-items:start;gap:12px}
 .user-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12px;color:var(--text)}

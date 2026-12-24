@@ -28,6 +28,11 @@
   const currentEditor=()=>editors.get(selected);
   const currentRecord=()=>currentEditor()?.draft||records.get(selected);
   const openKey=key=>openRecord(idOf(key),kindOf(key));
+  // Tabs of the account's groups (#1677) come back with the page and load on their first click: until then they sit in
+  // the row (opened) and here with their saved name, but no page counts them as open records (live()).
+  const dormant=new Map(),live=()=>dormant.size?opened.filter(key=>!dormant.has(key)):opened,groups=()=>window.CrmNextTabGroups;
+  const kindLabel=key=>{const label=String(specOf(key)?.label||t('fiche'));return label.charAt(0).toLocaleUpperCase()+label.slice(1);};
+  let fromRecord=false;
   function notify(message){host.notify(message);}
   function modal(title,content){host.modal(title,content);}
   function safeHref(value){return host.safeHref(value,config.baseUrl);}
@@ -196,7 +201,7 @@
   }
   // A record saved under a new id (a created role) keeps its tab, scroll position and modules.
   function rekey(old,next){
-    records.set(next,records.get(old));records.delete(old);opened=opened.map(value=>value===old?next:value);if(selected===old)selected=next;if(renderedKey===old)renderedKey=next;
+    groups()?.rekey(old,next);records.set(next,records.get(old));records.delete(old);opened=opened.map(value=>value===old?next:value);if(selected===old)selected=next;if(renderedKey===old)renderedKey=next;
     if(scrollStates.has(old)){scrollStates.set(next,scrollStates.get(old));scrollStates.delete(old);}controlSnapshots.delete(old);recordModules.set(next,recordModules.get(old));recordModules.delete(old);
   }
   async function saveRecord(close=false,fields=null){
@@ -215,27 +220,30 @@
     }catch(error){notify(error.message);if(selected===key)renderRecord();}
   }
   function chrome({newKey=null}={}){
-    window.CrmNextLayout.workspaceState(fullList,opened.length>0,fullRecord);$('#app').classList.toggle('table-view',fullList||!selected);$('#app').classList.toggle('record-view',fullRecord&&!fullList&&!!selected);
-    const tabsHost=$('#record-tabs'),existing=new Map([...tabsHost.children].map(tab=>[tab.dataset.tabId,tab]));
-    const reordered=[...existing.keys()].join(',')!==opened.map(String).join(',');
+    opened=groups()?.arrange(opened)||opened;
+    window.CrmNextLayout.workspaceState(fullList,opened.length>0,fullRecord);$('#app').classList.toggle('table-view',fullList||!opened.length);$('#app').classList.toggle('record-view',fullRecord&&!fullList&&!!selected);
+    const tabsHost=$('#record-tabs'),existing=new Map([...tabsHost.querySelectorAll('.record-tab')].map(tab=>[tab.dataset.tabId,tab]));
+    const reordered=[...existing].map(([key,tab])=>key+' '+(tab.closest('.tab-group')?.dataset.tabGroup||'')).join()!==opened.map(key=>key+' '+(groups()?.of(key)||'')).join();
     if(reordered)window.CrmNextTabs.cancel();
     const tabs=opened.map(key=>{
-      const record=records.get(key),name=record?.name||String(key),trashed=record?.trashed||record?.statusSlug==='trash';
+      const record=records.get(key),name=record?.name||dormant.get(key)||(dormant.has(key)?kindLabel(key)+' '+idOf(key):String(key)),trashed=record?.trashed||record?.statusSlug==='trash';
       let tab=existing.get(String(key));
       if(!tab){tab=document.createElement('div');tab.className='record-tab';tab.dataset.tabId=String(key);tab.innerHTML='<button data-open-key="'+key+'"></button><button class="icon-button" data-close="'+key+'">'+icon('xmark')+'</button>';}
       tab.classList.toggle('current',selected===key);tab.classList.toggle('is-trash',!!trashed);
       const primary=tab.firstElementChild,label=icon(specOf(key)?.icon||'file-lines')+' '+esc(name);
       if(primary.innerHTML!==label)primary.innerHTML=label;
-      primary.setAttribute('aria-current',String(selected===key));primary.title=trashed?t('{name} · Corbeille · Glisser pour réordonner',{name}):t('{name} · Glisser pour réordonner',{name});
+      primary.setAttribute('aria-current',String(selected===key));primary.title=trashed?t('{name} · Corbeille · Glisser pour déplacer ou grouper',{name}):t('{name} · Glisser pour déplacer ou grouper',{name});
       tab.lastElementChild.setAttribute('aria-label',t('Fermer {name}',{name}));return tab;
     });
-    if(reordered){const scroll=tabsHost.scrollLeft;tabsHost.replaceChildren(...tabs);tabsHost.scrollLeft=scroll;}
-    const index=opened.indexOf(selected);$('#position').textContent=opened.length?(index+1)+' / '+opened.length:'';$('[data-action="previous"]').disabled=index<=0;$('[data-action="next"]').disabled=index<0||index>=opened.length-1;
-    window.CrmNextTabs.sync?.({selected,newKey,onSelect:openKey});
-    document.querySelectorAll('[data-action="view"]').forEach(button=>{button.setAttribute('aria-pressed',String(fullList));button.disabled=!selected;});$('[data-action="record-view"]').setAttribute('aria-pressed',String(fullRecord));
+    if(groups())groups().render(opened,tabs,selected);
+    else if(reordered){const scroll=tabsHost.scrollLeft;tabsHost.replaceChildren(...tabs);tabsHost.scrollLeft=scroll;}
+    const index=opened.indexOf(selected);$('#position').textContent=index<0?'':(index+1)+' / '+opened.length;$('[data-action="previous"]').disabled=index<=0;$('[data-action="next"]').disabled=index<0||index>=opened.length-1;
+    window.CrmNextTabs.sync?.({selected,newKey,onSelect:openKey,caption:kindLabel});
+    document.querySelectorAll('[data-action="view"]').forEach(button=>{button.setAttribute('aria-pressed',String(fullList));button.disabled=!opened.length;});$('[data-action="record-view"]').setAttribute('aria-pressed',String(fullRecord));
     syncSaveState();$('#workspace').setAttribute('aria-label',t('Fiche {label}',{label:specOf(selected)?.label||''}));
     $('.mobile-workspace-head').innerHTML='<button class="icon-button" data-action="mobile-back" aria-label="'+esc(t('Retour à la liste'))+'">'+icon('chevron-left')+'</button><strong>'+esc(records.get(selected)?.name||t('Fiche'))+'</strong><button class="icon-button" data-close="'+selected+'" aria-label="'+esc(t('Fermer la fiche'))+'">'+icon('xmark')+'</button>';
-    each('selected',selected,opened);activeNav();
+    each('selected',selected,live());activeNav();
+    groups()?.save(key=>dormant.get(key)??(records.get(key)?.detailsLoaded?records.get(key).name:''));
   }
   function renderRecord(){
     if(renderedKey===selected&&(moduleBusy(selected)||keeps(selected))){pendingModuleRender=true;syncSaveState();return;}
@@ -249,7 +257,7 @@
     window.CrmNextResponsiveWorkspace?.attach(content,{kind:record?.detailsLoaded?kind:null,recordKey:selected});
     syncSaveState();each('prepare',content,record,kind);window.CrmNextRecordActions.enhance(content);window.CrmNextControls.enhance(content);each('enhance',content,record,kind);if(controlSnapshots.has(selected)&&window.CrmNextControls.restore?.(content,controlSnapshots.get(selected)))controlSnapshots.delete(selected);$('#record-scroll').scrollTop=content.classList.contains('workspace-block-mode')?0:scrollStates.get(selected)||0;chrome();
   }
-  async function openRecord(id,kind=host.defaultKind()){
+  async function openRecord(id,kind=host.defaultKind(),{reload=false}={}){
     if(moduleBusy(selected)){notify(t('Attendez la fin de l’action en cours.'));return;}
     // An application part may hold the switch (beforeOpen() returns false, or a promise of false).
     for(const part of parts){if(!part.beforeOpen)continue;let leave=part.beforeOpen();if(leave?.then)leave=await leave;if(leave===false)return;}
@@ -257,10 +265,11 @@
     const previous=selected,previousIndex=opened.indexOf(previous),isNew=!opened.includes(key);
     const direction=isNew||opened.indexOf(key)>=previousIndex?1:-1;
     const reveal=()=>{if(previous!=null&&previous!==key)window.CrmNextMotion.animate($('#record-content'),[{opacity:.78,transform:'translateX('+direction*24+'px)'},{opacity:1,transform:'none'}],{duration:180});};
-    if(records.get(key)?.detailsLoaded&&!isNew){const show=()=>{selected=key;fullList=false;renderRecord();};if(fullList)changeView(show);else show();reveal();return;}
-    if(!records.has(key))records.set(key,{id:host.recordId(id,kind),name:t('Chargement…')});
+    const name=dormant.get(key);dormant.delete(key);groups()?.reveal(key);
+    if(records.get(key)?.detailsLoaded&&!isNew&&!reload){const show=()=>{selected=key;fullList=false;renderRecord();};if(fullList)changeView(show);else show();reveal();return;}
+    if(!records.has(key))records.set(key,{id:host.recordId(id,kind),name:name||t('Chargement…')});
     let clear;const show=()=>{
-      selected=key;if(isNew)opened.splice(previousIndex<0?opened.length:previousIndex+1,0,key);fullList=false;chrome({newKey:isNew?key:null});detachModules();window.CrmNextControls.release($('#record-content'));window.CrmNextResponsiveWorkspace?.detach();$('#record-content').replaceChildren();renderedKey=null;$('#record-scroll').scrollTop=0;
+      selected=key;if(isNew){opened.splice(previousIndex<0?opened.length:previousIndex+1,0,key);if(fromRecord)groups()?.link(key,previous);}fullList=false;chrome({newKey:isNew?key:null});detachModules();window.CrmNextControls.release($('#record-content'));window.CrmNextResponsiveWorkspace?.detach();$('#record-content').replaceChildren();renderedKey=null;$('#record-scroll').scrollTop=0;
     clearRecordLoading();clear=window.CrmNextSkeleton.show($('#record-content'),workspaceShape(kind));clearRecordLoading=clear;recordRequests.set(key,token);
     };if(previous==null||fullList)changeView(show);else show();
     try{
@@ -276,8 +285,16 @@
   }
   function closeRecord(key,discard=false,animate=true){
     if(editors.get(key)?.busy||moduleBusy(key))return;if(!discard&&(editors.get(key)?.dirty()||moduleDirty(key)))return confirmDiscard(()=>closeRecord(key,true));const closingCurrent=selected===key;
-    const close=()=>{if(closingCurrent){if(specOf(key)?.leave?.(key)===false)return;++requestSequence;rememberScroll();}for(const controller of Object.values(recordModules.get(key)?.controllers||{}))controller?.destroy?.();recordModules.delete(key);window.CrmNextResponsiveWorkspace?.forget?.(key);controlSnapshots.delete(key);each('forget',key);editors.get(key)?.release();editors.delete(key);records.delete(key);recordRequests.delete(key);scrollStates.delete(key);opened=opened.filter(item=>item!==key);if(closingCurrent){selected=opened.at(-1)||null;renderRecord();}else chrome();};
-    if(animate&&closingCurrent&&opened.length===1)changeView(close);else close();
+    const close=()=>{if(closingCurrent){if(specOf(key)?.leave?.(key)===false)return;++requestSequence;rememberScroll();}for(const controller of Object.values(recordModules.get(key)?.controllers||{}))controller?.destroy?.();recordModules.delete(key);window.CrmNextResponsiveWorkspace?.forget?.(key);controlSnapshots.delete(key);each('forget',key);editors.get(key)?.release();editors.delete(key);records.delete(key);recordRequests.delete(key);scrollStates.delete(key);dormant.delete(key);opened=opened.filter(item=>item!==key);
+      // The next record is the last one open, in the same group when there is one; with none left, the list takes over.
+      if(closingCurrent){const group=groups()?.of(key),left=live();selected=(group&&left.filter(item=>groups().of(item)===group).at(-1))||left.at(-1)||null;if(!selected)fullList=opened.length>0;renderRecord();}else chrome();};
+    if(animate&&closingCurrent&&live().length===1)changeView(close);else close();
+  }
+  // Several tabs at once, the current one last so that no other record shows in between.
+  function closeRecords(keys){
+    const run=()=>{for(const key of [...keys].sort((a,b)=>(a===selected)-(b===selected)))closeRecord(key,true,false);};
+    const close=()=>{if(keys.some(key=>editors.get(key)?.busy||moduleBusy(key)))return;if(live().every(key=>keys.includes(key)))changeView(run);else run();};
+    if(keys.some(key=>editors.get(key)?.dirty()||moduleDirty(key)))confirmDiscard(close);else close();
   }
   async function copy(value,button){
     if(value==null||value===''){notify(t('Valeur non renseignée'));return;}
@@ -291,12 +308,12 @@
     switch(name){
       case 'toggle-nav':window.CrmNextShell.toggleNav();activeNav();return;
       case 'swap-panes':window.CrmNextLayout.swap();return;
-      case 'view':changeView(()=>{fullList=!fullList;fullRecord=false;});return;
+      case 'view':changeView(()=>{fullList=!fullList;fullRecord=false;if(!selected)renderRecord();});return;
       case 'record-view':changeView(()=>{fullRecord=!fullRecord;fullList=false;});return;
-      case 'restore-workspace':changeView(()=>{fullList=false;fullRecord=false;});return;
+      case 'restore-workspace':changeView(()=>{fullList=false;fullRecord=false;if(!selected)renderRecord();});return;
       case 'mobile-back':case 'back':fullList=true;chrome();return;
       case 'previous':case 'next':{const key=opened[opened.indexOf(selected)+(name==='next'?1:-1)];if(key!=null){each('step');openKey(key);}return;}
-      case 'close-all':{const close=()=>{if([...editors.values()].some(editor=>editor.busy)||opened.some(moduleBusy))return;changeView(()=>[...opened].forEach(key=>closeRecord(key,true,false)));};if([...editors.values()].some(editor=>editor.dirty())||opened.some(moduleDirty))confirmDiscard(close);else close();return;}
+      case 'close-all':closeRecords([...opened]);return;
       case 'close-modal':$('#modal').close();return;
       case 'save':case 'save-close':void saveRecord(name==='save-close',scopeOf(button));return;
       case 'cancel':{const scope=scopeOf(button);if(scope)currentEditor().cancelFields(scope);else currentEditor()?.cancel();return;}
@@ -304,7 +321,7 @@
       case 'retry-editor':currentEditor()?.load().catch(error=>notify(error.message));return;
       case 'list-filters':Promise.resolve(setting('filters')?.()?.filters(body=>modal(t('Filtres'),body))).catch(error=>notify(error.message));return;
       case 'copy-id':if(record)copy(record.id,button);return;
-      case 'retry-record':{const key=selected;opened=opened.filter(item=>item!==key);openKey(key);return;}
+      case 'retry-record':openRecord(idOf(selected),kindOf(selected),{reload:true});return;
       case 'create':createMenu(button);return;
       case 'menu-create':if(button.dataset.createType)openCreate(button.dataset.createType,button);else createMenu(button);return;
       case 'logout':location.href=config.logoutUrl;return;
@@ -343,8 +360,12 @@
     document.addEventListener('prototype:open-filters',()=>action('list-filters'));
     document.addEventListener('prototype:notice',event=>notify(event.detail));
     document.addEventListener('prototype:tabs-reorder',event=>{opened=event.detail;chrome();});
+    // Opened from the record on screen, or from a menu or dialog it opened, a record joins its group; from the list,
+    // the search or the menu it stays outside.
+    const trace=event=>{const target=event.target;if(target instanceof Element&&!target.closest('dialog,[popover]'))fromRecord=!!target.closest('#record-content');};
+    for(const type of ['pointerdown','focusin','click'])document.addEventListener(type,trace,true);
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]'))window.CrmNextRecords.closeMenu();});
-    window.addEventListener('beforeunload',event=>{if(some('unsaved')||opened.some(key=>moduleDirty(key)||moduleBusy(key))){event.preventDefault();event.returnValue='';}});
+    window.addEventListener('beforeunload',event=>{if(some('unsaved')||live().some(key=>moduleDirty(key)||moduleBusy(key))){event.preventDefault();event.returnValue='';}});
     window.addEventListener('pagehide',rememberScroll);
   }
   // A collection page's region in the list pane: the application's shell may already hold it.
@@ -405,19 +426,25 @@
     syncSaveState();
     // A page's opens(query) names the kind its route opens in a tab: its loading skeleton shows right away.
     const kind=page?.opens?.(config.route.query||{});
+    groups()?.connect({keys:()=>opened,set(keys){opened=keys;chrome();},close:closeRecords});
+    // Phones show no tabs: their groups wait for a wider screen. The page starts on its list, or on the record it links to.
+    if(!window.matchMedia?.('(max-width: 767px)')?.matches)for(const {key,name} of groups()?.restore(key=>String(host.keyOf(idOf(key),kindOf(key)))===key)||[]){
+      const id=host.keyOf(idOf(key),kindOf(key));opened.push(id);dormant.set(id,name);fullList=!kind;
+    }
     if(kind)clearRecordLoading=window.CrmNextSkeleton.show($('#record-content'),workspaceShape(kind));
   }
   function after(){
     // A refused page also lands on the dashboard (CrmAccess::deniedUrl()); home shows the notice in its card.
     if(accessDenied&&config.route.page!=='home')notify(t(ACCESS_DENIED));
     window.CrmNextRowContextMenu?.configure({items:contextItems,run:runContext,notice:notify});
+    if(dormant.size)chrome();
     $('#app').removeAttribute('data-layout-pending');
   }
   host.page('home',{match:()=>config.route?.page==='home',mount:homePage});
   host.lifecycle({before,after,fallback:pendingPage});
   const api={
     extend(part){parts.push(part);return api;},setting,
-    selected:()=>selected,opened:()=>opened,records,editors,modules:recordModules,
+    selected:()=>selected,opened:live,records,editors,modules:recordModules,
     open:openRecord,openKey,close:closeRecord,render:renderRecord,chrome,sync:syncSaveState,view:changeView,save:saveRecord,guarded:guardedAction,attach:attachEditor,
     editor:currentEditor,record:currentRecord,interacting,dirty:moduleDirty,busy:moduleBusy,
     defer(){pendingModuleRender=true;},pending:()=>pendingModuleRender,flush(){pendingModuleRender=false;renderRecord();},idle,clearLoading:()=>clearRecordLoading(),rekey,

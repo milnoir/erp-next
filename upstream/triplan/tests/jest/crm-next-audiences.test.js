@@ -2,7 +2,7 @@ const fs=require('fs');
 const path=require('path');
 const source=fs.readFileSync(path.join(__dirname,'../../assets/crm-next/audiences-page.js'),'utf8');
 const rules=(extra={})=>({leads:{kinds:[],destinations:[],activities:[],editions:[],statuses:[],payments:[],origins:[],...(extra.leads||{})},
-  contacts:{cities:[],consent:[],last_trip:{mode:'',months:0},last_click:{mode:'',days:0},last_reply:{mode:'',days:0},...(extra.contacts||{})},exclude:{editions:[],...(extra.exclude||{})}});
+  contacts:{cities:[],consent:[],last_trip:{mode:'',months:0},last_click:{mode:'',days:0},last_reply:{mode:'',days:0},interest:{destinations:[],near:[]},...(extra.contacts||{})},exclude:{editions:[],...(extra.exclude||{})}});
 const audience=(id,name,extra={})=>({id,name,kind:'dynamic',rules:rules(extra.rules||{}),count:120,counted_at:'2026-12-08T10:00:00Z',updated_at:'2026-12-08T10:00:00Z',updated_by:'Admin Triplan',...extra,...(extra.rules?{rules:rules(extra.rules)}:{})});
 const options={kinds:[{value:'group_trip',label:'Voyages de groupe'},{value:'activity',label:'Activités'}],statuses:[{value:'past_trip',label:'Voyage terminé'},{value:'new',label:'Non traité'}],
   payments:[{value:'paid',label:'Payé'}],channels:[{value:'email',label:'Email'},{value:'whatsapp',label:'WhatsApp'}],topics:[{value:'group_trips',label:'Voyages en groupe'}],
@@ -113,6 +113,18 @@ test('engagement criteria: last click and last reply within or not for N days (#
   const sent=JSON.parse(calls('preview').at(-1)[2].rules).contacts;
   expect(sent.last_click).toEqual({mode:'within',days:30});
   expect(sent.last_reply).toEqual({mode:'not_within',days:365});
+});
+
+test('the people interested in a destination, or who already went near it, are two more criteria (#988)',async()=>{
+  list.audiences.push(audience(6,'Départ Merzouga',{rules:{contacts:{interest:{destinations:[40],near:[41,42]}}}}));
+  await mount();
+  expect(texts('.audience-item-rules').at(-1)).toBe('Intéressés par Merzouga · Anciens voyageurs de 2 destinations');
+  const choose=(key,value)=>{const input=q('[data-rule-key="'+key+'"]');[...input.options].forEach(option=>{option.selected=option.value===value;});input.dispatchEvent(new Event('change',{bubbles:true}));};
+  expect(q('[data-rule-key="interest"]').dataset.placeholder).toBe('Indifférent');
+  choose('interest','40');await wait();
+  expect(JSON.parse(calls('preview').at(-1)[2].rules)).toEqual(rules({leads:{kinds:['group_trip'],statuses:['past_trip']},contacts:{cities:['Rabat'],interest:{destinations:[40],near:[]}}}));
+  choose('near','40');await wait();
+  expect(JSON.parse(calls('preview').at(-1)[2].rules).contacts.interest).toEqual({destinations:[40],near:[40]});
 });
 
 test('a new imported list reads pasted text or a file, previews what it recognized and creates the list (#963, #974)',async()=>{

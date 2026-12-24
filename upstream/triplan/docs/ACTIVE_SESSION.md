@@ -1,3 +1,198 @@
+# CRM Next: groups of open tabs (v2) — #1677 — 2026-12-24
+
+- Shared core, to sync to ERP Next. Branch `feature/1677-tab-groups-20261224` from `develop`; PR to `develop` only.
+- Open records can be grouped, named, coloured and folded; the groups are saved to the account. Mockup approved by the user
+  on 2026-12-24. See [crm-next-core.md](crm-next-core.md#groups-of-open-tabs).
+- After a reload the page starts on its list; the groups are behind « Revenir aux fiches ouvertes ».
+
+# Staff app: notifications on the phones (v2) — #1638 — 2026-12-24
+
+- Epic #1631. Branch `feature/1638-android-push-20261224` from `develop`; PR to `develop` only. Android first, iPhone after the Apple account.
+- Server side: a phone's address follows its key, one notice per booking, a choice of lead types per person. See
+  [field-module.md](field-module.md#notifications-of-the-staff-app-1638-2026-12-24-staging-only).
+- On staging since 2026-12-24 (#1672, `b0217f718`). The test app « Triplan essai » is in the Firebase project of staging, and
+  real messages reached the Android emulator the same day. Its code waits on `triplan_mobile`, same branch name as the contract.
+- Open: a real Android phone, a request sent from the site end to end, the iPhone (#1636), production.
+- To decide with the user: the trip news a guide receives; what a notice of the inbox opens (#982); reminders of untreated leads.
+
+# Field app: the ticket scanner always reads on Android (v2) — 2026-12-24
+
+- Found while building the Android app (#1633): on an Android 16 emulator, the browser's own QR reader said it knew QR
+  codes and never read one. The web page had the same path; not seen on a real phone. Branch
+  `fix/field-qr-scanner-jsqr-20261224` from `develop`, no issue. jsQR now reads the tickets and is downloaded with the
+  trips. See [TICKETS.md](TICKETS.md#the-scanner-on-présences-1284) and the
+  [release note](releases/2026-12-24-ticket-scanner-android.md).
+- `triplan_mobile` copies `field-app.js`: its next copy brings this, and it can then drop its own removal of
+  `BarcodeDetector`.
+- On staging since 2026-12-24 (#1670), checked there with both broken readers and the network cut.
+- Open: a scan with a real Android phone.
+
+# Campaigns: automatic journeys (v2) — #990 — 2026-12-24
+
+- Marketing epic #957. Branch `feature/990-journeys-20261223` from `develop`; PR to `develop` only.
+- « Parcours automatiques » in « Campagnes »: birthday, anniversary of a trip, former travellers and the newsletter's welcome,
+  each with its switch, its ready-made message and its results. Marketing consent, caps and the emergency stop apply; one
+  message per person and occasion. All off by default. See [MARKETING.md](MARKETING.md#automatic-journeys-990).
+- User decisions (2026-12-23): no loyalty points; the return journey only for those who reach the delay once it is on; WhatsApp
+  when accepted, else email.
+- By email for now. Next: one WhatsApp template per journey, to approve before it is sent to Meta. Not built: the visual editor.
+- On staging since 2026-12-24 (#1668), all off. Checked there, changes rolled back: the two unique keys refuse a second message; the four
+  ready-made messages have nothing left to write; reading the data takes about a second. Over 30 days: 490 birthdays (none
+  accepts marketing emails), 312 anniversaries and 280 returns (one reachable each). It also showed the 48 subscribers of the old newsletter list,
+  who carry the date they entered the consent register, as new ones: the welcome now leaves them out.
+- Real test on staging on 2026-12-24, email through Amazon SES for its duration, with Amazon's test addresses: the welcome left
+  at 07:53, 11 minutes after the sign-up; the birthday, the trip's anniversary and two returns at 10:13; all delivered, and nothing more when the
+  same day was looked at again. Then all four turned off and the email service put back. Left there: messages 34 to 37, five sends,
+  contacts « TEST parcours 990 » 208951, 208952, 208954, 208956, trips 208953 and 208955, newsletter sign-up 208957.
+- It showed two emails at the same minute one year after a trip: « Retour » now waits 18 months, and never leaves on the day of
+  « Anniversaire du voyage » (user decision, 2026-12-24; branch `fix/990-return-18-months-20261224`).
+- Not checked: openings and clicks by a real reader.
+
+# Campaigns: departures to fill (v2) — #988 — 2026-12-23
+
+- Marketing epic #957. Branch `feature/988-fill-departures-20261223` from `develop`; PR to `develop` only.
+- « Campagnes » lists the departures too empty for the days left (under 10 % at 21 days, 20 % at 14, 40 % at 7, changeable, also by
+  destination) and prepares, for one, the audience and the email or WhatsApp draft; it then says the places each campaign
+  filled. Nothing is sent without the usual test and launch. See [MARKETING.md](MARKETING.md#departures-to-fill-988).
+- Audiences gain « Intéressés par la destination » and « Ou déjà partis vers ». The paid occupancy rule is unchanged; it can now
+  also say which requests hold the places.
+- On staging since 2026-12-23 (#1665). Checked there the same day, in transactions rolled back: 9 of the 23 departures on sale are
+  under their step; 12 email drafts and a WhatsApp one had nothing left to write; a departure of 19 places left the list at
+  its 8th paid place; a campaign counted its own 2 places. A test draft prepared from the page the same day (Imilchil, 8 January 2027) stays there, unsent; it showed that
+  the other cards could be trips leaving before the campaign's own, now chosen last. Not done: a real send.
+- Not covered: the pages each person viewed (the CRM does not keep them) and WhatsApp's limited-time offer template.
+
+# Leads: exact times of status changes, confirmation without a client (production hotfix) — #1657 — 2026-12-23
+
+- Issue #1657 (`v1`, bug). Branch `hotfix/1657-lead-status-history-20261223` from `main`, then the `develop` port. A status
+  change no longer damages the time of the older ones, and a group trip lead without a client can be confirmed. Rows
+  already damaged were repaired on 2026-12-24 where the time could be proven. See the [release note](releases/2026-12-23-lead-status-history.md).
+- Live on staging (PR #1658, `a5ded7137`) and in production (PR #1661, `d7274b598`) since 2026-12-23. Checked on staging with
+  invented leads, since deleted.
+- Repair of the old rows, 2026-12-24: 14,588 of 22,012 damaged times in production (10,155 leads), 7,445 on staging (7,387
+  leads), all read back right. Script: `scripts/wp-cli/repair-lead-status-times.php` (PR #1673 and PR #1674); its `undo` puts
+  the old values back. The other times are lost. Nothing open.
+
+# Waiting lists: automatic alerts (v2) — #989 — 2026-12-23
+
+- Marketing epic #957. Branch `feature/989-waitlist-alerts-20261223` from `develop`; PR to `develop` only.
+- When a full date has a free seat again or a trip gets a new date, the « Me prévenir » registrants are told by WhatsApp and
+  email, all at once, at any hour; the history and the bookings show in « Listes d'attente », now a page of the new
+  interface. Booking and capacity rules are unchanged. See [MARKETING.md](MARKETING.md#waiting-list-alerts-989).
+- The public « Me prévenir » form refuses a date that still has a bookable seat and offers to book it.
+- Off until a marketing manager turns it on with an approved template that fits. On staging: « liste_attente_place », approved
+  by Meta on 2026-12-23 on the test account. Production needs its own, linking to triplan.ma, at the v2 launch (#622).
+- On staging since 2026-12-23 (#1655). Real test the same day: booking cancelled at 21:40:58 UTC, WhatsApp sent at 21:45:18
+  and delivered (4 min 20 s); the history shows it. Staging data restored, alert off again.
+- Not checked with a real message: the alert's email, checked with a simulated send only.
+
+# Staff app: leads for the sales team (v2) — #1637 — 2026-12-23
+
+- Epic #1631. Branch `feature/1637-app-leads-20261223` from `develop`; PR to `develop` only.
+- From the app, a commercial finds a lead, calls or writes on WhatsApp, changes its status and writes the note, through the
+  CRM's own services. Screens in `triplan_mobile` (`develop`). See
+  [field-module.md](field-module.md#leads-in-the-staff-app-1637-2026-12-23-staging-only).
+- On staging since 2026-12-23 (#1654, #1656). Checked there the same day with ten invented leads: the app and the CRM
+  leave the same status, reason, steps and note, and an open CRM page loses nothing. The app's screens checked on the
+  iPhone simulator against staging. « Confirmé » on a test trip gives the same points, client status, seat and trip steps
+  from both. Since then the app also asks before confirming on a past, full or off-sale departure (branch
+  `feature/1637-app-departure-question-20261223`). Left: a real iPhone, a real Android phone, and the Google Sheet row
+  (staging's receiver refuses every row).
+
+# Inbox: answering emails, part 2 (v2) — #978 — 2026-12-23
+
+- Marketing epic #957. Branch `feature/978-inbox-emails-reply-20261223` from `develop`; PR to `develop` only.
+- An agent answers an email from « Boîte de réception »: it leaves as `contact@triplan.ma` through Amazon SES, signed with
+  their name, in the client's thread, with a file if needed. A refused or bounced reply says why and the client counts as
+  waiting again. See [MARKETING.md](MARKETING.md#emails-978).
+- The Amazon and DNS resources of staging exist since 2026-12-23:
+  [EMAIL-DNS.md](EMAIL-DNS.md#receiving-emails-for-the-inbox-978). First real email received the same day.
+- On staging since 2026-12-23 (#1651). Real emails the same day: three received (photo and PDF identical), two replies
+  delivered in 1 to 2 seconds, one with a PDF.
+- Not checked with a real email (skipped by the user): the client's answer coming back to the CRM, checked with test data
+  only, and the thread as the client sees it. To check at the v2 launch (#622).
+
+# Staff app: guides' screens (v2) — #1635 — 2026-12-23
+
+- Epic #1631. Branch `feature/1635-guides-screens-20261223` from `develop`; PR to `develop` only. The screens stay the
+  web's; the app (`triplan_mobile`, same branch name) adds the keyboard, portrait and restart handling. See
+  [field-module.md](field-module.md#guides-screens-in-the-staff-app-1635-2026-12-23-staging-only).
+- Checked on the iPhone simulator: a whole group trip without network, a forced close, then sending and closure, with a demo
+  server and on staging (test trip 208808). On a real iPhone the same day (test trip 208854): sign-in, a scanned ticket and five entries, one with its photo.
+  Left for the pilot: waiting entries through a phone restart, the closure, the call and WhatsApp buttons; a real Android phone.
+- Branch `fix/1635-payments-once-20261223`: a payment whose answer was lost no longer shows twice before its resend.
+
+# Inbox: emails received, part 1 (v2) — #978 — 2026-12-23
+
+- Marketing epic #957. Branch `feature/978-inbox-emails-receive-20261223` from `develop`; PR to `develop` only.
+- Emails sent to the shared address and the website's contact form open a conversation in « Boîte de réception »: subject,
+  text, files, quoted messages folded. Junk and automatic replies go to « Emails filtrés » for 30 days, and anyone puts a
+  real one back. Schema 1.13.0 (table `wp_triplan_inbox_emails`, several files per message). See
+  [MARKETING.md](MARKETING.md#emails-978).
+- Off without the Amazon storage and its reading key, created on 2026-12-23. See
+  [EMAIL-DNS.md](EMAIL-DNS.md#receiving-emails-for-the-inbox-978). The contact form part works at once.
+- Next: part 2, answering from the CRM as `contact@triplan.ma` (above).
+
+# Staff app: sign-in form and phone keys (v2) — #1634 — 2026-12-23
+
+- Epic #1631. Branch `feature/1634-app-login-20261223` from `develop`; PR to `develop` only. User decision of the day: the
+  app has its own form, not the CRM's sign-in page in a window.
+- `CrmLoginFlow` decides once for the page and for the app (`checkPassword()`, `checkCode()`); `includes/Mobile/` holds the
+  routes, the keys and what a key opens. Switch `tp_mobile_app_enabled`, default OFF. See
+  [field-module.md](field-module.md#staff-app-sign-in-and-phone-keys-1634-2026-12-23-staging-only).
+- Users page: « Téléphones connectés » in a user's « Sécurité » section, with
+  « Couper l’accès » (core hook `users.devices`). The form itself is in `triplan_mobile`.
+- On staging since 2026-12-23 (#1644, #1646), switch on; evidence and limits in the
+  [release note](releases/2026-12-23-staff-app-sign-in.md). Left: real phones and Android.
+
+# Inbox: notice of a client who writes and cost of a reply, part 3 (v2) — #982 — 2026-12-23
+
+- Marketing epic #957. Branch `feature/982-inbox-notices-cost-20261223` from `develop`; PR to `develop` only.
+- One bell notice per client who waits: the commercial in charge, or every commercial present when nobody can answer. It
+  leaves the bells once someone replies, takes or resolves the conversation. Off production, the two test accounts only.
+- The conversation and the template dialog say what the next WhatsApp message costs. See
+  [MARKETING.md](MARKETING.md#inbox-977).
+- User decision, 2026-12-23: on phones, these notices come with the staff application (#1638), not before.
+
+# Inbox: response times, targets, waiting alert, weekly report, part 2 (v2) — #982 — 2026-12-23
+
+- Marketing epic #957. Branch `feature/982-inbox-response-times-20261223` from `develop`; PR to `develop` only.
+- Each wait of a client is recorded (schema 1.12.0, no backfill). Targets per channel in « Réglages marketing »; the bell
+  tells the commercial in charge, then administrators; « En retard » and the red waiting time in the list; « Délais de
+  réponse » by agent and by channel. New Action Scheduler job `triplan_inbox_delay_alerts`, every 5 minutes; off
+  production it tells only the two test accounts. See [MARKETING.md](MARKETING.md#inbox-977).
+
+# Mobile app: what the shell needs from the field files (v2) — #1633 — 2026-12-23
+
+- Epic #1631. Branch `feature/1633-field-app-shell-options-20261223` from `develop`; PR to `develop` only.
+- `field-sync.js` accepts `origin` (only with its own `fetch`) and `photos`. The « Terrain » page passes neither and
+  behaves as before. The shell itself is on `develop` of `triplan_mobile`.
+
+# Mobile app: native shell instead of Flutter, documentation (v2) — #1632 — 2026-12-23
+
+- Epic #1631, parts #1632 to #1639. Branch `docs/1632-native-shell-20261223` from `develop`; the shared files (AGENTS,
+  NEW-MACHINE, `triplan-crm-ui`) also go to `main` by PR. Documentation only.
+- User decisions of 2026-12-23: Capacitor shell around `field-app.js` and `field-sync.js`; accompagnateurs and
+  commerciaux; unlisted App Store link and Android APK; an early submission to Apple. Shared contract updated on its
+  `v2` branch. Pending mobile acknowledgments are checked on a phone in #1635 (lead entries in #1637).
+
+# Inbox: quick replies, channel filter, group actions, part 1 (v2) — #982 — 2026-12-23
+
+- Marketing epic #957. Branch `feature/982-inbox-quick-replies-20261223` from `develop`; PR to `develop` only.
+- « Réponses rapides »: texts shared by the team (user, 2026-12-23: everyone in the inbox may change them), with the first
+  name, the payment link and the trip link filled for the conversation. A channel filter. Several conversations
+  resolved or assigned at once; one that changed meanwhile is left as it is. Schema 1.11.0. See
+  [MARKETING.md](MARKETING.md#inbox-977).
+- Left in #982: response times, targets per channel, the waiting alert and the weekly report (part 2); notices of new
+  conversations and the cost of a reply (part 3).
+
+# CRM Next: a page that does not load no longer blames « Module des éditions » (v2) — #1628 — 2026-12-23
+
+- Found while checking #1625. Branch `fix/script-error-text-20261223` from `develop`; PR to `develop` only.
+- Triplan's `scriptError` setting in `assets/crm-next/app.js` gave every page the editions wording. It is removed: the
+  core's « Module indisponible. Réessayez. » suits every page. `crm-next-app-retry.test.js` checks it on each of them.
+- Triplan's own file: nothing to sync to ERP Next.
+
 # CRM Next core: « Réessayer » no longer says « Action en cours de raccordement » (v2) — #1625 — 2026-12-23
 
 - Found while updating the launch dossier (blocker B3 of [V2-LAUNCH.md](V2-LAUNCH.md)). Branch

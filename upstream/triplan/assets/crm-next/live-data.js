@@ -64,7 +64,7 @@
     return source.ready===true?source:null;
   }
   // A journal row; messageId opens its steps (message-timeline.js).
-  const journalRows=log=>array(log.rows).map(item=>{const incoming=item.direction==='in';return {id:'message-'+item.id,messageId:number(item.id),channel:({whatsapp:'WhatsApp',instagram:'Instagram',messenger:'Messenger'})[item.channel]||'Email',incoming,title:text(incoming?(item.text||item.title):item.title)||(({whatsapp:'Message WhatsApp',instagram:'Message Instagram',messenger:'Message Messenger'})[item.channel]||'Email'),date:text(item.created_at),source:text(item.source_label||item.source),status:text(item.status_label||item.status)};});
+  const journalRows=log=>array(log.rows).map(item=>{const incoming=item.direction==='in';return {id:'message-'+item.id,messageId:number(item.id),channel:({whatsapp:'WhatsApp',instagram:'Instagram',messenger:'Messenger'})[item.channel]||'Email',incoming,title:text(incoming&&item.channel!=='email'?(item.text||item.title):item.title)||(({whatsapp:'Message WhatsApp',instagram:'Message Instagram',messenger:'Message Messenger'})[item.channel]||'Email'),date:text(item.created_at),source:text(item.source_label||item.source),status:text(item.status_label||item.status)};});
   function messages(row) {
     const log=journal(row);
     if(log)return journalRows(log);

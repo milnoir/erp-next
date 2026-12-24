@@ -43,6 +43,9 @@
             <file>tests/phpunit/Support/CatalogueDeletionTest.php</file>
             <file>tests/phpunit/Services/PhoneVerificationTest.php</file>
             <file>tests/phpunit/Services/CrmPasswordTest.php</file>
+            <file>tests/phpunit/Support/CrmLoginFlowTest.php</file>
+            <file>tests/phpunit/Support/CrmLoginPageTest.php</file>
+            <directory>tests/phpunit/Mobile</directory>
             <file>tests/phpunit/Services/FieldTeamDirectoryTest.php</file>
             <file>tests/phpunit/Services/CrmRichContentTest.php</file>
             <file>tests/phpunit/Services/CrmCommentThreadsTest.php</file>
@@ -172,6 +175,7 @@
             <file>tests/phpunit/Models/NonGroupLeadFiltersTest.php</file>
             <file>tests/phpunit/Models/LeadCustomOptionsTest.php</file>
             <file>tests/phpunit/Models/LeadTableIdentitySummaryTest.php</file>
+            <file>tests/phpunit/Models/LeadStatusChangeTest.php</file>
             <file>tests/phpunit/Website/SiteAuthHandlerTest.php</file>
             <file>tests/phpunit/Website/ResponsiveManagedImageTest.php</file>
             <file>tests/phpunit/Website/PublicLegacyAssetsTest.php</file>
@@ -247,6 +251,9 @@
             <exclude>tests/phpunit/Support/CrmUsersTest.php</exclude>
             <exclude>tests/phpunit/Services/PhoneVerificationTest.php</exclude>
             <exclude>tests/phpunit/Services/CrmPasswordTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmLoginFlowTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmLoginPageTest.php</exclude>
+            <exclude>tests/phpunit/Mobile</exclude>
             <exclude>tests/phpunit/Services/RoomMapTest.php</exclude>
             <exclude>tests/phpunit/Services/EditionRoomsTest.php</exclude>
             <exclude>tests/phpunit/Services/EditionPlacementTest.php</exclude>
@@ -318,6 +325,7 @@
             <exclude>tests/phpunit/Models/NonGroupLeadFiltersTest.php</exclude>
             <exclude>tests/phpunit/Models/LeadCustomOptionsTest.php</exclude>
             <exclude>tests/phpunit/Models/LeadTableIdentitySummaryTest.php</exclude>
+            <exclude>tests/phpunit/Models/LeadStatusChangeTest.php</exclude>
             <exclude>tests/phpunit/Website/SiteAuthHandlerTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/BookingPhoneNumberTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/DestinationConfirmationPageTest.php</exclude>

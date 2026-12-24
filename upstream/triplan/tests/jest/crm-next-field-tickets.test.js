@@ -125,10 +125,12 @@ describe('ticket scanner on Présences (#1284)',()=>{
   let codes,track,camera;
   const link=id=>'https://staging.triplan.ma/CRM/terrain/?billet='+id;
   const frame=async()=>{jest.advanceTimersByTime(200);await settle();};
-  async function presences(data){
+  /** jsdom never loads a script tag: the reader's download stays under way until the test ends it. */
+  const jsqrTags=()=>[...document.head.querySelectorAll('script[src*="vendor/jsqr.js"]')];
+  async function presences(data,app=false){
     window.history.replaceState(null,'','/CRM/terrain/?edition_id=318&vue=presences');
     document.body.innerHTML='<main></main>';host=document.querySelector('main');
-    controller=window.TriplanNextFieldApp.mount(host,{sync:data,config:{user:{id:17},route:{query:{edition_id:'318'}},fieldApp:{enabled:true,restUrl:location.origin+'/wp-json/triplan/v1/',restNonce:'aaaaaaaaaa'}},history:window.history,notice:()=>{}});
+    controller=window.TriplanNextFieldApp.mount(host,{sync:data,config:{user:{id:17},route:{query:{edition_id:'318'}},fieldApp:{enabled:true,app,restUrl:location.origin+'/wp-json/triplan/v1/',restNonce:'aaaaaaaaaa'}},history:window.history,notice:()=>{}});
     await controller.ready;await settle();
   }
   beforeEach(()=>{
@@ -139,7 +141,7 @@ describe('ticket scanner on Présences (#1284)',()=>{
     Object.defineProperty(HTMLMediaElement.prototype,'pause',{value:jest.fn(),configurable:true});
     window.BarcodeDetector=class{static async getSupportedFormats(){return ['qr_code'];}async detect(){const code=codes.shift();return code?[{rawValue:code}]:[];}};
   });
-  afterEach(()=>{delete window.BarcodeDetector;delete window.jsQR;delete navigator.mediaDevices;});
+  afterEach(()=>{delete window.BarcodeDetector;delete window.jsQR;delete navigator.mediaDevices;for(const node of jsqrTags())node.remove();});
 
   test('the button opens the back camera; the first code read closes it and the big toast says what it was',async()=>{
     const data=sync();await saved(data);online=false;
@@ -206,6 +208,52 @@ describe('ticket scanner on Présences (#1284)',()=>{
     expect(window.jsQR).toHaveBeenCalledWith(expect.any(Uint8ClampedArray),640,360,{inversionAttempts:'dontInvert'});
     expect(toastText()).toContain('Présent : Sara <b>Chihab</b>');
     canvas.mockRestore();delete HTMLVideoElement.prototype.videoWidth;delete HTMLVideoElement.prototype.videoHeight;
+    data.destroy();
+  });
+
+  // An Android phone without Google's barcode module: BarcodeDetector is there, lists « qr_code » and never reads one.
+  test.each([['refuses every frame',async()=>{throw Error('Barcode detection service unavailable');}],['never finds a code',async()=>[]]])('a built-in reader that %s: jsQR reads the ticket',async(name,detect)=>{
+    const data=sync();await saved(data);online=false;
+    window.BarcodeDetector=class{static async getSupportedFormats(){return ['qr_code'];}detect(){return detect();}};
+    Object.defineProperty(HTMLVideoElement.prototype,'videoWidth',{get:()=>640,configurable:true});
+    Object.defineProperty(HTMLVideoElement.prototype,'videoHeight',{get:()=>480,configurable:true});
+    const canvas=jest.spyOn(HTMLCanvasElement.prototype,'getContext').mockImplementation(()=>({drawImage:jest.fn(),getImageData:(x,y,w,h)=>({data:new Uint8ClampedArray(w*h*4),width:w,height:h})}));
+    await presences(data);
+    host.querySelector('[data-field-scan-open]').click();await settle();await frame();
+    // jsQR arrives while the camera is open; no ticket in the frame yet.
+    window.jsQR=jest.fn(()=>null);await frame();
+    expect(host.querySelector('[data-field-scanner]').hidden).toBe(false);
+    window.jsQR.mockReturnValue({data:link(9911)});await frame();
+    expect(host.querySelector('[data-field-scanner]').hidden).toBe(true);
+    expect(toastText()).toContain('Présent : Sara <b>Chihab</b>');expect(toastTone()).toBe('present');
+    canvas.mockRestore();delete HTMLVideoElement.prototype.videoWidth;delete HTMLVideoElement.prototype.videoHeight;
+    data.destroy();
+  });
+
+  test('jsQR is downloaded with the trip, before the first scan; where it cannot be, the built-in reader still reads',async()=>{
+    const data=sync();await saved(data);online=false;
+    server=async()=>{throw TypeError('Failed to fetch');};
+    await presences(data);
+    expect(jsqrTags()).toHaveLength(0);
+    controller.destroy();online=true;await saved(data);
+    await presences(data);
+    expect(jsqrTags()).toHaveLength(1);expect(camera).not.toHaveBeenCalled();
+    // The download fails: the scanner asks again when it opens, and reads with the phone's own reader meanwhile.
+    jsqrTags()[0].dispatchEvent(new Event('error'));await settle();
+    host.querySelector('[data-field-scan-open]').click();await settle();
+    expect(jsqrTags()).toHaveLength(1);
+    jsqrTags()[0].dispatchEvent(new Event('error'));await settle();
+    codes.push(link(9911));await frame();
+    expect(toastText()).toContain('Présent : Sara <b>Chihab</b>');
+    data.destroy();
+  });
+
+  test('in the staff app, a refused camera points to the phone’s settings (#1635)',async()=>{
+    const data=sync();await saved(data);online=false;
+    camera.mockImplementationOnce(async()=>{throw Object.assign(Error('denied'),{name:'NotAllowedError'});});
+    await presences(data,true);
+    host.querySelector('[data-field-scan-open]').click();await settle();
+    expect(host.querySelector('[data-field-scanner-status]').textContent).toBe('Accès à la caméra refusé : autorisez-le dans les réglages du téléphone.');
     data.destroy();
   });
 

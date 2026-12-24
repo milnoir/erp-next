@@ -1,0 +1,80 @@
+/* « Listes d’attente » (#989, waitlist-page.js): one column of shared cards, the automatic alert first, then one card per
+   date with its registrations, or the alerts' history. Rows follow their card's width (container query), not the window's.
+   On phones the page runs under the floating dock (--dock-space, styles.css). */
+.waitlist-page { min-width:0; min-height:0; height:100%; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; padding-bottom:var(--dock-space,0px); }
+.waitlist { display:flex; flex-direction:column; gap:var(--workspace-gap); width:100%; max-width:1100px; margin:0 auto; padding-bottom:16px; }
+.waitlist :is(a, button, summary):focus-visible { outline:2px solid var(--accent-ink); outline-offset:2px; }
+.waitlist a { color:var(--accent-ink); }
+.waitlist-card { container:waitlist-card / inline-size; display:flex; flex-direction:column; gap:12px; min-width:0; padding:18px; }
+.waitlist-card h3 { margin:0; font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
+.waitlist-card.is-loading { min-height:110px; }
+.waitlist-card.is-loading .skeleton-bar:last-child { width:60%; }
+.waitlist-meta { margin:0; color:var(--muted); font-size:var(--type-meta); line-height:1.45; overflow-wrap:anywhere; }
+
+.waitlist-alert-head { display:flex; align-items:center; justify-content:space-between; gap:12px 18px; }
+.waitlist-alert-text { display:grid; gap:6px; min-width:0; }
+.waitlist-alert-text > p:not(.waitlist-meta) { margin:0; color:var(--muted); font-size:13px; line-height:1.5; }
+.waitlist-switch { flex:none; min-width:150px; min-height:44px; cursor:pointer; }
+.waitlist-switch:has(input:disabled) { cursor:default; }
+.waitlist-template { max-width:420px; margin:0; }
+.waitlist-details > summary { display:flex; align-items:center; width:fit-content; min-height:32px; color:var(--accent-ink); font-size:13px; font-weight:600; cursor:pointer; }
+.waitlist-details ul { display:grid; gap:4px; margin:4px 0 0; padding-left:18px; color:var(--muted); font-size:13px; line-height:1.45; }
+.waitlist-details strong { color:var(--text); overflow-wrap:anywhere; }
+.waitlist-preview { margin:4px 0 0; padding:12px 14px; border-radius:var(--control-radius); background:var(--field); color:var(--text); font-size:13px; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
+.waitlist-note { display:flex; align-items:flex-start; gap:8px; margin:0; padding:10px 12px; border-radius:var(--control-radius); background:var(--field); color:var(--text); font-size:var(--type-ui); line-height:1.45; }
+.waitlist-note > i { margin-top:2px; }
+.waitlist-note .text-button { margin-left:auto; color:var(--accent-ink); font-weight:600; }
+.waitlist-note.is-warning { background:var(--warning-surface); box-shadow:inset 0 0 0 1px var(--warning-border); }
+.waitlist-note.is-warning > i { color:var(--warning); }
+.waitlist-note.is-error { border:1px solid var(--danger-border); background:var(--danger-surface); color:var(--danger); }
+/* The undo of a removal stays in reach while the list is scrolled. */
+.waitlist > .waitlist-note:has([data-waitlist-change]) { position:sticky; top:0; z-index:3; align-items:center; background:var(--surface); box-shadow:inset 0 0 0 1px var(--border), 0 4px 14px rgb(24 47 66 / 12%); }
+
+.waitlist-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
+.waitlist-filter { flex:0 1 280px; min-width:0; margin:0; }
+
+.waitlist-head { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+.waitlist-head > .waitlist-meta { flex-basis:100%; }
+.waitlist-tone { display:inline-flex; align-items:center; gap:6px; width:fit-content; padding:4px 8px; border-radius:5px; background:var(--field); color:var(--muted); font-size:var(--type-meta); font-weight:600; line-height:1.3; }
+.waitlist-tone[data-tone="good"] { color:var(--success); background:color-mix(in srgb,var(--success) 12%,var(--surface)); }
+.waitlist-tone[data-tone="bad"] { color:var(--danger); background:var(--danger-surface); }
+.waitlist-tone[data-tone="wait"] { color:var(--warning); background:var(--warning-surface); }
+a.waitlist-tone:hover { text-decoration:underline; text-underline-offset:3px; }
+
+.waitlist-rows { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
+.waitlist-row { display:grid; grid-template-columns:minmax(120px,1fr) minmax(150px,1.2fr) minmax(170px,1.6fr) 176px; align-items:start; gap:8px 16px; padding:12px 0; border-top:1px solid var(--border); font-size:13px; }
+.waitlist-row > * { min-width:0; }
+/* The history has no heading above its first row. */
+.waitlist-rows:first-child > .waitlist-row:first-child { padding-top:0; border-top:0; }
+.waitlist-row.is-contacted .waitlist-who strong { font-weight:400; }
+.waitlist-who, .waitlist-reach, .waitlist-trip, .waitlist-state { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+.waitlist-who strong, .waitlist-trip > span { overflow-wrap:anywhere; }
+.waitlist-reach a { display:inline-flex; align-items:center; gap:6px; max-width:100%; color:inherit; overflow-wrap:anywhere; }
+.waitlist-reach a:hover { color:var(--accent-ink); }
+.waitlist-reach .fa-whatsapp { color:var(--success); }
+.waitlist-reason { color:var(--muted); font-size:var(--type-meta); line-height:1.4; overflow-wrap:anywhere; }
+.waitlist-actions { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
+.waitlist-actions .button { white-space:nowrap; }
+.waitlist-remove { justify-content:center; min-width:36px; padding-inline:10px; color:var(--muted); }
+.waitlist-remove:hover:not(:disabled) { border-color:var(--danger-border); color:var(--danger); }
+.waitlist .button:disabled { opacity:.55; cursor:default; }
+.waitlist-more { align-self:center; }
+
+@container waitlist-card (max-width:720px) {
+  .waitlist-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .waitlist-state { grid-column:1 / -1; }
+  .waitlist-actions { grid-column:1 / -1; justify-content:flex-start; }
+  .waitlist-actions:empty, .waitlist-state:empty { display:none; }
+}
+@container waitlist-card (max-width:440px) {
+  .waitlist-row { grid-template-columns:minmax(0,1fr); }
+  .waitlist-alert-head { flex-direction:column; align-items:stretch; }
+  .waitlist-actions .button:not(.waitlist-remove) { flex:1; justify-content:center; }
+}
+@media (max-width:767px) { .waitlist-filter { flex-basis:100%; } }
+@media (pointer:coarse) {
+  .waitlist :is(.button, .text-button, .waitlist-details > summary, a.waitlist-tone, .waitlist-tabs [data-segment-value]), .waitlist-reach a { min-height:44px; }
+  .waitlist-head .waitlist-meta a { display:inline-flex; align-items:center; min-height:44px; }
+  .waitlist-remove { min-width:44px; }
+  .waitlist select { min-height:44px; font-size:16px; }
+}

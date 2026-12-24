@@ -6,6 +6,8 @@
 .field-bar-title span { overflow:hidden; color:var(--muted); font-size:11.5px; line-height:1.3; text-overflow:ellipsis; white-space:nowrap; }
 .field-bar-title span:empty { display:none; }
 .field-bar .icon-button { flex:0 0 44px; width:44px; height:44px; }
+/* An icon that calls, writes or opens a map is a link: no line under its glyph. */
+.field-app a.icon-button { text-decoration:none; }
 /* The sync state as an icon; a dot counts what waits or was refused. */
 .field-sync { position:relative; color:var(--muted); }
 .field-sync[data-tone="ok"] { color:var(--success); }

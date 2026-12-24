@@ -1,7 +1,8 @@
 /* « Notifications push » (#659): the classic /CRM/notification-settings page. One row per CRM user (administrators,
    commercials, organisers): the lead types they receive on their phones, their registered devices, a test push per
    device and its removal. As on the classic page, a user's boxes show the union of their devices' subscriptions and
-   « Enregistrer » writes the chosen types to every device of that user; a user without a device has nothing to save.
+   « Enregistrer » writes the chosen types to every device of that user. The staff app (#1638) keeps the choice per person,
+   so it can be made before they have a phone; its phones are cut off in the user's record, not removed here.
    Reads go through triplan_next_push_settings; saves through the classic triplan_set_user_subscriptions,
    triplan_remove_device and triplan_send_test_push (device by id: the FCM tokens stay on the server), so only
    administrators save, as on the classic page. Every request goes through CrmNextTransport. */
@@ -58,16 +59,18 @@
       const locked = busy.has(item.id) ? ' aria-disabled="true"' : '';
       return '<ul class="push-devices">'+item.devices.map(device => {
         const name = deviceName(device), testing = busy.get(item.id) === 'test:'+device.id, removing = busy.get(item.id) === 'remove:'+device.id;
+        // The app would register a removed phone again at its next start.
+        const removal = device.app ? '' : '<button type="button" class="icon-button push-danger" data-push-remove="'+device.id+'" data-push-key="remove:'+device.id+'" aria-label="Supprimer l’appareil '+esc(name)+'" title="Supprimer cet appareil"'+locked+(removing ? ' aria-busy="true"' : '')+'>'+icon('fa-solid fa-'+(removing ? 'spinner fa-spin' : 'trash'))+'</button>';
         const actions = data.canEdit ? '<span class="push-device-actions">'
           +'<button type="button" class="icon-button" data-push-test="'+device.id+'" data-push-key="test:'+device.id+'" aria-label="Envoyer une notification test à '+esc(name)+'" title="Envoyer une notification test"'+locked+(testing ? ' aria-busy="true"' : '')+'>'+icon('fa-solid fa-'+(testing ? 'spinner fa-spin' : 'paper-plane'))+'</button>'
-          +'<button type="button" class="icon-button push-danger" data-push-remove="'+device.id+'" data-push-key="remove:'+device.id+'" aria-label="Supprimer l’appareil '+esc(name)+'" title="Supprimer cet appareil"'+locked+(removing ? ' aria-busy="true"' : '')+'>'+icon('fa-solid fa-'+(removing ? 'spinner fa-spin' : 'trash'))+'</button></span>' : '';
+          +removal+'</span>' : '';
         return '<li data-push-device="'+device.id+'">'+platform(device)+'<span class="push-device-name"><span>'+esc(name)+'</span>'
           +(device.updatedAt ? '<small>'+esc(device.updatedAt)+'</small>' : '')+'</span>'+actions+'</li>';
       }).join('')+'</ul>';
     }
 
     function row(item) {
-      const set = chosen(item), none = !item.devices?.length, locked = !data.canEdit || none || busy.has(item.id), saving = busy.get(item.id) === 'save';
+      const set = chosen(item), locked = !data.canEdit || busy.has(item.id), saving = busy.get(item.id) === 'save';
       const dirty = drafts.has(item.id);
       return '<tr data-push-user="'+item.id+'"><th scope="row" tabindex="-1"><strong>'+esc(item.name)+'</strong>'+(item.email ? '<span class="push-muted">'+esc(item.email)+'</span>' : '')+'</th>'
         +'<td data-label="Rôle">'+esc((item.roles || []).join(', ') || '—')+'</td>'
@@ -75,7 +78,7 @@
           +' aria-label="'+esc(type.label+' · '+item.name)+'"'+(set.has(type.key) ? ' checked' : '')+(locked ? ' disabled' : '')+'><span class="push-check-label" aria-hidden="true">'+esc(type.label)+'</span></label></td>').join('')
         +'<td class="push-devices-cell" data-label="Appareils">'+devices(item)+'</td>'
         +'<td class="push-action">'+(data.canEdit ? '<button type="button" class="button compact'+(dirty ? ' primary' : '')+'" data-push-save="'+item.id+'" data-push-key="save:'+item.id+'"'
-          +(none ? ' disabled' : busy.has(item.id) ? ' aria-disabled="true"' : '')+(saving ? ' aria-busy="true"' : '')+(none ? ' title="Aucun appareil enregistré"' : '')+'>'
+          +(busy.has(item.id) ? ' aria-disabled="true"' : '')+(saving ? ' aria-busy="true"' : '')+'>'
           +icon('fa-solid fa-'+(saving ? 'spinner fa-spin' : 'floppy-disk'))+(saving ? 'Enregistrement…' : 'Enregistrer')+'</button>' : '')+'</td></tr>';
     }
 
@@ -126,8 +129,7 @@
         const next = await request(ACTION, {operation:'read'}, signal);
         if (dead || signal.aborted) return;
         data = {canEdit:!!next.canEdit, types:Array.isArray(next.types) ? next.types : [], users:Array.isArray(next.users) ? next.users : []};
-        // A draft survives a reload only for a user who still has devices.
-        [...drafts.keys()].forEach(id => { if (!user(id)?.devices?.length) drafts.delete(id); });
+        [...drafts.keys()].forEach(id => { if (!user(id)) drafts.delete(id); });
       } catch (error) {
         if (error.name === 'AbortError' || dead) return;
         if (data && quiet) { notice(error.message); return; }
@@ -156,7 +158,7 @@
 
     function save(id) {
       const item = user(id);
-      if (!item?.devices?.length || !data.canEdit) return;
+      if (!item || !data.canEdit) return;
       const wanted = types().map(type => type.key).filter(key => chosen(item).has(key));
       return run(id, 'save', async () => {
         try {
@@ -186,8 +188,7 @@
           if (dead) return;
           item.devices = item.devices.filter(entry => entry.id !== deviceId);
           // Without a pending choice, the boxes follow the devices that remain, as the classic page does on its next load.
-          if (!drafts.has(id)) item.subscribed = types().map(type => type.key).filter(key => item.devices.some(entry => (entry.types || []).includes(key)));
-          if (!item.devices.length) drafts.delete(id);
+          if (!drafts.has(id) && item.devices.length) item.subscribed = types().map(type => type.key).filter(key => item.devices.some(entry => (entry.types || []).includes(key)));
           notice('Appareil supprimé.');
         } catch (error) {
           if (dead) return;
@@ -203,11 +204,11 @@
     }
 
     function test(id, deviceId) {
-      const item = user(id);
-      if (!item?.devices?.some(entry => entry.id === deviceId) || !data.canEdit) return;
+      const item = user(id), device = item?.devices?.find(entry => String(entry.id) === deviceId);
+      if (!device || !data.canEdit) return;
       return run(id, 'test:'+deviceId, async () => {
         try {
-          await request('triplan_send_test_push', {device_id:deviceId}, undefined, true);
+          await request('triplan_send_test_push', device.app ? {user_id:id, phone:deviceId} : {device_id:deviceId}, undefined, true);
           if (!dead) notice('Notification test envoyée.');
         } catch (error) {
           if (!dead) notice(error.uncertain ? 'Envoi non confirmé : vérifiez l’appareil avant de renvoyer.' : error.message);
@@ -223,7 +224,7 @@
       const id = Number(target.closest('[data-push-user]')?.dataset.pushUser);
       if (target.matches('[data-push-save]')) void save(Number(target.dataset.pushSave));
       else if (target.matches('[data-push-remove]')) void remove(id, Number(target.dataset.pushRemove));
-      else if (target.matches('[data-push-test]')) void test(id, Number(target.dataset.pushTest));
+      else if (target.matches('[data-push-test]')) void test(id, target.dataset.pushTest);
     });
 
     const ready = load();

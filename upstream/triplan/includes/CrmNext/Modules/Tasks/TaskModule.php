@@ -22,6 +22,12 @@ final class TaskModule
                 'fields'=>[['key'=>'field_triplan_task_data','name'=>'task_data','label'=>'État géré par le service','type'=>'textarea','readonly'=>1,'disabled'=>1]],
                 'location'=>[[['param'=>'post_type','operator'=>'==','value'=>'tp_task']]]]);
         });
+        // Titles of the tasks in saved tab groups (#1677), for their participants.
+        Hooks::add('tabs.names',['task'=>static function(array $ids): array {
+            $names=[];
+            foreach ($ids as $id) try { $names[$id]=(string)TaskService::read((int)$id)['title']; } catch (\Throwable $error) { continue; }
+            return $names;
+        }]);
         add_action('wp_ajax_triplan_assignments',[self::class,'ajax']);
         add_action('wp_ajax_triplan_assignment_inbox',[self::class,'inboxAjax']);
         TaskComments::boot();

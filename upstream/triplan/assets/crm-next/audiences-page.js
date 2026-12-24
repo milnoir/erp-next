@@ -18,7 +18,7 @@
   const ENGAGEMENT = [['', 'Indifférent'], ['within', 'Dans les derniers jours'], ['not_within', 'Pas depuis']];
   const TYPES = [['dynamic', 'Dynamique', 'Recalculée à chaque utilisation, d’après des critères.'], ['fixed', 'Liste importée', 'Des adresses email ou des numéros, collés ou dans un fichier.']];
   const blank = () => ({leads:{kinds:[], destinations:[], activities:[], editions:[], statuses:[], payments:[], origins:[]},
-    contacts:{cities:[], consent:[], last_trip:{mode:'', months:0}, last_click:{mode:'', days:0}, last_reply:{mode:'', days:0}}, exclude:{editions:[]}});
+    contacts:{cities:[], consent:[], last_trip:{mode:'', months:0}, last_click:{mode:'', days:0}, last_reply:{mode:'', days:0}, interest:{destinations:[], near:[]}}, exclude:{editions:[]}});
   const PREVIEW_DELAY = 450;
   const FILE_MAX = 2000000;
 
@@ -65,6 +65,9 @@
       for (const [name] of LEADS) for (const value of rules.leads[name]) parts.push(label(name, value));
       for (const value of rules.contacts.cities) parts.push(value);
       for (const value of rules.contacts.consent) parts.push('Consentement '+label('channels', value));
+      const interest = rules.contacts.interest;
+      if (interest.destinations.length) parts.push('Intéressés par '+interest.destinations.map(value => label('destinations', value)).join(', '));
+      if (interest.near.length) parts.push('Anciens voyageurs de '+plural(interest.near.length, 'destination', 'destinations'));
       const trip = rules.contacts.last_trip;
       if (trip.mode === 'never') parts.push('Jamais parti');
       else if (trip.mode) parts.push((trip.mode === 'within' ? 'Voyage depuis ' : 'Pas de voyage depuis ')+trip.months+' mois');
@@ -87,10 +90,10 @@
           : '<p class="audience-empty">Aucune audience.'+(canPrepare ? ' Créez la première avec « Nouvelle ».' : '')+'</p>');
     }
 
-    function select(name, values, text, attributes = '') {
+    function select(name, values, text, attributes = '', none = 'Tous') {
       const options = [...(choices[name] || [])];
       for (const value of values) if (!options.some(option => String(option.value) === String(value))) options.push({value, label:'#'+value});
-      return '<label class="field">'+esc(text)+'<select multiple data-placeholder="Tous" data-rule="'+name+'"'+attributes+'>'
+      return '<label class="field">'+esc(text)+'<select multiple data-placeholder="'+none+'" data-rule="'+name+'"'+attributes+'>'
         +options.map(option => '<option value="'+esc(option.value)+'"'+(values.map(String).includes(String(option.value)) ? ' selected' : '')+'>'+esc(option.label)+'</option>').join('')+'</select></label>';
     }
 
@@ -132,7 +135,9 @@
           +'<div class="audience-trip"><label class="field">Dernier voyage<select data-trip-mode'+lock+'>'+TRIP.map(([value, text]) => '<option value="'+value+'"'+(trip.mode === value ? ' selected' : '')+'>'+text+'</option>').join('')+'</select></label>'
           +'<label class="field audience-months"'+(['within', 'before'].includes(trip.mode) ? '' : ' hidden')+'>Mois<input type="number" inputmode="numeric" min="1" max="120" data-trip-months value="'+(trip.months || 12)+'"'+lock+'></label></div>'
           +engagement('last_click', 'Dernier clic')+engagement('last_reply', 'Dernière réponse')
-          +'</div><p class="audience-hint">Dernier clic : sur un lien d’un email envoyé. Dernière réponse : un message reçu de la personne.</p></fieldset>';
+          +select('destinations', rules.contacts.interest.destinations, 'Intéressés par la destination', ' data-rule-key="interest"'+lock, 'Indifférent')
+          +select('destinations', rules.contacts.interest.near, 'Ou déjà partis vers', ' data-rule-key="near"'+lock, 'Indifférent')
+          +'</div><p class="audience-hint">Intéressés : un favori, une demande ou une liste d’attente. Qui a déjà réservé la destination ou y est allé est retiré.</p><p class="audience-hint">Dernier clic : sur un lien d’un email envoyé. Dernière réponse : un message reçu de la personne.</p></fieldset>';
       }
       editor.innerHTML = '<form class="audience-form" data-audience-form novalidate>'
         +'<label class="field audience-name">Nom de l’audience<input name="name" maxlength="120" required value="'+esc(draft.name)+'" autocomplete="off"'+lock+'></label>'
@@ -271,6 +276,8 @@
         const values = [...input.selectedOptions].map(option => ['destinations', 'activities', 'editions'].includes(input.dataset.rule) ? Number(option.value) : option.value);
         if (input.dataset.ruleKey === 'consent') draft.rules.contacts.consent = values;
         else if (input.dataset.ruleKey === 'exclude') draft.rules.exclude.editions = values;
+        else if (input.dataset.ruleKey === 'interest') draft.rules.contacts.interest = {...draft.rules.contacts.interest, destinations:values};
+        else if (input.dataset.ruleKey === 'near') draft.rules.contacts.interest = {...draft.rules.contacts.interest, near:values};
         else draft.rules[field(input.dataset.rule)][input.dataset.rule] = values;
       });
       const tripMode = form.querySelector('[data-trip-mode]');

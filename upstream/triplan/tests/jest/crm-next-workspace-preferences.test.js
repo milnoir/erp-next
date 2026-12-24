@@ -67,3 +67,11 @@ test('nothing is handed over once everything is saved',async()=>{
   const prefs=window.CrmNextWorkspacePreferences;prefs.set('navigation','minimized',true);await prefs.flush();window.dispatchEvent(new Event('pagehide'));
   expect(sessionStorage).toHaveLength(0);
 });
+test('a changed tab group is sent alone, by keys, and the next page shows it with its names (#1677)',async()=>{
+  const prefs=window.CrmNextWorkspacePreferences,group={name:'Équipe',color:'amber',order:0,tabs:[{key:'12',name:'Sara'}]};
+  expect(prefs.groups()).toEqual({});prefs.setGroup('gteam',group);prefs.setGroup('gdocs',null);expect(prefs.groups()).toEqual({gteam:group});await prefs.flush();
+  expect(payload(fetch.mock.calls[0])).toEqual({tabs:{gteam:{name:'Équipe',color:'amber',order:0,tabs:['12']},gdocs:null}});
+  // Left before the save is answered: the page opened next gets the group, names included.
+  prefs.setGroup('gteam',{...group,name:'Alami'});window.dispatchEvent(new Event('pagehide'));prefs.destroy();window.CrmNextConfig={...window.CrmNextConfig,tabGroups:{gteam:group}};window.eval(source);
+  expect(window.CrmNextWorkspacePreferences.groups()).toEqual({gteam:{...group,name:'Alami'}});
+});

@@ -765,10 +765,18 @@ test('a launched campaign shows its requests, bookings, payments and money by or
   expect(cells()).toEqual([['Demandes','3','1','4'],['Réservations','2','1','3'],['Payés','2','0','2'],['Encaissé (MAD)','3 151','0','3 151']]);
   expect(texts('[data-campaign-results] .campaign-meta')).toEqual(['Coût : 120,00 MAD · 26,25 MAD encaissés pour 1 MAD dépensé.']);
   expect(calls('results').map(call=>call[2])).toEqual([{id:'2'}]);
+  expect(q('[data-campaign-results] .campaign-reach')).toBeNull();
   // A draft has none: nothing is asked for it.
   q('[data-campaign-open="3"]').click();await wait(0);
   expect(q('[data-campaign-results]')).toBeNull();
   expect(calls('results')).toHaveLength(1);
+});
+
+test('a campaign prepared to fill a departure says the places it filled there (#988)',async()=>{
+  withResults(brought({departure:{label:'Merzouga, 9 janvier 2027',seats:2}}));
+  history.replaceState(null,'','/CRM/campaigns?campaign=2');
+  await mount();
+  expect(texts('[data-campaign-results] .campaign-reach')).toEqual(['2 places remplies sur le départ Merzouga, 9 janvier 2027.']);
 });
 
 test('an email campaign has one origin and no cost; what the report leaves out is said; without the right no money (#964)',async()=>{

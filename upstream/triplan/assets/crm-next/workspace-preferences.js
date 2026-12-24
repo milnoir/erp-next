@@ -1,5 +1,5 @@
-/* Only explicit section choices and the navigation menu's state (kind « navigation », #1535) are account preferences;
-   drafts and fullscreen stay local. */
+/* Only explicit section choices, the navigation menu's state (kind « navigation », #1535) and the groups of open tabs
+   (kind « tabs », #1677) are account preferences; drafts and fullscreen stay local. */
 (() => {
   'use strict';
   const {t}=window.CrmNextI18n;
@@ -27,6 +27,7 @@
       for(const [kind,sections] of Object.entries(config.workspaceSections||{}))if(sections&&typeof sections==='object'){
         values[kind]={};for(const [name,collapsed] of Object.entries(sections))if(typeof collapsed==='boolean')values[kind][name]=collapsed;
       }
+      values.tabs={...config.tabGroups};
       takeOver();
     }
     return config;
@@ -34,16 +35,21 @@
   function get(kind,name){current();return values[kind]?.[name]??name==='metadata';}
   function set(kind,name,collapsed){
     current();if(typeof collapsed!=='boolean'||get(kind,name)===collapsed)return;
-    (values[kind]||={})[name]=collapsed;pending.set(kind+'.'+name,{kind,name,collapsed});
-    schedule();
+    put(kind,name,collapsed);
   }
+  function put(kind,name,collapsed){(values[kind]||={})[name]=collapsed;pending.set(kind+'.'+name,{kind,name,collapsed});schedule();}
+  // Tab groups: id => {name, color, order, tabs: [{key, name}]}, or null once removed. The record names come with the
+  // page and are never sent: the account keeps the keys only.
+  const groups=()=>{current();return Object.fromEntries(Object.entries(values.tabs).filter(([,group])=>group));};
+  const setGroup=(id,group)=>{current();put('tabs',id,group);};
+  const sent=(kind,value)=>kind==='tabs'&&value?{...value,tabs:value.tabs.map(tab=>tab.key)}:value;
   async function flush({keepalive=false}={}){
     const config=current();clearTimeout(timer);timer=null;
     if(inflight){await inflight;if(pending.size)return flush({keepalive});return;}
     if(!pending.size)return;
     if(!account||!config.ajaxUrl||!config.nonce){notice();return;}
     const batch=sending=pending;pending=new Map();const revision=generation,user=account,patch={};
-    for(const {kind,name,collapsed} of batch.values())(patch[kind]||={})[name]=collapsed;
+    for(const {kind,name,collapsed} of batch.values())(patch[kind]||={})[name]=sent(kind,collapsed);
     const values={operation:'save',user_id:String(user),patch:JSON.stringify(patch)};
     const controller=new AbortController();abort=controller;let succeeded=false;
     const task=Promise.resolve().then(async()=>{
@@ -64,5 +70,5 @@
   const hidden=()=>{if(document.visibilityState==='hidden')leave();};
   const quit=()=>{handOver();leave();};
   window.addEventListener('pagehide',quit);document.addEventListener('visibilitychange',hidden);
-  window.CrmNextWorkspacePreferences={get,set,flush,destroy(){clearTimeout(timer);generation++;abort?.abort();window.removeEventListener('pagehide',quit);document.removeEventListener('visibilitychange',hidden);}};
+  window.CrmNextWorkspacePreferences={get,set,groups,setGroup,flush,destroy(){clearTimeout(timer);generation++;abort?.abort();window.removeEventListener('pagehide',quit);document.removeEventListener('visibilitychange',hidden);}};
 })();

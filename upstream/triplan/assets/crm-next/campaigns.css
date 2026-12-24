@@ -103,8 +103,8 @@
 .campaign-results td:last-child { font-weight:700; }
 
 /* « Comparer les campagnes » (#964): the whole page; the table scrolls inside its frame, the campaign's name stays in view. */
-.campaigns[data-view="compare"] { grid-template-columns:minmax(0,1fr); grid-template-areas:"editor"; }
-.campaigns[data-view="compare"] > :is(.campaign-list,.campaign-panel) { display:none; }
+.campaigns[data-view] { grid-template-columns:minmax(0,1fr); grid-template-areas:"editor"; }
+.campaigns[data-view] > :is(.campaign-list,.campaign-panel) { display:none; }
 .campaign-compare-open { justify-content:center; width:100%; }
 .campaign-compare, .campaign-compare-body { display:grid; gap:10px; min-width:0; }
 .campaign-compare-body > .button { justify-self:start; min-height:44px; }

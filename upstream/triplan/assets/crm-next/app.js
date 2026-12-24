@@ -56,7 +56,7 @@
   const editingIdentity=new Set(),editingAdditional=new Set(),editingStay=new Set(),pendingRecordRemovals=new Set(),historySearches=new Map();
   const editionRows=new Map(),travelerStates=new Map();
   const editionHeaderPending=new Set();
-  let fieldController,teamEvaluation,marketingSettings,emailReputation,audiencesPage,campaignsPage,inboxPage,adCosts,websiteContent,seoPage,ga4Loader,metaLoader,trackingSimulator,cronAudit,evaluationForms,lifecyclesPage,pushSettings,apiKeysPage,explicitSources,dataRecovery,triplanOptionsPage,financePage,objectHistory,docsPage;
+  let fieldController,teamEvaluation,marketingSettings,emailReputation,audiencesPage,campaignsPage,inboxPage,waitlistPage,adCosts,websiteContent,seoPage,ga4Loader,metaLoader,trackingSimulator,cronAudit,evaluationForms,lifecyclesPage,pushSettings,apiKeysPage,explicitSources,dataRecovery,triplanOptionsPage,financePage,objectHistory,docsPage;
   let clientDuplicates=null,prestatairesPage=null,prestatairesHeartbeat=0,prestatairesView=null,providerTask,providerPageTask,editionTask,destinationTask,destinationPageTask,activityTask,activityPageTask,bookingFormsTask,evaluationTask,contactsTask,wishlistsTask,newsletterTask,blacklistTask,teamEvaluationsTask,myEvaluationsTask,loyaltyTask,travelPromotionsTask,commerceTask,emailsTask,whatsappTask,waTemplatesTask,editionCollectionHeartbeat=0;
   const choices=(label,name,value,items,extra='')=>'<label class="field">'+esc(label)+'<select data-record-edit name="'+name+'" aria-label="'+esc(label)+'" '+extra+'>'+items.map(item=>{const option=typeof item==='string'?{value:item,label:item}:item;return '<option value="'+esc(option.value)+'"'+(String(option.value)===String(value??'')?' selected':'')+(option.disabled?' disabled':'')+'>'+esc(option.label||'Non renseigné')+'</option>';}).join('')+'</select></label>';
   const inputField=(label,name,value,type='text',extra='')=>'<label class="field">'+esc(label)+'<input data-record-edit name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
@@ -758,7 +758,7 @@
   const canonicalPage=()=>page==='lead'?'leads':page==='edition'?'editions':page==='evaluation'?'evaluations':page==='destination-edit'?'destination':page==='roles'?'users':page;
   // Triplan's part of the shared workspace (workspace-host.js, #1094).
   W.extend({
-    scriptError:'Module des éditions indisponible. Réessayez.',skip:'#lead-list',
+    skip:'#lead-list',
     interacting:()=>!!window.PrototypeEditionEditor?.isEditing?.(),
     busy:()=>!!(window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()),
     unsaved:()=>!!(clientDuplicates?.hasPending?.()||explicitSources?.hasPending?.()||dataRecovery?.hasPending?.()||objectHistory?.hasPending?.()||teamEvaluation?.hasDraft?.()||teamEvaluation?.hasPending?.()||window.PrototypeTeamEvaluationsPage?.hasPending?.()||window.PrototypeEditionPage?.hasPending?.()||window.PrototypeDestinationPage?.hasPending?.()||window.PrototypeActivityPage?.hasPending?.()||window.PrototypeProviderPage?.hasPending?.()||window.PrototypeEvaluationPage?.hasPending?.()||window.PrototypeWishlistPage?.hasPending?.()||window.PrototypeNewsletterPage?.hasPending?.()||window.PrototypeBlacklistRequestsPage?.hasPending?.()||window.PrototypeLoyaltyPage?.hasPending?.()||window.PrototypeTravelPromotionsPage?.hasPending?.()||window.PrototypeTravelPromotionsPage?.hasDraft?.()||window.PrototypeCommercePage?.hasPending?.()||window.PrototypeCommercePage?.hasDraft?.()||window.PrototypeEmailsPage?.hasPending?.()||window.PrototypeEmailsPage?.hasDraft?.()||window.PrototypeWhatsAppPage?.hasPending?.()),
@@ -1048,7 +1048,7 @@
   }}).page('campaigns',{match:()=>page==='campaigns',mount:()=>{
     // « Marketing › Campagnes » (#968): WhatsApp campaigns, their preparation, test, launch and follow-up, full width.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Campagnes');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux campagnes';
-    const ready=async()=>{try{assetStyle('campaigns.css');await editionScript('campaigns-page.js');campaignsPage?.destroy();campaignsPage=window.TriplanNextCampaigns.mount(host,{notice:notify});await campaignsPage.ready;}catch(error){host.innerHTML=empty({title:'Campagnes indisponibles',detail:error.message,action:'retry-campaigns',label:'Réessayer'});}};
+    const ready=async()=>{try{assetStyle('campaigns.css');assetStyle('fill-departures.css');assetStyle('journeys.css');await Promise.all([editionScript('fill-departures.js'),editionScript('journeys.js'),editionScript('campaigns-page.js')]);campaignsPage?.destroy();campaignsPage=window.TriplanNextCampaigns.mount(host,{notice:notify});await campaignsPage.ready;}catch(error){host.innerHTML=empty({title:'Campagnes indisponibles',detail:error.message,action:'retry-campaigns',label:'Réessayer'});}};
     W.extend({actions:{'retry-campaigns':()=>{void ready();}}});void ready();
   }}).page('marketing-emails',{match:()=>page==='marketing-emails',mount:()=>{
     // « Marketing › Emails marketing » (#972): the reputation of each sending sub-domain, full width.
@@ -1065,6 +1065,11 @@
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Boîte de réception');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller à la boîte de réception';
     const ready=async()=>{try{assetStyle('inbox.css');await editionScript('inbox-page.js');inboxPage?.destroy();inboxPage=window.TriplanNextInbox.mount(host,{notice:notify,conversation:config.route.query?.conversation});await inboxPage.ready;}catch(error){host.innerHTML=empty({title:'Boîte de réception indisponible',detail:error.message,action:'retry-inbox',label:'Réessayer'});}};
     W.extend({actions:{'retry-inbox':()=>{void ready();}}});void ready();
+  }}).page('waitlist',{match:()=>page==='waitlist',mount:()=>{
+    // « Listes d’attente » (#704, #989): the « Me prévenir » registrations, their follow-up and the automatic alerts, full width.
+    $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Listes d’attente');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller aux listes d’attente';
+    const ready=async()=>{try{assetStyle('waitlist.css');await editionScript('waitlist-page.js');waitlistPage?.destroy();waitlistPage=window.TriplanNextWaitlist.mount(host,{notice:notify});await waitlistPage.ready;}catch(error){host.innerHTML=empty({title:'Listes d’attente indisponibles',detail:error.message,action:'retry-waitlist',label:'Réessayer'});}};
+    W.extend({actions:{'retry-waitlist':()=>{void ready();}}});void ready();
   }}).page('website-content',{match:()=>page==='website-content',mount:()=>{
     // « Contenu du site » (#665): the classic editor of the public pages' texts and images, full width; ?page_tab= opens a page.
     $('#split-layout').hidden=true;const host=$('#dashboards-page');host.hidden=false;host.setAttribute('aria-label','Contenu du site');$('#global-search').disabled=true;$('.skip-link').href=location.href.split('#')[0]+'#dashboards-page';$('.skip-link').textContent='Aller au contenu du site';

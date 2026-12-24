@@ -5,7 +5,7 @@ use CrmNext\Core\{App, Hooks};
 use CrmNext\Core\Access\{CrmAccess, CrmNextActionAccess, CrmRoles};
 use CrmNext\Core\Auth\CrmLoginFlow;
 use CrmNext\Core\I18n\CrmNextLocale;
-use CrmNext\Core\Preferences\{CrmNextTablePreferences, CrmNextWorkspacePreferences};
+use CrmNext\Core\Preferences\{CrmNextTabGroups, CrmNextTablePreferences, CrmNextWorkspacePreferences};
 
 /**
  * The CRM Next page: its document, bootstrap configuration and sign-in card. Page and AJAX authorization remain
@@ -127,6 +127,8 @@ final class CrmNext
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('triplan_nonce'),
             'workspaceSections' => CrmNextWorkspacePreferences::current(),
+            // Groups of open tabs saved to the account (#1677), with the record names the user may read.
+            'tabGroups' => (object) CrmNextTabGroups::forPage(),
             // Table layouts saved to the account; an object even when empty, as the table code expects.
             'prefs' => (object) CrmNextTablePreferences::current(),
             'presenceNonce' => wp_create_nonce('triplan_record_presence'),

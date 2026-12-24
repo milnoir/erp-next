@@ -89,9 +89,13 @@
     if(status>=500)return 'Service indisponible. Réessayez dans un instant.';
     return typeof data?.message==='string'&&data.message?data.message:'Réponse inattendue du serveur.';
   }
+  /**
+   * The CRM page calls create() with its own session. The mobile shell (#1633) bundles this file and also passes
+   * `origin`, the only server its own `fetch` may reach, and `photos`, a Map that keeps receipts through a restart.
+   */
   function create(options){
     const userId=Number(options.userId),restUrl=new URL(options.restUrl,location.href),nonceUrl=options.nonceUrl?new URL(options.nonceUrl,location.href):null;
-    if(!userId||restUrl.origin!==location.origin)throw Error('Session indisponible. Reconnectez-vous.');
+    if(!userId||restUrl.origin!==(options.fetch&&options.origin||location.origin))throw Error('Session indisponible. Reconnectez-vous.');
     const storage=options.storage||window.localStorage,send=options.fetch||((...args)=>window.fetch(...args)),now=options.now||(()=>new Date()),uuid=options.uuid||randomUuid;
     const isOnline=options.online||(()=>navigator.onLine!==false),locks=options.locks===undefined?navigator.locks:options.locks,appVersion=options.appVersion||'web';
     const prefix='triplan-field:v1:'+userId+':',listeners=new Set();
@@ -100,8 +104,8 @@
     const write=(key,value)=>{try{storage.setItem(prefix+key,JSON.stringify(value));return true;}catch{return false;}};
     const remove=key=>{try{storage.removeItem(prefix+key);}catch{}};
     const state={online:isOnline(),syncing:false,session:false,error:'',lastSync:read('lastSync',null),pending:0,rejected:0};
-    /** Receipt photos waiting for their expense to reach the server (#835): too heavy for localStorage, lost on reload. */
-    const photos=new Map();
+    /** Receipt photos waiting for their expense to reach the server (#835): too heavy for localStorage, lost on reload unless the shell keeps them. */
+    const photos=options.photos||new Map();
     const outbox=()=>{const rows=read('outbox',[]);return Array.isArray(rows)?rows:[];};
     function saveOutbox(rows){if(!write('outbox',rows))throw Error('Mémoire de l’appareil pleine : la saisie n’a pas été enregistrée.');}
     function snapshot(){const rows=outbox();state.pending=rows.filter(row=>row.state==='pending').length+[...photos.values()].filter(row=>row.state==='waiting').length;state.rejected=rows.filter(row=>row.state==='rejected').length;return {...state};}

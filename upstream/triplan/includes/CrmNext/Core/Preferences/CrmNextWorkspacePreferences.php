@@ -17,11 +17,15 @@ final class CrmNextWorkspacePreferences
     private const NAVIGATION = 'navigation';
     private const NAVIGATION_STATE = '/^(?:minimized|open\.[A-Za-z0-9_-]{1,80}~{0,9})$/D';
     private const MAX_NAVIGATION = 200;
+    /** Reserved kind (#1677): the groups of open tabs, kept apart by CrmNextTabGroups; never part of the sections read here. */
+    private const TABS = 'tabs';
+    private const MAX_BYTES = 8192;
+    private const MAX_TABS_BYTES = 262144;
 
     /** Collapsible sections per record kind (hook preferences.sections: kind => [section names]). */
     private static function sections(): array
     {
-        return array_diff_key(array_merge(...Hooks::all('preferences.sections')),[self::NAVIGATION=>true]);
+        return array_diff_key(array_merge(...Hooks::all('preferences.sections')),[self::NAVIGATION=>true,self::TABS=>true]);
     }
 
     /** Menus change, so submenus that no longer exist must not pile up: only true states are kept, the latest ones. */
@@ -62,13 +66,16 @@ final class CrmNextWorkspacePreferences
     {
         $user=self::authorize();
         if($expectedUser!==$user)throw new \DomainException('Le compte actif a changé. Rechargez la page.',403);
-        if(!$patch||strlen(wp_json_encode($patch))>8192)throw new \InvalidArgumentException('Préférences invalides.');
+        $tabs=$patch[self::TABS]??null;$grouped=array_key_exists(self::TABS,$patch);unset($patch[self::TABS]);
+        if($grouped&&(!is_array($tabs)||!$tabs||strlen(wp_json_encode($tabs))>self::MAX_TABS_BYTES))throw new \InvalidArgumentException('Groupe d’onglets invalide.');
+        if(!$grouped&&!$patch||strlen(wp_json_encode($patch))>self::MAX_BYTES)throw new \InvalidArgumentException('Préférences invalides.');
         $known=self::sections();
         foreach($patch as $kind=>$sections){
             $navigation=$kind===self::NAVIGATION;
             if((!$navigation&&!isset($known[$kind]))||!is_array($sections)||!$sections)throw new \InvalidArgumentException('Section de préférences invalide.');
             foreach($sections as $name=>$state)if(!is_bool($state)||!($navigation?preg_match(self::NAVIGATION_STATE,(string)$name)===1:in_array($name,$known[$kind],true)))throw new \InvalidArgumentException('État de section invalide.');
         }
+        if($grouped){CrmNextTabGroups::save($tabs,$expectedUser);if(!$patch)return self::current();}
         global $wpdb;
         $lock='crm_next_sections_'.md5($wpdb->prefix.':'.$user);
         if((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 2)',$lock))!==1)throw new \RuntimeException('Préférences occupées. Réessayez.',503);

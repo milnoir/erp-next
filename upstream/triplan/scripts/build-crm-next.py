@@ -27,13 +27,13 @@ ENTRY_SCRIPTS = {
     'vendor/reservation-dropdown.js', 'vendor/pipeline-dropdown.js', 'vendor/contact-phone.js',
     'calendar.js', 'controls.js', 'vendor/motion.js', 'ui.js',
     'vendor/segments.js', 'segments.js', 'records.js', 'lead-details.js',
-    'tabs.js', 'table-reorder.js', 'shell.js', 'layout.js',
+    'tabs.js', 'tab-groups.js', 'table-reorder.js', 'shell.js', 'layout.js',
     'collection-table.js', 'workspace.js', 'record-actions.js',
     'live-data.js', 'record-editor.js', 'vendor/rich-editor.js', 'vendor/mention-cards.js', 'live-rich-editor.js', 'comments.js', 'payments.js', 'workspace-actions.js', 'account-menu.js', 'app.js',
 }
 ENTRY_SCRIPTS.update({'responsive-workspace.js', 'format.js', 'assets.js', 'row-context-menu.js', 'menu-nav.js', 'task-center.js'})
 OWNED.update({'assets.js','layout.js'})
-OWNED.update({'tabs.js', 'tabs-extra.css', 'format.js', 'presentation.css', 'lead-details.js'})
+OWNED.update({'tabs.js', 'tab-groups.js', 'tabs-extra.css', 'format.js', 'presentation.css', 'lead-details.js'})
 OWNED.update({'edition-bulk-actions.js', 'edition-data.js', 'edition-editor.js', 'edition-page.js', 'edition-settings.js', 'edition-record-actions.js', 'edition-whatsapp-group.js', 'editions.js', 'editions-workspace.css'})
 OWNED.update({'edition-calendar.css', 'destination-data.js', 'destinations.js', 'destinations-workspace.css'})
 OWNED.update({'workspace-preferences.js','accordion.css','contact-channels.js','contact-channels.css'})
@@ -175,11 +175,13 @@ OWNED.update({'marketing-settings.js', 'marketing-settings.css'})
 # « Marketing › Audiences » (#963), loaded on its own page only.
 OWNED.update({'audiences-page.js', 'audiences.css'})
 # « Marketing › Campagnes » (#968), loaded on its own page only.
-OWNED.update({'campaigns-page.js', 'campaigns.css'})
+OWNED.update({'campaigns-page.js', 'campaigns.css', 'fill-departures.js', 'fill-departures.css', 'journeys.js', 'journeys.css'})
 # « Marketing › Modèles WhatsApp » (#966), loaded on its own page only.
 OWNED.update({'whatsapp-templates-page.js', 'whatsapp-templates.css'})
 # « Marketing › Boîte de réception » (#977), loaded on its own page only.
 OWNED.update({'inbox-page.js', 'inbox.css'})
+# « Listes d’attente » (#989), loaded on its own page only.
+OWNED.update({'waitlist-page.js', 'waitlist.css'})
 # « Marketing › Emails marketing » (#972), loaded on its own page only.
 OWNED.update({'email-reputation-page.js', 'email-reputation.css'})
 # Task list and record (#655), loaded on the tasks page only.
@@ -401,7 +403,7 @@ SHARED = {
     'assets/css/admin/destination-expo.css': 'vendor/destination-expo.css',
     'assets/argon/js/plugins/chartjs.min.js': 'vendor/chartjs.min.js',
     'assets/js/vendor/table-export/jszip-3.10.2.min.js': 'vendor/table-export/jszip-3.10.2.min.js',
-    # The ticket scanner's QR reader (#1284), loaded on first use where the browser has no BarcodeDetector.
+    # The ticket scanner's QR reader (#1284), downloaded by the field app with the trips.
     'assets/js/vendor/jsqr/jsQR-1.4.0.js': 'vendor/jsqr.js',
     'assets/js/vendor/table-export/pdfmake-0.3.12.min.js': 'vendor/table-export/pdfmake-0.3.12.min.js',
     'assets/js/vendor/table-export/pdfmake-0.3.12-fonts.js': 'vendor/table-export/pdfmake-0.3.12-fonts.js',

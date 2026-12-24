@@ -56,6 +56,7 @@
     let state = null, busy = '', error = '', delivery = null, deliveryBusy = '', deliveryError = '', deliveryResult = '';
     let numbers = null, numbersBusy = '', numbersError = '';
     let assignment = null, assignmentBusy = false, assignmentError = '';
+    let delays = null, delaysBusy = false, delaysError = '';
 
     // Two parts: the delivery form is never redrawn by the switch or the stop, so a draft survives them.
     host.innerHTML = '<div class="marketing-settings-page"><div class="marketing-settings" aria-busy="true"><div class="marketing-settings-part" data-part="module">'
@@ -64,10 +65,12 @@
       +'<div class="marketing-settings-part" data-cap="weekly_cap"></div><div class="marketing-settings-part" data-cap="email_daily_cap"></div>'
       +'<div class="marketing-settings-part" data-part="numbers"></div>'
       +'<div class="marketing-settings-part" data-part="assignment"></div>'
+      +'<div class="marketing-settings-part" data-part="delays"></div>'
       +'<div class="marketing-settings-part" data-part="delivery"></div></div></div>';
     const page = host.querySelector('.marketing-settings'), root = page.querySelector('[data-part="module"]'), deliveryRoot = page.querySelector('[data-part="delivery"]');
     const numbersRoot = page.querySelector('[data-part="numbers"]');
     const assignmentRoot = page.querySelector('[data-part="assignment"]');
+    const delaysRoot = page.querySelector('[data-part="delays"]');
 
     function status() {
       if (state.paused) return '<span class="badge is-danger">'+icon('circle-stop')+'Envois arrêtés</span>';
@@ -142,6 +145,7 @@
       if (capForm) { event.preventDefault(); void saveCap(capForm.dataset.capForm); return; }
       if (event.target.closest('[data-number-form]')) { event.preventDefault(); void addNumber(); return; }
       if (event.target.closest('[data-rules-form]')) { event.preventDefault(); void saveAssignment(); return; }
+      if (event.target.closest('[data-delays-form]')) { event.preventDefault(); void saveDelays(); return; }
       if (!event.target.closest('[data-delivery-form]')) return;
       event.preventDefault();
       void saveDelivery();
@@ -287,6 +291,38 @@
         channels:Object.fromEntries(assignment.channels.map(rule => [rule.key, number('channel.'+rule.key)])),
         turns:[...form.querySelectorAll('[name="turn"]:checked')].map(input => Number(input.value)), cap:String(form.elements.cap?.value || '').trim()};
     }
+    /* Response time targets (#982 part 2): how long a person may wait on each channel before the bell rings. */
+    function renderDelays(draft = null) {
+      if (!delays) { delaysRoot.innerHTML = ''; return; }
+      const edit = delays.can_manage === true, lock = delaysBusy || !edit ? ' disabled' : '', changed = trace('Modifiés', delays.updated_at, delays.updated_by);
+      delaysRoot.innerHTML = '<section class="card marketing-settings-card marketing-inbox-delays" aria-labelledby="marketing-inbox-delays-title"><div class="marketing-settings-text">'
+        +'<h3 id="marketing-inbox-delays-title">Délais de réponse</h3>'
+        +'<p>Le temps qu’un client peut attendre une réponse, jour et nuit. Au-delà, le commercial responsable reçoit une notification ; sans réponse après '+esc(delays.escalation)+' fois ce délai, les administrateurs aussi. Ils sont prévenus tout de suite quand personne ne s’occupe de la conversation.</p>'
+        +(changed ? '<p class="marketing-settings-meta">'+esc(changed)+'</p>' : '')
+        +(edit ? '' : '<p class="marketing-settings-meta">Réservé aux administrateurs qui gèrent les réglages marketing.</p>')+'</div>'
+        +(delaysError ? '<p class="marketing-settings-error" role="alert" tabindex="-1">'+icon('circle-exclamation')+'<span>'+esc(delaysError)+'</span></p>' : '')
+        +'<form class="marketing-delivery-form" data-delays-form novalidate><div class="marketing-delivery-fields">'
+        +delays.targets.map(target => '<label class="field">'+esc(target.label)+' (minutes)<input type="number" name="'+esc(target.key)+'" min="1" max="10080" step="1" inputmode="numeric" placeholder="Aucun" value="'
+          +esc(draft ? draft[target.key] : target.minutes || '')+'"'+lock+'></label>').join('')+'</div>'
+        +(edit ? '<div class="marketing-delivery-actions"><button type="submit" class="button primary"'+lock+'>'+(delaysBusy ? 'Enregistrement…' : 'Enregistrer')+'</button></div>' : '')
+        +'</form></section>';
+    }
+    async function saveDelays() {
+      if (delaysBusy || !delays || delays.can_manage !== true) return;
+      const form = delaysRoot.querySelector('[data-delays-form]'), inputs = delays.targets.map(target => form.elements[target.key]);
+      const draft = Object.fromEntries(delays.targets.map((target, index) => [target.key, inputs[index].value.trim()]));
+      let saved = false;
+      // A browser gives '' for a number it cannot read: never taken for « aucun ».
+      if (inputs.some(input => input.validity?.badInput)) delaysError = 'Saisissez un nombre entier de minutes.';
+      else {
+        delaysBusy = true; delaysError = ''; renderDelays(draft);
+        try { delays = await request('inbox_delays_save', signal, {targets:JSON.stringify(draft), revision:String(delays.revision)}); saved = true; notice('Délais de réponse enregistrés.'); }
+        catch (failure) { if (failure.name === 'AbortError') return; delaysError = failure.message; }
+        delaysBusy = false;
+      }
+      renderDelays(saved ? null : draft);
+      delaysRoot.querySelector(saved ? '[type="submit"]' : '[role="alert"]')?.focus();
+    }
     async function saveAssignment() {
       if (assignmentBusy || !assignment || assignment.can_manage !== true) return;
       const draft = assignmentForm();
@@ -406,7 +442,8 @@
       try {
         const data = await request('read', signal); state = model(data); numbers = data.whatsapp_numbers || null;
         assignment = data.inbox_rules && Array.isArray(data.inbox_rules.products) ? data.inbox_rules : null;
-        render(); Object.keys(CAPS).forEach(key => renderCap(key)); renderNumbers(); renderAssignment();
+        delays = data.inbox_delays && Array.isArray(data.inbox_delays.targets) ? data.inbox_delays : null;
+        render(); Object.keys(CAPS).forEach(key => renderCap(key)); renderNumbers(); renderAssignment(); renderDelays();
       }
       catch (failure) { if (failure.name !== 'AbortError') throw failure; return; }
       if (state.canConfigureDelivery) await loadDelivery();

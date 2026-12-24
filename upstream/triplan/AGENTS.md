@@ -2,7 +2,7 @@
 
 ## Start here
 
-This repository is the Triplan WordPress plugin (PHP/JavaScript), not the Flutter app.
+This repository is the Triplan WordPress plugin (PHP/JavaScript), not the mobile app.
 Confirm the checkout with `git rev-parse --show-toplevel`, branch and working-tree status.
 The local `Triplan-CRM/` parent can be a wrapper containing several independent checkouts.
 Preserve other tasks' changes. The active mobile repository is `triplan_mobile`;

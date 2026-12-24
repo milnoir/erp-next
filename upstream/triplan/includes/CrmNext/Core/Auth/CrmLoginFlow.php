@@ -165,50 +165,22 @@ final class CrmLoginFlow
             exit;
         }
 
-        $user = wp_authenticate($login, $password);
-        if (is_wp_error($user)) {
-            $passwordUser = self::canInspectPasswordAfterAuthError($user) ? self::userFromValidPassword($login, $password) : null;
-            if ($passwordUser instanceof \WP_User && self::userCanAccessCrm($passwordUser)) {
-                if (self::isWordfenceTwoFactorRequired($user) && self::isWordfenceUserUsingTwoFactor($passwordUser)) {
-                    self::redirectToWordfenceStep($passwordUser, $remember, $redirectTo);
-                    return;
-                }
-
-                if (self::isWp2faUserUsingTwoFactor($passwordUser)) {
-                    self::redirectToWp2faStep($passwordUser, $remember, $redirectTo);
-                    return;
-                }
-
-                if (class_exists('\Two_Factor_Core') && \Two_Factor_Core::is_user_using_two_factor($passwordUser)) {
-                    self::redirectToTwoFactorStep($passwordUser, $remember, $redirectTo);
-                    return;
-                }
-            }
-
-            self::logAuthFailure($login, $user, $passwordUser instanceof \WP_User);
-            do_action('wp_login_failed', $login, $user);
-            wp_safe_redirect(self::loginUrl(['login' => 'failed']));
-            exit;
+        [$outcome, $user] = self::passwordOutcome($login, $password);
+        if ($outcome === 'wordfence') {
+            self::redirectToWordfenceStep($user, $remember, $redirectTo);
+            return;
         }
-
-        if (!$user instanceof \WP_User) {
-            wp_safe_redirect(self::loginUrl(['login' => 'failed']));
-            exit;
-        }
-
-        if (!self::userCanAccessCrm($user)) {
-            wp_safe_redirect(self::loginUrl(['login' => 'forbidden']));
-            exit;
-        }
-
-        if (self::isWp2faUserUsingTwoFactor($user)) {
+        if ($outcome === 'wp2fa') {
             self::redirectToWp2faStep($user, $remember, $redirectTo);
             return;
         }
-
-        if (class_exists('\Two_Factor_Core') && \Two_Factor_Core::is_user_using_two_factor($user)) {
+        if ($outcome === 'two_factor') {
             self::redirectToTwoFactorStep($user, $remember, $redirectTo);
             return;
+        }
+        if ($outcome !== 'ok') {
+            wp_safe_redirect(self::loginUrl(['login' => $outcome]));
+            exit;
         }
 
         wp_set_auth_cookie($user->ID, $remember, is_ssl());
@@ -217,6 +189,89 @@ final class CrmLoginFlow
         $redirectTo = apply_filters('login_redirect', self::safeRedirect($redirectTo), self::safeRedirect($redirectTo), $user);
         wp_safe_redirect(self::safeRedirect($redirectTo));
         exit;
+    }
+
+    /**
+     * Every decision about a password, for the sign-in page and for an application's own form (checkPassword()).
+     *
+     * @return array{0:string,1:?\WP_User} « ok », « failed », « forbidden », or the plugin that asks for a second step:
+     *                                     « wordfence », « wp2fa », « two_factor ». The user is given unless it failed.
+     */
+    private static function passwordOutcome(string $login, string $password): array
+    {
+        $user = wp_authenticate($login, $password);
+        if (is_wp_error($user)) {
+            $passwordUser = self::canInspectPasswordAfterAuthError($user) ? self::userFromValidPassword($login, $password) : null;
+            if ($passwordUser instanceof \WP_User && self::userCanAccessCrm($passwordUser)) {
+                if (self::isWordfenceTwoFactorRequired($user) && self::isWordfenceUserUsingTwoFactor($passwordUser)) {
+                    return ['wordfence', $passwordUser];
+                }
+
+                if (self::isWp2faUserUsingTwoFactor($passwordUser)) {
+                    return ['wp2fa', $passwordUser];
+                }
+
+                if (class_exists('\Two_Factor_Core') && \Two_Factor_Core::is_user_using_two_factor($passwordUser)) {
+                    return ['two_factor', $passwordUser];
+                }
+            }
+
+            self::logAuthFailure($login, $user, $passwordUser instanceof \WP_User);
+            do_action('wp_login_failed', $login, $user);
+            return ['failed', null];
+        }
+
+        if (!$user instanceof \WP_User) {
+            return ['failed', null];
+        }
+
+        if (!self::userCanAccessCrm($user)) {
+            return ['forbidden', $user];
+        }
+
+        if (self::isWp2faUserUsingTwoFactor($user)) {
+            return ['wp2fa', $user];
+        }
+
+        if (class_exists('\Two_Factor_Core') && \Two_Factor_Core::is_user_using_two_factor($user)) {
+            return ['two_factor', $user];
+        }
+
+        return ['ok', $user];
+    }
+
+    /**
+     * The password step of an application's own sign-in form: the page's decisions, without a page, a redirect or a
+     * cookie. Only Wordfence's second step can be finished this way (checkCode()); an account that uses another plugin
+     * is refused rather than let in without its second step.
+     *
+     * @return array{outcome:string,user:?\WP_User,challenge:string} outcome: « ok », « failed », « forbidden »,
+     *                                                               « second_factor » (with a challenge) or « 2fa_unavailable ».
+     */
+    public static function checkPassword(string $login, string $password): array
+    {
+        [$outcome, $user] = $login === '' || $password === '' ? ['failed', null] : self::passwordOutcome($login, $password);
+        $challenge = $outcome === 'wordfence' ? self::createWordfenceChallenge($user, false, self::dashboardUrl()) : '';
+        if ($challenge !== '') {
+            $outcome = 'second_factor';
+        } elseif (in_array($outcome, ['wordfence', 'wp2fa', 'two_factor'], true)) {
+            $outcome = '2fa_unavailable';
+        }
+
+        return ['outcome' => $outcome, 'user' => $outcome === 'ok' ? $user : null, 'challenge' => $challenge];
+    }
+
+    /**
+     * The second step of an application's own sign-in form.
+     *
+     * @return array{outcome:string,user:?\WP_User} outcome: « ok », « 2fa_failed », « 2fa_expired » or « 2fa_unavailable ».
+     */
+    public static function checkCode(string $challenge, string $code): array
+    {
+        $token = preg_match('/^[a-f0-9]{64}$/', $challenge) ? $challenge : '';
+        [$outcome, $user] = self::wordfenceCodeOutcome($token, preg_replace('/\s+/', '', $code) ?: '');
+
+        return ['outcome' => $outcome, 'user' => $outcome === 'ok' ? $user : null];
     }
 
     /**
@@ -571,71 +626,80 @@ final class CrmLoginFlow
     private static function handleWordfenceTwoFactorPost(): void
     {
         $token = self::wordfenceChallengeTokenFromRequest();
-        $challenge = self::wordfenceChallenge($token);
+        [$outcome, $user, $challenge] = self::wordfenceCodeOutcome($token, self::twoFactorCodeFromRequest());
 
-        if (!$challenge) {
-            wp_safe_redirect(self::loginUrl(['login' => '2fa_expired']));
+        if ($outcome === '2fa_failed') {
+            wp_safe_redirect(self::loginUrl([
+                'action' => 'validate_2fa',
+                'provider' => self::WORDFENCE_PROVIDER,
+                'crm_2fa_challenge' => $token,
+                'login' => '2fa_failed',
+            ]));
             exit;
+        }
+
+        if ($outcome !== 'ok') {
+            wp_safe_redirect(self::loginUrl(['login' => $outcome]));
+            exit;
+        }
+
+        if (!empty($_POST['wfls-remember-device'])) {
+            $_POST['wfls-remember-device'] = '1';
+        }
+
+        wp_set_auth_cookie($user->ID, !empty($challenge['remember']), is_ssl());
+        do_action('wp_login', $user->user_login, $user);
+
+        $redirectTo = self::safeRedirect((string) $challenge['redirect_to']);
+        $redirectTo = apply_filters('login_redirect', $redirectTo, $redirectTo, $user);
+        wp_safe_redirect(self::safeRedirect((string) $redirectTo));
+        exit;
+    }
+
+    /**
+     * Checks a Wordfence code against its challenge: five tries, five minutes, one use.
+     *
+     * @return array{0:string,1:?\WP_User,2:array} « ok », « 2fa_failed » (another try is left), « 2fa_expired » or « 2fa_unavailable ».
+     */
+    private static function wordfenceCodeOutcome(string $token, string $code): array
+    {
+        $challenge = self::wordfenceChallenge($token);
+        if (!$challenge) {
+            return ['2fa_expired', null, []];
         }
 
         $user = get_user_by('id', (int) $challenge['user_id']);
         if (!$user instanceof \WP_User || !self::userCanAccessCrm($user) || !self::isWordfenceUserUsingTwoFactor($user)) {
             self::deleteWordfenceChallenge($token);
-            wp_safe_redirect(self::loginUrl(['login' => '2fa_expired']));
-            exit;
+            return ['2fa_expired', null, []];
         }
 
         $attemptsRemaining = max(0, (int) $challenge['attempts_remaining'] - 1);
         $challenge['attempts_remaining'] = $attemptsRemaining;
         if (!self::saveWordfenceChallenge($token, $challenge)) {
             self::deleteWordfenceChallenge($token);
-            wp_safe_redirect(self::loginUrl(['login' => '2fa_unavailable']));
-            exit;
+            return ['2fa_unavailable', null, []];
         }
-
-        $code = self::twoFactorCodeFromRequest();
-        $authenticated = false;
 
         if ($code !== '') {
             try {
-                $authenticated = true === \WordfenceLS\Controller_TOTP::shared()->validate_2fa($user, $code, true);
+                if (true === \WordfenceLS\Controller_TOTP::shared()->validate_2fa($user, $code, true)) {
+                    self::deleteWordfenceChallenge($token);
+                    return ['ok', $user, $challenge];
+                }
             } catch (\Throwable $error) {
                 self::logWordfenceChallengeError($user, $error);
                 self::deleteWordfenceChallenge($token);
-                wp_safe_redirect(self::loginUrl(['login' => '2fa_unavailable']));
-                exit;
+                return ['2fa_unavailable', null, []];
             }
-        }
-
-        if ($authenticated) {
-            self::deleteWordfenceChallenge($token);
-
-            if (!empty($_POST['wfls-remember-device'])) {
-                $_POST['wfls-remember-device'] = '1';
-            }
-
-            wp_set_auth_cookie($user->ID, !empty($challenge['remember']), is_ssl());
-            do_action('wp_login', $user->user_login, $user);
-
-            $redirectTo = self::safeRedirect((string) $challenge['redirect_to']);
-            $redirectTo = apply_filters('login_redirect', $redirectTo, $redirectTo, $user);
-            wp_safe_redirect(self::safeRedirect((string) $redirectTo));
-            exit;
         }
 
         if ($attemptsRemaining <= 0) {
             self::deleteWordfenceChallenge($token);
-            wp_safe_redirect(self::loginUrl(['login' => '2fa_expired']));
-            exit;
+            return ['2fa_expired', null, []];
         }
 
-        wp_safe_redirect(self::loginUrl([
-            'action' => 'validate_2fa',
-            'provider' => self::WORDFENCE_PROVIDER,
-            'crm_2fa_challenge' => $token,
-            'login' => '2fa_failed',
-        ]));
-        exit;
+        return ['2fa_failed', $user, $challenge];
     }
 
     private static function twoFactorStateFromRequest(): ?array
@@ -847,23 +911,8 @@ final class CrmLoginFlow
 
     private static function redirectToWordfenceStep(\WP_User $user, bool $remember, string $redirectTo): void
     {
-        try {
-            $token = bin2hex(random_bytes(32));
-        } catch (\Throwable $error) {
-            self::logWordfenceChallengeError($user, $error);
-            wp_safe_redirect(self::loginUrl(['login' => '2fa_unavailable']));
-            exit;
-        }
-
-        $challenge = [
-            'user_id' => (int) $user->ID,
-            'redirect_to' => self::safeRedirect($redirectTo),
-            'remember' => $remember,
-            'attempts_remaining' => self::WORDFENCE_MAX_ATTEMPTS,
-            'expires_at' => time() + self::WORDFENCE_CHALLENGE_TTL,
-        ];
-
-        if (!self::saveWordfenceChallenge($token, $challenge)) {
+        $token = self::createWordfenceChallenge($user, $remember, $redirectTo);
+        if ($token === '') {
             wp_safe_redirect(self::loginUrl(['login' => '2fa_unavailable']));
             exit;
         }
@@ -874,6 +923,25 @@ final class CrmLoginFlow
             'crm_2fa_challenge' => $token,
         ]));
         exit;
+    }
+
+    /** The token of a new Wordfence challenge, or an empty string when it could not be kept. */
+    private static function createWordfenceChallenge(\WP_User $user, bool $remember, string $redirectTo): string
+    {
+        try {
+            $token = bin2hex(random_bytes(32));
+        } catch (\Throwable $error) {
+            self::logWordfenceChallengeError($user, $error);
+            return '';
+        }
+
+        return self::saveWordfenceChallenge($token, [
+            'user_id' => (int) $user->ID,
+            'redirect_to' => self::safeRedirect($redirectTo),
+            'remember' => $remember,
+            'attempts_remaining' => self::WORDFENCE_MAX_ATTEMPTS,
+            'expires_at' => time() + self::WORDFENCE_CHALLENGE_TTL,
+        ]) ? $token : '';
     }
 
     private static function isWordfenceAvailable(): bool

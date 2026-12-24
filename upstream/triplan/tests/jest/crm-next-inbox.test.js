@@ -11,7 +11,7 @@ const COMPOSER={live:true,text_max:4096,caption_max:1024,upload_max:0,simulated_
   files:{image:{types:['image/jpeg','image/png'],megabytes:5},document:{types:['application/pdf'],megabytes:100}}};
 const TEMPLATES={hidden:1,live:true,note:'1 modèle avec image, vidéo, document, carrousel ou bouton spécial s’enverra avec les campagnes.',templates:[
   {id:'t1',name:'suivi_reservation',language:'fr',label:'Suivi de réservation',category:'UTILITY',category_label:'Utilitaire',header:'Votre voyage',
-    body:'Bonjour {{first_name}}, votre réservation {{reference}} est confirmée.',footer:'Triplan',buttons:[{type:'URL',text:'Voir'}],blocked:'',variables:[
+    body:'Bonjour {{first_name}}, votre réservation {{reference}} est confirmée.',footer:'Triplan',buttons:[{type:'URL',text:'Voir'}],blocked:'',cost:'Envoi ≈ 0,023 $ US',variables:[
       {key:'body:first_name',slot:'body',name:'first_name',index:null,label:'La variable {{first_name}} du message',value:'Salma',example:'Salma',max:1024},
       {key:'body:reference',slot:'body',name:'reference',index:null,label:'La variable {{reference}} du message',value:'',example:'TR-1',max:1024}]},
   {id:'t2',name:'promo_hiver',language:'fr',label:'promo_hiver',category:'MARKETING',category_label:'Marketing',header:'',body:'Bonjour {{1}}, -20 % cet hiver.',footer:'',buttons:[],
@@ -49,10 +49,10 @@ beforeEach(()=>{
     if(operation==='list'){
       const owner=row=>row.assignee?.id||0;
       const rows=list.filter(row=>(fields.filter==='all'||row.status===fields.filter)&&(!fields.search||row.name.toLowerCase().includes(fields.search.toLowerCase()))
-        &&(fields.scope!=='mine'||owner(row)===7)&&(fields.scope!=='unassigned'||owner(row)===0));
+        &&(fields.scope!=='mine'||owner(row)===7)&&(fields.scope!=='unassigned'||owner(row)===0)&&(fields.scope!=='late'||row.waiting?.late));
       const open=list.filter(row=>row.status!=='resolved');
       return {conversations:rows.map(row=>({...row})),next:'',filter:fields.filter,counts,statuses:{},window_hours:24,now:NOW,scope:fields.scope,me:7,
-        queues:{mine:open.filter(row=>owner(row)===7).length,unassigned:open.filter(row=>owner(row)===0).length}};
+        queues:{mine:open.filter(row=>owner(row)===7).length,unassigned:open.filter(row=>owner(row)===0).length,late:open.filter(row=>row.waiting?.late).length}};
     }
     if(operation==='thread'){
       const row=list.find(item=>item.id===Number(fields.id));
@@ -499,6 +499,7 @@ test('a closed window offers only a template: a dialog with its variables prefil
   expect([calls('template').length,text(dialog.querySelector('[data-template-error]')),inputs[1].getAttribute('aria-invalid'),document.activeElement]).toEqual([0,'Remplissez chaque variable du modèle.','true',inputs[1]]);
   inputs[1].value='TR-42';inputs[1].dispatchEvent(new Event('input',{bubbles:true}));
   expect(text(dialog.querySelector('[data-template-preview]'))).toContain('votre réservation TR-42 est confirmée.');
+  expect(text(dialog.querySelector('.inbox-cost'))).toBe('Envoi ≈ 0,023 $ US');
   // A marketing template the module refuses shows why and cannot be sent.
   const pick=dialog.querySelector('[data-template-pick]');
   pick.value='t2';pick.dispatchEvent(new Event('change',{bubbles:true}));
@@ -518,6 +519,9 @@ test('off production the composer says replies stay unsent; the window opening s
   const page=await mount();
   await click('[data-inbox-open="2"]');
   expect(text(q('.inbox-simulated'))).toBe(COMPOSER.simulated_note);
+  // Nothing about the cost when the server says nothing.
+  expect(q('.inbox-cost')).toBeNull();
+  composer={...composer,cost:'Réponse ≈ 0,023 $ US'};
   // The person writes again: the window opens.
   list[1]={...list[1],last_message_id:22,last_in_at:'2026-12-11 11:50:00',window:{open:true,ends_at:'2026-12-12 11:50:00'},unread:1};
   threads[2]=[...threads[2],message(22,'in','Encore là ?',{created_at:'2026-12-11 11:50:00'})];
@@ -525,6 +529,8 @@ test('off production the composer says replies stay unsent; the window opening s
   await page.refresh();await wait(0);
   expect(q('[data-inbox-text]')).not.toBeNull();
   expect(text(q('.inbox-window'))).toBe('Fenêtre ouverte jusqu’à demain 11:50');
+  // What a reply costs follows the window.
+  expect([text(q('[data-inbox-state] .inbox-cost')),document.querySelectorAll('.inbox-cost').length]).toEqual(['Réponse ≈ 0,023 $ US',1]);
   expect(text(q('[data-message="22"] .inbox-text'))).toBe('Encore là ?');
   delete document.visibilityState;
 });
@@ -586,7 +592,7 @@ test('Instagram and Messenger conversations show their channel, the « agent hum
   expect(q('[data-inbox-open="3"] .inbox-avatar > .fa-instagram')).not.toBeNull();
   expect([text(q('[data-inbox-open="3"] .inbox-name')),text(q('[data-inbox-open="3"] .inbox-item-top .sr-only'))]).toEqual(['Nadia (@nadia.travel)','Instagram']);
   expect([text(q('[data-inbox-open="4"] .inbox-avatar')),q('[data-inbox-open="4"] .inbox-channel.is-messenger .fa-facebook-messenger')!==null]).toEqual(['OA',true]);
-  expect(q('[data-inbox-search]').placeholder).toBe('Nom, numéro ou @compte…');
+  expect(q('[data-inbox-search]').placeholder).toBe('Chercher…');
   // After 24 hours, a reply still leaves for 7 days with the « agent humain » tag; templates are WhatsApp's.
   composer={...SOCIAL};
   await click('[data-inbox-open="3"]');
@@ -643,7 +649,7 @@ test('« À moi » and « Non attribuées » show whose conversations they are a
   await mount();
   // Everyone's: each assigned conversation carries its assignee's initials; « À moi » and « Non attribuées » count what is still to answer.
   expect(q('[data-inbox-scope]').value).toBe('all');
-  expect([...q('[data-inbox-scope]').options].map(option=>[option.value,option.textContent,option.dataset.count])).toEqual([['all','Toute l’équipe',undefined],['mine','À moi','1'],['unassigned','Non attribuées','1']]);
+  expect([...q('[data-inbox-scope]').options].map(option=>[option.value,option.textContent,option.dataset.count])).toEqual([['all','Toute l’équipe',undefined],['mine','À moi','1'],['unassigned','Non attribuées','1'],['late','En retard','0']]);
   expect([...host.querySelectorAll('.inbox-item')].map(item=>{const badge=item.querySelector('.inbox-assignee');return badge?[text(badge.querySelector('[aria-hidden]')),text(badge.querySelector('.sr-only')),badge.title]:null;}))
     .toEqual([['KB','Attribuée à vous','Attribuée à Karim Benali'],null,['SI','Attribuée à Salma Idrissi','Attribuée à Salma Idrissi']]);
   const select=q('[data-inbox-scope]');
@@ -956,4 +962,429 @@ test('the switch waits while a reply leaves, so the text sent never comes back i
   await click('[data-inbox-mode="reply"]');
   expect(q('[data-inbox-text]').value).toBe('');
   expect(document.activeElement).toBe(q('[data-inbox-text]'));
+});
+
+/* #982 part 1. */
+const change=async(node,value)=>{if(node.type==='checkbox')node.checked=value;else node.value=value;node.dispatchEvent(new Event('change',{bubbles:true}));await wait(0);await wait(0);};
+const extend=handlers=>{const base=request.getMockImplementation();request.mockImplementation(async(operation,signal,fields)=>handlers[operation]?handlers[operation](fields,base):base(operation,signal,fields));};
+
+test('the channel filter shows one channel for the visit, and says so when it is empty (#982)',async()=>{
+  const channels=[{id:'whatsapp',label:'WhatsApp'},{id:'instagram',label:'Instagram'}];
+  extend({list:async(fields,base)=>{const data=await base('list',null,fields);return {...data,channels,channel:fields.channel||'',conversations:data.conversations.filter(row=>!fields.channel||row.channel===fields.channel)};}});
+  await mount();
+  const select=q('[data-inbox-channel]');
+  expect(select.closest('.inbox-by-channel').hidden).toBe(false);
+  expect([...select.options].map(option=>[option.value,option.textContent])).toEqual([['','Canal : tous'],['whatsapp','WhatsApp'],['instagram','Instagram']]);
+  expect(calls('list')[0][2]).not.toHaveProperty('channel');
+  await change(select,'instagram');
+  expect(calls('list').at(-1)[2]).toEqual({filter:'open',search:'',scope:'all',after:'',channel:'instagram'});
+  expect(text(q('.inbox-empty'))).toBe('Aucune conversation ouverte sur Instagram.');
+  await change(q('[data-inbox-scope]'),'unassigned');
+  expect(text(q('.inbox-empty'))).toBe('Aucune conversation ouverte non attribuée sur Instagram.');
+  // The next visit starts with every channel: no message is missed because of yesterday's choice.
+  pages.pop().destroy();localStorage.clear();
+  await mount();
+  expect(q('[data-inbox-channel]').value).toBe('');
+});
+
+test('a person who reads one channel gets no channel filter; reading again keeps the older conversations loaded (#982)',async()=>{
+  list=Array.from({length:45},(_,index)=>conversation(index+1,'Client '+(index+1)));
+  extend({list:async(fields,base)=>{const data=await base('list',null,fields),size=Number(fields.size)||40,from=fields.after?40:0;
+    return {...data,channels:[{id:'whatsapp',label:'WhatsApp'}],conversations:data.conversations.slice(from,from+size),next:from+size<45?'2026-12-11 10:00:00|40':''};}});
+  const page=await mount();
+  expect(q('.inbox-by-channel').hidden).toBe(true);
+  await page.refresh();
+  expect(calls('list').at(-1)[2]).not.toHaveProperty('size');
+  await click('[data-inbox-more]');
+  expect(host.querySelectorAll('.inbox-item')).toHaveLength(45);
+  await page.refresh();
+  expect(calls('list').at(-1)[2].size).toBe('45');
+  expect(host.querySelectorAll('.inbox-item')).toHaveLength(45);
+});
+
+test('« Sélectionner » resolves several conversations at once; one with a new message stays selected (#982)',async()=>{
+  extend({bulk:async()=>{list[0].status='resolved';return {notice:'1 conversation résolue. 1 a un nouveau message : vérifiez-la.',done:[1],keep:[2]};}});
+  const page=await mount();
+  expect(q('[data-inbox-selection]').hidden).toBe(true);
+  expect(q('[data-inbox-select]')).toBeNull();
+  await click('[data-inbox-select-mode]');
+  expect([q('[data-inbox-selection]').hidden,q('[data-inbox-select-mode]').getAttribute('aria-pressed'),text(q('[data-inbox-selected]')),q('[data-inbox-bulk="status"]').disabled]).toEqual([false,'true','Tout sélectionner',true]);
+  // The box is beside the row, not in it: the row still opens the conversation.
+  expect(q('[data-inbox-select="1"]').closest('button')).toBeNull();
+  expect(q('[data-inbox-select="1"]').getAttribute('aria-label')).toBe('Sélectionner Salma Bennani');
+  await change(q('[data-inbox-select="1"]'),true);
+  expect([text(q('[data-inbox-selected]')),q('[data-inbox-select-all]').indeterminate]).toEqual(['1 sélectionnée',true]);
+  // Reading again keeps the choice and the focus.
+  q('[data-inbox-select="1"]').focus();
+  await page.refresh();
+  expect(q('[data-inbox-select="1"]').checked).toBe(true);
+  expect(document.activeElement).toBe(q('[data-inbox-select="1"]'));
+  await change(q('[data-inbox-select-all]'),true);
+  expect([text(q('[data-inbox-selected]')),q('[data-inbox-select-all]').checked]).toEqual(['2 sélectionnées',true]);
+  await click('[data-inbox-bulk="status"]');
+  // Each goes with the latest message the page showed.
+  expect(calls('bulk')[0][2]).toEqual({change:'status',status:'resolved',items:'1:10,2:20'});
+  expect(notice).toHaveBeenLastCalledWith('1 conversation résolue. 1 a un nouveau message : vérifiez-la.');
+  expect(texts('.inbox-name')).toEqual(['+212 6 00 00 00 02']);
+  expect([text(q('[data-inbox-selected]')),q('[data-inbox-select="2"]').checked]).toEqual(['1 sélectionnée',true]);
+  // Échap ends the selection; another filter starts from none.
+  q('[data-inbox-select="2"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  expect([q('[data-inbox-selection]').hidden,q('[data-inbox-select]'),document.activeElement===q('[data-inbox-select-mode]')]).toEqual([true,null,true]);
+  await click('[data-inbox-select-mode]');
+  await change(q('[data-inbox-select="2"]'),true);
+  await click('[data-inbox-filter="resolved"]');
+  expect([text(q('[data-inbox-selected]')),text(q('[data-inbox-bulk="status"]'))]).toEqual(['Tout sélectionner','Rouvrir']);
+  // A conversation that leaves the list leaves the selection.
+  await click('[data-inbox-filter="all"]');
+  await change(q('[data-inbox-select="2"]'),true);
+  list=list.filter(row=>row.id!==2);
+  await page.refresh();
+  expect(q('[data-inbox-bulk="status"]').disabled).toBe(true);
+});
+
+test('a refused group action keeps the selection; several conversations are assigned together with one note (#982)',async()=>{
+  let refuse=true;
+  list[1].assignee={id:8,name:'Salma Idrissi'};
+  extend({bulk:async()=>{if(refuse){refuse=false;throw Error('Boîte de réception indisponible. Réessayez.');}return {notice:'2 conversations attribuées à Karim Benali.',done:[1,2],keep:[]};},
+    assignees:async()=>({people:[{id:7,name:'Karim Benali',away:''},{id:8,name:'Salma Idrissi',away:''}],assignee:null,me:7})});
+  await mount();
+  await click('[data-inbox-select-mode]');
+  await change(q('[data-inbox-select-all]'),true);
+  await click('[data-inbox-bulk="status"]');
+  expect(notice).toHaveBeenLastCalledWith('Boîte de réception indisponible. Réessayez.');
+  expect([text(q('[data-inbox-selected]')),q('[data-inbox-bulk="status"]').disabled]).toEqual(['2 sélectionnées',false]);
+  await click('[data-inbox-bulk="assign"]');
+  const dialog=document.querySelector('dialog.inbox-assign-dialog'),person=dialog.querySelector('[data-assign-person]');
+  await wait(0);
+  expect(text(dialog.querySelector('h2'))).toBe('Attribuer 2 conversations');
+  expect(calls('assignees')[0][2]).toEqual({});
+  expect(calls('history')).toHaveLength(0);
+  // They have not the same person: nothing is chosen for them.
+  expect([person.value,dialog.querySelector('[data-assign-save]').disabled]).toEqual(['',true]);
+  await change(person,'0');
+  expect(text(dialog.querySelector('[data-assign-save]'))).toBe('Retirer l’attribution');
+  await change(person,'7');
+  dialog.querySelector('[data-assign-note]').value=' Départ du 27 ';
+  dialog.querySelector('[data-assign-save]').click();await wait(0);await wait(0);
+  expect(calls('bulk').at(-1)[2]).toEqual({change:'assign',user_id:'7',note:'Départ du 27',items:'1:0,2:8'});
+  expect([dialog.open,q('[data-inbox-selection]').hidden]).toEqual([false,true]);
+  expect(notice).toHaveBeenLastCalledWith('2 conversations attribuées à Karim Benali.');
+  expect(document.activeElement).toBe(q('[data-inbox-select-mode]'));
+});
+
+test('the notice of several conversations opens « À moi » without changing the kept choice (#982)',async()=>{
+  history.replaceState(null,'','/CRM/inbox?scope=mine');
+  await mount();
+  expect(calls('list')[0][2].scope).toBe('mine');
+  expect([q('[data-inbox-scope]').value,location.search,localStorage.getItem('triplan.inbox.scope')]).toEqual(['mine','',null]);
+});
+
+const QUICK={variables:[{token:'{{prenom}}',label:'Prénom'},{token:'{{lien_paiement}}',label:'Lien de paiement'}],title_max:60,text_max:2000,
+  replies:[{id:1,title:'Accueil',text:'Bonjour {{prenom}},',revision:1,by:'Karim Benali',at:'2026-12-20 09:00:00'},{id:2,title:'Payer <b>',text:'Pour payer : {{lien_paiement}}',revision:3,by:'Salma Idrissi',at:'2026-12-21 09:00:00'}]};
+const quick=()=>document.querySelector('dialog.inbox-quick-dialog');
+const press=async selector=>{quick().querySelector(selector).click();await wait(0);await wait(0);};
+
+test('« Réponses rapides » puts a text filled for the conversation into the reply, as if typed, and sends nothing (#982)',async()=>{
+  let filled={text:'Bonjour Salma,',missing:[]};
+  extend({quick_replies:async()=>JSON.parse(JSON.stringify(QUICK)),quick_reply:async()=>filled});
+  await mount();
+  await click('[data-inbox-open="1"]');
+  // Read only when the dialog opens.
+  expect(calls('quick_replies')).toHaveLength(0);
+  await click('[data-inbox-quick]');
+  expect([...quick().querySelectorAll('.inbox-quick-name')].map(text)).toEqual(['Accueil','Payer <b>']);
+  expect(quick().querySelector('.inbox-quick-list b')).toBeNull();
+  expect(quick().querySelector('[data-quick-edit="1"]').title).toBe('Modifier. Modifiée par Karim Benali le 20/12/2026');
+  await press('[data-quick-pick="1"]');
+  expect(calls('quick_reply')[0][2]).toEqual({id:'1',reply_id:'1'});
+  expect(quick()).toBeNull();
+  const box=q('[data-inbox-text]');
+  expect([box.value,document.activeElement]).toEqual(['Bonjour Salma,',box]);
+  expect(calls('reply')).toHaveLength(0);
+  // A second one goes on its own line, at the caret; a link that cannot be made stays, with the reason.
+  filled={text:'Pour payer : {{lien_paiement}}',missing:[{token:'{{lien_paiement}}',label:'Lien de paiement',reason:'Le paiement ne peut pas être repris depuis ce dossier.',removed:false}]};
+  await click('[data-inbox-quick]');await press('[data-quick-pick="2"]');
+  expect(box.value).toBe('Bonjour Salma,\nPour payer : {{lien_paiement}}');
+  expect(text(q('[data-inbox-hint]'))).toBe('Lien de paiement : Le paiement ne peut pas être repris depuis ce dossier. Remplacez ou retirez {{lien_paiement}} avant d’envoyer.');
+  expect(q('[data-inbox-hint]').classList.contains('is-error')).toBe(true);
+  // The draft stays with its conversation, and a colleague's reply read in since then still holds the send.
+  threads[1].push(message(60,'out','Déjà répondu',{by:'Salma Idrissi'}));
+  list[0].last_message_id=60;
+  await pages[0].refresh();
+  await click('[data-inbox-open="2"]');await click('[data-inbox-open="1"]');
+  expect(q('[data-inbox-text]').value).toContain('Pour payer');
+  q('[data-inbox-compose]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await wait(0);
+  expect(calls('reply')[0][2].seen).toBe('15');
+});
+
+test('quick replies are offered only where a text can be written, and a first name not known is said (#982)',async()=>{
+  extend({quick_replies:async()=>({...QUICK,replies:[]}),quick_reply:async()=>({text:'Bonjour,',missing:[{token:'{{prenom}}',label:'Prénom',reason:'Prénom inconnu.',removed:true}]})});
+  await mount();
+  await click('[data-inbox-open="2"]');
+  expect([q('[data-inbox-quick]'),texts('[data-inbox-templates]')]).toEqual([null,['Envoyer un modèle']]);
+  await click('[data-inbox-open="1"]');
+  await click('[data-inbox-mode="note"]');
+  expect(q('[data-inbox-quick]')).toBeNull();
+  await click('[data-inbox-mode="reply"]');
+  await click('[data-inbox-quick]');
+  expect(text(quick().querySelector('.inbox-empty'))).toBe('Aucune réponse rapide. Ajoutez la première : toute l’équipe pourra l’utiliser.');
+  quick().querySelector('[data-quick-close]').click();
+  expect(document.activeElement).toBe(q('[data-inbox-quick]'));
+  extend({quick_replies:async()=>JSON.parse(JSON.stringify(QUICK))});
+  await click('[data-inbox-quick]');await press('[data-quick-pick="1"]');
+  expect(text(q('[data-inbox-hint]'))).toBe('Prénom inconnu : le texte est sans prénom.');
+  expect(q('[data-inbox-hint]').classList.contains('is-error')).toBe(false);
+});
+
+test('anyone adds, changes and deletes a quick reply; a colleague’s change is shown before it is replaced (#982)',async()=>{
+  const store=JSON.parse(JSON.stringify(QUICK));let conflict=true;
+  extend({quick_replies:async()=>JSON.parse(JSON.stringify(store)),
+    quick_reply_save:async fields=>{
+      if(fields.reply_id==='2'&&conflict){conflict=false;store.replies[1]={...store.replies[1],revision:4,text:'Lien : {{lien_paiement}}'};throw Error('Salma Idrissi vient de modifier cette réponse : « Payer », « Lien ».');}
+      const saved=Number(fields.reply_id)||9,row={id:saved,title:fields.title,text:fields.text,revision:Number(fields.revision)+1,by:'Amina',at:'2026-12-23 09:00:00'};
+      store.replies=[...store.replies.filter(reply=>reply.id!==saved),row];return {saved,...JSON.parse(JSON.stringify(store))};},
+    quick_reply_delete:async fields=>{store.replies=store.replies.filter(reply=>reply.id!==Number(fields.reply_id));return JSON.parse(JSON.stringify(store));}});
+  await mount();
+  await click('[data-inbox-open="1"]');
+  await click('[data-inbox-quick]');
+  await press('[data-quick-new]');
+  const field=name=>quick().querySelector('[data-quick-'+name+']');
+  field('title').value='Horaires';field('text').value='Bonjour ';field('text').setSelectionRange(8,8);
+  await press('[data-quick-variable="{{prenom}}"]');
+  expect(field('text').value).toBe('Bonjour {{prenom}}');
+  // A text being written is not lost by the cross or Échap.
+  await press('[data-quick-close]');
+  quick().dispatchEvent(new Event('cancel',{cancelable:true}));
+  expect([quick().open,text(field('error'))]).toEqual([true,'Enregistrez la réponse ou choisissez « Annuler ».']);
+  await press('[data-quick-save]');
+  expect(calls('quick_reply_save')[0][2]).toEqual({reply_id:'0',revision:'0',title:'Horaires',text:'Bonjour {{prenom}}'});
+  expect(notice).toHaveBeenLastCalledWith('Réponse enregistrée.');
+  expect(document.activeElement).toBe(quick().querySelector('[data-quick-pick="9"]'));
+
+  await press('[data-quick-edit="2"]');
+  field('text').value='Mon texte';
+  await press('[data-quick-save]');await wait(0);
+  expect([text(field('error')),field('text').value]).toEqual(['Salma Idrissi vient de modifier cette réponse : « Payer », « Lien ».','Mon texte']);
+  await press('[data-quick-save]');
+  expect(calls('quick_reply_save').at(-1)[2]).toEqual({reply_id:'2',revision:'4',title:'Payer <b>',text:'Mon texte'});
+
+  await press('[data-quick-edit="1"]');
+  await press('[data-quick-delete]');
+  expect([text(field('delete')),calls('quick_reply_delete').length]).toEqual(['Supprimer pour toute l’équipe ?',0]);
+  await press('[data-quick-delete]');
+  expect(calls('quick_reply_delete')[0][2]).toEqual({reply_id:'1',revision:'1'});
+  expect([...quick().querySelectorAll('.inbox-quick-name')].map(text)).toEqual(['Horaires','Payer <b>']);
+});
+
+describe('response times (#982 part 2)',()=>{
+  const line=(name,extra={})=>({name,replies:4,first:600,on_target:75,waiting:0,resolved:2,resolution:10800,...extra});
+  const report=(extra={})=>({week:'2026-12-07',since:'2026-12-01',everyone:true,weeks:[{value:'2026-12-07',label:'Cette semaine'},{value:'2026-11-30',label:'Du 30/11 au 06/12'}],
+    total:line('',{replies:9,first:1500}),agents:[line('Karim <Benali>'),line('Non attribuées',{replies:0,first:null,on_target:0,waiting:3,resolved:0,resolution:null})],channels:[line('WhatsApp')],
+    waiting:3,late:2,closed:1,targets:[{name:'WhatsApp',seconds:900},{name:'Instagram',seconds:0}],...extra});
+  let mounted,answer;
+  const start=async()=>{
+    const base=request;answer=jest.fn(async()=>report());
+    request=jest.fn((operation,signal,fields)=>operation==='delays'?answer(fields):base(operation,signal,fields));
+    window.eval(source);mounted=window.TriplanNextInbox.mount(host,{notice,request});await mounted.ready;
+  };
+  const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+  const dialog=()=>document.querySelector('.inbox-delays-dialog');
+  afterEach(()=>{mounted?.destroy();dialog()?.remove();});
+
+  test('a late row shows its waiting time in words, a row in time shows nothing',async()=>{
+    list[0].waiting={since:'2026-12-11 10:40:00',late:true};list[1].waiting={since:'2026-12-11 11:55:00',late:false};
+    await start();
+    const tags=[...host.querySelectorAll('.inbox-late')];
+    expect(tags.map(node=>node.textContent)).toEqual(['En retard, attend depuis 1 h 20']);
+    expect(tags[0].closest('[data-inbox-open]').dataset.inboxOpen).toBe('1');
+    expect(host.querySelector('[data-inbox-scope] option[value="late"]').dataset.count).toBe('1');
+  });
+
+  test('« En retard » lists the late ones, and the notice opens it without keeping the choice',async()=>{
+    list[0].waiting={since:'2026-12-11 10:40:00',late:true};
+    history.replaceState(null,'','/CRM/inbox?scope=late');
+    await start();
+    expect([...host.querySelectorAll('[data-inbox-open]')].map(node=>node.dataset.inboxOpen)).toEqual(['1']);
+    expect([localStorage.getItem('triplan.inbox.scope'),location.search]).toEqual([null,'']);
+    list[0].waiting=null;await mounted.refresh();
+    expect(host.querySelector('.inbox-empty').textContent).toBe('Aucune conversation ouverte en retard.');
+  });
+
+  test('« Délais » is read when opened: the week by agent and by channel, then an earlier week',async()=>{
+    await start();
+    expect(answer).not.toHaveBeenCalled();
+    const button=host.querySelector('[data-inbox-delays]');button.click();await settle();
+    expect(answer).toHaveBeenCalledWith({});
+    expect([...dialog().querySelectorAll('h3')].map(node=>node.textContent)).toEqual(['Toute l’équipe','Par agent','Par canal']);
+    const cells=[...dialog().querySelectorAll('tbody tr')].map(row=>[...row.children].map(cell=>cell.textContent));
+    expect(cells[0]).toEqual(['Karim <Benali>','4','10 min','75 %','0','2','3 h']);
+    expect(cells[1]).toEqual(['Non attribuées','0','—','0 %','3','0','—']);
+    expect(dialog().querySelector('tbody td').dataset.label).toBe('Réponses');
+    expect(dialog().querySelector('.inbox-delays-notes').textContent).toContain('En ce moment, 3 clients attendent une réponse, dont 2 en retard.');
+    expect(dialog().querySelector('.inbox-delays-notes').textContent).toContain('Objectifs : WhatsApp 15 min, Instagram aucun. Mesuré depuis le 1 décembre 2026.');
+    const [earlier,later]=dialog().querySelectorAll('[data-delays-week]');
+    expect([earlier.disabled,later.disabled]).toEqual([false,true]);
+    answer.mockResolvedValueOnce(report({week:'2026-11-30',agents:[],channels:[],waiting:0,closed:0}));
+    earlier.click();await settle();
+    expect(answer).toHaveBeenLastCalledWith({week:'2026-11-30'});
+    expect(dialog().querySelector('.inbox-empty').textContent).toBe('Aucune réponse à mesurer cette semaine-là.');
+    // The first week: its arrow stops, the choice of the week takes the focus.
+    expect(dialog().querySelector('[data-delays-week]').disabled).toBe(true);
+    expect(document.activeElement).toBe(dialog().querySelector('[data-delays-select]'));
+    dialog().querySelector('[data-delays-close]').click();
+    expect([dialog(),document.activeElement]).toEqual([null,button]);
+  });
+
+  test('a commercial reads their own figures; a failure offers to try again',async()=>{
+    await start();
+    answer.mockRejectedValueOnce(Error('Boîte de réception indisponible. Réessayez.'));
+    host.querySelector('[data-inbox-delays]').click();await settle();
+    expect(dialog().textContent).toContain('Boîte de réception indisponible.');
+    answer.mockResolvedValueOnce(report({everyone:false,agents:[line('Salma Idrissi')],waiting:1,late:0}));
+    dialog().querySelector('[data-delays-reload]').click();await settle();
+    expect([...dialog().querySelectorAll('h3')].map(node=>node.textContent)).toEqual(['Toute l’équipe','Vous','Vos réponses par canal']);
+    expect(dialog().querySelector('.is-strong').textContent).toBe('En ce moment, 1 client attend votre réponse.');
+  });
+});
+
+describe('emails (#978)',()=>{
+  const file=(id,name,extra={})=>({id,kind:'document',kind_label:'Document',mime:'application/pdf',name,size:52000,voice:false,state:'stored',state_label:'Disponible',error:'',inline:false,url:'/f?id='+id,...extra});
+  const email=(id,text,extra={})=>message(id,'in',text,{channel:'email',title:'Voyage à *Zanzibar*',source:'email_incoming',source_label:'Message reçu',quoted:'',files:[],...extra});
+  const filtered=(id,extra={})=>({id,name:'Salma <Bennani>',address:'salma@example.com',subject:'Absence du bureau',text:'Je veux réserver',reason:'auto',reason_label:'Réponse automatique',at:'2026-12-11 09:00:00',releasable:true,...extra});
+  let mounted,answers,composer;
+  const start=async()=>{
+    const base=request;answers={filtered:jest.fn(async()=>({items:[filtered(5),filtered(6,{name:'',address:'x@example.com',reason:'virus',reason_label:'Virus',releasable:false})],next:'',keep_days:30,health:null})),
+      release:jest.fn(async()=>({notice:'Email remis dans la boîte.',conversation_id:3}))};
+    request=jest.fn(async(operation,signal,fields)=>{
+      if(answers[operation])return answers[operation](fields);
+      const data=await base(operation,signal,fields);
+      if(operation==='list')data.filtered=true;
+      if(operation==='thread'&&fields.id==='3')data.composer={live:true,templates:false,blocked:'',text_max:20000,caption_max:20000,files:{document:{types:['application/pdf'],megabytes:15}},upload_max:0,file_refused:'Ce type de fichier ne peut pas être joint.',
+        email:{from:'contact@triplan.ma',subject:'Re: Voyage <b>',signature:'Nadia Alaoui, Triplan'},...composer};
+      return data;
+    });
+    window.eval(source);mounted=window.TriplanNextInbox.mount(host,{notice,request});await mounted.ready;
+  };
+  const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+  const dialog=()=>document.querySelector('.inbox-filtered-dialog');
+  beforeEach(()=>{
+    composer={};
+    list.push(conversation(3,'Salma B.',{channel:'email',channel_label:'Email',phone:'salma@example.com',window:{open:true,ends_at:'',human_agent:false,human_agent_ends_at:''},preview:{direction:'in',text:'Voyage — Bonjour',title:'Voyage',status:'received'}}));
+    threads[3]=[email(31,'Bonjour *vous*, voir https://example.com/a <img src=x onerror=alert(1)>',{quoted:'> Merci <b>',media:file(1,'passeport.pdf'),files:[file(2,'facture.pdf.exe',{state:'blocked',state_label:'Fichier non gardé',error:'Fichier bloqué : ce type de fichier peut être dangereux.'})]}),
+      email(32,'',{title:'',source:'contact_form',source_label:'Formulaire de contact'})];
+  });
+  afterEach(()=>{mounted?.destroy();dialog()?.remove();});
+
+  test('an email shows its subject, its text as written, every file and the quoted message folded',async()=>{
+    await start();
+    expect(host.querySelector('[data-inbox-open="3"] .fa-solid.fa-envelope')).not.toBeNull();
+    host.querySelector('[data-inbox-open="3"]').click();await settle();
+    const [first,second]=host.querySelectorAll('.inbox-message');
+    expect(first.querySelector('.inbox-subject').textContent).toBe('Voyage à *Zanzibar*');
+    expect(first.querySelector('.inbox-text').textContent).toBe('Bonjour *vous*, voir https://example.com/a <img src=x onerror=alert(1)>');
+    expect([first.querySelector('strong'),first.querySelector('img'),first.querySelector('.inbox-text a').getAttribute('href')]).toEqual([null,null,'https://example.com/a']);
+    expect([...first.querySelectorAll('.inbox-file-name')].map(node=>node.textContent)).toEqual(['passeport.pdf','facture.pdf.exe']);
+    expect(first.querySelector('.is-missing').textContent).toContain('peut être dangereux');
+    expect([first.querySelector('.is-missing button'),first.querySelector('.is-missing a')]).toEqual([null,null]);
+    const quoted=first.querySelector('.inbox-quoted');
+    expect([quoted.open,quoted.querySelector('p').textContent]).toEqual([false,'> Merci <b>']);
+    expect([second.querySelector('.inbox-source').textContent,second.querySelector('.inbox-subject').textContent,second.querySelector('.is-label').textContent]).toEqual(['Formulaire de contact','Sans objet','Message sans texte']);
+    // Under the title, the channel and the address; no reply window.
+    expect(host.querySelector('.inbox-phone').textContent).toBe('Email · salma@example.com');
+    expect(host.querySelector('[data-inbox-state]').hidden).toBe(true);
+  });
+
+  test('a reply shows its subject, sender and signature; Entrée goes to the line, Ctrl + Entrée sends',async()=>{
+    await start();
+    host.querySelector('[data-inbox-open="3"]').click();await settle();
+    const mail=host.querySelector('[data-inbox-mail]'),text=host.querySelector('[data-inbox-text]');
+    expect([mail.querySelector('.inbox-mail-subject').textContent,mail.querySelector('b'),mail.lastElementChild.textContent]).toEqual(['Re: Voyage <b>',null,'De contact@triplan.ma · Signé : Nadia Alaoui, Triplan']);
+    expect([text.rows,text.maxLength,text.getAttribute('enterkeyhint')]).toEqual([4,20000,'enter']);
+    // Quick replies fill an email too; it has no template.
+    expect([host.querySelector('[data-inbox-quick]'),host.querySelector('[data-inbox-templates]')]).toEqual([expect.anything(),null]);
+
+    const sent=jest.fn(async()=>({message:message(40,'out','Bonjour',{channel:'email',title:'Re: Voyage <b>',status:'sent',status_label:'Envoyé',source:'inbox',source_label:'Boîte de réception',quoted:'',files:[],by:'Nadia'}),notice:'Email envoyé.',sent:true}));
+    answers.reply=sent;
+    text.value='Bonjour';
+    const press=extra=>{const event=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true,...extra});text.dispatchEvent(event);return event.defaultPrevented;};
+    expect(press({})).toBe(false);await settle();
+    expect(sent).not.toHaveBeenCalled();
+    expect(press({ctrlKey:true})).toBe(true);await settle();
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(sent.mock.calls[0][0]).toMatchObject({id:'3',text:'Bonjour'});
+    expect(notice).toHaveBeenLastCalledWith('Email envoyé.');
+    const last=[...host.querySelectorAll('.inbox-message')].pop();
+    expect([last.classList.contains('is-out'),last.querySelector('.inbox-subject').textContent,last.querySelector('.inbox-by').textContent]).toEqual([true,'Re: Voyage <b>','Nadia']);
+  });
+
+  test('a file joins the same email; one too heavy or of another kind is refused',async()=>{
+    await start();
+    host.querySelector('[data-inbox-open="3"]').click();await settle();
+    const attach=given=>{const input=host.querySelector('[data-inbox-file]');Object.defineProperty(input,'files',{configurable:true,value:[given]});input.dispatchEvent(new Event('change',{bubbles:true}));};
+    const heavy=new File(['x'],'gros.pdf',{type:'application/pdf'});Object.defineProperty(heavy,'size',{value:16*1048576});
+    attach(heavy);
+    expect(notice).toHaveBeenLastCalledWith('Fichier trop lourd : 15 Mo au plus pour un email.');
+    attach(new File(['x'],'a.zip',{type:'application/zip'}));
+    expect(notice).toHaveBeenLastCalledWith('Ce type de fichier ne peut pas être joint.');
+    attach(new File(['x'],'devis.pdf',{type:'application/pdf'}));
+    expect(host.querySelector('[data-inbox-attachment] .inbox-file-name').textContent).toBe('devis.pdf');
+    expect(host.querySelector('[data-inbox-text]').placeholder).toBe('Message…');
+  });
+
+  test('an email that bounced says so in plain words, the server’s reason kept aside',async()=>{
+    threads[3].push(message(33,'out','Bonjour',{channel:'email',title:'Re: Voyage',status:'bounced',status_label:'Rebond',error:'Permanent · smtp; 550 5.1.1 <x>',quoted:'',files:[]}));
+    await start();
+    host.querySelector('[data-inbox-open="3"]').click();await settle();
+    const error=host.querySelector('[data-message="33"] .inbox-error');
+    expect([error.textContent,error.title]).toEqual(['Email non remis : la messagerie du client l’a refusé.','Permanent · smtp; 550 5.1.1 <x>']);
+  });
+
+  test('without Amazon SES the box says why no email can leave',async()=>{
+    composer={blocked:'Amazon SES n’est pas configuré.'};
+    await start();
+    host.querySelector('[data-inbox-open="3"]').click();await settle();
+    expect(host.querySelector('[data-inbox-composer]').textContent).toContain('Amazon SES n’est pas configuré.');
+    expect(host.querySelector('[data-inbox-text]')).toBeNull();
+  });
+
+  test('« Emails filtrés » is offered only where emails are received',async()=>{
+    window.eval(source);mounted=window.TriplanNextInbox.mount(host,{notice,request});await mounted.ready;
+    expect(host.querySelector('[data-inbox-filtered]').hidden).toBe(true);
+  });
+
+  test('a filtered email is put back, then opened; a virus never is',async()=>{
+    await start();
+    const button=host.querySelector('[data-inbox-filtered]');
+    expect(button.hidden).toBe(false);
+    button.click();await settle();
+    const [mail,virus]=dialog().querySelectorAll('.inbox-filtered-item');
+    expect([mail.querySelector('strong').textContent,mail.querySelector('.inbox-filtered-address').textContent,mail.querySelector('.inbox-filtered-reason').textContent]).toEqual(['Salma <Bennani>','salma@example.com','Réponse automatique']);
+    expect([virus.querySelector('strong').textContent,virus.querySelector('button')]).toEqual(['x@example.com',null]);
+    answers.release.mockRejectedValueOnce(Error('Cet email n’est plus conservé (30 jours).'));
+    mail.querySelector('button').click();await settle();
+    expect(notice).toHaveBeenLastCalledWith('Cet email n’est plus conservé (30 jours).');
+    dialog().querySelector('[data-filtered-release="5"]').click();await settle();
+    expect(answers.release).toHaveBeenLastCalledWith({id:'5'});
+    expect(notice).toHaveBeenLastCalledWith('Email remis dans la boîte.');
+    const open=dialog().querySelector('[data-filtered-open]');
+    expect(document.activeElement).toBe(open);
+    open.click();await settle();
+    expect([dialog(),host.querySelector('[data-inbox-title]').textContent]).toEqual([null,'Salma B.']);
+  });
+
+  test('older ones follow, an administrator sees a receiving error, and an empty list says so',async()=>{
+    await start();
+    answers.filtered.mockResolvedValueOnce({items:[filtered(5)],next:'2026-12-11 09:00:00|5',keep_days:30,health:{configured:true,address:'contact@triplan.ma',error:'Amazon refuse la clé.',error_at:'2026-12-11 08:00:00'}});
+    host.querySelector('[data-inbox-filtered]').click();await settle();
+    expect(dialog().querySelector('.inbox-filtered-alert').textContent).toContain('Amazon refuse la clé. Depuis le 11 déc. à 08:00.');
+    answers.filtered.mockResolvedValueOnce({items:[filtered(5),filtered(4)],next:'',keep_days:30,health:null});
+    dialog().querySelector('[data-filtered-more]').click();await settle();
+    expect(answers.filtered).toHaveBeenLastCalledWith({before:'2026-12-11 09:00:00|5'});
+    expect([...dialog().querySelectorAll('[data-filtered-item]')].map(node=>node.dataset.filteredItem)).toEqual(['5','4']);
+    expect([dialog().querySelector('.inbox-filtered-alert')!==null,dialog().querySelector('[data-filtered-more]')]).toEqual([true,null]);
+    dialog().querySelector('[data-filtered-close]').click();
+    answers.filtered.mockResolvedValueOnce({items:[],next:'',keep_days:30,health:null});
+    host.querySelector('[data-inbox-filtered]').click();await settle();
+    expect(dialog().querySelector('.inbox-empty').textContent).toBe('Aucun email filtré.');
+  });
 });

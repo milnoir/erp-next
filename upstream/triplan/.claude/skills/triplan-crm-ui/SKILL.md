@@ -1,6 +1,6 @@
 ---
 name: triplan-crm-ui
-description: Design, create, update or review Triplan's internal CRM interfaces using its rules for concise copy, usable density, responsive workspaces, motion and functional parity. Use for internal CRM pages and shared components; public website and Flutter UI use their own design guidance.
+description: Design, create, update or review Triplan's internal CRM interfaces using its rules for concise copy, usable density, responsive workspaces, motion and functional parity. Use for internal CRM pages and shared components; the public website uses its own design guidance.
 ---
 
 # triplan-crm-ui — Claude Code entry point

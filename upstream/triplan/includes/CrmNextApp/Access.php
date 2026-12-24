@@ -216,6 +216,8 @@ final class Access
         if ($action === 'triplan_marketing_whatsapp_templates') return ['marketing.whatsapp-templates', 'marketing.campaigns'];
         // Campaigns (#968): Campaigns checks the prepare, approve and send rights of each operation.
         if ($action === 'triplan_marketing_campaigns') return ['marketing.campaigns'];
+        // « Listes d’attente » (#989): the page's own right (group-trip leads); WaitlistPage keeps the alerts' settings to marketing managers.
+        if ($action === 'triplan_waitlist') return [self::pagePermission('waitlist', [])];
         // The unified inbox (#977) and its received files; Inbox also keeps WhatsApp to administrators and sales.
         if (in_array($action, ['triplan_marketing_inbox', 'triplan_marketing_inbox_media'], true)) return ['marketing.inbox'];
         // The reputation of the sending sub-domains (#972): aggregate counts and public DNS only.
