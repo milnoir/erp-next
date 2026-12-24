@@ -1,7 +1,17 @@
-"""Synthetic personal-page data: no accounts, messages or WordPress writes."""
+"""Synthetic personal-page data: no accounts, messages or WordPress writes.
+
+« Mon calendrier » follows the module's contract, an application's dated sessions; the samples are neutral (#1303). An
+application replaces them with configure() in the preview (Triplan's: scripts/crm_next_triplan_samples.py).
+"""
 from copy import deepcopy
 from datetime import date, timedelta
 import time
+
+
+SESSIONS = [(4, 'Atelier — démonstration', '#147c8b'), (13, 'Séminaire — démonstration', '#3960b0'), (23, 'Formation — démonstration', '#8c5b36')]  # (day, title, colour)
+OPTIONS = [{'label': 'Site', 'values': ['Casablanca', 'Rabat']}]
+DETAILS = {'Responsables': 'Sara Exemple', 'Salle': 'Salle exemple · Confirmée · 24 places', 'Matériel': 'Projecteur exemple · Confirmé'}
+PARTICIPANT = {'dispatching_text': 'Groupe exemple', 'client_note': 'Personne fictive.'}
 
 
 def seed_personal(stores):
@@ -21,11 +31,11 @@ def seed_personal(stores):
             'places': 24, 'reservations': 18, 'confirmed': 16, 'new': 2, 'not_paid': 3,
             'available': 8, 'available_insite': 6, 'price': 1200, 'advance_override': 500,
             'singleSupplement': 300, 'featured': index == 0, 'effective_payment_methods': ['online', 'bank_transfer'],
-            'customOptions': [{'label': 'Départ', 'values': ['Casablanca', 'Rabat']}], 'guids': 'Sara Exemple',
+            'customOptions': deepcopy(OPTIONS), 'guids': 'Sara Exemple',
             'notes': 'Données fictives du calendrier personnel.',
-            'readOnlyDetails': {'Accompagnateurs': 'Sara Exemple', 'Transports': 'Autocar exemple · Confirmé · 24 places', 'Hébergements': 'Refuge exemple · Confirmé', 'Guides': 'Guide local exemple'},
+            'readOnlyDetails': dict(DETAILS),
             'canReadParticipants': True,
-        } for index, (offset, title, color) in enumerate([(4, 'Atlas — démonstration', '#147c8b'), (13, 'Côte Atlantique — démonstration', '#3960b0'), (23, 'Vallée — démonstration', '#8c5b36')])}
+        } for index, (offset, title, color) in enumerate(SESSIONS)}
 
 
 def handle_personal(params, stores):
@@ -50,7 +60,7 @@ def handle_personal(params, stores):
                 raise error('Édition indisponible ou affectation retirée.', 403)
             if operation == 'edition':
                 return deepcopy(row)
-            return {'rows': [{'id': 920001, 'first_name': 'Amina', 'last_name': 'Exemple', 'phone': '+212600000002', 'email': 'amina@example.test', 'status': 'Confirmé', 'payment_status': 'Payé', 'departure': 'Rabat', 'dispatching_text': 'Autocar exemple', 'single_status': 'Non demandée', 'client_note': 'Voyageur fictif.', 'custom_options': []}]}
+            return {'rows': [{'id': 920001, 'first_name': 'Amina', 'last_name': 'Exemple', 'phone': '+212600000002', 'email': 'amina@example.test', 'status': 'Confirmé', 'payment_status': 'Payé', 'departure': 'Rabat', 'single_status': 'Non demandée', 'custom_options': [], **PARTICIPANT}]}
         if operation == 'locale':
             # Interface language (#1047): the preview offers the locales that have dictionaries.
             if params.get('locale') not in stores['preview_locales']():

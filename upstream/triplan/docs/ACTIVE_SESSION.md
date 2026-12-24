@@ -1,3 +1,34 @@
+# CRM Next: no « Aucune tâche » before the tasks arrive (v2) — #1694 — 2026-12-24
+
+- Shared core, to sync to ERP Next. Branch `fix/tasks-empty-flash-20261224` from `develop`; PR to `develop` only.
+- The Tasks page drew its own empty message as soon as it was laid out, before asking for the tasks, and also after a
+  failed load. It now uses the shared table's message, which waits for an answer and stays away after a failed one. See
+  [DESIGN-CRM.md](DESIGN-CRM.md#collection-controls-and-loading-order--23-november-2026).
+- On staging since 2026-12-24 (#1695), checked there with slow answers and a failed load.
+
+# CRM Next: shared core, five parallel changes (v2) — 2026-12-24
+
+One ERP Next sync for all of them and for #1694: to do. Each PR says what ERP Next can then drop or must switch.
+
+- **Route keys and contacts (#1454, #1299).** The core merges its route keys with the project's (`renderer.query_keys`), so
+  `CrmNextApp\Shell::QUERY_KEYS` lists only Triplan's own; `contact_id` is a core key. [crm-next-core.md](crm-next-core.md)
+  says what `presence.roles` must contain. New portable test `CommentMentionsTest`. On staging (#1699): a comment's address
+  and a contact's address open them there; a real bell link was not clicked.
+- **Shell lines in the core manifest (#1304).** Each module of `core-manifest.json` lists the files its shell loads and the
+  `shell.html` line they follow, so a project's shell is composed without Triplan's `index.html` (`compose_project()` in
+  `scripts/build-crm-next.py`). Triplan's shell is byte-identical. On staging (#1700). ERP Next still has to switch
+  `composeShell()` in its `kit/scripts/crm-next.mjs`.
+- **Core colours (#1301).** Chart palette, account avatar, switches, tabs and the nine status label tones are `--crm-…`
+  variables of `styles.css`, with the same values as before; tones have neutral names and Triplan's statuses are aliases. See
+  [Theme colours](crm-next-core.md#theme-colours-1301). On staging (#1703), light values checked there. Open: the core modules
+  still write the old names, to change with a colour check in the leads pipeline menu and the provider status.
+- **Users and roles pages (#1388).** The heading, browser tab, list label, skip link and address follow the tab shown, and a
+  closed user or role leaves the address. The guides' role shows « Couleur du repérage ». On staging (#1701), checked there.
+  Open: the « Affectation aux éditions » block of a role is Triplan's but sits in the shared page (#1707).
+- **Preview (#1302, #1303).** With `?locale=en`, page titles and the default menu are in English and checked by the dictionary
+  test. Generic samples are neutral; Triplan's live in `scripts/crm_next_triplan_samples.py` and
+  `crm_next_triplan_dashboards.py`. Local demo only, nothing to see on staging (#1702).
+
 # CRM Next: the leads of one booking open together (v2) — #1687 — 2026-12-24
 
 - Follows #1677. Shared core (`companions` of a record kind), to sync to ERP Next, and Triplan's lead kind. Branch
@@ -6,6 +37,7 @@
   travellers come from the lead's own answer (`related_records`), without those in the trash. See
   [crm-next-core.md](crm-next-core.md#groups-of-open-tabs), « Opened together ».
 - Staging, 2026-12-24: 1,008 bookings with linked travellers, 815 of two people, the largest of nine.
+- On staging since 2026-12-24 (#1689).
 
 # CRM Next: groups of open tabs (v2) — #1677 — 2026-12-24
 
@@ -23,11 +55,13 @@
 - Server side: a phone's address follows its key, one notice per booking, a choice of lead types per person. See
   [field-module.md](field-module.md#notifications-of-the-staff-app-1638-2026-12-24-staging-only).
 - On staging since 2026-12-24 (#1672, `b0217f718`). The test app « Triplan essai » is in the Firebase project of staging, and
-  real messages reached the Android emulator the same day. Its code waits on `triplan_mobile`, same branch name as the contract.
-- Open: a real Android phone, a request sent from the site end to end, the iPhone (#1636), production.
-- Alerts of the guides, decided with the user on 2026-12-24: branch `feature/1638-guide-alerts-20261224`, same name in `triplan_mobile` and
-  shared-context. See [field-module.md](field-module.md#alerts-of-the-guides-1638-user-decisions-of-2026-12-24).
-  On staging since 2026-12-24 (#1684, #1688), checked there on the Android emulator. Open: a cash step with real data (needs the user's OK).
+  real messages reached the Android emulator the same day. Its code is on `develop` of `triplan_mobile`.
+- A request sent from the public site reached the Android emulator in 8 seconds on 2026-12-24, and the tap opened its lead.
+  Found there: with 12 office accounts, only the first 3 are told at once, the others up to 5 minutes later (`NotificationService::emit()`).
+- Open: that delay, a real Android phone, the iPhone (#1636), production.
+- Alerts of the guides, decided with the user on 2026-12-24: branch `feature/1638-guide-alerts-20261224`, same name in `triplan_mobile` (#8) and
+  shared-context (#47), all merged. See [field-module.md](field-module.md#alerts-of-the-guides-1638-user-decisions-of-2026-12-24).
+  On staging since 2026-12-24 (#1684, #1688), checked there on the Android emulator, a real 1 MAD advance included.
 - To decide with the user: what a notice of the inbox opens (#982); reminders of untreated leads.
 
 # Field app: the ticket scanner always reads on Android (v2) — 2026-12-24
@@ -62,9 +96,18 @@
 - It showed two emails at the same minute one year after a trip: « Retour » now waits 18 months, and never leaves on the day of
   « Anniversaire du voyage » (user decision, 2026-12-24; branch `fix/990-return-18-months-20261224`).
 - WhatsApp (branch `feature/990-journeys-whatsapp-20261224`): the birthday, the trip's anniversary and the return are written on
-  WhatsApp to who accepts it, else by email. Their three texts are in the code; a button on each message's page submits it to
-  Meta, which nobody has clicked yet. Next: the user approves the texts, Meta approves the templates, then a real test.
-- Not checked: openings and clicks by a real reader; turning a journey on with a click on the page; a real WhatsApp message.
+  WhatsApp to who accepts it, else by email. Their three texts are in the code; Meta approved them on staging on 2026-12-24.
+- Real WhatsApp test on staging, started on 2026-12-24 (the user agreed): each text sent once to the test phone. The birthday and the
+  trip's anniversary arrived; Meta refused the third one seconds later (131049, its limit of marketing messages per person).
+  Both arrived ones were then turned on with a click, for one test contact (208972, trip 208973): they must leave on 2026-12-25
+  from 10:00. **To do after that: read the figures and turn both off.**
+- That refusal still counted as a test that worked (branch `fix/990-whatsapp-refused-20261224`): a WhatsApp test or a journey's message
+  refused after it left now counts as failed. The refused test of 2026-12-24 predates it, so « Retour » needs a new test.
+- « Arrêter les promotions » leaves every WhatsApp template and nothing replaces it (user, 2026-12-24; branch
+  `feature/990-no-stop-button-20261224`): the CRM's own texts no longer have it, and a campaign no longer needs a way to
+  unsubscribe. On staging six templates have it at Meta. Editing one sends it back to review and changes its buttons' numbers, so
+  the message that uses it is chosen, saved and tested again. The two journeys' templates of the running test wait until it is over.
+- Not checked: openings and clicks by a real reader; an automatic WhatsApp message.
 
 # Campaigns: departures to fill (v2) — #988 — 2026-12-23
 
@@ -975,8 +1018,7 @@
 - Marketing epic #957. Branch `feature/967-whatsapp-carousel-sending-20261215` from `develop`; PR to `develop` only.
   Refs #967.
 - « Campagnes » sends an approved carousel: each card takes its image or video link and its variables, typed per
-  campaign (filling from the catalogue is a later part). The send panel shows the cards. A test to a registered test
-  number may go without « Arrêter les promotions » (user's decision); the launch still needs it. See
+  campaign (filling from the catalogue is a later part). The send panel shows the cards. See
   [MARKETING.md](MARKETING.md#whatsapp-campaigns-968).
 - Meta documents a media id for card headers; the campaigns send a `link`, as for a media header. The staging test
   with Meta's sample `jaspers_market_media_carousel_v1` checks it.

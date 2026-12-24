@@ -165,6 +165,31 @@ describe('shell page', () => {
   });
 });
 
+describe('module shell lines (#1304)', () => {
+  const manifest = JSON.parse(read('assets/crm-next/core-manifest.json'));
+  const LINE = /^\s*(?:<link (?:id="\w+" )?rel="stylesheet" href="([^"]+)">|<script defer src="([^"]+)"><\/script>|(<!--\w+-->))$/;
+  const lines = name => read('assets/crm-next/' + name).split('\n').map(line => line.match(LINE)?.slice(1).find(Boolean)).filter(Boolean);
+  const owner = new Map([...manifest.core.map(name => [name, 'core']), ...Object.entries(manifest.modules).flatMap(([module, spec]) => spec.files.map(name => [name, module]))]);
+
+  test('Triplan\'s index.html loads the core and module files as shell.html and the manifest place them', () => {
+    const after = {};
+    for (const module of manifest.shellOrder) for (const [line, files] of Object.entries(manifest.modules[module].shell)) (after[line] ||= []).push(...files);
+    const composed = lines('shell.html').flatMap(line => [line, ...(after[line] || [])]);
+    expect(lines('index.html').filter(line => line.startsWith('<!--') || owner.has(line))).toEqual(composed);
+  });
+
+  test('every module file has a declared place or a script that loads it on demand', () => {
+    const placed = new Set(Object.values(manifest.modules).flatMap(spec => Object.values(spec.shell || {}).flat()));
+    const folder = path.resolve(__dirname, '../../assets/crm-next');
+    const scripts = ['', 'vendor/'].flatMap(dir => fs.readdirSync(path.join(folder, dir)).filter(name => name.endsWith('.js')).map(name => dir + name));
+    const loaded = new Set(scripts.flatMap(script => [...read('assets/crm-next/' + script).matchAll(/['"`]((?:[\w.-]+\/)*[\w.-]+\.(?:js|css))['"`?]/g)].map(match => match[1]).filter(name => name !== script)));
+    // Dictionaries and holiday datasets are loaded by their folder; rich-editor.js is the workshop's bridge, never loaded here.
+    const other = name => /^(?:i18n|holidays)\/|\/$|^rich-editor\.js$/.test(name);
+    const files = Object.values(manifest.modules).flatMap(spec => spec.files);
+    expect(files.filter(name => !placed.has(name) && !loaded.has(name) && !other(name))).toEqual([]);
+  });
+});
+
 describe('earlier global names (#1187)', () => {
   test('the shell loads legacy-names right after i18n.js and its dictionaries, before every other script', () => {
     const html = read('assets/crm-next/index.html');

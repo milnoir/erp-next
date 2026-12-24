@@ -39,6 +39,8 @@ test('a contact\'s own card edits its channels in the open record\'s session, ne
   click('[data-contact-edit]');click('[data-contact-add=phones]');
   expect(session.draft.contactPhones[1]).toEqual({id:'new-1',label:'',country_code:'+33',number:'',whatsapp:false});
   expect(host.querySelector('[data-channel-id="new-1"] select').selectedOptions[0].textContent).toBe('France · +33');
+  // #1299: the example names no country.
+  expect(host.querySelector('[data-channel-field=email]').placeholder).toBe('nom@exemple.com');
   expect(()=>controller.validate()).toThrow('Saisissez un numéro de 9 à 10 chiffres et son indicatif.');
 });
 
@@ -83,6 +85,7 @@ test('the card speaks the user\'s language', () => {
   click('[data-contact-edit]');
   expect(host.querySelector('[data-contact-add=phones]').textContent.trim()).toBe('Add a number');
   expect(host.querySelector('[data-channel-id=p1] [data-channel-field=label]').getAttribute('aria-label')).toBe('Label Phones 1');
+  expect(host.querySelector('[data-channel-field=email]').placeholder).toBe('name@example.com');
   const duplicate={...clone(record),contactEmails:[...record.contactEmails,{id:'e2',email:'A@example.test',primary:false}]};
   expect(()=>window.CrmNextContactChannels.validate(duplicate)).toThrow('This email is already in the contact.');
 });

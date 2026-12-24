@@ -303,7 +303,7 @@ def application(**values):
 
 
 def configure(module, **values):
-    """Replace a generic module fixture's defaults (Triplan's synthetic data), e.g. configure('tasks', ROLES={...})."""
+    """Replace a generic module fixture's neutral defaults, e.g. configure('tasks', ROLES={...})."""
     fixture = MODULE_FIXTURES.get(module)
     if fixture is None:
         raise ValueError(f'Module {module} is not in this bundle')
@@ -398,8 +398,8 @@ def bundle_modules():
     return [name for name, spec in modules.items() if any((BUNDLE / file).exists() for file in spec.get('files', []))]
 
 
-# Generic module fixtures, loaded only when the module is in the bundle. Their defaults are Triplan's synthetic
-# data; another application replaces them with configure().
+# Generic module fixtures, loaded only when the module is in the bundle. Their defaults are neutral synthetic data
+# (#1303); an application replaces them with its own examples through configure().
 MODULES = bundle_modules()
 MODULE_FIXTURE_FILES = {'tasks': 'crm_next_task_fixtures', 'users': 'crm_next_user_fixtures', 'menus': 'crm_next_menu_fixtures',
                         'personal-pages': 'crm_next_personal_fixtures', 'dashboards': 'crm_next_dashboard_fixtures',
@@ -416,13 +416,14 @@ CONTACTS_FIXTURE = MODULE_FIXTURES.get('contacts')
 for fixture in (TASK_FIXTURE, USER_FIXTURE, MENU_FIXTURE, CALENDAR_FIXTURE, CONTACTS_FIXTURE):
     if fixture:
         fixture.t = server_t  # Their built-in server labels follow the served language; alone they stay French.
-# Pages each generic module adds to the neutral application: (title, page, icon); hidden pages after.
-MODULE_PAGES = {'dashboards': [('Tableau de bord', 'dashboard', 'chart-line')],
-                'tasks': [('Tâches', 'tasks', 'list-check'), ('Types de tâches', 'task-types', 'sliders')],
-                'users': [('Utilisateurs', 'users', 'users')], 'menus': [('Menus', 'menu-builder', 'bars')],
-                'personal-pages': [('Mon profil', 'profile', 'user'), ('Mon calendrier', 'calendar', 'calendar-days')],
-                'calendar': [('Agenda', 'agenda', 'calendar-week')], 'contacts': [('Contacts', 'contacts', 'address-book')]}
-MODULE_HIDDEN_PAGES = {'users': ['roles']}
+if TASK_FIXTURE and CONTACTS_FIXTURE:  # Tasks link to the contacts module's own samples, never to an unknown contact (#1303).
+    configure('tasks', RELATION_TYPES={'contact': 'Contact', **TASK_FIXTURE.RELATION_TYPES}, CATALOGUE={'contact': CONTACTS_FIXTURE.catalogue()})
+# Pages each generic module adds to the neutral application, (title, page, icon), and the default menu's groups. The
+# titles are French; the dictionaries translate them (#1302, checked by crm-next-i18n.test.js).
+PREVIEW_PAGES = json.loads((SCRIPTS / 'crm-next-preview-pages.json').read_text(encoding='utf-8'))
+MODULE_PAGES = {module: [tuple(page) for page in spec['pages']] for module, spec in PREVIEW_PAGES['modules'].items()}
+MODULE_HIDDEN_PAGES = {module: [tuple(page) for page in spec['hidden']] for module, spec in PREVIEW_PAGES['modules'].items() if 'hidden' in spec}
+PAGE_TITLES = {page: title for title, page, _ in [PREVIEW_PAGES['home'], *(row for pages in (MODULE_PAGES, MODULE_HIDDEN_PAGES) for rows in pages.values() for row in rows)]}
 
 if TASK_FIXTURE:
     register_action(('get_crm_user_tasks', 'retry_crm_user_task', 'triplan_assignment_inbox'),
@@ -482,22 +483,21 @@ def nav_action(title, target, icon, show_title=True):
 
 
 def default_navigation():
-    """The neutral application's menu: one entry per page of the generic modules in the bundle."""
-    groups = [('dashboards', 'Tableaux de bord', 'chart-column', ['dashboards']), ('relations', 'Relations', 'address-book', ['contacts']),
-              ('organisation', 'Organisation', 'calendar-week', ['calendar']), ('settings', 'Configuration', 'gear', ['tasks', 'users', 'menus', 'personal-pages'])]
+    """The neutral application's menu, in the served language: one entry per page of the generic modules in the bundle."""
     desktop = []
-    for key, title, icon, modules in groups:
-        children = [nav_link(*page) for module in modules if module in MODULES for page in MODULE_PAGES[module]]
+    for group in PREVIEW_PAGES['groups']:
+        children = [nav_link(server_t(title), page, icon) for module in group['modules'] if module in MODULES for title, page, icon in MODULE_PAGES[module]]
         if children:
-            desktop.append({'type': 'submenu', 'id': key, 'title': title, 'icon': 'fa-solid fa-' + icon, 'children': children})
-    return {'desktop': desktop, 'header': [nav_action('Menu', 'toggle-nav', 'bars', False)], 'mobile': [nav_action('Menu', 'toggle-nav', 'bars', False)]}
+            desktop.append({'type': 'submenu', 'id': group['id'], 'title': server_t(group['title']), 'icon': 'fa-solid fa-' + group['icon'], 'children': children})
+    menu = nav_action(server_t('Menu'), 'toggle-nav', 'bars', False)
+    return {'desktop': desktop, 'header': [menu], 'mobile': [dict(menu)]}
 
 
 # The built-in neutral application; an application module replaces any key with application().
 APPLICATION = {
     'home': 'home', 'pipeline': '', 'logout_url': '/CRM/',
-    'pages': ['home'] + [page for module in MODULES for page in [entry[1] for entry in MODULE_PAGES.get(module, [])] + MODULE_HIDDEN_PAGES.get(module, [])],
-    'title': lambda page, query: 'Test local · ' + page,
+    'pages': ['home'] + [page for module in MODULES for _, page, _ in MODULE_PAGES.get(module, []) + MODULE_HIDDEN_PAGES.get(module, [])],
+    'title': lambda page, query: PAGE_TITLES.get(page, page),  # French; document() translates it with the dictionaries.
     'navigation': default_navigation,
     # CrmNext::brand() defaults; the preview keeps its own title.
     'brand': {'title': 'CRM Next · TEST LOCAL · Données fictives', 'name': 'CRM Next', 'homeLabel': 'Accueil du CRM', 'team': 'CRM Next',
@@ -509,6 +509,11 @@ APPLICATION = {
 }
 BRAND_TOKENS = {'title': 'TRIPLAN_NEXT_BRAND_TITLE', 'name': 'TRIPLAN_NEXT_BRAND_NAME', 'homeLabel': 'TRIPLAN_NEXT_BRAND_HOME_LABEL',
                 'team': 'TRIPLAN_NEXT_BRAND_TEAM', 'teamInitial': 'TRIPLAN_NEXT_BRAND_TEAM_INITIAL', 'space': 'TRIPLAN_NEXT_BRAND_SPACE'}
+
+
+class PreviewServer(ThreadingHTTPServer):
+    """One page asks for every bundle file at once: socketserver's queue of 5 waiting connections refuses some of them."""
+    request_queue_size = 128
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -595,15 +600,17 @@ class Handler(SimpleHTTPRequestHandler):
     def document(self, parsed):
         query = {key: values[-1] for key, values in parse_qs(parsed.query).items()}
         page = parsed.path.removeprefix('/CRM/').strip('/') or APPLICATION['home']
+        i18n = preview_i18n(query)
+        SERVED_LOCALE['value'] = i18n['locale']  # Before the title and the menu, which are in the page's language (#1302).
         config = {'ajaxUrl': '/wp-admin/admin-ajax.php', 'nonce': NONCE, 'presenceNonce': NONCE, 'richNonce': NONCE, 'historyNonce': NONCE, 'canViewRevisions': True, 'canManageRecords': True, 'baseUrl': self.base_url(),
                   'logoutUrl': APPLICATION['logout_url'], 'route': {'page': page, 'pipeline': query.get('tab', APPLICATION['pipeline']), 'query': query,
-                                                                   'title': APPLICATION['title'](page, query)},
+                                                                   'title': server_t(APPLICATION['title'](page, query))},
                   'user': {'id': 999999, 'name': 'Test Agent', 'initials': 'TA', 'roleLabel': 'Agent de test'}, 'account': {'profileUrl': '/CRM/profile', 'calendarUrl': '/CRM/calendar'}, 'prefs': deepcopy(TABLE_PREFS),
                   'taskCenter': TASK_FIXTURE is not None,
                   'allowedPages': list(APPLICATION['pages']), 'environment': 'TEST LOCAL · Données fictives', 'navigation': APPLICATION['navigation'](), 'workspaceSections': deepcopy(WORKSPACE_SECTIONS),
                   'tabGroups': {key: {**group, 'tabs': [{'key': tab, 'name': ''} for tab in group['tabs']]} for key, group in TAB_GROUPS.items()},
                   'phoneCountries': deepcopy(APPLICATION['phone_countries']),
-                  'i18n': preview_i18n(query)}
+                  'i18n': i18n}
         if DASHBOARD_FIXTURE is not None:  # TriplanNextConfig.dashboards, added by the dashboards module (#1095).
             config['dashboards'] = deepcopy(DASHBOARD_FIXTURE.CONFIG)
         config.update(APPLICATION['config'](query))
@@ -612,7 +619,6 @@ class Handler(SimpleHTTPRequestHandler):
         if order:
             config = {key: config[key] for key in sorted(config, key=lambda key: order.index(key) if key in order else len(order))}
         bootstrap = '<base href="/assets/crm-next/"><script>window.CrmNextConfig=window.TriplanNextConfig=' + json.dumps(config, ensure_ascii=False) + ';try{document.documentElement.dataset.theme=localStorage.getItem("triplan-next-theme")=="dark"?"dark":"light";}catch{}</script>'
-        SERVED_LOCALE['value'] = config['i18n']['locale']
         html = shell_texts((BUNDLE / 'index.html').read_text(encoding='utf-8'), config['i18n']['locale'])
         tokens = {'TRIPLAN_NEXT_BOOTSTRAP': bootstrap, 'TRIPLAN_NEXT_USER_NAME': 'Test Agent',
                   'TRIPLAN_NEXT_USER_INITIALS': 'TA', 'TRIPLAN_NEXT_ENVIRONMENT': config['environment'],
@@ -675,7 +681,7 @@ if APP_FILE:
 if __name__ == '__main__':
     if not 0 <= ARGS.record_delay_ms <= 5000:
         PARSER.error('--record-delay-ms must be between 0 and 5000')
-    with ThreadingHTTPServer(('127.0.0.1', ARGS.port), Handler) as server:
+    with PreviewServer(('127.0.0.1', ARGS.port), Handler) as server:
         server.record_delay_ms = ARGS.record_delay_ms
         print(f'CRM Next TEST ONLY: http://127.0.0.1:{ARGS.port}/CRM/{APPLICATION["home"]}/ — synthetic in-memory data; no WordPress access.', flush=True)
         server.serve_forever()

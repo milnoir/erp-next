@@ -47,7 +47,7 @@
 
     function picker(alerts) {
       const templates = alerts.templates || [], known = templates.some(template => template.id === alerts.template);
-      if (!templates.length) return '<p class="waitlist-note">'+icon('circle-info')+'<span>Aucun modèle WhatsApp approuvé ne convient. Il faut trois variables (prénom, voyage, date), un bouton lien vers le site et « Arrêter les promotions ». '
+      if (!templates.length) return '<p class="waitlist-note">'+icon('circle-info')+'<span>Aucun modèle WhatsApp approuvé ne convient. Il faut trois variables (prénom, voyage, date) et un bouton lien vers le site. '
         +'<a href="'+esc(base+'whatsapp-templates')+'">Modèles WhatsApp</a></span></p>';
       return '<label class="field waitlist-template"><span>Modèle WhatsApp</span><select data-waitlist="template" aria-label="Modèle WhatsApp"'+(busy ? ' disabled' : '')+'>'
         +(known ? '' : '<option value="" selected>Choisir un modèle</option>')

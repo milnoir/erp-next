@@ -1,5 +1,5 @@
 {
-  "description": "CRM Next shared core (#1017). Core files and generic modules may be copied byte for byte into another CRM Next application (ERP Next). Every bundle file not listed here belongs to Triplan. Core files never reference a global defined by a module or a Triplan file, nor load one by file name; a module may use the core, its own files and the modules listed in its uses. Checked by scripts/build-crm-next.py --check and tests/jest/crm-next-core.test.js. See docs/crm-next-core.md.",
+  "description": "CRM Next shared core (#1017). Core files and generic modules may be copied byte for byte into another CRM Next application (ERP Next). Every bundle file not listed here belongs to Triplan. Core files never reference a global defined by a module or a Triplan file, nor load one by file name; a module may use the core, its own files and the modules listed in its uses. A module's shell lists the files a project's shell loads for it, under the line of shell.html (a file or a token) they come right after; modules that share a line load in shellOrder. Its other files load on demand. Checked by scripts/build-crm-next.py --check and tests/jest/crm-next-core.test.js. See docs/crm-next-core.md.",
   "core": [
     "i18n.js",
     "i18n/en/core.js",
@@ -86,6 +86,11 @@
       "files": [
         "legacy-names.js"
       ],
+      "shell": {
+        "<!--CRM_NEXT_I18N-->": [
+          "legacy-names.js"
+        ]
+      },
       "uses": []
     },
     "rich-editor": {
@@ -99,6 +104,19 @@
         "i18n/en/rich-editor.js",
         "assets/tinymce/"
       ],
+      "shell": {
+        "vendor/pipeline-dropdown.css": [
+          "vendor/rich-editor.css",
+          "vendor/rich-content.css"
+        ],
+        "segments.js": [
+          "vendor/rich-editor.js"
+        ],
+        "record-editor.js": [
+          "vendor/mention-cards.js",
+          "live-rich-editor.js"
+        ]
+      },
       "uses": [
         "media"
       ]
@@ -111,6 +129,14 @@
         "media-crop.css",
         "i18n/en/media.js"
       ],
+      "shell": {
+        "create-wizards.css": [
+          "media-library.css"
+        ],
+        "create-wizards.js": [
+          "media-library.js"
+        ]
+      },
       "uses": []
     },
     "comments": {
@@ -119,6 +145,14 @@
         "comments.css",
         "i18n/en/comments.js"
       ],
+      "shell": {
+        "responsive-workspace.css": [
+          "comments.css"
+        ],
+        "record-editor.js": [
+          "comments.js"
+        ]
+      },
       "uses": [
         "rich-editor"
       ]
@@ -141,6 +175,17 @@
         "vendor/task-titles.js",
         "i18n/en/task-types.js"
       ],
+      "shell": {
+        "presentation.css": [
+          "task-center.css"
+        ],
+        "menu-nav.js": [
+          "task-center.js"
+        ],
+        "workspace-host.js": [
+          "task-host.js"
+        ]
+      },
       "uses": [
         "comments",
         "rich-editor"
@@ -158,6 +203,11 @@
         "profile-avatar.js",
         "i18n/en/users.js"
       ],
+      "shell": {
+        "workspace-host.js": [
+          "user-host.js"
+        ]
+      },
       "uses": []
     },
     "menus": {
@@ -168,6 +218,11 @@
         "menu-editor.css",
         "i18n/en/menus.js"
       ],
+      "shell": {
+        "workspace-host.js": [
+          "menu-host.js"
+        ]
+      },
       "uses": []
     },
     "personal-pages": {
@@ -177,6 +232,11 @@
         "personal-pages.css",
         "i18n/en/personal-pages.js"
       ],
+      "shell": {
+        "workspace-host.js": [
+          "personal-host.js"
+        ]
+      },
       "uses": [
         "users"
       ]
@@ -193,6 +253,11 @@
         "vendor/chartjs.min.js",
         "i18n/en/dashboards.js"
       ],
+      "shell": {
+        "workspace-host.js": [
+          "dashboard-host.js"
+        ]
+      },
       "uses": []
     },
     "calendar": {
@@ -203,6 +268,11 @@
         "calendar-page.css",
         "i18n/en/calendar.js"
       ],
+      "shell": {
+        "workspace-host.js": [
+          "calendar-host.js"
+        ]
+      },
       "uses": []
     },
     "contacts": {
@@ -216,6 +286,17 @@
         "contacts.css",
         "i18n/en/contacts.js"
       ],
+      "shell": {
+        "create-wizards.css": [
+          "contact-channels.css"
+        ],
+        "record-editor.js": [
+          "contact-channels.js"
+        ],
+        "workspace-host.js": [
+          "contact-host.js"
+        ]
+      },
       "uses": []
     },
     "holidays-morocco": {
@@ -225,6 +306,19 @@
       "uses": []
     }
   },
+  "shellOrder": [
+    "legacy-names",
+    "media",
+    "tasks",
+    "users",
+    "personal-pages",
+    "dashboards",
+    "calendar",
+    "contacts",
+    "rich-editor",
+    "comments",
+    "menus"
+  ],
   "ignoredGlobals": [
     "onmessage"
   ],

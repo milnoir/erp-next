@@ -17,8 +17,8 @@ final class CrmNext
     public const BOOTSTRAP = '<!--TRIPLAN_NEXT_BOOTSTRAP-->';
     /** shell.html's tab icon: an empty one, so the browser asks for no /favicon.ico. */
     private const NO_ICON = '<link rel="icon" href="data:,">';
-    /** Route query values the page receives when the application lists none (hook renderer.query_keys). */
-    private const QUERY_KEYS = ['tab', 'view', 'doc', 'id', 'user_id', 'role_id', 'task_id', 'type_id', 'comment_id', 'preview', 'access_denied'];
+    /** Route query values the page always receives; the application adds its own (hook renderer.query_keys). */
+    private const QUERY_KEYS = ['tab', 'view', 'doc', 'id', 'user_id', 'role_id', 'task_id', 'type_id', 'contact_id', 'comment_id', 'preview', 'access_denied'];
     /** Shell texts when the application gives none (hook renderer.brand). */
     private const BRAND = ['title' => 'CRM Next', 'name' => 'CRM Next', 'homeLabel' => 'Accueil du CRM', 'team' => 'CRM Next', 'teamInitial' => 'C', 'space' => '', 'environment' => '', 'stylesheet' => '', 'letterMark' => '', 'icon' => ''];
     /** Transient holding the last computed asset version and the file fingerprint it belongs to (#1271). */
@@ -116,7 +116,7 @@ final class CrmNext
         // Linked/personal pages already passed their record-aware page guard.
         $allowed[] = $page;
         $routeQuery = [];
-        foreach ((array) Hooks::get('renderer.query_keys', self::QUERY_KEYS) as $key) {
+        foreach (array_unique(array_merge(self::QUERY_KEYS, (array) Hooks::get('renderer.query_keys', []))) as $key) {
             if (isset($query[$key]) && is_scalar($query[$key])) $routeQuery[$key] = sanitize_text_field(wp_unslash((string) $query[$key]));
         }
         $titles = array_merge($titles, ...Hooks::all('renderer.titles'));

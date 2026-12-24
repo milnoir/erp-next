@@ -39,7 +39,7 @@ def seed_events(stores):
 
     rows = [('Réunion d’équipe', timed(0, '10:00', 60), 'Salle de réunion', 'Ordre du jour fictif.', [USER, 81001], USER),
             ('Point fournisseur', timed(2, '14:30', 45), '', '', [USER, 81002], 81002),
-            ('Salon du voyage — démonstration', whole(6, 3), 'Casablanca', '', [81001], 81001),
+            ('Salon professionnel — démonstration', whole(6, 3), 'Casablanca', '', [81001], 81001),
             ('Formation produit', timed(13, '09:00', 180), 'En ligne', 'Support de démonstration.', [], USER),
             ('Inventaire', whole(-3, 1), '', '', [], USER)]
     stores['CALENDAR_EVENTS'] = {}

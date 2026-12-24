@@ -64,6 +64,19 @@ test('every core file and every file of a module in the bundle exists, and modul
   expect(missing).toEqual([]);
 });
 
+test("each module's shell files have one place, after a line of the core shell (#1304)", () => {
+  // A project's shell is composed from shell.html and the manifest alone (compose_project() in build-crm-next.py).
+  const LINE = /^\s*(?:<link (?:id="\w+" )?rel="stylesheet" href="([^"]+)">|<script defer src="([^"]+)"><\/script>|(<!--\w+-->))$/;
+  const lines = fs.readFileSync(path.join(root, 'shell.html'), 'utf8').split('\n').map(line => line.match(LINE)?.slice(1).find(Boolean)).filter(Boolean);
+  const placed = Object.entries(manifest.modules).filter(([, spec]) => spec.shell);
+  expect([...manifest.shellOrder].sort()).toEqual(placed.map(([module]) => module).sort());
+  for (const [module, spec] of placed) {
+    const anchors = Object.keys(spec.shell), files = Object.values(spec.shell).flat();
+    expect({module, anchors: anchors.filter(anchor => lines.filter(line => line === anchor).length !== 1)}).toEqual({module, anchors: []});
+    expect({module, files: files.filter((name, index) => !spec.files.includes(name) || files.indexOf(name) !== index)}).toEqual({module, files: []});
+  }
+});
+
 test('no core or module file reaches a Triplan global or file, or an undeclared module', () => {
   expect(violations()).toEqual([]);
 });
@@ -179,6 +192,51 @@ test('focus outlines in core and module sheets take the --focus colour or anothe
   // The dark theme sets the token too, and its rules use it: a project's dark --focus must take effect.
   expect(styles).toMatch(/html\[data-theme="dark"\] \{[^}]*--focus:var\(--accent\);/);
   expect(styles.match(/html\[data-theme="dark"\][^{}]*:focus[^{}]*\{[^}]*outline[^}]*\}/g)).toEqual(['html[data-theme="dark"] :focus-visible { outline-color:var(--focus); }']);
+});
+
+// #1301: these colours are written once, as variables of styles.css; every other place uses the variable.
+const THEMED = /(--crm-(?:chart-[1-6]|avatar-(?:surface|ink)|switch-on|tab-ring|tone-[a-z]+-(?:surface|ink)))\s*:\s*(#[0-9a-f]{6});/g;
+const TONES = ['grey', 'green', 'amber', 'red', 'blue', 'cyan', 'violet', 'orange', 'teal'];
+
+function handWrittenColours(files) {
+  // Tones are checked by rule instead of by value: --danger and the tab groups share some of their colours.
+  const themed = [...files.get('styles.css').matchAll(THEMED)].filter(([, name]) => !name.startsWith('--crm-tone-'));
+  return [...files].flatMap(([file, text]) => {
+    const sheet = file.endsWith('.css'), written = text.replace(THEMED, '').toLowerCase();
+    // Only scripts draw charts; the last chart grey is also that of an empty list's symbol.
+    const values = themed.filter(([, name, value]) => !(sheet && name.startsWith('--crm-chart-')) && written.includes(value)).map(([, name, value]) => `${file}: ${value} is var(${name})`);
+    const labels = sheet ? [...written.replace(/\/\*[\s\S]*?\*\//g, '').replace(/var\([^()]*\)/g, 'token').matchAll(/([^{}]*\.status-cell\b[^{}]*)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/.test(body)).map(([, selector]) => `${file}: ${selector.trim()} has a fixed colour`) : [];
+    return [...values, ...labels];
+  });
+}
+
+test('charts, account avatar, switches, tabs and label tones take their colour from the theme variables (#1301)', () => {
+  const names = [...owners].filter(([name, group]) => (group === 'core' || presentModules.has(group)) && /\.(?:css|js)$/.test(name) && !/^(?:assets|vendor\/table-export)\//.test(name) && present(name)).map(([name]) => name);
+  const files = new Map(names.map(name => [name, fs.readFileSync(path.join(root, name), 'utf8')]));
+  expect(handWrittenColours(files)).toEqual([]);
+
+  const styles = files.get('styles.css'), defined = block => [...block.matchAll(THEMED)].map(([, name]) => name).sort();
+  const tones = TONES.flatMap(tone => [`--crm-tone-${tone}-ink`, `--crm-tone-${tone}-surface`]);
+  expect(defined(styles.match(/:root \{([^}]*)\}/)[1])).toEqual([...[1, 2, 3, 4, 5, 6].map(n => `--crm-chart-${n}`), '--crm-avatar-ink', '--crm-avatar-surface', '--crm-switch-on', '--crm-tab-ring', ...tones].sort());
+  expect(defined(styles.match(/html\[data-theme="dark"\] \{([^}]*)\}/)[1])).toEqual(tones.sort());
+  // Every tone has its neutral name, in both themes, and the select labels know it.
+  const controls = files.get('controls.js').match(/tones=new Set\(\[([^\]]*)\]/)[1];
+  for (const tone of TONES) {
+    if (tone !== 'grey') expect(styles.match(new RegExp(`\\.status-cell:is\\(\\.${tone}[,)][^{}]*\\{ background:var\\(--crm-tone-${tone}-surface\\); color:var\\(--crm-tone-${tone}-ink\\); \\}`, 'g'))).toHaveLength(2);
+    expect(controls).toContain(`'${tone}'`);
+  }
+
+  // The check itself catches a colour written by hand again.
+  files.set('format.js', files.get('format.js') + "\nconst palette=['#278895','#657b8b'];");
+  files.set('styles.css', styles + '\n.record-tab.current { box-shadow:0 0 0 1px #78B7BF; }\n.status-cell.probe { background:#e1f4e9; }\n.empty-symbol { color:#657b8b; }');
+  expect(handWrittenColours(files)).toEqual([
+    'styles.css: #78b7bf is var(--crm-tab-ring)',
+    'styles.css: .status-cell.probe has a fixed colour',
+    'format.js: #278895 is var(--crm-chart-1)',
+    'format.js: #657b8b is var(--crm-chart-6)',
+    'format.js: #278895 is var(--crm-switch-on)',
+  ].sort((a, b) => names.indexOf(a.split(':')[0]) - names.indexOf(b.split(':')[0])));
 });
 
 test('no module but the compatibility module lists it in its uses (#1298)', () => {

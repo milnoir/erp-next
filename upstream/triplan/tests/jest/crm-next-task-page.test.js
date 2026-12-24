@@ -73,10 +73,23 @@ test('narrow panes show one card per task that opens the record',async()=>{
   tasks.list.mockResolvedValueOnce({rows:[],total:0,counts:{},payload:{}});await dt._load();expect(document.querySelector('#task-list').textContent).toBe('Aucune tâche');
 });
 
-test('an empty wide table says so under its header, and the message leaves with the first row',async()=>{
-  tasks.list.mockResolvedValueOnce({rows:[],total:0,counts:{},payload:{}});await window.CrmNextTaskPage.activate();await dt._load();
-  expect(document.querySelector('#task-table-region .table-empty-state').textContent).toBe('Aucune tâche');
-  await dt._load();expect(document.querySelector('#task-table-region .table-empty-state')).toBeNull();
+test.each([['table',900],['list',500]])('the %s never says there is no task before an answer, nor after a failed one (#1694)',async(_view,size)=>{
+  width=size;const shown=()=>document.querySelector('#tasks-page').textContent;
+  let configured,answer;tasks.config.mockReturnValueOnce(new Promise(resolve=>{configured=resolve;}));
+  const ready=window.CrmNextTaskPage.activate();await flush();expect(shown()).not.toContain('Aucune tâche');
+  configured(config);await ready;expect(shown()).not.toContain('Aucune tâche');
+  tasks.list.mockReturnValueOnce(new Promise(resolve=>{answer=resolve;}));const loading=dt._load();await flush();expect(shown()).not.toContain('Aucune tâche');
+  answer({rows:[],total:0,counts:{},payload:{}});await loading;expect(dt._triplanLastLoadFailed).toBe(false);
+  if(size===500)expect(document.querySelector('#task-list').textContent).toBe('Aucune tâche');
+  tasks.list.mockRejectedValueOnce(Error('Tâches indisponibles. Réessayez.'));await dt._load();
+  expect(document.querySelector('.task-load-error').hidden).toBe(false);expect(dt._triplanLastLoadFailed).toBe(true);expect(shown()).not.toContain('Aucune tâche');
+});
+
+test('an empty wide table shows the cards\' message through the shared table',async()=>{
+  await window.CrmNextTaskPage.activate();const [,region,{empty}]=window.CrmNextCollectionTable.scrollbar.mock.calls.at(-1);
+  expect(region.id).toBe('task-table-region');expect(empty()).toBe('<p class="empty">Aucune tâche</p>');
+  document.querySelector('[data-pipe-field="due"]').dispatchEvent(new CustomEvent('triplan:pipeline-select',{bubbles:true,detail:{group:'due',value:'overdue'}}));
+  expect(empty()).toBe('<p class="empty">Aucune tâche ne correspond</p>');
 });
 
 test('a failed read offers a retry; the shell search looks through every accessible task',async()=>{

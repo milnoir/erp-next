@@ -7,13 +7,14 @@ import importlib.util
 import json
 import os
 import re
+import socket
 import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
-from http.server import ThreadingHTTPServer
+from datetime import date, timedelta
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / 'scripts/preview-crm-next.py'
@@ -76,7 +77,7 @@ class Server:
     def __init__(self, preview):
         self.nonce = preview.NONCE
         quiet = type('QuietHandler', (preview.Handler,), {'log_message': lambda *args: None})
-        self.server = ThreadingHTTPServer(('127.0.0.1', 0), quiet)
+        self.server = preview.PreviewServer(('127.0.0.1', 0), quiet)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def request(self, path, data=None):
@@ -138,6 +139,125 @@ class PortablePreviewTest(unittest.TestCase):
             # The tasks module's source in the agenda (#1116); the application adds none.
             sources = server.api(action='crm_next_calendar', operation='config')[1]['data']['sources']
             self.assertEqual(['events', 'tasks'], [source['key'] for source in sources])
+
+    def test_page_titles_and_the_default_menu_follow_the_language(self):
+        """#1302: French is the source; ?locale=en translates every title and menu group with the bundle's dictionaries."""
+        preview = load()
+        server = self.serve(preview)
+        pages = preview.APPLICATION['pages']
+        self.assertEqual({'home', *preview.PAGE_TITLES} & set(pages), set(pages))  # Every page has a title.
+        menu = lambda config: [title for group in config['navigation']['desktop'] for title in [group['title'], *(child['title'] for child in group['children'])]]
+        # English first: the title and the menu are built before anything else sets the served language.
+        english = {page: server.page(f'/CRM/{page}?locale=en')[2] for page in pages}
+        french = {page: server.page(f'/CRM/{page}')[2] for page in pages}
+        entries = preview.locale_entries('en')
+        for page in pages:
+            with self.subTest(page=page):
+                self.assertEqual(french[page]['route']['title'], preview.PAGE_TITLES[page])
+                self.assertEqual(english[page]['route']['title'], entries[preview.PAGE_TITLES[page]])
+        texts = menu(french['home'])
+        self.assertTrue(texts)
+        self.assertEqual(menu(english['home']), [entries[text] for text in texts])
+        self.assertEqual(('Accueil', 'Home'), (french['home']['route']['title'], english['home']['route']['title']))
+
+    def test_the_title_an_application_gives_is_translated_when_a_dictionary_has_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder) / 'titles.py'
+            app.write_text("application(title=lambda page, query: {'home': 'Accueil'}.get(page, 'Acme · ' + page))\n", encoding='utf-8')
+            server = self.serve(load(app=app))
+            self.assertEqual('Home', server.page('/CRM/home?locale=en')[2]['route']['title'])
+            self.assertEqual('Acme · tasks', server.page('/CRM/tasks?locale=en')[2]['route']['title'])
+            self.assertEqual('Accueil', server.page('/CRM/home')[2]['route']['title'])
+
+    def test_the_generic_samples_speak_of_no_application(self):
+        """#1303: no lead, trip edition or other Triplan word in what the neutral preview shows."""
+        preview = load()
+        server = self.serve(preview)
+        month = date.today().replace(day=1)
+        period = {'start': month.isoformat(), 'end': (month + timedelta(days=41)).isoformat()}
+        answers = {'page': server.page('/CRM/')[2]}
+
+        def ask(name, **params):
+            status, answer = server.api(**params)
+            self.assertEqual((status, answer['success']), (200, True), (name, answer))
+            answers[name] = answer['data']
+            return answer['data']
+        if preview.TASK_FIXTURE:
+            ask('task config', action='triplan_assignments', operation='config')
+            for row in ask('tasks', action='triplan_assignments', operation='list', payload='{"scope": "all", "length": 200}')['rows']:
+                ask(f'task {row["id"]}', action='triplan_assignments', operation='read', id=row['id'])
+            for kind in preview.TASK_FIXTURE.RELATION_TYPES:
+                ask('lookup ' + kind, post=True, action='triplan_assignments', operation='lookup', payload=json.dumps({'type': kind}))
+            for tab in ('current', 'history'):
+                rows = ask('background ' + tab, action='get_crm_user_tasks', tab=tab)['tasks']
+                # The task centre labels these « Leads » and « Lead # »: an application's records only.
+                self.assertFalse([row for row in rows if row['lead_ids'] or row['failed_ids'] or any(key.isdigit() for key in row['errors'])])
+            ask('inbox', action='triplan_assignment_inbox')
+        if preview.USER_FIXTURE:
+            ask('users', action='triplan_next_users', operation='context')
+        if preview.MENU_FIXTURE:
+            ask('menus', action='crm_menus_list', catalogue='1')
+            answers['menus']['catalogue'].pop('icons')  # Font Awesome's own search words.
+        if preview.CALENDAR_FIXTURE:
+            ask('calendar config', action='crm_next_calendar', operation='config')
+            ask('calendar', action='crm_next_calendar', operation='range', scope='team', **period)
+        if preview.PERSONAL_FIXTURE:
+            ask('profile', action='triplan_next_personal', operation='profile')
+            for row in ask('sessions', action='triplan_next_personal', operation='calendar', **period)['rows']:
+                ask(f'participants {row["id"]}', action='triplan_next_personal', operation='participants', id=row['id'])
+        if preview.CONTACTS_FIXTURE:
+            ask('contacts', action='crm_next_contacts', operation='list')
+        if preview.DASHBOARD_FIXTURE:
+            for page in preview.DASHBOARD_FIXTURE.PAGES:
+                for block in ask('dashboard ' + page, action='triplan_next_dashboards', page=page, operation='context')['definitions']:
+                    data = ask('block ' + block['id'], action='triplan_next_dashboards', page=page, operation='block', block=block['id'], filters=json.dumps(block['defaults']))
+                    self.assertTrue(data['metrics'] or all(len(series['data']) == len(data['chart']['labels']) for series in data['chart']['datasets']))
+
+        def texts(value, path):
+            if isinstance(value, dict):
+                return [text for key, item in value.items() for text in texts(item, f'{path}.{key}')]
+            if isinstance(value, list):
+                return [text for index, item in enumerate(value) for text in texts(item, f'{path}[{index}]')]
+            return [(path, value)] if isinstance(value, str) else []
+        words = re.compile(r'\b(leads?|[ée]ditions?|voyag\w*|trips?|randonn\w*|accompagnat\w*|rooming|triplan)\b', re.I)
+        self.assertEqual([], [(path, text) for path, text in texts(answers, '') if words.search(text)])
+
+    def test_every_sample_notification_and_linked_contact_opens(self):
+        """#1303: a notification opens a task that exists, and a task's contact is one of the contacts module's samples."""
+        preview = load()
+        if not preview.TASK_FIXTURE:
+            self.skipTest('No tasks module in this bundle.')
+        server = self.serve(preview)
+        read = lambda identifier: server.api(action='triplan_assignments', operation='read', id=identifier)
+        rows = server.api(action='triplan_assignment_inbox')[1]['data']['rows']
+        self.assertTrue(rows)
+        for row in rows:
+            status, answer = read(re.fullmatch(r'/CRM/tasks\?task_id=(\d+)', row['url'])[1])
+            self.assertEqual(status, 200, row)
+            self.assertIn(answer['data']['task']['title'], row['message'])
+        tasks = server.api(action='triplan_assignments', operation='list', payload='{"scope": "all", "length": 200}')[1]['data']['rows']
+        contacts = [link['key'] for task in tasks for link in read(task['id'])[1]['data']['task']['relations'] if link['type'] == 'contact']
+        self.assertEqual(bool(preview.CONTACTS_FIXTURE), bool(contacts))
+        for key in contacts:
+            self.assertEqual(200, server.api(action='crm_next_contacts', operation='read', id=key)[0], key)
+
+    def test_the_server_lets_a_burst_of_requests_wait(self):
+        """#1303: a page asks for its files at once; the standard queue of 5 waiting connections refused some of them."""
+        preview = load()
+        quiet = type('QuietHandler', (preview.Handler,), {'log_message': lambda *args: None})
+        server = preview.PreviewServer(('127.0.0.1', 0), quiet)
+        self.addCleanup(server.server_close)
+        # Nothing accepts yet: every connection has to fit in the queue.
+        clients = []
+        self.addCleanup(lambda: [client.close() for client in clients])
+        for _ in range(60):
+            clients.append(socket.create_connection(server.server_address, timeout=5))
+            clients[-1].sendall(b'GET /assets/crm-next/core-manifest.json HTTP/1.0\r\n\r\n')
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        self.assertEqual({b'HTTP/1.0 200 OK'}, {client.makefile('rb').readline().strip() for client in clients})
+        self.assertGreaterEqual(server.request_queue_size, 100)
+        self.assertIn('with PreviewServer(', SCRIPT.read_text(encoding='utf-8'))  # The command serves with it too.
 
     def test_a_bundle_with_one_module_loads_only_that_module(self):
         with tempfile.TemporaryDirectory() as folder:

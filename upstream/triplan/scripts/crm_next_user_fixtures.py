@@ -1,4 +1,8 @@
-"""Loopback-only synthetic staff administration; never reads WordPress or sends mail."""
+"""Loopback-only synthetic staff administration; never reads WordPress or sends mail.
+
+The roles, permissions and menu entries are neutral (#1303); an application replaces them with configure() in the
+preview (Triplan's: scripts/crm_next_triplan_samples.py).
+"""
 from copy import deepcopy
 import hashlib
 import json
@@ -14,15 +18,14 @@ def shown_role(row):
     return t(row['name']) if row.get('system') and row['name'] == ROLES.get(row['id']) else row['name']
 
 
-ROLES = {'administrator': 'Administrateur', 'commercial': 'Commercial', 'organisateur': 'Organisateur',
-         'accompagnateur': 'Accompagnateur', 'content_creator': 'Créateur de contenu', 'crm_photo': 'Photographe'}
+# Role → name. The last one, a custom role (crm_…), is nobody's: it can be deleted.
+ROLES = {'administrator': 'Administrateur', 'commercial': 'Commercial', 'manager': 'Responsable',
+         'support': 'Assistance', 'agent': 'Agent', 'crm_photo': 'Photographe'}
+EDITION_TEAM = {}  # Role → colour of an application whose roles join its editions' teams (hook users.role_settings).
+STAFF_MENU = ['Contacts', 'Tâches', 'Utilisateurs']  # Entries of the sample « Équipe » menu.
 STATUSES = {'team': 'Team', 'freelance': 'Freelance', 'former': 'Former', 'banned': 'Banned'}
 ACTIONS = [(group + '.' + key, label, group) for group, values in {
-    'lead': [('email', 'Emails des leads'), ('whatsapp', 'WhatsApp des leads'), ('sheet', 'Fiche du lead'), ('revisions', 'Révisions des leads'), ('trash', 'Corbeille des leads'), ('restore', 'Restaurer les leads')],
     'contact': [('revisions', 'Révisions des contacts'), ('trash', 'Corbeille des contacts'), ('restore', 'Restaurer les contacts')],
-    'edition': [('trash', 'Corbeille des éditions'), ('restore', 'Restaurer les éditions')],
-    'destination': [('trash', 'Corbeille des destinations')],
-    'evaluation': [('revisions', 'Révisions des évaluations'), ('edit', 'Modifier les évaluations')],
     'user': [('edit', 'Modifier les utilisateurs'), ('archive', 'Archiver les utilisateurs'), ('password', 'Mots de passe des utilisateurs')],
     'role': [('edit', 'Modifier les rôles'), ('delete', 'Supprimer les rôles')],
 }.items() for key, label in values]
@@ -48,11 +51,11 @@ def seed_users(stores):
     stores['NEXT_ROLES'] = {slug: {
         'id': slug, 'kind': 'role', 'name': label, 'system': not slug.startswith('crm_'),
         'access': {'allowed': True, 'protected': slug == 'administrator'}, 'menu_id': 'staff',
-        'edition_team': {'enabled': slug in ('accompagnateur', 'content_creator'), 'color': '#16803d' if slug == 'accompagnateur' else '#7c3aed', 'scoutColor': '#2563eb'},
+        'edition_team': {'enabled': slug in EDITION_TEAM, 'color': EDITION_TEAM.get(slug, '#7c3aed'), 'scoutColor': '#2563eb'},
         'action_permissions': {}, 'canEdit': True, 'can_delete': slug.startswith('crm_'),
         'detailsLoaded': True, '_revision': 1} for slug, label in ROLES.items()}
     stores['NEXT_MENU_LIBRARY'] = {'menus': [{'id': 'staff', 'name': 'Équipe', 'delete_protected': False,
-        'surfaces': {'desktop': [{'title': 'Leads'}, {'title': 'Éditions'}, {'title': 'Utilisateurs'}]}},
+        'surfaces': {'desktop': [{'title': title} for title in STAFF_MENU]}},
         {'id': 'field', 'name': 'Terrain', 'delete_protected': False, 'surfaces': {'desktop': [{'title': 'Mon calendrier'}]}}],
         'revision': 1, 'preferences': {}, 'can_manage': True}
 

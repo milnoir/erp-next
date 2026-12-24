@@ -61,5 +61,6 @@ CrmNextI18n.add('en', {
   "Connexion interrompue ou délai dépassé. Réessayez.": "Connection interrupted or timed out. Try again.",
   "Aller au tableau de bord": "Go to the dashboard",
   "Destinations": "Destinations",
-  "Tableaux de bord": "Dashboards"
+  "Tableaux de bord": "Dashboards",
+  "Tableau de bord": "Dashboard"
 });

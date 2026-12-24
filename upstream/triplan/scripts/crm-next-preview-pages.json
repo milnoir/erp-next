@@ -1,0 +1,19 @@
+{
+  "description": "Page titles and default menu of the neutral CRM Next preview (scripts/preview-crm-next.py --app none), in French, the source language. The preview translates them with the bundle's dictionaries; tests/jest/crm-next-i18n.test.js requires an entry for each one. A page is [title, page, icon]; a hidden page has no menu entry. See docs/crm-next-core.md#interface-language.",
+  "home": ["Accueil", "home", "house"],
+  "modules": {
+    "dashboards": {"pages": [["Tableau de bord", "dashboard", "chart-line"]]},
+    "tasks": {"pages": [["Tâches", "tasks", "list-check"], ["Types de tâches", "task-types", "sliders"]]},
+    "users": {"pages": [["Utilisateurs", "users", "users"]], "hidden": [["Rôles", "roles", "user-shield"]]},
+    "menus": {"pages": [["Menus", "menu-builder", "bars"]]},
+    "personal-pages": {"pages": [["Mon profil", "profile", "user"], ["Mon calendrier", "calendar", "calendar-days"]]},
+    "calendar": {"pages": [["Agenda", "agenda", "calendar-week"]]},
+    "contacts": {"pages": [["Contacts", "contacts", "address-book"]]}
+  },
+  "groups": [
+    {"id": "dashboards", "title": "Tableaux de bord", "icon": "chart-column", "modules": ["dashboards"]},
+    {"id": "relations", "title": "Relations", "icon": "address-book", "modules": ["contacts"]},
+    {"id": "organisation", "title": "Organisation", "icon": "calendar-week", "modules": ["calendar"]},
+    {"id": "settings", "title": "Configuration", "icon": "gear", "modules": ["tasks", "users", "menus", "personal-pages"]}
+  ]
+}

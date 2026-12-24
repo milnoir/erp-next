@@ -221,7 +221,7 @@ OWNED.add('triplan.css')
 OWNED.add('core-manifest.json')
 ENTRY_SCRIPTS.update({'hooks.js', 'transport.js', 'host.js'})
 # Record lifecycle (#1094): the core workspace, the generic modules' kinds and pages, then Triplan's app.js.
-# index.html is the neutral core shell (shell.html) with Triplan's parts below (compose_shell()).
+# index.html is the neutral core shell (shell.html) with the modules' lines and Triplan's parts below (compose_shell()).
 OWNED.update({'shell.html', 'workspace-host.js', 'task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'menu-host.js'})
 ENTRY_SCRIPTS.update({'workspace-host.js', 'task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'menu-host.js'})
 # Calendar module (#1116): the « Agenda » page, its data and its English dictionary.
@@ -253,33 +253,22 @@ def neutral_names():
     return {old: neutral for neutral, old in re.findall(r"(CrmNext\w+): '(\w+)'", path.read_text(encoding='utf-8'))} if path.is_file() else {}
 
 
-def _link(name):
-    return f'  <link rel="stylesheet" href="{name}">\n'
-
-
-def _script(name):
-    return f'  <script defer src="{name}"></script>\n'
-
-
-# Module and Triplan files of index.html, each inserted right after the shell line it follows in the cascade or
-# load order. Each anchor appears once in shell.html.
-SHELL_AFTER = [
-    ('  ' + I18N_TOKEN + '\n', _script('legacy-names.js')),
-    (_link('vendor/pipeline-dropdown.css'), _link('vendor/rich-editor.css') + _link('vendor/rich-content.css')),
-    ('  <link id="theme" rel="stylesheet" href="styles.css">\n', _link('triplan.css') + _link('ad-costs-campaigns.css')),
-    (_link('responsive-workspace.css'), _link('comments.css')),
-    (_link('create-wizards.css'), _link('media-library.css') + _link('contact-channels.css') + _link('payments-modal.css')),
-    (_link('presentation.css'), _link('contact-extras.css') + _link('task-center.css')),
-    (_script('segments.js'), _script('vendor/rich-editor.js')),
-    (_script('records.js'), _script('lead-details.js')),
-    (_script('collection-table.js'), _script('workspace.js')),
-    (_script('record-actions.js'), _script('live-data.js')),
-    (_script('record-editor.js'), ''.join(map(_script, ['contact-channels.js', 'lead-contact-link.js', 'vendor/mention-cards.js', 'live-rich-editor.js', 'comments.js', 'payments.js']))),
-    (_script('create-wizards.js'), _script('record-types.js') + _script('media-library.js')),
-    (_script('menu-nav.js'), ''.join(map(_script, ['task-center.js', 'lead-coupon.js', 'lead-whatsapp-group.js', 'lead-trip-link.js', 'contact-duplicates.js', 'contact-loyalty.js', 'contact-consent.js', 'contact-identities.js', 'message-timeline.js', 'contact-messages.js', 'lead-bulk-actions.js']))),
-    # The application's entry: the generic modules' kinds and pages, then app.js (docs/crm-next-core.md).
-    (_script('workspace-host.js'), ''.join(map(_script, ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'contact-host.js', 'menu-host.js', 'ad-costs-campaign-actions.js', 'ad-costs-campaigns.js', 'first-contact-block.js', 'app.js']))),
-]
+# Triplan's own styles and scripts, each list loaded right after a line of the shell with the modules' lines in place
+# (compose_project()). A module's lines and their place are in core-manifest.json (#1304).
+SHELL_AFTER = {
+    'styles.css': ['triplan.css', 'ad-costs-campaigns.css'],
+    'contact-channels.css': ['payments-modal.css'],
+    'presentation.css': ['contact-extras.css'],
+    'records.js': ['lead-details.js'],
+    'collection-table.js': ['workspace.js'],
+    'record-actions.js': ['live-data.js'],
+    'contact-channels.js': ['lead-contact-link.js'],
+    'comments.js': ['payments.js'],
+    'create-wizards.js': ['record-types.js'],
+    'task-center.js': ['lead-coupon.js', 'lead-whatsapp-group.js', 'lead-trip-link.js', 'contact-duplicates.js', 'contact-loyalty.js', 'contact-consent.js', 'contact-identities.js', 'message-timeline.js', 'contact-messages.js', 'lead-bulk-actions.js'],
+    # The application's entry: after the generic modules' kinds and pages, app.js last (docs/crm-next-core.md).
+    'menu-host.js': ['ad-costs-campaign-actions.js', 'ad-costs-campaigns.js', 'first-contact-block.js', 'app.js'],
+}
 # Triplan's static shell: its menu, heading, leads collection and region labels in place of the neutral ones.
 SHELL_REPLACE = [
     ('<a class="skip-link" href="#workspace">Aller au contenu</a>', '<a class="skip-link" href="#lead-list">Aller aux leads</a>'),
@@ -350,18 +339,66 @@ SHELL_REPLACE = [
 ]
 
 
-def compose_shell(shell):
-    """Triplan's index.html: the core shell (shell.html) with Triplan's parts; each anchor must appear once."""
-    problems = []
-    for anchor, added in SHELL_AFTER:
-        if shell.count(anchor) != 1:
-            problems.append(f'shell.html: expected one {anchor.strip()!r}')
-        shell = shell.replace(anchor, anchor + added, 1)
-    for core, triplan in SHELL_REPLACE:
-        if shell.count(core) != 1:
-            problems.append(f'shell.html: expected one {core.splitlines()[0]!r}')
-        shell = shell.replace(core, triplan, 1)
+# A shell line another file can follow: a style, a deferred script, or a token on its own line.
+SHELL_LINE = re.compile(r'\s*(?:<link (?:id="\w+" )?rel="stylesheet" href="([^"]+)">|<script defer src="([^"]+)"></script>|(<!--\w+-->))')
+
+
+def shell_line(name):
+    return f'  <link rel="stylesheet" href="{name}">' if name.endswith('.css') else f'  <script defer src="{name}"></script>'
+
+
+def add_shell_lines(shell, places):
+    """The shell with files loaded right after the line each place names (a file it loads, or a token)."""
+    lines, found = [], dict.fromkeys(places, 0)
+    for line in shell.split('\n'):
+        lines.append(line)
+        match = SHELL_LINE.fullmatch(line)
+        name = match and next(filter(None, match.groups()))
+        if name in places:
+            found[name] += 1
+            lines += map(shell_line, places[name])
+    return '\n'.join(lines), [f'The shell has {count} lines for {name}, expected one: no place for {", ".join(places[name])}'
+                              for name, count in found.items() if count != 1]
+
+
+def module_places(manifest, modules):
+    """The files a shell loads for these modules, by the line of shell.html they follow (core-manifest.json)."""
+    places, problems, order = {}, [], manifest.get('shellOrder', [])
+    placed = [module for module in manifest['modules'] if module in modules and manifest['modules'][module].get('shell')]
+    problems += [f'core-manifest.json: module {module} has shell lines and is missing from shellOrder' for module in placed if module not in order]
+    for module in sorted(set(placed) & set(order), key=order.index):
+        spec = manifest['modules'][module]
+        for line, names in spec['shell'].items():
+            problems += [f'core-manifest.json: the shell of module {module} loads {name}, which is not one of its files' for name in names if name not in spec['files']]
+            places.setdefault(line, []).extend(names)
+    return places, problems
+
+
+def compose_project(shell, manifest, modules, after=None, replace=()):
+    """A project's shell (#1304) from shell.html and core-manifest.json alone: the chosen modules' lines, then the
+    project's own files, each after a line of that result, and its parts in place of the neutral ones."""
+    places, problems = module_places(manifest, modules)
+    shell, missing = add_shell_lines(shell, places)
+    problems += missing
+    _, owner = core_groups(manifest)
+    for name in (name for names in (after or {}).values() for name in names):
+        if owner(name) != 'triplan':
+            place = 'shell.html' if owner(name) == 'core' else f'the shell of module {owner(name)} in core-manifest.json'
+            problems.append(f"{name} has no place in the project's own lines: declare it in {place}")
+    shell, missing = add_shell_lines(shell, after or {})
+    problems += missing
+    for neutral, own in replace:
+        if shell.count(neutral) != 1:
+            problems.append(f'shell.html: expected one {neutral.splitlines()[0]!r}')
+        shell = shell.replace(neutral, own, 1)
     return shell, problems
+
+
+def compose_shell(shell, manifest):
+    """Triplan's index.html: every module, and Triplan's parts."""
+    return compose_project(shell, manifest, manifest['modules'], SHELL_AFTER, SHELL_REPLACE)
+
+
 SHARED = {
     'assets/css/admin/datatable-chrome.css': 'vendor/table-chrome.css',
     'assets/css/admin/pipeline-dropdown.css': 'vendor/pipeline-dropdown.css',
@@ -505,9 +542,10 @@ def build():
         if not path.is_file():
             raise SystemExit(f'Missing locked dependency: {source}')
         write(TARGET / name, text(path.read_text(encoding='utf-8'), Path(name).name))
-    # The generated shell (#1094): the core shell with Triplan's parts. The workshop's index.html stays the visual
-    # reference; shell.html carries the runtime regions, tokens and core load order.
-    html, problems = compose_shell((TARGET / 'shell.html').read_text(encoding='utf-8'))
+    # The generated shell (#1094): the core shell with the modules' lines and Triplan's parts. The workshop's
+    # index.html stays the visual reference; shell.html carries the runtime regions, tokens and core load order.
+    manifest = json.loads((TARGET / 'core-manifest.json').read_text(encoding='utf-8'))
+    html, problems = compose_shell((TARGET / 'shell.html').read_text(encoding='utf-8'), manifest)
     if problems:
         raise SystemExit('\n'.join(problems))
     write(TARGET / 'index.html', html)
@@ -708,15 +746,44 @@ def hook_reference_problems(manifest, document):
 
 
 def shell_problems(manifest):
-    """shell.html is a core file: it loads only core files, and index.html is exactly it with Triplan's parts."""
+    """shell.html is a core file: it loads only core files, and index.html is exactly it with the modules' lines and
+    Triplan's parts."""
     shell = (TARGET / 'shell.html').read_text(encoding='utf-8')
-    composed, problems = compose_shell(shell)
+    composed, problems = compose_shell(shell, manifest)
     if composed != (TARGET / 'index.html').read_text(encoding='utf-8'):
-        problems.append("index.html is not shell.html with Triplan's parts: rebuild the CRM next bundle")
+        problems.append("index.html is not shell.html with the modules' lines and Triplan's parts: rebuild the CRM next bundle")
     _, owner = core_groups(manifest)
     for name in re.findall(r'(?:src|href)="([^"?#]+)', shell):
         if not name.startswith(('data:', '#', 'http', './')) and owner(name) != 'core':
-            problems.append(f"shell.html loads {name} ({owner(name)}); add it to Triplan's parts in build-crm-next.py")
+            problems.append(f"shell.html loads {name} ({owner(name)}); declare a module's file in its shell in core-manifest.json, "
+                            "Triplan's in its parts in build-crm-next.py")
+    return problems
+
+
+def module_shell_problems(manifest):
+    """Every module's shell lines have their place in shell.html, whatever modules the bundle holds (#1304)."""
+    places, problems = module_places(manifest, manifest['modules'])
+    return problems + add_shell_lines((TARGET / 'shell.html').read_text(encoding='utf-8'), places)[1]
+
+
+# Module files no script names: the dictionaries (the renderer inlines them) and the holiday datasets (holidays.js
+# loads those the settings name). rich-editor.js is the workshop's fixture bridge: CRM Next never loads it.
+LOADED_OTHERWISE = re.compile(r'i18n/|holidays/|rich-editor\.js$|.*/$')
+
+
+def unplaced_problems(manifest):
+    """A module's file is in its shell or loaded on demand by a script that names it; otherwise nothing loads it (#1304)."""
+    named = {}
+    for path in list(TARGET.glob('*.js')) + list((TARGET / 'vendor').glob('*.js')):
+        for name in FILE_REFERENCE.findall(path.read_text(encoding='utf-8', errors='replace')):
+            named.setdefault(name, set()).add(path.relative_to(TARGET).as_posix())
+    problems = []
+    for module, spec in manifest['modules'].items():
+        placed = {name for names in spec.get('shell', {}).values() for name in names}
+        for name in spec['files']:
+            if name not in placed and not LOADED_OTHERWISE.match(name) and not named.get(name, set()) - {name}:
+                problems.append(f'core-manifest.json: {name} of module {module} has no declared place: add it to the '
+                                "module's shell, under the line of shell.html it follows, or load it on demand from a script")
     return problems
 
 
@@ -749,6 +816,8 @@ def core_problems():
             problems.append(f'Missing export worker dependency: {name}')
     manifest = json.loads((TARGET / 'core-manifest.json').read_text(encoding='utf-8'))
     problems += core_isolation(manifest)
+    if (TARGET / 'shell.html').is_file():  # core_isolation() reports it missing.
+        problems += module_shell_problems(manifest)
     problems += hook_reference_problems(manifest, HOOK_DOC.read_text(encoding='utf-8') if HOOK_DOC.is_file() else '')
     return problems
 
@@ -775,14 +844,15 @@ def triplan_problems():
     edition = (TARGET / 'edition-data.js').read_text(encoding='utf-8')
     if 'window.fetch=' in edition or 'local-fixtures' in edition:
         problems.append('Fixture network interception is forbidden')
-    problems += shell_problems(json.loads((TARGET / 'core-manifest.json').read_text(encoding='utf-8')))
+    manifest = json.loads((TARGET / 'core-manifest.json').read_text(encoding='utf-8'))
+    problems += shell_problems(manifest) + unplaced_problems(manifest)
     return problems
 
 
 def check(core_only=False):
     problems = core_problems() + ([] if core_only else triplan_problems())
     if problems:
-        raise SystemExit('\n'.join(problems))
+        raise SystemExit('\n'.join(dict.fromkeys(problems)))
     print('CRM next core checks: passed' if core_only else 'CRM next bundle isolation: passed')
 
 

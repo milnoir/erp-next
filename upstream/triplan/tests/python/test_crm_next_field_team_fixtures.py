@@ -15,6 +15,8 @@ def load(name, path):
 
 module = load('field_team_fixture', 'scripts/crm_next_field_team_fixtures.py')
 users = load('user_fixture_for_field_team', 'scripts/crm_next_user_fixtures.py')
+for name, value in load('triplan_samples_for_field_team', 'scripts/crm_next_triplan_samples.py').users(users).items():
+    setattr(users, name, value)  # Triplan's roles, as crm_next_application.py gives them to the preview.
 
 
 class PreviewError(Exception):

@@ -137,7 +137,7 @@ test('a journey’s WhatsApp message offers its own text to Meta, then its own t
   history.replaceState(null,'','/CRM/campaigns?campaign=41');
   window.TriplanNextConfig={baseUrl:'/CRM/'};
   delete window.TriplanNextCampaigns;window.eval(campaignsSource);
-  const proposal={name:'parcours_anniversaire_client',text:'Bonjour Samira, joyeux anniversaire ! Notre idée pour vous : Imilchil.',buttons:['Voir les départs','Arrêter les promotions'],status:'',can_submit:true};
+  const proposal={name:'parcours_anniversaire_client',text:'Bonjour Samira, joyeux anniversaire ! Notre idée pour vous : Imilchil.',buttons:['Voir les départs'],status:'',can_submit:true};
   const variable=(key,label,source,extra={})=>({key,slot:'body',name:'1',index:null,card:null,label,example:'',max:1024,sources:['first_name','literal','destination'],source,value:'',...extra});
   const template={id:'101',name:'parcours_anniversaire_client',language:'fr',header:{},opt_out:true,variables:[variable('body:1','Variable {{1}} du message','first_name',{value:'voyageur'}),variable('body:2','Variable {{2}} du message','destination')]};
   let message={id:41,name:'Anniversaire du client',journey:'birthday',channel:'whatsapp',channel_label:'WhatsApp',status:'draft',status_label:'Brouillon',audience_id:0,audience:'',topic:'',template:'',template_id:'',variables:{},media:'',
@@ -156,7 +156,7 @@ test('a journey’s WhatsApp message offers its own text to Meta, then its own t
   expect(['select[name="audience"]','[data-campaign="launch"]','[data-campaign="delete"]','.campaign-total','.campaign-cost'].filter(selector=>q(selector))).toEqual([]);
   expect(q('.campaigns').textContent).not.toContain('promo_hiver');
   await click('[data-campaign="submit-template"]');
-  expect(ask.mock.calls[0][0].details.map(item=>item.value)).toEqual([proposal.name,proposal.text,'Voir les départs, Arrêter les promotions']);
+  expect(ask.mock.calls[0][0].details.map(item=>item.value)).toEqual([proposal.name,proposal.text,'Voir les départs']);
   expect(calls('journey_template')).toEqual([]);
   ask.mockResolvedValue(true);
   await click('[data-campaign="submit-template"]');await wait();

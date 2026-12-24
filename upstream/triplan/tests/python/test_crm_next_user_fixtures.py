@@ -59,7 +59,7 @@ class UsersFixturesTest(unittest.TestCase):
     def test_administrator_and_self_access_remain_protected(self):
         row = self.call('read', 'role', 'administrator')
         with self.assertRaises(PreviewError):
-            self.call('save', 'role', 'administrator', version=row['version'], section='actions', values={'action_permissions': {'lead.email': False}})
+            self.call('save', 'role', 'administrator', version=row['version'], section='actions', values={'action_permissions': {'contact.trash': False}})
         self_user = self.call('read', identifier='81001')
         with self.assertRaises(PreviewError):
             self.call('archive', identifier='81001', version=self_user['version'])

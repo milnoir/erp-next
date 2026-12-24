@@ -58,7 +58,7 @@ describe('users module directory route',()=>{
   let W,source,page,spec;
   const settle=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
   function boot(route){
-    document.body.innerHTML='<a class="skip-link" href="#main">Aller au contenu</a><div id="users-page"></div>';
+    document.body.innerHTML='<a class="skip-link" href="#main">Aller au contenu</a><h1 class="page-title">Titre</h1><div id="users-page"></div>';
     window.TriplanNextConfig={route};
     window.eval(read('host.js'));
     W={region:jest.fn(),style:jest.fn(),script:jest.fn(async()=>{}),open:jest.fn(async()=>{}),chrome:jest.fn(),notify:jest.fn(),modal:jest.fn(),confirm:jest.fn(),clearLoading:jest.fn(),empty:()=>'',extend:jest.fn(),modules:new Map(),records:new Map()};
@@ -76,7 +76,7 @@ describe('users module directory route',()=>{
   test('the directory route mounts the users page on the application source, users only',async()=>{
     const host=boot({page:'accompagnateurs',query:{user_id:'81004',role_id:'administrator'}});
     expect(host.start()).toBe('users');await settle();
-    expect(host.pageSpec('users').list).toBe('accompagnateurs');expect(document.querySelector('.skip-link').textContent).toBe('Aller aux accompagnateurs');
+    expect(host.pageSpec('users').list).toBe('accompagnateurs');expect(document.querySelector('.skip-link').textContent).toBe('Aller aux accompagnateurs');expect(document.querySelector('.page-title').textContent).toBe('Titre');
     expect(window.PrototypeLayout.prepare).toHaveBeenCalledWith('users',{hasTabs:true});
     expect(spec.data).toHaveBeenCalledTimes(1);expect(source.context).toHaveBeenCalledTimes(1);expect(window.TriplanNextUsers.context).not.toHaveBeenCalled();
     expect(page.mount).toHaveBeenCalledWith(expect.objectContaining({data:source,directory:spec}));expect(page.activate).toHaveBeenCalledWith('user');
@@ -90,7 +90,7 @@ describe('users module directory route',()=>{
     expect(host.start()).toBe('users');await settle();
     expect(spec.data).not.toHaveBeenCalled();expect(window.TriplanNextUsers.context).toHaveBeenCalledTimes(1);
     expect(page.mount).toHaveBeenCalledWith(expect.objectContaining({data:window.TriplanNextUsers,directory:null}));expect(page.activate).toHaveBeenCalledWith('role');
-    expect(W.open).toHaveBeenCalledWith('crm_photo','role');expect(host.pageSpec('users').list).toBe('utilisateurs');
+    expect(W.open).toHaveBeenCalledWith('crm_photo','role');expect(host.pageSpec('users').list).toBe('rôles');
   });
 
   test('another route never mounts the users page',()=>{

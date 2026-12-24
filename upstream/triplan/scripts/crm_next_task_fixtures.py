@@ -2,6 +2,9 @@
 
 Shapes follow TaskCenter::present() and TaskModule::inboxAjax(); nothing here reaches WordPress.
 In-memory only: a retry or « marquer comme lue » lasts until the preview restarts.
+
+The sample data is neutral (#1303): it speaks of no application's records. An application replaces it with configure()
+in the preview (Triplan's leads, editions and capacity requests: scripts/crm_next_triplan_samples.py).
 """
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -30,21 +33,26 @@ def task(identifier, category, status, title, ids, done, **extra):
 
 def tasks():
     return [
-        task(1, 'sheets', 'running', 'Actualisation des lignes', [5101, 5102, 5103, 5104], 2, parameters={'batch': '2/4'}),
-        task(2, 'whatsapp', 'failed', 'Envoi de message', [5201, 5202], 1, failed_ids=[5202],
-             errors={'5202': 'Numéro WhatsApp invalide (test local).'}, parameters={'template': 'rappel_depart', 'language': 'fr'},
+        task(1, 'sheets', 'running', 'Actualisation des lignes', [], 2, total=4, parameters={'batch': '2/4'}),
+        task(2, 'whatsapp', 'failed', 'Envoi de message', [], 1, total=2,
+             errors={'message': 'Numéro WhatsApp invalide (test local).'}, parameters={'template': 'rappel_rendez_vous', 'language': 'fr'},
              provider_status='failed', can_retry=True),
-        task(3, 'email', 'completed', 'Envoi de message', [5301], 1, provider_status='delivered'),
-        task(4, 'crm', 'queued', 'Mise à la corbeille', [5401, 5402, 5403], 0),
+        task(3, 'email', 'completed', 'Envoi de message', [], 1, provider_status='delivered'),
+        task(4, 'crm', 'queued', 'Mise à la corbeille', [], 0, total=3),
     ]
 
 
+# The inbox: sample tasks of assignments(), each with the event its notification reports.
+NOTIFIED = {9101: 'created', 9105: 'transition', 9103: 'transition'}
+
+
 def notifications():
-    now = int(time.time())
-    return [{'id': index, 'message': message, 'created_at': now - index * 900, 'url': '/CRM/tasks?task_id=' + str(index)}
-            for index, message in enumerate(['Nouvelle tâche : rappeler la famille Test (test local)',
-                                             'Tâche mise à jour : préparer le rooming de l’édition Test',
-                                             'Nouvelle tâche : vérifier le paiement N° 9001 (test local)'], start=1)]
+    """TaskService's notifications: each one names and opens a task that exists (#1303)."""
+    now, rows = int(time.time()), assignments()
+    messages = [(identifier, 'Nouvelle tâche : ' + rows[identifier]['title'] if event == 'created'
+                 else rows[identifier]['title'] + ' · ' + STATUSES[rows[identifier]['status']]) for identifier, event in NOTIFIED.items()]
+    return [{'id': index, 'message': message, 'created_at': now - index * 900, 'url': '/CRM/tasks?task_id=' + str(identifier)}
+            for index, (identifier, message) in enumerate(messages, start=1)]
 
 
 def handle_tasks(params, stores):
@@ -85,30 +93,24 @@ TERMINAL = {'completed', 'canceled'}
 ALLOWED = {'new': ['in_progress', 'blocked', 'canceled'], 'in_progress': ['blocked', 'needs_review', 'completed', 'canceled'],
            'blocked': ['in_progress', 'canceled'], 'needs_review': ['in_progress', 'completed', 'canceled'],
            'completed': ['in_progress'], 'canceled': ['in_progress']}
-RELATION_TYPES = {'lead': 'Lead', 'edition': 'Édition', 'destination': 'Destination', 'contact': 'Contact', 'activite': 'Activité',
-                  'prestataire': 'Prestataire', 'product': 'Produit', 'page': 'Page WordPress', 'crm_page': 'Page CRM',
-                  'website_page': 'Page du site', 'website': 'Site web'}
+# Hook tasks.relation_types: the application's record types. The preview adds the contacts module's when it is there.
+RELATION_TYPES = {'crm_page': 'Page CRM', 'website_page': 'Page du site', 'website': 'Site web'}
 MEMBERS = [{'id': USER, 'name': 'Test Agent', 'roles': ['Agent'], 'can_validate_capacity': False},
-           {'id': 8001, 'name': 'Test — Responsable', 'roles': ['Administrateur'], 'can_validate_capacity': True},
-           {'id': 8002, 'name': 'Test — Organisatrice', 'roles': ['Organisateur'], 'can_validate_capacity': True}]
+           {'id': 8001, 'name': 'Test — Responsable', 'roles': ['Administrateur'], 'can_validate_capacity': False},
+           {'id': 8002, 'name': 'Test — Collègue', 'roles': ['Commercial'], 'can_validate_capacity': False}]
 FIELD_KINDS = {'text': 'Texte court', 'textarea': 'Texte long', 'number': 'Nombre', 'select': 'Choix unique', 'multiselect': 'Choix multiples',
                'checkbox': 'Case à cocher', 'date': 'Date', 'object': 'Objet lié', 'repeater': 'Groupe répétable'}
 TYPE_ICONS = {'fa-list-check': 'Liste', 'fa-users': 'Équipe', 'fa-code': 'Code', 'fa-bug': 'Bug', 'fa-bullhorn': 'Communication', 'fa-calendar': 'Calendrier',
               'fa-phone': 'Appel', 'fa-map-location-dot': 'Destination', 'fa-clipboard-check': 'Contrôle', 'fa-file-lines': 'Document', 'fa-lightbulb': 'Idée',
               'fa-flag': 'Objectif', 'fa-gear': 'Configuration', 'fa-star': 'Étoile', 'fa-briefcase': 'Mission', 'fa-globe': 'Site web'}
 BASE = {'version': 1, 'active': True, 'allow_objects': True, 'object_types': [], 'fields': [], 'title_rule': {'enabled': False, 'template': ''}, 'automation': {'kind': 'standard'}}
-CAPACITY = dict(BASE, id='capacity_increase', title='Augmenter la capacité', icon='fa-users', color='#2563eb', object_types=['edition'],
-                fields=[{'id': 'editions', 'label': 'Éditions concernées', 'kind': 'repeater', 'required': True, 'fields': [
-                    {'id': 'edition', 'label': 'Édition à venir', 'kind': 'object', 'required': True, 'object_type': 'edition', 'upcoming': True},
-                    {'id': 'capacity', 'label': 'Capacité totale souhaitée', 'kind': 'number', 'required': True, 'min': 1, 'max': 100000, 'integer': True}]}],
-                automation={'kind': 'capacity_increase', 'repeater': 'editions', 'edition': 'edition', 'capacity': 'capacity'})
-QUALITY = dict(BASE, id='quality_check', title='Contrôle qualité', icon='fa-clipboard-check', color='#0f766e', object_types=['edition', 'prestataire'], version=2,
+QUALITY = dict(BASE, id='quality_check', title='Contrôle qualité', icon='fa-clipboard-check', color='#0f766e', object_types=['crm_page', 'website_page'], version=2,
                title_rule={'enabled': True, 'template': '{{type}} · {{field:scope}}'},
-               fields=[{'id': 'scope', 'label': 'Périmètre', 'kind': 'select', 'required': True, 'options': [{'value': 'trip', 'label': 'Voyage'}, {'value': 'provider', 'label': 'Prestataire'}]},
-                       {'id': 'provider', 'label': 'Prestataire contrôlé', 'kind': 'object', 'object_type': 'prestataire', 'visible_when': {'field': 'scope', 'value': 'provider'}},
+               fields=[{'id': 'scope', 'label': 'Périmètre', 'kind': 'select', 'required': True, 'options': [{'value': 'crm', 'label': 'CRM'}, {'value': 'website', 'label': 'Site web'}]},
+                       {'id': 'page', 'label': 'Page contrôlée', 'kind': 'object', 'object_type': 'website_page', 'visible_when': {'field': 'scope', 'value': 'website'}},
                        {'id': 'notes', 'label': 'Points à vérifier', 'kind': 'textarea'},
                        {'id': 'checks', 'label': 'Contrôles', 'kind': 'repeater', 'fields': [{'id': 'point', 'label': 'Point', 'kind': 'text'}, {'id': 'done', 'label': 'Vérifié', 'kind': 'checkbox'}]}])
-TYPES = {'general': dict(BASE, id='general', title='Tâche générale', icon='fa-list-check', color='#64748b'), 'capacity_increase': CAPACITY,
+TYPES = {'general': dict(BASE, id='general', title='Tâche générale', icon='fa-list-check', color='#64748b'),
          'development': dict(BASE, id='development', title='Modification CRM / site', icon='fa-code', color='#7c3aed', object_types=['crm_page', 'website_page'], fields=[
              {'id': 'kind', 'label': 'Type de demande', 'kind': 'select', 'required': True, 'options': [{'value': 'bug', 'label': 'Bug'}, {'value': 'change', 'label': 'Changement'}]},
              {'id': 'context', 'label': 'Contexte', 'kind': 'select', 'required': True, 'options': [{'value': 'crm', 'label': 'CRM'}, {'value': 'website', 'label': 'Site web'}]},
@@ -120,26 +122,23 @@ TYPES = {'general': dict(BASE, id='general', title='Tâche générale', icon='fa
                                      fields=[{'id': 'calls', 'label': 'Appels passés', 'kind': 'number', 'min': 0, 'max': 20, 'integer': True, 'help': 'Nombre d’appels à ce jour.'},
                                              {'id': 'channels', 'label': 'Canaux', 'kind': 'multiselect', 'options': [{'value': 'phone', 'label': 'Téléphone'}, {'value': 'mail', 'label': 'Email'}]},
                                              {'id': 'due', 'label': 'Date de relance', 'kind': 'date'}])}
-PAGES = [{'key': 'organisation.editions', 'label': 'Éditions', 'url': '/CRM/editions'}, {'key': 'crm.leads', 'label': 'Leads', 'url': '/CRM/leads'}]
-# Picker catalogue (TaskCatalogue::lookup) of fictitious records; labels arrive decoded, as html_entity_decode() leaves them.
-CATALOGUE = {'lead': [(1001, 'Lead Test N° 1001'), (1002, 'Lead Test N° 1002'), (1003, 'Lead Test N° 1003')],
-             'contact': [(2001, 'Contact Test'), (2002, 'Contact Test Deux')],
-             'edition': [(3001, 'Test — Atlas'), (3002, 'Test — Côte Atlantique'), (3003, 'Test — Désert & Oasis')],
-             'destination': [(4001, 'Test — Marrakech')], 'activite': [(5001, 'Test — Quad')], 'product': [(6001, 'Test — Sac de voyage')],
-             'prestataire': [(8101, 'Test — Transport Atlas'), (8102, 'Test — Riad Test')]}
-CAPACITIES = {3001: 24, 3002: 17, 3003: 20}
+PAGES = [{'key': 'configuration.tasks', 'label': 'Tâches', 'url': '/CRM/tasks'}, {'key': 'configuration.task_types', 'label': 'Types de tâches', 'url': '/CRM/task-types'}]
+# Picker catalogue (TaskCatalogue::lookup) of fictitious records, type => [(id, label)]; labels arrive decoded, as
+# html_entity_decode() leaves them. The preview fills in the contacts module's samples when it is in the bundle.
+CATALOGUE = {}
+CAPACITIES = {}  # Edition id => places, for an application with the capacity_increase workflow.
 RESOLVED = {'applied', 'unavailable', 'canceled'}
 # TaskTypes::workflows() (hook tasks.workflows): the application's automated task types. Triplan's preview sets
-# ['capacity_increase']; without it the capacity type, its tasks and its roles setting are absent, as on a server.
+# ['capacity_increase']; without it a capacity type, its tasks and its roles setting are absent, as on a server.
 WORKFLOWS = []
-# CrmRoles::manageable(): the roles an administrator can allow to ask for capacity (option triplan_task_capacity_creators).
-ROLES = {'administrator': 'Administrateur', 'organisateur': 'Organisateur', 'commercial': 'Commercial', 'content_creator': 'Créateur de contenu'}
+# CrmRoles::manageable(): the roles an administrator can choose in the module's settings.
+ROLES = {'administrator': 'Administrateur', 'manager': 'Responsable', 'commercial': 'Commercial', 'agent': 'Agent'}
 REASONED = {'blocked', 'canceled', 'completed'}
 ITEM_LABELS = {'confirm_item': 'Appels consignés', 'apply_item': 'Capacité appliquée', 'close_item': 'Capacité indisponible'}
-URLS = {'lead': '/CRM/lead?lead_id=', 'contact': '/CRM/contacts?contact_id=', 'edition': '/CRM/edition?edition_id=', 'destination': '/CRM/destinations?destination_id=',
-        'activite': '/CRM/activities?activity_id=', 'prestataire': '/CRM/prestataires?provider_id='}
-WEBSITE_PAGES = [('https://triplan.test/', 'Accueil', 'Pages principales'), ('https://triplan.test/destinations/', 'Destinations', 'Pages principales'),
-                 ('https://triplan.test/conditions-generales/', 'Conditions générales', 'Informations pratiques')]
+URLS = {'contact': '/CRM/contacts?contact_id='}
+WEBSITE = ('https://example.test/', 'Site de démonstration')
+WEBSITE_PAGES = [('https://example.test/', 'Accueil', 'Pages principales'), ('https://example.test/services/', 'Services', 'Pages principales'),
+                 ('https://example.test/mentions-legales/', 'Mentions légales', 'Informations pratiques')]
 
 
 class Refused(Exception):
@@ -167,50 +166,35 @@ def assignment(identifier, title, kind='general', status='new', priority='normal
     return row
 
 
+def current_tasks():
+    """Ordinary tasks 9110 to 9133, enough for a second page of the list."""
+    return [assignment(9110 + index, f'Test — Tâche courante n° {index + 1}', status=['new', 'in_progress', 'blocked'][index % 3],
+                       priority=['low', 'normal', 'high'][index % 3], due=index - 3 if index % 4 else 0,
+                       status_reason='Attente d’une réponse.' if index % 3 == 2 else '') for index in range(24)]
+
+
 def assignments():
-    edition = '/CRM/edition?edition_id='
-    now = int(time.time())
+    contacts = [reference('contact', str(key)) for key, _ in CATALOGUE.get('contact', [])[:2]]  # Only contacts that exist (#1303).
+    pages = [reference('crm_page', page['key']) for page in PAGES]
+    website = link('website_page', *WEBSITE_PAGES[0][:2], WEBSITE_PAGES[0][0])
     rows = [
-        assignment(9101, 'Test — Rappeler la famille Test', priority='high', due=-2, status='in_progress',
-                   instructions='<p>Confirmer les horaires de départ et <strong>envoyer le récapitulatif</strong>.</p><ul><li>Point de rendez-vous</li><li>Liste des bagages</li></ul>',
-                   relations=[link('lead', 1001, 'Lead Test N° 1001', '/CRM/lead?lead_id=1001'), link('contact', 2001, 'Contact Test', '/CRM/contacts?contact_id=2001')]),
-        assignment(9102, 'Test — Augmenter la capacité de deux éditions', 'capacity_increase', 'in_progress', due=5, assignee_ids=[8002], watcher_ids=[USER],
-                   relations=[link('edition', 3001, 'Test — Atlas', edition + '3001'), link('edition', 3002, 'Test — Côte Atlantique', edition + '3002')],
-                   custom_values={'editions': [{'edition': {'type': 'edition', 'key': '3001'}, 'capacity': 30}, {'edition': {'type': 'edition', 'key': '3002'}, 'capacity': 24}]},
-                   items=[{'edition_id': 3001, 'capacity_at_request': 24, 'requested_capacity': 30, 'status': 'ready', 'confirmed_capacity': 30, 'applied_capacity': 0, 'reason': '',
-                           'confirmations': [{'provider_id': 8101, 'contact': 'Accueil Test', 'capacity': 30, 'called_at': now - 3600, 'note': 'Car de 30 places disponible.'}]},
-                          {'edition_id': 3002, 'capacity_at_request': 17, 'requested_capacity': 24, 'status': 'pending', 'confirmed_capacity': 0, 'applied_capacity': 0, 'reason': '', 'confirmations': []}]),
-        assignment(9103, 'Test — Corriger l’affichage du calendrier', 'development', 'needs_review', 'urgent', due=1, reviewer_id=USER, assignee_ids=[8002],
-                   development={'kind': 'bug', 'context': 'crm'}, instructions='<p>Le mois suivant ne s’affiche pas (test local).</p>',
-                   relations=[link('crm_page', 'organisation.editions', 'Éditions', '/CRM/editions')]),
-        assignment(9104, 'Test — Contrôle qualité du transport', 'quality_check', 'blocked', 'urgent', due=-1, owner_id=8002, assignee_ids=[8002], watcher_ids=[USER],
-                   status_reason='En attente du retour du prestataire.',
-                   relations=[link('edition', 3001, 'Test — Atlas', edition + '3001'), link('prestataire', 8101, 'Test — Transport Atlas', '/CRM/prestataires?provider_id=8101')],
-                   creator_id=USER, extra_relations=[{'type': 'edition', 'key': '3001', 'label': 'Test — Atlas'}],
-                   custom_values={'scope': 'provider', 'provider': {'type': 'prestataire', 'key': '8101'}, 'notes': 'Ceintures\nClimatisation',
-                                  'checks': [{'point': 'Assurance', 'done': True}, {'point': 'Contrôle technique', 'done': False}]}),
-        assignment(9105, 'Test — Préparer le rooming', status='completed', priority='low', status_reason='Rooming envoyé à l’hôtel.'),
+        assignment(9101, 'Test — Rappeler un contact', priority='high', due=-2, status='in_progress',
+                   instructions='<p>Confirmer l’heure du rendez-vous et <strong>envoyer le récapitulatif</strong>.</p><ul><li>Lieu du rendez-vous</li><li>Documents à apporter</li></ul>',
+                   relations=contacts[:1]),
+        assignment(9103, 'Test — Corriger l’affichage de la liste des tâches', 'development', 'needs_review', 'urgent', due=1, reviewer_id=USER, assignee_ids=[8002],
+                   development={'kind': 'bug', 'context': 'crm'}, instructions='<p>La deuxième page ne s’affiche pas (test local).</p>', relations=pages[:1]),
+        assignment(9104, 'Test — Contrôle qualité de la page d’accueil', 'quality_check', 'blocked', 'urgent', due=-1, owner_id=8002, assignee_ids=[8002], watcher_ids=[USER],
+                   status_reason='En attente du retour de l’équipe.', relations=[website, *pages[:1]], creator_id=USER,
+                   extra_relations=[{'type': 'crm_page', 'key': pages[0]['key'], 'label': pages[0]['label']}],
+                   custom_values={'scope': 'website', 'page': {'type': 'website_page', 'key': website['key']}, 'notes': 'Textes\nImages',
+                                  'checks': [{'point': 'Liens', 'done': True}, {'point': 'Affichage sur téléphone', 'done': False}]}),
+        assignment(9105, 'Test — Préparer le compte rendu', status='completed', priority='low', status_reason='Compte rendu envoyé à l’équipe.'),
         assignment(9106, 'Test — Tâche d’une autre équipe', status='canceled', assignee_ids=[8002], status_reason='Doublon.'),
-        # Tasks the account requested: the record can be edited (#655 part 2).
+        # A task the account requested: the record can be edited (#655 part 2).
         assignment(9107, 'Test — Préparer la réunion d’équipe', priority='normal', due=3, creator_id=USER, owner_id=USER, assignee_ids=[USER, 8002], watcher_ids=[8001],
-                   reviewer_id=8001, instructions='<p>Préparer l’ordre du jour et <em>réserver la salle</em>.</p>',
-                   relations=[link('lead', 1002, 'Lead Test N° 1002', '/CRM/lead?lead_id=1002'), link('crm_page', 'crm.leads', 'Leads', '/CRM/leads')]),
-        assignment(9108, 'Test — Ouvrir des places sur l’édition Atlas', 'capacity_increase', due=6, creator_id=USER, assignee_ids=[8001],
-                   relations=[link('edition', 3001, 'Test — Atlas', edition + '3001')],
-                   custom_values={'editions': [{'edition': {'key': '3001', 'label': 'Test — Atlas'}, 'capacity': 30}]},
-                   items=[{'edition_id': 3001, 'capacity_at_request': 24, 'requested_capacity': 30, 'status': 'pending', 'confirmed_capacity': 0, 'applied_capacity': 0, 'reason': '', 'confirmations': []}]),
-        # An older capacity task without a type form: the account requested it and works on it as an organiser (#655 part 3).
-        legacy(assignment(9109, 'Test — Renforcer les départs de printemps', 'capacity_increase', 'in_progress', due=4, creator_id=USER, assignee_ids=[USER, 8001],
-                          relations=[link('edition', 3001, 'Test — Atlas', edition + '3001'), link('edition', 3002, 'Test — Côte Atlantique', edition + '3002')],
-                          items=[{'edition_id': 3001, 'capacity_at_request': 24, 'requested_capacity': 28, 'status': 'ready', 'confirmed_capacity': 28, 'applied_capacity': 0,
-                                  'reason': '', 'edition_version': version(24),
-                                  'confirmations': [{'provider_id': 8101, 'contact': 'Accueil Test', 'capacity': 28, 'called_at': now - 7200, 'note': 'Deux minibus de 14 places.'}]},
-                                 {'edition_id': 3002, 'capacity_at_request': 17, 'requested_capacity': 22, 'status': 'pending', 'confirmed_capacity': 0, 'applied_capacity': 0,
-                                  'reason': '', 'confirmations': []}])),
+                   reviewer_id=8001, instructions='<p>Préparer l’ordre du jour et <em>réserver la salle</em>.</p>', relations=[*contacts[1:], *pages[1:]]),
+        *current_tasks(),
     ]
-    rows += [assignment(9110 + index, f'Test — Tâche courante n° {index + 1}', status=['new', 'in_progress', 'blocked'][index % 3],
-                        priority=['low', 'normal', 'high'][index % 3], due=index - 3 if index % 4 else 0,
-                        status_reason='Attente d’une réponse.' if index % 3 == 2 else '') for index in range(24)]
     return {row['id']: row for row in rows}
 
 
@@ -254,7 +238,7 @@ def present(task, detail=True):
         return {key: task[key] for key in ('id', 'title', 'type', 'status', 'priority', 'due_at', 'updated_at', 'assignees', 'owner_id', 'creator_id', 'reviewer_id', 'overdue', 'outcome', 'progress', 'version')}
     if 'type_definition' in task:
         task['custom_values'] = labelled(task['type_definition']['fields'], task['custom_values'], task['relations'])
-    labels = {str(key): label for key, label in CATALOGUE['edition']} | {link['key']: link['label'] for link in task['relations'] if link['type'] == 'edition'}
+    labels = {str(key): label for key, label in CATALOGUE.get('edition', [])} | {link['key']: link['label'] for link in task['relations'] if link['type'] == 'edition'}
     for item in task['items']:
         item['label'] = labels.get(str(item['edition_id']), 'Édition Test')
     return task
@@ -387,16 +371,17 @@ def object_types(definition):
     return (definition.get('object_types') or list(RELATION_TYPES)) if definition.get('allow_objects') else []
 
 
-def lookup(payload, capacities=CAPACITIES):
+def lookup(payload, capacities=None):
     """TaskCatalogue::lookup(): 30 rows a page, by title or by ID."""
+    capacities = CAPACITIES if capacities is None else capacities
     kind, search, page = str(payload.get('type') or ''), str(payload.get('search') or '').strip().casefold(), max(1, int(payload.get('page') or 1))
     if kind == 'crm_page':
         rows = [{'id': row['key'], 'label': row['label']} for row in PAGES]
     elif kind == 'website':
-        rows = [{'id': 'https://triplan.test/', 'label': 'Site Triplan'}]
+        rows = [{'id': WEBSITE[0], 'label': WEBSITE[1]}]
     elif kind == 'website_page':
         rows = [{'id': url, 'label': label, 'group': group} for url, label, group in WEBSITE_PAGES]
-    elif kind == 'upcoming_edition':
+    elif kind == 'upcoming_edition' and 'edition' in CATALOGUE:
         rows = [{'id': key, 'label': label, 'group': 'Semaine test', 'description': f'{capacities[key]} places actuellement', 'capacity': capacities[key]} for key, label in CATALOGUE['edition']]
     elif kind in CATALOGUE:
         rows = [{'id': key, 'label': label} for key, label in CATALOGUE[kind]]
@@ -479,8 +464,9 @@ def answers(fields, data, definition, refs):
     return out
 
 
-def save(task, payload, capacities=CAPACITIES):
+def save(task, payload, capacities=None):
     """TaskService::fields(): the whole task is replaced, as the classic form sends it."""
+    capacities = CAPACITIES if capacities is None else capacities
     definition, capacity = task.get('type_definition'), workflow(task) == 'capacity_increase'
     links, requests = payload.get('relations') or [], payload.get('items') or []
     if definition:
@@ -562,7 +548,7 @@ def assignment_store(stores):
                                                   'types': {key: deepcopy(row) for key, row in TYPES.items() if row['automation']['kind'] in known}})
 
 
-def initial_statuses(kind, types=TYPES):
+def initial_statuses(kind, types):
     """TaskPolicy::initialStatuses(): a capacity request cannot start completed or submitted for review."""
     if types[kind]['automation']['kind'] == 'capacity_increase':
         return {key: value for key, value in STATUSES.items() if key in {'new', 'in_progress', 'blocked', 'canceled'}}

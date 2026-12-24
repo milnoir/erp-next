@@ -566,5 +566,9 @@ CrmNextI18n.add('en', {
   "Valeur non renseignée": "No value",
   "Ouvrir la fiche": "Open the record",
   "Copier l’identifiant": "Copy the ID",
-  "Aperçu indisponible.": "Preview unavailable."
+  "Aperçu indisponible.": "Preview unavailable.",
+  "Tableaux de bord": "Dashboards",
+  "Relations": "Relationships",
+  "Organisation": "Organisation",
+  "Configuration": "Configuration"
 });

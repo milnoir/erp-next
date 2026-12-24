@@ -195,7 +195,7 @@
         ? '<label class="field">Lien https '+({IMAGE:'de l’image', VIDEO:'de la vidéo', DOCUMENT:'du document'})[chosen.header.format]+'<input name="media" type="url" inputmode="url" maxlength="2000" value="'+esc(draft.media)+'" placeholder="https://…"'+lock+'></label>' : '';
       return '<fieldset class="campaign-group"><legend>Message</legend>'+(rows ? '<div class="campaign-variables">'+rows+'</div>' : cards.length ? '' : '<p class="campaign-hint">Ce modèle n’a pas de variable.</p>')+media+carousel
         +'<p class="campaign-hint">Un contact sans la valeur reçoit le texte de remplacement ; sans texte, il est ignoré. '
-        +(chosen.opt_out ? 'Le bouton « Arrêter les promotions » retire le consentement WhatsApp de la personne.' : 'Sans bouton « Arrêter les promotions », une variable doit porter le lien « Mes préférences ».')+'</p></fieldset>';
+        +(chosen.opt_out ? 'Le bouton « Arrêter les promotions » retire le consentement WhatsApp de la personne.' : '')+'</p></fieldset>';
     }
 
     // A card's content: the catalogue's departures, destinations and activities; a saved choice no longer offered stays shown.
@@ -794,16 +794,13 @@
           +(card.links?.find(Boolean) ? '<p class="campaign-card-link">'+icon('link')+'<span>'+esc(card.links.find(Boolean))+'</span></p>' : '')+'</div>').join('')+'</div>' : '')+'</div>' : '';
       const problems = p.problems?.length ? '<ul class="campaign-problems">'+p.problems.map(text => '<li>'+icon('triangle-exclamation')+'<span>'+esc(text)+'</span></li>').join('')+'</ul>' : '';
       const ready = stored && !p.problems?.length;
-      // A test to a test number may go without the opt-out the launch requires.
-      const testable = stored && !(p.test_problems || p.problems || []).length;
       const testTo = item?.tested?.to ? '+'+item.tested.to : testNumbers[0] ? '+'+testNumbers[0] : '';
       const test = !rights.can_prepare ? '' : '<div class="campaign-step"><h4>'+icon(tested ? 'circle-check' : 'paper-plane')+'<span>Test</span></h4>'
         +(item?.tested?.at ? '<p class="campaign-meta">'+(tested ? 'Testé' : item.tested.sent ? 'Message changé depuis le test' : 'Test échoué')+' : le '+esc(when(item.tested.at))+(item.tested.to ? ' vers +'+esc(item.tested.to) : '')
           +(item.tested.sent ? '' : ' · '+esc(item.tested.result))+'</p>' : '<p class="campaign-meta">'+(journey() ? 'Obligatoire avant la mise en marche.' : 'Obligatoire avant le lancement.')+'</p>')
         +'<div class="campaign-inline"><label class="field"><span class="sr-only">Numéro du test</span><input data-test-number type="tel" inputmode="tel" autocomplete="off" value="'+esc(testTo)+'" placeholder="+212…"></label>'
-        +'<button type="button" class="button" data-campaign="test"'+(busy || !testable ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
+        +'<button type="button" class="button" data-campaign="test"'+(busy || !ready ? ' aria-disabled="true"' : '')+'>'+icon('paper-plane')+'<span>'+(busy === 'test' ? 'Envoi…' : 'Envoyer un test')+'</span></button></div>'
         +(!stored && journey() ? '<p class="campaign-hint">Enregistrez le message pour le tester.</p>' : '')
-        +(testable && !ready && stored ? '<p class="campaign-hint">Un test vers un numéro de test reste possible ; '+(journey() ? 'la mise en marche' : 'le lancement')+' attend la correction ci-dessus.</p>' : '')
         +(simulated ? '<p class="campaign-hint">Hors production, seuls les numéros de test (« Clés API ») reçoivent un message.</p>' : '')+'</div>';
       if (journey()) return limitHtml(p.limit)+sample+problems+journeyEnd(test, ready && tested);
       const approval = approvalHtml(approvalNeeded, approved, ready);
@@ -1129,7 +1126,7 @@
         apply(data);
         if (name === 'test' && data.sent !== true) stepError = data.notice || 'Test non envoyé.';
         else notice(data.notice || (name === 'test' ? 'Test envoyé.' : 'Fait.'));
-        if (name === 'test' && data.sent === true && isEmail()) checkTest(current.id, current.tested?.at);
+        if (name === 'test' && data.sent === true) checkTest(current.id, current.tested?.at);
         busy = '';
         if (name === 'launch') { open(current); editor.querySelector('.campaign-follow-head h3')?.setAttribute('tabindex', '-1'); editor.querySelector('.campaign-follow-head h3')?.focus(); return; }
       } catch (failure) {
@@ -1140,7 +1137,7 @@
       panel.querySelector('[data-campaign="'+name+'"]')?.focus();
     }
 
-    // The test left, but the recipient's mailbox may refuse it: the panel says so and the launch waits for another test.
+    // The test left, but the recipient's mailbox or Meta may refuse it: the panel says so and the launch waits for another test.
     function checkTest(id, at, turn = 0) {
       clearTimeout(testCheck);
       if (turn >= TEST_CHECKS.length) return;
@@ -1153,14 +1150,14 @@
         if (!same()) return;
         if (busy || !tested || tested.at !== at || tested.sent) { checkTest(id, at, turn + 1); return; }
         // Only the test's result: a change being typed in the form or the address stays.
-        const typed = panel.querySelector('[data-test-email]')?.value, focused = panel.contains(document.activeElement) ? document.activeElement : null;
-        const held = focused?.matches('[data-test-email]') ? '[data-test-email]' : focused?.dataset.campaign ? '[data-campaign="'+focused.dataset.campaign+'"]' : '';
+        const field = '[data-test-email], [data-test-number]', typed = panel.querySelector(field)?.value, focused = panel.contains(document.activeElement) ? document.activeElement : null;
+        const held = focused?.matches(field) ? field : focused?.dataset.campaign ? '[data-campaign="'+focused.dataset.campaign+'"]' : '';
         current.tested = tested;
         const row = campaigns.find(item => item.id === id);
         if (row) row.tested = tested;
         stepError = 'Le test n’est pas arrivé : '+tested.result;
         renderPanel();
-        const next = panel.querySelector('[data-test-email]');
+        const next = panel.querySelector(field);
         if (next && typed !== undefined) next.value = typed;
         if (held) panel.querySelector(held)?.focus({preventScroll:true});
       }, TEST_CHECKS[turn]);

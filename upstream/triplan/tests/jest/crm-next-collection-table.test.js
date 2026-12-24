@@ -96,6 +96,9 @@ test('a wide table shows its empty message under the header: the page\'s, or the
   // The same message is not rewritten (no repeated announcement); rows take the overlay away.
   const shown=overlay().firstElementChild;handlers['draw.prototypeEmpty']();expect(overlay().firstElementChild).toBe(shown);
   body(null);handlers['draw.prototypeEmpty']();expect(overlay()).toBeNull();
+  // A failed answer leaves an empty body too: the page shows its error, not « Aucune promotion » (#1694).
+  body('Aucune promotion');dt._triplanLastLoadFailed=true;handlers['draw.prototypeEmpty']();expect(overlay()).toBeNull();
+  dt._triplanLastLoadFailed=false;handlers['draw.prototypeEmpty']();expect(overlay().textContent).toBe('Aucune promotion');
   // A page gives its cards' message; one that draws its own overlay opts out; a remount keeps one set of handlers.
   dt._triplanNextScrollbar.destroy();body('Aucune promotion');const empty=jest.fn(()=>'<div class="empty-state" role="status"><strong>Créez une promotion</strong></div>');
   window.CrmNextCollectionTable.scrollbar(dt,region,{empty});expect(overlay().textContent).toBe('Créez une promotion');expect(region.querySelectorAll('.table-empty-state')).toHaveLength(1);

@@ -1,6 +1,9 @@
 """Synthetic menu library for the local CRM Next preview of the live menu editor (#660).
 
 Shapes follow CrmMenus::payload(); the real server validates every save. In-memory only.
+
+The menus and the catalogue are neutral (#1303); an application replaces them with configure() in the preview
+(Triplan's: scripts/crm_next_triplan_samples.py).
 """
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -23,22 +26,28 @@ def item(identifier, title, icon, kind='url', target='', children=None, show=Tru
             'target': target, 'children': children or []}
 
 
-def library():
+def surfaces():
+    """The sample menus' entries: the administrator's, then the sales team's."""
     admin = {'header': [item('create', 'Créer', 'plus', 'action', 'create'), item('navigation', 'Menu', 'bars', 'action', 'toggle-nav', show=False)],
              'desktop': [
                  item('crm', 'Relation client', 'users', 'submenu', children=[
-                     item('leads', 'Leads', 'phone', children=[], target='/CRM/leads'),
-                     item('contacts', 'Contacts B2C', 'address-book', target='/CRM/crm-contacts?segment=particulier')]),
-                 item('organisation', 'Organisation', 'calendar-days', 'submenu', children=[item('editions', 'Éditions', 'calendar-days', target='/CRM/editions')]),
+                     item('contacts', 'Contacts', 'address-book', target='/CRM/contacts')]),
+                 item('organisation', 'Organisation', 'calendar-days', 'submenu', children=[
+                     item('agenda', 'Agenda', 'calendar-week', target='/CRM/agenda'), item('tasks', 'Tâches', 'list-check', target='/CRM/tasks')]),
                  item('settings', 'Configuration', 'sliders', 'submenu', children=[
                      item('users', 'Utilisateurs', 'users', target='/CRM/users'),
                      item('menu-builder', 'Menus', 'bars-staggered', target='/CRM/menu-builder')])],
-             'mobile': [item('home', 'Accueil', 'house', target='/CRM/home'), item('calendar', 'Calendrier', 'calendar-days', target='/CRM/editions'),
-                        item('create', 'Créer', 'plus', 'action', 'create', show=False), item('leads', 'Leads', 'phone', target='/CRM/leads'),
+             'mobile': [item('home', 'Accueil', 'house', target='/CRM/home'), item('agenda', 'Agenda', 'calendar-week', target='/CRM/agenda'),
+                        item('create', 'Créer', 'plus', 'action', 'create', show=False), item('tasks', 'Tâches', 'list-check', target='/CRM/tasks'),
                         item('more', 'Menu', 'bars', 'action', 'toggle-nav', show=False)]}
     sales = {'header': [item('create', 'Créer', 'plus', 'action', 'create')],
-             'desktop': [item('leads', 'Leads', 'phone', target='/CRM/leads'), item('contacts', 'Contacts B2C', 'address-book', target='/CRM/crm-contacts?segment=particulier')],
-             'mobile': [item('leads', 'Leads', 'phone', target='/CRM/leads')]}
+             'desktop': [item('contacts', 'Contacts', 'address-book', target='/CRM/contacts'), item('tasks', 'Tâches', 'list-check', target='/CRM/tasks')],
+             'mobile': [item('contacts', 'Contacts', 'address-book', target='/CRM/contacts')]}
+    return admin, sales
+
+
+def library():
+    admin, sales = surfaces()
     now = '2026-12-01T10:00:00+00:00'
     menus = [{'id': ADMIN, 'name': 'Administrateur', 'surfaces': admin, 'delete_protected': True, 'roles': [{'id': 'administrator', 'name': 'Administrateur'}]},
              {'id': 'menu-sales', 'name': 'Commercial', 'surfaces': sales, 'delete_protected': False, 'roles': [{'id': 'commercial', 'name': 'Commercial'}]},
@@ -48,14 +57,17 @@ def library():
     return {'menus': menus, 'revision': 1, 'preferences': {}, 'can_manage': True}
 
 
+# The catalogue's pages, and the record kinds of its « Créer : … » actions: (kind, label, icon).
+PAGES = [('Accueil', '/CRM/home'), ('Contacts', '/CRM/contacts'), ('Agenda', '/CRM/agenda'), ('Tâches', '/CRM/tasks'),
+         ('Utilisateurs', '/CRM/users'), ('Menus', '/CRM/menu-builder')]
+CREATIONS = [('task', 'Tâche', 'list-check')]
+
+
 def catalogue():
     icons = json.loads((ROOT / 'assets/data/menu-icons.json').read_text(encoding='utf-8'))
-    pages = [{'title': title, 'url': url} for title, url in [
-        ('Accueil', '/CRM/home'), ('Leads', '/CRM/leads'), ('Leads activités', '/CRM/leads?tab=activities'),
-        ('Contacts B2C', '/CRM/crm-contacts?segment=particulier'), ('Éditions', '/CRM/editions'),
-        ('Destinations', '/CRM/destination'), ('Utilisateurs', '/CRM/users'), ('Tâches', '/CRM/tasks')]]
+    pages = [{'title': title, 'url': url} for title, url in PAGES]
     actions = [{'value': 'create', 'label': t('Ouvrir le menu de création'), 'icon': 'fa-solid fa-plus'},
-               {'value': 'create:lead', 'label': t('Créer : {label}', {'label': 'Lead'}), 'icon': 'fa-solid fa-user-plus'},
+               *({'value': 'create:' + kind, 'label': t('Créer : {label}', {'label': t(label)}), 'icon': 'fa-solid fa-' + icon} for kind, label, icon in CREATIONS),
                {'value': 'toggle-nav', 'label': t('Ouvrir / réduire le menu'), 'icon': 'fa-solid fa-bars'},
                {'value': 'logout', 'label': t('Se déconnecter'), 'icon': 'fa-solid fa-right-from-bracket'}]
     return {'icons': icons, 'pages': pages, 'actions': actions}

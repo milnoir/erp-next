@@ -112,7 +112,8 @@
       const element=dt._triplanTableElement,cell=element?.querySelector('tbody .dt-empty'),language=dt.settings?.()[0]?.oLanguage||{},text=cell?.textContent.trim()||'';
       let overlay=region.querySelector(':scope > .table-empty-state');
       // Before the first answer of a server table, the row says « Chargement... »: the page shows its skeleton.
-      if(!text||text===language.sLoadingRecords){overlay?.remove();last='';return;}
+      // After a failed one, the page shows the error: the table may not be empty.
+      if(!text||text===language.sLoadingRecords||dt._triplanLastLoadFailed){overlay?.remove();last='';return;}
       const filtered=text!==language.sEmptyTable;
       const markup=typeof empty==='function'?empty():window.CrmNextRecords.empty({title:text,detail:filtered?t('Essayez un autre filtre ou une autre recherche.'):'',action:null,glyph:filtered?'magnifying-glass':'inbox'});
       if(!overlay){overlay=document.createElement('div');overlay.className='table-empty-state';region.append(overlay);last='';}

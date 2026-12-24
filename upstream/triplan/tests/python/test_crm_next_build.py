@@ -1,8 +1,13 @@
-"""Core checks of a CRM Next bundle (#1096, #1187). The asset version is the renderer's (#1271, RendererTest)."""
+"""Core checks and shell of a CRM Next bundle (#1096, #1187, #1304). The asset version is the renderer's (#1271, RendererTest)."""
 import importlib.util
+import json
 from pathlib import Path
+import re
+import shutil
 import tempfile
 import unittest
+
+BUNDLE = Path(__file__).resolve().parents[2] / 'assets/crm-next'
 
 
 class CoreChecksTest(unittest.TestCase):
@@ -99,6 +104,77 @@ class CoreChecksTest(unittest.TestCase):
         ])
         self.assertEqual(self.build.hook_reference_problems(manifest, '# Core\n'), [
             'docs/crm-next-core.md has no « Hooks (#1297) » table: every hook the core reads is described there'])
+
+    def test_a_project_shell_composes_from_the_core_shell_and_the_manifest_alone(self):
+        # #1304: no index.html (Triplan's own shell) and no module file in the folder, only the two core files.
+        for name in ('shell.html', 'core-manifest.json'):
+            shutil.copy2(BUNDLE / name, self.build.TARGET / name)
+        shell = (self.build.TARGET / 'shell.html').read_text(encoding='utf-8')
+        manifest = json.loads((self.build.TARGET / 'core-manifest.json').read_text(encoding='utf-8'))
+        loaded = lambda html: re.findall(r'<(?:script defer src|link (?:id="theme" )?rel="stylesheet" href)="([^"]+)"', html)
+
+        def follows(names, html):
+            """Each module file with the line it comes after."""
+            files = loaded(html)
+            return {name: files[files.index(name) - 1] for name in names}
+
+        self.assertEqual(self.build.compose_project(shell, manifest, []), (shell, []))
+        html, problems = self.build.compose_project(shell, manifest, ['media', 'rich-editor', 'comments', 'tasks', 'menus'])
+        self.assertEqual(problems, [])
+        expected = {
+            'vendor/rich-editor.css': 'vendor/pipeline-dropdown.css', 'vendor/rich-content.css': 'vendor/rich-editor.css',
+            'comments.css': 'responsive-workspace.css', 'media-library.css': 'create-wizards.css', 'task-center.css': 'presentation.css',
+            'vendor/rich-editor.js': 'segments.js', 'vendor/mention-cards.js': 'record-editor.js', 'live-rich-editor.js': 'vendor/mention-cards.js',
+            'comments.js': 'live-rich-editor.js', 'media-library.js': 'create-wizards.js', 'task-center.js': 'menu-nav.js',
+            'task-host.js': 'workspace-host.js', 'menu-host.js': 'task-host.js',
+        }
+        self.assertEqual(follows(expected, html), expected)
+        self.assertEqual(sorted(set(loaded(html)) - set(loaded(shell))), sorted(expected))
+        # Nothing else changes: without the modules' lines, the page is the core shell.
+        self.assertEqual('\n'.join(line for line in html.split('\n') if line not in map(self.build.shell_line, expected)), shell)
+        # Every module: one load order, whatever the order of the choice; the manifest lists menus before contacts.
+        html, problems = self.build.compose_project(shell, manifest, sorted(manifest['modules'], reverse=True))
+        self.assertEqual(problems, [])
+        files = loaded(html)
+        self.assertEqual(files[files.index('workspace-host.js') + 1:], ['task-host.js', 'user-host.js', 'personal-host.js',
+                         'dashboard-host.js', 'calendar-host.js', 'contact-host.js', 'menu-host.js'])
+        self.assertIn('  <!--CRM_NEXT_I18N-->\n  <script defer src="legacy-names.js"></script>\n', html)
+        self.assertEqual(self.build.module_shell_problems(manifest), [])
+
+    def test_a_shell_line_without_its_place_fails_with_the_reason(self):
+        # #1304: the place of a module's file is in the manifest; the project's own lines hold only its own files.
+        shell = '  <link rel="stylesheet" href="core.css">\n  <script defer src="core.js"></script>\n<body></body>\n'
+        manifest = {'core': ['core.css', 'core.js'], 'shellOrder': ['extra'],
+                    'modules': {'extra': {'files': ['extra.js', 'extra.css'], 'uses': [],
+                                          'shell': {'core.css': ['extra.css'], 'core.js': ['extra.js']}}}}
+        compose = lambda after=None, modules=('extra',): self.build.compose_project(shell, manifest, modules, after)
+        html, problems = compose({'extra.js': ['app.js'], 'core.css': ['app.css']})
+        self.assertEqual((html, problems), (
+            '  <link rel="stylesheet" href="core.css">\n  <link rel="stylesheet" href="app.css">\n  <link rel="stylesheet" href="extra.css">\n'
+            '  <script defer src="core.js"></script>\n  <script defer src="extra.js"></script>\n  <script defer src="app.js"></script>\n<body></body>\n', []))
+        self.assertEqual(compose({'core.js': ['extra.js', 'core.js']}, ())[1], [
+            "extra.js has no place in the project's own lines: declare it in the shell of module extra in core-manifest.json",
+            "core.js has no place in the project's own lines: declare it in shell.html"])
+        self.assertEqual(compose({'extra.js': ['app.js']}, ())[1], ['The shell has 0 lines for extra.js, expected one: no place for app.js'])
+        manifest['modules']['extra']['shell'] = {'gone.js': ['extra.js', 'other.js']}
+        self.assertEqual(compose()[1], [
+            'core-manifest.json: the shell of module extra loads other.js, which is not one of its files',
+            'The shell has 0 lines for gone.js, expected one: no place for extra.js, other.js'])
+        manifest['shellOrder'] = []
+        self.assertEqual(compose()[1], ['core-manifest.json: module extra has shell lines and is missing from shellOrder'])
+
+    def test_a_module_file_nothing_loads_has_no_declared_place(self):
+        # #1304: a module's file is in its shell or loaded on demand by a script that names it.
+        target = self.build.TARGET
+        manifest = {'core': ['core.js'], 'modules': {'extra': {
+            'files': ['extra-host.js', 'extra.js', 'extra.css', 'i18n/en/extra.js', 'assets/extra/'], 'shell': {'core.js': ['extra-host.js']}, 'uses': []}}}
+        (target / 'extra-host.js').write_text("W.script('extra.js');W.style('extra.css');\n")
+        (target / 'extra.js').write_text("/* 'extra.js' */\n")
+        self.assertEqual(self.build.unplaced_problems(manifest), [])
+        (target / 'extra-host.js').write_text("W.style('extra.css');\n")
+        self.assertEqual(self.build.unplaced_problems(manifest), [
+            "core-manifest.json: extra.js of module extra has no declared place: add it to the module's shell, under the "
+            'line of shell.html it follows, or load it on demand from a script'])
 
 if __name__ == '__main__':
     unittest.main()

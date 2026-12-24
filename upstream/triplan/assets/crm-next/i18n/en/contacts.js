@@ -94,7 +94,7 @@ CrmNextI18n.add('en', {
   "contacts": "contacts",
   "les notes": "the notes",
   "l’identité": "the identity",
-  "nom@exemple.ma": "name@example.com",
+  "nom@exemple.com": "name@example.com",
   "Téléphone": "Phone",
   "Prénom": "First name",
   "Nom": "Last name",

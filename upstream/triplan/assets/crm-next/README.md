@@ -86,9 +86,10 @@ The boundary (core files, generic modules, everything else Triplan) is `core-man
 `scripts/build-crm-next.py --check` and `tests/jest/crm-next-core.test.js`; see
 [docs/crm-next-core.md](../../docs/crm-next-core.md).
 
-`index.html` is the neutral core shell `shell.html` with Triplan's parts (menu, heading, leads collection,
-module and Triplan files), composed by `scripts/build-crm-next.py`; edit `shell.html` for the core and the
-build script's `SHELL_AFTER`/`SHELL_REPLACE` for Triplan, then rebuild.
+`index.html` is the neutral core shell `shell.html` with the modules' files and Triplan's parts (menu, heading,
+leads collection, Triplan files), composed by `scripts/build-crm-next.py`; edit `shell.html` for the core, the
+module's `shell` in `core-manifest.json` for a module file and the build script's `SHELL_AFTER`/`SHELL_REPLACE`
+for Triplan, then rebuild.
 
 Jest suites get `i18n.js`, `legacy-names.js`, `hooks.js` and `host.js` from `tests/jest/setup.js`, as the page loads them first, and
 the application entry (`workspace-host.js` to `app.js`) from `tests/jest/helpers/crm-next-entry.js`. The parity oracle

@@ -39,6 +39,7 @@
     "scripts/requirements-skills.txt",
     "assets/crm-next/**",
     "scripts/preview-crm-next.py",
+    "scripts/crm-next-preview-pages.json",
     "scripts/crm_next_*_fixtures.py",
     "assets/data/menu-icons.json",
     "includes/CrmNext/**",

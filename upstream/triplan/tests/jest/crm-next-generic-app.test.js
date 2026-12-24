@@ -15,7 +15,8 @@ Object.entries(manifest.modules).forEach(([module, spec]) => spec.files.forEach(
 const ownerOf = name => owners.get(name) || [...owners].find(([prefix]) => prefix.endsWith('/') && name.startsWith(prefix))?.[1] || 'triplan';
 const shell = read('shell.html');
 const CORE_SCRIPTS = [...shell.matchAll(/<script defer src="([^"]+)"/g)].map(match => match[1]);
-const MODULE_ENTRIES = ['task-host.js', 'user-host.js', 'personal-host.js', 'dashboard-host.js', 'calendar-host.js', 'contact-host.js', 'menu-host.js'];
+// The modules' entry files, in the order core-manifest.json gives them after the workspace (#1304).
+const MODULE_ENTRIES = manifest.shellOrder.flatMap(module => manifest.modules[module].shell['workspace-host.js'] || []);
 
 // The minimal application entry of docs/crm-next-core.md: one default kind, one collection page, then start().
 const APPLICATION = `(() => {

@@ -47,14 +47,14 @@ class MenuFixtureTest(unittest.TestCase):
 
     def test_system_labels_follow_the_served_language_and_save_back_as_defaults(self):
         # #1047: the preview swaps in its CrmNextLocale::t(); the system menu's translated name saved unchanged stays French.
-        english = {'Administrateur': 'Administrator', 'Créer : {label}': 'Create: {label}', 'Se déconnecter': 'Sign out'}
+        english = {'Administrateur': 'Administrator', 'Créer : {label}': 'Create: {label}', 'Tâche': 'Task', 'Se déconnecter': 'Sign out'}
         original = fixtures.t
         fixtures.t = lambda text, values=None, context='': original(english.get(text, text), values)
         try:
             listed = self.call(action='crm_menus_list', catalogue='1')
             admin = listed['menus'][0]
             self.assertEqual(('Administrator', [{'id': 'administrator', 'name': 'Administrator'}]), (admin['name'], admin['roles']))
-            self.assertEqual(['Create: Lead', 'Sign out'], [row['label'] for row in listed['catalogue']['actions'] if row['value'] in ('create:lead', 'logout')])
+            self.assertEqual(['Create: Task', 'Sign out'], [row['label'] for row in listed['catalogue']['actions'] if row['value'] in ('create:task', 'logout')])
             saved = self.call(action='crm_menus_save', revision='1', menu=json.dumps({'id': admin['id'], 'name': 'Administrator', 'surfaces': admin['surfaces']}))
             self.assertEqual(('Administrator', 'Administrateur'), (saved['menus'][0]['name'], self.stores['MENU_LIBRARY']['menus'][0]['name']))
         finally:

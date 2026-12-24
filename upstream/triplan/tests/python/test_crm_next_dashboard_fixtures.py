@@ -14,8 +14,8 @@ def load(name, file):
 
 class DashboardFixturesTest(unittest.TestCase):
     def setUp(self):
-        self.fixture = load('dashboard_fixture', 'crm_next_dashboard_fixtures.py')
         self.preview = load('dashboard_preview', 'preview-crm-next.py')
+        self.fixture = self.preview.DASHBOARD_FIXTURE  # With Triplan's four pages (crm_next_triplan_dashboards.py).
         self.stores = vars(self.preview)
         self.stores['DASHBOARD_TODAY'] = '2026-11-23'
 
@@ -27,7 +27,7 @@ class DashboardFixturesTest(unittest.TestCase):
         return self.call(page, 'save_preferences', user_id='999999', version=current['version'], patch=json.dumps(patch), **values)
 
     def test_all_four_pages_have_canonical_definitions_and_load_every_block(self):
-        for page, count in [('overview', 4), ('lead', 11), ('sales', 4), ('marketing', 6)]:
+        for page, count in [('overview', 4), ('lead', 11), ('sales', 4), ('marketing', 7)]:
             context = self.call(page)
             self.assertEqual(len(context['definitions']), count)
             self.assertEqual(context['userId'], 999999)

@@ -21,6 +21,12 @@ test('a rapid collection switch during dependency loading mounts only the latest
   dependency.resolve();await first;await settle();
   expect(tableMount).toHaveBeenCalledTimes(1);expect(tableMount.mock.calls[0][0].tableId).toBe('roles-workspace-table');expect(window.CrmNextUsersPage.mode()).toBe('role');expect(api.onContext).toHaveBeenCalledTimes(1);
 });
+test('the page reports the tab shown once per switch, for the titles and the address (#1388)',async()=>{
+  window.CrmNextUsersPage.destroy();document.querySelector('#users-page').replaceChildren();window.eval(source);api.onMode=jest.fn();window.CrmNextUsersPage.mount(api);
+  dependency.resolve();await window.CrmNextUsersPage.activate('user');expect(api.onMode).not.toHaveBeenCalled();
+  const show=async value=>{document.querySelector('#users-page').dispatchEvent(new CustomEvent('segmentchange',{bubbles:true,detail:{name:'user-collection',value}}));await settle();};
+  await show('role');await show('role');await show('user');expect(api.onMode.mock.calls).toEqual([['role'],['user']]);
+});
 test('deactivating during the initial read never builds a hidden stale table',async()=>{
   const response=deferred();api.data.context.mockReturnValue(response.promise);const activation=window.CrmNextUsersPage.activate('user');window.CrmNextUsersPage.deactivate();response.resolve({users:[],role_rows:[],roles:{},statuses:{}});dependency.resolve();await activation;
   expect(tableMount).not.toHaveBeenCalled();expect(api.onContext).not.toHaveBeenCalled();

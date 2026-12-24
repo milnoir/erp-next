@@ -104,8 +104,18 @@ describe('dictionaries', () => {
     return [...texts].filter(text => /[A-Za-zÀ-ÿ]/.test(text.replace(/&#?\w+;/g, '')) && !text.includes('<!--'));
   }
 
+  // The page titles and the default menu's groups (#1302): the preview reads them from this file and translates them
+  // at run time, a module's with its own dictionary or the core's, the home page's and the groups' with the core's.
+  const preview = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../scripts/crm-next-preview-pages.json'), 'utf8'));
+  const inBundle = module => manifest.modules[module].files.some(name => fs.existsSync(path.join(BUNDLE, name)));
+  function titles(part) {
+    if (part === 'core') return [preview.home[0], ...preview.groups.map(group => group.title)];
+    const { pages = [], hidden = [] } = inBundle(part) && preview.modules[part] || {};
+    return [...pages, ...hidden].map(([title]) => title);
+  }
+
   function used(part) {
-    const keys = new Set(), texts = [];
+    const keys = new Set(titles(part)), texts = [];
     // Only files that take t()/tn() from CrmNextI18n; minified libraries have their own t().
     scripts.filter(rel => ownerOf(rel) === part && rel !== 'i18n.js').forEach(rel => {
       const text = fs.readFileSync(path.join(BUNDLE, rel), 'utf8');
@@ -150,6 +160,16 @@ describe('dictionaries', () => {
         const text = key.split('\u0004').pop();
         if (!keys.has(key) && !(part === 'core' && shell.includes(text)) && !texts.some(content => content.includes(`'${text}'`) || content.includes(`"${text}"`))) problems.push(`${locale}/${part}: stale ${JSON.stringify(key)}`);
       });
+    }));
+    expect(problems).toEqual([]);
+  });
+
+  test('every page title and every group of the default menu is translated', () => {
+    expect(Object.keys(preview.modules).filter(module => !manifest.modules[module])).toEqual([]);
+    expect(titles('core')).toEqual(expect.arrayContaining(['Accueil', 'Tableaux de bord', 'Relations', 'Organisation', 'Configuration']));
+    const problems = [...new Set(dictionaryFiles.map(rel => rel.split('/')[1]))].flatMap(locale => ['core', ...Object.keys(manifest.modules)].flatMap(part => {
+      const entries = { ...dictionary(locale, 'core'), ...dictionary(locale, part) };
+      return titles(part).filter(title => !Object.hasOwn(entries, title)).map(title => `${locale}/${part}: missing title ${JSON.stringify(title)}`);
     }));
     expect(problems).toEqual([]);
   });

@@ -21,8 +21,11 @@ class AssignmentFixturesTest(unittest.TestCase):
 
     def setUp(self):
         self.stores = {'PreviewError': PreviewError}
-        module.WORKFLOWS = ['capacity_increase']
-        self.addCleanup(setattr, module, 'WORKFLOWS', [])
+        # As the preview does when the contacts module is in the bundle.
+        defaults = {'CATALOGUE': {'contact': [(970001, 'Amina Exemple'), (970002, 'Youssef Exemple')]}, 'RELATION_TYPES': {'contact': 'Contact', **module.RELATION_TYPES}}
+        for name, value in defaults.items():
+            self.addCleanup(setattr, module, name, getattr(module, name))
+            setattr(module, name, value)
 
     def call(self, operation, payload=None, **extra):
         params = {'action': 'triplan_assignments', 'operation': operation, 'payload': json.dumps(payload or {})}
@@ -40,7 +43,7 @@ class AssignmentFixturesTest(unittest.TestCase):
         self.assertEqual(blocked['counts']['blocked'], blocked['total'])
         overdue = self.call('list', {'scope': 'all', 'overdue': True, 'length': 200})['rows']
         self.assertTrue(overdue and all(row['overdue'] for row in overdue))
-        self.assertEqual(['Test — Contrôle qualité du transport'], [row['title'] for row in self.call('list', {'scope': 'all', 'search': 'qualité'})['rows']])
+        self.assertEqual(['Test — Contrôle qualité de la page d’accueil'], [row['title'] for row in self.call('list', {'scope': 'all', 'search': 'qualité'})['rows']])
 
     def test_list_pages_and_sorts_like_the_service(self):
         first = self.call('list', {'scope': 'all', 'sort': 'id', 'direction': 'asc'}, start=0, length=20)
@@ -53,12 +56,10 @@ class AssignmentFixturesTest(unittest.TestCase):
         self.assertNotIn('relations', first['rows'][0])
 
     def test_read_presents_labels_permissions_and_progress(self):
-        task = self.call('read', id=9102)['task']
-        self.assertEqual('capacity_increase', task['workflow'])
-        self.assertEqual({'resolved': 0, 'total': 2}, task['progress'])
-        self.assertEqual('Test — Atlas', task['custom_values']['editions'][0]['edition']['label'])
-        self.assertEqual(['Test — Atlas', 'Test — Côte Atlantique'], [item['label'] for item in task['items']])
-        self.assertFalse(task['permissions']['manage'])
+        task = self.call('read', id=9104)['task']
+        self.assertEqual(('standard', {'resolved': 0, 'total': 0}), (task['workflow'], task['progress']))
+        self.assertEqual('Accueil', task['custom_values']['page']['label'])
+        self.assertEqual((True, False), (task['permissions']['manage'], task['permissions']['work']))
         with self.assertRaises(PreviewError) as missing:
             self.call('read', id=1)
         self.assertEqual(404, missing.exception.status)
@@ -78,13 +79,6 @@ class AssignmentFixturesTest(unittest.TestCase):
         self.assertEqual({'from': 'in_progress', 'to': 'blocked', 'reason': 'Test'}, history[0]['payload'])
 
     def test_transition_follows_the_task_policy(self):
-        with self.assertRaises(PreviewError) as watcher:
-            self.call('transition', {'status': 'completed', 'reason': 'Fini'}, id=9102, version=1, request_key='c1')
-        self.assertEqual(403, watcher.exception.status)
-        module.assignment_store(self.stores)['tasks'][9102]['assignee_ids'].append(module.USER)
-        with self.assertRaises(PreviewError) as capacity:
-            self.call('transition', {'status': 'completed', 'reason': 'Fini'}, id=9102, version=1, request_key='c1')
-        self.assertEqual(409, capacity.exception.status)
         with self.assertRaises(PreviewError) as manager:
             self.call('transition', {'status': 'canceled', 'reason': 'Test'}, id=9101, version=1, request_key='c2')
         self.assertEqual(403, manager.exception.status)
@@ -92,27 +86,28 @@ class AssignmentFixturesTest(unittest.TestCase):
         self.assertEqual('completed', reviewed['status'])
 
     def test_lookup_reads_the_catalogue_by_title_or_id(self):
-        self.assertEqual([1002], [row['id'] for row in self.call('lookup', {'type': 'lead', 'search': '1002'})['rows']])
-        self.assertEqual(['Test — Désert & Oasis'], [row['label'] for row in self.call('lookup', {'type': 'edition', 'search': 'désert'})['rows']])
-        self.assertEqual(20, self.call('lookup', {'type': 'upcoming_edition', 'search': 'Désert'})['rows'][0]['capacity'])
-        self.assertEqual(['organisation.editions', 'crm.leads'], [row['id'] for row in self.call('lookup', {'type': 'crm_page'})['rows']])
-        with self.assertRaises(PreviewError) as unknown:
-            self.call('lookup', {'type': 'user'})
-        self.assertEqual(422, unknown.exception.status)
+        self.assertEqual([970002], [row['id'] for row in self.call('lookup', {'type': 'contact', 'search': '970002'})['rows']])
+        self.assertEqual(['Amina Exemple'], [row['label'] for row in self.call('lookup', {'type': 'contact', 'search': 'amina'})['rows']])
+        self.assertEqual(['configuration.tasks', 'configuration.task_types'], [row['id'] for row in self.call('lookup', {'type': 'crm_page'})['rows']])
+        self.assertEqual([module.WEBSITE[0]], [row['id'] for row in self.call('lookup', {'type': 'website'})['rows']])
+        for kind in ('user', 'lead', 'upcoming_edition'):
+            with self.subTest(kind=kind), self.assertRaises(PreviewError) as unknown:
+                self.call('lookup', {'type': kind})
+            self.assertEqual(422, unknown.exception.status)
 
     def test_save_replaces_the_task_and_replays_a_request_key(self):
         task = self.call('read', id=9107)['task']
         self.assertTrue(task['permissions']['manage'])
         payload = {'title': 'Test — Réunion déplacée', 'instructions': task['instructions'], 'priority': 'urgent', 'deadline': '2027-01-04T09:30:00Z',
                    'owner_id': 8002, 'reviewer_id': 0, 'assignee_ids': [8002], 'watcher_ids': [module.USER],
-                   'relations': [{'type': 'crm_page', 'key': 'crm.leads', 'label': 'Leads'}, {'type': 'contact', 'key': '2002', 'label': ''}], 'items': []}
+                   'relations': [{'type': 'crm_page', 'key': 'configuration.tasks', 'label': 'Tâches'}, {'type': 'contact', 'key': '970001', 'label': ''}], 'items': []}
         saved = self.call('save', payload, id=9107, version=1, request_key='s1')['task']
         self.assertEqual(('Test — Réunion déplacée', 'urgent', 2, 0, 1799055000), (saved['title'], saved['priority'], saved['version'], saved['reviewer_id'], saved['due_at']))
-        self.assertEqual(['crm_page:crm.leads', 'contact:2002'], [link['type'] + ':' + link['key'] for link in saved['relations']])
-        self.assertEqual('Contact Test Deux', saved['relations'][1]['label'])
+        self.assertEqual(['crm_page:configuration.tasks', 'contact:970001'], [link['type'] + ':' + link['key'] for link in saved['relations']])
+        self.assertEqual('Amina Exemple', saved['relations'][1]['label'])
         self.assertEqual(2, self.call('save', payload, id=9107, version=1, request_key='s1')['task']['version'])
         self.assertEqual(['save', 'created'], [row['event_type'] for row in self.call('history', id=9107)['rows']])
-        for changes, status in (({'owner_id': module.USER}, 422), ({'relations': [{'type': 'lead', 'key': '99', 'label': ''}]}, 403), ({'deadline': '2027-01-04 09:30'}, 422)):
+        for changes, status in (({'owner_id': module.USER}, 422), ({'relations': [{'type': 'contact', 'key': '99', 'label': ''}]}, 403), ({'deadline': '2027-01-04 09:30'}, 422)):
             with self.assertRaises(PreviewError) as refused:
                 self.call('save', dict(payload, **changes), id=9107, version=2, request_key='s2')
             self.assertEqual(status, refused.exception.status)
@@ -120,7 +115,7 @@ class AssignmentFixturesTest(unittest.TestCase):
             self.call('save', payload, id=9107, version=1, request_key='s3')
         self.assertEqual(409, stale.exception.status)
         with self.assertRaises(PreviewError) as watcher:
-            self.call('save', payload, id=9102, version=1, request_key='s4')
+            self.call('save', payload, id=9101, version=1, request_key='s4')
         self.assertEqual(403, watcher.exception.status)
         for status, message in (('needs_review', 'Reprenez le travail avant de modifier la demande soumise.'), ('completed', 'Rouvrez la tâche avant de la modifier.')):
             module.assignment_store(self.stores)['tasks'][9107]['status'] = status
@@ -128,83 +123,16 @@ class AssignmentFixturesTest(unittest.TestCase):
                 self.call('save', payload, id=9107, version=2, request_key='s5')
             self.assertEqual((409, message), (closed.exception.status, str(closed.exception)))
 
-    def test_save_follows_the_type_form_and_capacity_rules(self):
-        base = {'title': 'Test — Places Atlas', 'instructions': '', 'priority': 'normal', 'deadline': '', 'owner_id': 8001, 'reviewer_id': 0, 'assignee_ids': [8001],
+    def test_save_follows_the_type_form(self):
+        base = {'title': 'Test — Contrôle', 'instructions': '', 'priority': 'normal', 'deadline': '', 'owner_id': 8002, 'reviewer_id': 0, 'assignee_ids': [8002],
                 'watcher_ids': [], 'relations': [], 'items': [], 'extra_relations': []}
-        rows = [{'edition': {'key': '3001', 'label': 'Test — Atlas'}, 'capacity': 30}]
-        refusals = ((dict(base, custom_values={'editions': [dict(rows[0], capacity=40)]}), 'Une demande enregistrée ne peut pas être réécrite. Créez une nouvelle demande.'),
-                    (dict(base, custom_values={'editions': rows + [{'edition': {'key': '3003'}, 'capacity': '12'}]}), 'La capacité demandée doit dépasser la capacité actuelle.'),
-                    (dict(base, reviewer_id=8002, custom_values={'editions': rows}), 'L’organisateur valide directement cette tâche.'),
-                    (dict(base, custom_values={'editions': []}), 'Complétez « Éditions concernées ».'))
-        for payload, message in refusals:
-            with self.assertRaises(PreviewError) as refused:
-                self.call('save', payload, id=9108, version=1, request_key='t1')
-            self.assertEqual(message, str(refused.exception))
-        saved = self.call('save', dict(base, custom_values={'editions': rows + [{'edition': {'key': '3003', 'label': 'Désert'}, 'capacity': '26'}]}), id=9108, version=1, request_key='t2')['task']
-        self.assertEqual([(3001, 30, 'pending'), (3003, 26, 'pending')], [(item['edition_id'], item['requested_capacity'], item['status']) for item in saved['items']])
-        self.assertEqual('Test — Désert & Oasis', saved['items'][1]['label'])
         with self.assertRaises(PreviewError) as required:
-            self.call('save', dict(base, owner_id=8002, assignee_ids=[8002], custom_values={}), id=9104, version=1, request_key='t3')
+            self.call('save', dict(base, custom_values={}), id=9104, version=1, request_key='t3')
         self.assertEqual('Complétez « Périmètre ».', str(required.exception))
-        quality = self.call('save', dict(base, owner_id=8002, assignee_ids=[8002], custom_values={'scope': 'trip', 'provider': {'key': '8101'}, 'checks': []},
-                                         extra_relations=[{'type': 'edition', 'key': '3002', 'label': ''}]), id=9104, version=1, request_key='t4')['task']
-        self.assertEqual({'scope': 'trip'}, quality['custom_values'])
-        self.assertEqual(['edition:3002'], [link['type'] + ':' + link['key'] for link in quality['relations']])
-
-    def test_capacity_requests_follow_the_service(self):
-        task = self.call('read', id=9109)['task']
-        self.assertEqual((True, True, 'capacity_increase'), (task['permissions']['manage'], task['permissions']['validate'], task['workflow']))
-        self.assertNotIn('type_definition', task)
-        self.assertFalse(self.call('read', id=9102)['task']['permissions']['validate'])
-        with self.assertRaises(PreviewError) as denied:
-            self.call('edition', {'edition_id': 3001}, id=9102)
-        self.assertEqual(403, denied.exception.status)
-        self.assertEqual({'id': 3002, 'label': 'Test — Côte Atlantique', 'capacity': 17, 'version': 'test-17'}, self.call('edition', {'edition_id': 3002}, id=9109))
-        call = {'provider_id': 8102, 'contact': 'Réception Test', 'capacity': 22, 'called_at': '2026-01-05T10:00:00Z', 'note': 'Chambres confirmées.'}
-        confirm = {'edition_id': 3002, 'edition_version': 'test-17', 'confirmed_capacity': 22, 'attested': True, 'confirmations': [call]}
-        for changes, status, message in (({'attested': False}, 422, 'Confirmez que les prestataires permettent cette capacité totale.'),
-                                         ({'edition_version': 'test-16'}, 409, 'L’édition a changé. Actualisez son contexte avant de confirmer.'),
-                                         ({'confirmed_capacity': 17}, 422, 'La capacité confirmée doit dépasser la capacité actuelle.'),
-                                         ({'confirmations': [dict(call, called_at='2099-01-01T00:00:00Z')]}, 422, 'Indiquez la date réelle de l’appel.'),
-                                         ({'confirmations': [dict(call, note=' ')]}, 422, 'Indiquez le contact appelé et les conditions confirmées.'),
-                                         ({'confirmations': [dict(call, provider_id=99)]}, 403, 'Prestataire inaccessible.')):
-            with self.assertRaises(PreviewError) as refused:
-                self.call('confirm_item', dict(confirm, **changes), id=9109, version=1, request_key='r1')
-            self.assertEqual((status, message), (refused.exception.status, str(refused.exception)))
-        ready = self.call('confirm_item', confirm, id=9109, version=1, request_key='r1')['task']
-        self.assertEqual(('ready', 22, 2), (ready['items'][1]['status'], ready['items'][1]['confirmed_capacity'], ready['version']))
-        self.assertEqual(2, self.call('confirm_item', confirm, id=9109, version=1, request_key='r1')['task']['version'])
-        applied = self.call('apply_item', {'edition_id': 3001}, id=9109, version=2, request_key='r2')['task']
-        self.assertEqual(('applied', 28, 'in_progress'), (applied['items'][0]['status'], applied['items'][0]['applied_capacity'], applied['status']))
-        self.assertEqual(28, self.call('lookup', {'type': 'upcoming_edition', 'search': '3001'})['rows'][0]['capacity'])
-        with self.assertRaises(PreviewError) as closed:
-            self.call('close_item', {'edition_id': 3001, 'reason': 'Test'}, id=9109, version=3, request_key='r3')
-        self.assertEqual(409, closed.exception.status)
-        with self.assertRaises(PreviewError) as reason:
-            self.call('close_item', {'edition_id': 3002, 'reason': ' '}, id=9109, version=3, request_key='r3')
-        self.assertEqual(422, reason.exception.status)
-        done = self.call('close_item', {'edition_id': 3002, 'reason': 'Hôtel complet.'}, id=9109, version=3, request_key='r3')['task']
-        self.assertEqual(('completed', 'partial', {'resolved': 2, 'total': 2}), (done['status'], done['outcome'], done['progress']))
-        history = self.call('history', id=9109)['rows']
-        self.assertEqual(['close_item', 'apply_item', 'confirm_item', 'created'], [row['event_type'] for row in history])
-        self.assertEqual(({'edition_id': 3001, 'before': 24, 'after': 28}, 'Capacité appliquée'), (history[1]['payload'], history[1]['label']))
-        with self.assertRaises(PreviewError) as finished:
-            self.call('confirm_item', confirm, id=9109, version=4, request_key='r4')
-        self.assertEqual((409, 'La tâche est clôturée.'), (finished.exception.status, str(finished.exception)))
-
-    def test_older_capacity_tasks_add_editions_to_their_list(self):
-        task = self.call('read', id=9109)['task']
-        base = {'title': task['title'], 'instructions': '', 'priority': 'normal', 'deadline': '', 'owner_id': 8001, 'reviewer_id': 0, 'assignee_ids': task['assignee_ids'],
-                'watcher_ids': [], 'relations': [{'type': row['type'], 'key': row['key'], 'label': row['label']} for row in task['relations']]}
-        saved = [{'edition_id': 3001, 'requested_capacity': 28}, {'edition_id': 3002, 'requested_capacity': 22}]
-        for items, message in ((saved + [{'edition_id': 3003, 'requested_capacity': 20}], 'La capacité demandée doit dépasser la capacité actuelle.'),
-                               (saved[:1] + [{'edition_id': 3003, 'requested_capacity': 26}], 'Conservez les éditions enregistrées ; marquez une demande indisponible pour la clôturer.')):
-            with self.assertRaises(PreviewError) as refused:
-                self.call('save', dict(base, items=items), id=9109, version=1, request_key='a1')
-            self.assertEqual(message, str(refused.exception))
-        added = self.call('save', dict(base, items=saved + [{'edition_id': 3003, 'requested_capacity': 26}]), id=9109, version=1, request_key='a2')['task']
-        self.assertEqual([('ready', 28), ('pending', 22), ('pending', 26)], [(item['status'], item['requested_capacity']) for item in added['items']])
-        self.assertEqual(('Test — Désert & Oasis', 20), (added['items'][2]['label'], added['items'][2]['capacity_at_request']))
+        quality = self.call('save', dict(base, custom_values={'scope': 'crm', 'page': {'key': module.WEBSITE[0]}, 'checks': []},
+                                         extra_relations=[{'type': 'crm_page', 'key': 'configuration.task_types', 'label': ''}]), id=9104, version=1, request_key='t4')['task']
+        self.assertEqual({'scope': 'crm'}, quality['custom_values'])
+        self.assertEqual(['crm_page:configuration.task_types'], [link['type'] + ':' + link['key'] for link in quality['relations']])
 
     def test_comments_target_existing_tasks_only(self):
         self.assertEqual('task:9101', module.comment_target({'object_id': '9101'}, self.stores))
@@ -214,26 +142,24 @@ class AssignmentFixturesTest(unittest.TestCase):
     def test_create_follows_the_service_and_replays_a_request_key(self):
         """#655 part 4: TaskService::create() with the type's form, its initial states and one task per request key."""
         key = 'composer-key-0000000001'
-        payload = {'type': 'capacity_increase', 'title': 'Test — Places', 'title_mode': 'manual', 'instructions': '', 'status': 'new', 'status_reason': '',
+        payload = {'type': 'general', 'title': 'Test — Création', 'title_mode': 'manual', 'instructions': '', 'status': 'new', 'status_reason': '',
                    'priority': 'high', 'owner_id': module.USER, 'assignee_ids': [module.USER], 'watcher_ids': [], 'reviewer_id': 0, 'deadline': '',
-                   'relations': [], 'items': [], 'type_version': 1, 'custom_values': {'editions': [{'edition': {'key': '3003', 'label': 'Test'}, 'capacity': 26}]}, 'extra_relations': []}
-        with self.assertRaisesRegex(PreviewError, 'organisateur'):
-            self.call('create', payload, request_key=key)
-        payload['assignee_ids'] = [module.USER, 8002]
-        with self.assertRaisesRegex(PreviewError, 'Statut initial'):
+                   'relations': [], 'items': [], 'type_version': 1, 'custom_values': {}, 'extra_relations': []}
+        with self.assertRaisesRegex(PreviewError, 'Choisissez un relecteur'):
             self.call('create', dict(payload, status='needs_review'), request_key=key)
+        with self.assertRaisesRegex(PreviewError, 'Statut initial'):
+            self.call('create', dict(payload, status='archived'), request_key=key)
         with self.assertRaisesRegex(PreviewError, 'a changé'):
             self.call('create', dict(payload, type_version=2), request_key=key)
         task = self.call('create', payload, request_key=key)['task']
-        self.assertEqual(('capacity_increase', 'new', 1, module.USER), (task['type'], task['status'], task['version'], task['creator_id']))
-        self.assertEqual([(3003, 20, 26, 'pending')], [(item['edition_id'], item['capacity_at_request'], item['requested_capacity'], item['status']) for item in task['items']])
+        self.assertEqual(('general', 'new', 1, module.USER), (task['type'], task['status'], task['version'], task['creator_id']))
         self.assertEqual(task['id'], self.call('create', payload, request_key=key)['task']['id'])
         with self.assertRaises(PreviewError) as refused:
             self.call('create', dict(payload, title='Autre'), request_key=key)
         self.assertEqual(409, refused.exception.status)
         self.assertEqual(task['id'], self.call('read', id=task['id'])['task']['id'])
         self.assertEqual(['Tâche créée'], [row['label'] for row in self.call('history', id=task['id'])['rows']])
-        blocked = self.call('create', dict(payload, type='general', type_version=1, custom_values={}, status='blocked', status_reason='Attente.'), request_key='composer-key-0000000002')['task']
+        blocked = self.call('create', dict(payload, status='blocked', status_reason='Attente.'), request_key='composer-key-0000000002')['task']
         self.assertEqual(('blocked', 'Attente.', []), (blocked['status'], blocked['status_reason'], blocked['items']))
 
     def test_built_in_labels_follow_the_served_language_and_save_back_as_defaults(self):
@@ -251,23 +177,15 @@ class AssignmentFixturesTest(unittest.TestCase):
         finally:
             module.t = original
 
-    def test_settings_are_for_known_roles_and_return_the_configuration(self):
+    def test_configuration_lists_archived_types_and_the_builder_catalogues(self):
+        # #656: the types page reads archived types and the builder catalogues from the same configuration.
         config = self.call('config')
         self.assertTrue(config['admin'])
-        self.assertEqual(['general', 'capacity_increase', 'development', 'quality_check'], config['create_types'])
-        self.assertEqual(['new', 'in_progress', 'blocked', 'canceled'], list(config['initial_statuses']['capacity_increase']))
-        # #656: the types page reads archived types and the builder catalogues from the same configuration.
         self.assertFalse(config['type_definitions']['custom_0a1b2c3d4e5f']['active'])
         self.assertEqual('Groupe répétable', config['field_kinds']['repeater'])
         self.assertEqual('Contrôle', config['type_icons']['fa-clipboard-check'])
-        self.assertEqual(['commercial'], self.call('settings', {'capacity_creators': ['commercial', 'commercial']})['capacity_creators'])
-        self.assertEqual(['commercial'], self.call('config')['capacity_creators'])
-        with self.assertRaisesRegex(PreviewError, 'Rôle inconnu'):
-            self.call('settings', {'capacity_creators': ['pirate']})
-
 
     def test_without_a_workflow_nothing_is_about_capacity(self):
-        module.WORKFLOWS = []
         config = self.call('config')
         self.assertNotIn('capacity_creators', config)
         self.assertEqual([], config['workflows'])
@@ -275,8 +193,6 @@ class AssignmentFixturesTest(unittest.TestCase):
         rows = self.call('list', {'scope': 'all', 'length': 200})['rows']
         self.assertTrue(rows)
         self.assertEqual({0}, {row['progress']['total'] for row in rows})
-        with self.assertRaises(PreviewError):
-            self.call('read', id=9102)
         with self.assertRaises(PreviewError):
             self.call('settings', {'capacity_creators': ['commercial']}, id=0)
         quality = config['type_definitions']['quality_check']
@@ -314,7 +230,6 @@ class AssignmentFixturesTest(unittest.TestCase):
             'Identifiant de champ invalide.': dict(saved, fields=saved['fields'] + [{'id': '9lives', 'label': 'Vies', 'kind': 'text'}]),
             'Une variable du titre n’existe plus.': dict(saved, title_rule={'enabled': True, 'template': '{{type}} {{field:missing}}'}),
             'Définissez la structure du titre automatique.': dict(saved, title_rule={'enabled': True, 'template': ' '}),
-            'Associez un groupe répétable, son édition et sa capacité': dict(saved, automation={'kind': 'capacity_increase', 'repeater': 'checks', 'edition': 'point', 'capacity': 'done'}),
         }
         for index, (message, payload) in enumerate(refusals.items()):
             with self.subTest(message=message), self.assertRaisesRegex(PreviewError, re.escape(message)) as refused:
@@ -323,10 +238,10 @@ class AssignmentFixturesTest(unittest.TestCase):
         self.assertEqual(3, self.call('config')['type_definitions']['quality_check']['version'])
 
     def test_type_save_creates_a_custom_type_once(self):
-        capacity = self.call('config')['type_definitions']['capacity_increase']
-        created = dict(capacity, id='custom_0123456789ab', version=0, title='Test — Capacité bis')
+        quality = self.call('config')['type_definitions']['quality_check']
+        created = dict(quality, id='custom_0123456789ab', version=0, title='Test — Contrôle bis')
         config = self.call('type_save', created, request_key='k656-create-0001')
-        self.assertEqual((1, {'kind': 'capacity_increase', 'repeater': 'editions', 'edition': 'edition', 'capacity': 'capacity'}),
+        self.assertEqual((1, {'kind': 'standard'}),
                          (config['type_definitions']['custom_0123456789ab']['version'], config['type_definitions']['custom_0123456789ab']['automation']))
         self.assertIn('custom_0123456789ab', config['create_types'])
         self.assertEqual(1, self.call('type_save', created, request_key='k656-create-0001')['type_definitions']['custom_0123456789ab']['version'])
@@ -336,9 +251,6 @@ class AssignmentFixturesTest(unittest.TestCase):
         for identifier in ('custom_XYZ', 'custom_0123456789abc', 'pirate'):
             with self.subTest(identifier=identifier), self.assertRaisesRegex(PreviewError, 'Identifiant de type invalide'):
                 self.call('type_save', dict(created, id=identifier), request_key='k656-create-0003')
-        without = dict(created, id='custom_ba9876543210', object_types=['prestataire'])
-        with self.assertRaisesRegex(PreviewError, 'Associez un groupe répétable'):
-            self.call('type_save', without, request_key='k656-create-0004')
 
     def test_calendar_items_are_the_tasks_due_in_the_period_canceled_ones_aside(self):
         """TaskCalendar (#1116): the agenda's « Tâches » source, at each task's due time, linked to the task."""
@@ -358,6 +270,25 @@ class AssignmentFixturesTest(unittest.TestCase):
         mine = module.calendar_items(start, end, {'scope': 'mine'}, self.stores)
         self.assertEqual([item['id'] for item in team[1:]], [item['id'] for item in mine])
         self.assertEqual(len(team), len(module.calendar_items(start, end, {'scope': 'team'}, self.stores)))
+
+    def test_every_notification_opens_the_sample_task_it_names(self):
+        """#1303: the inbox linked to tasks 1 to 3, which no sample task has."""
+        rows = module.handle_tasks({'action': 'triplan_assignment_inbox'}, self.stores)['rows']
+        self.assertTrue(rows)
+        for row in rows:
+            task = self.call('read', id=re.fullmatch(r'/CRM/tasks\?task_id=(\d+)', row['url'])[1])['task']
+            self.assertIn(task['title'], row['message'])
+
+    def test_sample_tasks_link_only_to_records_that_exist(self):
+        """#1303: task 9101 linked to a contact the contacts module's samples do not have."""
+        links = lambda: [link for task in module.assignment_store(self.stores)['tasks'].values() for link in task['relations']]
+        self.assertIn(('contact', '970001'), [(link['type'], link['key']) for link in links()])
+        for link in links():
+            self.assertEqual(link, module.reference(link['type'], link['key'], link['label']))
+        # Without the contacts module there is no contact to link to.
+        module.CATALOGUE, self.stores = {}, {'PreviewError': PreviewError}
+        self.assertEqual({'crm_page', 'website_page'}, {link['type'] for link in links()})
+        self.assertEqual([], self.call('read', id=9101)['task']['relations'])
 
 
 if __name__ == '__main__':

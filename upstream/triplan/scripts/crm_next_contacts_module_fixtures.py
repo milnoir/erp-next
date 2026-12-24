@@ -32,6 +32,11 @@ PEOPLE = [('Amina', 'Exemple', 'F', '1988-04-12', 'Lyon', 'active', 'amina@examp
 IDS = list(range(FIRST_ID, FIRST_ID + len(PEOPLE)))
 
 
+def catalogue():
+    """The sample contacts another module can link to, (id, name); the trashed ones left out."""
+    return [(identifier, person[0] + ' ' + person[1]) for identifier, person in zip(IDS, PEOPLE) if not person[-1]]
+
+
 def statuses():
     return [{'value': value, 'label': t(label), 'color': color} for value, label, color in STATUSES]
 

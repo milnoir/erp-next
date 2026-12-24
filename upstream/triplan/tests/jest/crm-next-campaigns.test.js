@@ -162,17 +162,18 @@ test('a card keeps a saved content the catalogue no longer offers, so the proble
   expect([item.value,item.selectedOptions[0].textContent]).toEqual(['edition:99','Plus proposé : edition:99']);
 });
 
-test('without a way to leave, the test stays possible and the launch waits (#967)',async()=>{
+test('a template without the opt-out button says nothing about it, and what is missing locks the test and the launch',async()=>{
+  const {opt_out,...bare}=desert;
   request.mockImplementation(async(operation)=>{
     if(operation==='list')return list;
-    if(operation==='options')return options;
-    if(operation==='preview')return preview({problems:['Le message doit permettre de se désinscrire.'],test_problems:[]});
+    if(operation==='options')return {...options,templates:[bare]};
+    if(operation==='preview')return preview({problems:['Remplissez variable {{2}} du message.']});
     throw Error('unexpected '+operation);
   });
   await mount();
-  expect(q('[data-campaign="test"]').hasAttribute('aria-disabled')).toBe(false);
+  expect(text(host)).not.toContain('Arrêter les promotions »');
+  expect(q('[data-campaign="test"]').getAttribute('aria-disabled')).toBe('true');
   expect(q('[data-campaign="launch"]').getAttribute('aria-disabled')).toBe('true');
-  expect(text(q('.campaign-panel'))).toContain('Un test vers un numéro de test reste possible ; le lancement attend la correction ci-dessus.');
 });
 
 test('a test then a confirmed launch with the count read opens the follow-up (#968)',async()=>{
@@ -404,6 +405,27 @@ test('a test email the mailbox refuses seconds later says so by itself and locks
   expect(q('.campaign-panel .campaign-error')).toBeNull();
   await send();page.destroy();await pass(60000);
   expect(calls('get')).toHaveLength(5);
+});
+
+test('a WhatsApp test Meta refuses seconds later says so by itself (#990)',async()=>{
+  const whatsapp={...tested,to:'212600000099'};
+  const draft=changes=>campaign(3,'Désert hiver',{tested:whatsapp,...changes});
+  const base=request.getMockImplementation();
+  request.mockImplementation(async(operation,signal,fields)=>{
+    if(operation==='test')return {sent:true,notice:'Test envoyé au +212600000099.',text:'…',campaign:draft()};
+    if(operation==='get')return {campaign:draft({tested:{...whatsapp,sent:false,result:'WhatsApp limite les messages marketing.',current:false}})};
+    return base(operation,signal,fields);
+  });
+  await mount();
+  jest.useFakeTimers();
+  q('[data-campaign="test"]').click();await jest.advanceTimersByTimeAsync(0);
+  expect(text(q('.campaign-step .campaign-meta'))).toContain('Testé : le');
+  q('[data-test-number]').value='+212611111111';
+  await jest.advanceTimersByTimeAsync(5000);
+  expect(text(q('.campaign-step .campaign-meta'))).toMatch(/^Test échoué : le .+ vers \+212600000099 · WhatsApp limite/);
+  expect(text(q('.campaign-panel .campaign-error'))).toBe('Le test n’est pas arrivé : WhatsApp limite les messages marketing.');
+  expect(q('[data-test-number]').value).toBe('+212611111111');
+  jest.useRealTimers();
 });
 
 const sesPreview=ready=>{

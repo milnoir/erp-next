@@ -122,8 +122,9 @@ shows its empty message under the header instead (`.table-empty-state`, mounted 
 `PrototypeCollectionTable.scrollbar(dt, region, {empty})`). A page passes `empty`, the markup its cards
 show, so both views say the same thing. Without it, the table's text is shown: `emptyTable`, or
 `zeroRecords` with « Essayez un autre filtre ou une autre recherche. » once a search or filter leaves
-nothing. A server table shows nothing while its first answer is pending (its skeleton does). A page that
-draws this message itself passes `empty: false`: Leads (with « Effacer les filtres ») and Tasks.
+nothing. A server table shows nothing while its first answer is pending (its skeleton does), nor after a
+failed answer (`_triplanLastLoadFailed`: the page shows its error, #1694). A page that draws this message
+itself passes `empty: false`: Leads (with « Effacer les filtres »).
 
 Table layouts (visible columns, order, widths, sort, column filters, pins, page
 size and zoom of `next*Cols` / `prototypeLeadsCols*` tables) are saved to the
@@ -621,6 +622,12 @@ controls; use the existing proof validation/rejection actions.
 **Source:** `assets/css/admin/crm-theme.css` with compatibility aliases and
 shared behavior in `assets/css/admin/crm-refined.css`.
 **Rule:** Always use CSS variables — never hardcode.
+
+The values below are the classic CRM's. CRM Next (`assets/crm-next`) defines its own at the top of `styles.css`, with
+the dark theme's in the `html[data-theme="dark"]` block of the same file. Its chart, account avatar, switch, current tab
+and status label colours are the `--crm-chart-*`, `--crm-avatar-*`, `--crm-switch-on`, `--crm-tab-ring` and
+`--crm-tone-*` variables, listed with the nine label tones in
+[Theme colours](crm-next-core.md#theme-colours-1301).
 
 ### Primary Colors
 ```css

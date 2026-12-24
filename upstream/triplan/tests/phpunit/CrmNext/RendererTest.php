@@ -29,6 +29,18 @@ final class RendererTest extends CrmNextTestCase
         self::assertSame('https://example.test/out?a=1&b=2', CrmNext::logoutUrl());
     }
 
+    public function testTheApplicationRouteKeysAddToTheCoreOnes(): void
+    {
+        // #1454: an application lists only its own keys; repeating a core key changes nothing. #1299: contact_id is a core key.
+        $core = ['tab', 'view', 'doc', 'id', 'user_id', 'role_id', 'task_id', 'type_id', 'contact_id', 'comment_id', 'preview', 'access_denied'];
+        $this->signIn();
+        $query = array_fill_keys(array_merge(['project_id'], array_reverse($core), ['unknown']), '1');
+        self::assertSame($core, array_keys(CrmNext::config('home', $query)['route']['query']));
+        Hooks::provide('renderer.query_keys', ['tab', 'project_id', 'comment_id', 'project_id']);
+        self::assertSame(array_merge($core, ['project_id']), array_keys(CrmNext::config('home', $query)['route']['query']));
+        self::assertSame(['comment_id' => '41'], CrmNext::config('home', ['comment_id' => '41', 'contact_id' => ['7'], 'project_id' => ['3']])['route']['query']);
+    }
+
     public function testTheBrandIsNeutralWhenTheApplicationGivesNone(): void
     {
         self::assertSame(self::BRAND, CrmNext::brand());

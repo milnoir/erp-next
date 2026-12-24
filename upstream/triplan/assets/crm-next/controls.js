@@ -6,7 +6,8 @@
   const choices = new Map(), dates = new Map();
   const labelFor = input => input.getAttribute('aria-label') || input.closest('label')?.childNodes[0]?.textContent.trim() || (input.previousElementSibling?.tagName==='LABEL' ? input.previousElementSibling.textContent.trim() : '') || input.name || t('Choisir');
   const statusTone=value=>({'À venir':'new','En vente':'confirmed','Hors vente':'canceled','En cours':'pending','Terminée':'past_trip','Terminées':'past_trip','Brouillon':'unpaid','Brouillons':'unpaid','Annulée':'canceled','Annulées':'canceled','Corbeille':'canceled','À confirmer':'pending','Traité':'confirmed','Non traité':'new'}[value] || window.CrmNextHooks.get('tone')?.(value) || 'new');
-  const tones=new Set(['new','pending','no_answer','confirmed','current_trip','past_trip','canceled','paid','unpaid','refunded','pending_validation','interested','client']);
+  // The neutral tones, then the aliases Triplan's statuses use (#1301, styles.css).
+  const tones=new Set(['grey','green','amber','red','blue','cyan','violet','orange','teal','new','pending','no_answer','confirmed','current_trip','past_trip','canceled','paid','unpaid','refunded','pending_validation','interested','client']);
   const optionTone=option=>option?.dataset.tone||(tones.has(option?.value)?option.value:statusTone(option?.textContent));
   const managedLookup=input=>input.hasAttribute('data-lookup-managed')||input.hasAttribute('data-reservation-lookup');
   const lookupBlocked=input=>input.dataset.lookupLoading==='true'||!!input.dataset.lookupError;
