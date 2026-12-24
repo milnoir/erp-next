@@ -222,6 +222,15 @@ change.
   - **Existing projects:** they add `tabs.names` for their own kinds, or a saved tab shows its
     kind and number after a reload. `CrmNextWorkspace.opened()` now lists loaded records only,
     and the preference kind `tabs` is reserved.
+- Records that open together (#1687): Triplan PR #1689, synced at `8abec0d`. A record kind may
+  give `companions(record)`: its records then open in one named group of tabs, not loaded before
+  their first click and not saved until a person changes the group (« Opened together » in
+  `crm-next-core.md`). Closing the record on screen now goes on with its group for every group:
+  the last loaded tab, else the closest one, which then loads.
+  - **Kit:** no change. No module gives `companions`, and the kit's `app.js` points to the kind
+    spec in `crm-next-core.md`.
+  - **Existing projects:** nothing to do. A project's own test that expects the list after closing
+    the last loaded record of a group follows the new rule.
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application
@@ -543,6 +552,10 @@ Triplan-specific (never in ERP Next):
 - Found while syncing the tab groups (#1677, 2026-12-24), to raise in Triplan:
   - the sample task #9101 links the contact 2001, which the contacts module's sample does not
     have: « Contact introuvable. ». Preview only; covered by Triplan #1303 if it takes it in.
+- Found while syncing the records that open together (#1687, 2026-12-24), to raise in Triplan:
+  - the tasks page says « Aucune tâche » for a moment before its first answer. In `task-page.js`,
+    the first `resize()` draws the empty message before the table exists, and `loadRemote()` does
+    not remove it when it starts. On a slow computer it is easy to see. Not from this sync.
 - The public demo starts each page from the settings of its build, so groups of open tabs do not
   last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:

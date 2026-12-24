@@ -1,3 +1,33 @@
+# 2026-12-24 — Sync from Triplan 8abec0d: records that open together (#1687)
+
+- Moved the pin from `506b8f7` to `8abec0d` (the merge of PR #1689), on top of `383bcfa`.
+- Core changes, all from PR #1689:
+  - `workspace-host.js`: a record kind may give `companions(record)`, the records that open with
+    it in one named group of tabs. Closing the record on screen goes on with its group: the last
+    loaded tab, else the closest one, which then loads;
+  - `tab-groups.js`: `gather()`. Such a group is not saved, and does not count in the limit of
+    20, until a person renames it, colours it or adds a tab;
+  - `tabs.js`: the row shows a group from its name when the current tab fits beside it.
+- The rest of the range is Triplan's own (journeys on WhatsApp, alerts of the staff app, lead
+  companions, a text in its `app.js`). Nothing of it is copied into a project.
+- All 917 mirror files match `8abec0d4` (one more: a test of Triplan's lead companions). No kit
+  copy changed; the kit's session note was reconciled with no edit.
+- ERP Next's own files: none stated the old closing rule, and no module needs `companions`. Only
+  the ROADMAP and this note changed.
+- Checks at `8abec0d`, run side by side:
+  - `check` (32 tests, 188 links), `sync:check --offline --ref 8abec0d4` and `test:demo` pass;
+  - `test:starter` passes. Every module: 61 suites (649 tests, 2 skipped), 9 Python files, 91
+    PHPUnit tests. Core only: 26 suites (305 tests, 2 skipped), 3 Python files, 62 PHPUnit
+    tests.
+- Looked at, in the demo (`npm start`, 1440 px, `/CRM/tasks`):
+  - a hand-made group of two tasks, then a reload. Only the first one is opened, then closed: the
+    second one loads and stays in its group. The list no longer comes back;
+  - the row starts at the group's name with its first tab on screen;
+  - `companions` cannot be seen there, since no module gives it. The core's Jest tests cover it.
+- Found for Triplan (ROADMAP, open points): why « Aucune tâche » shows for a moment on the tasks
+  page. This explains what the sync at `5f78ff5` had seen once.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-24 — Sync from Triplan 506b8f7: two fixes to the tab groups (#1677)
 
 - Moved the pin from `5f78ff5` to `506b8f7` (the merge of PR #1682), on top of `2b72728`.
