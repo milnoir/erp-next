@@ -1,3 +1,23 @@
+# 2026-12-25 — Sync from Triplan e7b8472: the « Configurer » bar fits phones (#1772, PR #1776)
+
+- Moved the pin from `6cb409a` to `e7b8472`, on top of `d55ce48` (not pushed yet). Only
+  `dashboards.css` (two lines) and Triplan's session note changed. No JavaScript, text or test.
+- All 928 mirror files match `e7b8472e`. The kit did not change; its session note was reconciled
+  with no edit. The ROADMAP point about this bar is closed.
+- `modules.json`, in its own commit: `dashboard-layout.js` and `dashboard-motion.js` now have their
+  `vendor/` folder. Every other script or stylesheet named there exists.
+- Checks at `e7b8472`:
+  - `check`, `sync:check --offline --ref e7b8472e` and `test:demo` pass;
+  - `test:starter` passes. Every module: 64 suites (704 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3 Python files, 62 PHPUnit tests.
+- The bar in the demo, in French: two lines at 320, 360, 375 and 390 px, one line at 400, 414 and
+  768 px. Every button is inside the bar and the page does not scroll sideways. Also seen in English
+  and dark mode at 375 px. No server error.
+- Found, minor (ROADMAP, open points): « Enregistrer » moves to a second line while saving at 400
+  and 414 px (its longer label was put in by hand); the chart's dates touch each other at 414 px.
+- Not looked at: a real phone, WordPress. The site online is still an earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-25 — Sync from Triplan 6cb409a: « Disposition automatique » (#1772, PR #1774)
 
 - Moved the pin from `e6a93cd` to `6cb409a`, on top of `6290bd9` (not pushed yet). Shared code:
