@@ -1,6 +1,11 @@
+# CRM Next: « Se déconnecter » in red in the account menu (v2) — #1735 — 2026-12-25
+
+- Shared core: to sync to ERP Next. Branch `fix/logout-red-20261225` from `develop`; PR to `develop` only.
+- Asked by the user. Text and icon use `--danger`, the hover `--danger-surface`, so both themes follow.
+
 # CRM Next: the copy button beside the number in the tasks list (v2) — #1732 — 2026-12-24
 
-- Shared core: to sync to ERP Next. Branch `fix/tasks-copy-number-20261224` from `develop`; PR to `develop` only.
+- On staging since 24 December (PR #1734), on ERP Next since `a697e99`.
 - The button wrapped under the number, so a task row was 60 px tall instead of 43. A table cell with a number and its
   copy button uses `.cell-copy-value`, now styled once in `styles.css`; users, employees, cash and equipment each had
   their own copy.

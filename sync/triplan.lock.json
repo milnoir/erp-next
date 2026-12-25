@@ -37,7 +37,7 @@
       "docs/TECHNICAL.md": "fd9dc8a366cbcd8ddd25a00e43e02d595d8306ebcae44e0547c89083f10a7799"
     },
     "kit/docs/ACTIVE_SESSION.md": {
-      "docs/ACTIVE_SESSION.md": "949e98bb04e5b7dfdc4a3c5a0d010bb1da9d202d8729abc6d4e950b8dc8c98c7"
+      "docs/ACTIVE_SESSION.md": "4a5491c94a0497dd5c4936b6ed91e839911d3a26817713f9e8d3b85251ed1b1d"
     },
     "kit/docs/DEVELOPMENT-WORKFLOW.md": {
       "docs/DEVELOPMENT-WORKFLOW.md": "927fe2818f37c00d25db2febad89ee356d5000b0d3e7450998cb2a0277926748"
@@ -173,8 +173,8 @@
   ],
   "repository": "milnoir/triplan-crm",
   "branch": "develop",
-  "commit": "ebd951c837ba41460e24b79cb3a15ca90b3789e4",
-  "syncedAt": "2026-12-24T23:06:51.599Z",
+  "commit": "92ad3cf34441206f85921768b2c6c13ef7cc5f74",
+  "syncedAt": "2026-12-25T10:33:08.547Z",
   "mirror": {
     ".agents/skills/triplan-caveman/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     ".agents/skills/triplan-caveman/LICENSE-MIT": "5eb826cd03151bcc7cce3f80d40e87733237fedfc6c36d6908aca5fd650a0bdb",
@@ -566,7 +566,7 @@
     "assets/crm-next/seo.css": "87578efc0c9ec3a7a2870ff60654fc699ea6c0c4813cc6b794d088afc2b7c4b2",
     "assets/crm-next/shell.html": "c192ba6c64da3632e725f2a4c6418f55331da417311a532e5ed6692bb053abfa",
     "assets/crm-next/shell.js": "e97448e2ab695248608829efdb578f23ba7d01b6d4876acf0a81209217a62f31",
-    "assets/crm-next/styles.css": "3927b18e92556567932663d5d1e3b8aed470622a5e09202bb8644bb8cd9544a1",
+    "assets/crm-next/styles.css": "46c8359818aadc35eff62b281d5d7c037ba5e1f15e05f8764c7197ebc9776192",
     "assets/crm-next/tab-groups.js": "ab0ceb88df08147b5512f5076072d1744417ed189056c9f5cd77a0cef84fe415",
     "assets/crm-next/table-reorder.js": "d52558273fddf75fb861b5289c690d59c9c2d9d6539e86782c18754b5a29513f",
     "assets/crm-next/tabs-extra.css": "829a1edfc991a2c8f4a5fdb335ba3f8be763137ad3bb7599a60ff875269f63f4",
@@ -668,7 +668,7 @@
     "assets/crm-next/workspace-preferences.js": "ba06d1451ce1ba57feffc6526d2f30104484d5039a853d658f494c71d4073b54",
     "assets/crm-next/workspace.js": "b7279ee2d80f952e3c63edc274b819c173c9c224abb7182d5468fb8d58d9fd74",
     "assets/data/menu-icons.json": "6c301888ed0b4715293d8a54c13984bd7c4d8e91ef301235876d521507a218b2",
-    "docs/ACTIVE_SESSION.md": "949e98bb04e5b7dfdc4a3c5a0d010bb1da9d202d8729abc6d4e950b8dc8c98c7",
+    "docs/ACTIVE_SESSION.md": "4a5491c94a0497dd5c4936b6ed91e839911d3a26817713f9e8d3b85251ed1b1d",
     "docs/CLAUDE-OWNER-ASSISTANT.md": "b996f03156f4f8225b3435784deb45f581df65697c88ffcf41bed9bfb92d0f20",
     "docs/CONTEXT.md": "4ade8c6bc2761e5ccf7d46acfcc7854e559ae79a846e2dea661a2b00fcd9f7e7",
     "docs/DESIGN-CRM.md": "0bbfc63e9ae9743fefed2fb582cd5e0096fe41eba7e2834899d1711a97b67b62",

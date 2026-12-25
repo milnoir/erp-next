@@ -1616,6 +1616,8 @@ html[data-input=keyboard] :is(.crm-provider-status .status_toggle,.crm-provider-
 .account-menu-action:hover,.account-menu-action:focus-within { background:var(--field); }
 .account-theme .crm-toggle { flex:none; }
 .account-logout { border-top:1px solid var(--border); border-radius:0 0 7px 7px; margin-top:5px; }
+.account-logout,.account-logout > i { color:var(--danger); }
+.account-logout:is(:hover,:focus-within) { background:var(--danger-surface); }
 
 .next-comments .comment-card { padding:14px 16px; }
 .next-comments summary { display:flex; align-items:center; gap:8px; min-height:28px; cursor:pointer; list-style:none; }
