@@ -46,13 +46,12 @@
 
 # CRM Next: a dashboard box keeps its filters on the title's line (v2) — #1759 — 2026-12-25
 
-- Branch `fix/dashboard-header-filters-20261225` from `develop`; PR to `develop` only. Shared core (`dashboards.js`,
-  `dashboards.css`): to sync to ERP Next after the merge.
+- On staging since 25 December (PR #1762), on ERP Next since `5343b1b`.
 - Asked by the user: filters that fit sit beside the title, otherwise the filter button and its popup; no second row.
   The choice was a fixed 620 px and the filters always took a new line; now the header's real width decides. See
   [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md). « Leads reçus vs départ » needs a box of about 850 px, so on the Leads
   and Marketing pages it shows the filter button at 1440 px.
-- To decide by the user: the wording of a standing rule in `RULES.md`, which also goes to `main` (text only).
+- Standing rule U81 in [RULES.md](crm-ui-evolution/RULES.md), wording approved by the user on 25 December.
 
 # CRM Next: one « Actions » column for every table, and evaluations open from their row (v2) — #1743, #1742 — 2026-12-25
 

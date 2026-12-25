@@ -37,7 +37,7 @@
       "docs/TECHNICAL.md": "41a8c23e271be0e0f523bf2da655c08a9da2cb37125e5fd14e95ccbbc3544ae0"
     },
     "kit/docs/ACTIVE_SESSION.md": {
-      "docs/ACTIVE_SESSION.md": "c390ceed7ded1119e74bf3cc4640b34a903a2033026edf4f88e065e0b48789ee"
+      "docs/ACTIVE_SESSION.md": "b8d0eda0df707e99fdbc2f1538827cfd35fe1988cb5061bbe5427b9c9bcebbbd"
     },
     "kit/docs/DEVELOPMENT-WORKFLOW.md": {
       "docs/DEVELOPMENT-WORKFLOW.md": "927fe2818f37c00d25db2febad89ee356d5000b0d3e7450998cb2a0277926748"
@@ -173,8 +173,8 @@
   ],
   "repository": "milnoir/triplan-crm",
   "branch": "develop",
-  "commit": "e9ce5535196d5ad3ba77de6527958ff017df3edb",
-  "syncedAt": "2026-12-25T16:45:01.972Z",
+  "commit": "e6a93cd9df7fc1846a276cce950d48c405b9ff9a",
+  "syncedAt": "2026-12-25T17:06:01.558Z",
   "mirror": {
     ".agents/skills/triplan-caveman/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     ".agents/skills/triplan-caveman/LICENSE-MIT": "5eb826cd03151bcc7cce3f80d40e87733237fedfc6c36d6908aca5fd650a0bdb",
@@ -668,7 +668,7 @@
     "assets/crm-next/workspace-preferences.js": "ba06d1451ce1ba57feffc6526d2f30104484d5039a853d658f494c71d4073b54",
     "assets/crm-next/workspace.js": "b7279ee2d80f952e3c63edc274b819c173c9c224abb7182d5468fb8d58d9fd74",
     "assets/data/menu-icons.json": "6c301888ed0b4715293d8a54c13984bd7c4d8e91ef301235876d521507a218b2",
-    "docs/ACTIVE_SESSION.md": "c390ceed7ded1119e74bf3cc4640b34a903a2033026edf4f88e065e0b48789ee",
+    "docs/ACTIVE_SESSION.md": "b8d0eda0df707e99fdbc2f1538827cfd35fe1988cb5061bbe5427b9c9bcebbbd",
     "docs/CLAUDE-OWNER-ASSISTANT.md": "b996f03156f4f8225b3435784deb45f581df65697c88ffcf41bed9bfb92d0f20",
     "docs/CONTEXT.md": "4ade8c6bc2761e5ccf7d46acfcc7854e559ae79a846e2dea661a2b00fcd9f7e7",
     "docs/DESIGN-CRM.md": "3d44f1faed230e1ee88f46ea54422e3b847544391c90f88cce0bcfb43d06f693",
@@ -679,7 +679,7 @@
     "docs/TECHNICAL.md": "41a8c23e271be0e0f523bf2da655c08a9da2cb37125e5fd14e95ccbbc3544ae0",
     "docs/crm-next-core.md": "510a5a496450d40eda9f046c1b7eb49c049b11357481023ba45c7644aa5caf71",
     "docs/crm-next-protocol.md": "74abe184749b9f31a553903cc84d6b0841dba2fe219ee74fb2184f57f6048065",
-    "docs/crm-ui-evolution/RULES.md": "c8e134be5889ede260406027254e237e10bdf9af4a52670bc3df846bc915d8e7",
+    "docs/crm-ui-evolution/RULES.md": "b36c2e7bca7a0d1f2a5c2af6d003e0ecd1d59e230f436afc7414b2bc02a1e9e6",
     "docs/promotion-checklist.md": "546fb3b501e00fae98e4530177758ee15f7d3736d808235e9f00c5d75b981fc2",
     "includes/CrmNext/Core/Access/CrmAccess.php": "96cb03caa85ad04e51276bbbe6b1168bd2cc17535b9ca9ffc54a18c414492434",
     "includes/CrmNext/Core/Access/CrmAjaxAccess.php": "dcd0cafb1efde183dd3a294c8b43fd880c337872dc9854b6b9a78f42cd9fcbf4",
