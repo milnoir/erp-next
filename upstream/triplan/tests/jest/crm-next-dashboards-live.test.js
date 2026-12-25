@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/'+name),'utf8');
 const source=read('dashboards.js'),copy=value=>JSON.parse(JSON.stringify(value)),tick=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
-let root,D,contexts,definitionRows,chart,motion,notice,observers,formatValue;
+let headerNeed,measured,root,D,contexts,definitionRows,chart,motion,notice,observers,formatValue;
 const definition=(id,kind='metrics',controls=[],defaults={},options={})=>({id,title:id,kind,cols:6,rows:6,controls,defaults,options});
 const trend=()=>definition('leads_trend','chart',['range','destinations','granularity','type'],{start:'2026-11-01',end:'2026-11-23',destinations:[],granularity:'auto',type:'line'},{granularity:{auto:'Auto',day:'Jours'},type:{line:'Courbe',bar:'Histogramme'}});
 const context=page=>({page,today:'2026-11-23',timezone:'Africa/Casablanca',userId:42,definitions:copy(definitionRows),defaults:{layout:definitionRows.map(({id,cols,rows})=>({id,cols,rows})),filters:Object.fromEntries(definitionRows.map(row=>[row.id,copy(row.defaults)]))},preferences:{layout:definitionRows.map(({id,cols,rows})=>({id,cols,rows})),filters:Object.fromEntries(definitionRows.map(row=>[row.id,copy(row.defaults)]))},version:'v1',destinations:[{value:9001,label:'Test Atlas'},{value:9002,label:'Test Mer'}],years:[2026,2025,2024]});
@@ -10,6 +10,8 @@ const click=selector=>{const button=root.querySelector(selector);if(!button)thro
 const keyboard=(node,key)=>node.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
 beforeAll(()=>{window.eval(read('vendor/segments.js'));window.matchMedia=()=>({matches:false,addEventListener(){}});window.eval(read('dashboard-charts.js'));formatValue=window.CrmNextDashboardCharts.format;});
 beforeEach(()=>{
+  // jsdom has no layout: the measured copy of a header answers the width the test gives it.
+  headerNeed=()=>620;measured=[];Object.defineProperty(HTMLElement.prototype,'offsetWidth',{configurable:true,get(){if(!this.matches('header.is-measured'))return 0;measured.push(this);return headerNeed(this);}});
   delete window.jQuery;delete window.$;delete window.moment;
   document.body.innerHTML='<section id="dashboards-page"></section>';root=document.querySelector('section');observers=[];
   Object.defineProperty(document,'hidden',{configurable:true,value:false});
@@ -85,6 +87,22 @@ test('wide headers replace the filter icon with the complete filter controls and
   await activate();const card=root.querySelector('[data-dashboard-block=leads_trend]'),button=card.querySelector('[data-dashboard-filter]'),host=card.querySelector('.dashboard-inline-filters'),observer=observers.find(item=>item.nodes.includes(card));let width=720;Object.defineProperty(card,'clientWidth',{configurable:true,get:()=>width});observer.callback([{target:card}]);
   expect(button.hidden).toBe(true);expect(host.hidden).toBe(false);expect(host.closest('header')).not.toBeNull();expect(host.querySelector('[name=destinations]')).not.toBeNull();expect(host.querySelector('[name=range]')).not.toBeNull();
   width=300;observer.callback([{target:card}]);expect(button.hidden).toBe(false);expect(host.hidden).toBe(true);expect(host.childElementCount).toBe(0);
+});
+test('the filters share the title line only when the measured header fits, whatever the width of the box (#1759)',async()=>{
+  headerNeed=()=>900;await activate();const card=root.querySelector('[data-dashboard-block=leads_trend]'),button=card.querySelector('[data-dashboard-filter]'),host=card.querySelector('.dashboard-inline-filters'),observer=observers.find(item=>item.nodes.includes(card));let width=899;Object.defineProperty(card,'clientWidth',{configurable:true,get:()=>width});
+  observer.callback([{target:card}]);expect(host.hidden).toBe(true);expect(button.hidden).toBe(false);
+  button.focus();width=900;observer.callback([{target:card}]);expect(host.hidden).toBe(false);expect(button.hidden).toBe(true);
+  // title, filters, tools: the reading order is the visual order
+  expect([...card.querySelector('header').children].map(node=>node.className)).toEqual(['icon-button dashboard-drag','dashboard-block-heading','dashboard-inline-filters','dashboard-block-tools']);
+  // the copy counts the drag handle, not the filter button, and never stays in the page
+  const copy=measured.find(node=>node.querySelector('#dashboard-title-leads_trend'));expect(copy.querySelector('[data-drag-block]').hidden).toBe(false);expect(copy.querySelector('[data-dashboard-filter]')).toBeNull();expect(copy.querySelector('[name=range]')).not.toBeNull();expect(root.querySelector('.is-measured')).toBeNull();
+  const count=measured.length;click('[data-dashboard-config=start]');observer.callback([{target:card}]);expect(host.hidden).toBe(false);click('[data-dashboard-config=cancel]');expect(measured).toHaveLength(count);
+});
+test('a period that adds a wider filter sends the box back to the filter button and keeps the focus (#1759)',async()=>{
+  definitionRows=[definition('mkt_comparison','chart',['period','axis','quarter','type'],{period:'year',axis:'month',quarter:1,type:'bar'},{period:{year:'Année',quarter:'Trimestre'},axis:{month:'Mois'},quarter:{1:'T1',2:'T2'}})];contexts={};
+  headerNeed=node=>node.querySelector('[name=quarter]')?800:700;await activate('marketing');const card=root.querySelector('[data-dashboard-block=mkt_comparison]'),button=card.querySelector('[data-dashboard-filter]'),host=card.querySelector('.dashboard-inline-filters');Object.defineProperty(card,'clientWidth',{configurable:true,value:750});observers.find(item=>item.nodes.includes(card)).callback([{target:card}]);
+  expect(host.hidden).toBe(false);const period=host.querySelector('[name=period]');period.focus();period.value='quarter';period.dispatchEvent(new Event('change',{bubbles:true}));await tick();
+  expect(host.hidden).toBe(true);expect(button.hidden).toBe(false);expect(document.activeElement).toBe(button);expect(D.save.mock.calls.at(-1)[1].filters.mkt_comparison.period).toBe('quarter');
 });
 test('intrinsic content growth raises the rendered minimum without changing saved dimensions',async()=>{
   await activate();const card=root.querySelector('[data-dashboard-block=leads_loyalty_rate]'),metrics=card.querySelector('.dashboard-metrics'),observer=observers.find(item=>item.nodes.includes(metrics));

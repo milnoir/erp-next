@@ -46,6 +46,7 @@
             <file>tests/phpunit/Support/CrmLoginFlowTest.php</file>
             <file>tests/phpunit/Support/CrmLoginPageTest.php</file>
             <directory>tests/phpunit/Mobile</directory>
+            <directory>tests/phpunit/ClientApp</directory>
             <file>tests/phpunit/Services/FieldTeamDirectoryTest.php</file>
             <file>tests/phpunit/Services/CrmRichContentTest.php</file>
             <file>tests/phpunit/Services/CrmCommentThreadsTest.php</file>
@@ -181,6 +182,7 @@
             <file>tests/phpunit/Website/ResponsiveManagedImageTest.php</file>
             <file>tests/phpunit/Website/PublicLegacyAssetsTest.php</file>
             <file>tests/phpunit/Website/Booking/BookingPhoneNumberTest.php</file>
+            <file>tests/phpunit/Website/Booking/PublicBookingIdentityTest.php</file>
             <file>tests/phpunit/Website/Booking/DestinationConfirmationPageTest.php</file>
             <file>tests/phpunit/Classes/GetSingleLeadItemTypeTest.php</file>
             <file>tests/phpunit/Classes/EditionRoomingTravellersTest.php</file>
@@ -256,6 +258,7 @@
             <exclude>tests/phpunit/Support/CrmLoginFlowTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmLoginPageTest.php</exclude>
             <exclude>tests/phpunit/Mobile</exclude>
+            <exclude>tests/phpunit/ClientApp</exclude>
             <exclude>tests/phpunit/Services/RoomMapTest.php</exclude>
             <exclude>tests/phpunit/Services/EditionRoomsTest.php</exclude>
             <exclude>tests/phpunit/Services/EditionPlacementTest.php</exclude>
@@ -330,6 +333,7 @@
             <exclude>tests/phpunit/Models/LeadStatusChangeTest.php</exclude>
             <exclude>tests/phpunit/Website/SiteAuthHandlerTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/BookingPhoneNumberTest.php</exclude>
+            <exclude>tests/phpunit/Website/Booking/PublicBookingIdentityTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/DestinationConfirmationPageTest.php</exclude>
             <exclude>tests/phpunit/Classes/GetSingleLeadItemTypeTest.php</exclude>
             <exclude>tests/phpunit/Classes/EditionRoomingTravellersTest.php</exclude>

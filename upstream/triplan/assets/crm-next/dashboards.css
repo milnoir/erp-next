@@ -62,11 +62,22 @@
 .dashboard-device-switch button { width:32px; padding:0; }
 #dashboards-page[data-dashboard-device="mobile"] .dashboard-grid { width:min(100%,375px); margin-inline:auto; }
 #dashboards-page[data-dashboard-device="mobile"] :is(.edge-e,.edge-w,.edge-se) { display:none; }
-.dashboard-inline-filters { flex:1 1 100%; min-width:0; display:flex; align-items:end; flex-wrap:wrap; gap:8px; margin-top:4px; }
-.dashboard-inline-filters > .field { flex:1 1 140px; min-width:0; max-width:240px; }
-.dashboard-inline-filters > .crm-segments { flex:0 1 auto; }
-.dashboard-inline-filters .dashboard-header-date { flex:0 1 250px; }
-.dashboard-inline-filters :is(input,.choice-control,.dropdown-toggle) { max-width:100%; }
+/* A block's header is one line (#1759): title, filters, tools. dashboards.js shows the filters there when all of them fit,
+   else the filter button; nothing goes below the title. A filter keeps its width whatever its value, so a choice never
+   moves the others. */
+[data-dashboard-block] > header { flex-wrap:nowrap; }
+[data-dashboard-block] .dashboard-block-heading { min-width:min-content; }
+[data-dashboard-block] .dashboard-block-heading > span { text-wrap:balance; }
+[data-dashboard-block] .dashboard-block-tools { flex:0 1 auto; justify-content:flex-end; }
+[data-dashboard-block] .dashboard-block-tools:not(:has(> :not([hidden]))) { display:none; }
+.dashboard-inline-filters { flex:none; width:auto; flex-wrap:nowrap; padding:0; }
+.dashboard-inline-filters > * { flex:none; }
+.dashboard-inline-filters :is(select,.choice-control) { width:120px; min-width:0; }
+.dashboard-inline-filters :is(.choice-control > .dropdown-toggle,.dashboard-header-date) { height:var(--workspace-control-height); min-height:var(--workspace-control-height); }
+.dashboard-inline-filters .dashboard-header-date { border-color:var(--control-border); }
+.dashboard-inline-filters .dashboard-header-date input { width:226px; }
+[data-dashboard-block] > header.is-measured { position:absolute; top:0; left:0; width:max-content; visibility:hidden; pointer-events:none; }
+.is-measured .dashboard-block-heading { flex:none; white-space:nowrap; }
 .is-configuring :is(.dashboard-inline-filters,.dashboard-chart-switch) { visibility:visible; }
 .is-configuring :is(.dashboard-inline-filters,.dashboard-chart-switch) :disabled { opacity:.6; }
 .dashboard-pipelines .status-cell { white-space:normal; }
@@ -80,7 +91,6 @@
   .dashboard-performance > section:last-child:nth-child(odd) { grid-column:1/-1; }
 }
 @container (max-width:300px) {
-  .dashboard-block-tools { width:100%; justify-content:flex-end; }
   .dashboard-metrics { gap:14px; }
   .dashboard-metric > strong { font-size:22px; white-space:normal; overflow-wrap:anywhere; }
   .dashboard-fill-progress { flex-wrap:wrap; }
@@ -101,5 +111,6 @@
   .dashboard-nav { width:100%; }
   .dashboard-nav button { flex:1; padding-inline:8px; font-size:12px; }
   .dashboard-header-date input,.dashboard-filter-form input,.dashboard-filter-form select { font-size:16px; }
+  .dashboard-inline-filters .dashboard-header-date input { width:330px; }
   .dashboard-device-switch button { width:44px; min-height:44px; }
 }

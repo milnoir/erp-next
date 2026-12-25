@@ -1,3 +1,28 @@
+# Public `error_log` refused on both sites (server configuration) — #1767 — 2026-12-25
+
+- Issue #1767 (`v1`, bug). One block at the top of each site's root `.htaccess` answers 403 for `error_log`, on staging and in
+  production since 2026-12-25. No plugin code changed. Rule, place and check:
+  [TECHNICAL.md](TECHNICAL.md#private-error_log-site-root-htaccess).
+
+# Triplan app, customer side: trips, activities, dates, places and prices (v2) — #1750 — 2026-12-25
+
+- Epic #1749, step 1 of 9. Branch `feature/1750-client-catalogue-20261225` from `develop`; PR to `develop` only.
+- User decisions, 2026-12-25: one public app with a customer side and a team side; customers book and pay in it; no account needed to
+  book. The screens are native on iPhone and Android.
+- Seven public read-only routes `triplan/v1/client/…`, behind a new switch `tp_client_app_enabled` (default OFF). They read through the public
+  pages' own code; the site's pages do not change. See [CLIENT-APP.md](CLIENT-APP.md).
+- On staging since 2026-12-25 (PR #1761), switch on there only; 1,125 checks against the public pages, no difference. The contract
+  (shared-context PR 48, branch `v2`) waits for a person to merge it.
+- Next: sign-in and « Mes réservations » (#1751), once the sign-in methods are chosen.
+
+# Public booking forms: identity from the session, no technical details in errors (production hotfix) — #1746 — 2026-12-25
+
+- Issue #1746 (`v1`, bug). Branch `hotfix/1746-booking-identity-errors-20261225` from `main`, then the `develop` port. The
+  group trip, activity, YouVIP and Business forms no longer trust the user number sent by the page, and an unexpected
+  failure shows one sentence. See the [release note](releases/2026-12-25-public-booking-identity.md).
+- Live on staging (PR #1747, `06b0337b9`), 31 of 31 checks right, and in production (PR #1748, `d7eae04af`) since
+  2026-12-25. Nothing open.
+
 # Marketing: the team is told when a trip is rated badly (v2) — #991 — 2026-12-25
 
 - Epic #957. Branch `feature/991-low-score-alert-20261225` from `develop`; PR to `develop` only.
@@ -19,11 +44,19 @@
   Hostinger's mail server is cut each time (« 421 4.4.2 Connection closed unexpectedly »), for `news.triplan.ma` too, which arrived
   in seconds on 2026-12-23. That server answers other senders. Ask Hostinger. Production's set and sender at the launch (#622).
 
+# CRM Next: a dashboard box keeps its filters on the title's line (v2) — #1759 — 2026-12-25
+
+- Branch `fix/dashboard-header-filters-20261225` from `develop`; PR to `develop` only. Shared core (`dashboards.js`,
+  `dashboards.css`): to sync to ERP Next after the merge.
+- Asked by the user: filters that fit sit beside the title, otherwise the filter button and its popup; no second row.
+  The choice was a fixed 620 px and the filters always took a new line; now the header's real width decides. See
+  [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md). « Leads reçus vs départ » needs a box of about 850 px, so on the Leads
+  and Marketing pages it shows the filter button at 1440 px.
+- To decide by the user: the wording of a standing rule in `RULES.md`, which also goes to `main` (text only).
+
 # CRM Next: one « Actions » column for every table, and evaluations open from their row (v2) — #1743, #1742 — 2026-12-25
 
-- On staging since 25 December (PR #1744). Branch `fix/1743-actions-zoom-20261225` from `develop` follows: at 150 % the
-  title was cut and three buttons left their cell; without the right to delete, the column keeps one place, not two.
-- Shared core (`styles.css`): to sync to ERP Next after this fix.
+- On staging since 25 December (PRs #1744 and #1745), on ERP Next since `9a4e0a6`.
 - Asked by the user: the same icon buttons as the bar above the table, header and cells of the same width. Used by team
   evaluations, loyalty, promo codes, shop products, email outbox and WhatsApp, then WhatsApp templates and advertising
   costs, which are plain tables. How to use it: [DESIGN-CRM.md](DESIGN-CRM.md#row-actions-in-tables--25-december-2026).

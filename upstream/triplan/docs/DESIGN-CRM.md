@@ -1307,6 +1307,8 @@ header controls share `--dashboard-control-height` (36px desktop, 44px mobile).
 Card-width container queries wrap controls below the title on narrow cards while
 keeping the options menu beside the title. Filters query their own dashboard widget,
 not the chart body. Evaluation facets follow the same heights in their card header.
+This describes the current CRM's dashboards; a CRM Next card keeps one header line, see
+[CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md).
 Data-entry forms such as individual advertising expenses remain body content.
 
 Single-room pricing uses the existing Options Triplan settings section, Destination

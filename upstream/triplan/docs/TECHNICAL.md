@@ -51,6 +51,7 @@ Check the workflow and lockfiles when changing dependency requirements.
 | `includes/Services/` | Business logic, including field money/events and notifications |
 | `includes/Field/`, `includes/Field/Rest/` | Flag, settings, CPTs, scoped field REST API and packet builder |
 | `includes/Mobile/` | Staff app sign-in and phone keys (#1634), leads (#1637), gated by `tp_mobile_app_enabled` |
+| `includes/ClientApp/` | Customer side of the Triplan app: public read-only trips and activities (#1750), gated by `tp_client_app_enabled`; see [CLIENT-APP.md](CLIENT-APP.md) |
 | `includes/Commerce/` | Native catalog, pricing, stock, cart and checkout |
 | `includes/Marketing/` | v2 marketing module: switch, emergency stop, send rights and weekly cap (`MarketingGate`); consent per channel and topic, suppression list, contact consent history, personal « Mes préférences » links and rules (`Consent/`); contact identity register, so an address finds its contact, with shared addresses reported (`Identity/`, #961); saved audiences (dynamic criteria or fixed lists, imported or frozen), their preview and the recipients a campaign reaches on each channel (`Audience/`, #963); whether an address's domain can receive mail (`EmailDomains`, #974); the WhatsApp Business account's templates read from Meta, kept and updated by the webhook, and created, changed or deleted from the CRM, simulated outside production (`WhatsApp/`, #966); the public page is `includes/Website/Marketing/PreferencesPage.php`; see [MARKETING.md](MARKETING.md) |
 | `includes/Messaging/Email/` | Email delivery service for every `wp_mail()`: the site's server or Amazon SES (`EmailRouting`, which also adds the one-click unsubscribe headers of marketing emails, #974), and the SES delivery events received through SNS (`SesEventsWebhook`, table `wp_triplan_email_events` in `EmailEventStore`); see [MARKETING.md](MARKETING.md#email-delivery-service-971) |
@@ -392,17 +393,36 @@ read files from disk and are not affected. The CDN does not cache these answers
   prints `403`, while the homepage, a destination page and the CRM load without a 403
   in the browser's network panel.
 
+## Private `error_log` (site root `.htaccess`)
+
+Since 2026-12-25 (#1767) the root `.htaccess` of staging and production (the WordPress folder, not
+this repository's) starts with a block `# BEGIN Triplan private logs (#1767)` … `# END Triplan
+private logs (#1767)`. Its one rule, `RewriteRule (^|/)error_log - [F]`, answers 403 for
+`error_log` and any name that starts with it. Before, anyone could read that file.
+
+- **Who writes the file:** command-line PHP only. Its `error_log` setting is a relative path, so
+  WP-CLI and the cron entries (`cd <site folder> && wp …`) log into the folder they start from.
+  Website errors go to the private `~/.logs` ([PHP-RUNTIME.md](PHP-RUNTIME.md)). The file can come
+  back after it is removed; the rule is what keeps it private.
+- **Same folders, other addresses:** `team.triplan.ma` and `business.triplan.ma` serve the
+  production folder, and `triplan.ma/staging/` serves the staging folder. Check them too.
+- **Placement:** above every managed block. LiteSpeed Cache, WordPress,
+  `ops/repair-wordpress-rewrites.sh` and `scripts/deploy.sh` leave it alone. A site rebuilt with a
+  new `.htaccess` needs the block again.
+- **Undo:** the file before the change is kept beside it as `.htaccess.bak-1767-20261225`.
+- **Check:** `curl -s -o /dev/null -w '%{http_code}' https://triplan.ma/error_log` prints `403`.
+
 ## www.triplan.ma redirect (site root `.htaccess`)
 
 Since 2026-12-16 (#1428) the production site's root `.htaccess` (the WordPress folder, not this
-repository's) starts with a block `# BEGIN Triplan www redirect (#1428)` … `# END Triplan www
+repository's) has, near the top, a block `# BEGIN Triplan www redirect (#1428)` … `# END Triplan www
 redirect (#1428)`. It answers 301 from `www.triplan.ma` to `https://triplan.ma`, keeping the
 path and the query string (UTMs, `fbclid`). Before, www served the whole site:
 - its booking form posted to `triplan.ma`, which refuses a www origin, so the visitor got an error;
 - its attribution cookies stayed on www, so the lead lost its source.
 
 `scripts/deploy.sh` never touches that file. LiteSpeed Cache and WordPress rewrite only their own
-marked blocks, so the redirect stays first. It runs before the page cache: no purge is needed after
+marked blocks, so the redirect stays above them. It runs before the page cache: no purge is needed after
 a change. The file before the change is kept beside it as `.htaccess.bak-1428-20261216`.
 Check: `curl -s -o /dev/null -w '%{http_code} %{redirect_url}' https://www.triplan.ma/` prints
 `301 https://triplan.ma/`.

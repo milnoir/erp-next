@@ -64,6 +64,9 @@ if (!class_exists('WP_REST_Response')) {
         public function __construct(private $data = null, private int $status = 200) {}
         public function get_data() { return $this->data; }
         public function get_status(): int { return $this->status; }
+        public function header($name, $value, $replace = true): void { $this->headers[$name] = $value; }
+        public function get_headers(): array { return $this->headers; }
+        private array $headers = [];
     }
 }
 
