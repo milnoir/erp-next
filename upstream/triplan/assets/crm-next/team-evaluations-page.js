@@ -40,7 +40,7 @@
       column('providers_text','Notes prestataires',undefined,{className:'team-evaluation-wrap-cell',width:'240px'}),
       choice('inclusion','Scores',['Incluse','Ignorée'],row=>row.inclusion?'<span class="status-cell '+(row.ignored?'unpaid':'confirmed')+'">'+row.inclusion+'</span>':'—',{width:'110px'}),
       column('delivery','WhatsApp',undefined,{className:'team-evaluation-wrap-cell'}),
-      {data:'id',name:'actions',title:'Actions',className:'table-actions-cell table-actions-2',defaultContent:'',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,filterable:false,orderable:false,searchable:false,render:(value,type,row)=>type==='display'?actions(row):''}
+      {data:'id',name:'actions',title:'Actions',className:'table-actions-cell table-actions-'+(canModerate?2:1),defaultContent:'',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,filterable:false,orderable:false,searchable:false,render:(value,type,row)=>type==='display'?actions(row):''}
     ];
   }
   const pipeField=(key,caption,items)=>'<div class="crm-pipe-field" data-pipe-field="'+key+'" data-caption="'+caption+'"><button class="crm-pipe-trigger" popovertarget="team-evaluations-pipe-'+key+'" aria-expanded="false" aria-haspopup="menu"><span data-pipe-caption>'+caption+'</span>'+icon('chevron-down')+'</button><div class="crm-pipe-menu" id="team-evaluations-pipe-'+key+'" popover="auto" role="menu" aria-label="'+caption+'">'+items.map(([value,label])=>'<button role="menuitemradio" aria-checked="false" data-pipe-value="'+esc(value)+'"><span data-pipe-label>'+esc(label)+'</span><span data-pipe-count>—</span></button>').join('')+'</div></div>';

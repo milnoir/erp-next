@@ -294,7 +294,8 @@ table: same size, border, corners and colours; 44 px on touch screens.
 
 - The column is the last one, pinned on the right, titled « Actions », with
   `className:'table-actions-cell table-actions-N'`: N is the most buttons a row can show (1 to 3) and sets the width of
-  the header and of the cells. No `width`, no style of its own in a module.
+  the header and of the cells. No `width`, no style of its own in a module. An action the person may never do is not
+  counted. The table's zoom enlarges the title, never the buttons.
 - Its content is `<div class="table-actions">` with `.icon-button` elements, each with a `title`, an `aria-label` naming
   the row, and `data-admin-row-click-ignore`. A plain table or a narrow card uses the same wrapper.
 - Order: the usual action first. The one that deletes, archives or cancels comes last with `.is-danger`: it stays at the

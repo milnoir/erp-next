@@ -37,7 +37,7 @@
       "docs/TECHNICAL.md": "fd9dc8a366cbcd8ddd25a00e43e02d595d8306ebcae44e0547c89083f10a7799"
     },
     "kit/docs/ACTIVE_SESSION.md": {
-      "docs/ACTIVE_SESSION.md": "bda1af1abf6b127a3302c92eee322d649a0140c45ef32a6c902c03a2ddd1fc3b"
+      "docs/ACTIVE_SESSION.md": "2f4ca31a5e7be0f7258ea5ae01e216ab0f82bd697b4673b235e6cc460c2a0cb8"
     },
     "kit/docs/DEVELOPMENT-WORKFLOW.md": {
       "docs/DEVELOPMENT-WORKFLOW.md": "927fe2818f37c00d25db2febad89ee356d5000b0d3e7450998cb2a0277926748"
@@ -173,8 +173,8 @@
   ],
   "repository": "milnoir/triplan-crm",
   "branch": "develop",
-  "commit": "fd6cd8df26b1b6786eedf2f3dd4a2257576de82f",
-  "syncedAt": "2026-12-25T15:14:06.100Z",
+  "commit": "083a851e42d9a0134e8a9767f6a0ebc1517f206f",
+  "syncedAt": "2026-12-25T15:39:08.202Z",
   "mirror": {
     ".agents/skills/triplan-caveman/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     ".agents/skills/triplan-caveman/LICENSE-MIT": "5eb826cd03151bcc7cce3f80d40e87733237fedfc6c36d6908aca5fd650a0bdb",
@@ -566,7 +566,7 @@
     "assets/crm-next/seo.css": "87578efc0c9ec3a7a2870ff60654fc699ea6c0c4813cc6b794d088afc2b7c4b2",
     "assets/crm-next/shell.html": "c192ba6c64da3632e725f2a4c6418f55331da417311a532e5ed6692bb053abfa",
     "assets/crm-next/shell.js": "e97448e2ab695248608829efdb578f23ba7d01b6d4876acf0a81209217a62f31",
-    "assets/crm-next/styles.css": "794cd35d780e6f7db4e9c9f293c913901c8f7d31b02e768096f09be5171f46cd",
+    "assets/crm-next/styles.css": "ffaf908a6a62cd5d5749d49d73b64043b7ca2993dd55b867dafd0e791b9c7ec4",
     "assets/crm-next/tab-groups.js": "ab0ceb88df08147b5512f5076072d1744417ed189056c9f5cd77a0cef84fe415",
     "assets/crm-next/table-reorder.js": "d52558273fddf75fb861b5289c690d59c9c2d9d6539e86782c18754b5a29513f",
     "assets/crm-next/tabs-extra.css": "829a1edfc991a2c8f4a5fdb335ba3f8be763137ad3bb7599a60ff875269f63f4",
@@ -585,7 +585,7 @@
     "assets/crm-next/team-evaluation.css": "d7507e20c7bd1782d327ead04e313fab10bbb969ec968bfa34348ac91ce84a1f",
     "assets/crm-next/team-evaluation.js": "3b5e857143a183c449319befbf75ab68a07395398d2dcd28f40a54b0c149baef",
     "assets/crm-next/team-evaluations-data.js": "e043939bb358d96905fd81faf66dbf8fb7e1928ed9dd7de441b8dfb3f10a9d6d",
-    "assets/crm-next/team-evaluations-page.js": "e26323f23a0259bae1492b4b8c0fe70986a0fdeb30549fe31768e4bddf105dd8",
+    "assets/crm-next/team-evaluations-page.js": "3f2e8313f06b674da83a3aee0417790cf62cdae1b12c72fab17868b695d3a509",
     "assets/crm-next/team-evaluations.css": "408785c196c6182b825291c5ee4a0134a802dcd4d097f7901aa7fd2f4634a980",
     "assets/crm-next/team-evaluations.js": "3d9cd0c25645a85e532a1557f847db1bab1038deb1a0c17b665f3b38c720c9c7",
     "assets/crm-next/tracking-simulator-page.js": "4bab620c3dcf5d56f19c9bf174dc699744f71e3507417c0798265309f785072e",
@@ -668,10 +668,10 @@
     "assets/crm-next/workspace-preferences.js": "ba06d1451ce1ba57feffc6526d2f30104484d5039a853d658f494c71d4073b54",
     "assets/crm-next/workspace.js": "b7279ee2d80f952e3c63edc274b819c173c9c224abb7182d5468fb8d58d9fd74",
     "assets/data/menu-icons.json": "6c301888ed0b4715293d8a54c13984bd7c4d8e91ef301235876d521507a218b2",
-    "docs/ACTIVE_SESSION.md": "bda1af1abf6b127a3302c92eee322d649a0140c45ef32a6c902c03a2ddd1fc3b",
+    "docs/ACTIVE_SESSION.md": "2f4ca31a5e7be0f7258ea5ae01e216ab0f82bd697b4673b235e6cc460c2a0cb8",
     "docs/CLAUDE-OWNER-ASSISTANT.md": "b996f03156f4f8225b3435784deb45f581df65697c88ffcf41bed9bfb92d0f20",
     "docs/CONTEXT.md": "4ade8c6bc2761e5ccf7d46acfcc7854e559ae79a846e2dea661a2b00fcd9f7e7",
-    "docs/DESIGN-CRM.md": "8e7cc10cc66097517118836e0562f5df0933610092f9ca6c92ea00dea83c0c8b",
+    "docs/DESIGN-CRM.md": "664a986938dc2724b7cc986107495b8263e926d7800f6f205d09049b05a14e4d",
     "docs/DEVELOPMENT-WORKFLOW.md": "927fe2818f37c00d25db2febad89ee356d5000b0d3e7450998cb2a0277926748",
     "docs/NEW-MACHINE.md": "1d105bf793c7ad9300935f68d61bd8e70e67637ad0b5447dee10edbd611ba9f2",
     "docs/PROJECT-MANAGEMENT.md": "e8a006efcceb03db4e145a03b0aace7a29c6e0a89cc09896d8991385b8368ead",
@@ -895,7 +895,7 @@
     "tests/jest/crm-next-campaigns.test.js": "b89b85aeeb91ae2c180ac96e6d625825406b0cab9815773814de434464430dc6",
     "tests/jest/crm-next-cash.test.js": "d3d613e5d4a9efcf7ddeb3e932f2a84a5d5b43824ded8accc0e38f7f7e1ea1f0",
     "tests/jest/crm-next-client-duplicates-page.test.js": "e759e692d039c3a497c969a84e6e171f42d3e77f1ecf50bf8998340a17044454",
-    "tests/jest/crm-next-collection-table.test.js": "d595d3a680b2f6ce8ed26d4f79b1ad90d73a42a5131744091c0d2f33d908ffc0",
+    "tests/jest/crm-next-collection-table.test.js": "3bdde3e17721ee17c15a05e1a3bbef998d1cff335258bcfe231f78c6ff6b73a1",
     "tests/jest/crm-next-comment-requests.test.js": "de53c7e403abe11db687a7f6e7a41187d27e69c73d59513c4064d8a30c38a1ab",
     "tests/jest/crm-next-comments.test.js": "58e733a8123dc50235f1836832e0d665d78c5c2023ccccf4cc975380d7598c25",
     "tests/jest/crm-next-commerce-discount.test.js": "90fc45a294e91b181b289b2ccc30635cc4deb6a9add9502998b791f867641fae",

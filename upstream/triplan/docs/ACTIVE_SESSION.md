@@ -21,12 +21,14 @@
 
 # CRM Next: one « Actions » column for every table, and evaluations open from their row (v2) — #1743, #1742 — 2026-12-25
 
-- Shared core (`styles.css`): to sync to ERP Next. Branch `feature/feedback-workspace-20261225` from `develop`; PR to
-  `develop` only.
+- On staging since 25 December (PR #1744). Branch `fix/1743-actions-zoom-20261225` from `develop` follows: at 150 % the
+  title was cut and three buttons left their cell; without the right to delete, the column keeps one place, not two.
+- Shared core (`styles.css`): to sync to ERP Next after this fix.
 - Asked by the user: the same icon buttons as the bar above the table, header and cells of the same width. Used by team
-  evaluations, loyalty, promo codes, shop stock, email outbox and WhatsApp, then WhatsApp templates and advertising
+  evaluations, loyalty, promo codes, shop products, email outbox and WhatsApp, then WhatsApp templates and advertising
   costs, which are plain tables. How to use it: [DESIGN-CRM.md](DESIGN-CRM.md#row-actions-in-tables--25-december-2026).
-- « Évaluations équipe »: only the member's name opened the record; the row does too.
+- « Évaluations équipe »: only the member's name opened the record; the row does too. On a phone the name
+  still opens it, as in the other lists.
 
 # CRM Next: « Se déconnecter » in red in the account menu (v2) — #1735 — 2026-12-25
 

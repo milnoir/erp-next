@@ -259,11 +259,11 @@ test('CRM Next table layouts save changed keys to the account, apart from legacy
 test('every column pinned on the right uses the shared actions column',()=>{
   const dir=path.resolve(__dirname,'../../assets/crm-next'),pages=fs.readdirSync(dir).filter(file=>file.endsWith('.js')).map(file=>[file,fs.readFileSync(path.join(dir,file),'utf8')]);
   pages.forEach(([file,source])=>source.split('\n').filter(line=>line.includes('fixedRight:true')).forEach(line=>{
-    expect([file,/className:'table-actions-cell table-actions-[123]'/.test(line)]).toEqual([file,true]);
+    expect([file,/className:'table-actions-cell table-actions-([123]'|'\+)/.test(line)]).toEqual([file,true]);
     expect([file,source.includes('<div class="table-actions">')]).toEqual([file,true]);
   }));
   const styles=fs.readFileSync(path.join(dir,'styles.css'),'utf8');
-  expect(styles).toMatch(/\.table-region :is\(th,td\)\.table-actions-cell \{[^}]*width:/);
+  expect(styles).toMatch(/:is\(th,td\)\.table-actions-cell \{[^}]*width:/);
 });
 
 // The shell page bootstrap (Triplan's index.html) is tested in crm-next-triplan.test.js (#1096).
