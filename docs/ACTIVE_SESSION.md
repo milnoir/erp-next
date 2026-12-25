@@ -1,3 +1,23 @@
+# 2026-12-25 — Sync from Triplan fd6cd8d: one « Actions » column for tables (#1743, PR #1744)
+
+- Moved the pin from `92ad3cf` to `fd6cd8d`, on top of `3447dab` (pushed since). For ERP Next the
+  range has this change only: `styles.css` and one test, described in the ROADMAP, « Current
+  state ». The rest is Triplan's own: its six lists that use the column, company emails (#1311),
+  the alert for a badly rated trip (#991) and marketing notes.
+- All 928 mirror files match `fd6cd8df`. The kit's session note was reconciled with no edit.
+- No list of the starter has a row-actions column: their buttons open the record or copy its
+  number. None was found in `../Aventura` either (searched, not changed). Nothing was restyled.
+- Checks at `fd6cd8d`:
+  - `check`, `sync:check --offline --ref fd6cd8df` and `test:demo` pass;
+  - `test:starter` passes, with the new test in both. Every module: 64 suites (693 tests, 2
+    skipped), 9 Python files, 97 PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3
+    Python files, 62 PHPUnit tests.
+- Opened in the demo (`npm start`) at 1440 px in light mode: contacts, tasks, task types, users and
+  roles. Their rows load, no page overflows, and there is no console or server error.
+- Not seen: the « Actions » column itself, since no page of the starter has one.
+- Not looked at: WordPress. The site online is still an earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-25 — Sync from Triplan 92ad3cf: « Se déconnecter » in red (#1735, PR #1736)
 
 - Moved the pin from `ebd951c` to `92ad3cf`, on top of `a697e99` (pushed since). The range holds
