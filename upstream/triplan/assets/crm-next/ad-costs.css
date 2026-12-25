@@ -74,8 +74,6 @@
 .ad-costs-spend-form .ad-costs-wide { grid-column:span 3; }
 .ad-costs-form-actions { display:flex; gap:8px; }
 .ad-costs-spend-form .ad-costs-error { grid-column:1/-1; }
-.ad-costs-row-actions { display:inline-flex; gap:2px; }
-.ad-costs-row-actions .icon-button { width:32px; min-width:32px; height:32px; }
 .ad-costs-spend-table tr.is-editing > td { background:var(--accent-surface,#eef6f8); }
 .ad-costs-spend-table td:last-child { width:1%; text-align:right; }
 @media (max-width:1023px) {
@@ -99,7 +97,6 @@
   .ad-costs-affix { min-height:44px; }
   .ad-costs-affix input,.ad-costs-spend-form :is(input,select) { font-size:16px; }
   .ad-costs-steps { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .ad-costs-row-actions .icon-button { width:44px; min-width:44px; height:44px; }
   .ad-costs-back { min-height:44px; }
 }
 @media (max-width:560px) {

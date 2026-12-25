@@ -25,11 +25,6 @@ td.emails-wrap-cell { white-space:normal; overflow-wrap:anywhere; }
 .emails-template { display:inline-block; max-width:100%; padding:1px 6px; border-radius:6px; background:var(--field); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:middle; }
 .emails-number, td.emails-number-cell { font-variant-numeric:tabular-nums; white-space:nowrap; }
 .emails-error { color:var(--danger); }
-td.emails-actions-cell { white-space:nowrap; }
-/* Three buttons (view, resend, cancel): the pinned column keeps room for all of them. */
-.table-region th.emails-actions-cell, .table-region td.emails-actions-cell { width:132px; min-width:132px; }
-.emails-actions { display:inline-flex; align-items:center; gap:4px; }
-.emails-actions .icon-button.is-danger { color:var(--danger); }
 /* Narrow panes: one card per message, its buttons in reach. */
 .emails-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
 .emails-list::-webkit-scrollbar { display:none; }
@@ -168,7 +163,6 @@ td.emails-actions-cell { white-space:nowrap; }
 .emails-layout-delete .button { display:inline-flex; align-items:center; gap:6px; }
 @media(prefers-reduced-motion:reduce) { .emails-nav-list button, .emails-level, .emails-fold summary > i, .emails-preview-stage .emails-preview { transition:none; } }
 @media(max-width:767px) {
-  .emails-actions .icon-button { min-width:44px; min-height:44px; }
   .emails-detail-actions .button { flex:1 1 100%; justify-content:center; min-height:44px; }
   .emails-nav-list button, .emails-level, .emails-fold summary, .emails-template-actions .button, .emails-test .button, .emails-variables .button, .emails-banner .button, .emails-crumb,
   .emails-layout-create > summary, .emails-layout-create .button, .emails-layout-delete .button { min-height:44px; }

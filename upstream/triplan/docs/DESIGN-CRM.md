@@ -287,6 +287,20 @@ figures, with switches on the right. A part with nothing to show takes no space.
 - One filled button at most. Refresh, archive, history and rare edits go in « Autres actions ».
 - The card follows its own width: up to 600 px the number joins the grey line and the figures take two columns.
 
+### Row actions in tables — 25 December 2026
+
+One presentation for every « Actions » column (#1743), in `styles.css`. The buttons are those of the bar above the
+table: same size, border, corners and colours; 44 px on touch screens.
+
+- The column is the last one, pinned on the right, titled « Actions », with
+  `className:'table-actions-cell table-actions-N'`: N is the most buttons a row can show (1 to 3) and sets the width of
+  the header and of the cells. No `width`, no style of its own in a module.
+- Its content is `<div class="table-actions">` with `.icon-button` elements, each with a `title`, an `aria-label` naming
+  the row, and `data-admin-row-click-ignore`. A plain table or a narrow card uses the same wrapper.
+- Order: the usual action first. The one that deletes, archives or cancels comes last with `.is-danger`: it stays at the
+  right edge when a row lacks the others, and turns red on hover. No other colour.
+- Opening the record is not an action: the row opens it (rule U73).
+
 ### Shared owners and extension points
 
 Paths below are relative to the repository root. The build's runtime-owned file

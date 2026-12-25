@@ -56,9 +56,9 @@
   const when=row=>row.updatedLabel&&row.updatedLabel!=='—'?'<time datetime="'+esc(row.updatedAt.replace(' ','T'))+'">'+esc(row.updatedLabel)+'</time>':'—';
   function actions(row){
     const busy=pending.has(row.id)?' disabled aria-busy="true"':'',to=row.recipient||'ce destinataire';
-    return '<span class="emails-actions"><button type="button" class="icon-button" data-emails-open="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc('Voir l’envoi à '+to)+'" title="Voir le message">'+icon('eye')+'</button>'
+    return '<div class="table-actions"><button type="button" class="icon-button" data-emails-open="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc('Voir l’envoi à '+to)+'" title="Voir le message">'+icon('eye')+'</button>'
       +'<button type="button" class="icon-button" data-emails-resend="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc('Renvoyer à '+to)+'" title="Renvoyer"'+busy+'>'+icon('rotate-right')+'</button>'
-      +(row.live?'<button type="button" class="icon-button is-danger" data-emails-cancel="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc('Annuler l’envoi à '+to)+'" title="Annuler l’envoi"'+busy+'>'+icon('ban')+'</button>':'')+'</span>';
+      +(row.live?'<button type="button" class="icon-button is-danger" data-emails-cancel="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc('Annuler l’envoi à '+to)+'" title="Annuler l’envoi"'+busy+'>'+icon('ban')+'</button>':'')+'</div>';
   }
   function schema(){
     const column=(name,title,extra={})=>({data:name,name,title,defaultContent:'',filterable:false,orderable:false,render:(value,type)=>type==='display'?esc(value||'—'):value??'',...extra});
@@ -72,7 +72,7 @@
       column('attempts','Tentatives',{className:'emails-number-cell',width:'110px'}),
       column('error','Dernière erreur',{className:'emails-wrap-cell emails-error'}),
       column('updatedAt','Mis à jour',{width:'150px',filterable:true,filterConfig:{type:'date-range'},render:(value,type,row)=>type==='display'?when(row):value||''}),
-      column('actions','Actions',{className:'emails-actions-cell',width:'132px',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,searchable:false,render:(value,type,row)=>type==='display'?actions(row):''}),
+      column('actions','Actions',{className:'table-actions-cell table-actions-3',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,searchable:false,render:(value,type,row)=>type==='display'?actions(row):''}),
     ];
   }
   function card(row){

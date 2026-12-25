@@ -228,8 +228,8 @@
         const amount = F.money(row.reporting_amount != null ? row.reporting_amount : row.amount, row.reporting_currency || row.currency);
         // Meta rows belong to the sync; manual ones are edited by administrators.
         const actions = row.source === 'api' ? '<span class="badge neutral">Meta</span>' : canEdit
-          ? '<span class="ad-costs-row-actions"><button type="button" class="icon-button" data-spend-edit="'+esc(row.id)+'" aria-label="Modifier la dépense du '+esc(F.frDate(row.spend_date))+'" title="Modifier">'+icon('pen')+'</button>'
-            +'<button type="button" class="icon-button" data-spend-delete="'+esc(row.id)+'" aria-label="Supprimer la dépense du '+esc(F.frDate(row.spend_date))+'" title="Supprimer">'+icon('trash')+'</button></span>' : '';
+          ? '<div class="table-actions"><button type="button" class="icon-button" data-spend-edit="'+esc(row.id)+'" aria-label="Modifier la dépense du '+esc(F.frDate(row.spend_date))+'" title="Modifier">'+icon('pen')+'</button>'
+            +'<button type="button" class="icon-button is-danger" data-spend-delete="'+esc(row.id)+'" aria-label="Supprimer la dépense du '+esc(F.frDate(row.spend_date))+'" title="Supprimer">'+icon('trash')+'</button></div>' : '';
         return '<tr'+(editing === row.id ? ' class="is-editing"' : '')+'><td>'+esc(F.frDate(row.spend_date))+'</td><td>'+esc(row.platform_label)+'</td><td>'+esc(row.campaign || '—')+'</td>'
           +'<td>'+esc(amount)+(row.usd_mad_rate != null ? '<small class="ad-costs-original">'+esc(F.money(row.amount, row.currency)+' × '+Number(row.usd_mad_rate).toLocaleString('fr-FR', {maximumFractionDigits:4}))+'</small>' : '')+'</td><td>'+actions+'</td></tr>';
       }).join('');

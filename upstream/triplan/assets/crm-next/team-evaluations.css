@@ -9,9 +9,6 @@
 .is-open > .team-evaluation-open-marker { display:inline; }
 td.team-evaluation-wrap-cell { white-space:normal; }
 td.team-evaluation-wrap-cell .table-contact-link { white-space:normal; text-align:left; }
-.team-evaluation-row-actions { display:flex; align-items:center; gap:4px; }
-.team-evaluation-row-actions .fa-whatsapp { color:var(--success); }
-.team-evaluation-delete:hover { color:var(--danger); }
 /* Narrow panes: one card per evaluation, the actions stay in reach. */
 .team-evaluations-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
 .team-evaluations-list::-webkit-scrollbar { display:none; }

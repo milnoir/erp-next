@@ -1,6 +1,6 @@
 /* « Évaluations équipe » (#648): the classic /CRM/team-evaluations list on the shared collection table.
    Same endpoint as the classic page (team-evaluations-data.js): every evaluation loads at once, the status dropdown and
-   column filters work locally. The member opens the evaluation's record, the edition its record. « Rappel WhatsApp »
+   column filters work locally. The row or the member opens the evaluation's record, the edition its record. « Rappel WhatsApp »
    (pending evaluations) uses the edition's team evaluation resend for that member; « Supprimer » (administrators)
    sends the evaluation's version: an evaluation changed elsewhere answers 409 and the list is read again. */
 (() => {
@@ -24,8 +24,8 @@
   const badge=row=>'<span class="status-cell '+(row.state==='submitted'?'confirmed':'new')+'">'+LABELS[row.state]+'</span>';
   function actions(row){
     const off=pending.has(row.id)?' disabled aria-busy="true"':'';
-    return '<div class="team-evaluation-row-actions">'+(row.state==='pending'?'<button type="button" class="icon-button" data-team-evaluation-remind="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc('Rappel WhatsApp : '+row.member)+'" title="Rappel WhatsApp"'+off+'>'+whatsapp+'</button>':'')
-      +(canModerate?'<button type="button" class="icon-button team-evaluation-delete" data-team-evaluation-delete="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc('Supprimer l’évaluation de '+row.member)+'" title="Supprimer l’évaluation"'+off+'>'+icon('trash')+'</button>':'')+'</div>';
+    return '<div class="table-actions">'+(row.state==='pending'?'<button type="button" class="icon-button" data-team-evaluation-remind="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc('Rappel WhatsApp : '+row.member)+'" title="Rappel WhatsApp"'+off+'>'+whatsapp+'</button>':'')
+      +(canModerate?'<button type="button" class="icon-button is-danger" data-team-evaluation-delete="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc('Supprimer l’évaluation de '+row.member)+'" title="Supprimer l’évaluation"'+off+'>'+icon('trash')+'</button>':'')+'</div>';
   }
   function columns(){
     const column=(name,title,display=row=>esc(row[name]||'—'),extra={})=>({data:name,name,title,defaultContent:'',filterable:true,filterConfig:{type:'text-multi',placeholder:'Rechercher…'},render:(value,type,row)=>type==='display'?display(row):value??'',...extra});
@@ -40,7 +40,7 @@
       column('providers_text','Notes prestataires',undefined,{className:'team-evaluation-wrap-cell',width:'240px'}),
       choice('inclusion','Scores',['Incluse','Ignorée'],row=>row.inclusion?'<span class="status-cell '+(row.ignored?'unpaid':'confirmed')+'">'+row.inclusion+'</span>':'—',{width:'110px'}),
       column('delivery','WhatsApp',undefined,{className:'team-evaluation-wrap-cell'}),
-      {data:'id',name:'actions',title:'Actions',className:'team-evaluation-actions-cell',width:'96px',defaultContent:'',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,filterable:false,orderable:false,searchable:false,render:(value,type,row)=>type==='display'?actions(row):''}
+      {data:'id',name:'actions',title:'Actions',className:'table-actions-cell table-actions-2',defaultContent:'',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,filterable:false,orderable:false,searchable:false,render:(value,type,row)=>type==='display'?actions(row):''}
     ];
   }
   const pipeField=(key,caption,items)=>'<div class="crm-pipe-field" data-pipe-field="'+key+'" data-caption="'+caption+'"><button class="crm-pipe-trigger" popovertarget="team-evaluations-pipe-'+key+'" aria-expanded="false" aria-haspopup="menu"><span data-pipe-caption>'+caption+'</span>'+icon('chevron-down')+'</button><div class="crm-pipe-menu" id="team-evaluations-pipe-'+key+'" popover="auto" role="menu" aria-label="'+caption+'">'+items.map(([value,label])=>'<button role="menuitemradio" aria-checked="false" data-pipe-value="'+esc(value)+'"><span data-pipe-label>'+esc(label)+'</span><span data-pipe-count>—</span></button>').join('')+'</div></div>';
@@ -73,7 +73,7 @@
   function repaint(resetPaging=false){syncPipeline();if(!table)return;table.currentData=visible();const dt=table.getDatatable();dt._triplanLocalSourceData=table.currentData;dt._triplanLocalReload(resetPaging);draw();}
   async function init(){
     await window.PrototypeCollectionTable.dependencies();if(disposed||!active)return;
-    table=window.TriplanAdminDatatableFramework.mount({key:'crm-next-team-evaluations',mode:'local',tableId:'team-evaluations-workspace-table',hostSelector:'#team-evaluations-datatable',container:root,data:visible(),columnPrefsKey:'nextTeamEvaluationsCols',pageSizePrefsKey:'nextTeamEvaluationsPageSize',pageLength:20,rowIdPrefix:'team-evaluation-',localDataSort:true,selectable:false,columns:columns(),
+    table=window.TriplanAdminDatatableFramework.mount({key:'crm-next-team-evaluations',mode:'local',tableId:'team-evaluations-workspace-table',hostSelector:'#team-evaluations-datatable',container:root,data:visible(),columnPrefsKey:'nextTeamEvaluationsCols',pageSizePrefsKey:'nextTeamEvaluationsPageSize',pageLength:20,rowIdPrefix:'team-evaluation-',localDataSort:true,selectable:false,columns:columns(),onRowClick:row=>open('team-evaluation',row.id),
       localDatatableOverrides:{language:{emptyTable:'Aucune évaluation',zeroRecords:'Aucune évaluation ne correspond aux filtres'}}});
     const dt=table.getDatatable(),chrome=window.TriplanDatatableChrome.mount(dt);q('#team-evaluations-table-tools').append(chrome.toolbar);q('#team-evaluations-table-pagination').append(chrome.footer);
     window.PrototypeCollectionTable.toolbar(chrome);window.PrototypeCollectionTable.capabilities(dt,{export:true});

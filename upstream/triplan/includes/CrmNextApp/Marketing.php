@@ -8,6 +8,7 @@ use TriplanCRM\Marketing\Inbox\InboxArrivals;
 use TriplanCRM\Marketing\Inbox\InboxDelayAlerts;
 use TriplanCRM\Marketing\Inbox\InboxNotes;
 use TriplanCRM\Marketing\Inbox\InboxSurvey;
+use TriplanCRM\Marketing\LowEvaluationAlert;
 use TriplanCRM\Support\Admin\CrmMenu;
 
 /**
@@ -36,6 +37,8 @@ final class Marketing
         Hooks::add('tasks.notice_links', InboxArrivals::links());
         // A low score given to an exchange (#995).
         Hooks::add('tasks.notice_links', InboxSurvey::links());
+        // A trip rated badly (#991).
+        Hooks::add('tasks.notice_links', LowEvaluationAlert::links());
     }
 
     /** The section's pages, in menu order. */

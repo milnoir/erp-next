@@ -39,7 +39,6 @@ a.whatsapp-lead:hover span, a.whatsapp-lead:focus-visible span { text-decoration
 .whatsapp-entity { display:inline-block; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:middle; }
 .whatsapp-number, td.whatsapp-number-cell { font-variant-numeric:tabular-nums; white-space:nowrap; }
 .whatsapp-error { color:var(--danger); }
-.table-region th.whatsapp-actions-cell, .table-region td.whatsapp-actions-cell { width:72px; min-width:72px; text-align:center; }
 /* Narrow panes: one card per message, its detail in reach. */
 .whatsapp-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
 .whatsapp-list::-webkit-scrollbar { display:none; }
@@ -107,7 +106,6 @@ a.whatsapp-use { color:var(--accent-ink); }
 a.whatsapp-use:hover { background:var(--accent-soft); }
 .whatsapp-use.is-free { border-style:dashed; color:var(--muted); }
 .whatsapp-library-actions { width:1%; white-space:nowrap; text-align:right; }
-.whatsapp-library-actions .icon-button:disabled { opacity:.4; cursor:not-allowed; }
 .whatsapp-library-empty { padding:20px 10px; color:var(--muted); text-align:center; }
 .whatsapp-help { margin:0; color:var(--muted); font-size:12px; line-height:1.5; }
 .whatsapp-note { display:flex; gap:8px; }
@@ -185,7 +183,6 @@ a.whatsapp-use:hover { background:var(--accent-soft); }
   .whatsapp-library-table tr:last-child { border-bottom:0; }
   .whatsapp-library-table td { padding:3px 0; border:0; }
   .whatsapp-library-actions { position:absolute; top:6px; right:0; width:auto; }
-  .whatsapp-library-actions .icon-button { min-width:44px; min-height:44px; }
   .whatsapp-library-empty { padding:16px 0; }
   .whatsapp-use { min-height:44px; padding:0 12px; }
   .whatsapp-check { min-height:44px; }

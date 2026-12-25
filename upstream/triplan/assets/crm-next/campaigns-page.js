@@ -40,9 +40,13 @@
   const cloneBlock = block => block.type === 'departures' ? {type:block.type, destination:block.destination ? String(block.destination) : '', count:String(block.count || 3)}
     : block.type === 'cards' ? {type:block.type, items:Array.from({length:CARDS}, (_, index) => String(block.items?.[index] || ''))}
     : block.type === 'promo' ? {type:block.type, promo:block.promo ? String(block.promo) : ''} : {...block};
+  // An email to companies leaves from their own sender and reaches B2B contacts only (#1311).
+  const BUSINESS = 'business';
+  const toCompanies = email => email?.sender === BUSINESS;
   const cloneEmail = email => ({subject:email?.subject || '', preheader:email?.preheader || '', layout:email?.layout || '', first_name_default:email?.first_name_default || '',
     blocks:(Array.isArray(email?.blocks) ? email.blocks : []).map(cloneBlock),
-    // Each absent without one, as read() writes them: the default destination, then the A/B test of the subject.
+    // Each absent without one: the companies' sender, the default destination, the A/B test of the subject.
+    ...(toCompanies(email) ? {sender:BUSINESS} : {}),
     ...(email?.destination_default ? {destination_default:String(email.destination_default)} : {}),
     ...(email?.ab ? {ab:{subject:email.ab.subject || '', share:Number(email.ab.share), hours:Number(email.ab.hours)}} : {})});
   // Whether removing the block loses something typed or chosen (a count alone is not).
@@ -91,9 +95,9 @@
     const request = options.request || call;
     const events = new AbortController(), signal = events.signal;
     let campaigns = [], rights = {}, sending = {enabled:false, paused:false}, threshold = 100, simulated = false, testNumbers = [], testEmail = '';
-    let choices = {audiences:[], templates:[], others:[], sources:{}, topics:{}, layouts:[], default_layout:'', blocks:{}, split:{shares:[], hours:[]}};
-    // The channel of the last new campaign, offered again; the email preview's dialog and its width.
-    let newChannel = 'whatsapp', dialog = null, frameWidth = 'desktop';
+    let choices = {audiences:[], senders:{}, templates:[], others:[], sources:{}, topics:{}, layouts:[], default_layout:'', blocks:{}, split:{shares:[], hours:[]}};
+    // The consent topic to take back when an email no longer goes to companies; the channel of the last new campaign, offered again; the email preview's dialog and its width.
+    let publicTopic = '', newChannel = 'whatsapp', dialog = null, frameWidth = 'desktop';
     let current = null, draft = null, saved = '', busy = '', error = '', stepError = '';
     // The destination chosen for the preview and the test of an email that shows each person theirs.
     let shownDestination = '';
@@ -118,7 +122,7 @@
     const isDraft = () => !current || current.status === 'draft';
     const editable = () => rights.can_prepare && isDraft();
     const snapshot = () => JSON.stringify(draft ? {channel:draft.channel, name:draft.name.trim(), audience:draft.audience_id, topic:draft.topic, template:draft.template_id, variables:draft.variables,
-      media:draft.media.trim(), email:draft.channel === 'email' ? draft.email : null} : null);
+      media:draft.media.trim(), email:draft.channel === 'email' ? cloneEmail(draft.email) : null} : null);
     const isEmail = () => draft?.channel === 'email';
     // The automatic journey whose message is open (#990); '' for a campaign.
     const journey = () => current?.journey || '';
@@ -286,7 +290,8 @@
       const {templates, others:unusable} = offered();
       const others = unusable.length ? '<details class="campaign-others"><summary>'+plural(unusable.length, 'modèle approuvé non utilisable', 'modèles approuvés non utilisables')+'</summary><ul>'
         +unusable.map(item => '<li><strong>'+esc(item.name)+' · '+esc(item.language)+'</strong> '+esc(item.reason)+'</li>').join('')+'</ul></details>' : '';
-      const email = isEmail();
+      const email = isEmail(), companies = email && toCompanies(draft.email);
+      if (companies) draft.topic = BUSINESS;
       editor.innerHTML = '<form class="campaign-form" data-campaign-form data-channel="'+(email ? 'email' : 'whatsapp')+'" novalidate>'
         +(current ? '' : '<fieldset class="campaign-group" data-channel-choice><legend>Canal</legend><div class="campaign-when campaign-channel">'
           +['whatsapp', 'email'].map(channel => '<label><input type="radio" name="channel" value="'+channel+'"'+(draft.channel === channel ? ' checked' : '')+lock+'> '
@@ -294,12 +299,13 @@
         +(journey() ? '<div class="campaign-journey"><button type="button" class="button compact" data-campaign="journeys">'+icon('arrow-left')+'<span>Parcours automatiques</span></button><h3 tabindex="-1">'+esc(draft.name)+'</h3></div>'
           : '<label class="field campaign-name">Nom de la campagne<input name="name" maxlength="120" required value="'+esc(draft.name)+'" autocomplete="off"'+lock+'></label>')
         +(rights.can_prepare ? '' : '<p class="campaign-note">'+icon('lock')+'<span>Lecture seule : préparer une campagne demande le droit « Préparer une campagne ».</span></p>')
+        +(email && !journey() ? senderHtml(lock) : '')
         +(journey() ? '' : '<fieldset class="campaign-group"><legend>Destinataires</legend><div class="campaign-fields">'
         +'<label class="field">Audience<select name="audience"'+lock+'><option value="">Choisir…</option>'+choices.audiences.map(item => '<option value="'+item.id+'"'+(item.id === draft.audience_id ? ' selected' : '')+'>'
           +esc(item.name)+(item.count === null ? '' : ' · '+number(item.count))+'</option>').join('')+'</select></label>'
-        +'<label class="field">Thème du consentement<select name="topic"'+lock+'><option value="">Tous les thèmes</option>'+Object.entries(choices.topics).map(([key, label]) => '<option value="'+esc(key)+'"'
+        +'<label class="field">Thème du consentement<select name="topic"'+(companies ? ' disabled' : lock)+'><option value="">Tous les thèmes</option>'+Object.entries(choices.topics).map(([key, label]) => '<option value="'+esc(key)+'"'
           +(key === draft.topic ? ' selected' : '')+'>'+esc(label)+'</option>').join('')+'</select></label></div>'
-        +'<p class="campaign-hint">Seules les personnes qui acceptent le marketing '+(email ? 'par email' : 'WhatsApp')+' (et ce thème) et qui ne sont pas sur la liste de suppression reçoivent le message.</p></fieldset>')
+        +'<p class="campaign-hint">'+(companies ? 'Seuls les contacts B2B de l’audience qui acceptent le marketing par email et le thème Business, et qui ne sont pas sur la liste de suppression, reçoivent le message.' : 'Seules les personnes qui acceptent le marketing '+(email ? 'par email' : 'WhatsApp')+' (et ce thème) et qui ne sont pas sur la liste de suppression reçoivent le message.')+'</p></fieldset>')
         +(email ? emailHtml(lock)+'<div class="campaign-actions" data-campaign-actions></div></form>' : '<fieldset class="campaign-group"><legend>Modèle</legend>'+proposalHtml()+'<label class="field">Modèle marketing approuvé<select name="template"'+lock+'><option value="">Choisir…</option>'
         +templates.map(item => '<option value="'+esc(item.id)+'"'+(item.id === draft.template_id ? ' selected' : '')+'>'+esc(item.name+' · '+item.language)+'</option>').join('')+'</select></label>'
         +(draft.template_id && !template() ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>Le modèle enregistré n’est plus approuvé : choisissez-en un autre.</span></p>' : '')
@@ -309,6 +315,15 @@
       window.PrototypeControls?.enhance?.(editor);
       renderActions();
       void loadCatalogue(); void loadPromos();
+    }
+
+    // Who an email leaves from, with the address people see.
+    function senderHtml(lock) {
+      const chosen = toCompanies(draft.email) ? BUSINESS : 'marketing', address = choices.senders[chosen];
+      return '<fieldset class="campaign-group"><legend>Expéditeur</legend><div class="campaign-when campaign-channel">'
+        +[['marketing', 'Grand public', 'user-group'], [BUSINESS, 'Entreprises', 'building']].map(([key, label, symbol]) => '<label><input type="radio" name="sender" value="'+key+'"'+(key === chosen ? ' checked' : '')+lock+'> '
+          +icon(symbol)+' '+label+'</label>').join('')+'</div>'
+        +'<p class="campaign-hint">'+(address ? 'Part de '+esc(address)+'.' : 'Adresse d’expédition à renseigner dans « Réglages marketing ».')+'</p></fieldset>';
     }
 
     // The journey's own text until Meta approved it: what it says, then where it stands, or the button that submits it.
@@ -556,7 +571,7 @@
         +(item.status === 'paused' ? command('resume', 'Reprendre', 'play', ' primary') : '')
         +(['scheduled', 'sending', 'paused'].includes(item.status) ? command('stop', 'Arrêter', 'stop', ' is-danger') : '');
       editor.innerHTML = '<div class="campaign-follow"><div class="campaign-follow-head"><h3>'+esc(item.name)+'</h3>'+badge(item)+'</div>'
-        +'<p class="campaign-meta">'+esc([email ? 'Email' : 'WhatsApp', item.audience || 'Audience supprimée', item.topic ? choices.topics[item.topic] || item.topic : 'Tous les thèmes', email ? (item.ab ? '' : item.email?.subject) : item.template].filter(Boolean).join(' · '))+'</p>'
+        +'<p class="campaign-meta">'+esc([email ? item.channel_label : 'WhatsApp', item.audience || 'Audience supprimée', item.topic ? choices.topics[item.topic] || item.topic : 'Tous les thèmes', email ? (item.ab ? '' : item.email?.subject) : item.template].filter(Boolean).join(' · '))+'</p>'
         +(item.note ? '<p class="campaign-note" role="status">'+icon('circle-info')+'<span>'+esc(item.note)+'</span></p>' : '')
         +(item.status === 'scheduled' ? '<p class="campaign-reach">Envoi prévu le '+esc(when(item.scheduled_at))+' à '+plural(total, 'destinataire', 'destinataires')+' (liste arrêtée au lancement).</p>'
           : '<div class="campaign-progress"><div class="campaign-progress-label"><span>'+number(done)+' sur '+plural(total, 'destinataire', 'destinataires')+' traités</span><span>'+percent+' %</span></div>'
@@ -769,9 +784,9 @@
         +' · '+number(limit.capacity)+' encore possibles pour les campagnes. Au-delà, l’envoi reprend seul.</p>';
     }
 
-    // The marketing emails' daily cap (« Réglages marketing »), every campaign together; nothing without one.
-    function capHtml(cap) {
-      return !cap?.cap ? '' : '<p class="campaign-meta">'+icon('gauge')+' Plafond quotidien : '+number(cap.used)+' / '+plural(cap.cap, 'email', 'emails')+' sur 24 h, toutes campagnes confondues'
+    // The daily cap of the email's sender (« Réglages marketing »), its campaigns together; nothing without one.
+    function capHtml(cap, companies) {
+      return !cap?.cap ? '' : '<p class="campaign-meta">'+icon('gauge')+' Plafond quotidien : '+number(cap.used)+' / '+plural(cap.cap, 'email', 'emails')+(companies ? ' aux entreprises' : '')+' sur 24 h, toutes campagnes confondues'
         +(cap.days > 1 ? ' · envoi sur environ '+number(cap.days)+' jours' : '')+'. Au-delà, l’envoi reprend seul.</p>';
     }
 
@@ -876,7 +891,7 @@
         +(p.contacts ? '<p class="campaign-meta">Sur '+plural(p.contacts, 'contact', 'contacts')+' de l’audience</p>' : '')+reasons
         +(simulated && p.count ? '<p class="campaign-note">'+icon('flask')+'<span>Hors production : '+plural(p.live, 'adresse @triplan.ma recevrait', 'adresses @triplan.ma recevraient')
           +' l’email ; '+plural(p.simulated, 'envoi simulé', 'envois simulés')+'.</span></p>' : '')
-        +capHtml(p.cap)+split+places+email+problems+(stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')
+        +capHtml(p.cap, toCompanies(draft.email))+split+places+email+problems+(stepError ? '<p class="campaign-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(stepError)+'</span></p>' : '')
         +test+approvalHtml(approvalNeeded, approved, ready)+launch;
     }
 
@@ -934,7 +949,7 @@
         ['Début de l’envoi', item.started_at, ''], ['Mise en pause', item.status === 'paused' ? item.paused_at : '', item.paused_by || (item.status === 'paused' ? 'automatique' : '')],
         ['Arrêtée', item.stopped_at, item.stopped_by], ['Terminée', item.finished_at, '']].filter(row => row[1]);
       // Meta's cost and daily limit are WhatsApp's.
-      return (email ? (['scheduled', 'sending', 'paused'].includes(item.status) ? capHtml(stats.cap) : '') : '<p class="campaign-cost">'+icon('coins')+'<span>Coût réel : '+(stats.cost ? esc(stats.cost.label) : 'indisponible')+'</span></p>'+limitHtml(stats.limit))
+      return (email ? (['scheduled', 'sending', 'paused'].includes(item.status) ? capHtml(stats.cap, toCompanies(item.email)) : '') : '<p class="campaign-cost">'+icon('coins')+'<span>Coût réel : '+(stats.cost ? esc(stats.cost.label) : 'indisponible')+'</span></p>'+limitHtml(stats.limit))
         +'<ol class="campaign-timeline">'+rows.map(([label, at, by]) => '<li><span>'+esc(label)+'</span><span>'+esc(when(at))+(by ? ' · '+esc(by) : '')+'</span></li>').join('')+'</ol>'
         +(item.tested?.at ? '<p class="campaign-meta">Test le '+esc(when(item.tested.at))+(item.tested.to ? ' vers '+(email ? '' : '+')+esc(item.tested.to) : '')+(item.tested.by ? ' par '+esc(item.tested.by) : '')+'</p>' : '')
         +(item.approved?.at ? '<p class="campaign-meta">Validée le '+esc(when(item.approved.at))+' par '+esc(item.approved.by)+'</p>' : '');
@@ -1025,7 +1040,7 @@
     function open(item) {
       shownView?.destroy(); shownView = null;
       comparing = false; delete page.dataset.view;
-      current = item || null;
+      current = item || null; publicTopic = '';
       draft = item ? {channel:item.channel || 'whatsapp', name:item.name, audience_id:item.audience_id, topic:item.topic, template_id:item.template_id, variables:copy(item.variables),
           media:item.media || '', email:cloneEmail(item.email), when:'now', at:''}
         : (rights.can_prepare ? {channel:newChannel, name:'', audience_id:0, topic:'', template_id:'', variables:{}, media:'',
@@ -1108,6 +1123,7 @@
         const later = draft.when === 'later';
         if (later && !draft.at) { stepError = 'Choisissez la date et l’heure de l’envoi.'; renderPanel(); panel.querySelector('[data-launch-at]')?.focus(); return; }
         const details = [{label:'Destinataires', value:number(preview?.count)}, {label:'Audience', value:current.audience},
+          ...(isEmail() && choices.senders[toCompanies(draft.email) ? BUSINESS : 'marketing'] ? [{label:'Expéditeur', value:choices.senders[toCompanies(draft.email) ? BUSINESS : 'marketing']}] : []),
           ...(!isEmail() ? [{label:'Modèle', value:current.template}] : !draft.email.ab ? [{label:'Objet', value:draft.email.subject}]
             : [{label:'Objet A', value:draft.email.subject}, {label:'Objet B', value:draft.email.ab.subject},
               {label:'Test A/B', value:draft.email.ab.share+' % de l’audience, puis le plus ouvert '+plural(draft.email.ab.hours, 'heure', 'heures')+' après'}]), {label:'Envoi', value:later ? when(draft.at) : 'Maintenant'},
@@ -1281,6 +1297,15 @@
         editor.querySelector('input[name="channel"]:checked')?.focus();
         return;
       }
+      if (event.target.matches('input[name="sender"]') && draft) {
+        read();
+        // Companies accept the « Business » topic: the form shows it, and takes the previous one back with the public's sender.
+        if (event.target.value === BUSINESS) { publicTopic = draft.topic; draft.email.sender = draft.topic = BUSINESS; } else { delete draft.email.sender; draft.topic = publicTopic; }
+        stepError = '';
+        renderEditor(); renderActions(); lockSteps(); schedulePreview(true);
+        editor.querySelector('input[name="sender"]:checked')?.focus();
+        return;
+      }
       if (!event.target.closest('[data-campaign-form]') || event.target.name === 'name') return;
       if (read() === 'template') {
         // Another template: its variables and media replace the previous ones.
@@ -1295,7 +1320,7 @@
 
     const ready = (async () => {
       const [data, criteria] = await Promise.all([request('list', signal), request('options', signal)]);
-      apply(data); choices = {audiences:criteria.audiences || [], templates:criteria.templates || [], others:criteria.others || [], sources:criteria.sources || {}, topics:criteria.topics || {},
+      apply(data); choices = {audiences:criteria.audiences || [], senders:criteria.senders || {}, templates:criteria.templates || [], others:criteria.others || [], sources:criteria.sources || {}, topics:criteria.topics || {},
         layouts:criteria.layouts || [], default_layout:criteria.default_layout || '', blocks:criteria.blocks || {},
         split:criteria.subject_split || {shares:[], hours:[]}};
       page.removeAttribute('aria-busy');

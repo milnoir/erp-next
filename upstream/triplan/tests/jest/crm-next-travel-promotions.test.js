@@ -81,7 +81,7 @@ test('the state choice filters locally; a code, its pen or its row opens the rec
   expect(rowsShown()).toEqual([7104]);expect(dt.lastReset).toBe(true);expect(listCalls()).toHaveLength(1);
   document.querySelector('[data-pipe-field="state"] [data-pipe-value="all"]').click();await settle();
   document.querySelector('.promotion-open[data-promotion-open="7102"]').click();
-  document.querySelector('.promotion-row-actions [data-promotion-open="7103"]').click();
+  document.querySelector('.table-actions [data-promotion-open="7103"]').click();
   options().onRowClick({id:7104});
   expect(adapter.open.mock.calls).toEqual([[7102],[7103],[7104]]);
   const copy=document.querySelector('[data-promotion-copy="7101"]');copy.click();await settle();

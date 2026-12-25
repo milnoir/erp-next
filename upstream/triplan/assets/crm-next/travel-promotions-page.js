@@ -27,8 +27,8 @@
   const discount=record=>'<span class="promotion-stack"><strong>'+esc(record.discount)+'</strong>'+notes(record).map(note=>'<small class="promotion-note">'+note+'</small>').join('')+'</span>';
   function actions(record){
     const off=pending.has(record.id)?' disabled aria-busy="true"':'';
-    return '<div class="promotion-row-actions"><button type="button" class="icon-button" data-promotion-open="'+record.id+'" data-admin-row-click-ignore aria-label="'+esc('Modifier '+record.name)+'" title="Modifier">'+icon('pen')+'</button>'
-      +(record.state!=='archived'?'<button type="button" class="icon-button promotion-archive" data-promotion-archive="'+record.id+'" data-admin-row-click-ignore aria-label="'+esc('Archiver '+record.name)+'" title="Archiver"'+off+'>'+icon('box-archive')+'</button>':'')+'</div>';
+    return '<div class="table-actions"><button type="button" class="icon-button" data-promotion-open="'+record.id+'" data-admin-row-click-ignore aria-label="'+esc('Modifier '+record.name)+'" title="Modifier">'+icon('pen')+'</button>'
+      +(record.state!=='archived'?'<button type="button" class="icon-button is-danger" data-promotion-archive="'+record.id+'" data-admin-row-click-ignore aria-label="'+esc('Archiver '+record.name)+'" title="Archiver"'+off+'>'+icon('box-archive')+'</button>':'')+'</div>';
   }
   function columns(){
     const column=(key,title,display=record=>esc(record[key]||'—'),extra={})=>({data:key,name:key,title,defaultContent:'',filterable:true,filterConfig:{type:'text-multi',placeholder:'Rechercher…'},render:(value,type,record)=>type==='display'?display(record):value??'',...extra});
@@ -42,7 +42,7 @@
       column('validity','Validité',undefined,{className:'promotion-wrap-cell',width:'170px'}),
       column('usage_count','Usage',record=>esc(P().usage(record)),{filterConfig:{type:'number'},className:'promotion-number-cell',width:'110px'}),
       choice('status','État',Object.values(P().STATES),record=>P().state(record),{width:'110px'}),
-      {data:'id',name:'actions',title:'Actions',className:'promotion-actions-cell',width:'96px',defaultContent:'',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,filterable:false,orderable:false,searchable:false,render:(value,type,record)=>type==='display'?actions(record):''}
+      {data:'id',name:'actions',title:'Actions',className:'table-actions-cell table-actions-2',defaultContent:'',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,filterable:false,orderable:false,searchable:false,render:(value,type,record)=>type==='display'?actions(record):''}
     ];
   }
   const pipeField=(key,caption,items)=>'<div class="crm-pipe-field" data-pipe-field="'+key+'" data-caption="'+caption+'"><button class="crm-pipe-trigger" popovertarget="travel-promotions-pipe-'+key+'" aria-expanded="false" aria-haspopup="menu"><span data-pipe-caption>'+caption+'</span>'+icon('chevron-down')+'</button><div class="crm-pipe-menu" id="travel-promotions-pipe-'+key+'" popover="auto" role="menu" aria-label="'+caption+'">'+items.map(([value,label])=>'<button role="menuitemradio" aria-checked="false" data-pipe-value="'+esc(value)+'"><span data-pipe-label>'+esc(label)+'</span><span data-pipe-count>—</span></button>').join('')+'</div></div>';

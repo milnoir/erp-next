@@ -33,7 +33,7 @@
   function actions(row){
     if(!register.can_cancel||!row.cancel)return '';
     const title=row.cancel.coupon_id?'Annuler le déblocage du coupon':'Annuler la transaction de points',off=pending.has(row.id)?' disabled aria-busy="true"':'';
-    return '<button type="button" class="icon-button loyalty-cancel" data-loyalty-cancel="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc(title+' : '+(row.contact_name||'Contact #'+row.contact_id)+', '+signed(row.points)+' pts')+'" title="'+title+'"'+off+'>'+icon('ban')+'</button>';
+    return '<div class="table-actions"><button type="button" class="icon-button is-danger" data-loyalty-cancel="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc(title+' : '+(row.contact_name||'Contact #'+row.contact_id)+', '+signed(row.points)+' pts')+'" title="'+title+'"'+off+'>'+icon('ban')+'</button></div>';
   }
   function columns(){
     const column=(name,title,display=row=>esc(row[name]||'—'),extra={})=>({data:name,name,title,defaultContent:'',filterable:true,filterConfig:{type:'text-multi',placeholder:'Rechercher…'},render:(value,type,row)=>type==='display'?display(row):value??'',...extra});
@@ -52,7 +52,7 @@
       figure('points','Points',points),
       column('source','Origine',undefined,{className:'loyalty-wrap-cell',width:'200px'}),
       column('details','Détails / expiration',undefined,{className:'loyalty-wrap-cell',width:'280px'}),
-      ...(register.can_cancel?[{data:'id',name:'actions',title:'Actions',className:'loyalty-actions-cell',width:'72px',defaultContent:'',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,filterable:false,orderable:false,searchable:false,render:(value,type,row)=>type==='display'?actions(row):''}]:[])
+      ...(register.can_cancel?[{data:'id',name:'actions',title:'Actions',className:'table-actions-cell table-actions-1',defaultContent:'',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,filterable:false,orderable:false,searchable:false,render:(value,type,row)=>type==='display'?actions(row):''}]:[])
     ];
   }
   const pipeField=(key,caption,items)=>'<div class="crm-pipe-field" data-pipe-field="'+key+'" data-caption="'+caption+'"><button class="crm-pipe-trigger" popovertarget="loyalty-pipe-'+key+'" aria-expanded="false" aria-haspopup="menu"><span data-pipe-caption>'+caption+'</span>'+icon('chevron-down')+'</button><div class="crm-pipe-menu" id="loyalty-pipe-'+key+'" popover="auto" role="menu" aria-label="'+caption+'">'+items.map(([value,label])=>'<button role="menuitemradio" aria-checked="false" data-pipe-value="'+esc(value)+'"><span data-pipe-label>'+esc(label)+'</span><span data-pipe-count>—</span></button>').join('')+'</div></div>';

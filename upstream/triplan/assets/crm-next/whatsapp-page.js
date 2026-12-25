@@ -98,7 +98,7 @@
     return row.leadUrl?'<a class="whatsapp-lead" href="'+esc(row.leadUrl)+'" data-admin-row-click-ignore title="'+esc('Ouvrir le lead #'+row.leadId)+'">'+content+'</a>':'<span class="whatsapp-lead">'+content+'</span>';
   }
   const entity=(id,label)=>id?'<span class="whatsapp-entity" title="'+esc(label||'#'+id)+'">'+esc(label||'#'+id)+'</span>':'—';
-  const detailButton=row=>'<button type="button" class="icon-button" data-whatsapp-open="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc('Voir le détail du message #'+row.id)+'" title="Voir le détail">'+icon('eye')+'</button>';
+  const detailButton=row=>'<div class="table-actions"><button type="button" class="icon-button" data-whatsapp-open="'+row.id+'" data-admin-row-click-ignore aria-label="'+esc('Voir le détail du message #'+row.id)+'" title="Voir le détail">'+icon('eye')+'</button></div>';
   const options=(facet,labels={})=>Object.entries(facets[facet]||{}).map(([value,label])=>({value,label:(Array.isArray(labels[value])?labels[value][0]:labels[value])||String(label)}));
   function schema(){
     const column=(name,title,render,filterConfig,extra={})=>({data:null,name,title,defaultContent:'',orderable:SORTED.has(name),filterable:!!filterConfig,...(filterConfig?{filterConfig}:{}),
@@ -120,7 +120,7 @@
       column('error_message','Diagnostic',row=>row.error?'<span class="whatsapp-entity whatsapp-error" title="'+esc(row.error)+'">'+esc(row.error)+'</span>':'—',text('Texte du diagnostic'),{key:'error',className:'whatsapp-wrap-cell'}),
       column('site_host','Site',row=>esc(row.site||'—'),{type:'multi-select',options:options('sites')},{key:'site'}),
       column('id','ID du message',row=>'<span class="whatsapp-number">#'+row.id+'</span>',text('ID du message'),{width:'110px'}),
-      {data:null,name:'detail',title:'Détail',defaultContent:'',orderable:false,filterable:false,className:'whatsapp-actions-cell',width:'72px',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,searchable:false,
+      {data:null,name:'detail',title:'Actions',defaultContent:'',orderable:false,filterable:false,className:'table-actions-cell table-actions-1',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,searchable:false,
         render:(value,type,row)=>type==='display'?detailButton(row):''},
     ];
   }
@@ -382,8 +382,8 @@
       return '<tr data-template="'+esc(key)+'"><td data-label="Modèle"><strong>'+esc(title)+'</strong>'+(template.label?'<small>'+esc(template.name)+'</small>':'')+'</td>'
         +'<td data-label="Langue"><span class="whatsapp-language">'+esc(template.language)+'</span></td>'
         +'<td data-label="Utilisé par"><span class="whatsapp-uses">'+(uses.length?uses.map(use=>use.href?'<a class="whatsapp-use" href="'+esc(use.href)+'">'+esc(use.label)+'</a>':'<span class="whatsapp-use">'+esc(use.label)+'</span>').join(''):'<span class="whatsapp-use is-free">Disponible</span>')+'</span></td>'
-        +'<td class="whatsapp-library-actions"><button type="button" class="icon-button" data-whatsapp-template-edit="'+esc(key)+'" aria-label="'+esc('Modifier '+template.name+' · '+template.language)+'" title="Modifier">'+icon('pen')+'</button>'
-        +'<button type="button" class="icon-button" data-whatsapp-template-delete="'+esc(key)+'" aria-label="'+esc('Supprimer '+template.name+' · '+template.language)+'" title="'+(uses.length?'Réaffectez ce modèle avant de le supprimer.':'Supprimer de la bibliothèque')+'"'+(uses.length?' disabled':'')+'>'+icon('trash-can')+'</button></td></tr>';
+        +'<td class="whatsapp-library-actions"><div class="table-actions"><button type="button" class="icon-button" data-whatsapp-template-edit="'+esc(key)+'" aria-label="'+esc('Modifier '+template.name+' · '+template.language)+'" title="Modifier">'+icon('pen')+'</button>'
+        +'<button type="button" class="icon-button is-danger" data-whatsapp-template-delete="'+esc(key)+'" aria-label="'+esc('Supprimer '+template.name+' · '+template.language)+'" title="'+(uses.length?'Réaffectez ce modèle avant de le supprimer.':'Supprimer de la bibliothèque')+'"'+(uses.length?' disabled':'')+'>'+icon('trash-can')+'</button></div></td></tr>';
     }).join(''):'<tr><td colspan="4" class="whatsapp-library-empty">Aucun modèle. Ajoutez un modèle déjà approuvé dans Meta.</td></tr>';
     const fill=(name,options,value,empty)=>{const form=q('[data-whatsapp-usage="'+name+'"]');if(!form)return;const select=form.elements.template;
       if(form.dataset.dirty!=='true')select.innerHTML='<option value="">'+esc(empty)+'</option>'+choices(options.map(([key,template])=>[key,named(template)+' · '+template.language]),value);};

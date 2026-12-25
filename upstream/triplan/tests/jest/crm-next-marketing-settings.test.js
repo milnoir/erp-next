@@ -117,7 +117,7 @@ describe('marketing settings page',()=>{
     await send('1500');
     expect(request).toHaveBeenLastCalledWith('email_daily_cap',expect.any(AbortSignal),{email_daily_cap:'1500'});
     expect(notice).toHaveBeenLastCalledWith('Plafond des emails enregistré.');
-    expect(card().textContent.replace(/\s/g,' ')).toContain('Au plus 1 500 emails marketing sur 24 heures, toutes campagnes confondues.');
+    expect(card().textContent.replace(/\s/g,' ')).toContain('Au plus 1 500 emails marketing au grand public sur 24 heures, toutes campagnes confondues.');
     expect(card().querySelector('.marketing-settings-meta').textContent).toMatch(/^Modifié le .+ par Admin Triplan$/);
     expect(host.querySelector('[name="weekly_cap"]').value).toBe('5'); // Typed, not saved: still there.
     expect(document.activeElement).toBe(cap());
@@ -137,6 +137,18 @@ describe('marketing settings page',()=>{
     await send('');
     expect(request).toHaveBeenLastCalledWith('email_daily_cap',expect.any(AbortSignal),{email_daily_cap:''});
     expect(card().textContent).toContain('Aucun plafond');
+  });
+
+  // The emails to companies (#1311) have their own cap.
+  test('the companies’ daily cap is saved apart from the public one',async()=>{
+    await mount();
+    const card=()=>host.querySelector('[data-cap="business_daily_cap"]');
+    expect(card().querySelector('h3').textContent).toBe('Plafond quotidien des emails aux entreprises');
+    request.mockImplementation(async()=>state({business_daily_cap:20,business_daily_cap_at:'2026-12-25T13:00:00+00:00',business_daily_cap_by:'Admin Triplan'}));
+    card().querySelector('input').value='20';card().querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();
+    expect(request).toHaveBeenLastCalledWith('business_daily_cap',expect.any(AbortSignal),{business_daily_cap:'20'});
+    expect(card().textContent).toContain('Au plus 20 emails aux entreprises sur 24 heures');
+    expect(host.querySelector('[data-cap="email_daily_cap"]').textContent).toContain('Aucun plafond');
   });
 
   test('without the settings right the cap is shown, not editable',async()=>{

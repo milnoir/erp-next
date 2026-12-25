@@ -930,3 +930,57 @@ test('with fewer than two launched campaigns there is nothing to compare; the fo
   expect(q('[data-campaign="compare"]')).toBeNull();
   expect(texts('.campaign-tile')).toContain('3Désinscriptionssous 30 jours');
 });
+
+// An email to companies (#1311): its own sender, B2B contacts only, the « Business » topic.
+describe('the sender of an email (#1311)',()=>{
+  const senders={marketing:'news@news.triplan.ma',business:'equipe@business.triplan.ma'};
+  const pick=async value=>{const radio=q('input[name="sender"][value="'+value+'"]');radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));await wait();};
+  const hint=()=>text(q('input[name="sender"]').closest('fieldset').querySelector('.campaign-hint'));
+  beforeEach(()=>{withEmail();Object.assign(options,{senders,topics:{group_trips:'Voyages en groupe',activities:'Activités',business:'Business'}});rows[0]=emailCampaign(3);});
+
+  test('choosing companies fixes the topic and says who receives; the public sender takes everything back',async()=>{
+    await mount();
+    expect([q('input[name="sender"]:checked').value,hint(),q('[name="topic"]').value]).toEqual(['marketing','Part de news@news.triplan.ma.','group_trips']);
+    await pick('business');
+    expect([hint(),q('[name="topic"]').value,q('[name="topic"]').disabled]).toEqual(['Part de equipe@business.triplan.ma.','business',true]);
+    expect(text(q('.campaign-editor'))).toContain('Seuls les contacts B2B de l’audience');
+    expect(document.activeElement).toBe(q('input[name="sender"][value="business"]'));
+    const sent=calls('preview').at(-1)[2];
+    expect([sent.topic,JSON.parse(sent.email).sender]).toEqual(['business','business']);
+    expect(q('button[type="submit"]').hasAttribute('aria-disabled')).toBe(false);
+    await pick('marketing');
+    expect([q('[name="topic"]').value,q('[name="topic"]').disabled]).toEqual(['group_trips',false]);
+    expect(JSON.parse(calls('preview').at(-1)[2].email)).not.toHaveProperty('sender');
+    expect(q('button[type="submit"]').getAttribute('aria-disabled')).toBe('true'); // As it was saved: nothing to save.
+  });
+
+  test('a saved campaign to companies opens with its sender, and a missing address is said',async()=>{
+    options.senders={...senders,business:''};
+    rows[0]=emailCampaign(3,{channel_label:'Email entreprises',topic:'business',email:{...message,sender:'business'}});
+    await mount();
+    expect([q('input[name="sender"]:checked').value,hint(),q('[name="topic"]').disabled]).toEqual(['business','Adresse d’expédition à renseigner dans « Réglages marketing ».',true]);
+    expect(texts('.campaign-item-meta')[0]).toContain('Email entreprises');
+    expect(q('button[type="submit"]').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  test('the sender stays while the message is typed, and is saved with it',async()=>{
+    await mount();
+    const subject=()=>q('[name="subject"]'),off=()=>q('button[type="submit"]').getAttribute('aria-disabled');
+    await pick('business');
+    type(subject(),'Séminaires 2027');
+    q('[data-campaign-form]').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await wait(0);
+    const sent=calls('save')[0][2],email=JSON.parse(sent.email);
+    expect([sent.topic,email.sender,email.subject]).toEqual(['business','business','Séminaires 2027']);
+    // Opened again as saved: typing then undoing leaves nothing to save.
+    rows[0]=emailCampaign(3,{topic:'business',email:{...message,sender:'business'}});
+    await mount();
+    type(subject(),'Autre');expect(off()).toBeNull();
+    type(subject(),message.subject);expect(off()).toBe('true');
+  });
+
+  test('WhatsApp and the automatic journeys have no sender to choose',async()=>{
+    rows[0]=campaign(3,'Désert hiver');
+    await mount();
+    expect(q('input[name="sender"]')).toBeNull();
+  });
+});

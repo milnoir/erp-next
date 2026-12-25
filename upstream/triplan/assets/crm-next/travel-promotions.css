@@ -23,8 +23,6 @@ td.promotion-number-cell { font-variant-numeric:tabular-nums; }
 .promotion-code { display:inline-flex; align-items:center; gap:4px; min-width:0; }
 .promotion-code code { padding:2px 6px; border-radius:6px; background:var(--field); color:var(--text); font-size:12px; font-weight:700; letter-spacing:.02em; overflow-wrap:anywhere; }
 .promotion-code .icon-button { flex:none; }
-.promotion-row-actions { display:flex; align-items:center; gap:4px; min-width:72px; }
-.promotion-archive:hover { color:var(--danger); }
 /* Narrow panes: one card per code, the actions stay in reach. */
 .promotion-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
 .promotion-list::-webkit-scrollbar { display:none; }

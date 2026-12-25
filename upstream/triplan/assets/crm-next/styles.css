@@ -749,6 +749,25 @@ body .list-pane .crm-table-filter-group .crm-table-filter-clear > i { width:18px
 .table-region [data-column-pin-boundary="left"] { border-right:1px solid var(--control-border); }
 .table-region [data-column-pin-boundary="right"] { border-left:1px solid var(--control-border); margin-inline-start:auto; }
 .table-region [data-column-pin="right"] .admin-col-resizer { right:auto; left:0; }
+/* Row actions (#1743): the toolbar's icon buttons, in one column pinned on the right and exactly as wide as they are.
+   The column takes .table-actions-cell and the most buttons a row can show, .table-actions-1 to -3; its cells hold a
+   .table-actions. The action that removes or cancels is .is-danger: it keeps the right edge on every row. */
+.table-actions { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
+.table-actions .icon-button { width:var(--workspace-control-height); min-width:var(--workspace-control-height); height:var(--workspace-control-height); min-height:var(--workspace-control-height); border-color:var(--border); border-radius:6px; background:var(--surface); color:var(--muted); font-size:13px; }
+.table-actions .icon-button:hover:not(:disabled) { border-color:var(--accent-ink); background:var(--accent-soft); color:var(--accent-ink); }
+.table-actions .icon-button.is-danger:hover:not(:disabled) { border-color:var(--danger-border); background:var(--danger-surface); color:var(--danger); }
+.table-actions .icon-button:disabled { opacity:.4; cursor:default; }
+.table-actions-2 { --table-actions-count:2; }
+.table-actions-3 { --table-actions-count:3; }
+.table-region :is(th,td).table-actions-cell { --table-actions-width:calc(var(--table-actions-count,1) * (var(--workspace-control-height) + 6px) - 6px); flex:none; width:max(68px,calc(var(--table-actions-width) + 24px)); padding-inline:10px; border-left-color:var(--border); }
+/* The last scrolling column takes the spare width, so no gap opens before the actions. */
+.table-region tr:has(> .table-actions-cell) > [data-fill-column] { flex-grow:1; max-width:none!important; }
+/* It has no column menu: the title takes the room every other header keeps for one. */
+.table-region .dataTable th.table-actions-cell { padding-inline:4px!important; }
+.table-region th.table-actions-cell .dt-column-title { text-align:center; }
+.table-region th.table-actions-cell .admin-col-actions { display:none; }
+.table-region .table-actions-cell .table-actions { justify-content:flex-start; width:var(--table-actions-width); margin-inline:auto; }
+.table-region .table-actions-cell .is-danger { margin-inline-start:auto; }
 .col-menu-dropdown { display:none; position:absolute; z-index:100; padding:6px; background:var(--surface); border:1px solid var(--border); border-radius:9px; box-shadow:var(--crm-shadow-lg); font:12px/1.45 Inter,Arial,sans-serif; min-width:230px; max-height:80dvh; overflow:auto; }
 .col-menu-dropdown.open { display:block; }
 .col-menu-item { display:flex; align-items:center; gap:8px; padding:9px; width:100%; text-align:left; border-radius:5px; font:inherit; color:var(--text); }

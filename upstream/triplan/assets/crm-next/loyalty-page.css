@@ -14,7 +14,6 @@ td.loyalty-number-cell { font-variant-numeric:tabular-nums; }
 .loyalty-points.is-debit { color:var(--danger); }
 .loyalty-muted { color:var(--muted); }
 .loyalty-due { white-space:nowrap; }
-.loyalty-cancel:hover { color:var(--danger); }
 .loyalty-reason textarea { width:100%; min-height:72px; resize:vertical; }
 /* Narrow panes: one card per entry or contact, the action stays in reach. */
 .loyalty-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }

@@ -94,6 +94,12 @@ test('« Rappel WhatsApp » is offered on pending evaluations and handed to the 
   expect(adapter.notice).toHaveBeenCalledWith('Publiez le planning équipe avant de renvoyer une évaluation.');
 });
 
+test('a click on the row opens the evaluation; its own buttons keep their role',async()=>{
+  await page.activate();await settle();
+  options.onRowClick(dt._triplanLocalSourceData.find(row=>row.id===7714));expect(adapter.open).toHaveBeenCalledWith(7714);
+  expect([...document.querySelectorAll('#team-evaluations-datatable tbody button')].every(button=>button.closest('[data-admin-row-click-ignore]'))).toBe(true);
+});
+
 test('« Supprimer » asks first, sends the version, then drops the row and closes its tab',async()=>{
   await page.activate();await settle();
   confirmed=false;document.querySelector('[data-team-evaluation-delete="7714"]').click();await settle();

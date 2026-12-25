@@ -1,6 +1,36 @@
+# Marketing: the team is told when a trip is rated badly (v2) — #991 — 2026-12-25
+
+- Epic #957. Branch `feature/991-low-score-alert-20261225` from `develop`; PR to `develop` only.
+- A client's recommendation or overall score of 6 or less rings the CRM's bell once. See
+  [MARKETING.md](MARKETING.md#trips-rated-badly-991).
+- On staging since 2026-12-25 (PR #1740), checked with invented scores, undone.
+- User decisions, 2026-12-25: no Google review request; the friend's gift of the referral programme is not decided, so the
+  rest of #991 waits.
+
+# Marketing: emails to companies from business.triplan.ma (v2) — #1311 — 2026-12-25
+
+- Epic #957. Branch `feature/1311-business-sender-20261225` from `develop`; PR to `develop` only.
+- « Expéditeur » in an email campaign: « Entreprises » leaves as « Triplan Business <equipe@business.triplan.ma> », to B2B
+  contacts that accept the Business topic only, with its own daily cap and its own pause (user decisions, 2026-12-25). See
+  [MARKETING.md](MARKETING.md#email-campaigns-975), « Emails to companies ».
+- On staging since 2026-12-25 (PR #1738): the SES configuration set `triplan-staging-b2b` and the sender are in place. Checked:
+  a test email to Amazon's test address, its delivery recorded in a second. A delay now keeps the server's answer (PR #1739).
+- Not checked: an open and a click. Test 41 and campaign 41 wait for the @triplan.ma mailbox: on 2026-12-25 the connection from SES to
+  Hostinger's mail server is cut each time (« 421 4.4.2 Connection closed unexpectedly »), for `news.triplan.ma` too, which arrived
+  in seconds on 2026-12-23. That server answers other senders. Ask Hostinger. Production's set and sender at the launch (#622).
+
+# CRM Next: one « Actions » column for every table, and evaluations open from their row (v2) — #1743, #1742 — 2026-12-25
+
+- Shared core (`styles.css`): to sync to ERP Next. Branch `feature/feedback-workspace-20261225` from `develop`; PR to
+  `develop` only.
+- Asked by the user: the same icon buttons as the bar above the table, header and cells of the same width. Used by team
+  evaluations, loyalty, promo codes, shop stock, email outbox and WhatsApp, then WhatsApp templates and advertising
+  costs, which are plain tables. How to use it: [DESIGN-CRM.md](DESIGN-CRM.md#row-actions-in-tables--25-december-2026).
+- « Évaluations équipe »: only the member's name opened the record; the row does too.
+
 # CRM Next: « Se déconnecter » in red in the account menu (v2) — #1735 — 2026-12-25
 
-- Shared core: to sync to ERP Next. Branch `fix/logout-red-20261225` from `develop`; PR to `develop` only.
+- On staging since 25 December (PR #1736), on ERP Next since `3447dab`.
 - Asked by the user. Text and icon use `--danger`, the hover `--danger-surface`, so both themes follow.
 
 # CRM Next: the copy button beside the number in the tasks list (v2) — #1732 — 2026-12-24
@@ -48,7 +78,8 @@
 - Epic #957. Branch `feature/995-satisfaction-20261224` from `develop`; PR to `develop` only.
 - Two minutes after « Résolue », the client rates the exchange from 1 to 5, on WhatsApp or by email; scores show in « Délais » by
   agent, channel and week. Off until an administrator turns it on. See [MARKETING.md](MARKETING.md#satisfaction-question-995).
-- Left: the trial on the test phone and a test address (the user's OK first).
+- On staging since 2026-12-24 (#1725), switched off, checked there without any real send. Left: the trial on the test phone and a
+  test address (the user's OK first).
 
 # CRM Next: link and unlink leads from the record (v2) — #1697 — 2026-12-24
 
@@ -88,7 +119,7 @@
 
 # Marketing: request form inside WhatsApp (v2) — #994, part 2 — 2026-12-24
 
-- Epic #957. Branch `feature/994-request-form-20261224` from `develop`; PR to `develop` only.
+- Epic #957. On staging since 2026-12-24 (PR #1719), switched off with part 1.
 - « Groupe privé » and « Entreprise » open a short form in WhatsApp; sent, it completes the person's « Nouveau » request or makes a
   new lead, tied to the conversation. See [MARKETING.md](MARKETING.md#request-form-inside-whatsapp-994-part-2).
 - Both forms exist as drafts on Meta's test account, valid. Left: the trial on the test phone, with part 1 (the user's OK
@@ -211,15 +242,18 @@ Synced to ERP Next with #1694 and pushed on 2026-12-24 (`062f9bc`, `6bb9aa0`).
   WhatsApp to who accepts it, else by email. Their three texts are in the code; Meta approved them on staging on 2026-12-24.
 - Real WhatsApp test on staging, started on 2026-12-24 (the user agreed): each text sent once to the test phone. The birthday and the
   trip's anniversary arrived; Meta refused the third one seconds later (131049, its limit of marketing messages per person).
-  Both arrived ones were then turned on with a click, for one test contact (208972, trip 208973): they must leave on 2026-12-25
-  from 10:00. **To do after that: read the figures and turn both off.**
+  Both arrived ones were then turned on with a click, for one test contact (208972, trip 208973): on 2026-12-25 each
+  left by itself at 10:02, once, to that contact only, and Meta reported both delivered 26 seconds later. Both are off again (the
+  switch's own function, run on the server: the test account's sign-in had expired). The user tapped « Voir les départs » in one of
+  them: the site counted one visit from `msg_wa`. As decided, the CRM shows no click figure for WhatsApp, only the requests.
 - That refusal still counted as a test that worked (branch `fix/990-whatsapp-refused-20261224`): a WhatsApp test or a journey's message
   refused after it left now counts as failed. The refused test of 2026-12-24 predates it, so « Retour » needs a new test.
 - « Arrêter les promotions » leaves every WhatsApp template and nothing replaces it (user, 2026-12-24; branch
   `feature/990-no-stop-button-20261224`): the CRM's own texts no longer have it, and a campaign no longer needs a way to
-  unsubscribe. On staging six templates have it at Meta. Editing one sends it back to review and changes its buttons' numbers, so
-  the message that uses it is chosen, saved and tested again. The two journeys' templates of the running test wait until it is over.
-- Not checked: openings and clicks by a real reader; an automatic WhatsApp message.
+  unsubscribe. Editing a template sends it back to review and changes its buttons' numbers, so the message that uses it is
+  chosen, saved and tested again. On staging the last two of six, the birthday's and the trip's anniversary, were edited and
+  approved again on 2026-12-25: no template has it any more.
+- Not checked: openings and clicks by a real reader of an email; the figures on « Parcours » for WhatsApp, read in the database only.
 
 # Campaigns: departures to fill (v2) — #988 — 2026-12-23
 

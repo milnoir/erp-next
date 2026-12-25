@@ -67,7 +67,7 @@
   const productName=product=>'<span class="commerce-product-cell">'+P().thumb(product.image_url)+'<span class="commerce-stack">'+opener(product)+'<small class="commerce-note">'+esc(productMeta(product))+'</small></span></span>';
   const stockCell=product=>{const level=P().stock(product);return '<span class="commerce-stack"><span class="commerce-badge '+level.tone+'">'+esc(level.label)+'</span><small class="commerce-note">'+esc(level.detail)+'</small></span>';};
   const stateCell=product=>'<span class="commerce-stack">'+P().status(product)+'<small class="commerce-note">'+esc(P().visibility(product))+'</small></span>';
-  const adjustButton=product=>canAdjust()?'<button type="button" class="icon-button" data-commerce-adjust-product="'+product.id+'" data-admin-row-click-ignore aria-label="'+esc('Ajuster le stock de '+product.title)+'" title="Ajuster le stock">'+icon('arrow-right-arrow-left')+'</button>':'';
+  const adjustButton=product=>canAdjust()?'<div class="table-actions"><button type="button" class="icon-button" data-commerce-adjust-product="'+product.id+'" data-admin-row-click-ignore aria-label="'+esc('Ajuster le stock de '+product.title)+'" title="Ajuster le stock">'+icon('arrow-right-arrow-left')+'</button></div>':'';
   function productColumns(){
     const categories=[...new Set(['Sans catégorie',...state.categories.map(item=>item.name),...state.products.map(product=>product.category_name)])];
     // The stock column sorts by units available; an untracked product comes first.
@@ -81,7 +81,7 @@
     ];
     columns[3].render=sortable(columns[3].render);
     // « Ajuster le stock » is the row's own action; the name opens the record.
-    if(canAdjust())columns.push({data:'id',name:'actions',title:'Actions',className:'commerce-actions-cell',width:'64px',defaultContent:'',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,filterable:false,orderable:false,searchable:false,render:(value,type,row)=>type==='display'?adjustButton(row):''});
+    if(canAdjust())columns.push({data:'id',name:'actions',title:'Actions',className:'table-actions-cell table-actions-1',defaultContent:'',fixedRight:true,pinnable:false,toggleable:false,reorderable:false,resizable:false,filterable:false,orderable:false,searchable:false,render:(value,type,row)=>type==='display'?adjustButton(row):''});
     return columns;
   }
   function productCard(product){

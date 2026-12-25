@@ -11,7 +11,7 @@
   const limit = value => Number(value).toLocaleString('fr-FR', {maximumFractionDigits:2})+'\u00a0%';
   const plural = (n, one, many) => count(n)+' '+(Number(n) > 1 ? many : one);
   const day = value => { const [y, m, d] = String(value).split('-').map(Number), text = new Date(y, m - 1, d).toLocaleDateString('fr-FR', {weekday:'short', day:'numeric', month:'short'}); return text.charAt(0).toUpperCase()+text.slice(1); };
-  const STREAMS = {transactional:'Messages automatiques', marketing:'Marketing', inbox:'Boîte de réception'};
+  const STREAMS = {transactional:'Messages automatiques', marketing:'Marketing', business:'Marketing entreprises', inbox:'Boîte de réception'};
   const STATUS = {good:['Bon', 'circle-check'], watch:['À surveiller', 'triangle-exclamation'], bad:['Critique', 'circle-exclamation'], none:['Aucun envoi', 'circle-minus']};
   const DMARC = {none:'Surveillance (p=none)', quarantine:'Quarantaine (p=quarantine)', reject:'Rejet (p=reject)', missing:'Absent', invalid:'Enregistrement invalide', unknown:'Le DNS n’a pas répondu'};
   const DMARC_TONE = {none:'watch', quarantine:'good', reject:'good', missing:'bad', invalid:'bad', unknown:'none'};

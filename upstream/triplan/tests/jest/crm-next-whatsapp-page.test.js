@@ -50,7 +50,7 @@ afterEach(()=>page?.destroy());
 test('« Journal » opens by default and asks the classic endpoint for one page with the classic columns',async()=>{
   setup();await page.activate();await settle();
   expect(page.view()).toBe('logs');expect(config.mode).toBe('server');expect(config.serverSort).toBe(true);expect(config.pageLength).toBe(20);
-  expect(config.columns.map(column=>column.title)).toEqual(['Date du message','Lead','Téléphone du contact','Statut du message','Évaluation du lead','Voyage','Date de départ','Message','Tentative','Origine','Diagnostic','Site','ID du message','Détail']);
+  expect(config.columns.map(column=>column.title)).toEqual(['Date du message','Lead','Téléphone du contact','Statut du message','Évaluation du lead','Voyage','Date de départ','Message','Tentative','Origine','Diagnostic','Site','ID du message','Actions']);
   expect(config.hiddenColumns).toEqual(['trigger_source','site_host','id','error_message']);
   expect(config.columns.filter(column=>column.orderable).map(column=>column.name)).toEqual(['created_at','status','message_type','attempt','trigger_source','error_message','site_host','id']);
   const status=config.columns.find(column=>column.name==='status').filterConfig;

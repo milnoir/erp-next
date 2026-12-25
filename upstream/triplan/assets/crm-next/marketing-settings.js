@@ -33,14 +33,16 @@
       pausedAt:String(data.paused_at || ''), pausedBy:String(data.paused_by || ''),
       canManage:data.can_manage === true, canStop:data.can_stop === true, canConfigureDelivery:data.can_configure_delivery === true,
       caps:{weekly_cap:{value:Number(data.weekly_cap) || 2, at:String(data.weekly_cap_at || ''), by:String(data.weekly_cap_by || '')},
-        email_daily_cap:{value:Number(data.email_daily_cap) || 0, at:String(data.email_daily_cap_at || ''), by:String(data.email_daily_cap_by || '')}}};
+        email_daily_cap:{value:Number(data.email_daily_cap) || 0, at:String(data.email_daily_cap_at || ''), by:String(data.email_daily_cap_by || '')},
+        business_daily_cap:{value:Number(data.business_daily_cap) || 0, at:String(data.business_daily_cap_at || ''), by:String(data.business_daily_cap_by || '')}}};
   }
 
-  const STREAMS = [['transactional', 'Messages automatiques', 'Confirmations, paiements, rappels et évaluations.'], ['marketing', 'Marketing', 'Campagnes et newsletter, depuis un autre sous-domaine.']];
+  const STREAMS = [['transactional', 'Messages automatiques', 'Confirmations, paiements, rappels et évaluations.'], ['marketing', 'Marketing', 'Campagnes et newsletter, depuis un autre sous-domaine.'],
+    ['business', 'Marketing entreprises', 'Campagnes aux contacts B2B qui ont donné leur accord, depuis un troisième sous-domaine.']];
   const FIELDS = [['from_email', 'Adresse d’expédition', 'email'], ['from_name', 'Nom affiché', 'text'], ['reply_to', 'Adresse de réponse', 'email'], ['configuration_set', 'Configuration set SES', 'text']];
   const BLOCKED = {marketing_stopped:'envois marketing désactivés ou arrêtés', marketing_without_ses:'Amazon SES n’est pas configuré',
     marketing_no_consent:'destinataire sans consentement ou sur la liste de suppression',
-    marketing_recipients:'un email marketing va à une seule adresse valide'};
+    marketing_recipients:'un email marketing va à une seule adresse valide', business_without_sender:'l’adresse d’expédition du marketing entreprises n’est pas renseignée'};
   const VIA = {
     ses:() => 'Test envoyé par Amazon SES à votre adresse.',
     site:() => 'Test envoyé par le serveur actuel du site.',
@@ -66,7 +68,7 @@
     host.innerHTML = '<div class="marketing-settings-page"><div class="marketing-settings" aria-busy="true"><div class="marketing-settings-part" data-part="module">'
       +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>'
       +'<div class="card marketing-settings-card is-loading"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></div>'
-      +'<div class="marketing-settings-part" data-cap="weekly_cap"></div><div class="marketing-settings-part" data-cap="email_daily_cap"></div>'
+      +'<div class="marketing-settings-part" data-cap="weekly_cap"></div><div class="marketing-settings-part" data-cap="email_daily_cap"></div><div class="marketing-settings-part" data-cap="business_daily_cap"></div>'
       +'<div class="marketing-settings-part" data-part="numbers"></div>'
       +'<div class="marketing-settings-part" data-part="assignment"></div>'
       +'<div class="marketing-settings-part" data-part="delays"></div>'
@@ -168,16 +170,20 @@
       void saveDelivery();
     }, {signal});
 
-    /* The two caps: per person and week (#960), and marketing emails per 24 hours (#975 part 4). Each is its own part, so a
+    /* The caps: per person and week (#960), and marketing emails per 24 hours, to the public (#975 part 4) and to companies
+       (#1311). Each is its own part, so a
        typed value survives the switch, the stop and the other cap. */
+    const dailyText = (value, kind) => value ? 'Au plus '+value.toLocaleString('fr-FR')+' email'+(value > 1 ? 's' : '')+' '+kind+' sur 24 heures, toutes campagnes confondues. Une campagne qui l’atteint attend, puis reprend seule.'
+      : 'Aucun plafond : une campagne email part sans limite par jour.';
     const CAPS = {
       weekly_cap:{id:'marketing-cap', title:'Plafond de sollicitations', label:'Messages par semaine', max:14, saved:'Plafond enregistré.',
         text:value => 'Au plus '+value+' message'+(value > 1 ? 's' : '')+' marketing par personne sur 7 jours, email et WhatsApp confondus. Les messages automatiques ne comptent pas.'},
       email_daily_cap:{id:'marketing-email-cap', title:'Plafond quotidien des emails', label:'Emails par 24 h', max:50000, optional:true, saved:'Plafond des emails enregistré.',
-        text:value => (value ? 'Au plus '+value.toLocaleString('fr-FR')+' email'+(value > 1 ? 's' : '')+' marketing sur 24 heures, toutes campagnes confondues. Une campagne qui l’atteint attend, puis reprend seule.'
-          : 'Aucun plafond : une campagne email part sans limite par jour.')+' Les messages automatiques ne comptent pas.'},
+        text:value => dailyText(value, 'marketing au grand public')+' Les messages automatiques et les emails aux entreprises ne comptent pas.'},
+      business_daily_cap:{id:'marketing-business-cap', title:'Plafond quotidien des emails aux entreprises', label:'Emails par 24 h', max:50000, optional:true, saved:'Plafond des emails aux entreprises enregistré.',
+        text:value => dailyText(value, 'aux entreprises')+' Ce plafond est compté à part de celui du grand public.'},
     };
-    const capState = {weekly_cap:{busy:false, error:''}, email_daily_cap:{busy:false, error:''}};
+    const capState = {weekly_cap:{busy:false, error:''}, email_daily_cap:{busy:false, error:''}, business_daily_cap:{busy:false, error:''}};
     const capRoot = key => page.querySelector('[data-cap="'+key+'"]');
     function renderCap(key, draft = null) {
       const spec = CAPS[key], {busy:saving, error:refused} = capState[key], cap = state.caps[key], value = draft ?? (cap.value ? String(cap.value) : ''), capTrace = trace('Modifié', cap.at, cap.by);
@@ -199,7 +205,7 @@
       // A browser gives '' for a number it cannot read: never taken for « no cap ».
       if (input.validity?.badInput) { done('Saisissez un nombre entier.'); return; }
       if (spec.optional && !value && state.caps[key].value && !(await confirm({title:'Retirer le plafond quotidien ?', signal, confirmLabel:'Retirer',
-        message:'Les campagnes email en cours enverront tout ce qui attend, sans limite par jour.'}))) { if (!signal.aborted) done(''); return; }
+        message:'Les campagnes '+(key === 'business_daily_cap' ? 'aux entreprises' : 'email grand public')+' en cours enverront tout ce qui attend, sans limite par jour.'}))) { if (!signal.aborted) done(''); return; }
       if (signal.aborted) return;
       own.busy = true; own.error = ''; renderCap(key, value);
       try { state = model(await request(key, signal, {[key]:value})); notice(spec.saved); done(''); }
@@ -534,7 +540,7 @@
         +'</div></fieldset>').join('');
       deliveryRoot.innerHTML = '<section class="card marketing-settings-card marketing-delivery" aria-labelledby="marketing-delivery-title"><div class="marketing-settings-text">'
         +'<h3 id="marketing-delivery-title">Service d’envoi des emails</h3>'
-        +'<p>Tous les emails du site passent par ce service. Le marketing ne part que par Amazon SES, depuis son propre sous-domaine.</p>'+deliveryHealth()+'</div>'
+        +'<p>Tous les emails du site passent par ce service. Le marketing ne part que par Amazon SES, depuis ses propres sous-domaines.</p>'+deliveryHealth()+'</div>'
         +(deliveryError ? '<p class="marketing-settings-error" role="alert">'+icon('circle-exclamation')+'<span>'+esc(deliveryError)+'</span></p>' : '')
         +'<form class="marketing-delivery-form" data-delivery-form novalidate><fieldset class="marketing-delivery-group"><legend>Service</legend><div class="marketing-delivery-fields">'
         +'<label class="field">Envoi par<select name="provider"'+lock+'>'+option('site', 'Serveur actuel du site', delivery.provider)+option('ses', 'Amazon SES', delivery.provider)+'</select></label>'
@@ -548,7 +554,7 @@
         +'<label class="field">ARN du sujet SNS<input name="events_topic_arn" value="'+esc(delivery.events_topic_arn || '')+'" placeholder="arn:aws:sns:eu-west-3:…:triplan-ses-events" autocomplete="off" spellcheck="false"'+lock+'></label></div>'
         +eventsHealth()+'</fieldset>'
         +'<div class="marketing-delivery-actions"><button type="submit" class="button primary"'+lock+'>'+(deliveryBusy === 'save' ? 'Enregistrement…' : 'Enregistrer')+'</button>'
-        +'<span class="marketing-delivery-test"><select name="test_stream" aria-label="Flux du test"'+lock+'>'+option('transactional', 'Messages automatiques', '')+option('marketing', 'Marketing', '')+'</select>'
+        +'<span class="marketing-delivery-test"><select name="test_stream" aria-label="Flux du test"'+lock+'>'+option('transactional', 'Messages automatiques', '')+option('marketing', 'Marketing', '')+option('business', 'Marketing entreprises', '')+'</select>'
         +'<button type="button" class="button" data-delivery-test'+lock+'>'+icon('paper-plane')+'<span>'+(deliveryBusy === 'test' ? 'Envoi…' : 'M’envoyer un test')+'</span></button></span></div>'
         +'<p class="marketing-settings-meta">Le test part avec les réglages enregistrés, par Amazon SES dès qu’ils sont complets.</p>'
         +'<p class="marketing-delivery-result" role="status">'+esc(deliveryResult)+'</p></form></section>';
