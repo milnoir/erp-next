@@ -116,7 +116,13 @@ final class Modules
         ]);
     }
 
-    /** The example's indicators: none yet, and the block says so (hook dashboards.block). */
+    /**
+     * The example's indicators: none yet, and the block says so (hook dashboards.block).
+     *
+     * KICKOFF: a figure is CrmNextDashboards::metric(key, label, value, format, currency, detail). Two optional hints
+     * place it: + ['share' => true] for a part of a whole (a bar, with its detail under it) and, in a group,
+     * + ['lead' => true] for the big number that starts a column; the figures after it are its lines.
+     */
     public static function dashboardBlock(string $page, string $id, array $filters, array $definition): array
     {
         return ['notices' => ['Exemple : les indicateurs du projet restent à brancher.']];

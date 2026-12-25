@@ -339,6 +339,24 @@ change.
     says which widths suit each kind of box. A box drawn by the project (`dashboardRenderers`)
     counts as fine from 320 px, with no widest size.
   - **Kit:** no change. **Existing projects:** nothing to change; their dashboards get the button.
+- The dashboards' figures in tiles, with a count-up (#1780): Triplan PR #1783, synced at `4842fc5`.
+  - A column is one big number, then its lines, then the bar of a share. A group is a tile, or a
+    double one with two columns. Tiles side by side have one height: up to four columns, by the
+    block's width. A flat list gives each figure its own big number.
+  - Two optional hints on a metric: `lead` starts a column, `share` marks a part of a whole (a bar,
+    with the metric's `detail` under it). Without them a group's first metric leads and nothing has
+    a bar.
+  - Only the display is rounded: an amount from 100 leaves out its cents, and the exact one is its
+    title and what a screen reader says. A missing value is a dash.
+  - The figures count for 0.7 s when a box appears or when a filter changes them, never on an
+    automatic refresh, with the keyboard or with reduced motion.
+  - **Kit:** the example's « Taux de clôture » has the `share` hint
+    (`kit/scripts/crm_next_application.py`), and `includes/App/Modules.php` explains both hints.
+  - **Existing projects:** their figures get the new look without a change; add `share` to the rates
+    and `lead` where a group has two columns. A project's own block (`dashboardRenderers`) that
+    counted with `data-final-value` alone, or used the styles of `.dashboard-metrics` inside
+    `.dashboard-performance`, must follow `figure()` in `dashboards.js`. A browser test must wait
+    for the end of the count, or ask for reduced motion: a hidden tab shows 0 until it is seen.
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application
@@ -656,6 +674,15 @@ Triplan-specific (never in ERP Next):
     line while its label is « Enregistrement… », then comes back;
   - minor, to raise in Triplan: at 414 px the dates under the example's line chart touch each other
     (`2026-12-01`, one label every 63 px). At 375 px they have room.
+- Found while syncing the figures (#1780, 2026-12-25), minor, to raise in Triplan:
+  - in a narrow column (about 210 px and less) the unit of an amount of seven digits goes to a
+    second line, under the number, while its neighbour keeps it beside;
+  - a share without a value keeps the empty place of its bar: about 35 px between the dash and its
+    detail, which looks loose in a flat list;
+  - `docs/crm-next-core.md` explains `lead` and `share` only by a link to `CRM-NEXT-DASHBOARDS.md`,
+    a page that projects do not receive. One sentence in that row would do;
+  - the preview's own sample (`crm_next_dashboard_fixtures.py`) could carry the `share` hint; the
+    kit would then no longer add it.
 - The public demo starts each page from the settings of its build, so groups of open tabs do not
   last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:

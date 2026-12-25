@@ -1,3 +1,31 @@
+# 2026-12-25 — Sync from Triplan 4842fc5: the dashboards' figures in tiles (#1780, PR #1783)
+
+- Moved the pin from `e7b8472` to `4842fc5`, on top of `a6bb588` (not pushed yet). Shared code:
+  `dashboards.js`, `dashboards.css`, `vendor/dashboard-layout.js`, `vendor/dashboard-motion.js`, one
+  row of `crm-next-core.md`, three tests and the PHPUnit bootstrap. The rest is Triplan's own.
+- All 928 mirror files match `4842fc55`. `kit/docs/ACTIVE_SESSION.md` was reconciled with no edit.
+- Kit: the example's « Taux de clôture » is a share (bar, « 153 / 178 »); `includes/App/Modules.php`
+  explains the two hints. The example reads well without them too.
+- Checks at `4842fc5`:
+  - `check`, `sync:check --offline --ref 4842fc55` and `test:demo` pass;
+  - `test:starter` passes. Every module: 64 suites (708 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3 Python files, 62 PHPUnit tests.
+- In the demo, with a separate headless Chrome where motion is allowed (this Mac reduces it):
+  - the example at 375, 768, 1024 and 1440 px, light and dark, and in English at 375 and 1440 px:
+    nothing cut, no sideways scroll. With its bar, « Activité » is 312 px high (240 px before);
+  - figures put in the open page only (groups, amounts, a dash, a rate over 100 %), in French and
+    English: right numbers above 1,000 at every step of the count, right units, exact amounts;
+  - the tiles change columns at 500, 660 and 960 px of block width, with one height in each row;
+  - the count: 0.7 s, 60 ms later in each column, from the old values after a filter; none on a
+    refresh, with the keyboard or with reduced motion;
+  - « Disposition automatique » leaves no gap with the tiles and « Annuler » restores the layout.
+  - No server error, no console error.
+- Found, minor (ROADMAP, open points): a long amount's unit on a second line in a narrow column, the
+  empty place of a missing share, a link in `crm-next-core.md` that projects cannot follow.
+- Not looked at: a real phone, a screen reader, WordPress. The site online is still an earlier
+  build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-25 — Sync from Triplan e7b8472: the « Configurer » bar fits phones (#1772, PR #1776)
 
 - Moved the pin from `6cb409a` to `e7b8472`, on top of `d55ce48` (not pushed yet). Only

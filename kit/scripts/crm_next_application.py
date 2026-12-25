@@ -30,6 +30,17 @@ application(
     config=lambda query: {'creationTypes': {kind: {**value, 'label': server_t(value['label'])} for kind, value in CREATION_TYPES.items()}},
 )
 
-# The example dashboard of includes/App/Modules.php: these two blocks of the preview's own sample, with its figures.
+# The example dashboard of includes/App/Modules.php: these two blocks of the preview's own sample, with its figures. The rate
+# is a part of a whole, so its hint `share` draws a bar, with its detail under it.
 if DASHBOARD_FIXTURE:
-    configure('dashboards', DEFINITIONS={'overview': [block for block in DASHBOARD_FIXTURE.DEFINITIONS['overview'] if block[0] in ('activity', 'trend')]})
+    sample_dashboard_block = DASHBOARD_FIXTURE.block
+
+    def dashboard_block(page, identifier, filters, stores):
+        payload = sample_dashboard_block(page, identifier, filters, stores)
+        figures = {item['key']: item for item in payload['metrics']}
+        if 'rate' in figures:
+            figures['rate'].update(share=True, detail=f"{figures['closed']['value']} / {figures['created']['value']}")
+        return payload
+
+    configure('dashboards', DEFINITIONS={'overview': [block for block in DASHBOARD_FIXTURE.DEFINITIONS['overview'] if block[0] in ('activity', 'trend')]},
+              block=dashboard_block)
