@@ -1,3 +1,31 @@
+# 2026-12-25 — Sync from Triplan 9e73b26: rule U82, and the example's rows (#1780, PR #1795)
+
+- Moved the pin from `915733b` to `9e73b26`, on top of `ad2240f` (not pushed yet). Shared files:
+  `RULES.md` (U82, one style for a dashboard's numbers; copied into the kit),
+  `crm_next_dashboard_fixtures.py` (`definitions()` passes `skeleton` as well as `link`) and its
+  test. The rest is Triplan's session note.
+- Compared file by file with `9e73b26a`: 928 mirror files identical, none different.
+  `kit/docs/ACTIVE_SESSION.md` was reconciled with no edit.
+- Kit: the example's « Activité » has 9 default rows instead of 6, in `includes/App/Modules.php` and
+  `scripts/crm_next_application.py`.
+- Checks at `9e73b26`:
+  - `check`, `sync:check --offline --ref 9e73b26a` and `test:demo` pass;
+  - `test:starter` passes, with U82 in both starters. Every module: 64 suites (709 tests, 2
+    skipped), 9 Python files, 97 PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3
+    Python files, 62 PHPUnit tests.
+- In the demo, every answer delayed by half a second, at 320, 375, 768, 1024 and 1440 px, in French
+  and in English:
+  - « Activité » is 312 px high from the first frame (it was 240, then 312), and the top of the
+    chart no longer moves. It moved by 72 px from 320 to 1024 px;
+  - once loaded, the page is the same as before, pixel for pixel, at 375, 768 and 1440 px (French);
+  - no server error, no console error.
+- A definition with `skeleton` now comes out of `definitions()` with it (checked in Python).
+- Found (ROADMAP, open points): the example's chart still grows by 36 px, 72 on a phone, once it is
+  drawn. It is the last box, so nothing moves below it.
+- Not looked at: a real phone, WordPress, dark mode (only a height changed). The site online is
+  still an earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-25 — Sync from Triplan 915733b: a loading box keeps its height (#1780, PR #1789)
 
 - Moved the pin from `4842fc5` to `915733b`, on top of `908fa24` (not pushed yet). Shared code:

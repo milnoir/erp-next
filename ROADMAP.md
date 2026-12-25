@@ -339,8 +339,9 @@ change.
     says which widths suit each kind of box. A box drawn by the project (`dashboardRenderers`)
     counts as fine from 320 px, with no widest size.
   - **Kit:** no change. **Existing projects:** nothing to change; their dashboards get the button.
-- The dashboards' figures in tiles, with a count-up (#1780): Triplan PRs #1783 and #1789, synced at
-  `4842fc5` and `915733b`.
+- The dashboards' figures in tiles, with a count-up (#1780): Triplan PRs #1783, #1789 and #1795,
+  synced at `4842fc5`, `915733b` and `9e73b26`. The rule is U82 in `RULES.md`, which every new
+  project receives.
   - A column is one big number, then its lines, then the bar of a share. A group is a tile, or a
     double one with two columns. Tiles side by side have one height: up to four columns, by the
     block's width. A flat list gives each figure its own big number.
@@ -352,11 +353,12 @@ change.
     characters with its unit is written smaller in a narrow column (PR #1789).
   - A loading box keeps the height it had (PR #1789). The first time, the optional
     `skeleton: {tiles: [columns of each tile], note: bool}` of its definition gives it the shape of
-    its tiles, so the boxes below do not move.
+    its tiles, so the boxes below do not move. The preview passes it to the page too (PR #1795).
   - The figures count for 0.7 s when a box appears or when a filter changes them, never on an
     automatic refresh, with the keyboard or with reduced motion.
   - **Kit:** the example's « Taux de clôture » has the `share` hint
     (`kit/scripts/crm_next_application.py`), and `includes/App/Modules.php` explains both hints.
+    « Activité » is 9 rows high, so the chart below no longer moves the first time the page loads.
   - **Existing projects:** their figures get the new look without a change; add `share` to the rates
     and `lead` where a group has two columns, and `skeleton` to a box of tiles, with enough default
     rows for them. A project's own block (`dashboardRenderers`) that
@@ -683,15 +685,15 @@ Triplan-specific (never in ERP Next):
 - Found while syncing the figures (#1780, 2026-12-25):
   - resolved by Triplan PR #1789, synced at `915733b`: the unit of a long amount under its number,
     the empty place of a missing share, the hints explained only by a page projects do not receive;
-  - to raise in Triplan: the preview's sample code (`definitions()` in
-    `crm_next_dashboard_fixtures.py`) passes `link` to the page but not `skeleton`, so the hint does
-    nothing in the preview, Triplan's own dashboards included. WordPress is not concerned;
+  - resolved by Triplan PR #1795, synced at `9e73b26`: the preview did not pass `skeleton` to the
+    page;
+  - resolved in the kit on 2026-12-25: the example's « Activité » had too few default rows;
   - minor, to raise in Triplan: at 320 px, in a flat list, the unit of an amount of seven digits
     still goes under its number (a column of 125 px). At 375 px it stays beside;
-  - minor, to raise in Triplan: the same sample could carry the `share` hint; the kit would then no
-    longer add it;
-  - in the kit: the example's « Activité » has 6 rows by default and needs 9 with its bar, so on a
-    phone or a tablet the chart below moves by 72 px the first time the page loads.
+  - minor, to raise in Triplan: the preview's sample could carry the `share` hint; the kit would
+    then no longer add it;
+  - minor, in the kit: the example's chart has 9 rows and grows to 10, or 11 on a phone, once it is
+    drawn. It is the last box, so nothing moves below it.
 - The public demo starts each page from the settings of its build, so groups of open tabs do not
   last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:

@@ -31,7 +31,8 @@ application(
 )
 
 # The example dashboard of includes/App/Modules.php: these two blocks of the preview's own sample, with its figures. The rate
-# is a part of a whole, so its hint `share` draws a bar, with its detail under it.
+# is a part of a whole, so its hint `share` draws a bar, with its detail under it. Both are 9 rows high, as in
+# Modules.php: « Activité » needs them for its bar, or it would grow once its figures arrive and push the chart below.
 if DASHBOARD_FIXTURE:
     sample_dashboard_block = DASHBOARD_FIXTURE.block
 
@@ -42,5 +43,5 @@ if DASHBOARD_FIXTURE:
             figures['rate'].update(share=True, detail=f"{figures['closed']['value']} / {figures['created']['value']}")
         return payload
 
-    configure('dashboards', DEFINITIONS={'overview': [block for block in DASHBOARD_FIXTURE.DEFINITIONS['overview'] if block[0] in ('activity', 'trend')]},
-              block=dashboard_block)
+    configure('dashboards', DEFINITIONS={'overview': [(*block[:4], 9, *block[5:]) for block in DASHBOARD_FIXTURE.DEFINITIONS['overview']
+                                                      if block[0] in ('activity', 'trend')]}, block=dashboard_block)

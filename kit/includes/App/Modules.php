@@ -92,13 +92,18 @@ final class Modules
         Hooks::provide('dashboards.block', [self::class, 'dashboardBlock']);
     }
 
-    /** The example dashboard's blocks: a period's figures and their trend (hook dashboards.definitions). */
+    /**
+     * The example dashboard's blocks: a period's figures and their trend (hook dashboards.definitions).
+     *
+     * KICKOFF: give each block enough rows for its content on a phone. One that is too low grows once its figures
+     * arrive, and pushes the block below.
+     */
     public static function dashboardBlocks(string $page): array
     {
         $today = current_time('Y-m-d');
         $range = ['start' => substr($today, 0, 8) . '01', 'end' => $today];
         return [
-            ['id' => 'activity', 'title' => 'Activité', 'kind' => 'metrics', 'cols' => 4, 'rows' => 6,
+            ['id' => 'activity', 'title' => 'Activité', 'kind' => 'metrics', 'cols' => 4, 'rows' => 9,
              'controls' => ['range'], 'defaults' => $range, 'options' => []],
             ['id' => 'trend', 'title' => 'Créés et terminés', 'kind' => 'chart', 'cols' => 8, 'rows' => 9,
              'controls' => ['range', 'type'], 'defaults' => $range + ['type' => 'line'],
