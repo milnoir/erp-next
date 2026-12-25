@@ -60,6 +60,8 @@
 .dashboard-toolbar .dashboard-config button:disabled { cursor:default; }
 /* Narrower than a desktop, the icon alone: the toolbar keeps its lines (#1772). */
 @media(max-width:1199px) { .dashboard-config [data-dashboard-config=auto] { aspect-ratio:1; padding:0; } .dashboard-config [data-dashboard-config=auto] span { display:none; } }
+@media(max-width:767px) { .dashboard-config { flex-wrap:wrap; } }
+@media(max-width:399px) { .dashboard-config > .dashboard-device-switch { margin-right:auto; } .dashboard-config > :is([data-dashboard-config=cancel],[data-dashboard-config=save]) { flex:1 1 calc(50% - 3px); } }
 .dashboard-device-switch { flex:none; }
 .dashboard-device-switch button { width:32px; padding:0; }
 #dashboards-page[data-dashboard-device="mobile"] .dashboard-grid { width:min(100%,375px); margin-inline:auto; }

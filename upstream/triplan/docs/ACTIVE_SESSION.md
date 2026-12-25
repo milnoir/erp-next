@@ -47,10 +47,14 @@
 
 # CRM Next: automatic layout of the dashboard boxes (v2) — #1772 — 2026-12-25
 
-Branch `feature/dashboard-auto-layout-20261225` from `develop`. « Configurer » on the four dashboards has a
+On staging since 25 December (PR #1774). « Configurer » on the four dashboards has a
 « Disposition automatique » button: it sizes every box for the current screen and content, in the same order and
 without gaps, as a draft of the selected device. `arrange()` in `vendor/dashboard-layout.js`, `autoLayout()` in
-`dashboards.js`; see [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md). Shared code: sync to ERP Next after staging.
+`dashboards.js`; see [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md).
+
+Follow-up, branch `fix/dashboard-config-phone-20261225`: with the new button the French bar was wider than a phone of
+375 px or less and « Ordinateur / Mobile » was cut on the left. Under 400 px the bar now takes two lines. Found by the ERP
+Next sync, whose copy (`d86955e`, `d55ce48`) is committed there and not pushed; sync this fix too.
 
 # CRM Next: a dashboard box keeps its filters on the title's line (v2) — #1759 — 2026-12-25
 
