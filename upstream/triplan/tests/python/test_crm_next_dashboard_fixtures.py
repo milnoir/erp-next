@@ -122,6 +122,13 @@ class DashboardFixturesTest(unittest.TestCase):
                 self.save('overview', {'layout': [], 'mobileLayout': invalid})
             self.assertEqual(self.call('overview'), current)
 
+    def test_performance_blocks_send_the_shape_of_their_tiles(self):
+        for page, identifier in (('overview', 'ov_acquisition'), ('sales', 'sales_nps_week')):
+            with self.subTest(page=page):
+                shape = next(row for row in self.call(page)['definitions'] if row['id'] == identifier)['skeleton']['tiles']
+                groups = self.call(page, 'block', block=identifier, filters='{}')['groups']
+                self.assertEqual(shape, [sum(bool(metric.get('lead')) for metric in group['metrics']) for group in groups])
+
     def test_filters_change_synthetic_counts_and_absent_ratios_stay_null(self):
         all_rows = self.call('lead', 'block', block='leads_sex', filters='{}')
         clients = self.call('lead', 'block', block='leads_sex', filters='{"audience":"clients"}')

@@ -17,7 +17,7 @@
 - Epic #1749, step 1 of 9. Branch `feature/1750-client-catalogue-20261225` from `develop`; PR to `develop` only.
 - User decisions, 2026-12-25: one public app with a customer side and a team side; customers book and pay in it; no account needed to
   book. The screens are native on iPhone and Android.
-- Seven public read-only routes `triplan/v1/client/…`, behind a new switch `tp_client_app_enabled` (default OFF). They read through the public
+- Public read-only routes `triplan/v1/client/…` (seven, then `accueil` for the home, #1755), behind a new switch `tp_client_app_enabled` (default OFF). They read through the public
   pages' own code; the site's pages do not change. See [CLIENT-APP.md](CLIENT-APP.md).
 - On staging since 2026-12-25 (PR #1761), switch on there only; 1,125 checks against the public pages, no difference. The contract
   (shared-context PR 48, branch `v2`) waits for a person to merge it.
@@ -62,9 +62,10 @@
 - « Performance » has three tiles (Acquisition, Ventes double, Budget) and « Performance commerciale » three equal ones; the other
   number blocks follow the same style. Payload hints `lead` and `share`; no figure is computed differently. See
   [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md#figures-1780).
-- Follow-up, branch `fix/dashboard-tiles-height-20261225`: a loading block keeps its height, so the blocks below no longer move; a long
-  amount keeps its unit beside it. Found while checking the first version.
-- Next: the rule's text (U82) for the user's approval; it goes to `develop` and `main`.
+- Follow-up on staging since 25 December (PR #1789), copied to ERP Next (`7f14a2f`, `ad2240f`, not pushed): a loading block keeps its
+  height, so the blocks below no longer move; a long amount keeps its unit beside it.
+- Branch `fix/dashboard-demo-shape-20261225`: the local demo passes `skeleton` to the page too. Found by the ERP Next sync.
+- Rule U82 (one style for a dashboard's numbers) approved by the user on 25 December, same commit for `develop` and `main`.
 
 # CRM Next: automatic layout of the dashboard boxes (v2) — #1772 — 2026-12-25
 

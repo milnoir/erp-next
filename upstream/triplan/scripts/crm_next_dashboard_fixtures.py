@@ -16,7 +16,7 @@ PAGES = ('overview',)
 # TriplanNextConfig.dashboards, as CrmNextDashboards::config() builds it from the application's registration (#1095).
 CONFIG = {'pages': [{'key': 'overview', 'page': 'dashboard', 'label': 'Vue d’ensemble'}], 'context': []}
 # Page → its blocks: (id, title, kind, columns, rows, controls), then optionally what the definition adds to its
-# defaults, its options and its link: {'defaults': {…}, 'options': {…}, 'link': {…}}.
+# defaults, its options, its link and the shape of its tiles while it loads: {'defaults': {…}, 'options': {…}, 'link': {…}, 'skeleton': {…}}.
 DEFINITIONS = {'overview': [
     ('activity', 'Activité', 'metrics', 4, 6, ['range']),
     ('trend', 'Créés et terminés', 'chart', 8, 9, ['range', 'type']),
@@ -61,8 +61,9 @@ def definitions(page, stores):
         defaults.update(extra.get('defaults', {}))
         choices.update(deepcopy(extra.get('options', {})))
         definition = dict(id=identifier, title=title, kind=kind, cols=cols, rows=rows, controls=list(controls), defaults=defaults, options=choices)
-        if 'link' in extra:
-            definition['link'] = dict(extra['link'])
+        for hint in ('link', 'skeleton'):
+            if hint in extra:
+                definition[hint] = deepcopy(extra[hint])
         result.append(definition)
     return result
 
