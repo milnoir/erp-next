@@ -1,3 +1,20 @@
+# 2026-12-25 — Sync from Triplan e6a93cd: rule U81 for dashboard boxes (#1759, PR #1771)
+
+- Moved the pin from `e9ce553` to `e6a93cd`, on top of `5343b1b` (pushed since). Text only for ERP
+  Next: `RULES.md` and Triplan's session note. The shared code is the same at both commits. The rest
+  of the range is Triplan's own: two PHP files of its customer app and their test (PR #1766).
+- U81, one header line for a dashboard box, is in the kit's `RULES.md`, copied by the sync. It
+  needed no neutral wording. The ROADMAP point « projects did not receive the header's rule » is
+  closed.
+- The kit's session note was reconciled with no edit.
+- Checks at `e6a93cd`:
+  - `check` and `sync:check --offline --ref e6a93cd9` pass;
+  - `test:starter` passes, with U81 in both starters. Every module: 64 suites (695 tests, 2
+    skipped), 9 Python files, 97 PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3
+    Python files, 62 PHPUnit tests.
+- Not run: the demo and `test:demo`, as no code changed. The site online is still an earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-25 — Sync from Triplan e9ce553: one header line for a dashboard box (#1759, PR #1762)
 
 - Moved the pin from `083a851` to `e9ce553`, on top of `9a4e0a6` (pushed since). Shared code:

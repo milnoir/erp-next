@@ -312,7 +312,8 @@ change.
   - **Existing projects:** a page of theirs with a `fixedRight:true` column takes these classes, or
     the test fails. It reads line by line: `className` goes on the same line as `fixedRight:true`.
     N may be computed: `className:'table-actions-cell table-actions-'+N`.
-- One header line for a dashboard box (#1759): Triplan PR #1762, synced at `e9ce553`.
+- One header line for a dashboard box (#1759): Triplan PRs #1762 and #1771, synced at `e9ce553` and
+  `e6a93cd`. The rule is U81 in `RULES.md`, which every new project receives.
   - A header holds the title, the filters, then the box's own tools (link, chart type). Filters
     show there when everything fits on the line; otherwise the filter button opens them in a popup.
     There is no fixed width for this choice and no second row.
@@ -630,9 +631,10 @@ Triplan-specific (never in ERP Next):
     - English says « bin » everywhere, where the badge said « Bin » and the messages « trash »;
   - resolved by Triplan PR #1734, synced at `ebd951c`: in the tasks list the copy button stood under
     the number. `styles.css` now has the rule for every page.
-- Found while syncing the dashboard header (#1759, 2026-12-25): Triplan's guide to this module,
-  `docs/CRM-NEXT-DASHBOARDS.md`, is not in `sync/triplan.json`. The mirrored `DESIGN-CRM.md` and
-  session note link to it, and projects do not receive it. The entry above has the header's rule.
+- Found while syncing the dashboard header (#1759, 2026-12-25):
+  - resolved at `e6a93cd`: projects did not receive the header's rule. It is U81 in the kit's
+    `RULES.md`. The module's guide, `docs/CRM-NEXT-DASHBOARDS.md`, stays in Triplan, like the guides
+    of the other modules.
 - The public demo starts each page from the settings of its build, so groups of open tabs do not
   last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:
