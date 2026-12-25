@@ -120,6 +120,20 @@ production (`wp-config.php` is on the server, not in this repository). PHP error
 plugin's `error_log()` calls then go to the host's rotated per-site logs. To debug
 temporarily, set `WP_DEBUG_LOG` to a file path outside the web root, then set it back to
 `false`; a growing `wp-content/debug.log` can reach tens of gigabytes.
+
+Command-line PHP (WP-CLI, cron) can log elsewhere: when its `error_log` setting is a relative
+path, it writes a file named `error_log` in the folder it starts from. A cron entry that begins
+with `cd <site folder>` puts it in the web root, where anyone can read it. Block it in the site
+root's `.htaccess` (on the server, not in this repository), above the blocks WordPress and the
+cache plugin manage:
+
+```apache
+RewriteEngine On
+RewriteRule (^|/)error_log - [F]
+```
+
+Check: `curl -s -o /dev/null -w '%{http_code}' https://{{PRODUCTION_HOST}}/error_log` prints `403`,
+and so does the staging address. The rule stays even when the file is gone: it can come back.
 <!-- KICKOFF: the paths of the host's per-site error logs for production and staging. -->
 
 ## Web access to the plugin folder

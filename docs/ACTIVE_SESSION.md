@@ -1,3 +1,31 @@
+# 2026-12-25 — Sync from Triplan e9ce553: one header line for a dashboard box (#1759, PR #1762)
+
+- Moved the pin from `083a851` to `e9ce553`, on top of `9a4e0a6` (pushed since). Shared code:
+  `dashboards.js`, `dashboards.css` and their test only, described in the ROADMAP, « Current
+  state ». The rest is Triplan's own: booking forms, the customer side of its app, server notes.
+- All 928 mirror files match `e9ce5535`. No ERP Next or kit document had the 620 px rule.
+- Kit: `kit/docs/TECHNICAL.md` now says that command-line PHP can write a public `error_log` in the
+  web root, how to block it and how to check (from Triplan #1767). The kit's session note was
+  reconciled with no edit.
+- Checks at `e9ce553`:
+  - `check`, `sync:check --offline --ref e9ce5535` and `test:demo` pass;
+  - `test:starter` passes. Every module: 64 suites (695 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3 Python files, 62 PHPUnit tests.
+- Example dashboard at 375, 768, 1024 and 1440 px: title, filters and tools on one line in each box,
+  nothing cut, no overflow. At 375 px the dates under « Créés et terminés » wrap, as before.
+  - At 1440 px « Créés et terminés » shows its dates beside the title: its header goes from 101 to
+    56 px. All other headers show the filter button and keep their height.
+  - Each box was also tried at every width from 278 to 898 px, by 2 px, with and without
+    « Configurer »: always one line, and « Configurer » never changes the choice.
+  - From 1440 to 1024 px and back, the box changes by itself and the chart is redrawn at its size.
+  - Also seen: dark mode in English at 375 and 1440 px, and the filter popup. No new console error,
+    no server error.
+- The example has only dates and a chart type. Destinations, period, axis, month and year were added
+  in the open demo page only: they follow the same rule, and a long destination ends with « … ».
+- Not looked at: WordPress, a real project's dashboard, a real phone. The site online is still an
+  earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-25 — Sync from Triplan 083a851: the « Actions » column follows the zoom (PR #1745)
 
 - Moved the pin from `fd6cd8d` to `083a851`, on top of `8384a15`. The range has this fix only:

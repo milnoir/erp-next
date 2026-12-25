@@ -312,6 +312,18 @@ change.
   - **Existing projects:** a page of theirs with a `fixedRight:true` column takes these classes, or
     the test fails. It reads line by line: `className` goes on the same line as `fixedRight:true`.
     N may be computed: `className:'table-actions-cell table-actions-'+N`.
+- One header line for a dashboard box (#1759): Triplan PR #1762, synced at `e9ce553`.
+  - A header holds the title, the filters, then the box's own tools (link, chart type). Filters
+    show there when everything fits on the line; otherwise the filter button opens them in a popup.
+    There is no fixed width for this choice and no second row.
+  - `headerWidth()` in `dashboards.js` measures a hidden copy of the header
+    (`header.is-measured`), with the drag handle: « Configurer » does not move the filters.
+  - In a header, each select has a fixed width (120 px) and cuts a long value with « … ».
+  - **Kit:** no change. The example dashboard's « Créés et terminés » shows its dates beside the
+    title from a box width of 534 px, « Activité » from 394 px.
+  - **Existing projects:** nothing to change in the pages. The filters now come before the tools in
+    the HTML. In jsdom `offsetWidth` is 0, so a test that expects filters in the header gives the
+    measured copy a width, as `beforeEach` does in `crm-next-dashboards-live.test.js`.
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application
@@ -618,6 +630,9 @@ Triplan-specific (never in ERP Next):
     - English says « bin » everywhere, where the badge said « Bin » and the messages « trash »;
   - resolved by Triplan PR #1734, synced at `ebd951c`: in the tasks list the copy button stood under
     the number. `styles.css` now has the rule for every page.
+- Found while syncing the dashboard header (#1759, 2026-12-25): Triplan's guide to this module,
+  `docs/CRM-NEXT-DASHBOARDS.md`, is not in `sync/triplan.json`. The mirrored `DESIGN-CRM.md` and
+  session note link to it, and projects do not receive it. The entry above has the header's rule.
 - The public demo starts each page from the settings of its build, so groups of open tabs do not
   last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:
