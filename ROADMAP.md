@@ -325,6 +325,17 @@ change.
   - **Existing projects:** nothing to change in the pages. The filters now come before the tools in
     the HTML. In jsdom `offsetWidth` is 0, so a test that expects filters in the header gives the
     measured copy a width, as `beforeEach` does in `crm-next-dashboards-live.test.js`.
+- « Disposition automatique » for dashboards (#1772): Triplan PR #1774, synced at `6cb409a`.
+  - The button is in the « Configurer » bar. It sizes every box for the current screen and its
+    content, in the same order and without gaps: boxes of one height side by side, or one tall box
+    beside a stack of shorter ones. On a phone every box has the full width: only heights change.
+  - The result is a draft of the selected device: « Enregistrer » keeps it, « Annuler » restores the
+    saved layout. It is not computed again later for another screen or new data.
+  - The button waits until every box has its data. A box that failed to load keeps its size.
+  - `arrange()` in `vendor/dashboard-layout.js` chooses the sizes; `comfort()` in `dashboards.js`
+    says which widths suit each kind of box. A box drawn by the project (`dashboardRenderers`)
+    counts as fine from 320 px, with no widest size.
+  - **Kit:** no change. **Existing projects:** nothing to change; their dashboards get the button.
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application
@@ -635,6 +646,11 @@ Triplan-specific (never in ERP Next):
   - resolved at `e6a93cd`: projects did not receive the header's rule. It is U81 in the kit's
     `RULES.md`. The module's guide, `docs/CRM-NEXT-DASHBOARDS.md`, stays in Triplan, like the guides
     of the other modules.
+- Found while syncing the automatic layout (#1772, 2026-12-25), to raise in Triplan: on a phone, in
+  French, the « Configurer » bar is too wide with the new button. It stays on one line and grows to
+  the left, where nobody can scroll. « Ordinateur / Mobile » should start at 8 px. It starts at
+  -1 px on a 375 px screen, -16 px at 360 and -56 px at 320, where « Ordinateur » is out of sight.
+  It fits at 390 px, and in English at 375 px. Without the button it fits at 360 px.
 - The public demo starts each page from the settings of its build, so groups of open tabs do not
   last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:

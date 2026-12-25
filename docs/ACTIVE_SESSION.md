@@ -1,3 +1,29 @@
+# 2026-12-25 — Sync from Triplan 6cb409a: « Disposition automatique » (#1772, PR #1774)
+
+- Moved the pin from `e6a93cd` to `6cb409a`, on top of `6290bd9` (not pushed yet). Shared code:
+  `dashboards.js`, `dashboards.css`, `vendor/dashboard-layout.js`, three English strings and two
+  tests, described in the ROADMAP, « Current state ». The rest is Triplan's own app store notes.
+- All 928 mirror files match `6cb409aa`. The kit did not change; its session note was reconciled
+  with no edit.
+- Checks at `6cb409a`:
+  - `check`, `sync:check --offline --ref 6cb409aa` and `test:demo` pass;
+  - `test:starter` passes. Every module: 64 suites (704 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3 Python files, 62 PHPUnit tests.
+- In the demo, « Configurer » then « Disposition automatique »:
+  - at 375, 768, 1024, 1440 and 1920 px: no empty cell, no overlap, no content cut. The default
+    layout has 12 empty cells at 1440 px and more at 1024 and 768 px;
+  - « Annuler » restores the layout, at 375 and 1440 px with the example's two boxes, and at 375,
+    1024 and 1440 px with seven;
+  - at 1440 px, « Enregistrer » then a reload keeps it, and « Disposition par défaut » goes back;
+  - at 375 px, a box made too tall by hand gets its height back;
+  - the seven boxes were made in the open page only: 130 empty cells before at 1440 px, none after.
+  - Also seen: dark mode in English at 375 px. No server error.
+- Found, not fixed (ROADMAP, open points): on phones of 375 px and narrower, in French, the
+  « Configurer » bar goes past the left edge of the screen.
+- Not looked at: a box that fails to load, a table or a pie chart in the automatic layout, a real
+  phone, WordPress. The site online is still an earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-25 — Sync from Triplan e6a93cd: rule U81 for dashboard boxes (#1759, PR #1771)
 
 - Moved the pin from `e9ce553` to `e6a93cd`, on top of `5343b1b` (pushed since). Text only for ERP
