@@ -27,6 +27,29 @@
       groups.push({items:[{...item,span,column:column+1}],height,start:start+1});
     }return groups;
   }
+  // Sizes for every block at this width, in the order given, without gaps (#1772). Blocks are cut into bands: neighbours of
+  // one height, or one tall block beside a stack of shorter ones. packIndependent draws both exactly as chosen here.
+  // measure(id,cols) returns {rows, most, cost}: the height the content needs at that width, the height it can still make
+  // use of, and what that width costs it. Costs are in grid cells (one column by one row), like the page's own area.
+  function arrange(items,width,measure){
+    const least=width<600?12:width<=900?6:3,spans=Array.from({length:13-least},(_,index)=>least+index),sizes=items.map(item=>new Map(spans.map(span=>[span,measure(item.id,span)]))),best=[{cost:0,rows:[]}];
+    const split=(left,count)=>count===1?(left>=least?[[left]]:[]):spans.flatMap(span=>split(left-span,count-1).map(rest=>[span,...rest]));
+    const offer=(start,height,cols,heights)=>{const boxes=cols.map((span,index)=>sizes[start+index].get(span)),end=start+cols.length;
+      if(heights.some((rows,index)=>rows>24&&rows>boxes[index].rows))return; // a saved height stops at 24
+      // Halves, thirds and quarters line up from one band to the next; other widths must earn their place.
+      const uneven=(cols.every(span=>span%3===0||span%4===0)?0:9)+Math.max(...cols)-Math.min(...cols),cost=best[start].cost+12*height+uneven+boxes.reduce((sum,box,index)=>sum+box.cost+2*cols[index]*Math.max(0,heights[index]-box.most),0);
+      if(!best[end]||cost<best[end].cost)best[end]={cost,rows:[...best[start].rows,...cols.map((span,index)=>({id:items[start+index].id,cols:span,rows:cols.length===1&&boxes[0].most<=boxes[0].rows?6:Math.min(24,heights[index])}))]}; // alone, it keeps following its content
+    };
+    for(let end=1;end<=items.length;end++)for(let count=1;count<=Math.min(end,4);count++){const start=end-count,need=(index,span)=>Math.max(6,Math.ceil(sizes[start+index].get(span).rows));
+      for(const cols of split(12,count)){const height=Math.max(...cols.map((span,index)=>need(index,span)));offer(start,height,cols,cols.map(()=>height));}
+      if(count>2)for(const [side,span] of split(12,2))for(const tall of [0,1]){const cols=Array.from({length:count},(_,index)=>index===tall?span:side),heights=cols.map((value,index)=>need(index,value));
+        const stack=heights.reduce((sum,rows)=>sum+rows,0)-heights[tall],height=Math.max(stack,heights[tall]);let spare=height-stack;heights[tall]=height;
+        for(let index=0;index<count;index++)if(index!==tall){const more=Math.min(spare,Math.max(0,Math.floor(sizes[start+index].get(side).most)-heights[index]));heights[index]+=more;spare-=more;}
+        heights[count-1]+=spare;offer(start,height,cols,heights);
+      }
+    }
+    return best[items.length].rows;
+  }
   function mount(root,{getLayout,onChange,announce=()=>{},independent=false,minimumRows=()=>6}){let editing=false,gesture,frame,autoFrame;
     const cards=()=>[...root.querySelectorAll('[data-dashboard-block]')];
     const groups=()=>independent?packIndependent(getLayout(),root.clientWidth||1200,minimumRows):pack(getLayout(),root.clientWidth||1200);
@@ -65,7 +88,7 @@
     });
     const cancel=()=>stop(true);window.addEventListener('resize',cancel);window.addEventListener('blur',cancel);
     let width;const observer=window.ResizeObserver?new ResizeObserver(()=>{if(width!==root.clientWidth){width=root.clientWidth;apply();}}):null;observer?.observe(root);
-    return{apply,setEditing(value){stop(true);editing=value;root.classList.toggle('is-configuring',value);root.querySelectorAll('[data-drag-block],[data-resize]').forEach(x=>{x.hidden=!value;x.tabIndex=value?0:-1;});},cancel,destroy(){stop(true);observer?.disconnect();window.removeEventListener('resize',cancel);window.removeEventListener('blur',cancel);}};
+    return{apply,change,setEditing(value){stop(true);editing=value;root.classList.toggle('is-configuring',value);root.querySelectorAll('[data-drag-block],[data-resize]').forEach(x=>{x.hidden=!value;x.tabIndex=value?0:-1;});},cancel,destroy(){stop(true);observer?.disconnect();window.removeEventListener('resize',cancel);window.removeEventListener('blur',cancel);}};
   }
-  window.CrmNextDashboardLayout={normalize,move,pack,resizeRow,packIndependent,mount};
+  window.CrmNextDashboardLayout={normalize,move,pack,resizeRow,packIndependent,arrange,mount};
 })();

@@ -83,6 +83,25 @@ test('desktop and mobile configurations keep separate drafts, save together and 
   click('[data-dashboard-config=save]');await tick();const patch=D.save.mock.calls.at(-1)[1];expect(patch.layout.at(-1).id).toBe('leads_trend');expect(patch.mobileLayout.map(row=>row.id)).toEqual(mobileOrder);expect(patch.mobileLayout.every(row=>row.cols===12)).toBe(true);expect(root.querySelector('.dashboard-device-switch').hidden).toBe(true);
   click('[data-dashboard-config=start]');click('.dashboard-device-switch [data-segment-value=mobile]');keyboard(first.querySelector('[data-drag-block]'),'Home');click('[data-dashboard-config=cancel]');click('[data-dashboard-config=start]');click('.dashboard-device-switch [data-segment-value=mobile]');expect([...root.querySelector('.dashboard-grid').children].map(node=>node.dataset.dashboardBlock)).toEqual(mobileOrder);expect(D.save).toHaveBeenCalledTimes(1);
 });
+test('« Disposition automatique » changes only the draft of the chosen device and saves nothing by itself (#1772)',async()=>{
+  // The pipeline needs a tall box, the others little: jsdom answers heights by block.
+  const tall=Object.getOwnPropertyDescriptor(HTMLElement.prototype,'offsetHeight');Object.defineProperty(HTMLElement.prototype,'offsetHeight',{configurable:true,get(){return this.parentElement?.matches('.dashboard-block-content')&&this.closest('[data-dashboard-block=sales_product_statuses]')?500:20;}});
+  try{
+    await activate();const auto=root.querySelector('[data-dashboard-config=auto]'),shape=()=>[...root.querySelectorAll('[data-dashboard-block]')].map(card=>[card.dataset.dashboardBlock,Number(card.style.getPropertyValue('--block-cols')),Number(card.style.getPropertyValue('--block-rows'))]);
+    expect(auto.hidden).toBe(true);click('[data-dashboard-config=start]');click('[data-dashboard-config=cancel]');const before=shape();click('[data-dashboard-config=start]');expect(auto.hidden).toBe(false);expect(auto.disabled).toBe(false);auto.click();
+    const after=shape();expect(after).not.toEqual(before);expect(after.map(row=>row[0])).toEqual(before.map(row=>row[0]));expect(D.save).not.toHaveBeenCalled();expect(notice).toHaveBeenCalledWith('Blocs adaptés à cet écran. Enregistrez pour garder cette disposition.');
+    auto.click();expect(shape()).toEqual(after);
+    click('[data-dashboard-config=cancel]');expect(shape()).toEqual(before);expect(D.save).not.toHaveBeenCalled();
+    click('[data-dashboard-config=start]');auto.click();click('[data-dashboard-config=save]');await tick();const saved=D.save.mock.calls.at(-1)[1];
+    expect(saved.layout.map(row=>[row.id,row.cols])).toEqual(after.map(row=>[row[0],row[1]]));expect(saved.mobileLayout.every(row=>row.cols===12&&row.rows===6)).toBe(true);
+  }finally{tall?Object.defineProperty(HTMLElement.prototype,'offsetHeight',tall):delete HTMLElement.prototype.offsetHeight;}
+});
+test('« Disposition automatique » waits for every block, and a block that failed keeps its size (#1772)',async()=>{
+  let finish;D.block.mockImplementation((page,id)=>id==='leads_loyalty_rate'?new Promise((resolve,reject)=>{finish=reject;}):Promise.resolve(payload(id)));
+  await activate();click('[data-dashboard-config=start]');const auto=root.querySelector('[data-dashboard-config=auto]');expect(auto.disabled).toBe(true);
+  finish(Error('Indisponible'));await tick();expect(auto.disabled).toBe(false);auto.click();
+  const failed=root.querySelector('[data-dashboard-block=leads_loyalty_rate]');expect(failed.style.getPropertyValue('--block-cols')).toBe('6');
+});
 test('wide headers replace the filter icon with the complete filter controls and narrow headers restore it',async()=>{
   await activate();const card=root.querySelector('[data-dashboard-block=leads_trend]'),button=card.querySelector('[data-dashboard-filter]'),host=card.querySelector('.dashboard-inline-filters'),observer=observers.find(item=>item.nodes.includes(card));let width=720;Object.defineProperty(card,'clientWidth',{configurable:true,get:()=>width});observer.callback([{target:card}]);
   expect(button.hidden).toBe(true);expect(host.hidden).toBe(false);expect(host.closest('header')).not.toBeNull();expect(host.querySelector('[name=destinations]')).not.toBeNull();expect(host.querySelector('[name=range]')).not.toBeNull();

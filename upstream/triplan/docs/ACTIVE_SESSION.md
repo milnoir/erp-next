@@ -13,7 +13,8 @@
   pages' own code; the site's pages do not change. See [CLIENT-APP.md](CLIENT-APP.md).
 - On staging since 2026-12-25 (PR #1761), switch on there only; 1,125 checks against the public pages, no difference. The contract
   (shared-context PR 48, branch `v2`) waits for a person to merge it.
-- Next: sign-in and « Mes réservations » (#1751), once the sign-in methods are chosen.
+- User rule, 2026-12-25: Apple's and Google's current terms are read before any app decision. See [MOBILE-STORE-RULES.md](MOBILE-STORE-RULES.md).
+- Next: sign-in and « Mes réservations » (#1751): email and password, Google, Apple. Code waits for the change of the site's sign-up.
 
 # Public booking forms: identity from the session, no technical details in errors (production hotfix) — #1746 — 2026-12-25
 
@@ -43,6 +44,13 @@
 - Not checked: an open and a click. Test 41 and campaign 41 wait for the @triplan.ma mailbox: on 2026-12-25 the connection from SES to
   Hostinger's mail server is cut each time (« 421 4.4.2 Connection closed unexpectedly »), for `news.triplan.ma` too, which arrived
   in seconds on 2026-12-23. That server answers other senders. Ask Hostinger. Production's set and sender at the launch (#622).
+
+# CRM Next: automatic layout of the dashboard boxes (v2) — #1772 — 2026-12-25
+
+Branch `feature/dashboard-auto-layout-20261225` from `develop`. « Configurer » on the four dashboards has a
+« Disposition automatique » button: it sizes every box for the current screen and content, in the same order and
+without gaps, as a draft of the selected device. `arrange()` in `vendor/dashboard-layout.js`, `autoLayout()` in
+`dashboards.js`; see [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md). Shared code: sync to ERP Next after staging.
 
 # CRM Next: a dashboard box keeps its filters on the title's line (v2) — #1759 — 2026-12-25
 
