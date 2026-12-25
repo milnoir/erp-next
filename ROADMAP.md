@@ -289,6 +289,12 @@ change.
     marks its words with it becomes a square icon. No page of the starter uses it yet.
   - **Kit:** no change. None of its stylesheets had a rule for these cells.
   - **Existing projects:** a page that has its own `.cell-copy-value` rule can drop it.
+- « Se déconnecter » in red in the account menu (#1735): Triplan PR #1736, synced at `92ad3cf`.
+  - Its text and icon use `--danger`; its background on hover or keyboard focus `--danger-surface`.
+  - **Kit:** no change. The kit keeps the core's two reds. On its neutral surfaces the contrast is
+    7.18 in light and 9.1 in dark, and 6.14 and 7.06 on hover or focus.
+  - **Existing projects:** nothing to do, unless their stylesheet sets `--danger`,
+    `--danger-surface` or `--surface`: then they check that the line stays readable (4.5).
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application

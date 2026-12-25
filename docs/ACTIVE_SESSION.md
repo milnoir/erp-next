@@ -1,3 +1,23 @@
+# 2026-12-25 — Sync from Triplan 92ad3cf: « Se déconnecter » in red (#1735, PR #1736)
+
+- Moved the pin from `ebd951c` to `92ad3cf`, on top of `a697e99` (pushed since). The range holds
+  this change only: two lines of `styles.css`.
+- All 928 mirror files match `92ad3cf3`. The kit's session note was reconciled with no edit. No kit
+  or demo stylesheet sets `--danger` or `--danger-surface`, or styles the line, so the kit did not
+  change.
+- Checks at `92ad3cf`:
+  - `check`, `sync:check --offline --ref 92ad3cf3` and `test:demo` pass;
+  - `test:starter` passes. Every module: 64 suites (692 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 28 suites (331 tests, 2 skipped), 3 Python files, 62 PHPUnit tests.
+- Measured in the demo (`npm start`), account menu open, at 1440 and 375 px, text and icon alike:
+  - light: `#9b342e`, contrast 7.18 at rest and 6.14 on hover;
+  - dark: `#f5b2ac`, contrast 9.1 at rest and 7.06 on hover;
+  - keyboard focus (down arrow, then End), at 1440 px only: the same values as on hover;
+  - « Mon profil », « Mon calendrier » and « Mode sombre » have the colours they had before the
+    sync, read at 1440 px in both themes.
+- Not looked at: WordPress. The site online is still an earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-24 — Sync from Triplan ebd951c: the copy button beside the number (#1732, PR #1734)
 
 - Moved the pin from `7cea077` to `ebd951c`, on top of `b3c01a5` (pushed since). It closes the last
