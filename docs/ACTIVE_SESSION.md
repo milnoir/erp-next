@@ -1,3 +1,27 @@
+# 2026-12-25 — Sync from Triplan 915733b: a loading box keeps its height (#1780, PR #1789)
+
+- Moved the pin from `4842fc5` to `915733b`, on top of `908fa24` (not pushed yet). Shared code:
+  `dashboards.js`, `dashboards.css`, two rows of `crm-next-core.md` and one test. The rest is
+  Triplan's own.
+- Compared file by file with `915733bf`: 928 mirror files identical, none different.
+  `kit/docs/ACTIVE_SESSION.md` was reconciled with no edit.
+- Kit: no change. The example has a flat list and a chart, no tiles, so it needs no `skeleton`.
+- Checks at `915733b`:
+  - `check`, `sync:check --offline --ref 915733bf` and `test:demo` pass;
+  - `test:starter` passes. Every module: 64 suites (709 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3 Python files, 62 PHPUnit tests.
+- In the demo, every answer delayed by half a second, at 375, 1024 and 1440 px:
+  - the example's boxes keep their height when a filter changes;
+  - with tiles put in the open page only, the box has its final height from the first frame with
+    `skeleton` (996 px at 375, 564 px at 1024). Without it, it starts at 312 px and pushes the rest;
+  - a long amount keeps its unit beside it from 375 to 1440 px, in French, and in English at 375 and
+    1440 px. The dash of a missing share is 10 px above its detail.
+  - No server error, no console error.
+- Found (ROADMAP, open points): the preview's sample code does not pass `skeleton` to the page; a
+  long amount at 320 px; the example's « Activité » has too few default rows.
+- Not looked at: a real phone, WordPress. The site online is still an earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-25 — Sync from Triplan 4842fc5: the dashboards' figures in tiles (#1780, PR #1783)
 
 - Moved the pin from `e7b8472` to `4842fc5`, on top of `a6bb588` (not pushed yet). Shared code:
