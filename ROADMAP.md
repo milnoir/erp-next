@@ -295,18 +295,23 @@ change.
     7.18 in light and 9.1 in dark, and 6.14 and 7.06 on hover or focus.
   - **Existing projects:** nothing to do, unless their stylesheet sets `--danger`,
     `--danger-surface` or `--surface`: then they check that the line stays readable (4.5).
-- One « Actions » column for tables (#1743): Triplan PR #1744, synced at `fd6cd8d`.
+- One « Actions » column for tables (#1743): Triplan PRs #1744 and #1745, synced at `fd6cd8d` and
+  `083a851`.
   - `styles.css` gives a table's row actions one look, that of the buttons in the bar above it, and
     one width for the header and the cells. How to use it:
     [DESIGN-CRM.md](upstream/triplan/docs/DESIGN-CRM.md), « Row actions in tables ».
   - The column has `className:'table-actions-cell table-actions-N'`, where N is the most buttons a
     row can show (1 to 3), and no `width`. Its cells hold a `<div class="table-actions">`. The
-    action that deletes, archives or cancels comes last, with `.is-danger`.
+    action that deletes, archives or cancels comes last, with `.is-danger`. An action the person
+    may never do is not counted in N.
+  - The column follows the table's zoom (PR #1745): its title grows, its buttons do not. Before, at
+    150 % the title was cut and three buttons left their cell.
   - `crm-next-collection-table.test.js`, which projects run, refuses a `fixedRight:true` column
     without these classes.
   - **Kit:** no change. No list of the starter has row actions, so nothing there shows the column.
   - **Existing projects:** a page of theirs with a `fixedRight:true` column takes these classes, or
     the test fails. It reads line by line: `className` goes on the same line as `fixedRight:true`.
+    N may be computed: `className:'table-actions-cell table-actions-'+N`.
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application

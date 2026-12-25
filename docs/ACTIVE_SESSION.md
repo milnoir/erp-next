@@ -1,3 +1,23 @@
+# 2026-12-25 — Sync from Triplan 083a851: the « Actions » column follows the zoom (PR #1745)
+
+- Moved the pin from `fd6cd8d` to `083a851`, on top of `8384a15`. The range has this fix only:
+  `styles.css`, its test, and Triplan's team evaluations page, which counts its buttons by rights.
+- All 928 mirror files match `083a851e`. The kit's session note was reconciled with no edit. The
+  kit did not change.
+- Checks at `083a851`:
+  - `check`, `sync:check --offline --ref 083a851e` and `test:demo` pass;
+  - `test:starter` passes. Every module: 64 suites (693 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3 Python files, 62 PHPUnit tests.
+- No page of the starter has the column, so a temporary one was added to the contacts list, in the
+  open demo page only, at 1440 px. It had 1, 2 then 3 buttons, at 75, 100, 125 and 150 % zoom:
+  - with the fix, the title and the buttons fit their cell every time. The buttons stay 32 px;
+  - with the earlier rule put back, the title is too wide at 150 % with one button, and two or
+    three buttons are too wide at 125 and 150 %.
+- Tasks and users keep rows of 43 px. No new console error, no server error.
+- Not looked at: a real « Actions » column in a project, WordPress. The site online is still an
+  earlier build.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-25 — Sync from Triplan fd6cd8d: one « Actions » column for tables (#1743, PR #1744)
 
 - Moved the pin from `92ad3cf` to `fd6cd8d`, on top of `3447dab` (pushed since). For ERP Next the
