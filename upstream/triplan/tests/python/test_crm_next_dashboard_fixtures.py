@@ -127,7 +127,7 @@ class DashboardFixturesTest(unittest.TestCase):
         clients = self.call('lead', 'block', block='leads_sex', filters='{"audience":"clients"}')
         self.assertGreater(sum(all_rows['chart']['datasets'][0]['data']), sum(clients['chart']['datasets'][0]['data']))
         empty = self.call('sales', 'block', block='sales_nps_week', filters='{"start":"2024-01-01","end":"2024-01-02"}')
-        self.assertIsNone(next(metric for metric in empty['metrics'] if metric['key'] == 'paid_conversion')['value'])
+        self.assertIsNone(next(metric for group in empty['groups'] for metric in group['metrics'] if metric['key'] == 'paid_conversion')['value'])
 
 
 if __name__ == '__main__':

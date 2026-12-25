@@ -11,18 +11,19 @@
 .dashboard-tile-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:16px 40px; }
 .dashboard-figures { container-type:inline-size; min-width:0; }
 .dashboard-figures > .dashboard-metric { justify-content:start; gap:3px; }
-.dashboard-figures > .dashboard-metric > strong { font-size:clamp(24px,20cqi,34px); line-height:1.15; white-space:normal; }
+.dashboard-figures > .dashboard-metric > strong { font-size:clamp(24px,20cqi,34px); line-height:39px; white-space:normal; }
+.dashboard-figures > .dashboard-metric > strong.is-long { font-size:clamp(20px,12.5cqi,34px); }
 .dashboard-figures .is-unknown { color:var(--muted); }
 .dashboard-figure { display:inline-flex; flex-wrap:wrap; align-items:baseline; column-gap:.18em; }
 /* The final number holds its width while it counts, so its unit stays in place. */
 .dashboard-figure > b { display:inline-grid; font-weight:inherit; white-space:nowrap; }
 .dashboard-figure > b::after { content:attr(data-final-value); height:0; overflow:hidden; visibility:hidden; }
-.dashboard-figure > small { color:var(--muted); font-size:.5em; font-weight:600; letter-spacing:0; }
+.dashboard-figure > small { color:var(--muted); font-size:.5em; font-weight:600; line-height:1; letter-spacing:0; }
 .dashboard-figures > .dashboard-metric.is-line { flex-direction:row; align-items:center; justify-content:space-between; gap:10px; min-height:34px; border-top:1px solid var(--border); }
 .dashboard-figures > .dashboard-metric:first-child:not(:last-child) { margin-bottom:10px; }
 .dashboard-metric.is-line > span { min-width:0; padding:4px 0; }
 .dashboard-metric.is-line > span > small { display:block; font-size:11px; }
-.dashboard-figures > .dashboard-metric.is-line > strong { flex:none; font-size:14px; letter-spacing:0; }
+.dashboard-figures > .dashboard-metric.is-line > strong { flex:none; font-size:14px; line-height:20px; letter-spacing:0; }
 .is-line .dashboard-figure > b { justify-items:end; }
 .is-line .dashboard-figure > small { font-size:12px; }
 .dashboard-share { display:flex; flex-direction:column; justify-content:flex-end; gap:5px; min-height:34px; }
@@ -30,6 +31,14 @@
 .dashboard-share > .dashboard-track > span { background:var(--accent); }
 .dashboard-share > small { color:var(--muted); font-size:12px; line-height:16px; }
 .dashboard-performance .dashboard-track { background:var(--border); }
+.dashboard-metrics .dashboard-share { min-height:0; }
+/* The tiles while they load: 169px is a column with its three lines. */
+.dashboard-tiles-skeleton .dashboard-figures { display:flex; flex-direction:column; justify-content:space-between; height:169px; }
+.dashboard-tiles-skeleton .skeleton-bar { width:100%; height:12px; }
+.dashboard-tiles-skeleton h3 > .skeleton-bar { width:64px; height:16px; }
+.dashboard-tiles-skeleton .dashboard-figures > .skeleton-bar:first-child { width:45%; }
+.dashboard-tiles-skeleton .dashboard-figures > .skeleton-bar:nth-child(2) { width:60%; height:28px; }
+.dashboard-tiles-skeleton .dashboard-data-note > .skeleton-bar { width:min(100%,280px); height:18px; }
 .dashboard-metrics-many { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .dashboard-data-note { margin:14px 0 0; color:var(--muted); font-size:12px; line-height:1.5; }
 .dashboard-content-skeleton { position:relative; min-height:140px; height:auto; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-content:center; }

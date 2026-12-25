@@ -23,7 +23,7 @@
   (shared-context PR 48, branch `v2`) waits for a person to merge it.
 - User rule, 2026-12-25: Apple's and Google's current terms are read before any app decision. See [MOBILE-STORE-RULES.md](MOBILE-STORE-RULES.md).
 - User rule, 2026-12-25: two looks (website for customers, CRM for the team), native parts first and smooth movement on both sides. iPhone first; the
-  drawings (#1755) wait for the user's approval and no screen is coded before it. See [MOBILE-APP-DESIGN.md](MOBILE-APP-DESIGN.md).
+  drawings (#1755) were approved by the user on 2026-12-25, light and dark; the first screens (trips, activities) can be coded. See [MOBILE-APP-DESIGN.md](MOBILE-APP-DESIGN.md).
 - Next: sign-in and « Mes réservations » (#1751): email and password, Google, Apple. Code waits for the change of the site's sign-up.
 
 # Public booking forms: identity from the session, no technical details in errors (production hotfix) — #1746 — 2026-12-25
@@ -57,11 +57,14 @@
 
 # CRM Next: the dashboards' figures in symmetrical tiles, with a count-up (v2) — #1780 — 2026-12-25
 
-- Branch `feature/dashboard-numbers-20261225` from `develop`; PR to `develop` only. Drawings approved by the user on 25 December.
+- On staging since 25 December (PR #1783), copied to ERP Next (`bd2a351`, `908fa24`, not pushed). Drawings approved by the user on
+  25 December.
 - « Performance » has three tiles (Acquisition, Ventes double, Budget) and « Performance commerciale » three equal ones; the other
   number blocks follow the same style. Payload hints `lead` and `share`; no figure is computed differently. See
   [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md#figures-1780).
-- Next: sync to ERP Next, then the rule's text (U82) for the user's approval; it goes to `develop` and `main`.
+- Follow-up, branch `fix/dashboard-tiles-height-20261225`: a loading block keeps its height, so the blocks below no longer move; a long
+  amount keeps its unit beside it. Found while checking the first version.
+- Next: the rule's text (U82) for the user's approval; it goes to `develop` and `main`.
 
 # CRM Next: automatic layout of the dashboard boxes (v2) — #1772 — 2026-12-25
 

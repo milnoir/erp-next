@@ -180,16 +180,25 @@ describe('figures (#1780)',()=>{
   const groups=(values={})=>[
     {key:'in',title:'Entrées',metrics:[figure('got',1213,lead),figure('seen',48642),figure('rate',2.49,{...share,format:'percent',detail:'Vus → reçus',...values.rate})]},
     {key:'sold',title:'Ventes',metrics:[figure('paid',412,{...lead,...values.paid}),figure('got',1213),figure('left',396,lead),figure('fill',112.5,{...share,format:'percent',detail:'9 / 8 places'})]},
-    {key:'cost',title:'Budget',metrics:[figure('total',18312.45,{format:'money',currency:'MAD'}),figure('each',4.5,{format:'money',currency:'MAD'}),figure('none',null,{format:'money',currency:'MAD'}),figure('zero',0,{format:'money',currency:'MAD'})]}];
+    {key:'cost',title:'Budget',metrics:[figure('total',1218312.45,{format:'money',currency:'MAD'}),figure('each',4.5,{format:'money',currency:'MAD'}),figure('none',null,{format:'money',currency:'MAD'}),figure('zero',0,{format:'money',currency:'MAD'})]}];
   const show=async(next,row=definition('board','performance',['range'],{start:'2026-12-01',end:'2026-12-31'}))=>{definitionRows=[row];D.block.mockImplementation(async()=>({kind:row.kind,metrics:[],groups:[],notices:[],...next()}));await activate();return root.querySelector('[data-dashboard-block]');};
   const seen=node=>[...node.querySelectorAll('.dashboard-metric')].map(row=>(row.matches('.is-line')?'- ':'')+(row.querySelector(':scope > span')?.textContent||'')+' '+(row.querySelector('.dashboard-figure')||row.querySelector('strong')).textContent);
   test('each column has one big figure and its lines; the unit, the bar and the exact amount go with them',async()=>{
     const card=await show(()=>({groups:groups()})),tiles=[...card.querySelectorAll('.dashboard-performance > section')];
     expect(card.querySelector('.dashboard-performance').dataset.tileColumns).toBe('4');expect(tiles.map(tile=>tile.className)).toEqual(['','is-double','']);
-    expect(seen(card)).toEqual(['got 1\u00a0213','- seen 48\u00a0642','- rate 2,5%','paid 412','- got 1\u00a0213','left 396','- fill 112,5%','total 18\u00a0312MAD','- each 4,50MAD','- none —','- zero 0MAD']);
+    expect(seen(card)).toEqual(['got 1\u00a0213','- seen 48\u00a0642','- rate 2,5%','paid 412','- got 1\u00a0213','left 396','- fill 112,5%','total 1\u00a0218\u00a0312MAD','- each 4,50MAD','- none —','- zero 0MAD']);
     // Above 100 % the number stays true and the bar is full; a figure without `share` has no bar.
     expect([...card.querySelectorAll('[data-share]')].map(bar=>[bar.dataset.share,bar.style.transform])).toEqual([['2.49','translateX(-97.51%)'],['100','translateX(0%)']]);expect([...card.querySelectorAll('.dashboard-share small')].map(node=>node.textContent)).toEqual(['Vus → reçus','9 / 8 places']);
-    const total=tiles[2].querySelector('strong');expect(total.title).toBe(formatValue(18312.45,{format:'money',currency:'MAD'}));expect(total.querySelector('.sr-only').textContent).toBe(total.title);expect(total.querySelector('.dashboard-figure').getAttribute('aria-hidden')).toBe('true');expect(tiles[2].querySelectorAll('strong[title]')).toHaveLength(1);
+    const total=tiles[2].querySelector('strong');expect(total.title).toBe(formatValue(1218312.45,{format:'money',currency:'MAD'}));expect(total.querySelector('.sr-only').textContent).toBe(total.title);expect(total.querySelector('.dashboard-figure').getAttribute('aria-hidden')).toBe('true');expect(tiles[2].querySelectorAll('strong[title]')).toHaveLength(1);expect(total.className).toBe('is-long');expect(tiles[0].querySelector('.is-long')).toBeNull();
+  });
+  test('a loading block has the shape of its tiles, then keeps the height it had',async()=>{
+    let answer;const row={...definition('board','performance',['range'],{start:'2026-12-01',end:'2026-12-31'}),skeleton:{tiles:[1,2,1],note:true}};
+    definitionRows=[row];D.block.mockImplementation(()=>new Promise(resolve=>{answer=()=>resolve({kind:'performance',metrics:[],notices:['Source'],groups:groups()});}));
+    await window.CrmNextDashboards.activate('overview');await tick();const card=root.querySelector('[data-dashboard-block]'),body=card.querySelector('.dashboard-block-content'),shape=()=>[...body.querySelectorAll('.dashboard-performance > section')].map(tile=>[tile.className,tile.querySelectorAll('.dashboard-figures').length]);
+    const loading=body.querySelector('[role=status]');expect(loading.style.minHeight).toBe('');expect(loading.querySelector('.dashboard-performance').dataset.tileColumns).toBe('4');expect(loading.querySelector('.dashboard-data-note')).not.toBeNull();const expected=shape();
+    answer();await tick();expect(body.querySelector('[role=status]')).toBeNull();expect(shape()).toEqual(expected);
+    Object.defineProperty(body,'clientHeight',{configurable:true,value:280});body.style.padding='4px 16px 16px';card.querySelector('[data-dashboard-filter]').click();document.querySelector('.dashboard-filter-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();
+    expect(body.querySelector('[role=status]').style.minHeight).toBe('260px');answer();await tick();expect(body.querySelector('[role=status]')).toBeNull();
   });
   test('an unknown share is a dash without a bar, and a label that repeats the block’s title is left out',async()=>{
     const row=definition('loyal');let card=await show(()=>({metrics:[figure('rate',null,{...share,label:'loyal',format:'percent',detail:'0 / 0'})]}),row);

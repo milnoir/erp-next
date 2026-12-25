@@ -45,7 +45,7 @@ final class Dashboards
         $upcoming = ['range','destinations']; // #1100: optional departure period (empty = default list) and destinations
         $sets = [
             'overview'=>[
-                ['ov_acquisition','Performance','performance',12,9,['range']],
+                ['ov_acquisition','Performance','performance',12,10,['range']],
                 ['ov_evaluation_rate','Taux d’évaluation','metrics',3,6,['range']],
                 ['ov_leads_trend','Leads reçus vs départ','chart',9,9,$trend],
                 ['ov_upcoming_fill','Remplissage des éditions à venir','upcoming',12,10,$upcoming],
@@ -64,13 +64,13 @@ final class Dashboards
                 ['leads_utm_source','Source probable','chart',6,9,$population],
             ],
             'sales'=>[
-                ['sales_nps_week','Performance commerciale','performance',12,8,['range']],
+                ['sales_nps_week','Performance commerciale','performance',12,9,['range']],
                 ['sales_product_statuses','Pipeline commercial','pipeline',5,10,[]],
                 ['sales_upcoming_fill','Remplissage des éditions à venir','upcoming',7,10,$upcoming],
                 ['sales_cancelation_reasons','Raisons d’annulation','chart',12,9,['range','date_basis']],
             ],
             'marketing'=>[
-                ['mkt_overview','Performance','performance',12,9,['range']],
+                ['mkt_overview','Performance','performance',12,10,['range']],
                 // #1238: each campaign's cost per lead, arrival and requested destinations (renderer in ad-costs-campaigns.js).
                 ['mkt_campaigns','Campagnes','campaigns',12,10,['range']],
                 // #1588: bookings by time since the first contact (renderer in first-contact-block.js).
@@ -117,6 +117,8 @@ final class Dashboards
             $definition = compact('id','title','kind','cols','rows','controls','defaults') + ['options'=>$choices];
             // « Détails » of the classic Performance block: the costs page (#651), shown to those who may open it.
             if (in_array($id, ['ov_acquisition','mkt_overview','mkt_campaigns'], true)) $definition['link'] = ['page'=>'dashboard-marketing-costs','label'=>'Détails','title'=>'Détails des coûts publicitaires'];
+            // The shape of its tiles while it loads (#1780): Acquisition, Ventes (double), Budget and the visitors' source; three equal ones in Ventes.
+            if ($kind === 'performance') $definition['skeleton'] = $page === 'sales' ? ['tiles'=>[1,1,1]] : ['tiles'=>[1,2,1],'note'=>true];
             $result[] = $definition;
         }
         return $result;
