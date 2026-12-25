@@ -1,3 +1,11 @@
+# Customer accounts: the record opens after the email is confirmed (production hotfix) — #1775 — 2026-12-25
+
+- Issue #1775 (`v1`, bug). Branch `hotfix/1775-account-email-proof-20261225` from `main`, then the `develop` port. Signing up
+  with an existing customer's name and email no longer shows their record before the email is confirmed. Rule:
+  [PUBLIC-ACCOUNT-SECURITY.md](PUBLIC-ACCOUNT-SECURITY.md#customer-record-and-email-proof--2026-12-25);
+  [release note](releases/2026-12-25-account-email-proof.md).
+- Live on staging (PR #1777, `76182fbd0`) and in production (PR #1778, `c9f18c4b3`), 2026-12-25. Rollback: `7af62aeae`.
+
 # Public `error_log` refused on both sites (server configuration) — #1767 — 2026-12-25
 
 - Issue #1767 (`v1`, bug). One block at the top of each site's root `.htaccess` answers 403 for `error_log`, on staging and in
@@ -14,6 +22,8 @@
 - On staging since 2026-12-25 (PR #1761), switch on there only; 1,125 checks against the public pages, no difference. The contract
   (shared-context PR 48, branch `v2`) waits for a person to merge it.
 - User rule, 2026-12-25: Apple's and Google's current terms are read before any app decision. See [MOBILE-STORE-RULES.md](MOBILE-STORE-RULES.md).
+- User rule, 2026-12-25: two looks (website for customers, CRM for the team), native parts first and smooth movement on both sides. iPhone first; the
+  drawings (#1755) wait for the user's approval and no screen is coded before it. See [MOBILE-APP-DESIGN.md](MOBILE-APP-DESIGN.md).
 - Next: sign-in and « Mes réservations » (#1751): email and password, Google, Apple. Code waits for the change of the site's sign-up.
 
 # Public booking forms: identity from the session, no technical details in errors (production hotfix) — #1746 — 2026-12-25
@@ -44,6 +54,14 @@
 - Not checked: an open and a click. Test 41 and campaign 41 wait for the @triplan.ma mailbox: on 2026-12-25 the connection from SES to
   Hostinger's mail server is cut each time (« 421 4.4.2 Connection closed unexpectedly »), for `news.triplan.ma` too, which arrived
   in seconds on 2026-12-23. That server answers other senders. Ask Hostinger. Production's set and sender at the launch (#622).
+
+# CRM Next: the dashboards' figures in symmetrical tiles, with a count-up (v2) — #1780 — 2026-12-25
+
+- Branch `feature/dashboard-numbers-20261225` from `develop`; PR to `develop` only. Drawings approved by the user on 25 December.
+- « Performance » has three tiles (Acquisition, Ventes double, Budget) and « Performance commerciale » three equal ones; the other
+  number blocks follow the same style. Payload hints `lead` and `share`; no figure is computed differently. See
+  [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md#figures-1780).
+- Next: sync to ERP Next, then the rule's text (U82) for the user's approval; it goes to `develop` and `main`.
 
 # CRM Next: automatic layout of the dashboard boxes (v2) — #1772 — 2026-12-25
 

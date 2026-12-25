@@ -8,7 +8,6 @@
   // The application's dashboards (CrmNextConfig.dashboards.pages): key, CRM page and label, in order.
   const pages=()=>window.CrmNextConfig.dashboards?.pages||[],entry=key=>pages().find(item=>item.key===key);
   const numeric=value=>value==null||value===''?'—':window.CrmNextI18n.number(Number(value),{maximumFractionDigits:1});
-  const display=item=>C.format(item.value,item);
   const date=value=>window.CrmNextFormat?.date(value)||value;
   // A block's link to its detail page (definition.link: {page, label, title}), for those who may open that page.
   const link=item=>{const target=item.link,config=window.CrmNextConfig;return target&&config.allowedPages?.includes(target.page)?`<a class="dashboard-block-link" href="${esc((config.baseUrl||'')+target.page)}" title="${esc(target.title||target.label)}" aria-label="${esc(target.title||target.label)}"><span>${esc(target.label)}</span>${icon('arrow-right')}</a>`:'';};
@@ -24,14 +23,33 @@
   const optionalRange=id=>context.defaults.filters[id]?.start==='',rangeText=values=>values.start?`${date(values.start)} — ${date(values.end)}`:'';
   const blank=(title,detail='')=>`<div class="dashboard-empty"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i><strong>${esc(title)}</strong>${detail?`<span>${esc(detail)}</span>`:''}</div>`;
   const pageSkeleton=()=>`<div class="dashboard-page-skeleton" role="status" aria-label="${t('Chargement du tableau de bord')}"><div class="dashboard-toolbar page-toolbar" aria-hidden="true"><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div><div class="dashboard-scroll" aria-hidden="true"><div class="dashboard-grid">${Array.from({length:4},()=>'<div class="dashboard-block"><header><span class="skeleton-bar"></span></header><div class="dashboard-block-content"><div class="dashboard-content-skeleton"><div><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div><div><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div></div></div></div>').join('')}</div></div></div>`;
-  const metric=item=>`<div class="dashboard-metric"><span>${esc(item.label)}</span><strong data-final-value="${esc(display(item))}" aria-label="${esc(display(item))}">${esc(display(item))}</strong>${item.detail?`<small>${esc(item.detail)}</small>`:''}</div>`;
+  // Figures (#1780). A metric with `lead` starts a column with the big number, the next ones are its lines; `share` marks a
+  // part of a whole, drawn as a bar with its detail under it. Without a hint the first metric leads and no bar is drawn.
+  const columnsOf=items=>items.reduce((columns,item)=>{if(item.lead||!columns.length)columns.push([]);columns.at(-1).push(item);return columns;},[]);
+  const tileSpan=group=>Math.min(2,columnsOf(group.metrics||[]).length||1),tileColumns=groups=>{const total=groups.reduce((sum,group)=>sum+tileSpan(group),0);return Math.min(4,total>4&&total%4?3:total);};
+  const figureKey=(item,group)=>(group?.key||'')+'/'+item.key+'/'+(item.currency||'');
+  const figureValues=payload=>new Map([...(payload?.groups||[]).flatMap(group=>(group.metrics||[]).map(item=>[figureKey(item,group),item.value])),...(payload?.metrics||[]).map(item=>[figureKey(item),item.value])]);
+  // The unit stays smaller beside the number. An amount from 100 leaves out its cents: the exact one is its title and the
+  // text a screen reader says. A missing value is a dash, never zero.
+  function figure(item,from,order){
+    const exact=C.format(item.value,item);if(exact==='—')return `<strong class="is-unknown">${exact}</strong>`;
+    const value=Number(item.value),money=item.format==='money',whole=money&&(!value||Math.abs(value)>=100),decimals=money?(whole?0:2):Number(!Number.isInteger(Math.round(value*10)/10)),text=M.text(value,decimals),unit=item.format==='percent'?'%':money?item.currency:'';
+    return `<strong${whole&&value?` title="${esc(exact)}"`:''}><span class="dashboard-figure" aria-hidden="true"><b data-final-value="${esc(text)}" data-count="${value}" data-from="${Number(from)||0}" data-decimals="${decimals}" data-order="${order}">${esc(text)}</b>${unit?`<small>${esc(unit)}</small>`:''}</span><span class="sr-only">${esc(exact)}</span></strong>`;
+  }
+  const barWidth=value=>Math.min(100,Math.max(0,Number(value)||0));
+  const share=(item,from,order)=>`<div class="dashboard-share">${item.value==null?'':`<span class="dashboard-track" aria-hidden="true"><span data-share="${barWidth(item.value)}" data-from="${barWidth(from)}" data-order="${order}" style="transform:translateX(${barWidth(item.value)-100}%)"></span></span>`}${item.detail?`<small>${esc(item.detail)}</small>`:''}</div>`;
+  const figures=(items,order,before,group,title)=>`<div class="dashboard-figures">${items.map((item,index)=>{const detail=item.detail&&!item.share?`<small>${esc(item.detail)}</small>`:'',label=item.label===title?'':`<span>${esc(item.label)}${index?detail:''}</span>`;return `<div class="dashboard-metric${index?' is-line':''}">${label}${figure(item,before.get(figureKey(item,group)),order)}${index?'':detail}</div>`;}).join('')}${items.filter(item=>item.share).map(item=>share(item,before.get(figureKey(item,group)),order)).join('')}</div>`;
+  function tiles(groups,before){
+    let order=0;
+    return `<div class="dashboard-performance" data-tile-columns="${tileColumns(groups)}">${groups.map(group=>`<section${tileSpan(group)>1?' class="is-double"':''}><h3>${esc(group.title)}</h3><div class="dashboard-tile-columns">${columnsOf(group.metrics||[]).map(items=>figures(items,order++,before,group)).join('')}</div></section>`).join('')}</div>`;
+  }
   function period(id){const f=filter(id),keys=controls(id);return keys.includes('range')?rangeText(f):keys.includes('year')?String(f.year):keys.includes('period')?`${context.today.slice(0,4)} / ${Number(context.today.slice(0,4))-1}`:'';}
   function skeleton(id){const kind=def(id)?.kind;return `<div class="dashboard-content-skeleton" role="status" aria-label="${esc(t('Chargement de {title}',{title:def(id)?.title}))}">${kind==='chart'?'<div class="dashboard-chart-loading">'+Array.from({length:5},()=>'<span></span>').join('')+'</div>':Array.from({length:kind==='metrics'?2:4},()=>'<div><span class="skeleton-bar"></span><span class="skeleton-bar"></span></div>').join('')}</div>`;}
-  function content(id,payload){
+  function content(id,payload,before=new Map()){
     let html='';const custom=renderer(payload.kind);
     if(custom)html=custom.html(payload,{id,title:def(id)?.title||'',esc,t,number:numeric,date,empty:blank})||blank(t('Aucune donnée sur cette période'));
-    else if(payload.groups?.length&&payload.kind!=='pipeline')html=`<div class="dashboard-performance">${payload.groups.map(group=>`<section><h3>${esc(group.title)}</h3><div class="dashboard-metrics">${(group.metrics||[]).map(metric).join('')}</div></section>`).join('')}</div>`;
-    else if(payload.metrics?.length)html=`<div class="dashboard-metrics${payload.metrics.length>3?' dashboard-metrics-many':''}">${payload.metrics.map(metric).join('')}</div>`;
+    else if(payload.groups?.length&&payload.kind!=='pipeline')html=tiles(payload.groups,before);
+    else if(payload.metrics?.length)html=`<div class="dashboard-metrics${payload.metrics.length>3?' dashboard-metrics-many':''}">${payload.metrics.map((item,index)=>figures([item],index,before,null,def(id)?.title)).join('')}</div>`;
     else if(payload.chart){const chart=payload.chart,values=chart.datasets?.flatMap(set=>set.data)||[],present=values.some(value=>value!=null)&&(!['pie','doughnut'].includes(chart.type)||values.some(value=>Number(value)>0));html=present?`<div class="dashboard-chart"><canvas role="img" aria-label="${esc(def(id).title)}" aria-describedby="dashboard-values-${id}"></canvas></div><div class="sr-only" id="dashboard-values-${id}"><table><caption>${esc(def(id).title)} · ${esc(period(id))}</caption><thead><tr><th scope="col">${t('Période')}</th>${chart.datasets.map(set=>`<th scope="col">${esc(set.label)}</th>`).join('')}</tr></thead><tbody>${chart.labels.map((label,index)=>`<tr><th scope="row">${esc(label)}</th>${chart.datasets.map(set=>`<td>${esc(C.format(set.data[index],chart))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:blank(t('Aucune donnée sur cette période'));}
     else if(payload.kind==='pipeline')html=`<div class="dashboard-pipelines">${pipelineRows(payload).map(group=>`<section><h3>${esc(group.title||group.label)}</h3>${group.rows.map(row=>`<div><span class="status-cell ${esc(row.status||'')}">${esc(row.label)}</span><strong>${esc(numeric(row.value??row.count))}</strong></div>`).join('')}</section>`).join('')}</div>`;
     else if(payload.kind==='upcoming'){const more=payload.more||[],open=expanded.has(id)&&more.length>0,f=filter(id);html=(payload.rows||[]).length||more.length?`<div class="dashboard-fill-list${open?' is-expanded':''}" id="dashboard-fill-${id}">${(open?(payload.rows||[]).concat(more):payload.rows||[]).map(row=>{const rate=Number(row.rate??row.fill_rate??0),tone=rate>=100?'full':rate>=80?'normal':rate>=50?'fair':'low';return `<div class="dashboard-fill-row"><div><a href="${esc(window.CrmNextConfig.baseUrl)}edition/?edition_id=${Number(row.id)}">${esc(row.title||row.trip)}</a><span>${esc(date(row.date))}</span></div><div class="dashboard-fill-progress"><span class="dashboard-track"><span class="fill-${tone}" style="width:${Math.min(100,Math.max(0,rate))}%"></span></span><span><strong>${esc(numeric(rate))} %</strong> · ${esc(row.occupied??row.filled??row.confirmed??0)} / ${esc(row.capacity??row.objective??0)}</span></div></div>`;}).join('')}</div>${more.length?`<button type="button" class="button dashboard-fill-more" data-dashboard-more="${id}" aria-controls="dashboard-fill-${id}" aria-expanded="${open}">${open?t('Voir moins'):esc(t('Voir plus ({count})',{count:more.length}))}</button>`:''}`:blank(f.start||f.destinations?.length?t('Aucune édition pour ces filtres'):t('Aucune édition à venir'));}
@@ -42,7 +60,7 @@
     const card=root.querySelector(`[data-dashboard-block="${id}"]`);if(!card)return;
     card.removeAttribute('aria-busy');
     if(quiet&&JSON.stringify(payloads.get(id))===JSON.stringify(payload))return;
-    const scrolled=quiet?card.querySelector('.dashboard-fill-list')?.scrollTop||0:0;payloads.set(id,payload);C.clear(card);release(id);card.querySelector('.dashboard-block-content').innerHTML=content(id,payload);if(scrolled)card.querySelector('.dashboard-fill-list').scrollTop=scrolled;
+    const scrolled=quiet?card.querySelector('.dashboard-fill-list')?.scrollTop||0:0;const before=quiet?undefined:figureValues(payloads.get(id));payloads.set(id,payload);C.clear(card);release(id);card.querySelector('.dashboard-block-content').innerHTML=content(id,payload,before);if(scrolled)card.querySelector('.dashboard-fill-list').scrollTop=scrolled;
     const bind=renderer(payload.kind)?.bind;if(bind)renderCleanup.set(id,bind(card.querySelector('.dashboard-block-content'),{id,payload}));
     const host=card.querySelector('.dashboard-chart');if(host){const f=filter(id);C.render(host,{...payload.chart,type:['line','bar'].includes(f.type)?f.type:payload.chart.type||'bar',animate:!quiet});}
     watchContent(card);if(!quiet)M.count(card);queueLayout();
@@ -111,7 +129,7 @@
       if(['pie','doughnut'].includes(type))return[300,520,Math.min(screen,width*.8+110)];
       if(chart.horizontal)return[360,820,count*64+130];
       return type==='line'?[between(count*22+90,440,900),Infinity,Math.min(screen,width*.55+110)]:[between(count*36+90,320,900),Math.max(520,count*110+90),Math.min(screen,width*.55+110)];}
-    if(payload?.groups?.length)return[Math.min(900,payload.groups.length*300),Infinity,0];
+    if(payload?.groups?.length){const columns=tileColumns(payload.groups);return[columns>3?960:columns*215,Infinity,0];}
     if(payload?.metrics?.length)return[Math.min(900,payload.metrics.length*130+32),payload.metrics.length*340+32,0];
     // A table wider than its block scrolls sideways: it asks for that much more.
     const hidden=Math.max(0,...[...card.querySelectorAll('.dashboard-block-content *')].filter(node=>node.scrollWidth>node.clientWidth&&['auto','scroll'].includes(getComputedStyle(node).overflowX)).map(node=>node.scrollWidth-node.clientWidth));

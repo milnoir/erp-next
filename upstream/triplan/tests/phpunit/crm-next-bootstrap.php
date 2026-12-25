@@ -516,16 +516,25 @@ if (!class_exists('WP_User')) {
         public $first_name  = '';
         public $last_name   = '';
         public $roles = [];
+        public $user_registered = '';
 
         public function __construct($id = 0, $name = '', $site_id = '') {
+            if ($id instanceof \WP_User) {
+                foreach (get_object_vars($id) as $key => $value) if (property_exists(self::class, $key)) $this->$key = $value;
+                return;
+            }
             $this->ID = $id;
+            if (!is_object($id)) {
+                $this->roles = $GLOBALS['_wp_stubs']['user_roles'][$id] ?? [];
+                $this->user_registered = $GLOBALS['_wp_stubs']['user_registered'][$id] ?? '';
+            }
             if (is_string($id) && strpos($id, '@') !== false) {
                 $this->user_email = $id;
             }
         }
 
         public function exists()             { return !empty($this->ID); }
-        public function set_role($role)      { $this->roles = [$role]; }
+        public function set_role($role)      { $this->roles = [$role]; $GLOBALS['_wp_stubs']['roles_set'][] = [$this->ID, $role]; }
         public function add_role($role)      { $this->roles[] = $role; }
         public function remove_role($role)   { $this->roles = array_values(array_diff($this->roles, [$role])); }
         public function has_cap($cap)        { return current_user_can($cap); }
@@ -926,6 +935,7 @@ function get_post($id) {
         'post_type' => $GLOBALS['_wp_stubs']['post_types'][(int) $id] ?? 'lead',
         'post_status' => $GLOBALS['_wp_stubs']['post_status'][(int) $id] ?? 'publish',
         'post_date' => $GLOBALS['_wp_stubs']['post_dates'][(int) $id] ?? '2026-04-01 10:00:00',
+        'post_date_gmt' => $GLOBALS['_wp_stubs']['post_dates_gmt'][(int) $id] ?? '',
         'post_parent' => $GLOBALS['_wp_stubs']['post_parent'][(int) $id] ?? 0,
         'post_author' => $GLOBALS['_wp_stubs']['post_author'][(int) $id] ?? 0,
         'post_name' => $GLOBALS['_wp_stubs']['post_names'][(int) $id] ?? '',

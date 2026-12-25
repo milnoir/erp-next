@@ -11,7 +11,7 @@
   function pack(items,width){const groups=[];let group,used=12,start=1;
     for(const item of items){const span=width<600?12:width<=900?(item.cols>8?12:6):item.cols;
       if(used+span>12){group={items:[],height:6,start};groups.push(group);used=0;}
-      const minimum=width<700&&['ov_acquisition','mkt_overview'].includes(item.id)?19:width<600?(item.id==='marketing'?14:item.id==='performance'?11:6):6;
+      const minimum=width<700&&['ov_acquisition','mkt_overview'].includes(item.id)?17:width<600?(item.id==='marketing'?14:item.id==='performance'?11:6):6;
       group.items.push({...item,span,column:used+1});group.height=Math.max(group.height,item.rows,minimum);used+=span;
     }
     for(const row of groups){row.start=start;start+=row.height;}

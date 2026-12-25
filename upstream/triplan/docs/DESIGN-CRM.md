@@ -1495,6 +1495,8 @@ dragging extend the same authoring components.
 
 ## Performance cards — 2026-11-18
 
+The classic dashboards only. CRM Next follows [Figures](CRM-NEXT-DASHBOARDS.md#figures-1780) since 25 December 2026.
+
 Overview and Marketing share three metric rows (acquisition, paid-lead performance,
 advertising costs); Sales shares the commercial metrics plus received leads and CSAT.
 Use one date picker, titles and values only, without cohort switches or explanatory

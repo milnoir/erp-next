@@ -1,14 +1,14 @@
 const fs=require('fs'),path=require('path');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/'+name),'utf8');
 const source=read('dashboards.js'),copy=value=>JSON.parse(JSON.stringify(value)),tick=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
-let headerNeed,measured,root,D,contexts,definitionRows,chart,motion,notice,observers,formatValue;
+let headerNeed,measured,root,D,contexts,definitionRows,chart,motion,notice,observers,formatValue,formatText;
 const definition=(id,kind='metrics',controls=[],defaults={},options={})=>({id,title:id,kind,cols:6,rows:6,controls,defaults,options});
 const trend=()=>definition('leads_trend','chart',['range','destinations','granularity','type'],{start:'2026-11-01',end:'2026-11-23',destinations:[],granularity:'auto',type:'line'},{granularity:{auto:'Auto',day:'Jours'},type:{line:'Courbe',bar:'Histogramme'}});
 const context=page=>({page,today:'2026-11-23',timezone:'Africa/Casablanca',userId:42,definitions:copy(definitionRows),defaults:{layout:definitionRows.map(({id,cols,rows})=>({id,cols,rows})),filters:Object.fromEntries(definitionRows.map(row=>[row.id,copy(row.defaults)]))},preferences:{layout:definitionRows.map(({id,cols,rows})=>({id,cols,rows})),filters:Object.fromEntries(definitionRows.map(row=>[row.id,copy(row.defaults)]))},version:'v1',destinations:[{value:9001,label:'Test Atlas'},{value:9002,label:'Test Mer'}],years:[2026,2025,2024]});
 const payload=id=>id==='sales_product_statuses'?{kind:'pipeline',metrics:[],groups:[],rows:[{type:'group_trip',label:'Voyages de groupe',total:12,counts:{new:9,pending:3}}],statuses:[{key:'new',label:'Nouveaux',short:'Nouveaux'},{key:'pending',label:'En cours',short:'En cours'}],notices:[]}:id==='leads_trend'?{kind:'chart',metrics:[],groups:[],chart:{type:'line',labels:['Lundi','Mardi'],datasets:[{label:'Reçus',data:[4,6]},{label:'Départ',data:[1,3]}],format:'number',currency:null},notices:[]}:{kind:'metrics',metrics:[{key:'rate',label:'Taux',value:null,format:'percent'}],groups:[],notices:[]};
 const click=selector=>{const button=root.querySelector(selector);if(!button)throw Error('Missing '+selector);button.click();};
 const keyboard=(node,key)=>node.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-beforeAll(()=>{window.eval(read('vendor/segments.js'));window.matchMedia=()=>({matches:false,addEventListener(){}});window.eval(read('dashboard-charts.js'));formatValue=window.CrmNextDashboardCharts.format;});
+beforeAll(()=>{window.eval(read('vendor/segments.js'));window.matchMedia=()=>({matches:false,addEventListener(){}});window.eval(read('dashboard-charts.js'));formatValue=window.CrmNextDashboardCharts.format;window.eval(read('vendor/dashboard-motion.js'));formatText=window.CrmNextDashboardMotion.text;});
 beforeEach(()=>{
   // jsdom has no layout: the measured copy of a header answers the width the test gives it.
   headerNeed=()=>620;measured=[];Object.defineProperty(HTMLElement.prototype,'offsetWidth',{configurable:true,get(){if(!this.matches('header.is-measured'))return 0;measured.push(this);return headerNeed(this);}});
@@ -19,7 +19,7 @@ beforeEach(()=>{
   window.CrmNextConfig={baseUrl:'/CRM/',allowedPages:['dashboard','dashboard-lead','dashboard-sales','dashboard-marketing'],user:{id:42},dashboards:{pages:[['overview','dashboard','Vue d’ensemble'],['lead','dashboard-lead','Leads'],['sales','dashboard-sales','Ventes'],['marketing','dashboard-marketing','Marketing']].map(([key,page,label])=>({key,page,label})),context:['destinations','years']}};
   window.CrmNextSegments=window.CrmNextUiSegments;window.CrmNextControls={enhance:jest.fn(),release:jest.fn()};window.CrmNextFormat={date:value=>value};
   window.eval(fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/vendor/dashboard-layout.js'),'utf8'));window.CrmNextDashboardLayout=window.CrmNextDashboardLayout;
-  chart=window.CrmNextDashboardCharts={render:jest.fn(),clear:jest.fn(),format:formatValue};motion=window.CrmNextDashboardMotion={count:jest.fn(),enter:jest.fn(()=>()=>{})};
+  chart=window.CrmNextDashboardCharts={render:jest.fn(),clear:jest.fn(),format:formatValue};motion=window.CrmNextDashboardMotion={text:formatText,count:jest.fn(),enter:jest.fn(()=>()=>{})};
   definitionRows=[trend(),definition('sales_product_statuses','pipeline'),definition('leads_loyalty_rate','metrics',['year'],{year:2026})];contexts={};notice=jest.fn();
   D=window.TriplanNextDashboards={context:jest.fn(async page=>copy(contexts[page]||(contexts[page]=context(page)))),block:jest.fn(async(page,id)=>payload(id)),save:jest.fn(async(page,patch,version)=>{const current=contexts[page];if(version!==current.version)throw Object.assign(Error('Conflict'),{status:409});current.preferences={...current.preferences,...copy(patch)};current.version='v'+(Number(version.slice(1))+1);return {version:current.version,preferences:copy(current.preferences)};})};
   window.CrmNextHooks.provide('dashboardData',D);window.eval(source);window.CrmNextDashboards.mount({notice,modal(title,html){const dialog=document.createElement('dialog');dialog.innerHTML=html;dialog.setAttribute('aria-label',title);document.body.append(dialog);dialog.showModal();}});
@@ -172,8 +172,37 @@ test('failed filter persistence reconciles displayed values to canonical filters
 });
 test('accessible chart values and metric values retain currency precision and unknown data',async()=>{
   const actual=D.block.getMockImplementation();D.block.mockImplementation(async(page,id,...args)=>id==='leads_trend'?{...payload(id),chart:{...payload(id).chart,format:'money',currency:'EUR',datasets:[{label:'Coût / lead',data:[5.25,null]}]}}:id==='leads_loyalty_rate'?{kind:'metrics',groups:[],metrics:[{label:'Coût',value:0.05,format:'money',currency:'EUR'}]}:actual(page,id,...args));
-  await activate();expect(root.querySelector('[data-dashboard-block=leads_loyalty_rate] .dashboard-metric strong').textContent).toBe('0,05 EUR');
+  await activate();expect(root.querySelector('[data-dashboard-block=leads_loyalty_rate] .dashboard-metric .sr-only').textContent).toBe('0,05 EUR');
   const rows=[...root.querySelectorAll('#dashboard-values-leads_trend tbody tr')];expect(rows[0].cells[1].textContent).toBe('5,25 EUR');expect(rows[1].cells[1].textContent).toBe('—');
+});
+describe('figures (#1780)',()=>{
+  const figure=(key,value,options={})=>({key,label:key,value,format:'number',currency:null,detail:'',...options}),lead={lead:true},share={share:true};
+  const groups=(values={})=>[
+    {key:'in',title:'Entrées',metrics:[figure('got',1213,lead),figure('seen',48642),figure('rate',2.49,{...share,format:'percent',detail:'Vus → reçus',...values.rate})]},
+    {key:'sold',title:'Ventes',metrics:[figure('paid',412,{...lead,...values.paid}),figure('got',1213),figure('left',396,lead),figure('fill',112.5,{...share,format:'percent',detail:'9 / 8 places'})]},
+    {key:'cost',title:'Budget',metrics:[figure('total',18312.45,{format:'money',currency:'MAD'}),figure('each',4.5,{format:'money',currency:'MAD'}),figure('none',null,{format:'money',currency:'MAD'}),figure('zero',0,{format:'money',currency:'MAD'})]}];
+  const show=async(next,row=definition('board','performance',['range'],{start:'2026-12-01',end:'2026-12-31'}))=>{definitionRows=[row];D.block.mockImplementation(async()=>({kind:row.kind,metrics:[],groups:[],notices:[],...next()}));await activate();return root.querySelector('[data-dashboard-block]');};
+  const seen=node=>[...node.querySelectorAll('.dashboard-metric')].map(row=>(row.matches('.is-line')?'- ':'')+(row.querySelector(':scope > span')?.textContent||'')+' '+(row.querySelector('.dashboard-figure')||row.querySelector('strong')).textContent);
+  test('each column has one big figure and its lines; the unit, the bar and the exact amount go with them',async()=>{
+    const card=await show(()=>({groups:groups()})),tiles=[...card.querySelectorAll('.dashboard-performance > section')];
+    expect(card.querySelector('.dashboard-performance').dataset.tileColumns).toBe('4');expect(tiles.map(tile=>tile.className)).toEqual(['','is-double','']);
+    expect(seen(card)).toEqual(['got 1\u00a0213','- seen 48\u00a0642','- rate 2,5%','paid 412','- got 1\u00a0213','left 396','- fill 112,5%','total 18\u00a0312MAD','- each 4,50MAD','- none —','- zero 0MAD']);
+    // Above 100 % the number stays true and the bar is full; a figure without `share` has no bar.
+    expect([...card.querySelectorAll('[data-share]')].map(bar=>[bar.dataset.share,bar.style.transform])).toEqual([['2.49','translateX(-97.51%)'],['100','translateX(0%)']]);expect([...card.querySelectorAll('.dashboard-share small')].map(node=>node.textContent)).toEqual(['Vus → reçus','9 / 8 places']);
+    const total=tiles[2].querySelector('strong');expect(total.title).toBe(formatValue(18312.45,{format:'money',currency:'MAD'}));expect(total.querySelector('.sr-only').textContent).toBe(total.title);expect(total.querySelector('.dashboard-figure').getAttribute('aria-hidden')).toBe('true');expect(tiles[2].querySelectorAll('strong[title]')).toHaveLength(1);
+  });
+  test('an unknown share is a dash without a bar, and a label that repeats the block’s title is left out',async()=>{
+    const row=definition('loyal');let card=await show(()=>({metrics:[figure('rate',null,{...share,label:'loyal',format:'percent',detail:'0 / 0'})]}),row);
+    expect(seen(card)).toEqual([' —']);expect(card.querySelector('.is-unknown')).not.toBeNull();expect(card.querySelector('.dashboard-track')).toBeNull();expect(card.querySelector('.dashboard-share').textContent).toBe('0 / 0');
+  });
+  test('a filter counts from the old figures, an automatic refresh does not count',async()=>{
+    let values={};const card=await show(()=>({groups:groups(values)})),from=()=>[...card.querySelectorAll('[data-count]')].slice(0,4).map(node=>node.dataset.from);
+    expect(from()).toEqual(['0','0','0','0']);const runs=motion.count.mock.calls.length;
+    values={paid:{value:500}};const now=Date.now();jest.spyOn(Date,'now').mockReturnValue(now+31000);await window.CrmNextDashboards.heartbeat();await tick();Date.now.mockRestore();
+    expect(seen(card)[3]).toBe('paid 500');expect(motion.count).toHaveBeenCalledTimes(runs);
+    values={paid:{value:90},rate:{value:null}};card.querySelector('[data-dashboard-filter]').click();document.querySelector('.dashboard-filter-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();
+    expect(seen(card)[3]).toBe('paid 90');expect(from()).toEqual(['1213','48642','500','1213']);expect(motion.count).toHaveBeenCalledTimes(runs+1);
+  });
 });
 test('quiet heartbeat preserves unchanged chart DOM and skips while editing or a dialog is open',async()=>{
   await activate();const node=root.querySelector('.dashboard-chart'),renders=chart.render.mock.calls.length,counts=motion.count.mock.calls.length,initial=D.block.mock.calls.length;

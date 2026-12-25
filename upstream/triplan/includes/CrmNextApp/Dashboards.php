@@ -161,6 +161,9 @@ final class Dashboards
         return CrmNextDashboards::metric($key,$label,$value,$format,$currency,$detail);
     }
 
+    /** A count inside a detail, written like the figures. */
+    private static function count($number): string { return number_format((int) $number,0,',',"\u{00A0}"); }
+
     private static function label($text): string { return CrmNextDashboards::label($text); }
 
     /** A block's indicators; the module adds kind and the empty metrics, groups and notices. */
@@ -175,17 +178,24 @@ final class Dashboards
         }
         if ($definition['kind']==='performance') {
             $p = Leads::getPerformanceTotals($start,$end);
+            // #1780: `lead` starts a column with the big figure, `share` draws the rate as a bar. Leads reçus is the base of both conversions.
+            $lead = ['lead'=>true]; $share = ['share'=>true];
             $received = self::metric('received','Leads reçus',$p['received']);
-            $sales = [self::metric('paid_received','Leads payés',$p['paid_received']),self::metric('paid_conversion','Taux de conversion',$p['paid_conversion'],'percent',null,'Leads reçus → leads payés'),self::metric('departures','Leads au départ',$p['departures']),self::metric('paid_departures','Clients au départ',$p['paid_departures']),self::metric('fill_rate','Taux de remplissage',$p['fill_rate'],'percent',null,$p['fill_rate']===null ? '' : $p['fill_clients'].' clients / '.$p['fill_places'].' places')];
+            $paid = [self::metric('paid_received','Leads payés',$p['paid_received'])+$lead,$received,self::metric('paid_conversion','Taux de conversion',$p['paid_conversion'],'percent',null,'Leads reçus → leads payés')+$share];
+            $departures = [self::metric('departures','Leads au départ',$p['departures'])+$lead,self::metric('paid_departures','Clients au départ',$p['paid_departures']),self::metric('fill_rate','Taux de remplissage',$p['fill_rate'],'percent',null,$p['fill_rate']===null ? '' : self::count($p['fill_clients']).' clients / '.self::count($p['fill_places']).' places')+$share];
             if ($page==='sales') {
                 $csat = Leads::getSalesNps($start,$end,'departure');
-                $result['metrics'] = array_merge([$received],$sales,[self::metric('csat','CSAT',$csat['csat'],'percent')]);
+                $result['groups'] = [
+                    ['key'=>'sales','title'=>'Ventes','metrics'=>$paid],
+                    ['key'=>'departures','title'=>'Départs','metrics'=>$departures],
+                    ['key'=>'satisfaction','title'=>'Satisfaction','metrics'=>[self::metric('csat','CSAT',$csat['csat'],'percent',null,$csat['csat']===null ? '' : self::count($csat['promoters']).' / '.self::count($csat['total']).' réponses')+$lead+$share,self::metric('csat_answers','Réponses',$csat['total']),self::metric('csat_satisfied','Notes 9 et 10',$csat['promoters'])]],
+                ];
             } else {
                 $costs = AdSpendStore::getCpl($start,$end); $o = $costs['overall']; $currency = $costs['currency']??null;
                 $result['groups'] = [
-                    ['key'=>'acquisition','title'=>'Acquisition','metrics'=>[self::metric('visitors','Visiteurs',$o['visitors']),$received,self::metric('conversion','Taux de conversion',$o['visitors']>0 ? $o['leads']/$o['visitors']*100 : null,'percent',null,'Visiteurs → leads reçus')]],
-                    ['key'=>'sales','title'=>'Ventes','metrics'=>$sales],
-                    ['key'=>'budget','title'=>'Budget','metrics'=>[self::metric('spend','Dépense totale',$o['spend'],'money',$currency),self::metric('cpv','Coût par visiteur',$o['cpv'],'money',$currency),self::metric('cpl','Coût par lead reçu',$o['cpl'],'money',$currency),self::metric('cost_per_client','Coût par lead reçu et payé',$o['cost_per_client'],'money',$currency)]],
+                    ['key'=>'acquisition','title'=>'Acquisition','metrics'=>[$received+$lead,self::metric('visitors','Visiteurs',$o['visitors']),self::metric('conversion','Taux de conversion',$o['visitors']>0 ? $o['leads']/$o['visitors']*100 : null,'percent',null,'Visiteurs → leads reçus')+$share]],
+                    ['key'=>'sales','title'=>'Ventes','metrics'=>array_merge($paid,$departures)],
+                    ['key'=>'budget','title'=>'Budget','metrics'=>[self::metric('spend','Dépense totale',$o['spend'],'money',$currency)+$lead,self::metric('cpv','Coût par visiteur',$o['cpv'],'money',$currency),self::metric('cpl','Coût par lead reçu',$o['cpl'],'money',$currency),self::metric('cost_per_client','Coût par lead reçu et payé',$o['cost_per_client'],'money',$currency)]],
                 ];
                 if (!empty($o['traffic']['message'])) $result['notices'][] = self::label($o['traffic']['message']);
                 if (count($o['spend_by_currency']??[])>1) $result['notices'][] = 'Cette période contient plusieurs devises. Les coûts unitaires ne sont pas calculés ensemble.';
@@ -213,14 +223,13 @@ final class Dashboards
             $raw = Leads::getSalesStatusByProductType(); $result['rows'] = $raw['items']; $result['statuses'] = $raw['statuses'];
         } elseif ($id==='ov_evaluation_rate') {
             $raw = Leads::getSalesEvaluationRate($start,$end);
-            $result['metrics'] = [self::metric('evaluation_rate','Taux d’évaluation',$raw['rate'],'percent',null,$raw['evaluations'].' évaluations / '.$raw['travelers'].' voyageurs')];
+            $result['metrics'] = [self::metric('evaluation_rate','Taux d’évaluation',$raw['rate'],'percent',null,self::count($raw['evaluations']).' évaluations / '.self::count($raw['travelers']).' voyageurs')+['share'=>true]];
         } elseif ($id==='leads_received') {
             $raw = Leads::getRangeTotals($start,$end,'group_trip');
             $result['metrics'] = [self::metric('received','Leads reçus',$raw['received']),self::metric('departures','Leads au départ',$raw['trip'])];
         } elseif (in_array($id,['leads_returning_rate','leads_loyalty_rate'],true)) {
             $raw = $id==='leads_returning_rate' ? Leads::getReturningClientRate($start,$end,'group_trip',$audience) : Leads::getLoyaltyRate($f['year'],'group_trip');
-            $result['metrics'] = [self::metric('rate',$definition['title'],$raw['rate'],'percent',null,$raw['numerator'].' / '.$raw['denominator'])];
-            if (!empty($raw['unanswered'])) $result['notices'][] = $raw['unanswered'].' réponses manquantes';
+            $result['metrics'] = [self::metric('rate',$definition['title'],$raw['rate'],'percent',null,self::count($raw['numerator']).' / '.self::count($raw['denominator']).(empty($raw['unanswered']) ? '' : ' · '.self::count($raw['unanswered']).($raw['unanswered']>1 ? ' réponses manquantes' : ' réponse manquante')))+['share'=>true]];
         } else {
             $type = $f['type']??'bar'; $datasets = []; $horizontal = false; $format = 'number'; $currency = null;
             if (in_array($id,['leads_trend','ov_leads_trend','leads_accumulated'],true)) {

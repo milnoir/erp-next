@@ -2,12 +2,34 @@
 .dashboard-page-skeleton { display:flex; flex-direction:column; flex:1; min-height:0; gap:12px; }
 .dashboard-page-skeleton .dashboard-toolbar > .skeleton-bar { width:220px; height:32px; }.dashboard-page-skeleton .dashboard-toolbar > .skeleton-bar:last-child { width:90px; margin-left:auto; }
 .dashboard-page-skeleton .dashboard-grid { grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:auto; }.dashboard-page-skeleton .dashboard-block { grid-column:auto; grid-row:auto; min-height:200px; }.dashboard-page-skeleton .dashboard-block:first-child { grid-column:1/-1; min-height:240px; }.dashboard-page-skeleton header .skeleton-bar { width:40%; height:12px; }
-.dashboard-performance { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:12px; }
-.dashboard-performance > section { min-width:0; padding:14px; border:1px solid var(--border); border-radius:var(--radius-sm,8px); }
-.dashboard-performance h3 { margin:0 0 14px; font-size:12px; color:var(--muted); }
-.dashboard-performance .dashboard-metrics { height:auto; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:18px 12px; align-content:start; }
-.dashboard-performance .dashboard-metric { justify-content:start; container-type:inline-size; }
-.dashboard-performance .dashboard-metric > strong { font-size:clamp(18px,12cqi,26px); white-space:normal; overflow-wrap:anywhere; }
+/* Figures (#1780): one big number, then its lines, then the bar of a share. The figures of a group share a tile; the tiles of
+   a block have equal columns, a tile with two columns is double, and all have one height. dashboards.js counts the columns. */
+.dashboard-performance { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+.dashboard-performance > section { display:flex; flex-direction:column; gap:10px; min-width:0; padding:14px; background:var(--field); border-radius:12px; }
+.dashboard-performance h3 { margin:0; font-size:12px; line-height:16px; }
+/* 40px = the gap between two tiles and their paddings: the columns of a double tile are as wide as a single one. */
+.dashboard-tile-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:16px 40px; }
+.dashboard-figures { container-type:inline-size; min-width:0; }
+.dashboard-figures > .dashboard-metric { justify-content:start; gap:3px; }
+.dashboard-figures > .dashboard-metric > strong { font-size:clamp(24px,20cqi,34px); line-height:1.15; white-space:normal; }
+.dashboard-figures .is-unknown { color:var(--muted); }
+.dashboard-figure { display:inline-flex; flex-wrap:wrap; align-items:baseline; column-gap:.18em; }
+/* The final number holds its width while it counts, so its unit stays in place. */
+.dashboard-figure > b { display:inline-grid; font-weight:inherit; white-space:nowrap; }
+.dashboard-figure > b::after { content:attr(data-final-value); height:0; overflow:hidden; visibility:hidden; }
+.dashboard-figure > small { color:var(--muted); font-size:.5em; font-weight:600; letter-spacing:0; }
+.dashboard-figures > .dashboard-metric.is-line { flex-direction:row; align-items:center; justify-content:space-between; gap:10px; min-height:34px; border-top:1px solid var(--border); }
+.dashboard-figures > .dashboard-metric:first-child:not(:last-child) { margin-bottom:10px; }
+.dashboard-metric.is-line > span { min-width:0; padding:4px 0; }
+.dashboard-metric.is-line > span > small { display:block; font-size:11px; }
+.dashboard-figures > .dashboard-metric.is-line > strong { flex:none; font-size:14px; letter-spacing:0; }
+.is-line .dashboard-figure > b { justify-items:end; }
+.is-line .dashboard-figure > small { font-size:12px; }
+.dashboard-share { display:flex; flex-direction:column; justify-content:flex-end; gap:5px; min-height:34px; }
+.dashboard-share > .dashboard-track { flex:none; }
+.dashboard-share > .dashboard-track > span { background:var(--accent); }
+.dashboard-share > small { color:var(--muted); font-size:12px; line-height:16px; }
+.dashboard-performance .dashboard-track { background:var(--border); }
 .dashboard-metrics-many { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .dashboard-data-note { margin:14px 0 0; color:var(--muted); font-size:12px; line-height:1.5; }
 .dashboard-content-skeleton { position:relative; min-height:140px; height:auto; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-content:center; }
@@ -44,7 +66,7 @@
 .dashboard-block > header { gap:6px; padding:14px 16px 10px; }
 .dashboard-block-content { display:flex; flex-direction:column; overflow:visible; padding:4px 16px 16px; }
 .dashboard-block-content > :not(.dashboard-chart) { flex:none; }
-.dashboard-block-content > .dashboard-metrics { height:auto; min-height:100px; }
+.dashboard-block-content > .dashboard-metrics { height:auto; align-content:start; }
 .dashboard-block-content .dashboard-metric { height:auto; overflow-wrap:anywhere; }
 .dashboard-block-content > .dashboard-empty { min-height:140px; }
 .dashboard-block-content > .dashboard-metrics:has(> :only-child) { grid-template-columns:minmax(0,1fr); }
@@ -91,16 +113,28 @@
   .dashboard-page-skeleton .dashboard-grid { grid-template-columns:minmax(0,1fr); }
   .dashboard-metrics-many { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
-@container (min-width:544px) and (max-width:805px) {
-  .dashboard-performance > section:last-child:nth-child(odd) { grid-column:1/-1; }
+/* Widths of the block. Two columns first: `dense` puts the single tiles side by side and the double one below them. */
+@container (max-width:499px) {
+  .dashboard-tile-columns { grid-template-columns:minmax(0,1fr); }
+}
+@container (min-width:500px) {
+  .dashboard-performance:not([data-tile-columns="1"]) { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:dense; }
+  .dashboard-performance > .is-double { grid-column:span 2; }
+}
+@container (min-width:500px) and (max-width:659px) {
+  .dashboard-performance[data-tile-columns="3"] > section:last-child:nth-child(odd) { grid-column:1/-1; }
+}
+@container (min-width:660px) {
+  .dashboard-performance[data-tile-columns="3"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container (min-width:960px) {
+  .dashboard-performance[data-tile-columns="4"] { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
 @container (max-width:300px) {
   .dashboard-metrics { gap:14px; }
-  .dashboard-metric > strong { font-size:22px; white-space:normal; overflow-wrap:anywhere; }
   .dashboard-fill-progress { flex-wrap:wrap; }
   .dashboard-fill-progress > .dashboard-track { min-width:80px; }
   .dashboard-fill-row > div:first-child { flex-wrap:wrap; }
-  .dashboard-performance .dashboard-metrics { grid-template-columns:1fr; }
 }
 @media (max-width:767px) {
   #dashboards-page[data-dashboard-device="desktop"][data-dashboard-editing="true"] .dashboard-grid { min-width:960px; }
