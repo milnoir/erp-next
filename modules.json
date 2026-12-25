@@ -88,7 +88,7 @@
       "status": "available",
       "dependsOn": ["core"],
       "crmNext": ["dashboards"],
-      "triplan": { "frontend": ["dashboard-host.js", "dashboards.js", "dashboard-transport.js", "dashboard-layout.js", "dashboard-motion.js", "dashboard-charts.js", "dashboards.css", "vendor/chartjs.min.js"], "backend": ["includes/CrmNext/Modules/Dashboards/ (access, filters, layouts and per-account preferences, the triplan_next_dashboards endpoint)"] },
+      "triplan": { "frontend": ["dashboard-host.js", "dashboards.js", "dashboard-transport.js", "vendor/dashboard-layout.js", "vendor/dashboard-motion.js", "dashboard-charts.js", "dashboards.css", "vendor/chartjs.min.js"], "backend": ["includes/CrmNext/Modules/Dashboards/ (access, filters, layouts and per-account preferences, the triplan_next_dashboards endpoint)"] },
       "notes": "In the core since Triplan #1095. The project registers its dashboards, blocks and indicators (hooks dashboards.*); the starter registers one example dashboard on the page « dashboard » (includes/App/Modules.php). The chart colours are fixed in dashboard-charts.js and start with Triplan's teal."
     },
     {
