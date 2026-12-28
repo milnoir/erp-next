@@ -54,6 +54,24 @@ Business records, services and their AJAX handlers go in the project's own folde
 `includes/` (for example `includes/Orders/`), in the project's namespace, and register themselves
 from `includes/App/`.
 
+## The change history and personal data
+
+The history of a record is never deleted, with one exception: erasing a person's data (Triplan
+#1903). Every version holds the whole record, so deleting the record leaves full copies there.
+
+- `CrmNext\Core\History\HistoryErasure` deletes the versions of a record, masks them except the
+  values the caller names, or replaces an author's name. `HistoryRecorder::unrecorded()` runs the
+  erasure without recording it. How to use them: « Erasing a person's data from the history » in
+  [crm-next-core.md](../upstream/triplan/docs/crm-next-core.md#php-hooks).
+- It is server code, without a screen or an access check: the code that calls it decides who, which
+  records and when. **Nothing calls it yet**, in Triplan, the generic modules or the starter.
+- It covers the history of records only. Names in tasks, comments and groups of tabs stay.
+- A masked value cannot be restored with the core's default rules. The hook
+  `history.restore_policy` replaces those rules, so a project that provides it must refuse
+  `ObjectSnapshot::MASKED` itself. The starter does not provide it.
+
+A project's kit says the same in its `docs/TECHNICAL.md`, « Records and personal data ».
+
 ## The front end
 
 The CRM page is CRM Next's application contract (Triplan #1094, « Application contract » in

@@ -55,6 +55,24 @@ business entity lives. -->
 permissions, payments, scheduled jobs, notifications, integrations). Money is always
 computed on the server. -->
 
+## Records and personal data
+
+- **A record type is not a page of the site.** Register the project's record types, and the
+  taxonomies only they use, with `public`, `publicly_queryable` and `show_in_rest` set to `false`,
+  as the generic modules do. Otherwise WordPress publishes their titles, so customers' names, in its
+  REST API, its search and its pages. ACF can register a type on the server with its own settings,
+  so check there too: `https://{{PRODUCTION_HOST}}/wp-json/wp/v2/<type>` answers 404 to a visitor.
+- **The change history is never deleted, with one exception: erasing a person's data.** Every
+  version holds the whole record, so deleting the record leaves full copies in the history.
+  `CrmNext\Core\History\HistoryErasure` deletes the versions of a record, masks what they hold
+  except the values you name, or replaces an author's name. See « Erasing a person's data from the
+  history » in [crm-next-core.md](crm-next-core.md#php-hooks).
+  - It is server code, without a screen or an access check: the code that calls it decides who,
+    which records and when. Nothing in the core or the generic modules calls it.
+  - It covers the history of records only. Names in tasks, comments and groups of tabs stay.
+  - A masked value cannot be restored with the core's default rules. A project that provides
+    `history.restore_policy` must refuse `ObjectSnapshot::MASKED` itself.
+
 ## Validation
 
 Install from lockfiles when dependencies are absent: `composer install` and `npm ci`.

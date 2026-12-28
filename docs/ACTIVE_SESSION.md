@@ -1,3 +1,28 @@
+# 2026-12-28 — Sync from Triplan 8ca6282: erasing a person's data from the history (#1903, PR #1905)
+
+- Moved the pin from `9e73b26` to `8ca6282`, on top of `18c739d` (`origin/main`). Shared core:
+  `HistoryErasure.php` (new), `HistoryRecorder::unrecorded()`, `ObjectSnapshot::MASKED`, a comment
+  in `HistoryStore.php`, and a paragraph of `crm-next-core.md`. The PHPUnit bootstrap takes a fixed
+  « now ».
+- Triplan's own, in the mirror only: `campaigns-page.js`, two Jest files, its PHPUnit bootstrap and
+  list, its technical guide and session note.
+- Compared file by file with `8ca62829`: 929 mirror files identical, none different.
+- Kit: `docs/TECHNICAL.md` has a section « Records and personal data ». `docs/BACKEND.md` has « The
+  change history and personal data ». `kit/docs/ACTIVE_SESSION.md` was reconciled with no edit.
+- Checks at `8ca6282`:
+  - `check`, `sync:check --offline --ref 8ca62829` and `test:demo` pass;
+  - `test:starter` passes. Every module: 64 suites (709 tests, 2 skipped), 9 Python files, 97
+    PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3 Python files, 62 PHPUnit tests.
+    **None of these runs the erasure**: both starters receive the file and its paragraph only.
+  - The demo's dashboard and contacts open with no server error and no console error.
+- The nine tests of Triplan were not copied: they need a database of their own and booking rules. A
+  one-off version on the starter's contacts, with invented names, passes in `.starter/all-modules`
+  (PHP 8.3, SQLite: 10 tests, 68 assertions). It is not kept in the repository.
+- Found (ROADMAP, open points): a project's own `history.restore_policy` can let a masked value be
+  restored; no portable test covers the erasure.
+- Not looked at: a real MySQL database, WordPress. The site online was not redeployed.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-25 — Sync from Triplan 9e73b26: rule U82, and the example's rows (#1780, PR #1795)
 
 - Moved the pin from `915733b` to `9e73b26`, on top of `ad2240f` (not pushed yet). Shared files:
