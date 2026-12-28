@@ -1,3 +1,26 @@
+# 2026-12-28 — Sync from Triplan 709f028: a masked value is never restored (#1903, PR #1912)
+
+- Moved the pin from `8ca6282` to `709f028`, on top of `3a38769` (not pushed yet). Shared core:
+  `RestorePolicy.php` refuses a masked value before it asks the project's own policy; its line in
+  `crm-next-core.md`; `HistoryRestoreTest.php` (new, 2 tests, run by every project); `caps` on the
+  PHPUnit `WP_User`. The rest is Triplan's own.
+- Compared file by file with `709f028f`: 930 mirror files identical, none different.
+- `BACKEND.md`, the kit's `TECHNICAL.md` and the ROADMAP no longer ask a project to refuse masked
+  values itself. That ROADMAP point is closed. `kit/docs/ACTIVE_SESSION.md` was reconciled with no
+  edit.
+- « Nothing calls the erasure yet » still holds at `709f028`: Triplan's account deletion (#1751)
+  names a « history » step, not written, behind a switch that is off.
+- Checks at `709f028`:
+  - `check`, `sync:check --offline --ref 709f028f` and `test:demo` pass;
+  - `test:starter` passes. Every module: 64 suites (709 tests, 2 skipped), 9 Python files, 99
+    PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3 Python files, 64 PHPUnit tests.
+- The one-off erasure test on the starter's contacts, run again: with a policy that accepts
+  everything, a masked value is refused and the record is unchanged; a value kept by the mask still
+  follows the policy (SQLite: 10 tests, 80 assertions, not kept in the repository).
+- Not looked at: a real MySQL database, WordPress, the demo in a browser (no front-end file
+  changed).
+- Not pushed; the owner session asks the user.
+
 # 2026-12-28 — Sync from Triplan 8ca6282: erasing a person's data from the history (#1903, PR #1905)
 
 - Moved the pin from `9e73b26` to `8ca6282`, on top of `18c739d` (`origin/main`). Shared core:

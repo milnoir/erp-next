@@ -66,9 +66,8 @@ The history of a record is never deleted, with one exception: erasing a person's
 - It is server code, without a screen or an access check: the code that calls it decides who, which
   records and when. **Nothing calls it yet**, in Triplan, the generic modules or the starter.
 - It covers the history of records only. Names in tasks, comments and groups of tabs stay.
-- A masked value cannot be restored with the core's default rules. The hook
-  `history.restore_policy` replaces those rules, so a project that provides it must refuse
-  `ObjectSnapshot::MASKED` itself. The starter does not provide it.
+- A masked value is never restored: the core refuses it before it asks a project's own rules (hook
+  `history.restore_policy`).
 
 A project's kit says the same in its `docs/TECHNICAL.md`, « Records and personal data ».
 

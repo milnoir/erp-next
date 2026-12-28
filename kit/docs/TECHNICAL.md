@@ -70,8 +70,8 @@ computed on the server. -->
   - It is server code, without a screen or an access check: the code that calls it decides who,
     which records and when. Nothing in the core or the generic modules calls it.
   - It covers the history of records only. Names in tasks, comments and groups of tabs stay.
-  - A masked value cannot be restored with the core's default rules. A project that provides
-    `history.restore_policy` must refuse `ObjectSnapshot::MASKED` itself.
+  - A masked value is never restored: the core refuses it before it asks the project's own rules
+    (hook `history.restore_policy`).
 
 ## Validation
 

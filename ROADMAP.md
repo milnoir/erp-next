@@ -365,16 +365,18 @@ change.
     counted with `data-final-value` alone, or used the styles of `.dashboard-metrics` inside
     `.dashboard-performance`, must follow `figure()` in `dashboards.js`. A browser test must wait
     for the end of the count, or ask for reduced motion: a hidden tab shows 0 until it is seen.
-- Erasing a person's data from the change history (#1903): Triplan PR #1905, synced at `8ca6282`.
+- Erasing a person's data from the change history (#1903): Triplan PRs #1905 and #1912,
+  synced at `8ca6282` and `709f028`.
   - This is the one exception to « history is never deleted ». `HistoryErasure` deletes the versions
     of a record, masks them except named values, or replaces an author's name;
     `HistoryRecorder::unrecorded()` runs that work without recording it.
   - It is server code, without a screen or an access check, and nothing calls it yet. Names in
     tasks, comments and groups of tabs are not covered.
+  - A masked value is never restored: `RestorePolicy` refuses it before it asks the project's own
+    `history.restore_policy` (PR #1912). `HistoryRestoreTest`, which projects run, checks it.
   - **Kit:** `docs/TECHNICAL.md` has a section « Records and personal data », with this rule and
     that of private record types (Triplan #1862; the generic modules already follow it).
-  - **Existing projects:** nothing to change. One that provides `history.restore_policy` must refuse
-    `ObjectSnapshot::MASKED` there.
+  - **Existing projects:** nothing to change.
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application
@@ -704,14 +706,12 @@ Triplan-specific (never in ERP Next):
     then no longer add it;
   - minor, in the kit: the example's chart has 9 rows and grows to 10, or 11 on a phone, once it is
     drawn. It is the last box, so nothing moves below it.
-- Found while syncing the history erasure (#1903, 2026-12-28), to raise in Triplan:
-  - « a masked value is never restorable » holds only with the core's default rules.
-    `RestorePolicy::reason()` returns the project's `history.restore_policy` before it looks for a
-    masked value, and `HistoryRestore` has no other guard. With a policy that accepts the field, a
-    restore writes « [Valeur confidentielle masquée] » into the record (tried in the starter).
-    Triplan's own policy refuses it. Looking for a masked value first would protect every project;
-  - no portable test covers the erasure: its nine tests are in `tests/phpunit/History/`, on bookings
-    and an SQLite database of their own. In `tests/phpunit/CrmNext/` every project would run them.
+- Found while syncing the history erasure (#1903, 2026-12-28):
+  - resolved by Triplan PR #1912, synced at `709f028`: a project's own `history.restore_policy`
+    could let a masked value be written back into a record;
+  - left as is by Triplan for now: no portable test covers the erasure itself. Its nine tests stay
+    in `tests/phpunit/History/`, on bookings and an SQLite database of their own. In
+    `tests/phpunit/CrmNext/` every project would run them.
 - The public demo starts each page from the settings of its build, so groups of open tabs do not
   last from one page to the next (`demo/README.md`, « Limits »).
 - Vendored licences to carry along:
