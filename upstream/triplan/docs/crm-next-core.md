@@ -782,7 +782,7 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `history.retired_types` | list of `type => [restore, detail]` messages | `HistoryStore` (not listed), `HistoryRestore`, `HistoryAdmin` detail | none |
 | `history.untitled` | callable(id): string | `HistoryStore::untitled()`: title of a retired type's version | `#id` |
 | `history.restored` | list of callable(type, id) | `HistoryRestore::apply()` after the commit (no save hooks run) | none |
-| `history.restore_policy` | callable(type, path, value): string | `RestorePolicy::reason()` ('' when restorable) | titles, contents, plain-text schema fields |
+| `history.restore_policy` | callable(type, path, value): string | `RestorePolicy::reason()` ('' when restorable), after a masked value is refused | titles, contents, plain-text schema fields |
 | `history.visible_attribute` | list of callable(type, path, field): ?bool | `RecordRevision::visibleAttribute()`, first answer wins | WordPress fields, terms, editable schema fields |
 | `history.attributes` | list of callable(snapshot, schema): [snapshot, schema] | `RecordRevision::attributes()`: display-only projections | none |
 | `history.sections` | list of `kind => section` | `RecordRevision::attributes()`, added to `post`, `terms` | none |

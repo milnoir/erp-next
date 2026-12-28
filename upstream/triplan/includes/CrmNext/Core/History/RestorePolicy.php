@@ -9,17 +9,17 @@ use CrmNext\Core\Schema\AcfSchemaRegistry;
 final class RestorePolicy
 {
     /**
-     * Why a field cannot be restored ('' when it can). The application's policy decides (hook
-     * history.restore_policy: callable(type, path, value): string); the default restores titles,
-     * contents and plain-text schema fields only.
+     * Why a field cannot be restored ('' when it can). A masked value never is. For the rest the application's
+     * policy decides (hook history.restore_policy: callable(type, path, value): string); the default restores
+     * titles, contents and plain-text schema fields only.
      */
     public static function reason(string $type, string $path, $value = null): string
     {
-        $policy = Hooks::get('history.restore_policy');
-        if ($policy) return (string) $policy($type, $path, $value);
         if (strpos(ObjectSnapshot::json($value), 'Valeur confidentielle masquée') !== false) {
             return 'Valeur confidentielle exclue de la restauration.';
         }
+        $policy = Hooks::get('history.restore_policy');
+        if ($policy) return (string) $policy($type, $path, $value);
         if (in_array($path, ['post:post_title', 'post:post_content', 'post:post_excerpt'], true)) return '';
         if (strpos($path, 'meta:') !== 0) return 'Statut, relation ou identité : utilisez l’éditeur métier.';
         $key = substr($path, 5);

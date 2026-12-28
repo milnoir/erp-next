@@ -75,9 +75,6 @@ final class History
         if (in_array($type, ['tp_stock_movement', 'tp_field_event', 'tp_notification', 'invoice'], true)) {
             return 'Registre métier : utilisez une correction dans le module d’origine.';
         }
-        if (strpos(ObjectSnapshot::json($value), 'Valeur confidentielle masquée') !== false) {
-            return 'Valeur confidentielle exclue de la restauration.';
-        }
         if ($path === 'post:post_title' && in_array($type, ['lead', 'contact'], true)) return 'Identité liée : utilisez l’éditeur de la fiche.';
         if (in_array($path, ['post:post_title', 'post:post_content', 'post:post_excerpt'], true)) return '';
         if (strpos($path, 'meta:') !== 0) return 'Statut, relation ou identité : utilisez l’éditeur métier.';

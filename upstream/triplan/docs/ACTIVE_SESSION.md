@@ -1,3 +1,14 @@
+# The team is told when the bank stops answering (production hotfix) — #1907 — 2026-12-28
+
+- Issue #1907 (`v1`), user decision « go live ». Branch `hotfix/1907-payment-silence-alert-20261228` from `main`, then the `develop` port. Every ten minutes,
+  read-only: one email to the site's administrator when five different bookings opened the bank's page more than 21 minutes ago and nothing has come back
+  since, and one more when the bank answers again. No payment, booking or link is changed. Rule:
+  [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md), « When the bank stops answering ».
+- Live on staging (PR #1909, `e62c4b6d6`) and in production (PR #1908, `5bd792865`), 2026-12-28. Rollback: `58267b5d4`.
+  First check on the live site at 16:00:11 that day, without error, and the next one planned.
+- Known limit: a fault that keeps the bank's page from opening at all, or hours without customers, is not seen.
+- Left: ask Payzone whether any of the 25 unanswered attempts of 26 December was charged (needs the user's OK).
+
 # Payment links refused by the bank: the trip's name leaves in plain text (production hotfix) — #1890 — 2026-12-28
 
 - Issue #1890 (`v1`, bug), user decision « fix them ». Branch `hotfix/1890-payment-link-signature-20261228`, on top of the #1887 hotfix, then the
@@ -23,6 +34,15 @@
 - Accepted by the user (2026-12-28): the pixel stays on for a customer who came with Apple but is signed out, until their
   booking is saved, and again on their next page. Only turning off Meta's automatic matching, for everybody, would close it: it stays on. Not checked: with a real Apple account, which needs the company's Apple account (#1874).
 
+# Deleting an account: advertising stops (v2) — #1751, Tracking's part — 2026-12-28
+
+- Asked by the mobile app session once the user had approved the pages of [ACCOUNT-DELETION.md](ACCOUNT-DELETION.md). Branch `feature/1751-deletion-ads-20261228` from `develop`; PR to `develop` only.
+- `AccountDeletionAds::plan()`, `callOff()` and `erase()`: rule in [META-MARKETING.md](META-MARKETING.md#customers-who-delete-their-account-v2-2026-12-28-1751). **No effect today:** nothing calls them, so no mark
+  exists. Every place that sends to Meta or TikTok now asks `NoAds::reason()`, which also holds the Apple rule (#1879), unchanged.
+- Checked on staging's data with the branch's code, sends intercepted and everything rolled back: a whole deletion (plan, bookings made meanwhile, called off, planned again, erased, account and contact gone, later payment), the
+  shared phones, and 108 real bookings given a click: reports by source, campaign returns and event counts are identical before and after.
+- Left to others: the service that calls these three functions (mobile app session). Not checked: Meta's lists in production.
+
 # Back from Payzone with the browser: « Paiement annulé » shown again (production hotfix) — #1887 — 2026-12-28
 
 - Issue #1887 (`v1`, bug). Branch `hotfix/1887-payzone-cancel-message-20261228` from `main`, then the `develop` port. Payzone adds
@@ -37,7 +57,12 @@
 - `HistoryErasure` and `HistoryRecorder::unrecorded()` in the CRM Next core: delete the versions of a record, mask them except named fields,
   replace an author's name. Approved by the user as the one exception to « history is never deleted ». **Nothing calls them yet**: no data
   changes. See [OBJECT-HISTORY.md](OBJECT-HISTORY.md#erasing-a-persons-data-1903).
-- Next: ERP Next copy. Not covered: customer names in the team's tab groups, tasks and comments.
+- Live on staging (PR #1905, `8ca62829b`), 2026-12-28. Checked there on the test customer's bookings 211027–211030, in a cancelled
+  transaction: 53 versions held personal values, none after `mask()`; a second run changed nothing; no masked field was restorable; data
+  identical after the cancel. `renameActor()` and a real contact's `delete()` are covered by the automatic tests only.
+- Follow-up found by ERP Next: the core refuses a masked value before it asks the application's restore policy, so a project's own policy
+  cannot put one back. Test in the portable suite (`tests/phpunit/CrmNext/HistoryRestoreTest.php`).
+- Not covered: customer names in the team's tab groups, tasks and comments.
 
 # Triplan app: sign in with Google and with Apple (v2) — #1874 — 2026-12-27
 
@@ -219,7 +244,7 @@
 - Step 4 (#1753), Business and « 100% Sur mesure » requests: drawings and start of the work approved by the user on 2026-12-27, on staging only. PR 1858 is on staging. Two pages and their form in `triplan/v1/client/demandes/…`, behind their own switch
   `tp_client_requests_enabled` (default OFF); the leads are made by the site's own functions, whose code does not change. Switched on, on staging only, and one request of
   each kind checked there on 2026-12-27. The iPhone pages are merged into the app's `develop` (`triplan_mobile` PR 25) and the contract into `v2` (its PR 59), 2026-12-27. See [CLIENT-APP.md](CLIENT-APP.md#business-and-100-sur-mesure-requests-1753).
-- Google and Apple sign-in: #1874, first part of this page. Deleting an account (#1751), which Apple requires before a public build: [design](ACCOUNT-DELETION.md) of 2026-12-28 with the user's decisions, reviewed by the project owner, Marketing, Tracking, HR and ERP Next core; pages to draw next, nothing built.
+- Google and Apple sign-in: #1874, first part of this page. Deleting an account (#1751), which Apple requires before a public build: pages approved by the user on 2026-12-28; first part of the service written that day, behind `tp_account_deletion_enabled` (OFF), it deletes nothing yet; [design](ACCOUNT-DELETION.md) with the user's decisions, reviewed by the project owner, Marketing, Tracking, HR and ERP Next core; pages to draw next, nothing built.
 
 # Public booking forms: identity from the session, no technical details in errors (production hotfix) — #1746 — 2026-12-25
 

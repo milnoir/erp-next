@@ -516,6 +516,7 @@ if (!class_exists('WP_User')) {
         public $first_name  = '';
         public $last_name   = '';
         public $roles = [];
+        public $caps = [];
         public $user_registered = '';
 
         public function __construct($id = 0, $name = '', $site_id = '') {
