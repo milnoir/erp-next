@@ -35,6 +35,16 @@ spl_autoload_register(static function (string $class) use ($projectRoot): void {
 if (!function_exists('get_post_mime_type')) {
     function get_post_mime_type($post = null) { return $GLOBALS['_wp_stubs']['mime_types'][(int) $post] ?? false; }
 }
+// Several rows under one key are kept as a list, which get_post_meta() then returns whole (the app's payments, #1752).
+if (!function_exists('add_post_meta')) {
+    function add_post_meta($post_id, $key, $value, $unique = false) {
+        if (in_array($key, $GLOBALS['_wp_stubs']['add_post_meta_failures'] ?? [], true)) return false;
+        $rows = (array) ($GLOBALS['_wp_post_meta'][$post_id][$key] ?? []);
+        if ($unique && $rows) return false;
+        $GLOBALS['_wp_post_meta'][$post_id][$key] = [...$rows, $value];
+        return count($rows) + 1;
+    }
+}
 // The WordPress role registry, from $GLOBALS['_crm_roles_registry'] (roles created in the CRM, #1705).
 if (!function_exists('get_role')) {
     function get_role($slug) { return isset($GLOBALS['_crm_roles_registry']->roles[$slug]) ? (object) $GLOBALS['_crm_roles_registry']->roles[$slug] : null; }
@@ -61,12 +71,11 @@ if (!function_exists('acf_get_fields')) {
 // A REST answer as handlers build it (the availability routes, #1432): its data and status only.
 if (!class_exists('WP_REST_Response')) {
     class WP_REST_Response {
-        public function __construct(private $data = null, private int $status = 200) {}
+        public function __construct(private $data = null, private int $status = 200, private array $headers = []) {}
         public function get_data() { return $this->data; }
         public function get_status(): int { return $this->status; }
         public function header($name, $value, $replace = true): void { $this->headers[$name] = $value; }
         public function get_headers(): array { return $this->headers; }
-        private array $headers = [];
     }
 }
 

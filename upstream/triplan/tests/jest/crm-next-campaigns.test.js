@@ -407,6 +407,31 @@ test('a test email the mailbox refuses seconds later says so by itself and locks
   expect(calls('get')).toHaveLength(5);
 });
 
+test('a preview still on its way is dropped when another message or channel is opened (#990)',async()=>{
+  const base=request.getMockImplementation(),waiting=[];
+  request.mockImplementation((operation,signal,fields)=>operation==='preview'?new Promise(resolve=>waiting.push(resolve)):base(operation,signal,fields));
+  rows.unshift(emailCampaign(5));rows.push(campaign(4,'Randonnée'));
+  jest.useFakeTimers();
+  const page=window.TriplanNextCampaigns.mount(host,{request,notice,confirm});await page.ready;
+  const pass=()=>jest.advanceTimersByTimeAsync(0);
+  const panel=()=>text(q('[data-panel-body]'));
+  // The answer comes back after the click, before the next message's own preview is asked for.
+  const late=async(selector,answer)=>{await pass();const send=waiting.at(-1);q(selector).click();for(let turn=0;turn<9;turn++)await Promise.resolve();send(answer);for(let turn=0;turn<9;turn++)await Promise.resolve();};
+  await late('[data-campaign-open="3"]',emailPreview);
+  expect([q('[data-campaign-open="3"]').getAttribute('aria-current'),panel()]).toEqual(['true','']);
+  await late('[data-campaign-open="4"]',preview());
+  expect([q('[data-campaign-open="4"]').getAttribute('aria-current'),panel()]).toEqual(['true','']);
+  await pass();waiting.at(-1)(preview({sample:{text:'Bonjour Nadia, on marche ?',contact:'Nadia Alaoui'}}));await pass();
+  expect(panel()).toContain('on marche ?');
+  // A new campaign: WhatsApp first, then email.
+  q('[data-campaign="new"]').click();
+  await late('input[name="channel"][value="email"]',preview());
+  expect([q('input[name="channel"]:checked').value,panel()]).toEqual(['email','']);
+  await pass();waiting.at(-1)(emailPreview);await pass();
+  expect(q('.campaign-email-sample')).not.toBeNull();
+  page.destroy();
+});
+
 test('a WhatsApp test Meta refuses seconds later says so by itself (#990)',async()=>{
   const whatsapp={...tested,to:'212600000099'};
   const draft=changes=>campaign(3,'Désert hiver',{tested:whatsapp,...changes});

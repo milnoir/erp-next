@@ -844,7 +844,7 @@ function current_time($format) {
     return date($format);
 }
 function current_datetime() {
-    return new \DateTimeImmutable('now', wp_timezone());
+    return new \DateTimeImmutable($GLOBALS['_wp_stubs']['now'] ?? 'now', wp_timezone());
 }
 
 function home_url($path = '')  { return ($GLOBALS['_wp_stubs']['home_url'] ?? 'https://triplan.ma') . $path; }

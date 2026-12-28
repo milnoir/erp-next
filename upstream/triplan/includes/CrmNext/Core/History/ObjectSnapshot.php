@@ -7,6 +7,9 @@ use CrmNext\Core\Hooks;
 /** Raw storage snapshots, independent of ACF's formatted values and caches. */
 final class ObjectSnapshot
 {
+    /** Stands for a value that is not kept; RestorePolicy refuses to write it back. */
+    public const MASKED = '[Valeur confidentielle masquée]';
+
     /** The record types with history and presence (hook records.types: callable(): post type => label). */
     public static function types(): array
     {
@@ -89,7 +92,7 @@ final class ObjectSnapshot
         // Serialized/JSON compound values can contain credentials under nested keys.
         // Omit the whole value instead of creating a restorable, corrupted serialization.
         return preg_match('/["\'](?:[^"\']*(?:secret|token|password|nonce|authorization|api_key|cookie|signature)[^"\']*)["\']\s*(?:;|:)/i', $value)
-            ? '[Valeur confidentielle masquée]' : $value;
+            ? self::MASKED : $value;
     }
 
     public static function hash(?array $snapshot): string

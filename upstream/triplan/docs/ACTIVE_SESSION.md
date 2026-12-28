@@ -1,3 +1,181 @@
+# Payment links refused by the bank: the trip's name leaves in plain text (production hotfix) — #1890 — 2026-12-28
+
+- Issue #1890 (`v1`, bug), user decision « fix them ». Branch `hotfix/1890-payment-link-signature-20261228`, on top of the #1887 hotfix, then the
+  `develop` port. WordPress writes « & » and « – » in a title as codes (`&#038;`). A payment link opened from the CRM or the customer's account could carry
+  them: the browser decoded them, so Payzone received another text than the one signed and refused it (401). No amount, signature rule or callback changed. Rule:
+  [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md), « What is signed for Payzone ».
+- Live site, read on 2026-12-28 (totals only): none of the 332 card attempts left unfinished since 1 October carries such a code. The fault is real but
+  had blocked nobody there; it does not explain the unfinished attempts of 26 and 27 December.
+- Live on staging (PR #1894, `778174f42`) and in production with #1887 (PR #1895, `58267b5d4`), 2026-12-28. Rollback of both: `de964d3c7`.
+  Checked on staging with the bank's test page, no card entered: the refused link, an app link, an ordinary name and an activity all open.
+
+# Customers who came with Apple go to no advertising platform (v2) — #1879 — 2026-12-28
+
+- User request of 2026-12-28, tracking owner session; needed before Apple sign-in (#1874) is switched on. Branch `feature/1879-apple-ads-exclusion-20261228`
+  from `develop`; PR to `develop` only.
+- `AppleOrigin` finds them from the booking, its contact or the signed-in account: no Meta or TikTok event, no pixel, not in Meta's customer
+  lists. GA4 stays. No effect today: no account was opened with Apple. Rule:
+  [META-MARKETING.md](META-MARKETING.md#customers-who-came-with-apple-v2-2026-12-28-1879).
+- On staging since 2026-12-28 (PR #1891, `93d02ce7e`). Checked there with invented bookings and payments, sends intercepted and everything
+  rolled back: an account opened with Apple (signed in, signed out, another address typed, hidden address) sends nothing to Meta or TikTok, and GA4
+  receives no trace of the person; a visitor, a Google account and an account that only added Apple are sent as before. The counts and the
+  customer lists of today do not change. The pages were checked with a pretend pixel only: staging has no Meta or TikTok key.
+- Accepted by the user (2026-12-28): the pixel stays on for a customer who came with Apple but is signed out, until their
+  booking is saved, and again on their next page. Only turning off Meta's automatic matching, for everybody, would close it: it stays on. Not checked: with a real Apple account, which needs the company's Apple account (#1874).
+
+# Back from Payzone with the browser: « Paiement annulé » shown again (production hotfix) — #1887 — 2026-12-28
+
+- Issue #1887 (`v1`, bug). Branch `hotfix/1887-payzone-cancel-message-20261228` from `main`, then the `develop` port. Payzone adds
+  `?cancelled=true&…` to our return address when the customer goes back with the browser; the page now reads only what stands
+  before it, so the message and the `payment_failed` event come back. No price or payment code changed. Rule:
+  [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md), « Payzone failure and cancel URLs ».
+- Live on staging (PR #1889, `168903d06`) and in production (PR #1895, `58267b5d4`), 2026-12-28. What a refused card adds to the address is still unseen.
+
+# CRM history: a person's data can be erased or masked (v2) — #1903 — 2026-12-28
+
+- Issue #1903, for the deletion of a customer account (#1751). Branch `feature/history-erasure-20261228` from `develop`; PR to `develop` only.
+- `HistoryErasure` and `HistoryRecorder::unrecorded()` in the CRM Next core: delete the versions of a record, mask them except named fields,
+  replace an author's name. Approved by the user as the one exception to « history is never deleted ». **Nothing calls them yet**: no data
+  changes. See [OBJECT-HISTORY.md](OBJECT-HISTORY.md#erasing-a-persons-data-1903).
+- Next: ERP Next copy. Not covered: customer names in the team's tab groups, tasks and comments.
+
+# Triplan app: sign in with Google and with Apple (v2) — #1874 — 2026-12-27
+
+- User request of 2026-12-27, after the decision and the drawings of 2026-12-25; mobile app owner session. `develop` only.
+- Google, server part: **live on staging, switched on there since 2026-12-28** (PR #1875, `402d930b2`). Before the switch, the site's Google button and the 19 sign-in checks answered as before.
+  The user created the identifier at Google (type iOS, in the project of staging's Web client) and saved it on staging (`TRIPLAN_GOOGLE_IOS_CLIENT_ID`). Production has none: off there.
+- Apple, server part: `ClientApple`, **live on staging, switched off** (PR #1876, `1d2ab58d0`, 2026-12-28), tested with invented keys only, never with Apple. Off until `config/secrets.php` has the four `TRIPLAN_APPLE_…` values of the company's Apple Developer account. The Meta and TikTok events
+  and customer lists leave these accounts out since 2026-12-28: #1879, above.
+- Rules: [Google](CLIENT-APP.md#continuer-avec-google-in-the-app-1874), [Apple](CLIENT-APP.md#continuer-avec-apple-in-the-app-1874). The site's button and its code do not change.
+- iPhone: Google's button is written and tried on the simulator with a pretend Google (2026-12-28); merged the same day into the app's `develop` (`triplan_mobile` PR 28, `1629b4e`), and the shared contract into `v2` (PR 63). **First real sign-in on 2026-12-28 at 10:22 UTC, from an iPhone, minutes after this version was installed on the user's: staging checked Google's token against the iOS identifier and opened an account that already existed.** After Google, « Passer à l'espace équipe » asks for the password, then opens the team side.
+- Left: a new customer who signs up with Google, linking and unlinking with the real Google, Android, Apple's button.
+
+# Triplan app: one sign-in for the customer side and the team side (v2) — #1870 — 2026-12-27
+
+- User request and approved drawings of 2026-12-27; built by the mobile app owner session. **Server part live on staging** (PR #1872, `fe3acdbb6`), checked
+  there the same day. `develop` only. Behind the two switches of the app (`tp_client_app_enabled`, `tp_mobile_app_enabled`): on for staging only.
+- `POST /client/session` with `team: true` gives a member of the team both keys; `POST /client/session/code` takes the second step. The site, the CRM's
+  sign-in page and `POST /app/session` answer as before. Rule: [CLIENT-APP.md](CLIENT-APP.md#one-sign-in-for-both-sides-of-the-app-1870).
+- iPhone pages merged into the app's `develop` (`triplan_mobile` PR 27) and the contract into `v2` (its PR 60) on 2026-12-28, with the user's yes. Tried that day on the
+  simulator against staging with invented accounts: each reached the right side, and one sign-out ended both keys on the server.
+- Left: this version on a real iPhone, Android.
+
+# Customer records and transfer receipts closed to visitors (production hotfix) — #1862 — 2026-12-27
+
+- Issue #1862 (`v1`, bug), user decision « go live » once staging passes. Two hotfixes from `main`, each ported to `develop`:
+  1. Office records leave the public site, and favourites accept only its pages: `hotfix/customer-records-private-20261227`.
+     Rule: [TECHNICAL.md](TECHNICAL.md#office-records-are-not-pages-of-the-site-1862);
+     [release note](releases/2026-12-27-private-records.md). Live on staging (PR #1864, `ec55864d9`)
+     and in production (PR #1863, `3bca062ee`), 2026-12-27. Rollback: `4fa7ae605`.
+  2. Transfer receipts leave the public uploads folder for the private one, and the receipts already saved are moved:
+     `hotfix/1862-receipts-private-20261227`. Rule:
+     [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md#instant-transfer);
+     [release note](releases/2026-12-27-private-transfer-receipts.md). Live on staging (PRs #1867 to #1869, `2417d1a6f`)
+     and in production (PR #1866, `de964d3c7`), 2026-12-27; the 302 old live receipts are moved. Rollback: `3bca062ee`.
+     Left: flush Hostinger's CDN in hPanel, by the owner of the account.
+
+# Triplan app, team side: an organiser validates a report and closes the trip (v2) — #1809 — 2026-12-28
+
+- Epic #1631, task 14 of 16, built by the Terrain owner session (user, 2026-12-28: « start the next team app task on iphone »). Branch `feature/1809-organiser-report-20261228`
+  from `develop`, server part; the iPhone pages are in `triplan_mobile`, same branch name. #1808 waits for #1805, whose provider fields need the user's answer.
+- Contract and rules: [field-module.md](field-module.md#the-organiser-validates-a-report-and-closes-the-trip-1809-2026-12-28-staging-only).
+- No real report is validated or closed on staging without the user's yes: closing cannot be undone.
+
+# Triplan app, team side: a guide's own days (v2) — #1798 — 2026-12-27
+
+- Epic #1631, task 3 of 16, built by the Terrain owner session (user, 2026-12-27: « Mes disponibilités », as the next iPhone page). Branch `feature/1798-my-availability-20261227`
+  from `develop`; PR to `develop` only. No change to the availability rules (agreed with the HR owner session).
+- Three routes under `/guide/` for the app's key: read one's month, save one's days, withdraw one's request. See
+  [field-module.md](field-module.md#a-guides-own-days-1798-2026-12-27-staging-only).
+- iPhone page (PR 24 of `triplan_mobile`) and contract (PR 58) merged, used on the user's iPhone on 2026-12-27. Left: Android.
+
+# Triplan app, team side: the organiser's sign-in, day, trips and team, server part (v2) — #1803 — 2026-12-26
+
+- Epic #1631, task 8 of 16, built by the Terrain owner session (user, 2026-12-26: « Organiser, iPhone »). Branch `feature/1803-organiser-server-20261226` from
+  `develop`; PR to `develop` only. An organiser may sign in to the app and gets the view `organisateur`.
+- Routes under `/organiser/`, read only except the answer to an availability request. See
+  [field-module.md](field-module.md#the-organisers-day-trips-and-team-1803-2026-12-26-staging-only).
+- Read on staging before the merge: 175 trips, no difference with the CRM's own table on dates, state, travellers, places and team.
+- On staging since 2026-12-26 (PR 1848). Shared contract merged into `v2` (triplan-shared-context PR 57, user's yes, 2026-12-27).
+- iPhone part of #1804 merged into `develop` of triplan_mobile (PR 22, user's yes, 2026-12-27): the organiser's « Aujourd'hui », « Voyages », a trip, « Équipe » by week and by month, « À pourvoir »,
+  a person, and the answer to a request. The app's rules read staging's real answers in full (175 trips, 28 trip pages, 29 people). Checked on the simulator with invented data.
+- Installed on the user's iPhone and answered from it on 2026-12-27 (staging): the user accepted the test guide's request 3; the CRM's « Disponibilités » shows « Acceptée » by the same
+  person at 16:10, both days changed, no request left waiting, and the guide's notification was created.
+- Left for #1804: Android.
+
+# Triplan app, team side: each person's views, and the app's frame (v2) — #1796, #1797 — 2026-12-26
+
+- Epic #1631, tasks 1 and 2 of 16, built by the Terrain owner session (user, 2026-12-26). Branch `feature/1796-app-views-20261226` from `develop`; PR to
+  `develop` only.
+- The sign-in and `GET /app/session` give `views` beside `parts`. See [field-module.md](field-module.md#staff-app-sign-in-and-phone-keys-1634-2026-12-23-staging-only).
+- #1796 on staging since 2026-12-26 (PR #1838, `8ea2c5da5`), checked through the app's own sign-in: an administrator gets two views, a guide one.
+  Shared contract: triplan-shared-context PR 54 into `v2`.
+- iPhone part of #1797 merged into `develop` of triplan_mobile (PR 17): the menus of the team side, « Changer de vue », « Apparence », « Espace client » and the guide's « Aujourd'hui ». Left: Android.
+- iPhone part of #1800 merged there too (PR 18, user's yes of the day): the commercial's « Aujourd'hui », « Leads », a lead, « Départs », and « + » for a new lead. No change on the server.
+  Checked on the simulator with invented data only: no lead made on staging, no real iPhone. Left: Android, and an install on a real iPhone.
+- The leads of a departure and the departure of a lead (user's yes, 2026-12-26): `GET /leads/departures/<id>` and `departure` in `GET /leads/<id>`, read only, on staging and checked there
+  (PR 1845). Contract: triplan-shared-context PR 56 into `v2`. On the iPhone: triplan_mobile PR 19, merged into `develop`; not installed. Left: Android.
+
+# Triplan app, customer side: its bookings and payments go to no advertising platform (v2) — #1752 — 2026-12-26
+
+- Epic #1749, step 3 of 9, tracking part: goes before the app's booking and payment code. Branch
+  `feature/1752-app-tracking-exclusion-20261226` from `develop`; PR to `develop` only.
+- `AppOrigin` recognises a booking or a payment of the app: no Meta, TikTok or GA4 event, not in the event counts, not in
+  Meta's customer lists. No effect until the app writes the marks. See
+  [META-MARKETING.md](META-MARKETING.md#bookings-and-payments-made-in-the-triplan-app-v2-1752).
+- On staging since 2026-12-26 (PR #1835, `921747577`). Checked there on real bookings and payments, sending intercepted and everything
+  rolled back: once marked, nothing goes to Meta, TikTok or GA4, and the counts drop by exactly those; unmarked, the same ones go out.
+  Without marks, the counts and the customer lists are the same as before.
+- 2026-12-26, branch `fix/1752-app-payment-linked-bookings-20261226`: a payment made in the app stays recognised after the team links or
+  unlinks its booking (`LeadLinks`). The counts look for the payment's reference alone.
+- Open: whether GA4 should count the app's payments (user's decision, asked by the mobile app session).
+
+# Triplan app, team side: a new lead from the phone, server part (v2) — #1799 — 2026-12-26
+
+- Epic #1631, task 4 of 16. PR 1830, merged into `develop` and on staging since 2026-12-26.
+- `GET /leads/new`, `POST /leads/clients` and `POST /leads`: the CRM's own creation, then the departure and its price, computed by the server (user decision
+  of the day). See [field-module.md](field-module.md#a-new-lead-from-the-phone-1799-2026-12-26-staging-only).
+- Amounts checked on staging with real departures and four invented leads (`_tp_test_1799`: leads 211575, 211578, 211579 and 211582, contact 211577):
+  see « Checked on staging » there.
+- Shared contract merged into `v2` (triplan-shared-context PR 52). The form is on the iPhone since #1800 (PR 18 of triplan_mobile).
+
+# Triplan app, team side: the salespeople's day and departures, server part (v2) — #1799 — 2026-12-26
+
+- Epic #1631, task 4 of 16. Branch `feature/1799-sales-day-20261226` from `develop`; PR to `develop` only.
+- `GET /leads/day` counts the leads to call, without an answer and in progress; `GET /leads/departures` lists the departures on sale with
+  their price and places. See [field-module.md](field-module.md#the-salespeoples-day-and-departures-1799-2026-12-26-staging-only).
+- On staging since 2026-12-26 (PR #1823), checked through the app's routes. Shared contract merged into `v2` (shared-context PR 51).
+- The search on the phone finds the name, the phone and the company shown (PRs #1825 and #1826), on staging and checked the same way: 59
+  searches out of 59. The CRM's own list is unchanged.
+- Lead creation from the phone: see the entry above.
+
+# Marketing: a late preview no longer reaches the next message, and two Jest tests made reliable (v2) — #990 — 2026-12-25
+
+- Epic #957. Branch `fix/journeys-test-timing-20261225` from `develop`; PR to `develop` only.
+- « Campagnes » drops the preview still on its way when another message is opened. Before, an email's answer could reach the
+  WhatsApp panel (an error in the console, then the right preview) or a campaign could briefly show the previous one's message.
+- `crm-next-journeys.test.js` runs on fake timers and closes its page after each test, even a failed one: it failed at random
+  in `server-tests` when the machine was busy.
+
+# Triplan app, team side: received notifications, server part (v2) — #1801 — 2026-12-25
+
+- Epic #1631, task 6 of 16. Branch `feature/1801-received-notifications-20261225` from `develop`; PR to `develop` only.
+- `GET /notifications` gives a title, a text, a date and « read » per notice; `POST /notifications/read` marks all as read. See
+  [field-module.md](field-module.md#received-notifications-1801-2026-12-25-staging-only).
+- On staging since 2026-12-25 (PR #1812, then #1819: a notice is listed for its recipient only), checked with the two test accounts. The
+  contract is merged (shared-context PR 49, branch `v2`).
+- iPhone page merged in the app on 2026-12-27 (`triplan_mobile` PR 26), used on the user's iPhone on 2026-12-28: a notice read there is read on staging.
+- « Lead toujours non traité » and « Bilan à valider »: on staging since 2026-12-28.
+- The iPhone app opens `bilan` since 2026-12-28 (`triplan_mobile` pull request 29). Remaining in #1801: the page on Android.
+
+# Travel promo codes: « première réservation » accepted for new clients (production hotfix) — 2026-12-25
+
+- No issue. Branch `hotfix/promo-first-order-20261225` from `main`, then the `develop` port. The booking being paid counted as an
+  earlier order, so these codes were refused for every new client. User decision: only a booking confirmed, travelled or paid makes
+  a returning client. See the [release note](releases/2026-12-25-promo-first-booking.md).
+- Live on staging (PR #1792, `999316111`), 36 of 36 steps right on real ACF data, and in production (PR #1793, `e4199268e`),
+  2026-12-25. Rollback: `1aaa002ce`.
+
 # Customer accounts: the record opens after the email is confirmed (production hotfix) — #1775 — 2026-12-25
 
 - Issue #1775 (`v1`, bug). Branch `hotfix/1775-account-email-proof-20261225` from `main`, then the `develop` port. Signing up
@@ -20,11 +198,28 @@
 - Public read-only routes `triplan/v1/client/…` (seven, then `accueil` for the home, #1755), behind a new switch `tp_client_app_enabled` (default OFF). They read through the public
   pages' own code; the site's pages do not change. See [CLIENT-APP.md](CLIENT-APP.md).
 - On staging since 2026-12-25 (PR #1761), switch on there only; 1,125 checks against the public pages, no difference. The contract
-  (shared-context PR 48, branch `v2`) waits for a person to merge it.
+  (shared-context PR 48, branch `v2`) is merged since 2026-12-26.
 - User rule, 2026-12-25: Apple's and Google's current terms are read before any app decision. See [MOBILE-STORE-RULES.md](MOBILE-STORE-RULES.md).
 - User rule, 2026-12-25: two looks (website for customers, CRM for the team), native parts first and smooth movement on both sides. iPhone first; the
   drawings (#1755) were approved by the user on 2026-12-25, light and dark; the first screens (trips, activities) can be coded. See [MOBILE-APP-DESIGN.md](MOBILE-APP-DESIGN.md).
-- Next: sign-in and « Mes réservations » (#1751): email and password, Google, Apple. Code waits for the change of the site's sign-up.
+- Step 2 (#1751), server part: on staging since 2026-12-25 (PR #1817, reviewed by the project owner), tried with an invented customer. Email and
+  password, « Mes réservations », points, coupons, favourites, profile. See [CLIENT-APP.md](CLIENT-APP.md#customer-accounts-1751).
+- Step 2, iPhone screens: merged into `develop` of `triplan_mobile` on 2026-12-26 (its PR 16) and installed on the user's iPhone, on staging. Tried on the
+  simulator; the contract (shared-context PR 50, branch `v2`) is merged since 2026-12-26.
+- Step 3 (#1752), booking and payment: chosen by the user on 2026-12-26. The plan is written and reviewed by the owners of the project, tracking and marketing
+  (summary in #1752); the missing pages are approved. **Code allowed by the user on 2026-12-26, on staging only**: first the booking services shared with the website (`TripBooking`, `ActivityBooking`), then the app's routes, the card, the transfer and the screens. Settled: the app uses the site's own services for bookings, places and
+  prices; the card is typed on Payzone's page, opened by a link that works once; no second payment while the bank is confirming (21 minutes at most), nor after a « success » it never confirmed (the team checks); nothing about
+  app bookings goes to Meta or TikTok.
+  **Transfer:** started on 2026-12-28 (user's OK, on staging only), after the site's own fix of receipts (#1862). Server part on branch `feature/1752-app-transfer-20261228`:
+  the app's route `…/virement` and one service shared with the site. Checked on staging the same day in cancelled transactions. Reviewed by the project owner and on staging since 2026-12-28 (PR #1892); the refusals were tried over the network. Contract: triplan-shared-context PR 64, merged into `v2` on 2026-12-28.
+  iPhone pages: written and tested on a local branch, tried by the user on their iPhone on 2026-12-28 (a transfer with a photo reached staging), with a camera button they asked for that day; merged into the app's `develop` the same day (triplan_mobile PR 30, `916a833`), on their OK. Still to see: a receipt photographed with a real iPhone's camera and received by staging, the app after the team approves a receipt, and the Android pages.
+  Progress on 2026-12-26: the services (PR #1836) and the booking and payment-step routes (PR #1839) are on staging, the routes behind `tp_client_booking_enabled`
+  (OFF); they take no payment. The card (PR #1840, on staging too): a link that works once opens the site's own launcher, whose behaviour for the
+  site does not change. No card test before a person confirms that staging uses the bank's test settings. The iPhone screens are merged into the app's `develop` (`triplan_mobile` PR 20) and the contract's precisions into `v2` (PR 55), 2026-12-26; the app is now called « Triplan », white logo on cyan. Booking is switched on, on staging only, since 2026-12-27 (user's OK), and was tried from the simulator up to the payment step. Not tried yet: a booking from a real iPhone, a real card. The user confirmed the bank's test settings on 2026-12-27; the bank's test page then refused every payment of staging (401 « payload signature invalid »), the app's and the site's. **It works again since 2026-12-28: the user paid a test booking from their iPhone, recorded as paid.** On staging since that day (PRs 1882 and 1883): the app's window shows one page of ours before the bank's, instead of two, and a payment left without an end is recognised both ways. Next: the transfer. See [CLIENT-APP.md](CLIENT-APP.md#booking-and-the-payment-step-1752).
+- Step 4 (#1753), Business and « 100% Sur mesure » requests: drawings and start of the work approved by the user on 2026-12-27, on staging only. PR 1858 is on staging. Two pages and their form in `triplan/v1/client/demandes/…`, behind their own switch
+  `tp_client_requests_enabled` (default OFF); the leads are made by the site's own functions, whose code does not change. Switched on, on staging only, and one request of
+  each kind checked there on 2026-12-27. The iPhone pages are merged into the app's `develop` (`triplan_mobile` PR 25) and the contract into `v2` (its PR 59), 2026-12-27. See [CLIENT-APP.md](CLIENT-APP.md#business-and-100-sur-mesure-requests-1753).
+- Google and Apple sign-in: #1874, first part of this page. Deleting an account (#1751), which Apple requires before a public build: [design](ACCOUNT-DELETION.md) of 2026-12-28 with the user's decisions, reviewed by the project owner, Marketing, Tracking, HR and ERP Next core; pages to draw next, nothing built.
 
 # Public booking forms: identity from the session, no technical details in errors (production hotfix) — #1746 — 2026-12-25
 
@@ -57,26 +252,24 @@
 
 # CRM Next: the dashboards' figures in symmetrical tiles, with a count-up (v2) — #1780 — 2026-12-25
 
-- On staging since 25 December (PR #1783), copied to ERP Next (`bd2a351`, `908fa24`, not pushed). Drawings approved by the user on
-  25 December.
+- On staging since 25 December (PR #1783), on ERP Next since `18c739d`. Drawings approved by the user on 25 December.
 - « Performance » has three tiles (Acquisition, Ventes double, Budget) and « Performance commerciale » three equal ones; the other
   number blocks follow the same style. Payload hints `lead` and `share`; no figure is computed differently. See
   [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md#figures-1780).
-- Follow-up on staging since 25 December (PR #1789), copied to ERP Next (`7f14a2f`, `ad2240f`, not pushed): a loading block keeps its
-  height, so the blocks below no longer move; a long amount keeps its unit beside it.
-- Branch `fix/dashboard-demo-shape-20261225`: the local demo passes `skeleton` to the page too. Found by the ERP Next sync.
-- Rule U82 (one style for a dashboard's numbers) approved by the user on 25 December, same commit for `develop` and `main`.
+- Follow-up on staging since 25 December (PR #1789): a loading block keeps its height, so the blocks below no longer move; a long
+  amount keeps its unit beside it. The local demo passes `skeleton` to the page too (PR #1795).
+- Standing rule U82 in [RULES.md](crm-ui-evolution/RULES.md), wording approved by the user on 25 December (PRs #1794 and #1795).
 
 # CRM Next: automatic layout of the dashboard boxes (v2) — #1772 — 2026-12-25
 
-On staging since 25 December (PR #1774). « Configurer » on the four dashboards has a
+On staging since 25 December (PR #1774), on ERP Next since `18c739d`. « Configurer » on the four dashboards has a
 « Disposition automatique » button: it sizes every box for the current screen and content, in the same order and
 without gaps, as a draft of the selected device. `arrange()` in `vendor/dashboard-layout.js`, `autoLayout()` in
 `dashboards.js`; see [CRM-NEXT-DASHBOARDS.md](CRM-NEXT-DASHBOARDS.md).
 
-Follow-up, branch `fix/dashboard-config-phone-20261225`: with the new button the French bar was wider than a phone of
+Follow-up on staging since 25 December (PR #1776): with the new button the French bar was wider than a phone of
 375 px or less and « Ordinateur / Mobile » was cut on the left. Under 400 px the bar now takes two lines. Found by the ERP
-Next sync, whose copy (`d86955e`, `d55ce48`) is committed there and not pushed; sync this fix too.
+Next sync.
 
 # CRM Next: a dashboard box keeps its filters on the title's line (v2) — #1759 — 2026-12-25
 

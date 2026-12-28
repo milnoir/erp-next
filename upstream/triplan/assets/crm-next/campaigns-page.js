@@ -706,7 +706,7 @@
       before = (!journey() && current?.id) || before;
       shownView?.destroy(); shownView = null;
       comparing = view === 'compare'; current = null; draft = null; error = '';
-      clearTimeout(timer); clearTimeout(poll); clearTimeout(testCheck); pending?.abort(); pending = null; previewing = false;
+      clearTimeout(poll); clearTimeout(testCheck); dropPreview();
       page.dataset.view = view;
       const url = new URL(location.href);
       url.searchParams.set('view', view); url.searchParams.delete('campaign');
@@ -1018,6 +1018,12 @@
       timer = setTimeout(() => void runPreview(), now ? 0 : PREVIEW_DELAY);
     }
 
+    // Another message or channel: an answer still on its way is about the previous one, and may not even have its shape.
+    function dropPreview() {
+      clearTimeout(timer); pending?.abort(); pending = null; previewing = false;
+      preview = null; previewError = '';
+    }
+
     async function runPreview() {
       pending?.abort();
       const controller = new AbortController();
@@ -1047,7 +1053,7 @@
           email:cloneEmail({layout:choices.default_layout, blocks:[emptyBlock('text')]}), when:'now', at:''} : null);
       // Completed with the template's defaults, as the server keeps them: an untouched draft is not « modified ».
       if (draft && template()) draft.variables = variablesOf();
-      saved = snapshot(); error = ''; stepError = ''; preview = null; previewError = ''; shownDestination = ''; resultsError = '';
+      saved = snapshot(); error = ''; stepError = ''; shownDestination = ''; resultsError = ''; dropPreview();
       const url = new URL(location.href);
       url.searchParams.delete('view');
       if (current) url.searchParams.set('campaign', String(current.id)); else url.searchParams.delete('campaign');
@@ -1292,7 +1298,7 @@
       if (event.target.matches('input[name="channel"]') && draft && !current) {
         read();
         draft.channel = newChannel = event.target.value === 'email' ? 'email' : 'whatsapp';
-        preview = null; previewError = ''; stepError = '';
+        dropPreview(); stepError = '';
         renderEditor(); renderPanel(); schedulePreview(true);
         editor.querySelector('input[name="channel"]:checked')?.focus();
         return;

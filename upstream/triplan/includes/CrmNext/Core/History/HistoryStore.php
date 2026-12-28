@@ -4,7 +4,7 @@ namespace CrmNext\Core\History;
 
 use CrmNext\Core\Hooks;
 
-/** Append-only application API; history has no update, delete or automatic pruning. */
+/** Append-only application API; history has no update, delete or automatic pruning. HistoryErasure is the one exception. */
 final class HistoryStore
 {
     private const VERSION = '1';

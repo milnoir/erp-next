@@ -267,6 +267,19 @@ final class HistoryRecorder
         else unset(self::$pending[$id]['expected']['fields'][$path]);
     }
 
+    /**
+     * Runs $callback without recording any version, for a person's data being erased (HistoryErasure). Earlier edits are
+     * recorded first; otherwise they would be at the end of the request, with their full copy. This request only.
+     */
+    public static function unrecorded(callable $callback)
+    {
+        self::flush();
+        $previous = self::$suspended;
+        self::$suspended = true;
+        try { return $callback(); }
+        finally { self::$suspended = $previous; }
+    }
+
     public static function suspend(bool $value): void
     {
         self::$suspended = $value;

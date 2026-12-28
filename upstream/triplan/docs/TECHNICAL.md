@@ -50,8 +50,8 @@ Check the workflow and lockfiles when changing dependency requirements.
 | `includes/config/acf-fields/` | Code-defined ACF groups |
 | `includes/Services/` | Business logic, including field money/events and notifications |
 | `includes/Field/`, `includes/Field/Rest/` | Flag, settings, CPTs, scoped field REST API and packet builder |
-| `includes/Mobile/` | Staff app sign-in and phone keys (#1634), leads (#1637), gated by `tp_mobile_app_enabled` |
-| `includes/ClientApp/` | Customer side of the Triplan app: public read-only trips and activities (#1750), gated by `tp_client_app_enabled`; see [CLIENT-APP.md](CLIENT-APP.md) |
+| `includes/Mobile/` | Staff app sign-in and phone keys (#1634), leads (#1637), the salespeople’s day, departures and new leads (#1799), gated by `tp_mobile_app_enabled`. `DeviceKeys` is the key of a phone, for both sides of the app |
+| `includes/ClientApp/` | Customer side of the Triplan app: public read-only trips and activities (#1750), customer accounts (#1751), gated by `tp_client_app_enabled`; see [CLIENT-APP.md](CLIENT-APP.md) |
 | `includes/Commerce/` | Native catalog, pricing, stock, cart and checkout |
 | `includes/Marketing/` | v2 marketing module: switch, emergency stop, send rights and weekly cap (`MarketingGate`); consent per channel and topic, suppression list, contact consent history, personal « Mes préférences » links and rules (`Consent/`); contact identity register, so an address finds its contact, with shared addresses reported (`Identity/`, #961); saved audiences (dynamic criteria or fixed lists, imported or frozen), their preview and the recipients a campaign reaches on each channel (`Audience/`, #963); whether an address's domain can receive mail (`EmailDomains`, #974); the WhatsApp Business account's templates read from Meta, kept and updated by the webhook, and created, changed or deleted from the CRM, simulated outside production (`WhatsApp/`, #966); the public page is `includes/Website/Marketing/PreferencesPage.php`; see [MARKETING.md](MARKETING.md) |
 | `includes/Messaging/Email/` | Email delivery service for every `wp_mail()`: the site's server or Amazon SES (`EmailRouting`, which also adds the one-click unsubscribe headers of marketing emails, #974), and the SES delivery events received through SNS (`SesEventsWebhook`, table `wp_triplan_email_events` in `EmailEventStore`); see [MARKETING.md](MARKETING.md#email-delivery-service-971) |
@@ -393,6 +393,33 @@ read files from disk and are not affected. The CDN does not cache these answers
   prints `403`, while the homepage, a destination page and the CRM load without a 403
   in the browser's network panel.
 
+## Office records are not pages of the site (#1862)
+
+Since 2026-12-27 `includes/Schema/PrivateRecords.php` closes the office types to visitors: `contact`, `lead`,
+`evaluation`, `code_promo`, `prestataire`, `shop_feedback`, `email_template`, and the nine taxonomies used only by them
+(`lead_status`, `item_type`…). Before, WordPress published them by itself: anyone could list them and read their titles, so
+customers' names, in `wp/v2`, oEmbed, the site search and single pages. Public types are `destination`, `edition` (with its
+own rule for private trips, [PRIVATE-TRIPS.md](PRIVATE-TRIPS.md)), `activite`, `product`, `post` and `page`.
+
+- **Where the rule applies:** the filters `register_post_type_args` and `register_taxonomy_args`, priority 100. ACF registers
+  these types on the servers with its own settings, so changing `AcfDataModel` alone has no effect there.
+- **What still works:** wp-admin, the CRM, and any query that names the type. `get_posts()` with `post_type => 'any'` no
+  longer returns them, `get_permalink()` gives no usable page, and `'lead_status' => 'x'` as a direct query argument is
+  ignored: use `tax_query`.
+- **A new type:** `PrivateRecordsTest` fails until it is declared public there or closed in `PrivateRecords`.
+- **Address rules:** `TRIPLAN_WEBSITE_REWRITE_VERSION` changes with this rule, so the old addresses leave WordPress at the
+  first request after a deployment.
+- **Check:** `curl -s -o /dev/null -w '%{http_code}' 'https://triplan.ma/wp-json/wp/v2/lead?per_page=1&_fields=id'` prints
+  `404`.
+
+## Private files (#1862)
+
+Documents about a customer or a supplier never go to the uploads folder, which anyone can open. They go to
+`TRIPLAN_PRIVATE_MEDIA_DIR` (a constant of each server, outside the site) through `PrestataireFiles::storage()`, which
+refuses a missing folder or one inside the site. Users: supplier documents (`PrestataireFiles`), transfer receipts
+(`TransferReceipt`, prefix `receipt-`), comment files and private editor images. Each opens them by its own guarded
+address. A backup of the uploads folder does not contain these files.
+
 ## Private `error_log` (site root `.htaccess`)
 
 Since 2026-12-25 (#1767) the root `.htaccess` of staging and production (the WordPress folder, not
@@ -537,6 +564,10 @@ AJAX answer says `stored`. Behavior:
 tests `EditionWaitlistTest`, `CrmMenusTest`, `edition-waitlist.test.js`.
 
 ### Customer favourites in the CRM (#913)
+
+`Website/Account/CustomerAccount.php` (#1751) holds what an account reads and saves (profile, bookings, points, coupons, favourites)
+and `Website/Auth/CustomerSignUp.php` opens an account with an email and a password. The site's pages and handlers call them and keep
+the HTML, nonces, cookies, redirects and the payment link; the app's routes call the same two.
 
 `Website/Account/CustomerWishlists.php` reads the destination favourites (`triplan_wishlist`) of
 every account with its contact and trip leads (`overview()`, three SQL reads), and owns the removal

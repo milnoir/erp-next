@@ -793,6 +793,13 @@ after the autoloader and by the PHPUnit bootstrap. Without a hook, the core keep
 | `history.historical` | list of callable(?snapshot, version, side): ?snapshot | `RecordRevision::view()`: an older version's recorded context | the snapshot |
 | `history.view_fields` | list of callable(type, target, before, current): rows | `RecordRevision::view()`: read-only rows from related records | none |
 
+**Erasing a person's data from the history (#1903).** Every version holds the whole record, so an application that
+deletes a person erases the history too: the one exception to its « never deleted » rule, for server code only, without
+a screen or an access check. Do the work inside `HistoryRecorder::unrecorded(callable)`, then, last,
+`HistoryErasure::delete(ids)` for the records that went, `mask(ids, keep, title)` for those that must stay
+(`keep(path, type)` names the values that remain; the rest reads « [Valeur confidentielle masquée] » and is never
+restorable) and `renameActor(account id, name)`. All can run again.
+
 Lead tabs (`TriplanCRM\CrmNextApp\Access::leadTab()`, formerly `CrmAccess::leadTab()`) are Triplan's, as are
 the classic CRM's presence assets (`TriplanCRM\CrmNextApp\Presence::assets()`, formerly
 `RecordPresence::assets()`) and history assets (`TriplanCRM\CrmNextApp\History::assets()`, formerly

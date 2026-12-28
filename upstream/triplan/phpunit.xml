@@ -28,6 +28,7 @@
             <file>tests/phpunit/DestinationPdfImagesTest.php</file>
             <file>tests/phpunit/Support/MobileNavigationTest.php</file>
             <file>tests/phpunit/Support/CrmMobileMenuTest.php</file>
+            <file>tests/phpunit/Analytics/AppOriginTest.php</file>
             <file>tests/phpunit/Analytics/LeadChannelTest.php</file>
             <file>tests/phpunit/Analytics/CampaignLinksTest.php</file>
             <file>tests/phpunit/Analytics/LeadOriginTest.php</file>
@@ -55,6 +56,7 @@
             <file>tests/phpunit/Services/EditionRoomsTest.php</file>
             <file>tests/phpunit/Services/EditionPlacementTest.php</file>
             <file>tests/phpunit/Services/CrmBankTransferProofTest.php</file>
+            <file>tests/phpunit/Services/TransferReceiptTest.php</file>
             <file>tests/phpunit/Services/LeadPaymentTransferTest.php</file>
             <file>tests/phpunit/Services/LeadLinksTest.php</file>
             <file>tests/phpunit/Services/EditionTableEditorTest.php</file>
@@ -62,6 +64,7 @@
             <file>tests/phpunit/Services/EditionBulkActionsTest.php</file>
             <file>tests/phpunit/Services/EditionCancellationTest.php</file>
             <file>tests/phpunit/Services/PrivateTripsTest.php</file>
+            <file>tests/phpunit/Schema/PrivateRecordsTest.php</file>
             <file>tests/phpunit/Services/EditionHistoryTableTest.php</file>
             <file>tests/phpunit/Services/PrestataireApplicabilityTest.php</file>
             <file>tests/phpunit/Services/PrestatairePricingTest.php</file>
@@ -146,6 +149,7 @@
             <directory>tests/phpunit/Website/Cache</directory>
             <file>tests/phpunit/Website/Booking/ManualSeatBlockTest.php</file>
             <file>tests/phpunit/Website/Booking/DestinationPaymentRecoveryTest.php</file>
+            <file>tests/phpunit/Website/Booking/PayzoneRequestTest.php</file>
             <file>tests/phpunit/Website/Booking/BookingBlacklistTest.php</file>
             <directory>tests/phpunit/Field</directory>
             <directory>tests/phpunit/Commerce</directory>
@@ -183,6 +187,8 @@
             <file>tests/phpunit/Website/PublicLegacyAssetsTest.php</file>
             <file>tests/phpunit/Website/Booking/BookingPhoneNumberTest.php</file>
             <file>tests/phpunit/Website/Booking/PublicBookingIdentityTest.php</file>
+            <file>tests/phpunit/Website/Booking/BookingServicesTest.php</file>
+            <file>tests/phpunit/Website/Booking/BookingPaymentStateTest.php</file>
             <file>tests/phpunit/Website/Booking/DestinationConfirmationPageTest.php</file>
             <file>tests/phpunit/Classes/GetSingleLeadItemTypeTest.php</file>
             <file>tests/phpunit/Classes/EditionRoomingTravellersTest.php</file>
@@ -233,6 +239,7 @@
             <exclude>tests/phpunit/Support/CrmNextDocsTest.php</exclude>
             <exclude>tests/phpunit/Services/PrivateTripsTest.php</exclude>
             <exclude>tests/phpunit/Support/ContactClientStatsTest.php</exclude>
+            <exclude>tests/phpunit/Schema/PrivateRecordsTest.php</exclude>
             <exclude>tests/phpunit/Services/AssignmentsTest.php</exclude>
             <exclude>tests/phpunit/Services/DestinationPriceSummaryTest.php</exclude>
             <exclude>tests/phpunit/Services/LeadPaymentTransferTest.php</exclude>
@@ -243,6 +250,7 @@
             <exclude>tests/phpunit/Website/EditionWaitlistTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/BookingTermsCancellationTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/DestinationPaymentRecoveryTest.php</exclude>
+            <exclude>tests/phpunit/Website/Booking/PayzoneRequestTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/BookingBlacklistTest.php</exclude>
             <exclude>tests/phpunit/Website/PublicLegacyAssetsTest.php</exclude>
             <exclude>tests/phpunit/Website/ResponsiveManagedImageTest.php</exclude>
@@ -334,6 +342,8 @@
             <exclude>tests/phpunit/Website/SiteAuthHandlerTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/BookingPhoneNumberTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/PublicBookingIdentityTest.php</exclude>
+            <exclude>tests/phpunit/Website/Booking/BookingServicesTest.php</exclude>
+            <exclude>tests/phpunit/Website/Booking/BookingPaymentStateTest.php</exclude>
             <exclude>tests/phpunit/Website/Booking/DestinationConfirmationPageTest.php</exclude>
             <exclude>tests/phpunit/Classes/GetSingleLeadItemTypeTest.php</exclude>
             <exclude>tests/phpunit/Classes/EditionRoomingTravellersTest.php</exclude>

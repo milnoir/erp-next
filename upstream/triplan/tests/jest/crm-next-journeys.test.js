@@ -14,15 +14,18 @@ const listing=(extra={})=>({journeys:[journey('birthday','Anniversaire du client
 let host,request,notice,confirm,opened,answers,view;
 
 beforeEach(()=>{
+  jest.useFakeTimers();
   document.body.innerHTML='<div id="page"></div>';host=document.querySelector('#page');
   opened=jest.fn();notice=jest.fn();confirm=jest.fn().mockResolvedValue(false);
   answers={journeys:()=>listing()};
   request=jest.fn(async(operation,signal,fields)=>answers[operation](fields));
   delete window.TriplanNextJourneys;window.eval(source);
 });
-afterEach(()=>view?.destroy());
+// Also after a failure: a page left open would go on in the next test, with its answers.
+afterEach(()=>{view?.destroy();view=null;jest.useRealTimers();});
 const mount=async()=>{view=window.TriplanNextJourneys.mount(host,{request,notice,confirm,open:opened});await view.ready;};
-const wait=(ms=0)=>new Promise(resolve=>setTimeout(resolve,ms));
+// The page's own time, not the machine's: a slow redraw cannot make a test look too early.
+const wait=(ms=0)=>jest.advanceTimersByTimeAsync(ms);
 const q=selector=>host.querySelector(selector);
 const text=node=>node.textContent.replace(/\s+/g,' ').trim();
 const calls=operation=>request.mock.calls.filter(call=>call[0]===operation).map(call=>call[2]);
@@ -151,7 +154,7 @@ test('a journey’s WhatsApp message offers its own text to Meta, then its own t
     save:fields=>{message={...message,template_id:fields.template_id,template:'x',variables:JSON.parse(fields.variables)};return {campaigns:[],campaign:message};},
     test:()=>{message={...message,tested:{at:'2026-12-24T10:01:00Z',to:'212600000099',sent:true,current:true}};return {sent:true,notice:'Test envoyé.',campaign:message};}});
   const ask=jest.fn().mockResolvedValue(false);
-  let page=window.TriplanNextCampaigns.mount(host,{request,notice,confirm:ask});await page.ready;await wait(20);
+  view=window.TriplanNextCampaigns.mount(host,{request,notice,confirm:ask});await view.ready;await wait(20);
   expect(text(q('.campaign-proposal'))).toContain('Notre idée pour vous : Imilchil.');
   expect(['select[name="audience"]','[data-campaign="launch"]','[data-campaign="delete"]','.campaign-total','.campaign-cost'].filter(selector=>q(selector))).toEqual([]);
   expect(q('.campaigns').textContent).not.toContain('promo_hiver');
@@ -164,10 +167,10 @@ test('a journey’s WhatsApp message offers its own text to Meta, then its own t
   expect(notice).toHaveBeenLastCalledWith('Modèle envoyé à Meta pour validation.');
   expect(q('[data-campaign="submit-template"]')).toBeNull();
   expect(text(q('.campaign-proposal'))).toContain('Meta relit ce texte.');
-  page.destroy();
+  view.destroy();
 
   message={...message,choices:{templates:[template],others:[{id:'9',name:'liste',language:'fr',reason:'Un carrousel ne convient pas à un parcours.'}]},proposal:{...proposal,status:'APPROVED',can_submit:false}};
-  page=window.TriplanNextCampaigns.mount(host,{request,notice,confirm:ask});await page.ready;await wait(20);
+  view=window.TriplanNextCampaigns.mount(host,{request,notice,confirm:ask});await view.ready;await wait(20);
   expect(q('.campaign-proposal')).toBeNull();
   expect(text(q('.campaign-others'))).toContain('Un carrousel ne convient pas à un parcours.');
   const select=q('select[name="template"]');select.value='101';select.dispatchEvent(new Event('change',{bubbles:true}));
@@ -180,7 +183,6 @@ test('a journey’s WhatsApp message offers its own text to Meta, then its own t
   await click('[data-campaign="test"]');await wait();
   expect(calls('test')).toEqual([{id:'41',number:'+212600000099'}]);
   expect(text(q('[data-ready]'))).toContain('mettez le parcours en marche');
-  page.destroy();
 });
 
 test('« Campagnes » opens a journey’s message without audience, A/B test, launch nor deletion, and goes back (#990)',async()=>{
@@ -199,7 +201,7 @@ test('« Campagnes » opens a journey’s message without audience, A/B test, la
     get:()=>({campaign:message}),journey_message:()=>({id:31}),
     save:fields=>{message={...message,email:JSON.parse(fields.email),updated_at:'2026-12-24T10:00:00Z'};return {campaigns:[campaign],campaign:message};},
     test:()=>{message={...message,tested:{at:'2026-12-24T10:01:00Z',to:'equipe@triplan.ma',sent:true,current:true}};return {sent:true,notice:'Test envoyé.',campaign:message};}});
-  let page=window.TriplanNextCampaigns.mount(host,{request,notice,confirm:jest.fn()});await page.ready;await wait(20);
+  view=window.TriplanNextCampaigns.mount(host,{request,notice,confirm:jest.fn()});await view.ready;await wait(20);
   await click('[data-campaign="journeys"]');await wait();
   expect(new URL(location.href).searchParams.get('view')).toBe('journeys');
   expect(document.activeElement).toBe(q('#journeys-title'));
@@ -229,15 +231,14 @@ test('« Campagnes » opens a journey’s message without audience, A/B test, la
   await click('[data-campaign="back"]');
   expect(q('[data-campaign-open="5"]').getAttribute('aria-current')).toBe('true');
   expect(document.activeElement).toBe(q('.campaign-list [data-campaign="journeys"]'));
-  page.destroy();
+  view.destroy();
 
   // The message's own address opens it again; one that no longer exists opens the list.
   history.replaceState(null,'','/CRM/campaigns?campaign=31');
-  page=window.TriplanNextCampaigns.mount(host,{request,notice,confirm:jest.fn()});await page.ready;
+  view=window.TriplanNextCampaigns.mount(host,{request,notice,confirm:jest.fn()});await view.ready;
   expect(text(q('.campaign-journey h3'))).toBe('Anniversaire du voyage');
-  page.destroy();
+  view.destroy();
   history.replaceState(null,'','/CRM/campaigns?campaign=99');answers.get=()=>{throw Error('Campagne introuvable.');};
-  page=window.TriplanNextCampaigns.mount(host,{request,notice,confirm:jest.fn()});await page.ready;
+  view=window.TriplanNextCampaigns.mount(host,{request,notice,confirm:jest.fn()});await view.ready;
   expect(q('input[name="name"]').value).toBe('Hiver');
-  page.destroy();
 });
