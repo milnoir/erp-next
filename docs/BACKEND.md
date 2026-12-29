@@ -64,7 +64,9 @@ The history of a record is never deleted, with one exception: erasing a person's
   erasure without recording it. How to use them: « Erasing a person's data from the history » in
   [crm-next-core.md](../upstream/triplan/docs/crm-next-core.md#php-hooks).
 - It is server code, without a screen or an access check: the code that calls it decides who, which
-  records and when. **Nothing calls it yet**, in Triplan, the generic modules or the starter.
+  records and when. **The core, the generic modules and the starter never call it.** Triplan's
+  deletion of a customer account does (#1751), behind a switch that is off; that code is Triplan's
+  own and is not in the mirror.
 - It covers the history of records only. Names in tasks, comments and groups of tabs stay.
 - A masked value is never restored: the core refuses it before it asks a project's own rules (hook
   `history.restore_policy`).

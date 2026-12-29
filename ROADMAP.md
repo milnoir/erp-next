@@ -370,8 +370,9 @@ change.
   - This is the one exception to « history is never deleted ». `HistoryErasure` deletes the versions
     of a record, masks them except named values, or replaces an author's name;
     `HistoryRecorder::unrecorded()` runs that work without recording it.
-  - It is server code, without a screen or an access check, and nothing calls it yet. Names in
-    tasks, comments and groups of tabs are not covered.
+  - It is server code, without a screen or an access check. The core, the generic modules and the
+    starter never call it. Triplan's deletion of a customer account does (#1751, PR #1957), behind a
+    switch that is off. Names in tasks, comments and groups of tabs are not covered.
   - A masked value is never restored: `RestorePolicy` refuses it before it asks the project's own
     `history.restore_policy` (PR #1912). `HistoryRestoreTest`, which projects run, checks it.
   - **Kit:** `docs/TECHNICAL.md` has a section « Records and personal data », with this rule and

@@ -1,3 +1,19 @@
+# 2026-12-29 — Documents: Triplan now calls the history erasure (#1751, PR #1957)
+
+- `BACKEND.md` and the ROADMAP said that nothing calls `HistoryErasure`. Since Triplan's
+  `a69b253ce` (`develop`), its deletion of a customer account calls the three functions, inside
+  `HistoryRecorder::unrecorded()`. It is behind `tp_account_deletion_enabled`, off by default.
+- That deletion cannot run yet: its steps `goodbye`, `second_pass` and `stage_two` are not
+  registered at `a69b253ce`, and it refuses to start while a step is missing.
+- The core, the generic modules and the starter still never call it. The kit's `TECHNICAL.md`
+  already said so and did not change.
+- No sync: the pin stays at `709f028`. Between the two commits, nothing changed in the shared core,
+  its assets, its portable tests or its guide. Three other mirror files did, all Triplan's own: its
+  session note, its technical guide and the shop's preview data.
+- Checks: `check`, and `sync:check --offline --ref 709f028f`. No starter or demo test: only these
+  three documents changed.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-28 — Sync from Triplan 709f028: a masked value is never restored (#1903, PR #1912)
 
 - Moved the pin from `8ca6282` to `709f028`, on top of `3a38769` (not pushed yet). Shared core:
