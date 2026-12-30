@@ -208,9 +208,9 @@ owns public image selection, virtual folders and SEO editing; private comments
 continue through the protected rich-media transport. See
 [CRM-MEDIA-LIBRARY.md](CRM-MEDIA-LIBRARY.md) for scope and Google setup.
 
-Destination authoring uses `destination-editor.js` and `destination-catalogues.js`
-with the scoped `CrmNextDestinations` adapter. Days, steps and lists retain editor
-nodes during reordering; keyboard moves provide the pointer alternative. Form
+Destination authoring uses `destination-editor.js`, `destination-catalogues.js` and
+`destination-videos.js` (video library, #1851) with the scoped `CrmNextDestinations`
+adapter. Days, steps and lists retain editor nodes during reordering; keyboard moves provide the pointer alternative. Form
 previews use the public renderer in a script-free, non-submitting iframe. Existing
 local FAQ remains local until explicitly promoted. Public Bon à savoir rendering remains deferred. The visual booking form builder now
 uses the existing four-layer model; see [booking form authoring](CRM-BOOKING-FORMS.md).

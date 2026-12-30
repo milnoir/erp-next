@@ -66,7 +66,10 @@ final class History
     /** A restore replays no save hooks: the lead analytics row is refreshed explicitly. */
     public static function restored(string $type, int $id): void
     {
-        if ($type === 'lead') \TriplanCRM\Analytics\LeadAnalyticsStore::queueSync($id);
+        if ($type === 'lead') {
+            \TriplanCRM\Analytics\LeadAnalyticsStore::queueSync($id);
+            \TriplanCRM\Support\LeadSearchIndex::refresh($id);
+        }
     }
 
     /** Triplan’s restore rules, unchanged: business registers, identities, protected fields. */

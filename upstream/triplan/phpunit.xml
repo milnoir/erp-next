@@ -15,11 +15,15 @@
             <file>tests/phpunit/Services/ActivityLeadBookingTest.php</file>
             <file>tests/phpunit/Services/ProductOrderLinesTest.php</file>
             <file>tests/phpunit/Services/DestinationPriceSummaryTest.php</file>
+            <file>tests/phpunit/Services/ClientVideosTest.php</file>
             <file>tests/phpunit/Services/FaqLibraryTest.php</file>
+            <file>tests/phpunit/Services/DeparturePointsTest.php</file>
             <file>tests/phpunit/Website/DestinationPriceDisplayTest.php</file>
             <file>tests/phpunit/Website/DestinationDiscoveryTest.php</file>
             <file>tests/phpunit/Website/PublicContentRefinementsTest.php</file>
             <file>tests/phpunit/Website/UnfinishedFormsTest.php</file>
+            <file>tests/phpunit/Website/PublicFormNonceTest.php</file>
+            <file>tests/phpunit/Website/ContactFormLimitTest.php</file>
             <file>tests/phpunit/Website/EditionWaitlistTest.php</file>
             <file>tests/phpunit/Website/Booking/BookingTermsCancellationTest.php</file>
             <directory>tests/phpunit/Creation</directory>
@@ -115,6 +119,7 @@
             <file>tests/phpunit/Support/CrmNextObjectHistoryTest.php</file>
             <file>tests/phpunit/Support/CrmNextRolesTest.php</file>
             <file>tests/phpunit/Support/CrmNextFaqLibraryTest.php</file>
+            <file>tests/phpunit/Support/CrmNextClientVideosTest.php</file>
             <file>tests/phpunit/Support/CrmNextDocsTest.php</file>
             <file>tests/phpunit/Support/NavigationMemoryTest.php</file>
             <directory>tests/phpunit/Newsletter</directory>
@@ -164,6 +169,8 @@
             <file>tests/phpunit/Support/LeadWhatsAppHistoryTest.php</file>
             <file>tests/phpunit/Support/LeadPanelDataTest.php</file>
             <file>tests/phpunit/Support/LeadListStatusTest.php</file>
+            <file>tests/phpunit/Support/LeadListReadsTest.php</file>
+            <file>tests/phpunit/Support/LeadSearchIndexTest.php</file>
             <file>tests/phpunit/Support/LeadFamilyPresentationTest.php</file>
             <file>tests/phpunit/Support/BusinessLeadCommentsTest.php</file>
             <file>tests/phpunit/Support/PrestataireWorkspaceTest.php</file>
@@ -236,6 +243,7 @@
             <exclude>tests/phpunit/Support/CrmNextObjectHistoryTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextRolesTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextFaqLibraryTest.php</exclude>
+            <exclude>tests/phpunit/Support/CrmNextClientVideosTest.php</exclude>
             <exclude>tests/phpunit/Support/CrmNextDocsTest.php</exclude>
             <exclude>tests/phpunit/Services/PrivateTripsTest.php</exclude>
             <exclude>tests/phpunit/Support/ContactClientStatsTest.php</exclude>
@@ -321,6 +329,8 @@
             <exclude>tests/phpunit/Support/LeadWhatsAppHistoryTest.php</exclude>
             <exclude>tests/phpunit/Support/LeadPanelDataTest.php</exclude>
             <exclude>tests/phpunit/Support/LeadListStatusTest.php</exclude>
+            <exclude>tests/phpunit/Support/LeadListReadsTest.php</exclude>
+            <exclude>tests/phpunit/Support/LeadSearchIndexTest.php</exclude>
             <exclude>tests/phpunit/Support/LeadFamilyPresentationTest.php</exclude>
             <exclude>tests/phpunit/Support/BusinessLeadCommentsTest.php</exclude>
             <exclude>tests/phpunit/Support/PrestataireWorkspaceTest.php</exclude>

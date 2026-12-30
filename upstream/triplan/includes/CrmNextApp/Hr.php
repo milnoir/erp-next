@@ -213,7 +213,7 @@ final class Hr
      * $item after the first link to the first of $anchors found at any depth, else at the end (before Configuration) when
      * $append; unchanged when a link to $item already exists.
      */
-    private static function insertAfter(array $items, array $item, array $anchors, bool $append): array
+    public static function insertAfter(array $items, array $item, array $anchors, bool $append): array
     {
         $linked = static function (array $rows) use (&$linked, $item): bool {
             foreach ($rows as $row) if (($row['target'] ?? '') === $item['target'] || $linked($row['children'] ?? [])) return true;

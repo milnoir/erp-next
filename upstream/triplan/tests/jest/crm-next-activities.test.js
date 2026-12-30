@@ -78,7 +78,7 @@ describe('activity record editing',()=>{
   const type=(node,value)=>{node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}));};
   const submit=async section=>{section.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await flush();};
   beforeEach(()=>{
-    sent=[];editable=true;session={error:'',busy:false};for(const name of ['product-providers.js','destinations.js','destination-editor.js','activities.js','activity-editor.js'])window.eval(read(name));
+    sent=[];editable=true;session={error:'',busy:false,refresh:jest.fn(async()=>{})};for(const name of ['product-providers.js','destinations.js','destination-editor.js','activities.js','activity-editor.js'])window.eval(read(name));
     window.structuredClone=value=>JSON.parse(JSON.stringify(value));window.PrototypeControls={enhance:jest.fn(),release:jest.fn()};window.CrmMediaLibrary={pick:jest.fn(async()=>null)};
     base=record({canEdit:true,canEditSeo:false,canEditProviders:true,location:'Agafay',duration:'Demi-journée',time:'9h',departures:['Marrakech'],types:['Parapente'],choices:{departures:['Marrakech','Rabat'],types:['Parapente','Karting']},
       included:['Encadrement'],highlights:[],excluded:[],description:'<p>Vol</p>',per:'personne',multiActivated:false,qna:[],days:[{title:'Matin',segments:[{activity:'<p>Accueil</p>',images:[]}]}],seo:{}});
@@ -160,6 +160,8 @@ describe('activity record editing',()=>{
     expect(api.setProvider.mock.calls[0][0]).toBe(4001);expect(sent).toEqual([[8101,'p1',false]]);expect(section.querySelector('[data-provider-id="8101"]').checked).toBe(false);expect(section.querySelector('[data-provider-status]').textContent).toBe('Applicabilité enregistrée.');
     expect(callbacks.guardedAction).not.toHaveBeenCalled();
     section.querySelector('[data-activity-providers-done]').click();await flush();expect(api.activity).toHaveBeenCalledWith(4001);expect(callbacks.onSaved).toHaveBeenCalled();
+    // The record's session re-reads its copy first, or the next render paints the old list back (#1851).
+    expect(session.refresh.mock.invocationCallOrder[0]).toBeLessThan(callbacks.onSaved.mock.invocationCallOrder[0]);
     expect(section.querySelector('[data-activity-providers]')).not.toBeNull();
   });
 });

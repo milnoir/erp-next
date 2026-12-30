@@ -1,0 +1,89 @@
+/* « Suppressions de compte » (#1751): the list and a deletion's record, on the shared collection, record and control tokens. */
+#account-deletions-page { display:flex; flex:1; flex-direction:column; gap:var(--workspace-gap); min-width:0; min-height:0; }
+.ad-data-block { position:relative; min-height:0; }
+.ad-load-error { position:absolute; inset:0; z-index:2; display:grid; place-items:center; border-radius:inherit; background:var(--surface); }
+.ad-load-error[hidden] { display:none; }
+.ad-pipeline .crm-pipe-trigger { max-width:none; }
+.ad-table-name { display:inline-flex; align-items:center; gap:6px; max-width:100%; text-align:left; white-space:normal; font-weight:700; }
+.ad-open-marker { display:none; color:var(--accent-ink); font-size:11px; }
+:is(tr, .ad-list-row).is-open .ad-open-marker { display:inline; }
+/* Two lines, one below the other, and the last column takes the spare width. */
+.table-region td.ad-cell { flex-direction:column; align-items:flex-start; justify-content:center; gap:5px; white-space:normal; line-height:1.4; }
+#account-deletions-page .table-region :is(th, td):first-child { text-align:left; }
+.table-region tr:has(> .ad-cell) > [data-fill-column] { flex-grow:1; max-width:none!important; }
+:is(td.ad-cell, .ad-list-open) small { color:var(--muted); font-size:12px; }
+#account-deletions-table-pagination.is-list .table-zoom { display:none; }
+
+.ad-list { flex:1; min-height:0; overflow:auto; scrollbar-width:none; }
+.ad-list::-webkit-scrollbar { display:none; }
+.ad-list-row { border-bottom:1px solid var(--border); }
+.ad-list-row:last-child { border-bottom:0; }
+.ad-list-row:hover { background:var(--field); }
+.ad-list-row.is-open { background:var(--accent-soft); }
+.ad-list-row.is-selected { background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent-ink); }
+.ad-list-open { display:flex; flex-direction:column; align-items:flex-start; gap:6px; width:100%; min-width:0; padding:12px; border:0; background:transparent; color:var(--text); font-size:12px; text-align:left; cursor:pointer; overflow-wrap:anywhere; }
+.ad-list-open strong { display:flex; align-items:center; gap:6px; font-size:13px; }
+.ad-list-open:focus-visible { outline:2px solid var(--accent-ink); outline-offset:-3px; border-radius:6px; }
+.ad-list-next { display:none; }
+
+.ad-workspace, .ad-body { display:grid; grid-template-columns:minmax(0, 1fr); gap:var(--workspace-gap); min-width:0; }
+.ad-body:empty { display:none; }
+.ad-identity .identity-note { margin:0; }
+.ad-identity .identity-note + .contact-actions { margin-top:12px; }
+.ad-journey li.is-stopped { border-color:var(--border); }
+.ad-journey li.is-stopped::before { background:var(--crm-tone-red-ink); }
+.ad-journey li.is-stopped span { color:var(--crm-tone-red-ink); font-weight:700; }
+.ad-journey li.is-here { border-color:var(--border); }
+.ad-journey li:last-child { border-color:transparent; }
+.ad-count { color:var(--muted); font-size:13px; white-space:nowrap; }
+.ad-workspace .button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:34px; }
+.ad-workspace .button.ad-restart-narrow { display:none; }
+.ad-workspace a.button { color:var(--text); text-decoration:none; }
+
+.ad-card h3 { margin:0; font-size:15px; }
+.ad-card > p { margin:10px 0 0; font-size:13px; line-height:1.5; }
+.ad-lines { display:grid; margin:8px 0 0; padding:0; list-style:none; }
+.ad-line { display:grid; grid-template-columns:32px minmax(0, 1fr) auto; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); }
+.ad-line:last-child { padding-bottom:0; border-bottom:0; }
+.ad-glyph { display:grid; place-items:center; width:32px; height:32px; border-radius:8px; background:var(--field); color:var(--muted); font-size:13px; font-weight:700; }
+.ad-words { display:grid; gap:3px; min-width:0; font-size:13px; overflow-wrap:anywhere; }
+.ad-words > span:not(.status-cell) { color:var(--muted); font-size:12px; line-height:1.4; }
+.ad-words > .status-cell { justify-self:start; margin-top:3px; }
+.ad-end { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; }
+.ad-done { display:inline-flex; align-items:center; gap:6px; color:var(--crm-tone-green-ink); font-size:12px; font-weight:700; }
+.ad-workspace .button.ad-danger { color:var(--danger); }
+.ad-hint { margin:0; color:var(--muted); font-size:12px; }
+.ad-card > .ad-hint { font-size:12px; }
+.ad-card > .ad-next { display:grid; gap:3px; }
+.ad-next > span { color:var(--muted); font-size:12px; }
+.ad-callout { display:flex; align-items:flex-start; gap:10px; margin:0; padding:12px 14px; border-radius:var(--radius); background:var(--crm-tone-grey-surface); color:var(--crm-tone-grey-ink); font-size:13px; line-height:1.45; }
+.ad-body > .ad-callout:not(.is-amber) { background:var(--surface); }
+.ad-callout[hidden] { display:none; }
+.ad-callout > i { margin-top:3px; }
+.ad-callout.is-amber { background:var(--crm-tone-amber-surface); color:var(--crm-tone-amber-ink); }
+
+/* Narrow: the four parts stand one below the other, and the buttons under their line. */
+@container record (max-width:600px) {
+  .ad-journey { grid-template-columns:minmax(0, 1fr); gap:0; margin:14px 0 10px; }
+  .ad-journey li { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:5px 0 5px 18px; border-top:0; }
+  .ad-journey li::before { top:50%; margin-top:-3.5px; }
+  .ad-journey span { margin:0; text-align:right; }
+  .ad-workspace .button.ad-restart-wide { display:none; }
+  .ad-workspace .button.ad-restart-narrow { display:flex; width:100%; margin-top:14px; min-height:44px; }
+  .ad-line { grid-template-columns:32px minmax(0, 1fr); }
+  .ad-end { grid-column:1 / -1; justify-content:stretch; }
+  .ad-end > .button { flex:1 1 auto; }
+  .ad-end > .ad-by { flex:1 1 60%; }
+  .ad-end > .ad-by + .button { flex:none; }
+  /* A single « Ouvrir » or « Corrigé » stays beside its line. */
+  .ad-line:has(.ad-end > :only-child:not(.ad-by)) { grid-template-columns:32px minmax(0, 1fr) auto; }
+  .ad-line:has(.ad-end > :only-child:not(.ad-by)) .ad-end { grid-column:auto; }
+  .ad-end > .button:only-child { flex:none; }
+}
+@media (max-width:767px) {
+  .ad-workspace .button { min-height:44px; }
+  .ad-list-open { gap:5px; font-size:13px; }
+  .ad-list-open strong { font-size:14px; }
+  .ad-list-row .ad-list-next { display:inline; }
+  .ad-list-row.is-todo .ad-list-text { display:none; }
+}

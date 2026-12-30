@@ -273,13 +273,13 @@ def save_discount(state, params):
 
 
 def save_settings(state, params):
-    """CommerceAdminAjax::settings_save: turning native commerce on needs a migration ready."""
+    """CommerceAdminAjax::settings_save: turning native commerce on needs a migration ready; a running shop is not checked again (#1915)."""
     shop = seed(state)
     sent = json.loads(params.get('settings') or '{}')
     settings = shop['settings']
     native = bool(sent.get('native_commerce_enabled'))
     migration = None
-    if native:
+    if native and not (settings['native_commerce_enabled'] and settings['migration_ready']):
         migration = {'batches': 1, 'complete': settings['migration_ready'], 'failed': [], 'next_cursor': 0,
                      'readiness': {'ready': settings['migration_ready'], 'items_pending': 0 if settings['migration_ready'] else 2, 'conflicting_fields': 0 if settings['migration_ready'] else 1}}
         if not settings['migration_ready']:

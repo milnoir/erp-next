@@ -68,6 +68,20 @@
       node.__faq={...row};return node;
     }
     function readFaq(node){return node.dataset.globalId?{question:node.__faq.question,answer:node.__faq.answer,globalId:node.dataset.globalId}:{question:node.querySelector('[name="question"]').value,answer:getRich(node.querySelector('[data-author-rich]')),globalId:''};}
+    // Customer videos (#1851): `ids` in order, or null for the common selection. A first choice starts from what the page shows today.
+    const libraryVideos=()=>catalogue.videos||[],videoIds=()=>[...root.querySelectorAll('[data-sort-item="videos"]')].map(node=>node.dataset.videoId);
+    function renderVideos(ids){
+      const view=window.TriplanDestinationVideos,library=libraryVideos(),common=library.filter(video=>video.common),free=library.filter(video=>!ids?.includes(video.id));
+      root.dataset.videosOwn=ids?'1':'';
+      root.innerHTML='<p class="destination-videos-origin">'+(ids?'Vidéos propres à ce programme':'Sélection commune')+'</p>'
+        +(ids?'<div class="destination-video-rows" data-sort-list="videos" aria-label="Vidéos de ce programme">'+ids.map(id=>library.find(video=>video.id===id)).map(video=>'<div class="destination-string-row destination-video-row" data-sort-item="videos" data-video-id="'+esc(video.id)+'">'+dragHandle(video.name)+view.thumb(video)+'<span class="destination-video-name"><strong>'+esc(video.name)+'</strong></span>'+button('remove-video','Retirer '+video.name,'minus')+'</div>').join('')+'</div>'
+            +(ids.length?'':'<p class="destination-empty">Aucune vidéo choisie : la sélection commune s’affichera</p>')
+            +(free.length?'<div class="destination-video-free"><h4>Ajouter depuis la bibliothèque</h4><div class="destination-inline-tools">'+free.map(video=>'<button type="button" class="button soft" data-author-action="add-video" data-video="'+esc(video.id)+'" aria-label="Ajouter '+esc(video.name)+'">'+view.thumb(video)+icon('plus')+' '+esc(video.name)+'</button>').join('')+'</div></div>':'')
+          :common.length?view.strip(common):'<p class="destination-empty">Aucune vidéo commune : la section n’apparaît pas sur la page</p>')
+        +'<div class="destination-inline-tools">'+(ids?'<button type="button" class="button soft" data-author-action="common-videos">'+icon('rotate-left')+' Reprendre la sélection commune</button>':library.length?'<button type="button" class="button soft" data-author-action="own-videos">'+icon('pen')+' Choisir d’autres vidéos pour ce programme</button>':'')
+        +'<button type="button" class="button soft" data-author-action="manage-catalogue" data-catalogue-kind="videos">'+icon('circle-play')+' Bibliothèque vidéos</button></div>';
+    }
+    const focusAction=(action,id='')=>root.querySelector(id?'[data-video="'+id+'"],[data-video-id="'+id+'"] [data-author-action="'+action+'"]':'[data-author-action="'+action+'"]')?.focus({preventScroll:true});
     if(section==='program'){
       root.innerHTML='<div class="destination-program-days" data-sort-list="days" aria-label="Jours du programme"></div><button type="button" class="button soft" data-author-action="add-day">'+icon('plus')+' Ajouter un jour</button>';
       for(const value of record.days||[])root.firstElementChild.append(day(value));
@@ -108,6 +122,7 @@
       if(!window.CrmDestinationPhotos?.mount)throw Error('L’éditeur de photos est indisponible. Réessayez.');
       photoEditor=window.CrmDestinationPhotos.mount(root.querySelector('[data-identity-photos]'),{record,onChange:changed,onBusy:()=>options.busy?.(),onError:message=>options.error?.(message)});
     }
+    else if(section==='videos'){const own=(record.clientVideos||[]).filter(id=>libraryVideos().some(video=>video.id===id));renderVideos(own.length?own:null);}
     else if(section==='photos'){
       if(!window.CrmDestinationPhotos?.mount)throw Error('L’éditeur de photos est indisponible. Réessayez.');
       photoEditor=window.CrmDestinationPhotos.mount(root,{record,onChange:changed,onBusy:()=>options.busy?.(),onError:message=>options.error?.(message)});
@@ -115,6 +130,7 @@
     function addLinked(group,value){if([...group.querySelectorAll('[data-linked-value]')].some(node=>node.dataset.linkedValue===String(value)))return;const item=choices(group.dataset.linkedKey,[value]).find(item=>String(item.value)===String(value));const row=document.createElement('div');row.className='destination-linked-row';row.dataset.linkedValue=value;row.innerHTML='<span>'+esc(item?.label||value)+'</span>'+button('remove-linked','Retirer de cette destination','minus');group.querySelector('[data-linked-rows]').append(row);}
     function values(){
       if(section==='photos')return photoEditor.values();
+      if(section==='videos')return {clientVideos:videoIds()};
       if(section==='identity')return {...Object.fromEntries([...root.querySelectorAll('.field-grid input[name]')].map(input=>[input.name,input.value])),...photoEditor.values()};
       if(section==='offer')return {price:Number(root.querySelector('[name=price]').value),duration:Number(root.querySelector('[name=duration]').value),departureTime:root.querySelector('[name=departureTime]').value,advanceOverride:offerOverride.advanceOverride?Number(root.querySelector('[name=advanceOverride]').value):null,singleOverride:offerOverride.singleOverride?Number(root.querySelector('[name=singleOverride]').value):null,paymentConfig:{mode:paymentMode,methods:[...root.querySelectorAll('[name=payment_methods]:checked')].map(input=>input.value),bank_transfer_mode:root.querySelector('[name=bank_transfer_mode]').value}};
       if(section==='program')return {days:[...root.querySelector('[data-sort-list="days"]').children].filter(node=>node.dataset.sortItem==='days').map(readDay)};
@@ -166,6 +182,10 @@
           item.remove();syncActivities();next?.focus({preventScroll:true});
         }
         else if(action==='remove-linked')control.closest('[data-linked-value]').remove();
+        else if(action==='own-videos'){renderVideos(libraryVideos().filter(video=>video.common).map(video=>video.id));focusAction('common-videos');}
+        else if(action==='common-videos'){renderVideos(null);focusAction('own-videos');}
+        else if(action==='add-video'){renderVideos([...videoIds(),control.dataset.video]);focusAction('remove-video',control.dataset.video);}
+        else if(action==='remove-video'){const id=item.dataset.videoId;renderVideos(videoIds().filter(value=>value!==id));focusAction('add-video',id);}
         else if(action==='gallery'){
           if(!window.CrmMediaLibrary?.pick)throw Error('La médiathèque est indisponible. Réessayez.');const target=item.querySelector('.destination-step-gallery');busy=true;options.busy?.();
           const images=await window.CrmMediaLibrary.pick({multiple:true,selectedIds:(target.__images||[]).map(image=>image.id),recordId:record.id,scope:options.scope||'destination',anchor:control});if(!dead&&images)gallery(target,images);
@@ -173,7 +193,7 @@
           busy=true;options.busy?.();await options.manage?.(control.dataset.catalogueKind||'faq',action==='global-faq'?readFaq(item):action==='promote-faq'?{...readFaq(item),promote:true}:null);return;
         }else return;
         enhance();changed();
-      }catch(error){options.error?.(error.message);}finally{busy=false;options.busy?.();}
+      }catch(error){options.error?.(error.message);}finally{busy=false;options.busy?.();if(control.dataset.catalogueKind==='videos')focusAction('manage-catalogue');}
     });
     function move(node,target,before,animate=true){
       if(before===node||node.parentElement===target&&(before||null)===node.nextElementSibling)return;
@@ -210,8 +230,11 @@
     // The programme template names its first invalid field (« Étape 2 : … ») before the browser checks the rest.
     enhance();return {root,values,validate:()=>programmeEditor?programmeEditor.validate():true,
       // The page lock enables every control; the step and activity limits are applied again on top of it.
-      lock(locked){programmeEditor?.lock(locked);if(!locked)syncActivities();},busy:()=>busy||!!photoEditor?.busy(),refreshCatalogue(next){
+      lock(locked){programmeEditor?.lock(locked);if(!locked)syncActivities();},busy:()=>busy||!!photoEditor?.busy(),
+      refreshVideos(next){const ids=root.dataset.videosOwn?videoIds():null;catalogue=next;renderVideos(ids?.filter(id=>libraryVideos().some(video=>video.id===id))??null);enhance();changed();},refreshCatalogue(next){
       catalogue=next;window.PrototypeControls?.release(root);
+      // #1859: a renamed or merged departure keeps its place in this draft, once.
+      for(const [from,to] of next.renames||[]){const rows=[...root.querySelectorAll('[data-linked-key="departures"] [data-linked-value]')],old=rows.find(node=>node.dataset.linkedValue===from);if(old){if(rows.some(node=>node.dataset.linkedValue===to))old.remove();else old.dataset.linkedValue=to;}}
       root.querySelectorAll('[data-linked-key]').forEach(group=>{const key=group.dataset.linkedKey,selected=[...group.querySelectorAll('[data-linked-value]')].map(node=>node.dataset.linkedValue);group.querySelector('[data-linked-picker]').innerHTML=optionMarkup(choices(key,selected),[],false,key==='departures'?'Ajouter un lieu…':'Ajouter une activité…');group.querySelectorAll('[data-linked-value]').forEach(node=>{node.firstElementChild.textContent=choices(key,selected).find(item=>String(item.value)===node.dataset.linkedValue)?.label||node.dataset.linkedValue;});});
       for(const [name,kind] of [['categoryId','destination_cat'],['levelId','niveau'],['tagIds','destination_tag']]){const select=root.querySelector('[name="'+name+'"]');if(select){const selected=[...select.selectedOptions].map(item=>item.value);select.innerHTML=optionMarkup(choices(kind,selected),name==='tagIds'?selected:selected[0],name==='tagIds');}}
       const picker=root.querySelector('[data-faq-picker]');if(picker)picker.innerHTML=optionMarkup((next.faq||[]).map(item=>({id:item.id,label:item.question})),[]);

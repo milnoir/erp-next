@@ -27,6 +27,7 @@ final class Menus
         // The field app (« Terrain ») checks its own access; the menu builder places it like any page (2026-12-08).
         Hooks::add('menus.open_pages', 'terrain');
         Hooks::add('menus.migrations', ['field_page_version' => [self::class, 'addFieldPage']]);
+        Hooks::add('menus.migrations', ['account_deletions_version' => [self::class, 'addAccountDeletionsPage']]);
         Hooks::add('menus.extend', [self::class, 'extend']);
     }
 
@@ -81,6 +82,17 @@ final class Menus
             if ($taken($items, static fn($other) => ($other['id'] ?? '') === $row['id'])) $row['id'] = 'field-' . $row['id'];
             array_splice($items, ($items[0]['target'] ?? '') === '/CRM/home' ? 1 : 0, 0, [$row]);
             $menu['surfaces'][$surface] = $items;
+        }
+    }
+
+    /** « Suppressions de compte » (#1751) joins the Administrateur menu; the other roles get it from the menu builder. */
+    public static function addAccountDeletionsPage(array &$menu): void
+    {
+        if (($menu['id'] ?? '') !== CrmMenus::ADMIN_MENU) return;
+        $item = CrmMenus::item('account-deletions', 'Suppressions de compte', 'fa-solid fa-user-slash', 'url', '/CRM/account-deletions');
+        // On the phone only beside a page of the same kind: its bar holds a few icons.
+        foreach (['desktop' => true, 'mobile' => false] as $surface => $append) {
+            $menu['surfaces'][$surface] = Hr::insertAfter($menu['surfaces'][$surface] ?? [], $item, ['/CRM/blacklist-requests', '/CRM/unfinished-forms', '/CRM/client-duplicates'], $append);
         }
     }
 

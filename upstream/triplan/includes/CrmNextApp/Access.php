@@ -11,6 +11,8 @@ final class Access
         'organisation.accompagnateurs' => 'triplan_field_team',
         'lead-management.blacklist-requests' => 'triplan_blacklist_requests',
         'lead-management.unfinished-forms' => 'triplan_unfinished_forms_list',
+        // « Suppressions de compte » (#1751): DeletionOffice keeps restarting and deleting for the administrators.
+        'lead-management.account-deletions' => 'triplan_next_account_deletions',
         'configuration.menu-builder' => 'crm_menus_list crm_menus_save crm_menus_delete crm_menus_conflicts crm_menus_resolve',
         'configuration.users' => 'crm_list_users crm_update_user_role crm_invite_user crm_save_user_access crm_save_role crm_delete_role crm_user_password crm_archive_user',
         'configuration.emails' => 'triplan_next_emails triplan_email_outbox_query triplan_email_outbox_retry triplan_email_outbox_cancel triplan_email_message_body',
@@ -149,8 +151,8 @@ final class Access
     public static function pagePermission(string $page, array $query = []): string
     {
         // « Rôles » (#661) is the users page opened on its Rôles tab: the same configuration.users right, no key of its own.
-        // « Bibliothèque FAQ » (#1210) needs the Destinations right, as in production (#1455).
-        $page = ['fun-dashboard'=>'dashboard','fun-dashboard-v2'=>'dashboard','dashboard-marketing-costs'=>'dashboard-marketing','campaign-links'=>'dashboard-marketing','waitlist'=>'leads','wishlists'=>'leads','destination-edit'=>'destination','faq-library'=>'destination','edition'=>'editions','pipelines'=>'lifecycle-workflows','crm-contacts'=>'contacts','lead'=>'leads','roles'=>'users'][$page] ?? $page;
+        // « Bibliothèque FAQ » (#1210), « Points de départ » (#1859) and « Bibliothèque vidéos » (#1851) need the Destinations right, as in production (#1455).
+        $page = ['fun-dashboard'=>'dashboard','fun-dashboard-v2'=>'dashboard','dashboard-marketing-costs'=>'dashboard-marketing','campaign-links'=>'dashboard-marketing','waitlist'=>'leads','wishlists'=>'leads','destination-edit'=>'destination','faq-library'=>'destination','departure-points'=>'destination','video-library'=>'destination','edition'=>'editions','pipelines'=>'lifecycle-workflows','crm-contacts'=>'contacts','lead'=>'leads','roles'=>'users'][$page] ?? $page;
         if ($page === 'leads') {
             $type = (string) ($query['tab'] ?? 'groupTrip');
             $id = (int) ($query['lead_id'] ?? $query['id'] ?? 0);

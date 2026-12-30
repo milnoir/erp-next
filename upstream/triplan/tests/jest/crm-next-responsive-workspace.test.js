@@ -300,7 +300,7 @@ test('fullscreen retains the identity and live editor nodes, restores focus and 
 });
 
 test('destination Identity photos join shared section controls without losing either photo draft or sibling editors in fullscreen',()=>{
-  const names=['identity','offer','classification','logistics','content','program','lists','faq','providers','field','editions','form'];
+  const names=['identity','offer','classification','logistics','content','program','lists','faq','videos','providers','field','editions','form'];
   const card=name=>'<section class="card" data-destination-block="'+name+'"><div class="card-heading"><h3>'+name+'</h3></div>'+(name==='identity'?'<form><input name="imageId" value="7001"><iframe title="Photo preview"></iframe></form>':'<input value="'+name+'">')+'</section>';
   reattachRecord('destination:photos',{kind:'destination',markup:'<section class="destination-workspace"><section class="identity-card">Destination identity</section><div class="destination-details">'+names.map(card).join('')+'</div></section>'});
   resize(400,'1');

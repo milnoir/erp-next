@@ -205,9 +205,20 @@ function wp_get_post_terms($post_id, $taxonomy, $args = []) {
     return array_map(function($slug) { return (object)['slug' => $slug, 'name' => $slug]; }, $terms);
 }
 
+/**
+ * A post's details, as this request sees them. WordPress reads them all at once and remembers them, so what another
+ * request writes meanwhile stays unseen until the copy is dropped. Asked for by a test with
+ * $GLOBALS['_wp_stubs']['remember_post_meta'] = true; the other request writes straight into $GLOBALS['_wp_post_meta'].
+ */
+function _wp_stub_post_meta($post_id): array {
+    $details = $GLOBALS['_wp_post_meta'][$post_id] ?? [];
+    if (empty($GLOBALS['_wp_stubs']['remember_post_meta'])) return $details;
+    return $GLOBALS['_wp_stubs']['post_meta_read'][$post_id] ??= $details;
+}
+
 function get_post_meta($post_id, $key = '', $single = false) {
-    if ($key === '') return $GLOBALS['_wp_post_meta'][$post_id] ?? [];
-    $val = $GLOBALS['_wp_post_meta'][$post_id][$key] ?? null;
+    if ($key === '') return _wp_stub_post_meta($post_id);
+    $val = _wp_stub_post_meta($post_id)[$key] ?? null;
     return $single ? $val : $val;
 }
 
@@ -219,12 +230,14 @@ function update_post_meta($post_id, $key, $value) {
         return false;
     }
 
-    $GLOBALS['_wp_post_meta'][$post_id][$key] = $value;
+    // WordPress takes one backslash of each away. Asked for by a test, with wp_slash(): the others were written without.
+    $GLOBALS['_wp_post_meta'][$post_id][$key] = empty($GLOBALS['_wp_stubs']['real_slashes']) ? $value : wp_unslash($value);
+    unset($GLOBALS['_wp_stubs']['post_meta_read'][$post_id]);
     return true;
 }
 
 function delete_post_meta($post_id, $key) {
-    unset($GLOBALS['_wp_post_meta'][$post_id][$key]);
+    unset($GLOBALS['_wp_post_meta'][$post_id][$key], $GLOBALS['_wp_stubs']['post_meta_read'][$post_id]);
     return true;
 }
 
@@ -303,10 +316,14 @@ function metadata_exists($meta_type, $object_id, $meta_key) {
     if ($meta_type === 'user') return array_key_exists($meta_key, $GLOBALS['_wp_user_meta'][(int) $object_id] ?? []);
     if ($meta_type !== 'post') return false;
 
-    return array_key_exists($meta_key, $GLOBALS['_wp_post_meta'][(int) $object_id] ?? []);
+    return array_key_exists($meta_key, _wp_stub_post_meta((int) $object_id));
 }
 
 function get_transient($key) {
+    // What this request has already read, asked for by a test: another request may have written since.
+    if (isset($GLOBALS['_wp_stubs']['transients_read'][$key])) {
+        return $GLOBALS['_wp_stubs']['transients_read'][$key];
+    }
     $entry = $GLOBALS['_wp_transients'][$key] ?? null;
     if (!is_array($entry) || ($entry['expires_at'] ?? 0) < time()) {
         unset($GLOBALS['_wp_transients'][$key]);
@@ -317,6 +334,7 @@ function get_transient($key) {
 }
 
 function set_transient($key, $value, $expiration = 0) {
+    unset($GLOBALS['_wp_stubs']['transients_read'][$key]);
     $GLOBALS['_wp_transients'][$key] = [
         'value' => $value,
         'expires_at' => time() + max(1, (int) $expiration),
@@ -398,7 +416,7 @@ function wp_unslash($value) {
 }
 
 // The metadata stub stores values directly, without WordPress's slash removal.
-function wp_slash($value) { return $value; }
+function wp_slash($value) { return empty($GLOBALS['_wp_stubs']['real_slashes']) || !is_string($value) ? $value : addslashes($value); }
 function clean_post_cache($post) { wp_cache_delete(is_object($post) ? $post->ID : $post, 'post_meta'); }
 
 function wp_strip_all_tags($str) {
@@ -442,6 +460,9 @@ function date_i18n($format, $timestamp = false) {
     return date($format, $timestamp ?: time());
 }
 
+function _n($single, $plural, $number, $domain = 'default') {
+    return (int) $number === 1 ? $single : $plural;
+}
 function __($text, $domain = 'default') {
     return $text;
 }
@@ -841,8 +862,9 @@ function wp_clear_scheduled_hook($hook, $args = []) {
 
 // ── Misc WP stubs ──────────────────────────────────────────────────────────
 function current_time($format) {
-    if ($format === 'timestamp' || $format === 'mysql') return time();
-    return date($format);
+    if ($format === 'timestamp') return time();
+    // A date, as in WordPress: strtotime() reads a bare number as a date on some days only.
+    return date($format === 'mysql' ? 'Y-m-d H:i:s' : $format);
 }
 function current_datetime() {
     return new \DateTimeImmutable($GLOBALS['_wp_stubs']['now'] ?? 'now', wp_timezone());
@@ -972,7 +994,27 @@ function wp_get_attachment_image_srcset($id, $size = 'medium', $image_meta = nul
 }
 function wp_cache_delete($key, $group = '') {
     $GLOBALS['_wp_stubs']['cache_deletes'][] = ['key' => $key, 'group' => $group];
+    if ($group === 'post_meta') unset($GLOBALS['_wp_stubs']['post_meta_read'][$key]);
+    // A transient is an option, unless a cache outside the database holds its only copy.
+    if (!wp_using_ext_object_cache()) {
+        if ($group === 'options' && str_starts_with((string) $key, '_transient_')) {
+            unset($GLOBALS['_wp_stubs']['transients_read'][substr((string) $key, strlen('_transient_'))]);
+        }
+    } elseif ($group === 'transient') {
+        delete_transient($key);
+        unset($GLOBALS['_wp_stubs']['transients_read'][$key]);
+    }
     return true;
+}
+function wp_using_ext_object_cache($using = null) {
+    return !empty($GLOBALS['_wp_stubs']['ext_object_cache']);
+}
+function wp_cache_get($key, $group = '', $force = false, &$found = null) {
+    if ($force && $group === 'transient') {
+        unset($GLOBALS['_wp_stubs']['transients_read'][$key]);
+        return get_transient($key);
+    }
+    return false;
 }
 function acf_flush_value_cache($post_id = 0, $name = '') {
     $GLOBALS['_wp_stubs']['acf_value_cache_flushes'][] = [

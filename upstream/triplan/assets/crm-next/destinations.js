@@ -3,8 +3,8 @@
   'use strict';
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon=name=>'<i class="fa-solid fa-'+name+'" aria-hidden="true"></i>';
-  const titles={identity:'Identité',offer:'Offre et tarifs',classification:'Classement',logistics:'Départs et activités',content:'Contenu',program:'Programme',lists:'Informations pratiques',faq:'Questions fréquentes',providers:'Prestataires',field:'Terrain',editions:'Éditions',form:'Formulaire de réservation'};
-  const fields={identity:{name:'Titre',shortTitle:'Titre court',weekendTitle:'Titre week-end',color:'Couleur',accommodation:'Hébergement',pension:'Pension',imageId:'Image principale',weekendImageId:'Image week-end',imageCrop:'Cadrage principal',weekendImageCrop:'Cadrage week-end'},content:{description:'Description courte',shortDescription:'Description expo / PDF',notes:'Notes internes'},logistics:{departures:'Lieux de départ',activities:'Activités'},lists:{highlights:'Points forts',included:'Inclus',excluded:'Exclus',checklist:'À emporter',goodToKnow:'Bon à savoir'},program:{days:'Programme'},classification:{categoryId:'Catégorie',levelId:'Niveau',tagIds:'Étiquettes',difficulty:'Difficulté'},faq:{qna:'Questions'},offer:{price:'Prix',duration:'Durée',advanceOverride:'Avance',singleOverride:'Single',departureTime:'Départ',paymentConfig:'Paiement'},providers:{transportBudget:'Budget transport'},field:{fieldProgramme:'Programme terrain',fieldActivities:'Activités et tarifs',fieldContacts:'Contacts importants',fieldKit:'Matériel accompagnateur',fieldWelcome:'Message de bienvenue WhatsApp'}};
+  const titles={identity:'Identité',offer:'Offre et tarifs',classification:'Classement',logistics:'Départs et activités',content:'Contenu',program:'Programme',lists:'Informations pratiques',faq:'Questions fréquentes',videos:'Vidéos d’avis clients',providers:'Prestataires',field:'Terrain',editions:'Éditions',form:'Formulaire de réservation'};
+  const fields={identity:{name:'Titre',shortTitle:'Titre court',weekendTitle:'Titre week-end',color:'Couleur',accommodation:'Hébergement',pension:'Pension',imageId:'Image principale',weekendImageId:'Image week-end',imageCrop:'Cadrage principal',weekendImageCrop:'Cadrage week-end'},content:{description:'Description courte',shortDescription:'Description expo / PDF',notes:'Notes internes'},logistics:{departures:'Lieux de départ',activities:'Activités'},lists:{highlights:'Points forts',included:'Inclus',excluded:'Exclus',checklist:'À emporter',goodToKnow:'Bon à savoir'},program:{days:'Programme'},classification:{categoryId:'Catégorie',levelId:'Niveau',tagIds:'Étiquettes',difficulty:'Difficulté'},faq:{qna:'Questions'},videos:{clientVideos:'Vidéos'},offer:{price:'Prix',duration:'Durée',advanceOverride:'Avance',singleOverride:'Single',departureTime:'Départ',paymentConfig:'Paiement'},providers:{transportBudget:'Budget transport'},field:{fieldProgramme:'Programme terrain',fieldActivities:'Activités et tarifs',fieldContacts:'Contacts importants',fieldKit:'Matériel accompagnateur',fieldWelcome:'Message de bienvenue WhatsApp'}};
   // The Prestataires pen edits the transport budget (#890); applicability has its own button (#644, product-providers.js).
   const subject=key=>key==='providers'?'le budget transport':titles[key].toLowerCase();
   const listFields=new Set(['departures','activities','highlights','included','excluded','checklist']);
@@ -69,6 +69,11 @@
     programmeScript||=window.CrmNextHost.scriptLoader({error:'L’éditeur du programme est indisponible. Réessayez.'});
     return programmeScript('edition-field-programme.js');
   }
+  // Customer videos (#1851): the programme's own, else the common selection.
+  function clientVideos(record){
+    const library=record.clientVideoLibrary||[],own=(record.clientVideos||[]).map(id=>library.find(video=>video.id===id)).filter(Boolean),shown=own.length?own:library.filter(video=>video.common);
+    return shown.length?'<p class="destination-videos-origin">'+(own.length?'Vidéos propres à ce programme':'Sélection commune')+'</p>'+window.TriplanDestinationVideos.strip(shown):'<span class="destination-empty">Aucune vidéo : la section n’apparaît pas sur la page</span>';
+  }
   // Hike difficulty (#1051): an empty criterion follows the Niveau on the public card.
   function difficulty(record){
     if(!record.hikeTagId||!record.difficultyChoices||!(record.tagIds||[]).map(Number).includes(Number(record.hikeTagId)))return [];
@@ -84,6 +89,7 @@
       case 'program':return readProgram(record.days);
       case 'lists':return '<dl class="identity-read workspace-facts destination-practical-facts">'+Object.entries(fields.lists).map(([key,label])=>definition(label,list(record[key]))).join('')+'</dl>';
       case 'faq':return (record.qna?.length?record.qna.map(row=>'<details class="destination-program-day"><summary>'+esc(row.question||'Question')+'</summary><div class="destination-rich-read">'+rich(row.answer)+'</div></details>').join(''):'<span class="destination-empty">Aucune question</span>')+(record.customOptions?.length?facts(record.customOptions.map(row=>[row.label,list(row.options)])):'');
+      case 'videos':return clientVideos(record);
       case 'providers':return providers(record)+transportBudget(record);
       // Field mode (#1057): the programme template, the activity catalogue, the destination's items on top of the common kit, and its WhatsApp welcome.
       case 'field':return '<dl class="identity-read workspace-facts destination-practical-facts">'+definition('Programme terrain',fieldProgramme(record.fieldProgramme))+definition('Activités et tarifs',fieldActivities(record.fieldActivities,record.fieldProviders))+definition('Contacts importants',fieldContacts(record.fieldContacts))+definition('Matériel accompagnateur',list(record.fieldKit))+definition('Message de bienvenue WhatsApp',record.fieldWelcome?'<span class="destination-welcome-read">'+esc(record.fieldWelcome)+'</span>':'<span class="destination-empty">Non renseigné</span>')+'</dl>';
@@ -200,12 +206,12 @@
       const state={section:key,version:record.version,source:source(record,key),original:{},loading:true,conflict:false};drafts.set(key,state);toolbar(state);lock();emit();
       const element=panel(key);element.dispatchEvent(new CustomEvent('workspace-block-reveal',{bubbles:true}));element.querySelector('[data-destination-body]').innerHTML='<div class="destination-editor-loading" role="status">Chargement…</div>';if(key==='photos')photoController?.sync(record);
       try{
-        const catalogue=['logistics','classification','faq'].includes(key)?await api.catalogue(record.id):null;if(key==='field')await programmeEditor();if(disposed||drafts.get(key)!==state)return;
+        const catalogue=['logistics','classification','faq'].includes(key)?await api.catalogue(record.id):key==='videos'?await api.videos():null;if(key==='field')await programmeEditor();if(disposed||drafts.get(key)!==state)return;
         if(!window.TriplanDestinationEditor)throw Error('Éditeur indisponible. Rechargez la page.');
         state.version=record.version;state.source=source(record,key);element.querySelector('[data-destination-body]').innerHTML=formMarkup(key);
-        state.editor=window.TriplanDestinationEditor.create(key,record,{catalogue,changed:emit,busy:()=>{if(!disposed){lock();emit();}},error:message=>error(state,message),confirm:callbacks.confirm,manage:(kind,item)=>manageCatalogue(state,kind,item)});
+        state.editor=window.TriplanDestinationEditor.create(key,record,{catalogue,changed:emit,busy:()=>{if(!disposed){lock();emit();}},error:message=>error(state,message),confirm:callbacks.confirm,manage:(kind,item)=>kind==='videos'?manageVideos():manageCatalogue(state,kind,item)});
         element.querySelector('[data-author-host]').append(state.editor.root);state.original=structuredClone(values(state));
-        window.PrototypeControls?.enhance(element);window.TriplanRichEditor?.init(element);element.querySelector('input,select,textarea:not([hidden]),[contenteditable=true]')?.focus({preventScroll:true});
+        window.PrototypeControls?.enhance(element);window.TriplanRichEditor?.init(element);(element.querySelector('input,select,textarea:not([hidden]),[contenteditable=true]')||element.querySelector('[data-author-host] button'))?.focus({preventScroll:true});
         if(photoVariant)element.querySelector('[data-photo-change="'+photoVariant+'"]')?.click();
       }catch(failure){if(!disposed&&drafts.get(key)===state){element.querySelector('[data-destination-body]').innerHTML=formMarkup(key);error(state,failure.message);state.conflict=true;}}
       finally{state.loading=false;lock();emit();}
@@ -223,17 +229,51 @@
         allowed:()=>editable()&&!uncertain&&!writing,exception:'Exception pour cette destination',onChange:()=>{if(!disposed){lock();emit();}}});
       lock();emit();
     }
+    // Written outside the record's guarded save: the session re-reads its own copy first, or the next render paints the old one back (#1851).
+    async function adopt(fresh){
+      await callbacks.getSession?.()?.refresh();await callbacks.onSaved?.(fresh);if(!disposed)sync({...fresh,readOnly:!editable()});
+    }
     async function closeProviders(){
       if(!providers||providers.busy())return;
       const changed=providers.changed();providers.destroy();providers=null;restore('providers','[data-destination-providers]');lock();emit();
       if(!changed)return;
-      try{const fresh=await api.destination(record.id);if(disposed)return;await callbacks.onSaved?.(fresh);sync({...fresh,readOnly:false});}
+      try{const fresh=await api.destination(record.id);if(disposed)return;await adopt(fresh);}
       catch(failure){callbacks.notify?.('Prestataires enregistrés. Relisez la destination pour voir la liste à jour : '+failure.message);}
     }
     async function manageCatalogue(state,kind,item){
       if(!window.TriplanDestinationCatalogues?.open)throw Error('La gestion des choix globaux est indisponible.');
       const next=await window.TriplanDestinationCatalogues.open({id:record.id,kind,item,api,confirm:callbacks.confirm,guardedAction:callbacks.guardedAction});
-      if(next&&!disposed){for(const draft of drafts.values())draft.editor?.refreshCatalogue(next);emit();}
+      if(!next||disposed)return;
+      for(const draft of drafts.values())draft.editor?.refreshCatalogue(next);
+      if(next.renames?.length)await followRenames(next.renames);
+      if(!disposed)emit();
+    }
+    // #1859: a renamed or merged departure changed this destination too. The open draft follows the name and keeps its other edits.
+    async function followRenames(renames){
+      const follow=list=>renames.reduce((names,[from,to])=>[...new Set(names.map(name=>name===from?to:name))],list||[]);
+      try{
+        const fresh=await api.destination(record.id);if(disposed)return;
+        const draft=drafts.get('logistics');
+        if(draft&&draft.version===record.version&&source({...record,departures:follow(record.departures)},'logistics')===source(fresh,'logistics')){draft.version=fresh.version;draft.source=source(fresh,'logistics');if(draft.original.departures)draft.original={...draft.original,departures:follow(draft.original.departures)};}
+        await adopt(fresh);
+      }catch(failure){callbacks.notify?.('Lieux de départ enregistrés. Relisez la destination : '+failure.message);}
+    }
+    // #1851: the shared library, opened from the open choice.
+    async function manageVideos(){
+      const library=await window.TriplanDestinationVideos.open({api,confirm:callbacks.confirm});if(library)await followVideos(library);
+    }
+    // The open choice keeps its videos, minus the deleted ones, and the page shows the new covers. Also called by the list's own button.
+    async function followVideos(library){
+      if(disposed)return;
+      const state=drafts.get('videos');if(state&&!state.loading)state.editor?.refreshVideos(library);
+      if(JSON.stringify(library.videos.map(({uses,...video})=>video))===JSON.stringify(record.clientVideoLibrary))return;
+      try{
+        const fresh=await api.destination(record.id);if(disposed)return;
+        const kept=ids=>(ids||[]).filter(id=>library.videos.some(video=>video.id===id));
+        // A chosen video deleted here is this person's own change, not a colleague's: the draft stays valid.
+        if(state&&drafts.get('videos')===state&&!state.loading&&state.version===record.version&&source({clientVideos:kept(record.clientVideos)},'videos')===source(fresh,'videos')){state.version=fresh.version;state.source=source(fresh,'videos');state.original={clientVideos:kept(state.original.clientVideos)};}
+        await adopt(fresh);
+      }catch(failure){callbacks.notify?.('Bibliothèque vidéos enregistrée. Relisez la destination : '+failure.message);}
     }
     async function publication(input){
       const publish=input.checked;input.checked=record.status==='publish';if(writing||uncertain||!editable()||record.canPublish!==true||!callbacks.confirm||!callbacks.guardedAction)return;
@@ -258,7 +298,7 @@
     },{signal:controller.signal});
     host.addEventListener('change',event=>{if(event.target.matches('[data-destination-publication]'))void publication(event.target);},{signal:controller.signal});
     host.addEventListener('submit',event=>void save(drafts.get(event.target.closest('[data-destination-section]')?.dataset.destinationSection),event),{signal:controller.signal});lock();
-    return {sync,hasDraft:()=>drafts.size>0,busy,resume(){previewController?.resume();photoController?.sync(record);for(const state of drafts.values())window.TriplanRichEditor?.init(panel(state.section));lock();},destroy(){if(busy())return false;disposed=true;providers?.destroy();previewController?.destroy();photoController?.destroy();drafts.forEach(state=>state.editor?.destroy());controller.abort();return true;}};
+    return {sync,videos:followVideos,hasDraft:()=>drafts.size>0,busy,resume(){previewController?.resume();photoController?.sync(record);for(const state of drafts.values())window.TriplanRichEditor?.init(panel(state.section));lock();},destroy(){if(busy())return false;disposed=true;providers?.destroy();previewController?.destroy();photoController?.destroy();drafts.forEach(state=>state.editor?.destroy());controller.abort();return true;}};
   }
   window.PrototypeDestinations={render,mount,rich,providers};
   // #644: « Dupliquer la destination », as the classic dialog (assets/js/admin/creation/panels.js): a new title and

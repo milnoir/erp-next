@@ -112,3 +112,11 @@ test('duplicate reads its source, keeps one request key and marks only a lost an
   fetchMock.mockResolvedValueOnce(response({message:'Titre requis'},422));await expect(api.duplicate(payload,{requestId:key})).rejects.toMatchObject({status:422,uncertain:false,message:'Titre requis'});
   fetchMock.mockRejectedValueOnce(Error('connection lost'));await expect(api.duplicate(payload,{requestId:key})).rejects.toMatchObject({uncertain:true,message:'Duplication non confirmée. Réessayez la confirmation.'});
 });
+test('a customer video is sent as a form with its action in the address, so an oversize file still reaches its handler (#1851)',async()=>{
+  fetchMock.mockResolvedValue(response({videos:[{id:'a',name:'un.mp4',common:true,cover:'',uses:0}],maxBytes:1048576}));
+  const file=new File(['x'],'un.mp4',{type:'video/mp4'});
+  expect(await api.videos('save',{id:'',video_file:file,common:1})).toEqual({videos:[{id:'a',name:'un.mp4',common:true,cover:'',uses:0}],maxBytes:1048576});
+  const [url,request]=fetchMock.mock.calls[0];expect(String(url)).toBe('http://localhost/wp-admin/admin-ajax.php?action=triplan_next_client_videos');expect(request.body).toBeInstanceOf(FormData);
+  expect(request.body.get('operation')).toBe('save');expect(request.body.get('nonce')).toBe('normal');expect(request.body.get('video_file').name).toBe('un.mp4');expect(request.body.get('common')).toBe('1');
+  expect(api.model(row({clientVideos:null})).clientVideos).toEqual([]);expect(api.model(row()).clientVideoLibrary).toEqual([]);
+});

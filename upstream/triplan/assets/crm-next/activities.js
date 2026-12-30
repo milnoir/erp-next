@@ -183,7 +183,9 @@
       if(!providers||providers.busy())return;
       const changed=providers.changed();providers.destroy();providers=null;restore('providers');lock();emit();
       if(!changed)return;
-      try{const fresh=await api.activity(record.id);if(disposed)return;await callbacks.onSaved?.(fresh);sync({...fresh,readOnly:false});}
+      try{const fresh=await api.activity(record.id);if(disposed)return;
+        // Written outside the record's guarded save, as in destinations.js: the session re-reads its own copy first (#1851).
+        await callbacks.getSession?.()?.refresh();await callbacks.onSaved?.(fresh);if(!disposed)sync({...fresh,readOnly:false});}
       catch(failure){callbacks.notify?.('Prestataires enregistrés. Relisez l’activité pour voir la liste à jour : '+failure.message);}
     }
     host.addEventListener('click',event=>{

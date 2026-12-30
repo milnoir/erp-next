@@ -146,3 +146,9 @@ test('« Visibilité » keeps the classic rules, saves each destination in turn 
   await choose([]);dt._triplanSelectedIds=new Set(['1']);menu()('publish');await flush();expect(adapter.notice).toHaveBeenLastCalledWith('Les destinations sélectionnées sont déjà publiques.');
   dt._triplanSelectedIds=new Set(['1']);menu()('private');await flush();expect(adapter.confirm).toHaveBeenLastCalledWith('Rendre 1 destination non publique ?','La destination sera masquée du site public. Un brouillon reste un brouillon. Les réservations existantes sont conservées.');
 });
+
+test('the video library opens from the list and passes its last state to the open destinations (#1851)',async()=>{
+  const library={videos:[],maxBytes:1};adapter.videos=jest.fn();adapter.confirm=jest.fn();window.TriplanDestinationVideos={open:jest.fn(async()=>library)};
+  await page.activate();click('[data-destination-videos]');await flush();expect(window.TriplanDestinationVideos.open).toHaveBeenCalledWith(expect.objectContaining({confirm:adapter.confirm}));expect(adapter.videos).toHaveBeenCalledWith(library);
+  window.TriplanDestinationVideos.open.mockResolvedValue(null);click('[data-destination-videos]');await flush();expect(adapter.videos).toHaveBeenCalledTimes(1);delete window.TriplanDestinationVideos;
+});

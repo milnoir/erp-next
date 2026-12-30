@@ -67,3 +67,36 @@ test('#1210 adding to all other destinations reports skipped and failed destinat
   expect(api.assignCatalogue).toHaveBeenCalledWith(7,{key:'faq-1',scope:'all',ids:[],version:'v1'},expect.any(Object));
   expect(dialog.querySelector('[data-assign-result]').textContent).toBe('Ajoutée à 1 destination. 1 l’avait déjà. Échec sur : Côte. Réessayez.');
 });
+const bank=(over={})=>({items:[{value:'Rabat',listed:true,destinations:2,bookings:5,contacts:1},{value:'Fès',listed:true,destinations:0,bookings:0,contacts:0},{value:'RABAT',listed:false,destinations:0,bookings:3,contacts:0}],undo:null,...over});
+function departureBank(){
+  api.catalogue.mockResolvedValue({version:'v1',canManage:true,departures:[{value:'Rabat',label:'Rabat'},{value:'Fès',label:'Fès'}]});
+  api.catalogueDepartures=jest.fn().mockResolvedValue(bank());
+}
+const row=key=>[...dialog.querySelectorAll('.destination-catalogue-row')].find(node=>node.dataset.key===key);
+test('#1859 departures show their use, and a merge replaces the name everywhere after a confirmation',async()=>{
+  departureBank();api.mutateCatalogue.mockResolvedValue({version:'v2',canManage:true,departures:[{value:'Fès',label:'Fès'}],renamed:['Rabat','Fès']});
+  await open();expect(row('Rabat').textContent).toContain('2\u00a0destinations · 5\u00a0réservations · 1\u00a0client');expect(row('Fès').textContent).toContain('Non utilisé');
+  expect(dialog.querySelector('.destination-catalogue-others').textContent).toBe('Hors liste');expect(row('RABAT').querySelector('.icon-button')).toBeNull();
+  row('Rabat').querySelector('.destination-catalogue-share').click();await tick();
+  expect(dialog.querySelector('form').hidden).toBe(true);expect([...dialog.querySelectorAll('[data-merge-target] option')].map(node=>node.value)).toEqual(['','Fès']);
+  dialog.querySelector('[data-merge-submit]').click();await tick();expect(confirm).not.toHaveBeenCalled();expect(dialog.querySelector('[data-assign-result]').textContent).toBe('Choisissez un lieu de départ.');
+  dialog.querySelector('[data-merge-target]').value='Fès';dialog.querySelector('[data-merge-submit]').click();await tick();await tick();
+  expect(confirm).toHaveBeenCalledWith('Fusionner « Rabat » avec « Fès » ?','2\u00a0destinations · 5\u00a0réservations · 1\u00a0client.');
+  expect(api.mutateCatalogue).toHaveBeenCalledWith(7,{kind:'departures',operation:'merge',key:'Rabat',to:'Fès',version:'v1'},{claims:{7:{token:'actual-claim',revision:3}}});
+  expect(dialog.querySelector('form').hidden).toBe(false);dialog.querySelector('[data-catalogue-close]').click();await expect(done).resolves.toMatchObject({version:'v2',renames:[['Rabat','Fès']]});
+});
+test('#1859 a refused merge confirmation writes nothing and keeps the chosen replacement',async()=>{
+  departureBank();confirm.mockResolvedValue(false);await open();row('RABAT').querySelector('.destination-catalogue-share').click();await tick();
+  dialog.querySelector('[data-merge-target]').value='Rabat';dialog.querySelector('[data-merge-submit]').click();await tick();
+  expect(api.mutateCatalogue).not.toHaveBeenCalled();expect(dialog.querySelector('[data-merge-target]').value).toBe('Rabat');expect(dialog.querySelector('[data-merge-target]').disabled).toBe(false);
+});
+test('#1859 deleting a departure still in use offers a replacement instead',async()=>{
+  departureBank();api.catalogueUsage.mockResolvedValue({count:2,items:[{id:8,title:'Atlas'}],bookings:5,contacts:1});await open();
+  row('Rabat').querySelector('.icon-button').click();await tick();await tick();
+  expect(confirm).not.toHaveBeenCalled();expect(api.mutateCatalogue).not.toHaveBeenCalled();expect(dialog.textContent).toContain('Ce lieu est encore utilisé. Choisissez son remplaçant.');expect(dialog.querySelector('[data-merge-target]')).not.toBeNull();
+});
+test('#1859 the latest change can be undone from the list',async()=>{
+  departureBank();api.catalogueDepartures.mockResolvedValue(bank({undo:{id:'change-1',from:'fes',to:'Fès'}}));api.mutateCatalogue.mockResolvedValue({version:'v2',canManage:true,departures:[{value:'fes',label:'fes'}],renamed:['Fès','fes']});
+  await open();const undo=dialog.querySelector('.destination-catalogue-undo');expect(undo.textContent).toContain('Annuler : « fes » → « Fès »');undo.click();await tick();await tick();
+  expect(api.mutateCatalogue).toHaveBeenCalledWith(7,{kind:'departures',operation:'undo',key:'change-1',version:'v1'},expect.any(Object));
+});

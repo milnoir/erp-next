@@ -147,6 +147,13 @@ test('linked global values retain immutable keys; refreshing labels preserves th
   expect(editor.values().departures).toEqual(['Rabat','Fès']);expect(root.textContent).toContain('Rabat nouveau libellé');
 });
 
+test('#1859 a renamed departure keeps its place in the draft, and a merged one appears once',()=>{
+  mount('logistics');const select=root.querySelector('[data-linked-key=departures] select');select.value='Fès';select.dispatchEvent(new Event('change',{bubbles:true}));
+  editor.refreshCatalogue({...options.catalogue,departures:[{value:'Rabat Agdal',label:'Rabat Agdal'},{value:'Fès',label:'Fès'}],renames:[['Rabat','Rabat Agdal']]});
+  expect(editor.values().departures).toEqual(['Rabat Agdal','Fès']);expect(root.textContent).toContain('Rabat Agdal');
+  editor.refreshCatalogue({...options.catalogue,departures:[{value:'Fès',label:'Fès'}],renames:[['Rabat Agdal','Fès']]});expect(editor.values().departures).toEqual(['Fès']);
+});
+
 test('classification is single category and level, with a native multiple tag source for shared dropdown',()=>{
   mount('classification');expect(root.querySelector('[name=categoryId]').multiple).toBe(false);expect(root.querySelector('[name=levelId]').multiple).toBe(false);expect(root.querySelector('[name=tagIds]').multiple).toBe(true);
   root.querySelector('[name=tagIds] option[value="13"]').selected=true;expect(editor.values()).toEqual({categoryId:4,levelId:8,tagIds:[12,13]});

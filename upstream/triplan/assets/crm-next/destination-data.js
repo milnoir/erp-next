@@ -10,8 +10,9 @@
   async function request(action,input={},options={}){
     const config=window.TriplanNextConfig||{},url=new URL(config.ajaxUrl||'',location.href);
     if(!config.ajaxUrl||!config.nonce||url.origin!==location.origin)throw Error('Session de destination indisponible. Reconnectez-vous.');
-    const body=new URLSearchParams({action,nonce:options.nonce||config.nonce});
-    Object.entries(input).forEach(([key,value])=>{if(value!==undefined)body.set(key,typeof value==='object'?JSON.stringify(value):String(value));});
+    // Files travel as a form, with the action in the address too: PHP drops the whole body of a form over its limit.
+    const body=options.form?new FormData():new URLSearchParams();if(options.form)url.searchParams.set('action',action);
+    Object.entries({action,nonce:options.nonce||config.nonce,...input}).forEach(([key,value])=>{if(value!==undefined)body.set(key,value instanceof Blob?value:typeof value==='object'?JSON.stringify(value):String(value));});
     let response,result;
     try{response=await nativeFetch(url.href,{method:'POST',credentials:'same-origin',cache:'no-store',body,signal:options.signal,...(options.keepalive?{keepalive:true}:{})});result=await response.json();}
     catch(error){if(error.name==='AbortError'&&!options.write)throw error;throw failure(options.write?'Enregistrement non confirmé. Relisez la destination avant de réessayer.':'Destination indisponible. Réessayez.',{cause:error,...(options.write?{saved:true,uncertain:true}:{})});}
@@ -26,7 +27,7 @@
     return {...record,id:key,name:String(record.name||record.shortTitle||'Destination n° '+key),published:record.status==='publish',
       canTrash:record.canTrash===true,canDuplicate:record.canDuplicate===true,canExportPdf:record.canExportPdf===true,canEditProviders:record.canEditProviders===true,canRestore:record.canRestore===true,restoreStatus:['publish','private','draft'].includes(record.restoreStatus)?record.restoreStatus:'',canManage:record.canManage===true,canEdit:record.canEdit===true,canPublish:record.canPublish===true,editionCounts:Object.fromEntries(['future','onSale','all'].map(key=>[key,numeric(record.editionCounts?.[key])])),price:numeric(record.price),advance:numeric(record.advance),duration:numeric(record.duration),
       days:array(record.days),qna:array(record.qna),customOptions:array(record.customOptions),classifications:array(record.classifications),providers:array(record.providers),transportBudget:object(record.transportBudget),transportCapacities:array(record.transportCapacities),editions:array(record.editions),
-      departures:array(record.departures),activities:array(record.activities),highlights:array(record.highlights),included:array(record.included),excluded:array(record.excluded),checklist:array(record.checklist),goodToKnow:array(record.goodToKnow),fieldKit:array(record.fieldKit),fieldWelcome:String(record.fieldWelcome||''),fieldActivities:array(record.fieldActivities),fieldProgramme:array(record.fieldProgramme),fieldContacts:array(record.fieldContacts),fieldProviders:array(record.fieldProviders),tagIds:array(record.tagIds),
+      departures:array(record.departures),activities:array(record.activities),highlights:array(record.highlights),included:array(record.included),excluded:array(record.excluded),checklist:array(record.checklist),goodToKnow:array(record.goodToKnow),fieldKit:array(record.fieldKit),fieldWelcome:String(record.fieldWelcome||''),fieldActivities:array(record.fieldActivities),fieldProgramme:array(record.fieldProgramme),fieldContacts:array(record.fieldContacts),fieldProviders:array(record.fieldProviders),clientVideos:array(record.clientVideos).map(String),clientVideoLibrary:array(record.clientVideoLibrary),tagIds:array(record.tagIds),
       difficulty:object(record.difficulty),difficultyChoices:object(record.difficultyChoices),hikeTagId:numeric(record.hikeTagId)||0,
       form:object(record.form),payment:object(record.payment),paymentOverride:object(record.paymentOverride),revisions:{[key]:Number(revision)}};
   }
@@ -76,6 +77,8 @@
     if(!saved||!['string','number'].includes(typeof saved.version)||!String(saved.version)||!Number.isSafeInteger(Number(saved.revisions?.[key]))||Number(saved.revisions[key])<=Number(claim.revision))throw failure('Modification reçue, mais la bibliothèque doit être relue.',{saved:true,uncertain:true});
     return saved;
   }
+  // #1859: what uses each departure, the names outside the list and the change that can be undone.
+  const catalogueDepartures=async(key,options={})=>{const result=await request('triplan_next_destination',{operation:'catalogue_departures',id:id(key)},options);return {items:array(result.items),undo:result.undo||null};};
   // #1210: add one global question to other destinations in one step.
   const catalogueTargets=async(key,faqKey,options={})=>array((await request('triplan_next_destination',{operation:'catalogue_targets',id:id(key),key:faqKey},options)).items);
   async function assignCatalogue(key,input,{claims,signal}={}){
@@ -84,5 +87,10 @@
     if(!assigned||!Number.isSafeInteger(assigned.added)||!Number.isSafeInteger(assigned.skipped)||!Array.isArray(assigned.failed))throw failure('Ajout reçu, mais le résultat doit être vérifié.',{saved:true,uncertain:true});
     return assigned;
   }
-  window.TriplanNextDestinations={destination,read:destination,presence,saveSection,restore,duplicateSource,duplicate,model,preview,photosPreview,pdf,providers,setProvider,catalogue,catalogueUsage,mutateCatalogue,catalogueTargets,assignCatalogue};
+  // #1851: the customer videos shared by every programme. Each answer is the whole library.
+  async function videos(operation='list',input={}){
+    const {videos:rows,maxBytes}=await request('triplan_next_client_videos',{operation,...input},{form:true,write:operation!=='list'});
+    return {videos:array(rows),maxBytes:Number(maxBytes)||0};
+  }
+  window.TriplanNextDestinations={videos,destination,read:destination,presence,saveSection,restore,duplicateSource,duplicate,model,preview,photosPreview,pdf,providers,setProvider,catalogue,catalogueUsage,catalogueDepartures,mutateCatalogue,catalogueTargets,assignCatalogue};
 })();

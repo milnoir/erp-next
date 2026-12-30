@@ -19,7 +19,7 @@ final class Preferences
             // The field blocks (#832–#837) and the destination « Terrain » (#1057) are collapsible like the others.
             'edition'=>['details','private','pricing','team','transport','hebergement','chambres','guide','communication','form','notes','appels','programme','encaissements','activites','depenses','bilan','travelers','placement','rooming','comments'],
             'evaluation'=>['context','scores','answers','comments'],
-            'destination'=>['identity','photos','offer','classification','logistics','content','program','lists','faq','providers','field','editions','whatsapp','form'],
+            'destination'=>['identity','photos','offer','classification','logistics','content','program','lists','faq','videos','providers','field','editions','whatsapp','form'],
             'activity'=>['identity','offer','options','content','program','faq','seo','providers'],
             'provider'=>['identity','applicability','pricing','rooms','convention','contacts','comments'],
             'task'=>['mission','description','specs','relations','capacity','status','history','comments'],

@@ -1,3 +1,162 @@
+# Customer videos: faster, thumbnail choice, new player (production) — #1851 — 2026-12-29
+
+- Issue #1851 (`v1`), user request of 2026-12-29 for production. Why, measures, checks and limits:
+  [release note](releases/2026-12-29-programme-client-videos-improvements.md).
+- Live since 2026-12-29 (PR #2021, `e5ee09992`; rollback `72ef51cd2`) and on staging (PR #2022, `b6bedd856`).
+- The three live files were replaced with their light versions on 2026-12-30, on the user's request (« replace them for me »). Left: a look on a real iPhone.
+
+# Customer videos on programme pages, and in CRM Next — #1851 — 2026-12-29
+
+- Issue #1851 (`v1`): section « Ils racontent leur voyage » on programme pages, with a video library. Live since 2026-12-29 (PR #2002, `e47fef1f5`; rollback `275f65375`), without any video yet.
+- Staging: PR from `feature/1851-client-videos-crm-next-20261229` (`23b81c50e`), then `fix/1851-open-trip-follows-library-20261229`: open record follows changes made outside its save, and the improvements below. Same service and public section, plus the library and the section « Vidéos d’avis clients » built in CRM Next. Production does not change.
+- Rules, screens and limits: [PROGRAMME-CLIENT-VIDEOS.md](PROGRAMME-CLIENT-VIDEOS.md). Staging note: [releases/2026-12-29-programme-client-videos-crm-next.md](releases/2026-12-29-programme-client-videos-crm-next.md).
+
+# Lead lists: new search and faster rows — #2005, #2006 — 2026-12-29
+
+- Issues #2005 and #2006 (`v1`), live since 2026-12-29 (PRs #2009 and #2010), then on staging the same evening (PR #2011, `1b8bc19d8`; server tests passed on `6a7fb96ae`; rollback `79f25ae47`).
+- Same code as v1 (`Support/LeadSearchIndex`, `Support/LeadListReads`). Differences: the restore from history goes through `CrmNextApp/History::restored()`, and the lists read the
+  `_tp_booking_blocked` mark (#1751). CRM Next and the app's lead pages use the same list; the app keeps its own search (`AppLeads::found()`).
+- A bulk write of a searched field must call `LeadSearchIndex::checkSoon()` after its `COMMIT`, as `DeparturePoints` does (#1859). Rules:
+  [data-model.md](data-model.md#lead-search-table-2026-12-29-2005).
+- Checked on staging: `ready` at 21:22 UTC, 17,219 lines; in CRM Next « ben ali » 3 → 46 leads, « 06 61 » 1,206. On an invented lead put back as it was: normal save, cancelled transaction,
+  bulk write (followed after 46 s), emptied lead, restore from history.
+- Before account deletion (#1751) is switched on, the option `triplan_lead_search` must be `ready`: see [ACCOUNT-DELETION.md](ACCOUNT-DELETION.md).
+
+# Evaluation: invitation to leave a Google review — #1850 — 2026-12-29
+
+- Issue #1850 (`v1`), live since 2026-12-29 (PR #1991, `abd44cc3f`; server tests passed on `032014e96`) and on staging (PR #1990, `f1bc03049`). Rollback on the live site: revert that merge
+  (previous revision `46935c996`).
+- After an evaluation, a client whose recommendation is 7 to 10 is invited to leave a Google review; 6 or less gets the thank-you message alone and the link is never sent to the browser. Rule:
+  [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md).
+- User decision of 2026-12-29, « Only 7 to 10 »: it replaces « no Google review request » of 2026-12-25 (#991), Google's rule being known. The referral programme of #991 still waits.
+- Parity: the public page is the same code in v1 and v2, and the text is fixed in the code, so CRM Next needs no screen. The low-score bell (#991) stays v2 only.
+- Checked on staging: the real submission with invented bookings, in cancelled transactions (trip 10, 9, 8, 7, 6, 5, 1; activity 8, 4), always saved, link from 7 only, nothing left behind; the
+  deployed page at 375, 768, 1024 and 1440 px and with the keyboard, its sending replaced by the server's answer.
+- Checked on the live site, read-only: the three files served are the merged ones, the evaluation page answers, and the Google place is the same as on staging. Left: one real evaluation from the
+  WhatsApp link on a phone.
+
+# Departure points: one list to manage — #1859 — 2026-12-29
+
+- Issue #1859 (`v1`), asked by Mohammed Boujnah. In production since 2026-12-29 (PR #1998, `275f65375`; rollback: `48026685c`), page `/CRM/departure-points`.
+- Corrections made there the same day: « Beni-Mellal » removed (used nowhere), « fes » renamed « Fès » (2 destinations, 4 bookings, 1 customer). The page can undo the latest one.
+- Staging: `fix/1859-departure-points-develop-20261229`. The same service `DeparturePoints` now holds the departures of `DestinationCatalogues`; the dialog of a
+  destination's « Lieux de départ » shows the use of each name, merges, deletes with a replacement and undoes. Rules: [DEPARTURE-POINTS.md](DEPARTURE-POINTS.md).
+
+# « Suppressions de compte »: the team's page (v2) — #1751 — 2026-12-29
+
+- Asked by the mobile app session, built by the project owner session. The user approved the drawing on 2026-12-29, the permanent deletion of a conversation included.
+  Rules: [ACCOUNT-DELETION.md](ACCOUNT-DELETION.md#the-teams-page).
+- The page says what stops a customer's deletion, opens the record to correct, restarts it, and lets the team judge the records, bookings and conversations left to it. Restarting a
+  deletion and deleting a conversation are for administrators.
+- On staging (PR #1982, `8a9f702c8`; server tests passed on `838c9bb11`; read by the mobile app session). Rollback: `1d9146bbd`.
+- Empty there: `tp_account_deletion_enabled` is OFF and its table is not made. Its new column `seen` comes with the table: nothing to migrate.
+- Checked on staging: the page at 375, 768, 1024 and 1440 px, its four lists at 0, an unknown number, no error in the browser, no table made by opening it. With invented customers, on
+  a local preview only: every state, both themes, the keyboard.
+- Left: a trial on staging with invented rows (the user's yes); lifting the online-payment block of a kept booking, until when `office` stays in `$undecided`; a « C'est réglé » button on
+  payment lines, if the user wants it.
+
+# Shop: cart on an old page, sold-out item, last item, limited promo code — #1987, #1978, #1997, #2000 — 2026-12-29
+
+- Four `v1` bugs, user decisions of 2026-12-29 (« fix the two other shop problems on staging », « Fix it », « Fix it too »), on staging only; shop owner session. The live site keeps
+  them until the user agrees to a `hotfix/*`. The shop stays closed on both sites.
+- #1987 (PR #1993, `744a3f8be`): the cart renews a refused security code once and sends the action again, so « Ajouter au panier » works on a page kept for days. Live needs #1980
+  first, which is on `main` (PR #1992).
+- #1978 (PR #1996, `2f72c207b`): the order is the one the customer saw. When an item is sold out or a quantity changed since, nothing is ordered and the page shows the order as it is.
+- #1997 (PR #1999, `df6f6a05d`): under the stock lock, the stock is read from the database, not from the request's own memory: two customers no longer both get the last item.
+- #2000 (PR #2003, `23d964820`): the same for the uses of a limited promo code. Rules of all four: [native-commerce.md](native-commerce.md).
+- Server tests passed on the four head commits; the last three were read by the project owner session. Before each one, newest first:
+  `df6f6a05d`, `2f72c207b`, `d9fc832ae`, `3419fada5`.
+- Checked on staging with the installed code: the real product and order pages with the test account, no order created; stock and promo cases with real products, everything cancelled
+  in the database. The other customer's purchase was simulated: two real orders in the same second were not tried.
+- Left, before the shop opens: a price changed since the page was opened is charged without a word (question asked to the user); a promo code used on a trip and in the shop can be
+  used again, because both sides write the same customer field differently (#2004, not started).
+
+# Shop: an interrupted order cancelled by the team, or a cart changed since — #1946, #1947 — 2026-12-29
+
+- Issues #1946 and #1947 (`v1`, bugs), user decisions « Fix them », then « Put them live » of 2026-12-29; shop owner session. On staging, and with #1921 in production since
+  2026-12-29 (PR #1989, `719cbfe83`; rollback there: `5f1ae2c97`).
+- When the server stops in the middle of an order: cancelled or trashed by the team, it gives its stock back once, and the customer who sends it again gets another order; a changed
+  cart, promo code or address replaces it instead of letting the old one through; an order the team already handled is never trashed; the cart keeps the items its own order holds.
+  Rules: [native-commerce.md](native-commerce.md).
+- On staging (PR #1977, `a277240a5`; server tests passed on `dd3786758`; read by the project owner session). Rollback: `b02ac47cb`.
+- Checked there with real products and an invented customer, everything cancelled in the database: twelve cases of the two faults, the checkout lock held by another connection, and
+  the cases of #1916 and #1921 again. The full order was not clicked in the browser: it would create a real order.
+- Found by the project owner session's reading and fixed before the merge: the same page sent twice at once gave two orders when an item had sold out since. The cart is now read again
+  after the wait. An outside memory cache was only covered by a test: staging has none.
+- Left, before the shop opens: see #1978 and #1987 above; the equipment offer after a hike booking (project owner).
+
+# Triplan app, team side: an organiser changes a trip (v2) — #1805, #1808 — 2026-12-30
+
+- Epic #1631, tasks 10 and 13 of 16, built by the Terrain owner session. Rules: [field-module.md](field-module.md#the-organiser-changes-a-trip-1805-2026-12-30-staging-only).
+- First part on staging since 2026-12-29 (PR #1975): places, remarks, team, sale and publication of the planning. Its iPhone pages are in the app's `develop` since 2026-12-30.
+- Second part: the transport, hébergement and guide lines that exist (status, places, cost, paid, driver), agreed by the user on 2026-12-30 (« Yes, all five »). Branch
+  `feature/1805-trip-providers-20261230` from `develop`; PR to `develop` only. Cost and paid are money: tried on staging's real data before the merge.
+- Left: the iPhone page of these lines, then Android. Dates are #1806, the price #1807; choosing rooms is in no task yet.
+
+# Shop: right stock and promo code after an interrupted order — #1921 — 2026-12-28
+
+- Issue #1921 (`v1`, bug), user decision « Fix it » of 2026-12-28; shop owner session. On staging, and in production since 2026-12-29 (PR #1989, `719cbfe83`;
+  rollback there: `5f1ae2c97`).
+- When the server stops in the middle of an order, the next try with the same cart now takes the stock once or is refused with everything given back: a refused order
+  is marked `failed` before any stock moves and is never resumed; it returns every line it holds and its promo code, once; an order that took the last item keeps it.
+  What cannot be given back is noted on the order. Rules: [native-commerce.md](native-commerce.md).
+- On staging (PR #1945, `664e533d2`; server tests passed on `11a38aa72`; read by the project owner session). Rollback: `65f195b55`.
+- Checked there on the installed code with real products and an invented customer, everything cancelled in the database: seven interruptions, plus the ordinary order, its repeat and
+  its cancellation. Not clicked in the browser.
+- Left, before the shop opens: see the shop entries above.
+
+# A cancelled booking can no longer be paid online (production hotfix) — #1937 — 2026-12-28
+
+- Issue #1937 (`v1`), user decisions « prepare it », then « go live ». A page or link opened before the cancellation could still reach the bank, and an accepted payment put the
+  booking back to « Confirmé ». Now: payment refused with `booking_canceled`, places released, no expiry email; a payment that arrives late is recorded, changes no status, and
+  the team gets an email and a flag. Rule: [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md), « Canceled bookings ».
+- On staging (PR #1938, `35bc2ef8c`) and in production (PR #1939, `cc6599750`), 2026-12-28. Rollback in production: `1a06f758a`; on staging: `0ed887476`.
+- Checked on staging with real data and invented bookings (undone), and in the browser at 1024 and 375 px. On the live site only the public pages and the served script were
+  checked: no booking, no payment.
+- Known limits: one cancelled traveller stops the online payment of the whole group (24 of 1,009 groups on staging's copy), and the team records it by hand; a refusal at the
+  click is a white page without a way back, as for the other refusals; the customer's page still says « Paiement confirmé » after a late payment; the new CRM does not show the
+  payment flag (parity, #621); what the Google Sheet receives for a cancelled and paid booking was not observed.
+
+# Deleting an account: Marketing's part (v2) — #1751 — 2026-12-28
+
+- On staging since 2026-12-28 (PR #1913, `c23aab97e`; server tests passed on `ebc1b56cc`), behind `tp_account_deletion_enabled` (OFF): nothing is deleted.
+  Rules: [MARKETING.md](MARKETING.md#deleting-a-persons-marketing-data-1751). Rollback: `38ad2277b`.
+- Checked there on real rows and on two invented customers, each in a cancelled transaction, email and outside calls blocked: campaign, journey, waiting-list
+  alert, trip group, WhatsApp cost, conversation, newsletter, late Amazon report, traveller's record, the customer's other record, team member, blacklisted
+  customer who comes back. Nothing of the person is left except what the rules keep; one call takes less than a second. Row by row, staging was the same afterwards.
+- Found there: the address of a campaign's test stayed (now cleared), and two small limits on past campaigns' figures (« What stays »).
+- The logs and the customer's other record: on staging since 2026-12-28 (PR #1952, `410450ba9`; server tests passed on `be09c1ab1`; rollback `e9e881335`). An
+  emptied message empties its row in the email or WhatsApp log, and a sent email leaves the queue. A conversation about the customer's other record is no longer
+  deleted with a confirmed phone: the office decides. Checked there in the same way: 134 log rows of 134 lose the number, both kinds of conversation about the
+  other record stay and are listed for the office, a message about it stays whole, and the tables compared were the same afterwards.
+- The newsletter sign-ups and the change history: on staging since 2026-12-29 (PR #1958, `bbd37e851`; server tests passed on `fbe835aeb`; rollback `a69b253ce`).
+  `messages` notes in the trace the sign-ups that it is about to delete. Checked there with an invented address that signed up after the step `logs`, old and new
+  way compared, everything cancelled: the two versions holding the address stayed before, none stays now. The versions were deleted by the core's `HistoryErasure`
+  from the trace, not by the step `history` itself.
+- Someone who is back without an account (2026-12-29): the later passes no longer search by an address given to us again since, by the newsletter or a waiting
+  list. Checked on staging, everything cancelled, deployed and corrected code compared: before, the later pass broke the new unsubscribe link, cancelled a campaign
+  under way and took the key that keeps an alert from leaving twice; now all three stay, and somebody who is not back is still emptied. Rules: « Someone who is back ».
+- The old newsletter forms (user decision « Yes, save them », 2026-12-29): on staging since 2026-12-29 (PR #1974, `01a26f65b`; server tests passed on `030ac365e`;
+  rollback `7cdafdaba`). A deletion removes these forms, and for the old list they were the only proof of the real sign-up date. The takeover now writes that date and
+  the page in the proof of the consent. The 48 people of staging, taken over before, were corrected once by a script with the same code: 48 of 48, 21 May 2025 to
+  13 June 2026. Only their proof changed, and their history got a line on the real day; the launch writes no such line, the date is in the proof. The same 19 people can
+  receive a campaign: with the real date as the date of the consent, none would. A rollback of the code leaves these 48 proofs, which harms nothing.
+- Checked there with an invented subscriber, everything cancelled: takeover, then the steps `consent`, `logs` and `messages`, the closing and a later pass. The form, the
+  record and the readable address are gone; the history keeps the date and the page under the fingerprint.
+- Not checked: a whole deletion run by the service, with the switch on. Before the switch: the fingerprint key in the server's backups.
+
+# Shop: settings save and refused orders — #1915, #1916 — 2026-12-28
+
+- User decisions of 2026-12-28: « Fix them », then « Put them live »; shop owner session. On staging and in production (PR #1934, `1a06f758a`; rollback there:
+  `5bd792865`); `develop` already had both, so nothing to port. The shop stays closed. On the live site only the public pages were checked: no save, no order.
+- #1915: a running shop is no longer checked again at each save, and an archived product is no longer a conflict when the shop is switched on. A real price or
+  reference difference still blocks that switch.
+- #1916: the stock key of an order carries its lead ID, so an order refused at the last step can be sent again. A resumed order still uses its saved keys.
+  Rules: [native-commerce.md](native-commerce.md).
+- On staging (PR #1918, `5e19f7586`; PR #1917, `db294502b`). Checked there with real products and settings, old and new code compared, everything cancelled in the
+  database. Not clicked in the browser. Rollback of both: `709f028fa`.
+- Left: the equipment offer after a hike booking has the weakness of #1916 (project owner). Stock after a server stop in the middle of an order: see #1921 above.
+
 # The team is told when the bank stops answering (production hotfix) — #1907 — 2026-12-28
 
 - Issue #1907 (`v1`), user decision « go live ». Branch `hotfix/1907-payment-silence-alert-20261228` from `main`, then the `develop` port. Every ten minutes,
@@ -7,7 +166,8 @@
 - Live on staging (PR #1909, `e62c4b6d6`) and in production (PR #1908, `5bd792865`), 2026-12-28. Rollback: `58267b5d4`.
   First check on the live site at 16:00:11 that day, without error, and the next one planned.
 - Known limit: a fault that keeps the bank's page from opening at all, or hours without customers, is not seen.
-- Left: ask Payzone whether any of the 25 unanswered attempts of 26 December was charged (needs the user's OK).
+- The 25 unanswered attempts of 26 December (18 bookings): none was charged. Payzone was asked one by one on 2026-12-28, read only, with the user's OK,
+  and knows none of them (HTTP 404, its answer for a page opened and never paid). Customers could not pay; why is not known.
 
 # Payment links refused by the bank: the trip's name leaves in plain text (production hotfix) — #1890 — 2026-12-28
 
@@ -99,12 +259,21 @@
      and in production (PR #1866, `de964d3c7`), 2026-12-27; the 302 old live receipts are moved. Rollback: `3bca062ee`.
      Left: flush Hostinger's CDN in hPanel, by the owner of the account.
 
+# Triplan app, team side: tasks, server part (v2) — #1810 — 2026-12-28
+
+- Epic #1631, task 15 of 16, built by the Terrain owner session (user, 2026-12-28: « start it »). On staging since that day (PR 1929); iPhone pages (PR 32 of
+  `triplan_mobile`) and contract (PR 66) merged with the user's yes, on their iPhone the same day, where they made then finished a task: read back on staging. Left: the notice from a
+  colleague, Android.
+- Routes under `/tasks` over the CRM's own task service, and three phone alerts. The tasks module of the CRM Next core is not changed. Rules:
+  [field-module.md](field-module.md#tasks-on-the-phone-1810-2026-12-28-staging-only).
+- No real task is made, answered or changed on staging without the user's yes: it reaches people's bells and phones.
+
 # Triplan app, team side: an organiser validates a report and closes the trip (v2) — #1809 — 2026-12-28
 
-- Epic #1631, task 14 of 16, built by the Terrain owner session (user, 2026-12-28: « start the next team app task on iphone »). Branch `feature/1809-organiser-report-20261228`
-  from `develop`, server part; the iPhone pages are in `triplan_mobile`, same branch name. #1808 waits for #1805, whose provider fields need the user's answer.
+- Epic #1631, task 14 of 16. On staging since 2026-12-28 (PR 1902); iPhone pages (PR 31 of `triplan_mobile`) and contract (PR 65) merged with the user's yes, on the user's iPhone the same
+  day, where they validated then closed a test trip: read back on staging, the amounts did not move and the task ended. Left: Android.
 - Contract and rules: [field-module.md](field-module.md#the-organiser-validates-a-report-and-closes-the-trip-1809-2026-12-28-staging-only).
-- No real report is validated or closed on staging without the user's yes: closing cannot be undone.
+- « Valider » acts at once, without a question (user, 2026-12-28). No real report is validated or closed on staging without the user's yes: closing cannot be undone.
 
 # Triplan app, team side: a guide's own days (v2) — #1798 — 2026-12-27
 
@@ -244,7 +413,7 @@
 - Step 4 (#1753), Business and « 100% Sur mesure » requests: drawings and start of the work approved by the user on 2026-12-27, on staging only. PR 1858 is on staging. Two pages and their form in `triplan/v1/client/demandes/…`, behind their own switch
   `tp_client_requests_enabled` (default OFF); the leads are made by the site's own functions, whose code does not change. Switched on, on staging only, and one request of
   each kind checked there on 2026-12-27. The iPhone pages are merged into the app's `develop` (`triplan_mobile` PR 25) and the contract into `v2` (its PR 59), 2026-12-27. See [CLIENT-APP.md](CLIENT-APP.md#business-and-100-sur-mesure-requests-1753).
-- Google and Apple sign-in: #1874, first part of this page. Deleting an account (#1751), which Apple requires before a public build: pages approved by the user on 2026-12-28; first part of the service written that day, behind `tp_account_deletion_enabled` (OFF), it deletes nothing yet; [design](ACCOUNT-DELETION.md) with the user's decisions, reviewed by the project owner, Marketing, Tracking, HR and ERP Next core; pages to draw next, nothing built.
+- Google and Apple sign-in: #1874, first part of this page. Deleting an account (#1751), which Apple requires before a public build: pages approved by the user on 2026-12-28; first part of the service on staging since then (PR #1911, `2f2dc5810`), behind `tp_account_deletion_enabled` (OFF): no table, job or option exists, the public pages are unchanged. The second part (the mark that stops automatic messages, a person's other addresses, the travellers' records) is there too since the same day (PR #1919, `ea64d2ac9`). Advertising too (PR #1924, `0fba9b25a`). In review: the office's Google Sheet with the bookings made for friends (#1930), whose script must be published by hand before the switch, and the closing of the account (`doors`, #1931). Next, on its own branch: the open requests are cancelled and their places given back (`requests`, [rules](ACCOUNT-DELETION.md#the-open-requests)); then the bank is asked about card payments it never answered ([rules](ACCOUNT-DELETION.md#asking-the-bank), production only, never tried yet). HR's part is on staging too (PR #1920, `38ad2277b`): who counts as a member of the team, and the cash lines of the kept bookings. Nothing deletes yet, and no page or route leads to it. [Design](ACCOUNT-DELETION.md) with the user's decisions, reviewed by the project owner, Marketing, Tracking, HR and ERP Next core.
 
 # Public booking forms: identity from the session, no technical details in errors (production hotfix) — #1746 — 2026-12-25
 

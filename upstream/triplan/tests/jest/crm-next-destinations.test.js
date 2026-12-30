@@ -15,7 +15,7 @@ const submit=()=>host.querySelector('form').dispatchEvent(new Event('submit',{bu
 test('renders real data, unknowns, safe rich content and scoped authoring controls',()=>{
   expect(host.textContent).toContain('0 MAD');expect(host.textContent).toContain('Transport');expect(host.querySelector('[data-destination-edit="offer"]')).not.toBeNull();
   expect(window.PrototypeDestinations.rich('<script>alert(1)</script><img src="javascript:x" onerror="x"><a href="https://example.test" onclick="x">link</a>')).not.toMatch(/script|onerror|onclick|javascript/);
-  expect(host.querySelector('.destination-rich-read img').src).toBe('https://example.test/photo.jpg');expect(host.querySelectorAll('[data-destination-block]')).toHaveLength(12);expect(host.querySelector('[data-destination-block="field"]')).not.toBeNull();
+  expect(host.querySelector('.destination-rich-read img').src).toBe('https://example.test/photo.jpg');expect(host.querySelectorAll('[data-destination-block]')).toHaveLength(13);expect(host.querySelector('[data-destination-block="field"]')).not.toBeNull();
 });
 test('program read mode follows public flow and deduplicated mosaic without losing segment order or safe links',()=>{
   const image={url:'https://example.test/atlas.jpg',alt:'Atlas'},other={url:'https://example.test/lake.jpg',alt:'Lac'};
@@ -54,6 +54,14 @@ test('accepted save with failed refresh is uncertain, and changed version preser
 });
 test('cancel asks before discarding, keeps unchanged section expansion, and returns keyboard focus',async()=>{
   const section=host.querySelector('[data-destination-block="logistics"]');section.dataset.workspaceBlock='logistics';click('[data-destination-edit="logistics"]');await settle();const select=host.querySelector('[data-linked-key=departures] select');select.value='Casablanca';select.dispatchEvent(new Event('change',{bubbles:true}));click('[data-destination-cancel]');await settle();expect(callbacks.confirm).toHaveBeenCalledTimes(1);expect(workspace.hasDraft()).toBe(false);expect(document.activeElement).toBe(host.querySelector('[data-destination-edit="logistics"]'));expect(callbacks.data.saveSection).not.toHaveBeenCalled();expect(host.querySelector('[data-workspace-block="logistics"]')).toBe(section);
+});
+test('#1859 a departure renamed from the open section updates the page and the draft still saves only its own edits',async()=>{
+  window.TriplanDestinationCatalogues={open:jest.fn(async()=>({version:'c2',departures:[{value:'Rabat Agdal',label:'Rabat Agdal'},{value:'Casablanca',label:'Casablanca'}],activities:[{value:'Marche',label:'Marche'}],renames:[['Rabat','Rabat Agdal']]}))};
+  callbacks.data.destination.mockResolvedValue(record({version:'v2',revisions:{7:4},departures:['Rabat Agdal']}));callbacks.data.saveSection.mockResolvedValue(record({version:'v3',departures:['Rabat Agdal','Casablanca']}));
+  click('[data-destination-edit="logistics"]');await settle();const select=host.querySelector('[data-linked-key=departures] select');select.value='Casablanca';select.dispatchEvent(new Event('change',{bubbles:true}));
+  click('[data-author-action="manage-catalogue"][data-catalogue-kind="departures"]');await settle();await settle();
+  expect(callbacks.onSaved).toHaveBeenCalledWith(expect.objectContaining({version:'v2'}));expect(host.querySelector('[type="submit"]').disabled).toBe(false);
+  submit();await settle();expect(callbacks.data.saveSection).toHaveBeenCalledWith(7,'logistics',{departures:['Rabat Agdal','Casablanca']},expect.objectContaining({version:'v2'}));delete window.TriplanDestinationCatalogues;
 });
 test('booking preview uses an isolated document and survives background lease updates',async()=>{
   workspace.destroy();callbacks.data.preview=jest.fn(async()=>({html:'<!doctype html><form><input name="name"></form>'}));workspace=window.PrototypeDestinations.mount(host,initial,callbacks);await settle();
@@ -326,4 +334,58 @@ test('the step editor is loaded once on first use; a failed load is shown and a 
   section.querySelector('[data-destination-edit="field"]').click();await settle();
   expect(window.CrmNextHost.scriptLoader).toHaveBeenCalledTimes(1);expect(load).toHaveBeenCalledTimes(2);
   expect(section.querySelectorAll('[data-epg-step]')).toHaveLength(3);expect(section.querySelector('[data-destination-save]').disabled).toBe(false);
+});
+
+const videoSource=fs.readFileSync(path.resolve(__dirname,'../../assets/crm-next/destination-videos.js'),'utf8');
+describe('customer videos (#1851)',()=>{
+  const video=(id,common)=>({id,name:id+'.mp4',common,cover:'https://example.test/'+id+'.jpg'}),library=[video('un',true),video('deux',true),video('trois',false)];
+  const videos=extra=>record({clientVideos:[],clientVideoLibrary:library,...extra});
+  const section=()=>host.querySelector('[data-destination-block="videos"]'),names=()=>[...section().querySelectorAll('[data-video-id] strong')].map(node=>node.textContent);
+  const mountVideos=value=>{workspace.destroy();initial=value;host.innerHTML=window.PrototypeDestinations.render(initial);callbacks.data.videos=jest.fn(async()=>({videos:library.map(item=>({...item,uses:0})),maxBytes:1048576}));callbacks.data.destination.mockResolvedValue(value);workspace=window.PrototypeDestinations.mount(host,initial,callbacks);};
+  beforeEach(()=>window.eval(videoSource));afterEach(()=>{delete window.TriplanDestinationVideos;});
+  test('the section names its origin and shows the covers in order',()=>{
+    mountVideos(videos());expect(section().textContent).toContain('Sélection commune');expect([...section().querySelectorAll('img')].map(node=>node.src)).toEqual(['https://example.test/un.jpg','https://example.test/deux.jpg']);
+    mountVideos(videos({clientVideos:['trois','un']}));expect(section().textContent).toContain('Vidéos propres à ce programme');expect([...section().querySelectorAll('img')].map(node=>node.src)).toEqual(['https://example.test/trois.jpg','https://example.test/un.jpg']);
+  });
+  test('a programme starts from the common selection, then keeps its own order',async()=>{
+    mountVideos(videos());click('[data-destination-edit="videos"]');await settle();expect(names()).toEqual([]);
+    click('[data-author-action="own-videos"]');expect(names()).toEqual(['un.mp4','deux.mp4']);
+    click('[data-author-action="add-video"]');expect(names()).toEqual(['un.mp4','deux.mp4','trois.mp4']);
+    section().querySelector('[data-author-action="remove-video"]').click();expect(names()).toEqual(['deux.mp4','trois.mp4']);
+    section().querySelector('[data-author-drag]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+    submit();await settle();expect(callbacks.data.saveSection).toHaveBeenCalledWith(7,'videos',{clientVideos:['trois','deux']},expect.objectContaining({version:'v1'}));
+  });
+  test('returning to the common selection saves an empty choice',async()=>{
+    mountVideos(videos({clientVideos:['trois']}));click('[data-destination-edit="videos"]');await settle();click('[data-author-action="common-videos"]');
+    submit();await settle();expect(callbacks.data.saveSection).toHaveBeenCalledWith(7,'videos',{clientVideos:[]},expect.anything());
+  });
+  test('a video deleted in the library leaves the open choice, and a new one can be added at once',async()=>{
+    mountVideos(videos({clientVideos:['trois','un']}));click('[data-destination-edit="videos"]');await settle();
+    window.TriplanDestinationVideos.open=jest.fn(async()=>({videos:[video('un',true),video('quatre',false)].map(item=>({...item,uses:0})),maxBytes:1048576}));
+    callbacks.data.destination.mockResolvedValue(videos({version:'v2',clientVideos:['un'],clientVideoLibrary:[video('un',true),video('quatre',false)]}));
+    click('[data-catalogue-kind="videos"]');await settle();await settle();
+    expect(names()).toEqual(['un.mp4']);expect(section().querySelector('.destination-video-free').textContent).toContain('quatre.mp4');
+    click('[data-author-action="add-video"]');submit();await settle();expect(callbacks.data.saveSection).toHaveBeenCalledWith(7,'videos',{clientVideos:['un','quatre']},expect.objectContaining({version:'v2'}));
+  });
+  test('the record session re-reads its copy before the page takes a change made outside its save',async()=>{
+    mountVideos(videos({clientVideos:['trois','un']}));const refresh=jest.fn(async()=>{});callbacks.getSession=()=>({refresh});
+    const fresh=videos({version:'v2',clientVideos:['un'],clientVideoLibrary:[video('un',true)]});callbacks.data.destination.mockResolvedValue(fresh);
+    await workspace.videos({videos:[{...video('un',true),uses:1}],maxBytes:1});await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);expect(callbacks.onSaved).toHaveBeenCalledWith(fresh);
+    expect(refresh.mock.invocationCallOrder[0]).toBeLessThan(callbacks.onSaved.mock.invocationCallOrder[0]);
+  });
+  test('the library opened from the list refreshes the open destination and its draft, and an unchanged library reads nothing',async()=>{
+    mountVideos(videos({clientVideos:['trois','un']}));await workspace.videos({videos:library.map(item=>({...item,uses:1})),maxBytes:1});expect(callbacks.data.destination).not.toHaveBeenCalled();
+    click('[data-destination-edit="identity"]');await settle();input('shortTitle','Brouillon');
+    callbacks.data.destination.mockResolvedValue(videos({clientVideos:['un'],clientVideoLibrary:[{...video('un',true),cover:'https://example.test/new.jpg'}]}));
+    await workspace.videos({videos:[{...video('un',true),cover:'https://example.test/new.jpg',uses:1}],maxBytes:1});
+    expect([...section().querySelectorAll('img')].map(node=>node.src)).toEqual(['https://example.test/new.jpg']);expect(host.querySelector('[name="shortTitle"]').value).toBe('Brouillon');expect(workspace.hasDraft()).toBe(true);
+    callbacks.data.destination.mockRejectedValue(Error('Hors ligne.'));await workspace.videos({videos:[],maxBytes:1});expect(callbacks.notify).toHaveBeenLastCalledWith(expect.stringContaining('Hors ligne.'));
+  });
+  test('a choice changed by a colleague meanwhile still blocks the save',async()=>{
+    mountVideos(videos({clientVideos:['un']}));click('[data-destination-edit="videos"]');await settle();
+    window.TriplanDestinationVideos.open=jest.fn(async()=>({videos:[...library,video('quatre',false)],maxBytes:1048576}));callbacks.data.destination.mockResolvedValue(videos({version:'v2',clientVideos:['trois']}));
+    click('[data-catalogue-kind="videos"]');await settle();await settle();click('[data-author-action="add-video"]');submit();await settle();
+    expect(callbacks.data.saveSection).not.toHaveBeenCalled();expect(section().querySelector('[data-destination-error]').textContent).toContain('Cette section a changé');
+  });
 });

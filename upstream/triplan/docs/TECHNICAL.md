@@ -50,9 +50,9 @@ Check the workflow and lockfiles when changing dependency requirements.
 | `includes/config/acf-fields/` | Code-defined ACF groups |
 | `includes/Services/` | Business logic, including field money/events and notifications |
 | `includes/Field/`, `includes/Field/Rest/` | Flag, settings, CPTs, scoped field REST API and packet builder |
-| `includes/Mobile/` | Staff app sign-in and phone keys (#1634), leads (#1637), the salespeople’s day, departures and new leads (#1799), gated by `tp_mobile_app_enabled`. `DeviceKeys` is the key of a phone, for both sides of the app |
+| `includes/Mobile/` | Staff app sign-in and phone keys (#1634), leads (#1637), the salespeople’s day, departures and new leads (#1799), the CRM’s tasks and their alerts (#1810), gated by `tp_mobile_app_enabled`. `DeviceKeys` is the key of a phone, for both sides of the app |
 | `includes/ClientApp/` | Customer side of the Triplan app: public read-only trips and activities (#1750), customer accounts (#1751), gated by `tp_client_app_enabled`; see [CLIENT-APP.md](CLIENT-APP.md) |
-| `includes/Website/Account/Deletion/` | Deleting a customer account (#1751), for the app and the website, behind `tp_account_deletion_enabled` (default OFF). Decides, records and orders the steps; each module registers its own; see [ACCOUNT-DELETION.md](ACCOUNT-DELETION.md#what-exists-2026-12-28) |
+| `includes/Website/Account/Deletion/` | Deleting a customer account (#1751), for the app and the website, behind `tp_account_deletion_enabled` (default OFF). Decides, records and orders the steps; each module registers its own. `DeletionOffice` answers the CRM page « Suppressions de compte » (`CrmNextAccountDeletions`, `assets/crm-next/account-deletions*`); see [ACCOUNT-DELETION.md](ACCOUNT-DELETION.md#what-exists-2026-12-29) |
 | `includes/Commerce/` | Native catalog, pricing, stock, cart and checkout |
 | `includes/Marketing/` | v2 marketing module: switch, emergency stop, send rights and weekly cap (`MarketingGate`); consent per channel and topic, suppression list, contact consent history, personal « Mes préférences » links and rules (`Consent/`); contact identity register, so an address finds its contact, with shared addresses reported (`Identity/`, #961); saved audiences (dynamic criteria or fixed lists, imported or frozen), their preview and the recipients a campaign reaches on each channel (`Audience/`, #963); whether an address's domain can receive mail (`EmailDomains`, #974); the WhatsApp Business account's templates read from Meta, kept and updated by the webhook, and created, changed or deleted from the CRM, simulated outside production (`WhatsApp/`, #966); the public page is `includes/Website/Marketing/PreferencesPage.php`; see [MARKETING.md](MARKETING.md) |
 | `includes/Messaging/Email/` | Email delivery service for every `wp_mail()`: the site's server or Amazon SES (`EmailRouting`, which also adds the one-click unsubscribe headers of marketing emails, #974), and the SES delivery events received through SNS (`SesEventsWebhook`, table `wp_triplan_email_events` in `EmailEventStore`); see [MARKETING.md](MARKETING.md#email-delivery-service-971) |
@@ -83,6 +83,10 @@ rather than assuming a fixed table count or an application-wide no-SQL rule.
 - CRM dashboard cohorts and KPI formulas: [DASHBOARD-METRICS.md](DASHBOARD-METRICS.md).
 - Shared programme FAQ library (`/CRM/faq-library`, copies into destination `qna`):
   [PROGRAMME-FAQ-LIBRARY.md](PROGRAMME-FAQ-LIBRARY.md).
+- Departure points of destinations (`/CRM/departure-points`: rename, merge, delete, undo):
+  [DEPARTURE-POINTS.md](DEPARTURE-POINTS.md).
+- Customer videos on programme pages and their library (`/CRM/video-library`):
+  [PROGRAMME-CLIENT-VIDEOS.md](PROGRAMME-CLIENT-VIDEOS.md).
 - Booking, lead families, capacity, payments and callbacks:
   [DESTINATION-BOOKING-WORKFLOW.md](DESTINATION-BOOKING-WORKFLOW.md).
 - Payment methods and targets (`CrmFinanceConfig`, option `crm_finance_config`; classic page `admin/pages/finance.php`):
@@ -498,6 +502,10 @@ ranges; reservation queries preserve explicit open bounds. Existing AJAX request
 keys, saved preference keys, date sources and pagination behavior are retained.
 See [the table UI contract](ADMIN-DATATABLES.md) and `LeadRangeFiltersTest`,
 `leads-mobile-list.test.js`, `table-range-filters.test.js` for regression coverage.
+
+`Lead::build_table_items()` builds the rows of every lead list. Something a row needs from another record goes
+through `Support/LeadListReads`, which reads it for the whole page at once (#2006); a query inside
+`build_table_item()` runs once per row, up to 100 times. `LeadListReadsTest` compares both ways.
 
 
 ### Marketing clients and USD acquisition cost (updated 2026-10-26)

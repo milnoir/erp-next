@@ -42,6 +42,8 @@ OWNED.update({'confirmation.js','confirmation.css','create-wizards.js','create-w
 ENTRY_SCRIPTS.update({'vendor/confirmations.js','confirmation.js','create-wizards.js','media-library.js'})
 RUNTIME_SHARED.add('vendor/rich-editor.js')
 OWNED.update({'destination-preview.js','destination-preview.css','destination-photos.js','destination-photos.css','media-crop.js','media-crop.css'})
+# « Bibliothèque vidéos » (#1851).
+OWNED.add('destination-videos.js')
 OWNED.update({'device-preview.js','booking-form-builder.js','booking-forms-page.js','booking-forms.css','destination-page.js','destination-page.css'})
 OWNED.update({'dashboards.js','dashboards.css','dashboard-charts.js','dashboard-transport.js','evaluation-data.js','evaluations.js','evaluations-page.js','evaluations.css'})
 OWNED.update({'contacts-page.js','contacts.css'})
@@ -145,6 +147,8 @@ OWNED.update({'pay-statements-page.js', 'pay-statements.css', 'my-pay-page.js'})
 OWNED.update({'leave.js', 'leave.css', 'my-leave-page.js', 'leave-page.js', 'leave-card.js'})
 # Equipment (#1587): « RH › Matériel », « Mon matériel » and the « Matériel » card of an employee file, loaded there only.
 OWNED.update({'equipment.js', 'equipment-record.js', 'equipment-page.js', 'my-equipment-page.js', 'equipment.css'})
+# « Suppressions de compte » (#1751): the customers who delete their account, loaded on its own page only.
+OWNED.update({'account-deletions.js', 'account-deletions-record.js', 'account-deletions-page.js', 'account-deletions.css'})
 # « RH › Paie des salariés » (#1375): the salaried payroll and its settings, loaded on their own page only.
 OWNED.update({'payroll-page.js', 'payroll-settings.js', 'payroll.css'})
 # Accompagnateur experience (#1431): the « Expérience » card of a member's record and « Mon expérience », loaded there only.

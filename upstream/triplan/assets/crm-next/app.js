@@ -376,7 +376,7 @@
   }
   function assetStyle(name){crmHost.loadStyle(name);}
   function ensureDestinations(){
-    return destinationTask ||= (async()=>{assetStyle('destinations-workspace.css');assetStyle('destination-preview.css');assetStyle('destination-photos.css');assetStyle('media-crop.css');for(const name of ['destination-data.js','device-preview.js','destination-preview.js','media-crop.js','destination-photos.js','destination-editor.js','destination-catalogues.js','product-providers.js','destinations.js'])await editionScript(name);})().catch(error=>{destinationTask=null;throw error;});
+    return destinationTask ||= (async()=>{assetStyle('destinations-workspace.css');assetStyle('destination-preview.css');assetStyle('destination-photos.css');assetStyle('media-crop.css');for(const name of ['destination-data.js','device-preview.js','destination-preview.js','media-crop.js','destination-photos.js','destination-editor.js','destination-catalogues.js','destination-videos.js','product-providers.js','destinations.js'])await editionScript(name);})().catch(error=>{destinationTask=null;throw error;});
   }
   function ensureBookingForms(){
     return bookingFormsTask ||= (async()=>{assetStyle('booking-forms.css');assetStyle('destination-preview.css');for(const name of ['device-preview.js','destination-preview.js','booking-form-builder.js','booking-forms-page.js'])await editionScript(name);})().catch(error=>{bookingFormsTask=null;throw error;});
@@ -402,7 +402,7 @@
     return providerPageTask ||= (async()=>{await ensureProviders();assetStyle('destination-page.css');await editionScript('provider-page.js');window.PrototypeProviderPage.mount({list:options=>window.TriplanNextProviders.list(options),open:id=>openRecord(id,'provider'),modal,notice:notify,onView:view=>prestatairesView?.(view),onIdle:()=>{W.idle();}});})().catch(error=>{providerPageTask=null;throw error;});
   }
   function ensureDestinationPage(){
-    return destinationPageTask ||= (async()=>{await ensureDestinations();assetStyle('destination-page.css');await editionScript('destination-page.js');window.PrototypeDestinationPage.mount({open:id=>openRecord(id,'destination'),modal,notice:notify,confirm:confirmAction,visibility:destinationVisibility,blocked:destinationBulkBlocked,onIdle:()=>{W.idle();}});})().catch(error=>{destinationPageTask=null;throw error;});
+    return destinationPageTask ||= (async()=>{await ensureDestinations();assetStyle('destination-page.css');await editionScript('destination-page.js');window.PrototypeDestinationPage.mount({open:id=>openRecord(id,'destination'),modal,notice:notify,confirm:confirmAction,visibility:destinationVisibility,blocked:destinationBulkBlocked,videos:library=>recordModules.forEach(modules=>void modules.controllers.destination?.videos?.(library)),onIdle:()=>{W.idle();}});})().catch(error=>{destinationPageTask=null;throw error;});
   }
   // #644: a destination written from the list, under its lease: the open record's session, or a temporary one.
   async function destinationGuardedAction(id,callback){
@@ -1273,6 +1273,33 @@
     window.TriplanNextEditor.watchHeartbeat?.(()=>{for(const entry of recordModules.values())void entry.controllers.equipment?.heartbeat?.().catch(()=>{});if(document.hidden||interacting())return;return window.PrototypeEquipmentPage?.reload({quiet:true});});
   }});
   W.extend({selected(selected,opened){window.PrototypeEquipmentPage?.selected(selected,opened);}});
+  // « Suppressions de compte » (#1751): the customers who delete their account, through triplan_next_account_deletions, which checks
+  // every call; ?deletion_id= opens one. The bookings, records and suppliers to correct open in this page's own tabs.
+  let deletionsTask;
+  function ensureDeletions(){
+    return deletionsTask ||= (async()=>{W.region('account-deletions','account-deletions-page');assetStyle('account-deletions.css');await editionScript('account-deletions.js');await Promise.all(['account-deletions-record.js','account-deletions-page.js'].map(editionScript));window.PrototypeAccountDeletionsPage.mount({open:id=>openRecord(id,'account-deletion'),notice:notify,modal});})().catch(error=>{deletionsTask=null;throw error;});
+  }
+  // The tab always says who, even when the deletion has no name any more.
+  const deletionRecord=deletion=>({id:deletion.id,name:window.TriplanNextDeletions.who(deletion)[0],deletion,detailsLoaded:true});
+  const allowedUrl=(page,query='')=>config.allowedPages.includes(page)?config.baseUrl+page+query:'';
+  crmHost.kind('account-deletion',{icon:'user-slash',label:'suppression',shape:'contactWorkspace',keep:true,ensure:ensureDeletions,
+    load:async(id,options)=>deletionRecord(await window.TriplanNextDeletions.client()('read',{deletion_id:Number(id)},options)),render:record=>window.PrototypeAccountDeletion.render(record.deletion),
+    mount(record,api){const key=api.key;api.attach('deletion','.ad-workspace',placeholder=>window.PrototypeAccountDeletion.mount(placeholder,record.deletion,{notify,confirm:spec=>window.CrmConfirm.open(spec),open:(id,kind)=>openRecord(id,kind),
+      urls:{duplicates:allowedUrl('client-duplicates'),conversation:id=>allowedUrl('inbox','?conversation='+id),bin:type=>config.ajaxUrl.replace(/admin-ajax\.php.*$/,'edit.php?post_status=trash&post_type='+type)},
+      onSaved:fresh=>{records.set(key,deletionRecord(fresh));chrome();window.PrototypeAccountDeletionsPage?.update(fresh);}}),
+      controller=>controller?.sync?.(record.deletion));}});
+  crmHost.page('account-deletions',{match:()=>page==='account-deletions',list:'suppressions',opens:route=>route.deletion_id?'account-deletion':null,mount:()=>{
+    const initial=Number(config.route.query?.deletion_id)||0;W.region('account-deletions','account-deletions-page');
+    window.PrototypeLayout.prepare('account-deletions',{hasTabs:!!initial});$('.skip-link').href=location.href.split('#')[0]+'#account-deletions-page';$('.skip-link').textContent='Aller aux suppressions de compte';
+    $('#global-search').disabled=true;
+    const ready=async()=>{try{await ensureDeletions();await window.PrototypeAccountDeletionsPage.activate();if(initial&&!W.opened().length)await openRecord(initial,'account-deletion');chrome();}catch(error){W.clearLoading();$('#account-deletions-page').innerHTML=empty({title:'Suppressions indisponibles',detail:error.message,action:'retry-account-deletions-page',label:'Réessayer'});}};
+    W.extend({actions:{'retry-account-deletions-page':()=>{deletionsTask=null;void ready();}}});void ready();
+    // Somebody comes back from another window, where they corrected something.
+    document.addEventListener('visibilitychange',()=>{if(document.hidden||interacting())return;void window.PrototypeAccountDeletionsPage?.reload({quiet:true});void recordModules.get(W.selected())?.controllers.deletion?.heartbeat().catch(()=>{});});
+  }});
+  // Or from another tab of the page.
+  let deletionShown=null;
+  W.extend({selected(selected,opened){window.PrototypeAccountDeletionsPage?.selected(selected,opened);if(selected===deletionShown)return;deletionShown=selected;void recordModules.get(selected)?.controllers.deletion?.heartbeat().catch(()=>{});}});
   // « Mon matériel » (#1587): what the signed-in person must confirm and what they hold, full width; ?equipment_id= points at one.
   let myEquipment;
   crmHost.page('my-equipment',{match:()=>page==='my-equipment',mount:()=>{

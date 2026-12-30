@@ -23,7 +23,7 @@
     user: ['identity','access','security'].map(name=>[name,`.user-details > [data-user-block="${name}"]`]),
     role: ['identity','team','access','menu','actions'].map(name=>[name,`.user-details > [data-user-block="${name}"]`]),
     evaluation: ['context','scores','answers','comments'].map(name=>[name,`.evaluation-details > [data-evaluation-block="${name}"]`]),
-    destination: ['identity','offer','classification','logistics','content','program','lists','faq','providers','field','editions','form']
+    destination: ['identity','offer','classification','logistics','content','program','lists','faq','videos','providers','field','editions','form']
       .map(name=>[name,`.destination-details > [data-destination-block="${name}"]`]),
     activity: ['identity','offer','options','content','program','faq','seo','providers']
       .map(name=>[name,`.activity-details > [data-activity-block="${name}"]`]),

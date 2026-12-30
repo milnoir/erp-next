@@ -79,6 +79,7 @@ const ADDRESSES = [
   ['employees', 'employees?user_id=9101', 'employee', 'employee:9101', 'employees'],
   ['cash', 'cash?user_id=9201', 'cash', 'cash:9201', 'cash'],
   ['equipment', 'equipment?equipment_id=31', 'equipment', 'equipment:31', 'equipment'],
+  ['account-deletions', 'account-deletions?deletion_id=7', 'account-deletion', 'account-deletion:7', 'account-deletions'],
   ['tasks', 'tasks?task_id=9101', 'task', 'task:9101', 'tasks'],
   ['task-types', 'task-types?type_id=general', 'task-type', 'task-type:general', 'task-types'],
   ['users', 'users?user_id=12', 'user', 'user:12', 'users'],

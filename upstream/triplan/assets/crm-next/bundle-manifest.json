@@ -2,6 +2,10 @@
   "reference": "prototypes/crm-leads",
   "runtimeOwned": [
     "accordion.css",
+    "account-deletions-page.js",
+    "account-deletions-record.js",
+    "account-deletions.css",
+    "account-deletions.js",
     "account-menu.js",
     "actions.css",
     "activities-workspace.css",
@@ -93,6 +97,7 @@
     "destination-photos.js",
     "destination-preview.css",
     "destination-preview.js",
+    "destination-videos.js",
     "destinations-workspace.css",
     "destinations.js",
     "device-preview.js",

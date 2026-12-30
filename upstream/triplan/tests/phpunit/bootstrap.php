@@ -42,8 +42,30 @@ if (!function_exists('add_post_meta')) {
         $rows = (array) ($GLOBALS['_wp_post_meta'][$post_id][$key] ?? []);
         if ($unique && $rows) return false;
         $GLOBALS['_wp_post_meta'][$post_id][$key] = [...$rows, $value];
+        unset($GLOBALS['_wp_stubs']['post_meta_read'][$post_id]);
         return count($rows) + 1;
     }
+}
+// What the lead lists read in groups (#2006).
+if (!function_exists('acf_get_numeric')) {
+    function acf_get_numeric($value) { return is_array($value) ? array_map('intval', array_filter($value, 'is_numeric')) : (is_numeric($value) ? (int) $value : 0); }
+}
+if (!function_exists('acf_get_posts')) {
+    /** Like ACF: only what the question accepts, in the order asked. */
+    function acf_get_posts($args = []) {
+        $posts = get_posts($args); $order = array_flip($args['post__in']);
+        usort($posts, static fn($a, $b) => $order[$a->ID] <=> $order[$b->ID]);
+        return $posts;
+    }
+}
+if (!function_exists('_prime_post_caches')) {
+    function _prime_post_caches($ids, $terms = true, $meta = true) { $GLOBALS['_wp_stubs']['primed_posts'][] = $ids; }
+}
+if (!function_exists('update_meta_cache')) {
+    function update_meta_cache($type, $ids) { return []; }
+}
+if (!function_exists('get_object_term_cache')) {
+    function get_object_term_cache($id, $taxonomy) { return $GLOBALS['_wp_stubs']['object_term_cache'][$id][$taxonomy] ?? false; }
 }
 // The WordPress role registry, from $GLOBALS['_crm_roles_registry'] (roles created in the CRM, #1705).
 if (!function_exists('get_role')) {
@@ -96,4 +118,6 @@ if (!defined('TIKTOK_ACCESS_TOKEN'))    define('TIKTOK_ACCESS_TOKEN', 'test_toke
 \TriplanCRM\Marketing\EmailDomains::useLookup(static fn(string $domain): bool => !str_ends_with($domain, '.invalid'));
 
 // Moved core classes keep the test stubs of their old namespace (#1048).
+if (!function_exists('update_meta_cache')) { function update_meta_cache($type, $ids) { return []; } }
+if (!function_exists('wp_check_invalid_utf8')) { function wp_check_invalid_utf8($text) { return mb_check_encoding((string) $text, 'UTF-8') ? (string) $text : ''; } }
 require_once __DIR__ . '/core-namespace-stubs.php';
