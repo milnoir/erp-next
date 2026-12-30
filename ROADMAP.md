@@ -378,6 +378,12 @@ change.
   - **Kit:** `docs/TECHNICAL.md` has a section « Records and personal data », with this rule and
     that of private record types (Triplan #1862; the generic modules already follow it).
   - **Existing projects:** nothing to change.
+- The tests' `current_time('mysql')` (Triplan PR #2037, synced at `a821cb8`): the stand-in of
+  `tests/phpunit/crm-next-bootstrap.php` returns « Y-m-d H:i:s », as WordPress does. It returned a
+  bare number, which `strtotime()` reads as a date on some days only.
+  - **Existing projects:** a test that expected the number must expect a date. A project whose own
+    `tests/phpunit/bootstrap.php` declares `_n()`, `wp_cache_get()` or
+    `wp_using_ext_object_cache()` puts it behind `function_exists()`: the shared file now has them.
 - Sign-in from an application's own form (#1634): Triplan PR #1644, synced at `5f78ff5`.
   `CrmLoginFlow::checkPassword()` and `checkCode()` give the sign-in page's decisions without
   a page or a cookie. The users module shows a person's connected phones when the application

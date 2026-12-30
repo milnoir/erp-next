@@ -1,3 +1,34 @@
+# 2026-12-30 — Sync from Triplan a821cb8: the tests' current_time('mysql') is a date (PR #2037)
+
+- Moved the pin from `709f028` to `a821cb8`, on top of `df10a53` (`origin/main`). Four changed files
+  reach a project:
+  - `tests/phpunit/crm-next-bootstrap.php`: `current_time('mysql')` returns « Y-m-d H:i:s » instead
+    of a number; new stand-ins `_n()`, `wp_cache_get()` and `wp_using_ext_object_cache()`; four
+    WordPress behaviours that a test must ask for;
+  - `responsive-workspace.js` and its Jest suite: a « videos » block in Triplan's destinations;
+  - `scripts/build-crm-next.py`: the names of Triplan's new files.
+- The rest is Triplan's own: account deletions, customer videos, departure points.
+- Compared file by file with `a821cb82`: 943 mirror files identical, none different.
+- Nothing to adapt. In the core, the generic modules and the kit, only `HistoryRestore` asks for
+  `current_time('mysql')`, to write `post_modified`; no test reads it. The kit's bootstrap declares
+  none of the three new stand-ins. `kit/docs/TECHNICAL.md` and `kit/docs/ACTIVE_SESSION.md` were
+  reconciled with no edit.
+- Triplan's account deletion (#1751) has all its steps at `a821cb8`. It still cannot start: its
+  switch is off by default, and three points are open in its code (`lawyer`, `accountant`,
+  `office`). `BACKEND.md` and the ROADMAP stay right.
+- Checks at `a821cb8`:
+  - `check`, `sync:check --offline --ref a821cb82` and `test:demo` pass;
+  - `test:starter` passes, with the same counts as at `709f028`. Every module: 64 suites (709 tests,
+    2 skipped), 9 Python files, 99 PHPUnit tests. Core only: 28 suites (332 tests, 2 skipped), 3
+    Python files, 64 PHPUnit tests.
+  - The one-off erasure test on the starter's contacts passes again (SQLite: 10 tests, 80
+    assertions, not kept in the repository).
+  - The demo's dashboard, contacts and a contact's record open with no console error; the server
+    only misses `favicon.ico`.
+- Not looked at: a real MySQL database, WordPress, the demo on a phone, in dark mode or in English.
+  The site online was not redeployed.
+- Not pushed; the owner session asks the user.
+
 # 2026-12-29 — Documents: Triplan now calls the history erasure (#1751, PR #1957)
 
 - `BACKEND.md` and the ROADMAP said that nothing calls `HistoryErasure`. Since Triplan's
